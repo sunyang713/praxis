@@ -3,4 +3,5 @@
 //! (`praxis-automata-spec.md:693-703`, `praxis-complete-spec.md:754`).
 
 pub mod binding;
+pub mod context;
 pub mod delegate;
