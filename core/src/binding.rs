@@ -5,7 +5,7 @@
 //! verdict comes from a decision procedure.
 
 use crate::delegate::{self, Abort, Event, Exit};
-use praxis_machine::{Machine, State};
+use praxis_machine::{Arity, Machine};
 use std::fmt;
 use std::path::PathBuf;
 use std::process::Command;
@@ -59,73 +59,52 @@ pub fn run(
 #[derive(Debug, PartialEq, Eq)]
 pub enum Refusal {
     /// β covers S \ F exactly: one binding per step.
-    Arity { steps: usize, bindings: usize },
-    /// A prompt's only event is `done`, so a `fail` edge out of its state
-    /// is one the run can never take, or one an LLM would decide.
-    PromptCanFail { state: usize },
+    Arity(Arity),
+    /// A prompt's only event is `done`, so a `fail` edge out of its step is
+    /// one the run can never take, or one an LLM would decide.
+    PromptCanFail { step: usize },
 }
 
 impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Arity { steps, bindings } => {
-                write!(f, "{bindings} bindings for {steps} non-final states")
-            }
-            Self::PromptCanFail { state } => {
-                write!(f, "state {state} is a prompt with a fail transition")
+            Self::Arity(arity) => write!(f, "{arity}"),
+            Self::PromptCanFail { step } => {
+                write!(f, "step {step} is a prompt with a fail transition")
             }
         }
     }
 }
 
-impl std::error::Error for Refusal {}
+impl std::error::Error for Refusal {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Arity(arity) => Some(arity),
+            Self::PromptCanFail { .. } => None,
+        }
+    }
+}
 
 /// `(M, β)` checked against each other. The machine alone cannot hold
 /// PD13's rule: it knows no prompt (`:24`) and is analyzed without β
-/// (`:66`). The rule needs both, so it is checked where they meet.
+/// (`:66`). The rule needs both, so it is checked where they meet. The field
+/// is private, so a run can take only a pair that passed.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Bound {
-    machine: Machine,
-    bindings: Vec<Binding>,
-}
+pub struct Bound(Machine<Binding>);
 
-/// β is positional: the `i`-th binding is the `i`-th non-final state's, in
-/// declaration order, since "The interpreter uses indices" (`:231`). The
-/// notation's binding options (`:208-220`) differ in how a person writes β,
-/// and each resolves to this list.
-pub fn bind(machine: Machine, bindings: Vec<Binding>) -> Result<Bound, Refusal> {
-    let steps: Vec<(usize, &Option<usize>)> = machine
-        .states()
-        .iter()
-        .enumerate()
-        .filter_map(|(state, declared)| match declared {
-            State::Step { fail, .. } => Some((state, fail)),
-            State::Final => None,
-        })
-        .collect();
-    (steps.len() == bindings.len())
-        .then_some(())
-        .ok_or(Refusal::Arity {
-            steps: steps.len(),
-            bindings: bindings.len(),
-        })?;
-    steps
-        .iter()
-        .zip(&bindings)
-        .find_map(|((state, fail), binding)| match (binding, fail) {
-            (Binding::Prompt(_), Some(_)) => Some(Refusal::PromptCanFail { state: *state }),
+pub fn bind(machine: Machine<()>, bindings: Vec<Binding>) -> Result<Bound, Refusal> {
+    let bound = machine.bind(bindings).map_err(Refusal::Arity)?;
+    let refusal = bound.steps().enumerate().find_map(|(step, declared)| {
+        match (&declared.bind, declared.fail) {
+            (Binding::Prompt(_), Some(_)) => Some(Refusal::PromptCanFail { step }),
             (Binding::Prompt(_), None) | (Binding::Check(_), _) => None,
-        })
-        .map_or(Ok(()), Err)?;
-    Ok(Bound { machine, bindings })
+        }
+    });
+    refusal.map_or(Ok(Bound(bound)), Err)
 }
 
 impl Bound {
-    pub fn machine(&self) -> &Machine {
-        &self.machine
-    }
-
-    pub fn bindings(&self) -> &[Binding] {
-        &self.bindings
+    pub fn machine(&self) -> &Machine<Binding> {
+        &self.0
     }
 }

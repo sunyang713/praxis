@@ -263,6 +263,49 @@ pub fn release(conn: &Connection, token: Token) -> Result<()> {
     .and_then(|n| (n == 1).then_some(()).ok_or(Error::Lapsed(token.claim)))
 }
 
+pub fn request(conn: &Connection, claim: &str) -> Result<String> {
+    conn.query_row("SELECT request FROM claim WHERE id = ?1", [claim], |r| {
+        r.get(0)
+    })
+    .optional()?
+    .ok_or_else(|| Error::NoClaim(claim.to_owned()))
+}
+
+/// A claim that another depends on, as a delegate downstream will read it:
+/// its request, its material's form if it has been proven, and whether it is
+/// accepted (complete-spec `:155`: "Their delegates receive this claim's
+/// material through dependency edges").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Upstream {
+    pub claim: String,
+    pub request: String,
+    pub form: Option<String>,
+    pub accepted: bool,
+}
+
+/// What `claim` depends on, in id order.
+pub fn dependencies(conn: &Connection, claim: &str) -> Result<Vec<Upstream>> {
+    conn.prepare(
+        "SELECT d.\"on\", c.request, m.form, t.claim IS NOT NULL
+         FROM dependency d
+         JOIN claim c ON c.id = d.\"on\"
+         LEFT JOIN material m ON m.claim = d.\"on\"
+         LEFT JOIN truth t ON t.claim = d.\"on\"
+         WHERE d.claim = ?1
+         ORDER BY d.\"on\"",
+    )?
+    .query_map([claim], |r| {
+        Ok(Upstream {
+            claim: r.get(0)?,
+            request: r.get(1)?,
+            form: r.get(2)?,
+            accepted: r.get(3)?,
+        })
+    })?
+    .collect::<rusqlite::Result<Vec<_>>>()
+    .map_err(Error::from)
+}
+
 /// Replays the proof log from the first event into empty projections. The
 /// token table is live state and keeps its rows.
 pub fn rebuild(conn: &mut Connection) -> Result<()> {

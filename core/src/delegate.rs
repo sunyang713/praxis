@@ -34,8 +34,10 @@ pub struct Exit {
     pub stdout: Vec<u8>,
 }
 
-// SIGTERM's grace before SIGKILL (complete-spec `:169`).
-const GRACE: Duration = Duration::from_secs(2);
+/// SIGTERM's grace before SIGKILL (complete-spec `:169`). `run` returns
+/// within `limit + 2 * GRACE`: the grace after SIGTERM, then the bounded wait
+/// after SIGKILL.
+pub const GRACE: Duration = Duration::from_secs(2);
 
 /// Runs `command` in a new process group with `input` on its stdin, for at
 /// most `limit`. At the limit the group gets SIGTERM, then SIGKILL after the

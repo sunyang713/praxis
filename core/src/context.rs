@@ -38,6 +38,15 @@ impl FromStr for Name {
     }
 }
 
+/// A step's index as its name in `from`: a machine's states are indices, and
+/// their labels belong to the notation (automata-spec `:122`). Decimal digits
+/// are always one header word.
+impl From<usize> for Name {
+    fn from(index: usize) -> Self {
+        Self(index.to_string())
+    }
+}
+
 /// What complete-spec `:177-190` hands a delegate, less the claim id: a
 /// delegate has no Praxis access (`:159`), so the id would be inert.
 #[derive(Clone, Debug, PartialEq, Eq)]

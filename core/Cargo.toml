@@ -8,4 +8,7 @@ workspace = true
 
 [dependencies]
 libc = "0.2"
+praxis-cas = { path = "../cas" }
+praxis-graph = { path = "../graph" }
 praxis-machine = { path = "../machine" }
+rusqlite = { version = "0.38", features = ["bundled"] }
