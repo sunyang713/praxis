@@ -8,3 +8,4 @@ workspace = true
 
 [dependencies]
 libc = "0.2"
+praxis-machine = { path = "../machine" }
