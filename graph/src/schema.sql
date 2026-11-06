@@ -105,7 +105,8 @@ WHEN EXISTS (SELECT 1 FROM part p WHERE p.of = NEW.claim AND p.claim NOT IN (SEL
 BEGIN SELECT RAISE(ABORT, 'unresolved parts block accept'); END;
 
 -- The claim mutex (PD10): live state, not a projection. No event writes it,
--- so a rebuild leaves it as it is.
+-- so a rebuild leaves it as it is. A row counts only while its holder keeps
+-- the flock on `<db>.lock/<claim>` (P9); the kernel frees that on exit.
 CREATE TABLE IF NOT EXISTS token (
   claim  TEXT PRIMARY KEY REFERENCES claim,
   holder TEXT NOT NULL

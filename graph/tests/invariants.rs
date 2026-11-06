@@ -4,11 +4,28 @@
 
 use praxis_graph::{Compose, Error, Ref};
 use rusqlite::Connection;
+use std::io::{BufRead, BufReader};
+use std::path::Path;
+use std::process::{Command, Stdio};
 
 fn db() -> Connection {
     let conn = Connection::open_in_memory().unwrap();
     praxis_graph::init(&conn).unwrap();
     conn
+}
+
+fn open(path: &Path) -> Connection {
+    let conn = Connection::open(path).unwrap();
+    praxis_graph::init(&conn).unwrap();
+    conn
+}
+
+// Tokens need a database file: their flocks live in a folder beside it. One
+// folder per test process, one file per test.
+fn file_db(name: &str) -> Connection {
+    let dir = std::env::temp_dir().join(format!("praxis-graph-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    open(&dir.join(format!("{name}.db")))
 }
 
 fn refused(result: praxis_graph::Result<impl std::fmt::Debug>) -> String {
@@ -251,20 +268,20 @@ fn dag_acyclicity_across_all_three_edge_types() {
 
 #[test]
 fn one_token_per_claim() {
-    let mut conn = db();
+    let mut conn = file_db("one_token");
     let a = praxis_graph::claim(&mut conn, "a").unwrap();
     let held = praxis_graph::acquire(&conn, &a, "runner-1").unwrap();
-    assert!(
-        refused(praxis_graph::acquire(&conn, &a, "runner-2"))
-            .contains("UNIQUE constraint failed: token.claim")
-    );
+    assert!(matches!(
+        praxis_graph::acquire(&conn, &a, "runner-2"),
+        Err(Error::Held(id)) if id == a
+    ));
     praxis_graph::release(&conn, held).unwrap();
     praxis_graph::acquire(&conn, &a, "runner-2").unwrap();
 }
 
 #[test]
 fn active_token_blocks_accept() {
-    let mut conn = db();
+    let mut conn = file_db("active_token");
     let a = praxis_graph::claim(&mut conn, "a").unwrap();
     let held = praxis_graph::acquire(&conn, &a, "runner").unwrap();
     assert!(matches!(
@@ -273,6 +290,81 @@ fn active_token_blocks_accept() {
     ));
     praxis_graph::release(&conn, held).unwrap();
     praxis_graph::accept(&mut conn, &a).unwrap();
+}
+
+#[test]
+fn an_in_memory_database_has_no_tokens() {
+    let mut conn = db();
+    let a = praxis_graph::claim(&mut conn, "a").unwrap();
+    assert!(matches!(
+        praxis_graph::acquire(&conn, &a, "runner"),
+        Err(Error::NoLockDir)
+    ));
+}
+
+// Dropping a token without `release` closes its flock's descriptor, as the
+// kernel does when the holder exits: the row stays, and nothing honors it.
+#[test]
+fn a_row_whose_flock_is_free_is_a_dead_holders() {
+    let mut conn = file_db("dead_row");
+    let a = praxis_graph::claim(&mut conn, "a").unwrap();
+    drop(praxis_graph::acquire(&conn, &a, "runner-1").unwrap());
+    assert_eq!(count(&conn, "token"), 1);
+    let held = praxis_graph::acquire(&conn, &a, "runner-2").unwrap();
+    let holder: String = conn
+        .query_row("SELECT holder FROM token WHERE claim = ?1", [&a], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(holder, "runner-2");
+    drop(held);
+    praxis_graph::accept(&mut conn, &a).unwrap();
+    assert_eq!(count(&conn, "token"), 0);
+}
+
+// Run only as the child of `a_killed_holder_frees_its_claim`: holds px-1 of
+// the database it is given, says so, and waits to be killed.
+#[test]
+#[ignore = "child process of a_killed_holder_frees_its_claim"]
+fn holder() {
+    let conn = open(Path::new(&std::env::var("PRAXIS_HOLDER_DB").unwrap()));
+    let _token = praxis_graph::acquire(&conn, "px-1", "child").unwrap();
+    println!("held");
+    std::io::stdin().read_line(&mut String::new()).unwrap();
+}
+
+#[test]
+fn a_killed_holder_frees_its_claim() {
+    let mut conn = file_db("killed");
+    let a = praxis_graph::claim(&mut conn, "a").unwrap();
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .args(["--ignored", "--exact", "holder", "--nocapture"])
+        .env("PRAXIS_HOLDER_DB", conn.path().unwrap())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    assert!(
+        BufReader::new(child.stdout.take().unwrap())
+            .lines()
+            .map(Result::unwrap)
+            .any(|line| line == "held")
+    );
+    assert!(matches!(
+        praxis_graph::acquire(&conn, &a, "parent"),
+        Err(Error::Held(_))
+    ));
+    assert!(matches!(
+        praxis_graph::accept(&mut conn, &a),
+        Err(Error::Locked(_))
+    ));
+    // SIGKILL: the child runs no cleanup and never calls `release`.
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert_eq!(count(&conn, "token"), 1);
+    praxis_graph::accept(&mut conn, &a).unwrap();
+    assert_eq!(count(&conn, "token"), 0);
+    praxis_graph::acquire(&conn, &a, "parent").unwrap();
 }
 
 #[test]
@@ -340,7 +432,7 @@ fn prove_records_material_and_dependency_forms() {
 
 #[test]
 fn rebuild_reproduces_every_projection() {
-    let mut conn = db();
+    let mut conn = file_db("rebuild");
     let t = tree(&mut conn);
     praxis_graph::prove(&mut conn, &t.implement, "hash-a").unwrap();
     praxis_graph::prove(&mut conn, &t.verify, "hash-b").unwrap();

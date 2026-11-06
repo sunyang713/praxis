@@ -9,14 +9,18 @@
 
 use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 use std::fmt;
+use std::fs::{File, TryLockError};
 
 #[derive(Debug)]
 pub enum Error {
     Sql(rusqlite::Error),
+    Io(std::io::Error),
     NoClaim(String),
     NoNewClaim(usize),
     Locked(String),
+    Held(String),
     NotHeld(String),
+    NoLockDir,
     Cycle,
     UnknownEvent(String),
 }
@@ -29,14 +33,23 @@ impl From<rusqlite::Error> for Error {
     }
 }
 
+impl From<std::io::Error> for Error {
+    fn from(e: std::io::Error) -> Self {
+        Self::Io(e)
+    }
+}
+
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Sql(e) => write!(f, "{e}"),
+            Self::Io(e) => write!(f, "{e}"),
             Self::NoClaim(id) => write!(f, "no claim {id}"),
             Self::NoNewClaim(i) => write!(f, "compose has no new claim {i}"),
             Self::Locked(id) => write!(f, "an active token blocks accept of {id}"),
+            Self::Held(id) => write!(f, "another live holder has the token on {id}"),
             Self::NotHeld(id) => write!(f, "token on {id} is not held"),
+            Self::NoLockDir => write!(f, "an in-memory database has no lock folder"),
             Self::Cycle => write!(f, "compose would close a cycle"),
             Self::UnknownEvent(kind) => write!(f, "unknown proof event type {kind}"),
         }
@@ -47,10 +60,13 @@ impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Sql(e) => Some(e),
+            Self::Io(e) => Some(e),
             Self::NoClaim(_)
             | Self::NoNewClaim(_)
             | Self::Locked(_)
+            | Self::Held(_)
             | Self::NotHeld(_)
+            | Self::NoLockDir
             | Self::Cycle
             | Self::UnknownEvent(_) => None,
         }
@@ -106,11 +122,16 @@ impl Event {
     }
 }
 
-/// The claim mutex (PD10): made only by `acquire`, spent only by `release`.
-#[derive(Debug, PartialEq, Eq)]
+/// The claim mutex (PD10, P9): an exclusive `flock` on `<db>.lock/<claim>`,
+/// held as long as this value lives, and a `token` row naming the holder.
+/// The kernel drops the flock when the holder's process exits, SIGKILL
+/// included, so a row whose flock is free belongs to a dead holder. Made only
+/// by `acquire`, spent only by `release`.
+#[derive(Debug)]
 pub struct Token {
     claim: String,
     holder: String,
+    _flock: File,
 }
 
 impl Token {
@@ -191,18 +212,31 @@ pub fn reject(conn: &mut Connection, claim: &str) -> Result<()> {
     append(conn, |_| Ok((claim.to_owned(), Event::Reject, ())))
 }
 
+/// Takes the claim's flock without waiting: a live holder makes it `Held`.
+/// Once the flock is taken, any row for the claim is a dead holder's, and the
+/// new holder replaces it.
 pub fn acquire(conn: &Connection, claim: &str, holder: &str) -> Result<Token> {
+    conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM claim WHERE id = ?1)",
+        [claim],
+        |r| r.get::<_, bool>(0),
+    )?
+    .then_some(())
+    .ok_or_else(|| Error::NoClaim(claim.to_owned()))?;
+    let flock = take(conn, claim)?.ok_or_else(|| Error::Held(claim.to_owned()))?;
     conn.execute(
-        "INSERT INTO token (claim, holder) VALUES (?1, ?2)",
+        "INSERT INTO token (claim, holder) VALUES (?1, ?2)
+         ON CONFLICT (claim) DO UPDATE SET holder = excluded.holder",
         params![claim, holder],
-    )
-    .map(|_| Token {
+    )?;
+    Ok(Token {
         claim: claim.to_owned(),
         holder: holder.to_owned(),
+        _flock: flock,
     })
-    .map_err(Error::from)
 }
 
+/// Deletes the row, then drops the flock with the token.
 pub fn release(conn: &Connection, token: Token) -> Result<()> {
     conn.execute(
         "DELETE FROM token WHERE claim = ?1 AND holder = ?2",
@@ -210,6 +244,27 @@ pub fn release(conn: &Connection, token: Token) -> Result<()> {
     )
     .map_err(Error::from)
     .and_then(|n| (n == 1).then_some(()).ok_or(Error::NotHeld(token.claim)))
+}
+
+// The claim's flock, if no live process holds it. The lock folder sits beside
+// the database file, so it is a function of the database.
+fn take(conn: &Connection, claim: &str) -> Result<Option<File>> {
+    let dir = conn
+        .path()
+        .filter(|db| !db.is_empty())
+        .map(|db| std::path::PathBuf::from(format!("{db}.lock")))
+        .ok_or(Error::NoLockDir)?;
+    std::fs::create_dir_all(&dir)?;
+    let file = File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join(claim))?;
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(TryLockError::WouldBlock) => Ok(None),
+        Err(TryLockError::Error(e)) => Err(Error::Io(e)),
+    }
 }
 
 /// Replays the proof log from the first event into empty projections. The
@@ -280,14 +335,25 @@ fn append<T>(
             .ok_or_else(|| Error::NoClaim(claim.clone()))
     };
     // A claim event names a fresh id; every other event names a claim that
-    // exists; accept also needs no active token (complete-spec `:130`).
+    // exists; accept also needs no active token (complete-spec `:130`). A row
+    // is active only while its flock is held: a free flock means its holder
+    // died, and the row goes.
     match &event {
         Event::Claim { .. } => Ok(()),
         Event::Compose { .. } | Event::Prove { .. } | Event::Reject => present(),
         Event::Accept => present().and_then(|()| {
-            (!exists("SELECT EXISTS (SELECT 1 FROM token WHERE claim = ?1)")?)
-                .then_some(())
-                .ok_or_else(|| Error::Locked(claim.clone()))
+            if exists("SELECT EXISTS (SELECT 1 FROM token WHERE claim = ?1)")? {
+                take(&tx, &claim)?.map_or_else(
+                    || Err(Error::Locked(claim.clone())),
+                    |_flock| {
+                        tx.execute("DELETE FROM token WHERE claim = ?1", [&claim])
+                            .map(drop)
+                            .map_err(Error::from)
+                    },
+                )
+            } else {
+                Ok(())
+            }
         }),
     }?;
     let (seq, ts): (i64, String) = tx.query_row(
