@@ -104,10 +104,41 @@ CREATE TRIGGER IF NOT EXISTS accept_needs_true_parts BEFORE INSERT ON truth
 WHEN EXISTS (SELECT 1 FROM part p WHERE p.of = NEW.claim AND p.claim NOT IN (SELECT claim FROM truth))
 BEGIN SELECT RAISE(ABORT, 'unresolved parts block accept'); END;
 
--- The claim mutex (PD10): live state, not a projection. No event writes it,
--- so a rebuild leaves it as it is. A row counts only while its holder keeps
--- the flock on `<db>.lock/<claim>` (P9); the kernel frees that on exit.
+-- The claim mutex (PD10) as a lease with a fencing epoch (P13). Live state,
+-- not a projection: no event writes it, and a rebuild leaves it as it is. A
+-- lease is held while `expires` is ahead of the database's own clock, the one
+-- clock every holder shares. The row outlives its leases, so `epoch` only
+-- grows: a holder whose lease lapsed can never write as its successor.
 CREATE TABLE IF NOT EXISTS token (
-  claim  TEXT PRIMARY KEY REFERENCES claim,
-  holder TEXT NOT NULL
+  claim   TEXT PRIMARY KEY REFERENCES claim,
+  holder  TEXT NOT NULL,
+  epoch   INTEGER NOT NULL CHECK (epoch > 0),
+  expires REAL NOT NULL
 );
+CREATE TRIGGER IF NOT EXISTS token_keeps_its_epoch BEFORE DELETE ON token
+BEGIN SELECT RAISE(ABORT, 'a token row keeps its epoch'); END;
+CREATE TRIGGER IF NOT EXISTS token_epoch_grows BEFORE UPDATE OF epoch ON token
+WHEN NEW.epoch <= OLD.epoch
+BEGIN SELECT RAISE(ABORT, 'a token epoch only grows'); END;
+
+-- The epoch an event was written under, for events a lease holder writes.
+-- Part of the log: append-only like the rest of it.
+CREATE TABLE IF NOT EXISTS proof_fence (
+  seq   INTEGER PRIMARY KEY REFERENCES proof,
+  epoch INTEGER NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS proof_fence_no_update BEFORE UPDATE ON proof_fence BEGIN SELECT RAISE(ABORT, 'proof is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS proof_fence_no_delete BEFORE DELETE ON proof_fence BEGIN SELECT RAISE(ABORT, 'proof is append-only'); END;
+
+-- Event preconditions on live state are triggers on the log, not on the
+-- projections: replay re-projects without inserting into the log, so these
+-- judge each event once, when it is written.
+CREATE TRIGGER IF NOT EXISTS fence_needs_the_live_epoch BEFORE INSERT ON proof_fence
+WHEN NOT EXISTS (
+  SELECT 1 FROM proof p JOIN token t ON t.claim = p.claim
+  WHERE p.seq = NEW.seq AND t.epoch = NEW.epoch AND t.expires > unixepoch('subsec'))
+BEGIN SELECT RAISE(ABORT, 'a lapsed or superseded token cannot write'); END;
+CREATE TRIGGER IF NOT EXISTS accept_needs_no_live_token BEFORE INSERT ON proof
+WHEN NEW.type = 'accept' AND EXISTS (
+  SELECT 1 FROM token WHERE claim = NEW.claim AND expires > unixepoch('subsec'))
+BEGIN SELECT RAISE(ABORT, 'an active token blocks accept'); END;

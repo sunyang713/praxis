@@ -3,24 +3,22 @@
 //! values, never the CAS (`praxis-automata-spec.md:747`, `:761`).
 //!
 //! Every write is one of five events (complete-spec `:28-36`), appended to the
-//! proof log and projected in the same transaction. Invariants that hold of the
-//! tables are constraints and triggers in `schema.sql`; the two that read live
-//! state or a whole closure (the token, acyclicity) are checks here.
+//! proof log and projected in the same transaction. The invariants are
+//! constraints and triggers in `schema.sql`, the claim mutex's included
+//! (P13). Two checks are here: that an event's claim exists, and acyclicity,
+//! which walks a closure.
 
-use rusqlite::{Connection, Transaction, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use std::fmt;
-use std::fs::{File, TryLockError};
+use std::time::Duration;
 
 #[derive(Debug)]
 pub enum Error {
     Sql(rusqlite::Error),
-    Io(std::io::Error),
     NoClaim(String),
     NoNewClaim(usize),
-    Locked(String),
     Held(String),
-    NotHeld(String),
-    NoLockDir,
+    Lapsed(String),
     Cycle,
     UnknownEvent(String),
 }
@@ -33,23 +31,14 @@ impl From<rusqlite::Error> for Error {
     }
 }
 
-impl From<std::io::Error> for Error {
-    fn from(e: std::io::Error) -> Self {
-        Self::Io(e)
-    }
-}
-
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Sql(e) => write!(f, "{e}"),
-            Self::Io(e) => write!(f, "{e}"),
             Self::NoClaim(id) => write!(f, "no claim {id}"),
             Self::NoNewClaim(i) => write!(f, "compose has no new claim {i}"),
-            Self::Locked(id) => write!(f, "an active token blocks accept of {id}"),
-            Self::Held(id) => write!(f, "another live holder has the token on {id}"),
-            Self::NotHeld(id) => write!(f, "token on {id} is not held"),
-            Self::NoLockDir => write!(f, "an in-memory database has no lock folder"),
+            Self::Held(id) => write!(f, "a live lease holds {id}"),
+            Self::Lapsed(id) => write!(f, "the lease on {id} lapsed or was superseded"),
             Self::Cycle => write!(f, "compose would close a cycle"),
             Self::UnknownEvent(kind) => write!(f, "unknown proof event type {kind}"),
         }
@@ -60,13 +49,10 @@ impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Sql(e) => Some(e),
-            Self::Io(e) => Some(e),
             Self::NoClaim(_)
             | Self::NoNewClaim(_)
-            | Self::Locked(_)
             | Self::Held(_)
-            | Self::NotHeld(_)
-            | Self::NoLockDir
+            | Self::Lapsed(_)
             | Self::Cycle
             | Self::UnknownEvent(_) => None,
         }
@@ -122,21 +108,22 @@ impl Event {
     }
 }
 
-/// The claim mutex (PD10, P9): an exclusive `flock` on `<db>.lock/<claim>`,
-/// held as long as this value lives, and a `token` row naming the holder.
-/// The kernel drops the flock when the holder's process exits, SIGKILL
-/// included, so a row whose flock is free belongs to a dead holder. Made only
-/// by `acquire`, spent only by `release`.
-#[derive(Debug)]
+/// A lease on a claim (PD10, P13): the claim and the epoch it was granted at.
+/// Made only by `acquire`, extended by `renew`, spent by `release`. The
+/// database, not this value, decides whether it is still live.
+#[derive(Debug, PartialEq, Eq)]
 pub struct Token {
     claim: String,
-    holder: String,
-    _flock: File,
+    epoch: i64,
 }
 
 impl Token {
     pub fn claim(&self) -> &str {
         &self.claim
+    }
+
+    pub fn epoch(&self) -> i64 {
+        self.epoch
     }
 }
 
@@ -146,7 +133,7 @@ pub fn init(conn: &Connection) -> Result<()> {
 }
 
 pub fn claim(conn: &mut Connection, request: &str) -> Result<String> {
-    append(conn, |tx| {
+    append(conn, None, |tx| {
         fresh(tx, 1).map(|ids| {
             let id = ids.concat();
             (
@@ -163,7 +150,7 @@ pub fn claim(conn: &mut Connection, request: &str) -> Result<String> {
 /// Creates `plan.claims` and its edges under `parent` as one event; returns
 /// the new ids in plan order.
 pub fn compose(conn: &mut Connection, parent: &str, plan: &Compose) -> Result<Vec<String>> {
-    append(conn, |tx| {
+    append(conn, None, |tx| {
         let ids = fresh(tx, plan.claims.len())?;
         let at = |r: &Ref| match r {
             Ref::New(i) => ids.get(*i).cloned().ok_or(Error::NoNewClaim(*i)),
@@ -189,9 +176,10 @@ pub fn compose(conn: &mut Connection, parent: &str, plan: &Compose) -> Result<Ve
     })
 }
 
-/// Attaches `form`, a CAS hash, as the claim's material.
+/// Attaches `form`, a CAS hash, as the claim's material, outside any lease
+/// (the human path, complete-spec `:562`).
 pub fn prove(conn: &mut Connection, claim: &str, form: &str) -> Result<()> {
-    append(conn, |_| {
+    append(conn, None, |_| {
         Ok((
             claim.to_owned(),
             Event::Prove {
@@ -202,69 +190,77 @@ pub fn prove(conn: &mut Connection, claim: &str, form: &str) -> Result<()> {
     })
 }
 
+/// Proves as the lease holder: the event records the token's epoch, and the
+/// log refuses it unless that epoch is the claim's live one.
+pub fn prove_holding(conn: &mut Connection, token: &Token, form: &str) -> Result<()> {
+    append(conn, Some(token.epoch), |_| {
+        Ok((
+            token.claim.clone(),
+            Event::Prove {
+                form: form.to_owned(),
+            },
+            (),
+        ))
+    })
+}
+
 pub fn accept(conn: &mut Connection, claim: &str) -> Result<()> {
-    append(conn, |_| Ok((claim.to_owned(), Event::Accept, ())))
+    append(conn, None, |_| Ok((claim.to_owned(), Event::Accept, ())))
 }
 
 /// Clears the claim's truth and, transitively, that of every claim it is a
 /// part of and every claim that depends on it (complete-spec `:381`).
 pub fn reject(conn: &mut Connection, claim: &str) -> Result<()> {
-    append(conn, |_| Ok((claim.to_owned(), Event::Reject, ())))
+    append(conn, None, |_| Ok((claim.to_owned(), Event::Reject, ())))
 }
 
-/// Takes the claim's flock without waiting: a live holder makes it `Held`.
-/// Once the flock is taken, any row for the claim is a dead holder's, and the
-/// new holder replaces it.
-pub fn acquire(conn: &Connection, claim: &str, holder: &str) -> Result<Token> {
+/// Grants a lease of `lease` on the claim at the next epoch, unless a live
+/// lease holds it (`Held`). One statement: the take-over condition is its
+/// `WHERE`.
+pub fn acquire(conn: &Connection, claim: &str, holder: &str, lease: Duration) -> Result<Token> {
     conn.query_row(
-        "SELECT EXISTS (SELECT 1 FROM claim WHERE id = ?1)",
-        [claim],
-        |r| r.get::<_, bool>(0),
-    )?
-    .then_some(())
-    .ok_or_else(|| Error::NoClaim(claim.to_owned()))?;
-    let flock = take(conn, claim)?.ok_or_else(|| Error::Held(claim.to_owned()))?;
-    conn.execute(
-        "INSERT INTO token (claim, holder) VALUES (?1, ?2)
-         ON CONFLICT (claim) DO UPDATE SET holder = excluded.holder",
-        params![claim, holder],
-    )?;
-    Ok(Token {
+        "INSERT INTO token (claim, holder, epoch, expires)
+         VALUES (?1, ?2, 1, unixepoch('subsec') + ?3)
+         ON CONFLICT (claim) DO UPDATE
+           SET holder = excluded.holder, epoch = token.epoch + 1, expires = excluded.expires
+           WHERE token.expires <= unixepoch('subsec')
+         RETURNING epoch",
+        params![claim, holder, lease.as_secs_f64()],
+        |r| r.get(0),
+    )
+    .optional()?
+    .map(|epoch| Token {
         claim: claim.to_owned(),
-        holder: holder.to_owned(),
-        _flock: flock,
+        epoch,
+    })
+    .ok_or_else(|| Error::Held(claim.to_owned()))
+}
+
+/// Extends a live lease to `lease` from now. A lapsed or superseded one is
+/// gone: the holder stops (`Lapsed`).
+pub fn renew(conn: &Connection, token: &Token, lease: Duration) -> Result<()> {
+    conn.execute(
+        "UPDATE token SET expires = unixepoch('subsec') + ?3
+         WHERE claim = ?1 AND epoch = ?2 AND expires > unixepoch('subsec')",
+        params![token.claim, token.epoch, lease.as_secs_f64()],
+    )
+    .map_err(Error::from)
+    .and_then(|n| {
+        (n == 1)
+            .then_some(())
+            .ok_or_else(|| Error::Lapsed(token.claim.clone()))
     })
 }
 
-/// Deletes the row, then drops the flock with the token.
+/// Ends a live lease now. The row stays, keeping its epoch.
 pub fn release(conn: &Connection, token: Token) -> Result<()> {
     conn.execute(
-        "DELETE FROM token WHERE claim = ?1 AND holder = ?2",
-        params![token.claim, token.holder],
+        "UPDATE token SET expires = unixepoch('subsec')
+         WHERE claim = ?1 AND epoch = ?2 AND expires > unixepoch('subsec')",
+        params![token.claim, token.epoch],
     )
     .map_err(Error::from)
-    .and_then(|n| (n == 1).then_some(()).ok_or(Error::NotHeld(token.claim)))
-}
-
-// The claim's flock, if no live process holds it. The lock folder sits beside
-// the database file, so it is a function of the database.
-fn take(conn: &Connection, claim: &str) -> Result<Option<File>> {
-    let dir = conn
-        .path()
-        .filter(|db| !db.is_empty())
-        .map(|db| std::path::PathBuf::from(format!("{db}.lock")))
-        .ok_or(Error::NoLockDir)?;
-    std::fs::create_dir_all(&dir)?;
-    let file = File::options()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(dir.join(claim))?;
-    match file.try_lock() {
-        Ok(()) => Ok(Some(file)),
-        Err(TryLockError::WouldBlock) => Ok(None),
-        Err(TryLockError::Error(e)) => Err(Error::Io(e)),
-    }
+    .and_then(|n| (n == 1).then_some(()).ok_or(Error::Lapsed(token.claim)))
 }
 
 /// Replays the proof log from the first event into empty projections. The
@@ -319,48 +315,42 @@ const COMPOSE_LOG: [&str; 4] = [
     "INSERT INTO proof_compose_supersede (seq, claim, of) VALUES (?1, ?2, ?3)",
 ];
 
-// One command, one event: check live state, log, project, all in one write
-// transaction. `build` runs inside it, so the ids it allocates cannot race
-// another writer.
+// One command, one event: check, log, project, all in one write transaction.
+// `build` runs inside it, so the ids it allocates cannot race another writer.
+// `fence` is the epoch of the lease the event is written under, if any.
 fn append<T>(
     conn: &mut Connection,
+    fence: Option<i64>,
     build: impl FnOnce(&Transaction) -> Result<(String, Event, T)>,
 ) -> Result<T> {
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let (claim, event, out) = build(&tx)?;
-    let exists = |sql: &str| tx.query_row(sql, [&claim], |r| r.get::<_, bool>(0));
-    let present = || {
-        exists("SELECT EXISTS (SELECT 1 FROM claim WHERE id = ?1)")?
-            .then_some(())
-            .ok_or_else(|| Error::NoClaim(claim.clone()))
-    };
     // A claim event names a fresh id; every other event names a claim that
-    // exists; accept also needs no active token (complete-spec `:130`). A row
-    // is active only while its flock is held: a free flock means its holder
-    // died, and the row goes.
+    // exists.
     match &event {
         Event::Claim { .. } => Ok(()),
-        Event::Compose { .. } | Event::Prove { .. } | Event::Reject => present(),
-        Event::Accept => present().and_then(|()| {
-            if exists("SELECT EXISTS (SELECT 1 FROM token WHERE claim = ?1)")? {
-                take(&tx, &claim)?.map_or_else(
-                    || Err(Error::Locked(claim.clone())),
-                    |_flock| {
-                        tx.execute("DELETE FROM token WHERE claim = ?1", [&claim])
-                            .map(drop)
-                            .map_err(Error::from)
-                    },
-                )
-            } else {
-                Ok(())
-            }
-        }),
+        Event::Compose { .. } | Event::Prove { .. } | Event::Accept | Event::Reject => tx
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM claim WHERE id = ?1)",
+                [&claim],
+                |r| r.get::<_, bool>(0),
+            )?
+            .then_some(())
+            .ok_or_else(|| Error::NoClaim(claim.clone())),
     }?;
     let (seq, ts): (i64, String) = tx.query_row(
         "INSERT INTO proof (claim, type) VALUES (?1, ?2) RETURNING seq, ts",
         params![claim, event.kind()],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
+    fence
+        .map(|epoch| {
+            tx.execute(
+                "INSERT INTO proof_fence (seq, epoch) VALUES (?1, ?2)",
+                params![seq, epoch],
+            )
+        })
+        .transpose()?;
     match &event {
         Event::Claim { request } => tx
             .execute(

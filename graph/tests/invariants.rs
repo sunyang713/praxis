@@ -1,31 +1,16 @@
 //! One test per invariant of complete-spec `:118-134` that the graph owns,
-//! each driving the violation and reading the refusal, plus replay.
+//! each driving the violation and reading the refusal, plus replay and the
+//! claim mutex as a fenced lease (P13).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_graph::{Compose, Error, Ref};
 use rusqlite::Connection;
-use std::io::{BufRead, BufReader};
-use std::path::Path;
-use std::process::{Command, Stdio};
+use std::time::Duration;
 
 fn db() -> Connection {
     let conn = Connection::open_in_memory().unwrap();
     praxis_graph::init(&conn).unwrap();
     conn
-}
-
-fn open(path: &Path) -> Connection {
-    let conn = Connection::open(path).unwrap();
-    praxis_graph::init(&conn).unwrap();
-    conn
-}
-
-// Tokens need a database file: their flocks live in a folder beside it. One
-// folder per test process, one file per test.
-fn file_db(name: &str) -> Connection {
-    let dir = std::env::temp_dir().join(format!("praxis-graph-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    open(&dir.join(format!("{name}.db")))
 }
 
 fn refused(result: praxis_graph::Result<impl std::fmt::Debug>) -> String {
@@ -46,6 +31,14 @@ fn deps(claim: &str, on: &str) -> Compose {
         deps: vec![(existing(claim), existing(on))],
         ..Compose::default()
     }
+}
+
+// A lease no test outlives, and one that lapses within a test's sleep.
+const LONG: Duration = Duration::from_secs(60);
+const SHORT: Duration = Duration::from_millis(50);
+
+fn lapse() {
+    std::thread::sleep(SHORT * 3);
 }
 
 struct Tree {
@@ -83,12 +76,15 @@ fn tree(conn: &mut Connection) -> Tree {
 #[test]
 fn proof_log_is_append_only() {
     let mut conn = db();
-    tree(&mut conn);
+    let t = tree(&mut conn);
+    let held = praxis_graph::acquire(&conn, &t.implement, "runner", LONG).unwrap();
+    praxis_graph::prove_holding(&mut conn, &held, "hash").unwrap();
     [
         "UPDATE proof SET claim = 'x'",
         "DELETE FROM proof",
         "UPDATE proof_claim SET request = 'x'",
         "DELETE FROM proof_compose_dep",
+        "DELETE FROM proof_fence",
     ]
     .iter()
     .for_each(|sql| {
@@ -160,6 +156,10 @@ fn every_event_but_claim_names_an_existing_claim() {
             &deps(&root, "px-9")
         ))
         .contains("FOREIGN KEY constraint failed")
+    );
+    assert!(
+        refused(praxis_graph::acquire(&conn, "px-9", "runner", LONG))
+            .contains("FOREIGN KEY constraint failed")
     );
     assert!(matches!(
         praxis_graph::compose(
@@ -267,104 +267,98 @@ fn dag_acyclicity_across_all_three_edge_types() {
 }
 
 #[test]
-fn one_token_per_claim() {
-    let mut conn = file_db("one_token");
+fn one_live_lease_per_claim() {
+    let mut conn = db();
     let a = praxis_graph::claim(&mut conn, "a").unwrap();
-    let held = praxis_graph::acquire(&conn, &a, "runner-1").unwrap();
+    let first = praxis_graph::acquire(&conn, &a, "runner-1", LONG).unwrap();
+    assert_eq!(first.epoch(), 1);
     assert!(matches!(
-        praxis_graph::acquire(&conn, &a, "runner-2"),
+        praxis_graph::acquire(&conn, &a, "runner-2", LONG),
         Err(Error::Held(id)) if id == a
     ));
-    praxis_graph::release(&conn, held).unwrap();
-    praxis_graph::acquire(&conn, &a, "runner-2").unwrap();
+    praxis_graph::release(&conn, first).unwrap();
+    assert_eq!(
+        praxis_graph::acquire(&conn, &a, "runner-2", LONG)
+            .unwrap()
+            .epoch(),
+        2
+    );
 }
 
 #[test]
 fn active_token_blocks_accept() {
-    let mut conn = file_db("active_token");
+    let mut conn = db();
     let a = praxis_graph::claim(&mut conn, "a").unwrap();
-    let held = praxis_graph::acquire(&conn, &a, "runner").unwrap();
-    assert!(matches!(
-        praxis_graph::accept(&mut conn, &a),
-        Err(Error::Locked(id)) if id == a
-    ));
+    let held = praxis_graph::acquire(&conn, &a, "runner", LONG).unwrap();
+    assert!(refused(praxis_graph::accept(&mut conn, &a)).contains("an active token blocks accept"));
     praxis_graph::release(&conn, held).unwrap();
     praxis_graph::accept(&mut conn, &a).unwrap();
 }
 
+// A holder that stops renewing, by death or by sleep, loses the claim when
+// its lease runs out, and nothing it does afterwards counts.
 #[test]
-fn an_in_memory_database_has_no_tokens() {
+fn a_lapsed_lease_frees_the_claim_and_fences_its_holder() {
     let mut conn = db();
     let a = praxis_graph::claim(&mut conn, "a").unwrap();
-    assert!(matches!(
-        praxis_graph::acquire(&conn, &a, "runner"),
-        Err(Error::NoLockDir)
-    ));
-}
-
-// Dropping a token without `release` closes its flock's descriptor, as the
-// kernel does when the holder exits: the row stays, and nothing honors it.
-#[test]
-fn a_row_whose_flock_is_free_is_a_dead_holders() {
-    let mut conn = file_db("dead_row");
-    let a = praxis_graph::claim(&mut conn, "a").unwrap();
-    drop(praxis_graph::acquire(&conn, &a, "runner-1").unwrap());
-    assert_eq!(count(&conn, "token"), 1);
-    let held = praxis_graph::acquire(&conn, &a, "runner-2").unwrap();
-    let holder: String = conn
-        .query_row("SELECT holder FROM token WHERE claim = ?1", [&a], |r| {
-            r.get(0)
-        })
-        .unwrap();
-    assert_eq!(holder, "runner-2");
-    drop(held);
+    let stale = praxis_graph::acquire(&conn, &a, "sleeper", SHORT).unwrap();
+    lapse();
     praxis_graph::accept(&mut conn, &a).unwrap();
-    assert_eq!(count(&conn, "token"), 0);
-}
-
-// Run only as the child of `a_killed_holder_frees_its_claim`: holds px-1 of
-// the database it is given, says so, and waits to be killed.
-#[test]
-#[ignore = "child process of a_killed_holder_frees_its_claim"]
-fn holder() {
-    let conn = open(Path::new(&std::env::var("PRAXIS_HOLDER_DB").unwrap()));
-    let _token = praxis_graph::acquire(&conn, "px-1", "child").unwrap();
-    println!("held");
-    std::io::stdin().read_line(&mut String::new()).unwrap();
-}
-
-#[test]
-fn a_killed_holder_frees_its_claim() {
-    let mut conn = file_db("killed");
-    let a = praxis_graph::claim(&mut conn, "a").unwrap();
-    let mut child = Command::new(std::env::current_exe().unwrap())
-        .args(["--ignored", "--exact", "holder", "--nocapture"])
-        .env("PRAXIS_HOLDER_DB", conn.path().unwrap())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
+    let live = praxis_graph::acquire(&conn, &a, "successor", LONG).unwrap();
+    assert_eq!(live.epoch(), 2);
+    let before = count(&conn, "proof");
     assert!(
-        BufReader::new(child.stdout.take().unwrap())
-            .lines()
-            .map(Result::unwrap)
-            .any(|line| line == "held")
+        refused(praxis_graph::prove_holding(&mut conn, &stale, "late"))
+            .contains("a lapsed or superseded token cannot write")
     );
+    assert_eq!(count(&conn, "proof"), before);
     assert!(matches!(
-        praxis_graph::acquire(&conn, &a, "parent"),
+        praxis_graph::renew(&conn, &stale, LONG),
+        Err(Error::Lapsed(_))
+    ));
+    assert!(matches!(
+        praxis_graph::release(&conn, stale),
+        Err(Error::Lapsed(_))
+    ));
+    praxis_graph::prove_holding(&mut conn, &live, "on time").unwrap();
+    let fence: i64 = conn
+        .query_row("SELECT epoch FROM proof_fence", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(fence, 2);
+}
+
+#[test]
+fn renewal_keeps_the_lease() {
+    let mut conn = db();
+    let a = praxis_graph::claim(&mut conn, "a").unwrap();
+    let held = praxis_graph::acquire(&conn, &a, "runner", SHORT).unwrap();
+    praxis_graph::renew(&conn, &held, LONG).unwrap();
+    lapse();
+    assert!(matches!(
+        praxis_graph::acquire(&conn, &a, "rival", LONG),
         Err(Error::Held(_))
     ));
-    assert!(matches!(
-        praxis_graph::accept(&mut conn, &a),
-        Err(Error::Locked(_))
-    ));
-    // SIGKILL: the child runs no cleanup and never calls `release`.
-    child.kill().unwrap();
-    child.wait().unwrap();
-    assert_eq!(count(&conn, "token"), 1);
-    praxis_graph::accept(&mut conn, &a).unwrap();
-    assert_eq!(count(&conn, "token"), 0);
-    praxis_graph::acquire(&conn, &a, "parent").unwrap();
+    praxis_graph::prove_holding(&mut conn, &held, "still mine").unwrap();
+}
+
+#[test]
+fn a_token_row_keeps_its_epoch() {
+    let mut conn = db();
+    let a = praxis_graph::claim(&mut conn, "a").unwrap();
+    praxis_graph::release(&conn, praxis_graph::acquire(&conn, &a, "r", LONG).unwrap()).unwrap();
+    praxis_graph::acquire(&conn, &a, "r", LONG).unwrap();
+    assert!(
+        conn.execute("DELETE FROM token", [])
+            .unwrap_err()
+            .to_string()
+            .contains("a token row keeps its epoch")
+    );
+    assert!(
+        conn.execute("UPDATE token SET epoch = 1", [])
+            .unwrap_err()
+            .to_string()
+            .contains("a token epoch only grows")
+    );
 }
 
 #[test]
@@ -432,7 +426,7 @@ fn prove_records_material_and_dependency_forms() {
 
 #[test]
 fn rebuild_reproduces_every_projection() {
-    let mut conn = file_db("rebuild");
+    let mut conn = db();
     let t = tree(&mut conn);
     praxis_graph::prove(&mut conn, &t.implement, "hash-a").unwrap();
     praxis_graph::prove(&mut conn, &t.verify, "hash-b").unwrap();
@@ -451,7 +445,10 @@ fn rebuild_reproduces_every_projection() {
         },
     )
     .unwrap();
-    let held = praxis_graph::acquire(&conn, &t.implement, "runner").unwrap();
+    // A live lease on an accepted claim: replaying that claim's accept must
+    // not trip the trigger that refuses a new accept under a live lease.
+    let held = praxis_graph::acquire(&conn, &t.implement, "runner", LONG).unwrap();
+    praxis_graph::prove_holding(&mut conn, &held, "hash-a2").unwrap();
     let dump = |conn: &Connection| -> Vec<String> {
         [
             "claim",
