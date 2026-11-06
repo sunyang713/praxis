@@ -1,9 +1,10 @@
 //! The delegate protocol's process half (complete-spec `:159-169`,
-//! `:232-241`): a subprocess runs, Praxis keeps its stdout and turns its exit
-//! into a transition event. The delegate leads its own process group, so a
-//! signal to the group reaches everything it started.
+//! `:232-241`): a subprocess reads its whole context on stdin, Praxis keeps
+//! its stdout and turns its exit into a transition event (PD12: no context
+//! files). The delegate leads its own process group, so a signal to the group
+//! reaches everything it started.
 
-use std::io::Read;
+use std::io::{ErrorKind, Read, Write};
 use std::os::unix::process::CommandExt;
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -36,21 +37,33 @@ pub struct Exit {
 // SIGTERM's grace before SIGKILL (complete-spec `:169`).
 const GRACE: Duration = Duration::from_secs(2);
 
-/// Runs `command` with no stdin, in a new process group, for at most `limit`.
-/// At the limit the group gets SIGTERM, then SIGKILL after the grace. When
-/// the leader exits by itself, whatever it left running in its group is
-/// killed, since a delegate has no side channels.
-pub fn run(mut command: Command, limit: Duration) -> std::io::Result<Exit> {
+/// Runs `command` in a new process group with `input` on its stdin, for at
+/// most `limit`. At the limit the group gets SIGTERM, then SIGKILL after the
+/// grace. When the leader exits by itself, whatever it left running in its
+/// group is killed, since a delegate has no side channels.
+pub fn run(mut command: Command, input: Vec<u8>, limit: Duration) -> std::io::Result<Exit> {
     let mut child = command
         .process_group(0)
-        .stdin(Stdio::null())
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()?;
     let group = libc::pid_t::try_from(child.id()).map_err(std::io::Error::other)?;
+    let mut sink = child
+        .stdin
+        .take()
+        .ok_or_else(|| std::io::Error::other("spawned without a stdin pipe"))?;
     let mut out = child
         .stdout
         .take()
         .ok_or_else(|| std::io::Error::other("spawned without a stdout pipe"))?;
+    // Both pipes move on threads, so neither a full stdin nor a full stdout
+    // can stall the wait. Dropping `sink` closes stdin: the input's end. A
+    // delegate may exit before reading all of it; its exit is the result, so
+    // the broken pipe is not.
+    let writer = std::thread::spawn(move || match sink.write_all(&input) {
+        Err(e) if e.kind() == ErrorKind::BrokenPipe => Ok(()),
+        written => written,
+    });
     let reader = std::thread::spawn(move || {
         let mut bytes = Vec::new();
         out.read_to_end(&mut bytes).map(|_| bytes)
@@ -79,6 +92,9 @@ pub fn run(mut command: Command, limit: Duration) -> std::io::Result<Exit> {
     let stdout = reader
         .join()
         .map_err(|panic| std::io::Error::other(format!("stdout reader panicked: {panic:?}")))??;
+    writer
+        .join()
+        .map_err(|panic| std::io::Error::other(format!("stdin writer panicked: {panic:?}")))??;
     let status = exited?;
     let event = match (timed_out, status.code()) {
         (true, _) => Event::Error(Abort::Timeout),
