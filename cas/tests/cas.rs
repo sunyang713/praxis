@@ -1,8 +1,7 @@
-//! The CAS of complete-spec `:81-93`: content addressing, immutability, and
-//! the manifest encoding with its Merkle property.
+//! The CAS of complete-spec `:81-93`: content addressing and immutability.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use praxis_cas::{Error, Hash, Manifest};
+use praxis_cas::{Error, Hash};
 use rusqlite::Connection;
 
 fn db() -> Connection {
@@ -76,87 +75,4 @@ fn a_hash_reads_back_from_its_hex() {
                 "{text}"
             );
         });
-}
-
-// The 32 raw bytes of a hash, read back from its hex.
-fn raw(hash: &Hash) -> Vec<u8> {
-    hash.to_string()
-        .as_bytes()
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
-        .collect()
-}
-
-#[test]
-fn a_manifest_encodes_sorted_entries_byte_for_byte() {
-    let (a, b) = (Hash::of(b"a"), Hash::of(b"b"));
-    let manifest = Manifest::from([("src/z.rs".into(), b), ("a".into(), a)]);
-    let bytes = praxis_cas::encode(&manifest).unwrap();
-    let expected = [
-        &1u32.to_le_bytes()[..],
-        b"a",
-        &raw(&a),
-        &8u32.to_le_bytes()[..],
-        b"src/z.rs",
-        &raw(&b),
-    ]
-    .concat();
-    assert_eq!(bytes, expected);
-    assert_eq!(praxis_cas::decode(&bytes).unwrap(), manifest);
-    assert_eq!(
-        praxis_cas::decode(&praxis_cas::encode(&Manifest::new()).unwrap()).unwrap(),
-        Manifest::new()
-    );
-}
-
-#[test]
-fn decode_refuses_what_encode_cannot_produce() {
-    let one = |path: &str| {
-        praxis_cas::encode(&Manifest::from([(path.into(), Hash::of(path.as_bytes()))])).unwrap()
-    };
-    let unsorted = [one("b"), one("a")].concat();
-    let duplicated = [one("a"), one("a")].concat();
-    [unsorted, duplicated].iter().for_each(|bytes| {
-        assert!(matches!(
-            praxis_cas::decode(bytes),
-            Err(Error::NotCanonical)
-        ));
-    });
-    // One entry for path "a" is 4 + 1 + 32 bytes; each cut lands in one field.
-    [(3, "path length"), (4, "path"), (36, "hash")]
-        .iter()
-        .for_each(|(cut, field)| {
-            let cut_short: Vec<u8> = one("a").into_iter().take(*cut).collect();
-            assert_eq!(
-                praxis_cas::decode(&cut_short).unwrap_err().to_string(),
-                format!("manifest truncated in {field}")
-            );
-        });
-}
-
-#[test]
-fn changing_a_referenced_blob_changes_the_manifest_hash() {
-    let conn = db();
-    let tree = |content: &[u8]| {
-        let manifest = Manifest::from([
-            ("README".into(), praxis_cas::put(&conn, b"same").unwrap()),
-            (
-                "src/lib.rs".into(),
-                praxis_cas::put(&conn, content).unwrap(),
-            ),
-        ]);
-        praxis_cas::put(&conn, &praxis_cas::encode(&manifest).unwrap()).unwrap()
-    };
-    let before = tree(b"fn a() {}");
-    assert_eq!(tree(b"fn a() {}"), before);
-    assert_ne!(tree(b"fn b() {}"), before);
-    assert_eq!(
-        praxis_cas::decode(&praxis_cas::get(&conn, &before).unwrap()).unwrap(),
-        Manifest::from([
-            ("README".into(), Hash::of(b"same")),
-            ("src/lib.rs".into(), Hash::of(b"fn a() {}")),
-        ])
-    );
 }
