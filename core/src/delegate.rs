@@ -35,8 +35,7 @@ pub struct Exit {
 }
 
 /// SIGTERM's grace before SIGKILL (complete-spec `:169`). `run` returns
-/// within `limit + 2 * GRACE`: the grace after SIGTERM, then the bounded wait
-/// after SIGKILL.
+/// within `limit + GRACE`, then as soon as the kernel ends the leader.
 pub const GRACE: Duration = Duration::from_secs(2);
 
 /// Runs `command` in a new process group with `input` on its stdin, for at
@@ -78,12 +77,14 @@ pub fn run(mut command: Command, input: Vec<u8>, limit: Duration) -> std::io::Re
             signal(group, libc::SIGTERM)?;
             let exited = match status.recv_timeout(GRACE) {
                 Ok(exited) => exited,
-                // SIGKILL cannot be caught, so only a member `signal` may not
-                // reach (see below) outlives the second grace.
+                // SIGKILL cannot be caught or ignored: the kernel ends a leader
+                // the runner may signal, so the wait has no bound. complete-spec
+                // `:169` ends at SIGKILL; a leader the runner may not signal is
+                // not a delegate, and no bound would end it.
                 Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {
                     signal(group, libc::SIGKILL)?;
-                    status.recv_timeout(GRACE).map_err(|e| {
-                        std::io::Error::other(format!("group {group} outlived SIGKILL: {e}"))
+                    status.recv().map_err(|e| {
+                        std::io::Error::other(format!("leader {group} left no status: {e}"))
                     })?
                 }
             };
@@ -113,8 +114,7 @@ pub fn run(mut command: Command, input: Vec<u8>, limit: Duration) -> std::io::Re
 // whose remaining members are all zombies answers EPERM instead: seen as
 // "killpg(11058, 9): Operation not permitted" after a timed-out leader was
 // reaped while its killed `sleep` waited for init. EPERM could also mean a
-// live member that changed user; `run`'s bounded wait turns that into an
-// error, not a hang.
+// live member that changed user, which the runner cannot end at all.
 fn signal(group: libc::pid_t, sig: libc::c_int) -> std::io::Result<()> {
     // SAFETY: killpg reads two integers and touches no memory.
     (unsafe { libc::killpg(group, sig) } == 0)

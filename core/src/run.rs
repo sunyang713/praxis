@@ -178,10 +178,10 @@ pub fn run(
             from: BTreeMap::new(),
         }
     };
-    // A lease covers one delegate, which returns within `limit + 2 * GRACE`
+    // A lease covers one delegate, which returns within `limit + GRACE`
     // (`delegate::GRACE`). The fence, not the length, keeps a run correct: a
     // holder whose lease lapsed has its prove refused (P13).
-    let lease = runner.limit + delegate::GRACE * 2;
+    let lease = runner.limit + delegate::GRACE;
     let token = praxis_graph::acquire(conn, claim, &runner.holder, lease)?;
     let machine = bound.machine();
     let walked = {
