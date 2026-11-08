@@ -15,6 +15,8 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
+pub mod notation;
+
 /// Σ = {done, fail}: "Fixed, binary, not extensible" (`:18`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Symbol {
