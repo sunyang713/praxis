@@ -143,10 +143,6 @@ impl std::error::Error for Error {
     }
 }
 
-// Time between two renewals that is not a delegate's: the CAS and log writes
-// after a step, before the next step renews.
-const SLACK: Duration = Duration::from_secs(10);
-
 // A configuration `c = (s, O)` (automata-spec `:76-83`), plus the records so
 // far. O holds each step's latest output: a step that runs again replaces it.
 struct Config<'m> {
@@ -182,8 +178,10 @@ pub fn run(
             from: BTreeMap::new(),
         }
     };
-    // A lease outlasts the longest step: the limit, both graces, the writes.
-    let lease = runner.limit + delegate::GRACE * 2 + SLACK;
+    // A lease covers one delegate, which returns within `limit + 2 * GRACE`
+    // (`delegate::GRACE`). The fence, not the length, keeps a run correct: a
+    // holder whose lease lapsed has its prove refused (P13).
+    let lease = runner.limit + delegate::GRACE * 2;
     let token = praxis_graph::acquire(conn, claim, &runner.holder, lease)?;
     let machine = bound.machine();
     let walked = {
@@ -295,11 +293,12 @@ pub fn run(
         }
     };
     let ran = walked.and_then(|trace| match &trace.end {
-        End::Proved { material, .. } => {
-            praxis_graph::prove_holding(conn, &token, &material.to_string())
-                .map(|()| trace)
-                .map_err(Error::from)
-        }
+        // Renewed first, so no delegate's time stands between the last
+        // renewal and the prove.
+        End::Proved { material, .. } => praxis_graph::renew(conn, &token, lease)
+            .and_then(|()| praxis_graph::prove_holding(conn, &token, &material.to_string()))
+            .map(|()| trace)
+            .map_err(Error::from),
         End::Halted(_) => Ok(trace),
     });
     let released = praxis_graph::release(conn, token);
