@@ -30,7 +30,7 @@ fn runner(steps: usize) -> Runner {
     Runner {
         claude: Claude {
             program: script(("run-echo-claude", "cat")),
-            workspace: PathBuf::from(env!("CARGO_TARGET_TMPDIR")),
+            dir: PathBuf::from(env!("CARGO_TARGET_TMPDIR")),
         },
         holder: "test".into(),
         limit: Duration::from_secs(10),

@@ -1,6 +1,6 @@
-//! Bindings (PD13): a prompt runs as `claude -p` from the workspace with its
-//! text and the context on stdin, and never ends `fail`; a check runs as-is
-//! and its exit code is the verdict.
+//! Bindings (PD13): a prompt runs as `claude -p` from its configured
+//! directory with its text and the context on stdin, and never ends `fail`;
+//! a check runs as-is and its exit code is the verdict.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_core::binding::{self, Binding, Claude};
@@ -20,7 +20,7 @@ fn script(name: &str, body: &str) -> PathBuf {
 fn claude(program: PathBuf) -> Claude {
     Claude {
         program,
-        workspace: Path::new(env!("CARGO_TARGET_TMPDIR"))
+        dir: Path::new(env!("CARGO_TARGET_TMPDIR"))
             .canonicalize()
             .unwrap(),
     }
@@ -30,7 +30,7 @@ const LIMIT: Duration = Duration::from_secs(10);
 
 // The stand-in claude prints its arguments, its cwd, then its stdin.
 #[test]
-fn a_prompt_is_claude_p_from_the_workspace_with_text_then_context_on_stdin() {
+fn a_prompt_is_claude_p_from_its_dir_with_text_then_context_on_stdin() {
     let claude = claude(script("echo-claude", r#"printf '%s|' "$#" "$@"; pwd; cat"#));
     let exit = binding::run(
         &Binding::Prompt(b"the prompt\n".to_vec()),
@@ -42,10 +42,7 @@ fn a_prompt_is_claude_p_from_the_workspace_with_text_then_context_on_stdin() {
     assert_eq!(exit.event, Event::Done);
     assert_eq!(
         String::from_utf8(exit.stdout).unwrap(),
-        format!(
-            "1|-p|{}\nthe prompt\nthe context\n",
-            claude.workspace.display()
-        )
+        format!("1|-p|{}\nthe prompt\nthe context\n", claude.dir.display())
     );
 }
 
@@ -86,13 +83,14 @@ fn a_checks_exit_code_is_the_verdict() {
     assert_eq!(passing.event, Event::Done);
 }
 
-// P6's probe through the prompt runner: the real wrapper, the real workspace.
-// It calls the model, so it runs only by name:
-// `cargo test --release -p praxis-core --test binding -- --ignored --nocapture`.
+// A prompt through a real claude, which lists the CLAUDE.md blocks it
+// loaded. It calls the model, so it runs only by name, with the program and
+// its directory from the environment. djs's P6 probe:
+// `PRAXIS_CLAUDE=~/workspace/bin/claude PRAXIS_DIR=~/workspace
+//  cargo test --release -p praxis-core --test binding -- --ignored --nocapture`.
 #[test]
 #[ignore = "calls the model"]
-fn a_delegate_carries_the_main_sessions_claude_md() {
-    let workspace = Path::new(&std::env::var("HOME").unwrap()).join("workspace");
+fn a_prompt_runs_through_a_real_claude() {
     let exit = binding::run(
         &Binding::Prompt(
             b"Answer from your context only; read no file and call no tool. \
@@ -103,8 +101,12 @@ fn a_delegate_carries_the_main_sessions_claude_md() {
                 .to_vec(),
         ),
         &Claude {
-            program: workspace.join("bin/claude"),
-            workspace,
+            program: std::env::var_os("PRAXIS_CLAUDE")
+                .expect("PRAXIS_CLAUDE names the claude program")
+                .into(),
+            dir: std::env::var_os("PRAXIS_DIR")
+                .expect("PRAXIS_DIR names the directory claude starts in")
+                .into(),
         },
         Vec::new(),
         Duration::from_secs(300),

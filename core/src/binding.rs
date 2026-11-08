@@ -22,12 +22,13 @@ pub enum Binding {
     Check(PathBuf),
 }
 
-/// The one `claude` every prompt runs through (PD5), started from the
-/// workspace (PD11).
+/// The `claude` every prompt runs through, and the directory it starts in.
+/// Both are configuration: Praxis knows neither (PD17). djs passes its one
+/// wrapper and `~/workspace` (its PD5, PD11).
 #[derive(Clone, Debug)]
 pub struct Claude {
     pub program: PathBuf,
-    pub workspace: PathBuf,
+    pub dir: PathBuf,
 }
 
 pub fn run(
@@ -39,7 +40,7 @@ pub fn run(
     match binding {
         Binding::Prompt(text) => {
             let mut command = Command::new(&claude.program);
-            command.arg("-p").current_dir(&claude.workspace);
+            command.arg("-p").current_dir(&claude.dir);
             delegate::run(command, [text.as_slice(), &context].concat(), limit).map(|exit| Exit {
                 // claude's exit 1 is claude failing, not a verdict.
                 event: match exit.event {
