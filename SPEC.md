@@ -1,6 +1,6 @@
 # Praxis
 
-Praxis is a proof-management calculus over a graph of claims. A claim is a proposition and a task at once. Five events — `claim`, `compose`, `prove`, `accept`, `reject` — are the only writes, and an append-only log of them is the sole source of truth; every other table is a projection of the log. A machine is a tactic: a finite automaton whose steps run delegates, programs that turn a claim's context into bytes, and its last output becomes the claim's material. Truth is a judgment separate from proof. Every read is a query, an s-expression whose value is a set of claims. Three interfaces — a TUI for a person, an MCP server for an LLM session, a CLI for scripts — translate their protocols into the same core functions. One SQLite file, Rust, local, bytes only.
+Praxis is a proof-management calculus over a graph of claims. A claim is a proposition and a task at once. Six events — `claim`, `compose`, `revise`, `prove`, `accept`, `reject` — are the only writes, and an append-only log of them is the sole source of truth; every other table is a projection of the log. A machine is a tactic: a finite automaton whose steps run delegates, programs that turn a claim's context into bytes, and its last output becomes the claim's material. Truth is a judgment separate from proof. Every read is a query, an s-expression whose value is a set of claims. Three interfaces — a TUI for a person, an MCP server for an LLM session, a CLI for scripts — translate their protocols into the same core functions. One SQLite file under `~/.praxis/`, Rust, local, bytes only.
 
 This file is the design. It overrides the `praxis-*` documents in djs's `artifacts/`, which are history. A decision lands as an edit to this file, in the same commit as any code it changes; the decisions are listed at the end.
 
@@ -32,11 +32,11 @@ flowchart TB
 
 | Area | Status | Code |
 |---|---|---|
-| Graph: log, projections, invariants, lease, snapshot | built | [`graph/`](graph/src/lib.rs), [`schema.sql`](graph/src/schema.sql) |
+| Graph: log, projections, invariants, lease, snapshot | built; `revise` decided, unbuilt (PD23) | [`graph/`](graph/src/lib.rs), [`schema.sql`](graph/src/schema.sql) |
 | CAS | built | [`cas/`](cas/src/lib.rs) |
 | Machines: the automaton and its notation | built; analyses deferred (PD15) | [`machine/`](machine/src/lib.rs), [`notation.rs`](machine/src/notation.rs) |
 | Bindings, delegates, context, runner | built | [`core/`](core/src/lib.rs) |
-| Query | built | [`query.rs`](core/src/query.rs) |
+| Query | built; `match` decided, unbuilt (PD24) | [`query.rs`](core/src/query.rs) |
 | TUI | designed, unbuilt | [`tui/`](tui/src/lib.rs) |
 | MCP | specified, unbuilt | [`mcp/`](mcp/src/lib.rs) |
 | CLI | unspecified | [`cli/`](cli/src/lib.rs) |
@@ -57,7 +57,7 @@ flowchart TB
 
 ### Claims
 
-A claim has an id, a request (text), and a creation time. An id is `px-N`, with N one past the number of claims at creation. Timestamps are UTC, ISO 8601, millisecond precision, from the database's clock.
+A claim has an id, a request (text), and a creation time. An id is `px-N`, with N one past the number of claims at creation. `revise` replaces the request and keeps the id. Nothing tells a typo from a change of meaning, so every revision is a new proposition: its old proof goes stale, and its truth, with every truth that rested on it, is cleared. Timestamps are UTC, ISO 8601, millisecond precision, from the database's clock.
 
 ### Events
 
@@ -65,6 +65,7 @@ A claim has an id, a request (text), and a creation time. An id is `px-N`, with 
 |---|---|---|---|
 | `claim` | `proof_claim (request)` | a `claim` row with a fresh id | — |
 | `compose` | `proof_compose_claim (claim, request)`, `proof_compose_part`, `proof_compose_dep`, `proof_compose_supersede` | the new claims, and exactly the edges given; a new claim is a part of nothing unless an edge says so | an edge closes a cycle through `part ∪ dep ∪ supersede`, or breaks a relation's shape |
+| `revise` (PD23, unbuilt) | `proof_revise (request)` | `claim.request` set to the new request; `truth` removed as `reject` removes it; the material stays, and is stale | — |
 | `prove` | `proof_prove (form)`; `proof_fence (epoch)` when written under a lease | `material.form` set; `material_dep` re-recorded as each dependency's current form | under a lease, the epoch is not the claim's live one |
 | `accept` | — | a `truth` row | a part or a dependency is not true; a live lease holds the claim |
 | `reject` | — | `truth` removed from the claim and from every claim reached from it by steps, in any order, up a part edge (to the claim it is a part of) or back along a dependency edge (to a claim that depends on it); materials stay | — |
@@ -94,7 +95,7 @@ Acyclicity holds across the union of all three, checked from the edges each `com
 | true | the claim has a `truth` row |
 | proved | the claim has a `material` row |
 | open | neither |
-| stale | proved, and some dependency now holds a material whose form differs from the one recorded at prove time, or none was recorded |
+| stale | proved, and an input changed since the prove: the request was revised (PD23, unbuilt), or some dependency now holds a material whose form differs from the one recorded at prove time, or none was recorded |
 | leased | a `token` row with `expires` ahead of the database's clock |
 | superseded | another claim replaces it |
 
@@ -203,12 +204,13 @@ Prove precedes release and release precedes accept: the fence refuses a prove wi
 set      = "*" | literal | name
          | "(" "union" set set ")" | "(" "intersect" set set ")"
          | "(" "minus" set set ")" | "(" "image" relation set ")"
+         | "(" "match" literal ")"
 relation = name | "(" "converse" relation ")" | "(" "closure" relation ")"
 literal  = '"' (any character but '"' or '\', or '\' then any character)* '"'
 name     = [a-z] [a-z0-9-]*
 ```
 
-Printing a term and parsing the text give back the term. A parse error names what the grammar expected, what it found, and the character offset.
+`match` is decided and unbuilt (PD24). Printing a term and parsing the text give back the term. A parse error names what the grammar expected, what it found, and the character offset.
 
 ### Semantics
 
@@ -221,6 +223,7 @@ Printing a term and parsing the text give back the term. A parse error names wha
 | `(image R S)` | everything one step of R reaches from S: `{y : x ∈ S, (x, y) ∈ R}` |
 | `(converse R)` | R reversed: `{(y, x) : (x, y) ∈ R}` |
 | `(closure R)` | R followed one or more times: the least transitive relation containing R |
+| `(match "text")` | the claims whose id, request, or material contains the text, ignoring case; a material is read as UTF-8, with invalid bytes replaced |
 
 A structure interprets the names: the claims, and each named set and relation. The graph's are the sets `true`, `material`, `leased`, `stale` and the relations `part`, `dep`, `supersede`, as stored. An interface or a plugin adds its own names before evaluation; that argument is the plugin seam. A name the structure lacks is an error.
 
@@ -242,13 +245,15 @@ Aliases come after the primitives, as ergonomics.
 
 ## Interfaces
 
-Each interface translates its protocol into `core` functions and reaches nothing past `core`. Every write is one of the five events, so the store's invariants hold for every interface. The TUI and the MCP serve a person who is present and driving: they take no lease, and `prove` goes through its unfenced path.
+Each interface translates its protocol into `core` functions and reaches nothing past `core`. Every write is one of the six events, so the store's invariants hold for every interface.
+
+Every interface opens the same store: `~/.praxis/praxis.db`, the graph and the CAS in one file. The TUI's focus set is `~/.praxis/focus`. Each binary reads `HOME` once, at its boundary, creates `~/.praxis/` if it is absent, and hands the paths down; every function below the boundary takes its paths as arguments (PD4, PD25). No one names a path. The TUI and the MCP serve a person who is present and driving: they take no lease, and `prove` goes through its unfenced path.
 
 ### TUI
 
 | Element | Design |
 |---|---|
-| Arguments | the database path; the focus path |
+| Files | `~/.praxis/praxis.db` and `~/.praxis/focus`, resolved at startup; no arguments |
 | Model | `State = (query, active relation, cursor, folds, panes, seq)`. `update: (State, Key) → (State, [Effect])` and `view: (Snapshot, State) → Frame` are pure; the shell runs the effects and the tick |
 | Views | every view is a query; the screen is its value drawn in the active relation |
 | Query bar | prints the current term after every key; `:` takes a typed term |
@@ -259,9 +264,10 @@ Each interface translates its protocol into `core` functions and reaches nothing
 | Panes | the list; the detail pane on the cursor's claim, inbox style (request, state, material, edges in each relation, history); the help pane, toggled by `?`, listing every key |
 | Tick | one, 1 s (PD20): re-reads the store, which other processes write; advances the spinner; ages |
 | Time mode | the store as of event N, read-only, stepped one event at a time |
+| Search | `/` and text narrow the current query Q to `(intersect Q (match "text"))` |
 | Focus | a set of claim ids in its own file, outside the database (PD21), named `focus` in the structure |
 | Home | `*` in `part` |
-| Writes | create on the cursor's claim by the active relation (below); prove; accept; reject; run a machine |
+| Writes | create on the cursor's claim by the active relation (below); revise; prove; accept; reject; run a machine |
 | Keys | Tab, Shift, `?`, `:`, `/`, Enter (in), Esc (back); the rest are judged on screen |
 
 Create, on the cursor's claim x. Each is one `compose`.
@@ -300,6 +306,7 @@ Imports `core` only. Its commands are unspecified.
 | A run's lease | `limit + GRACE` | a delegate returns within `limit + GRACE`; the fence, not the length, keeps a run correct |
 | Tick | 1 s | the user's choice (PD20) |
 | Claim id | `px-N` | the user's choice |
+| The store | `~/.praxis/praxis.db`, `~/.praxis/focus` | the user's choice (PD25): a dotfolder in the home directory, so no one names a path |
 
 ## Deployment in djs
 
@@ -328,8 +335,6 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 
 | Question | State |
 |---|---|
-| Edit a claim. Proposal: a `revise` event sets a new request on the same id; truth clears with `reject`'s cascade; the material records the request it answered, so it goes stale. Cost: every edit is a new proposition and needs re-acceptance up the cascade | needs decision |
-| Search (`/`): a ninth set form, the claims whose text holds a string | needs decision |
 | Relation union is not a primitive, so the reject cascade (the closure of `part ∪ (converse dep)`) has no query | open, no caller |
 | Who accepts beyond `auto-accept` | deferred (PD6) |
 | The receipt cursor | deferred with PD6 |
@@ -338,7 +343,6 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | Static analyses, machine algebra, a machine's canonical form and hash | deferred (PD15) |
 | The adversarial machine | after the interfaces (PD18) |
 | Keys and glyphs | judged on screen |
-| Where djs keeps the database and focus files | the user's |
 
 ## Decisions
 
@@ -366,3 +370,6 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | PD20 | The TUI has one tick for everything periodic: 1 s. | 2026-11-09 |
 | PD21 | `focus` is a set of claim ids in its own file, outside the database, named by argument. | 2026-11-09 |
 | PD22 | This file is the design. It overrides the `praxis-*` documents; a decision lands as an edit to it. | 2026-11-09 |
+| PD23 | Editing a claim is a sixth event, `revise`: a new request on the same id; truth clears as `reject` clears it; the material stays and is stale. | 2026-11-10 |
+| PD24 | The query gains a ninth form, `(match "text")`: the claims whose id, request, or material contains the text, ignoring case. | 2026-11-10 |
+| PD25 | The store lives in `~/.praxis/`: `praxis.db` and `focus`. Each binary resolves the paths once, at its boundary; amends PD21's "named by argument". | 2026-11-10 |
