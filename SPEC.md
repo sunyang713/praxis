@@ -323,6 +323,7 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | Every prompt runs through djs's one `claude` wrapper | PD5 |
 | `claude` runs from `~/workspace` | PD11 |
 | A delegate's session is a copy of the main session's environment | D33 |
+| `praxis-tui` installs as `~/workspace/bin/djs-praxis-tui` (`RUST_BINS`), and the zsh alias `pxt` runs it | PD26 |
 
 ## Not in Praxis
 
@@ -379,3 +380,4 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | PD23 | Editing a claim is a sixth event, `revise`: a new request on the same id; truth clears as `reject` clears it; the material stays and is stale. | 2026-11-10 |
 | PD24 | The query gains a ninth form, `(match "text")`: the claims whose id, request, or material contains the text, ignoring case. | 2026-11-10 |
 | PD25 | The store lives in `~/.praxis/`: `praxis.db` and `focus`. Each binary resolves the paths once, at its boundary; amends PD21's "named by argument". | 2026-11-10 |
+| PD26 | djs installs the TUI as `djs-praxis-tui`, run by the alias `pxt`. A rule of djs's deployment. | 2026-11-10 |
