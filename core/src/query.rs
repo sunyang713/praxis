@@ -1,0 +1,572 @@
+//! The query (PD19): a term whose value is a set of claims, written as an
+//! s-expression. Every view of every interface is one (P22).
+//!
+//! ```text
+//! set      = "*" | literal | name
+//!          | "(" "union" set set ")" | "(" "intersect" set set ")"
+//!          | "(" "minus" set set ")" | "(" "image" relation set ")"
+//! relation = name | "(" "converse" relation ")" | "(" "closure" relation ")"
+//! literal  = '"' (any character but '"' or '\', or '\' then any character)* '"'
+//! name     = [a-z] [a-z0-9-]*
+//! ```
+//!
+//! A literal is a claim id; a name is a set or a relation that a `Structure`
+//! interprets. `(image R S)` is everything one step of R reaches from S;
+//! `(closure R)` is R followed one or more times. complete-spec's vocabulary
+//! (`:412-449`) derives from these: `sub` is `(image (converse part) _)`,
+//! `(source sup S)` is `(minus S (image (converse part) *))`.
+
+use praxis_graph::Snapshot;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+use std::ops::ControlFlow;
+use std::str::FromStr;
+
+/// A term whose value is a set of claims.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Set {
+    All,
+    Claim(String),
+    Named(Name),
+    Union(Box<Set>, Box<Set>),
+    Intersect(Box<Set>, Box<Set>),
+    Minus(Box<Set>, Box<Set>),
+    Image(Rel, Box<Set>),
+}
+
+/// A term whose value is a binary relation on claims.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Rel {
+    Named(Name),
+    Converse(Box<Rel>),
+    Closure(Box<Rel>),
+}
+
+/// A set's or a relation's name. Made only by `FromStr`, so it prints as
+/// itself and parses back as a name.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Name(String);
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct NotAName(pub String);
+
+impl FromStr for Name {
+    type Err = NotAName;
+
+    fn from_str(text: &str) -> Result<Self, NotAName> {
+        text.chars()
+            .enumerate()
+            .all(|(index, c)| {
+                c.is_ascii_lowercase() || (index > 0 && (c.is_ascii_digit() || c == '-'))
+            })
+            .then(|| Self(text.to_owned()))
+            .filter(|name| !name.0.is_empty())
+            .ok_or_else(|| NotAName(text.to_owned()))
+    }
+}
+
+impl fmt::Display for Name {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+fn quoted(text: &str) -> String {
+    format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+impl fmt::Display for Set {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::All => f.write_str("*"),
+            Self::Claim(id) => f.write_str(&quoted(id)),
+            Self::Named(name) => write!(f, "{name}"),
+            Self::Union(a, b) => write!(f, "(union {a} {b})"),
+            Self::Intersect(a, b) => write!(f, "(intersect {a} {b})"),
+            Self::Minus(a, b) => write!(f, "(minus {a} {b})"),
+            Self::Image(r, s) => write!(f, "(image {r} {s})"),
+        }
+    }
+}
+
+impl fmt::Display for Rel {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Named(name) => write!(f, "{name}"),
+            Self::Converse(r) => write!(f, "(converse {r})"),
+            Self::Closure(r) => write!(f, "(closure {r})"),
+        }
+    }
+}
+
+/// Where the grammar stopped matching. `at` counts characters from 0.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Found {
+    Token { at: usize, text: String },
+    End,
+}
+
+impl fmt::Display for Found {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Token { at, text } => write!(f, "`{text}` at {at}"),
+            Self::End => f.write_str("the end of the query"),
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Error {
+    Syntax {
+        expected: &'static str,
+        found: Found,
+    },
+    /// A literal opened at `at` and never closed.
+    Unclosed { at: usize },
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Syntax { expected, found } => write!(f, "expected {expected}, found {found}"),
+            Self::Unclosed { at } => write!(f, "the literal at {at} is not closed"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+#[derive(Debug)]
+enum Kind {
+    Open,
+    Close,
+    Word(String),
+    Literal(String),
+}
+
+#[derive(Debug)]
+struct Token {
+    at: usize,
+    kind: Kind,
+}
+
+impl Token {
+    fn text(&self) -> String {
+        match &self.kind {
+            Kind::Open => "(".to_owned(),
+            Kind::Close => ")".to_owned(),
+            Kind::Word(text) => text.clone(),
+            Kind::Literal(text) => quoted(text),
+        }
+    }
+}
+
+// The lexer as a Mealy machine over characters: its state is what the
+// characters since the last token have begun.
+enum Lex {
+    Between,
+    Word {
+        at: usize,
+        text: String,
+    },
+    Literal {
+        at: usize,
+        text: String,
+        escaped: bool,
+    },
+}
+
+fn push<T>(items: Vec<T>, item: T) -> Vec<T> {
+    items.into_iter().chain(std::iter::once(item)).collect()
+}
+
+// The character `c` at `at`, read between tokens.
+fn begin(tokens: Vec<Token>, at: usize, c: char) -> (Vec<Token>, Lex) {
+    match c {
+        '(' => (
+            push(
+                tokens,
+                Token {
+                    at,
+                    kind: Kind::Open,
+                },
+            ),
+            Lex::Between,
+        ),
+        ')' => (
+            push(
+                tokens,
+                Token {
+                    at,
+                    kind: Kind::Close,
+                },
+            ),
+            Lex::Between,
+        ),
+        '"' => (
+            tokens,
+            Lex::Literal {
+                at,
+                text: String::new(),
+                escaped: false,
+            },
+        ),
+        c if c.is_whitespace() => (tokens, Lex::Between),
+        c => (
+            tokens,
+            Lex::Word {
+                at,
+                text: c.to_string(),
+            },
+        ),
+    }
+}
+
+impl FromStr for Set {
+    type Err = Error;
+
+    fn from_str(source: &str) -> Result<Self, Error> {
+        let (lexed, last) = source.chars().enumerate().fold(
+            (Vec::new(), Lex::Between),
+            |(tokens, state), (i, c)| match (state, c) {
+                (
+                    Lex::Literal {
+                        at,
+                        text,
+                        escaped: false,
+                    },
+                    '"',
+                ) => (
+                    push(
+                        tokens,
+                        Token {
+                            at,
+                            kind: Kind::Literal(text),
+                        },
+                    ),
+                    Lex::Between,
+                ),
+                (
+                    Lex::Literal {
+                        at,
+                        text,
+                        escaped: false,
+                    },
+                    '\\',
+                ) => (
+                    tokens,
+                    Lex::Literal {
+                        at,
+                        text,
+                        escaped: true,
+                    },
+                ),
+                (Lex::Literal { at, text, .. }, c) => (
+                    tokens,
+                    Lex::Literal {
+                        at,
+                        text: format!("{text}{c}"),
+                        escaped: false,
+                    },
+                ),
+                (Lex::Word { at, text }, c)
+                    if c.is_whitespace() || matches!(c, '(' | ')' | '"') =>
+                {
+                    begin(
+                        push(
+                            tokens,
+                            Token {
+                                at,
+                                kind: Kind::Word(text),
+                            },
+                        ),
+                        i,
+                        c,
+                    )
+                }
+                (Lex::Word { at, text }, c) => (
+                    tokens,
+                    Lex::Word {
+                        at,
+                        text: format!("{text}{c}"),
+                    },
+                ),
+                (Lex::Between, c) => begin(tokens, i, c),
+            },
+        );
+        let tokens = match last {
+            Lex::Between => Ok(lexed),
+            Lex::Word { at, text } => Ok(push(
+                lexed,
+                Token {
+                    at,
+                    kind: Kind::Word(text),
+                },
+            )),
+            Lex::Literal { at, .. } => Err(Error::Unclosed { at }),
+        }?;
+        let (term, rest) = set(&tokens)?;
+        match rest {
+            [] => Ok(term),
+            _ => syntax("the end of the query", rest),
+        }
+    }
+}
+
+type Parsed<'t, T> = Result<(T, &'t [Token]), Error>;
+
+fn syntax<T>(expected: &'static str, tokens: &[Token]) -> Result<T, Error> {
+    Err(Error::Syntax {
+        expected,
+        found: tokens.first().map_or(Found::End, |token| Found::Token {
+            at: token.at,
+            text: token.text(),
+        }),
+    })
+}
+
+fn close(tokens: &[Token]) -> Parsed<'_, ()> {
+    match tokens {
+        [
+            Token {
+                kind: Kind::Close, ..
+            },
+            rest @ ..,
+        ] => Ok(((), rest)),
+        _ => syntax(")", tokens),
+    }
+}
+
+fn name<'t>(tokens: &'t [Token], expected: &'static str) -> Parsed<'t, Name> {
+    match tokens {
+        [
+            Token {
+                kind: Kind::Word(text),
+                ..
+            },
+            rest @ ..,
+        ] => text
+            .parse()
+            .map_or_else(|_| syntax(expected, tokens), |name| Ok((name, rest))),
+        _ => syntax(expected, tokens),
+    }
+}
+
+fn binary(tokens: &[Token], make: fn(Box<Set>, Box<Set>) -> Set) -> Parsed<'_, Set> {
+    let (a, rest) = set(tokens)?;
+    let (b, rest) = set(rest)?;
+    let ((), rest) = close(rest)?;
+    Ok((make(Box::new(a), Box::new(b)), rest))
+}
+
+fn unary(tokens: &[Token], make: fn(Box<Rel>) -> Rel) -> Parsed<'_, Rel> {
+    let (r, rest) = relation(tokens)?;
+    let ((), rest) = close(rest)?;
+    Ok((make(Box::new(r)), rest))
+}
+
+fn set(tokens: &[Token]) -> Parsed<'_, Set> {
+    match tokens {
+        [
+            Token {
+                kind: Kind::Word(text),
+                ..
+            },
+            rest @ ..,
+        ] if text == "*" => Ok((Set::All, rest)),
+        [
+            Token {
+                kind: Kind::Literal(id),
+                ..
+            },
+            rest @ ..,
+        ] => Ok((Set::Claim(id.clone()), rest)),
+        [
+            Token {
+                kind: Kind::Word(_),
+                ..
+            },
+            ..,
+        ] => name(tokens, "a set").map(|(name, rest)| (Set::Named(name), rest)),
+        [
+            Token {
+                kind: Kind::Open, ..
+            },
+            form @ ..,
+        ] => match form {
+            [
+                Token {
+                    kind: Kind::Word(head),
+                    ..
+                },
+                rest @ ..,
+            ] => match head.as_str() {
+                "union" => binary(rest, Set::Union),
+                "intersect" => binary(rest, Set::Intersect),
+                "minus" => binary(rest, Set::Minus),
+                "image" => {
+                    let (r, rest) = relation(rest)?;
+                    let (s, rest) = set(rest)?;
+                    let ((), rest) = close(rest)?;
+                    Ok((Set::Image(r, Box::new(s)), rest))
+                }
+                _ => syntax("union, intersect, minus, or image", form),
+            },
+            _ => syntax("union, intersect, minus, or image", form),
+        },
+        _ => syntax("a set", tokens),
+    }
+}
+
+fn relation(tokens: &[Token]) -> Parsed<'_, Rel> {
+    match tokens {
+        [
+            Token {
+                kind: Kind::Word(_),
+                ..
+            },
+            ..,
+        ] => name(tokens, "a relation").map(|(name, rest)| (Rel::Named(name), rest)),
+        [
+            Token {
+                kind: Kind::Open, ..
+            },
+            form @ ..,
+        ] => match form {
+            [
+                Token {
+                    kind: Kind::Word(head),
+                    ..
+                },
+                rest @ ..,
+            ] => match head.as_str() {
+                "converse" => unary(rest, Rel::Converse),
+                "closure" => unary(rest, Rel::Closure),
+                _ => syntax("converse or closure", form),
+            },
+            _ => syntax("converse or closure", form),
+        },
+        _ => syntax("a relation", tokens),
+    }
+}
+
+pub type Relation = BTreeSet<(String, String)>;
+
+/// What a query's names denote: the claims, and each named set and relation
+/// (in model theory, a structure for the query's signature). `structure`
+/// gives the graph's; an interface or a plugin adds its own names to it before
+/// `eval` (P22's plugin seam, PD21's `focus`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Structure {
+    pub claims: BTreeSet<String>,
+    pub sets: BTreeMap<Name, BTreeSet<String>>,
+    pub relations: BTreeMap<Name, Relation>,
+}
+
+/// The graph's names: sets `true`, `material`, `leased`, `stale`; relations
+/// `part` (claim to its parent), `dep` (claim to what it depends on),
+/// `supersede` (claim to the claim it replaces).
+pub fn structure(snapshot: &Snapshot) -> Structure {
+    let name = |text: &str| Name(text.to_owned());
+    Structure {
+        claims: snapshot.claims.iter().map(|c| c.id.clone()).collect(),
+        sets: [
+            ("true", snapshot.truth.clone()),
+            ("material", snapshot.material.keys().cloned().collect()),
+            ("leased", snapshot.leased.clone()),
+            ("stale", snapshot.stale.clone()),
+        ]
+        .into_iter()
+        .map(|(text, members)| (name(text), members))
+        .collect(),
+        relations: [
+            ("part", snapshot.part.clone()),
+            ("dep", snapshot.dependency.clone()),
+            ("supersede", snapshot.supersede.clone()),
+        ]
+        .into_iter()
+        .map(|(text, pairs)| (name(text), pairs))
+        .collect(),
+    }
+}
+
+/// A name the structure does not interpret.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Unknown {
+    Set(Name),
+    Relation(Name),
+}
+
+impl fmt::Display for Unknown {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Set(name) => write!(f, "no set is named {name}"),
+            Self::Relation(name) => write!(f, "no relation is named {name}"),
+        }
+    }
+}
+
+impl std::error::Error for Unknown {}
+
+/// The term's value. A literal naming no claim is the empty set.
+pub fn eval(term: &Set, structure: &Structure) -> Result<BTreeSet<String>, Unknown> {
+    match term {
+        Set::All => Ok(structure.claims.clone()),
+        Set::Claim(id) => Ok(structure.claims.get(id).into_iter().cloned().collect()),
+        Set::Named(name) => structure
+            .sets
+            .get(name)
+            .cloned()
+            .ok_or_else(|| Unknown::Set(name.clone())),
+        Set::Union(a, b) => Ok(&eval(a, structure)? | &eval(b, structure)?),
+        Set::Intersect(a, b) => Ok(&eval(a, structure)? & &eval(b, structure)?),
+        Set::Minus(a, b) => Ok(&eval(a, structure)? - &eval(b, structure)?),
+        Set::Image(r, s) => {
+            let pairs = denote(r, structure)?;
+            let from = eval(s, structure)?;
+            Ok(pairs
+                .into_iter()
+                .filter(|(x, _)| from.contains(x))
+                .map(|(_, y)| y)
+                .collect())
+        }
+    }
+}
+
+fn denote(term: &Rel, structure: &Structure) -> Result<Relation, Unknown> {
+    match term {
+        Rel::Named(name) => structure
+            .relations
+            .get(name)
+            .cloned()
+            .ok_or_else(|| Unknown::Relation(name.clone())),
+        Rel::Converse(r) => Ok(denote(r, structure)?
+            .into_iter()
+            .map(|(x, y)| (y, x))
+            .collect()),
+        // R+, the least fixed point of S ↦ R ∪ (S ; R). One step of R from
+        // `b` is the pairs sorted from `(b, "")` while their first is `b`. A
+        // simple path uses each pair at most once, so `r.len()` rounds reach
+        // the fixed point.
+        Rel::Closure(r) => denote(r, structure).map(|r| {
+            match (0..=r.len()).try_fold(r.clone(), |s, _| {
+                let next: Relation = r
+                    .iter()
+                    .cloned()
+                    .chain(s.iter().flat_map(|(a, b)| {
+                        r.range((b.clone(), String::new())..)
+                            .take_while(move |(x, _)| x == b)
+                            .map(move |(_, c)| (a.clone(), c.clone()))
+                    }))
+                    .collect();
+                if next == s {
+                    ControlFlow::Break(s)
+                } else {
+                    ControlFlow::Continue(next)
+                }
+            }) {
+                ControlFlow::Break(s) | ControlFlow::Continue(s) => s,
+            }
+        }),
+    }
+}

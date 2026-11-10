@@ -1,0 +1,207 @@
+//! The query (PD19): printing and parsing are inverse, the grammar refuses
+//! what it does not derive, and complete-spec's vocabulary (`:412-449`)
+//! evaluates as derived from the primitives.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use praxis_core::query::{self, Error, Found, Name, NotAName, Set, Structure, Unknown};
+use praxis_graph::{Compose, Ref};
+use rusqlite::Connection;
+use std::collections::BTreeSet;
+
+#[test]
+fn print_and_parse_are_inverse() {
+    [
+        "*",
+        "\"px-1\"",
+        "true",
+        "(union true stale)",
+        "(minus * (image (converse part) *))",
+        "(image (closure (converse part)) \"px-1\")",
+        "(intersect (image dep \"a \\\"q\\\" \\\\ b\") material)",
+    ]
+    .into_iter()
+    .for_each(|text| assert_eq!(text.parse::<Set>().unwrap().to_string(), text));
+    assert_eq!(
+        "  ( union\n\ttrue   stale )".parse::<Set>(),
+        "(union true stale)".parse::<Set>()
+    );
+}
+
+#[test]
+fn the_grammar_refuses_what_it_does_not_derive() {
+    let at = |at: usize, text: &str| Found::Token {
+        at,
+        text: text.to_owned(),
+    };
+    let syntax = |expected: &'static str, found: Found| Error::Syntax { expected, found };
+    [
+        ("", syntax("a set", Found::End)),
+        ("(union *)", syntax("a set", at(8, ")"))),
+        ("(union * * *)", syntax(")", at(11, "*"))),
+        (
+            "(foo *)",
+            syntax("union, intersect, minus, or image", at(1, "foo")),
+        ),
+        ("(image * true)", syntax("a relation", at(7, "*"))),
+        (
+            "(image (inverse part) *)",
+            syntax("converse or closure", at(8, "inverse")),
+        ),
+        ("Part", syntax("a set", at(0, "Part"))),
+        ("* *", syntax("the end of the query", at(2, "*"))),
+        (")", syntax("a set", at(0, ")"))),
+        ("(image part \"px-1", Error::Unclosed { at: 12 }),
+    ]
+    .into_iter()
+    .for_each(|(text, error)| assert_eq!(text.parse::<Set>(), Err(error), "{text}"));
+    ["", "Part", "1a", "a b", "*", "-a"]
+        .into_iter()
+        .for_each(|text| assert_eq!(text.parse::<Name>(), Err(NotAName(text.to_owned()))));
+    assert!(
+        ["a", "focus", "my-set2"]
+            .into_iter()
+            .all(|text| text.parse::<Name>().is_ok())
+    );
+}
+
+fn ids(claims: &[&String]) -> BTreeSet<String> {
+    claims.iter().map(|claim| (*claim).clone()).collect()
+}
+
+#[test]
+fn the_graph_vocabulary_derives_from_the_primitives() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    praxis_graph::init(&conn).unwrap();
+    let ship = praxis_graph::claim(&mut conn, "ship X").unwrap();
+    let [design, build, docs]: [String; 3] = praxis_graph::compose(
+        &mut conn,
+        &ship,
+        &Compose {
+            claims: vec!["design X".into(), "build X".into(), "document X".into()],
+            parts: (0..3)
+                .map(|i| (Ref::New(i), Ref::Existing(ship.clone())))
+                .collect(),
+            deps: vec![(Ref::New(1), Ref::New(0)), (Ref::New(2), Ref::New(1))],
+            ..Compose::default()
+        },
+    )
+    .unwrap()
+    .try_into()
+    .unwrap();
+    let [unit]: [String; 1] = praxis_graph::compose(
+        &mut conn,
+        &build,
+        &Compose {
+            claims: vec!["build X's unit".into()],
+            parts: vec![(Ref::New(0), Ref::Existing(build.clone()))],
+            ..Compose::default()
+        },
+    )
+    .unwrap()
+    .try_into()
+    .unwrap();
+    praxis_graph::prove(&mut conn, &design, "the design's hash").unwrap();
+    praxis_graph::accept(&mut conn, &design).unwrap();
+    let structure = query::structure(&praxis_graph::snapshot(&conn).unwrap());
+    let ask = |text: &str| query::eval(&text.parse().unwrap(), &structure).unwrap();
+
+    // sub, sup, sub*
+    assert_eq!(
+        ask(&format!("(image (converse part) \"{ship}\")")),
+        ids(&[&design, &build, &docs])
+    );
+    assert_eq!(ask(&format!("(image part \"{unit}\")")), ids(&[&build]));
+    assert_eq!(
+        ask(&format!("(image (closure (converse part)) \"{ship}\")")),
+        ids(&[&design, &build, &docs, &unit])
+    );
+    // pred, succ, pred*
+    assert_eq!(ask(&format!("(image dep \"{docs}\")")), ids(&[&build]));
+    assert_eq!(
+        ask(&format!("(image (converse dep) \"{design}\")")),
+        ids(&[&build])
+    );
+    assert_eq!(
+        ask(&format!("(image (closure dep) \"{docs}\")")),
+        ids(&[&build, &design])
+    );
+    // (source sup *) and (source sub *): roots and leaves
+    assert_eq!(ask("(minus * (image (converse part) *))"), ids(&[&ship]));
+    assert_eq!(
+        ask("(minus * (image part *))"),
+        ids(&[&design, &docs, &unit])
+    );
+    // Open leaves whose dependencies are all true: `docs` depends on an open
+    // claim, so `unit` alone.
+    assert_eq!(
+        ask("(minus (minus (minus * true) (image part *)) (image (converse dep) (minus * true)))"),
+        ids(&[&unit])
+    );
+    assert_eq!(ask("(intersect true material)"), ids(&[&design]));
+    assert_eq!(
+        ask("(union \"px-none\" (intersect stale leased))"),
+        BTreeSet::new()
+    );
+
+    // A name the structure lacks is refused; an interface adds its own.
+    let focus: Name = "focus".parse().unwrap();
+    assert_eq!(
+        query::eval(&"(minus focus true)".parse().unwrap(), &structure),
+        Err(Unknown::Set(focus.clone()))
+    );
+    assert_eq!(
+        query::eval(&"(image focus *)".parse().unwrap(), &structure),
+        Err(Unknown::Relation(focus.clone()))
+    );
+    let focused = Structure {
+        sets: structure
+            .sets
+            .clone()
+            .into_iter()
+            .chain([(focus, ids(&[&docs, &design]))])
+            .collect(),
+        ..structure.clone()
+    };
+    assert_eq!(
+        query::eval(&"(minus focus true)".parse().unwrap(), &focused),
+        Ok(ids(&[&docs]))
+    );
+}
+
+#[test]
+fn closure_follows_a_chain_to_its_end_and_reverses_with_converse() {
+    let chain: Vec<String> = ["a", "b", "c", "d", "e", "f"]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    let structure = Structure {
+        claims: chain.iter().cloned().collect(),
+        sets: [].into(),
+        relations: [(
+            "dep".parse().unwrap(),
+            chain
+                .iter()
+                .zip(chain.iter().skip(1))
+                .map(|(x, y)| (x.clone(), y.clone()))
+                .collect(),
+        )]
+        .into(),
+    };
+    let ask = |text: &str| query::eval(&text.parse().unwrap(), &structure).unwrap();
+    let named = |names: &[&str]| -> BTreeSet<String> {
+        names.iter().map(|name| (*name).to_owned()).collect()
+    };
+    assert_eq!(
+        ask("(image (closure dep) \"a\")"),
+        named(&["b", "c", "d", "e", "f"])
+    );
+    assert_eq!(
+        ask("(image (converse (closure dep)) \"f\")"),
+        named(&["a", "b", "c", "d", "e"])
+    );
+    assert_eq!(
+        ask("(image (closure (converse dep)) \"f\")"),
+        ask("(image (converse (closure dep)) \"f\")")
+    );
+    assert_eq!(ask("(image (closure dep) \"f\")"), BTreeSet::new());
+}

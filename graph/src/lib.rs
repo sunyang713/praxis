@@ -1,5 +1,5 @@
-//! Truth: claims, the proof log, the three edge types, the projections, the
-//! query language, and the claim mutex (`token`, `receipt`). Holds hashes as
+//! Truth: claims, the proof log, the three edge types, the projections and
+//! their snapshot, and the claim mutex (`token`, `receipt`). Holds hashes as
 //! values, never the CAS (`praxis-automata-spec.md:747`, `:761`).
 //!
 //! Every write is one of five events (complete-spec `:28-36`), appended to the
@@ -9,6 +9,7 @@
 //! which walks a closure.
 
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::time::Duration;
 
@@ -304,6 +305,81 @@ pub fn dependencies(conn: &Connection, claim: &str) -> Result<Vec<Upstream>> {
     })?
     .collect::<rusqlite::Result<Vec<_>>>()
     .map_err(Error::from)
+}
+
+/// A claim as the `claim` projection holds it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Claim {
+    pub id: String,
+    pub request: String,
+    pub created: String,
+}
+
+/// Every projection, read in one transaction: the graph as of event `seq`
+/// (0 before the first), and the leases live at the moment of the read. Each
+/// edge reads `(claim, other)`, as in `Compose`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Snapshot {
+    pub seq: i64,
+    /// In creation order: `project` inserts in log order, on append and on
+    /// replay alike, and a rowid table numbers each insert one past its
+    /// largest rowid.
+    pub claims: Vec<Claim>,
+    pub part: BTreeSet<(String, String)>,
+    pub dependency: BTreeSet<(String, String)>,
+    pub supersede: BTreeSet<(String, String)>,
+    pub truth: BTreeSet<String>,
+    pub material: BTreeMap<String, String>,
+    /// Proven claims a dependency of which now holds a form other than the
+    /// one recorded at prove time, or one where none was (complete-spec
+    /// `:383`: "compare `dep_hashes` against current dependency hashes").
+    pub stale: BTreeSet<String>,
+    pub leased: BTreeSet<String>,
+}
+
+const STALE: &str = "
+SELECT DISTINCT d.claim FROM dependency d
+JOIN material mine ON mine.claim = d.claim
+JOIN material theirs ON theirs.claim = d.\"on\"
+LEFT JOIN material_dep recorded ON recorded.claim = d.claim AND recorded.\"on\" = d.\"on\"
+WHERE recorded.form IS NOT theirs.form";
+
+pub fn snapshot(conn: &Connection) -> Result<Snapshot> {
+    let tx = conn.unchecked_transaction()?;
+    let pairs = |sql: &str| {
+        tx.prepare(sql)?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<BTreeSet<(String, String)>>>()
+    };
+    let ids = |sql: &str| {
+        tx.prepare(sql)?
+            .query_map([], |r| r.get(0))?
+            .collect::<rusqlite::Result<BTreeSet<String>>>()
+    };
+    let snapshot = Snapshot {
+        seq: tx.query_row("SELECT coalesce(max(seq), 0) FROM proof", [], |r| r.get(0))?,
+        claims: tx
+            .prepare("SELECT id, request, created FROM claim ORDER BY rowid")?
+            .query_map([], |r| {
+                Ok(Claim {
+                    id: r.get(0)?,
+                    request: r.get(1)?,
+                    created: r.get(2)?,
+                })
+            })?
+            .collect::<rusqlite::Result<_>>()?,
+        part: pairs("SELECT claim, of FROM part")?,
+        dependency: pairs("SELECT claim, \"on\" FROM dependency")?,
+        supersede: pairs("SELECT claim, of FROM supersede")?,
+        truth: ids("SELECT claim FROM truth")?,
+        material: pairs("SELECT claim, form FROM material")?
+            .into_iter()
+            .collect(),
+        stale: ids(STALE)?,
+        leased: ids("SELECT claim FROM token WHERE expires > unixepoch('subsec')")?,
+    };
+    tx.commit()?;
+    Ok(snapshot)
 }
 
 /// Replays the proof log from the first event into empty projections. The
