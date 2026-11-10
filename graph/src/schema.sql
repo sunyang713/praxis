@@ -5,10 +5,14 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS proof (
   seq   INTEGER PRIMARY KEY AUTOINCREMENT,
   claim TEXT NOT NULL,
-  type  TEXT NOT NULL CHECK (type IN ('claim', 'compose', 'prove', 'accept', 'reject')),
+  type  TEXT NOT NULL CHECK (type IN ('claim', 'compose', 'revise', 'prove', 'accept', 'reject')),
   ts    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 CREATE TABLE IF NOT EXISTS proof_claim (
+  seq     INTEGER PRIMARY KEY REFERENCES proof,
+  request TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS proof_revise (
   seq     INTEGER PRIMARY KEY REFERENCES proof,
   request TEXT NOT NULL
 );
@@ -45,6 +49,8 @@ CREATE TRIGGER IF NOT EXISTS proof_no_update BEFORE UPDATE ON proof BEGIN SELECT
 CREATE TRIGGER IF NOT EXISTS proof_no_delete BEFORE DELETE ON proof BEGIN SELECT RAISE(ABORT, 'proof is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS proof_claim_no_update BEFORE UPDATE ON proof_claim BEGIN SELECT RAISE(ABORT, 'proof is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS proof_claim_no_delete BEFORE DELETE ON proof_claim BEGIN SELECT RAISE(ABORT, 'proof is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS proof_revise_no_update BEFORE UPDATE ON proof_revise BEGIN SELECT RAISE(ABORT, 'proof is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS proof_revise_no_delete BEFORE DELETE ON proof_revise BEGIN SELECT RAISE(ABORT, 'proof is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS proof_prove_no_update BEFORE UPDATE ON proof_prove BEGIN SELECT RAISE(ABORT, 'proof is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS proof_prove_no_delete BEFORE DELETE ON proof_prove BEGIN SELECT RAISE(ABORT, 'proof is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS proof_compose_claim_no_update BEFORE UPDATE ON proof_compose_claim BEGIN SELECT RAISE(ABORT, 'proof is append-only'); END;
@@ -83,10 +89,12 @@ CREATE TABLE IF NOT EXISTS supersede (
   of    TEXT NOT NULL UNIQUE REFERENCES claim,
   CHECK (claim != of)
 );
--- `form` is a CAS hash held as a value (automata-spec `:769`).
+-- `form` is a CAS hash held as a value (automata-spec `:769`). `request` is
+-- the claim's request when it was proved, the input a revise changes (PD23).
 CREATE TABLE IF NOT EXISTS material (
-  claim TEXT PRIMARY KEY REFERENCES claim,
-  form  TEXT NOT NULL
+  claim   TEXT PRIMARY KEY REFERENCES claim,
+  form    TEXT NOT NULL,
+  request TEXT NOT NULL
 );
 -- Each dependency's form at prove time: the Merkle staleness record
 -- (complete-spec `:383`).
@@ -142,3 +150,10 @@ CREATE TRIGGER IF NOT EXISTS accept_needs_no_live_token BEFORE INSERT ON proof
 WHEN NEW.type = 'accept' AND EXISTS (
   SELECT 1 FROM token WHERE claim = NEW.claim AND expires > unixepoch('subsec'))
 BEGIN SELECT RAISE(ABORT, 'an active token blocks accept'); END;
+-- A run reads the request once, at its start (`core/src/run.rs`), and its
+-- prove records the request of that moment: a revise inside the run would
+-- record a request the material never answered.
+CREATE TRIGGER IF NOT EXISTS revise_needs_no_live_token BEFORE INSERT ON proof
+WHEN NEW.type = 'revise' AND EXISTS (
+  SELECT 1 FROM token WHERE claim = NEW.claim AND expires > unixepoch('subsec'))
+BEGIN SELECT RAISE(ABORT, 'an active token blocks revise'); END;

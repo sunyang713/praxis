@@ -2,8 +2,10 @@
 //! their snapshot, and the claim mutex (`token`, `receipt`). Holds hashes as
 //! values, never the CAS (`praxis-automata-spec.md:747`, `:761`).
 //!
-//! Every write is one of five events (complete-spec `:28-36`), appended to the
-//! proof log and projected in the same transaction. The invariants are
+//! Every write is one of six events (complete-spec `:28-36`, and `revise` by
+//! PD23), appended to the proof log and projected in the same transaction.
+//! The log reads back as typed entries (`log`), and any prefix of it replays
+//! into a graph held in memory (`at`). The invariants are
 //! constraints and triggers in `schema.sql`, the claim mutex's included
 //! (P13). Two checks are here: that an event's claim exists, and acyclicity,
 //! which walks a closure.
@@ -77,10 +79,13 @@ pub struct Compose {
     pub supersedes: Vec<(Ref, Ref)>,
 }
 
-type Edges = Vec<(String, String)>;
+pub type Edges = Vec<(String, String)>;
 
-// One proof event's typed detail, with every reference resolved to an id.
-enum Event {
+/// One proof event's typed detail, with every reference resolved to an id. A
+/// compose's `claims` pairs each new id with its request; each edge reads as
+/// in `Compose`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Event {
     Claim {
         request: String,
     },
@@ -90,6 +95,9 @@ enum Event {
         deps: Edges,
         supersedes: Edges,
     },
+    Revise {
+        request: String,
+    },
     Prove {
         form: String,
     },
@@ -98,14 +106,57 @@ enum Event {
 }
 
 impl Event {
-    fn kind(&self) -> &'static str {
+    /// The event's type as the log stores it.
+    pub fn kind(&self) -> &'static str {
         match self {
             Self::Claim { .. } => "claim",
             Self::Compose { .. } => "compose",
+            Self::Revise { .. } => "revise",
             Self::Prove { .. } => "prove",
             Self::Accept => "accept",
             Self::Reject => "reject",
         }
+    }
+}
+
+/// One event of the log: its sequence number, the claim it is written on, and
+/// its time.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub seq: i64,
+    pub claim: String,
+    pub ts: String,
+    pub event: Event,
+}
+
+impl Entry {
+    /// Every claim the event names: the claim it is written on and, for a
+    /// compose, each claim it creates and both ends of each edge. A claim's
+    /// history is the entries that name it.
+    pub fn names(&self) -> BTreeSet<&str> {
+        let detail: Vec<&str> = match &self.event {
+            Event::Compose {
+                claims,
+                parts,
+                deps,
+                supersedes,
+            } => claims
+                .iter()
+                .map(|(id, _)| id.as_str())
+                .chain(
+                    [parts, deps, supersedes]
+                        .into_iter()
+                        .flatten()
+                        .flat_map(|(a, b)| [a.as_str(), b.as_str()]),
+                )
+                .collect(),
+            Event::Claim { .. }
+            | Event::Revise { .. }
+            | Event::Prove { .. }
+            | Event::Accept
+            | Event::Reject => Vec::new(),
+        };
+        std::iter::once(self.claim.as_str()).chain(detail).collect()
     }
 }
 
@@ -174,6 +225,21 @@ pub fn compose(conn: &mut Connection, parent: &str, plan: &Compose) -> Result<Ve
             supersedes: resolve(&plan.supersedes)?,
         };
         Ok((parent.to_owned(), event, ids))
+    })
+}
+
+/// Sets a new request on the claim, keeping its id (PD23). Its truth clears
+/// as `reject` clears it; its material stays, and is stale, since it answered
+/// the old request. Refused while a live lease holds the claim.
+pub fn revise(conn: &mut Connection, claim: &str, request: &str) -> Result<()> {
+    append(conn, None, |_| {
+        Ok((
+            claim.to_owned(),
+            Event::Revise {
+                request: request.to_owned(),
+            },
+            (),
+        ))
     })
 }
 
@@ -330,19 +396,23 @@ pub struct Snapshot {
     pub supersede: BTreeSet<(String, String)>,
     pub truth: BTreeSet<String>,
     pub material: BTreeMap<String, String>,
-    /// Proven claims a dependency of which now holds a form other than the
-    /// one recorded at prove time, or one where none was (complete-spec
-    /// `:383`: "compare `dep_hashes` against current dependency hashes").
+    /// Proven claims whose request was revised since the prove (PD23), or a
+    /// dependency of which now holds a form other than the one recorded at
+    /// prove time, or one where none was (complete-spec `:383`: "compare
+    /// `dep_hashes` against current dependency hashes").
     pub stale: BTreeSet<String>,
     pub leased: BTreeSet<String>,
 }
 
 const STALE: &str = "
-SELECT DISTINCT d.claim FROM dependency d
+SELECT d.claim FROM dependency d
 JOIN material mine ON mine.claim = d.claim
 JOIN material theirs ON theirs.claim = d.\"on\"
 LEFT JOIN material_dep recorded ON recorded.claim = d.claim AND recorded.\"on\" = d.\"on\"
-WHERE recorded.form IS NOT theirs.form";
+WHERE recorded.form IS NOT theirs.form
+UNION
+SELECT m.claim FROM material m JOIN claim c ON c.id = m.claim
+WHERE m.request IS NOT c.request";
 
 pub fn snapshot(conn: &Connection) -> Result<Snapshot> {
     let tx = conn.unchecked_transaction()?;
@@ -382,6 +452,77 @@ pub fn snapshot(conn: &Connection) -> Result<Snapshot> {
     Ok(snapshot)
 }
 
+/// The proof log in order, each event with its typed detail.
+pub fn log(conn: &Connection) -> Result<Vec<Entry>> {
+    let rows: Vec<(i64, String, String, String)> = conn
+        .prepare("SELECT seq, claim, type, ts FROM proof ORDER BY seq")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    rows.into_iter()
+        .map(|(seq, claim, kind, ts)| {
+            let edges = |table: &str, other: &str| {
+                conn.prepare_cached(&format!(
+                    "SELECT claim, {other} FROM {table} WHERE seq = ?1 ORDER BY rowid"
+                ))?
+                .query_map([seq], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<rusqlite::Result<Edges>>()
+            };
+            let one = |sql: &str| {
+                conn.prepare_cached(sql)?
+                    .query_row([seq], |r| r.get::<_, String>(0))
+            };
+            let event = match kind.as_str() {
+                "claim" => Ok(Event::Claim {
+                    request: one("SELECT request FROM proof_claim WHERE seq = ?1")?,
+                }),
+                "compose" => Ok(Event::Compose {
+                    claims: edges("proof_compose_claim", "request")?,
+                    parts: edges("proof_compose_part", "of")?,
+                    deps: edges("proof_compose_dep", "\"on\"")?,
+                    supersedes: edges("proof_compose_supersede", "of")?,
+                }),
+                "revise" => Ok(Event::Revise {
+                    request: one("SELECT request FROM proof_revise WHERE seq = ?1")?,
+                }),
+                "prove" => Ok(Event::Prove {
+                    form: one("SELECT form FROM proof_prove WHERE seq = ?1")?,
+                }),
+                "accept" => Ok(Event::Accept),
+                "reject" => Ok(Event::Reject),
+                other => Err(Error::UnknownEvent(other.to_owned())),
+            }?;
+            Ok(Entry {
+                seq,
+                claim,
+                ts,
+                event,
+            })
+        })
+        .collect()
+}
+
+/// The graph as it stood after event `seq`: the log's prefix replayed, by
+/// the projector every write uses, into a store held in memory. A lease is
+/// live state, not the log's, so none is live there.
+pub fn at(conn: &Connection, seq: i64) -> Result<Snapshot> {
+    let past = Connection::open_in_memory()?;
+    init(&past)?;
+    let tx = past.unchecked_transaction()?;
+    log(conn)?
+        .iter()
+        .take_while(|entry| entry.seq <= seq)
+        .try_for_each(|entry| {
+            tx.execute(
+                "INSERT INTO proof (seq, claim, type, ts) VALUES (?1, ?2, ?3, ?4)",
+                params![entry.seq, entry.claim, entry.event.kind(), entry.ts],
+            )?;
+            detail(&tx, entry)?;
+            project(&tx, entry)
+        })?;
+    tx.commit()?;
+    snapshot(&past)
+}
+
 /// Replays the proof log from the first event into empty projections. The
 /// token table is live state and keeps its rows.
 pub fn rebuild(conn: &mut Connection) -> Result<()> {
@@ -392,38 +533,7 @@ pub fn rebuild(conn: &mut Connection) -> Result<()> {
          DELETE FROM supersede; DELETE FROM dependency; DELETE FROM part;
          DELETE FROM claim;",
     )?;
-    let log: Vec<(i64, String, String, String)> = tx
-        .prepare("SELECT seq, claim, type, ts FROM proof ORDER BY seq")?
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
-        .collect::<rusqlite::Result<_>>()?;
-    log.iter().try_for_each(|(seq, claim, kind, ts)| {
-        let edges = |table: &str, other: &str| {
-            tx.prepare(&format!(
-                "SELECT claim, {other} FROM {table} WHERE seq = ?1 ORDER BY rowid"
-            ))?
-            .query_map([seq], |r| Ok((r.get(0)?, r.get(1)?)))?
-            .collect::<rusqlite::Result<Edges>>()
-        };
-        let one = |sql: &str| tx.query_row(sql, [seq], |r| r.get::<_, String>(0));
-        let event = match kind.as_str() {
-            "claim" => Ok(Event::Claim {
-                request: one("SELECT request FROM proof_claim WHERE seq = ?1")?,
-            }),
-            "compose" => Ok(Event::Compose {
-                claims: edges("proof_compose_claim", "request")?,
-                parts: edges("proof_compose_part", "of")?,
-                deps: edges("proof_compose_dep", "\"on\"")?,
-                supersedes: edges("proof_compose_supersede", "of")?,
-            }),
-            "prove" => Ok(Event::Prove {
-                form: one("SELECT form FROM proof_prove WHERE seq = ?1")?,
-            }),
-            "accept" => Ok(Event::Accept),
-            "reject" => Ok(Event::Reject),
-            other => Err(Error::UnknownEvent(other.to_owned())),
-        }?;
-        project(&tx, *seq, claim, ts, &event)
-    })?;
+    log(&tx)?.iter().try_for_each(|entry| project(&tx, entry))?;
     tx.commit().map_err(Error::from)
 }
 
@@ -448,7 +558,11 @@ fn append<T>(
     // exists.
     match &event {
         Event::Claim { .. } => Ok(()),
-        Event::Compose { .. } | Event::Prove { .. } | Event::Accept | Event::Reject => tx
+        Event::Compose { .. }
+        | Event::Revise { .. }
+        | Event::Prove { .. }
+        | Event::Accept
+        | Event::Reject => tx
             .query_row(
                 "SELECT EXISTS (SELECT 1 FROM claim WHERE id = ?1)",
                 [&claim],
@@ -470,7 +584,22 @@ fn append<T>(
             )
         })
         .transpose()?;
-    match &event {
+    let entry = Entry {
+        seq,
+        claim,
+        ts,
+        event,
+    };
+    detail(&tx, &entry)?;
+    project(&tx, &entry)?;
+    tx.commit()?;
+    Ok(out)
+}
+
+// The event's typed detail, into the log's detail tables.
+fn detail(tx: &Transaction, entry: &Entry) -> Result<()> {
+    let seq = entry.seq;
+    match &entry.event {
         Event::Claim { request } => tx
             .execute(
                 "INSERT INTO proof_claim (seq, request) VALUES (?1, ?2)",
@@ -489,6 +618,12 @@ fn append<T>(
                 rows.iter()
                     .try_for_each(|(a, b)| tx.execute(sql, params![seq, a, b]).map(drop))
             }),
+        Event::Revise { request } => tx
+            .execute(
+                "INSERT INTO proof_revise (seq, request) VALUES (?1, ?2)",
+                params![seq, request],
+            )
+            .map(drop),
         Event::Prove { form } => tx
             .execute(
                 "INSERT INTO proof_prove (seq, form) VALUES (?1, ?2)",
@@ -496,10 +631,8 @@ fn append<T>(
             )
             .map(drop),
         Event::Accept | Event::Reject => Ok(()),
-    }?;
-    project(&tx, seq, &claim, &ts, &event)?;
-    tx.commit()?;
-    Ok(out)
+    }
+    .map_err(Error::from)
 }
 
 fn fresh(tx: &Transaction, n: usize) -> Result<Vec<String>> {
@@ -529,7 +662,9 @@ WITH RECURSIVE
     UNION SELECT reach.origin, edge.b FROM reach JOIN edge ON edge.a = reach.node)
 SELECT EXISTS (SELECT 1 FROM reach WHERE origin = node)";
 
-const STALE_ON_REJECT: &str = "
+// The truth a reject or a revise clears: the claim's, and that of every claim
+// reached from it up a part edge or back along a dependency edge.
+const CLEAR_TRUTH: &str = "
 WITH RECURSIVE hit(id) AS (
   SELECT ?1
   UNION SELECT part.of FROM part JOIN hit ON part.claim = hit.id
@@ -537,7 +672,13 @@ WITH RECURSIVE hit(id) AS (
 DELETE FROM truth WHERE claim IN (SELECT id FROM hit)";
 
 // The event's effect on the projections. Replay calls this alone.
-fn project(tx: &Transaction, seq: i64, claim: &str, ts: &str, event: &Event) -> Result<()> {
+fn project(tx: &Transaction, entry: &Entry) -> Result<()> {
+    let Entry {
+        seq,
+        claim,
+        ts,
+        event,
+    } = entry;
     let insert_claim = |id: &str, request: &str| {
         tx.execute(
             "INSERT INTO claim (id, request, created) VALUES (?1, ?2, ?3)",
@@ -547,6 +688,14 @@ fn project(tx: &Transaction, seq: i64, claim: &str, ts: &str, event: &Event) -> 
     };
     match event {
         Event::Claim { request } => insert_claim(claim, request).map_err(Error::from),
+        Event::Revise { request } => tx
+            .execute(
+                "UPDATE claim SET request = ?2 WHERE id = ?1",
+                params![claim, request],
+            )
+            .and_then(|_| tx.execute(CLEAR_TRUTH, [claim]))
+            .map(drop)
+            .map_err(Error::from),
         Event::Compose {
             claims,
             parts,
@@ -569,8 +718,10 @@ fn project(tx: &Transaction, seq: i64, claim: &str, ts: &str, event: &Event) -> 
         }
         Event::Prove { form } => tx
             .execute(
-                "INSERT INTO material (claim, form) VALUES (?1, ?2)
-                 ON CONFLICT (claim) DO UPDATE SET form = excluded.form",
+                "INSERT INTO material (claim, form, request)
+                 SELECT id, ?2, request FROM claim WHERE id = ?1
+                 ON CONFLICT (claim) DO UPDATE
+                   SET form = excluded.form, request = excluded.request",
                 params![claim, form],
             )
             .and_then(|_| tx.execute("DELETE FROM material_dep WHERE claim = ?1", [claim]))
@@ -592,7 +743,7 @@ fn project(tx: &Transaction, seq: i64, claim: &str, ts: &str, event: &Event) -> 
             .map(drop)
             .map_err(Error::from),
         Event::Reject => tx
-            .execute(STALE_ON_REJECT, [claim])
+            .execute(CLEAR_TRUTH, [claim])
             .map(drop)
             .map_err(Error::from),
     }

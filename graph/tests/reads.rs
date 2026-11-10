@@ -1,9 +1,11 @@
-//! The reads a runner makes before it runs a claim: the request, and each
-//! dependency's request, material, and truth.
+//! The reads a runner makes before it runs a claim (the request, and each
+//! dependency's request, material, and truth), and the reads an interface
+//! makes: the snapshot, the log, and the graph as of any event.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use praxis_graph::{Compose, Error, Ref, Upstream};
+use praxis_graph::{Compose, Entry, Error, Event, Ref, Snapshot, Upstream};
 use rusqlite::Connection;
+use std::collections::BTreeSet;
 
 #[test]
 fn a_claim_reads_its_request_and_its_dependencies() {
@@ -108,4 +110,147 @@ fn a_snapshot_holds_every_projection_and_survives_a_rebuild() {
     assert_eq!(praxis_graph::snapshot(&conn).unwrap(), moved);
     praxis_graph::release(&conn, token).unwrap();
     assert!(praxis_graph::snapshot(&conn).unwrap().leased.is_empty());
+}
+
+#[test]
+fn the_log_reads_back_each_event_with_the_claims_it_names() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    praxis_graph::init(&conn).unwrap();
+    let root = praxis_graph::claim(&mut conn, "ship X").unwrap();
+    let [build]: [String; 1] = praxis_graph::compose(
+        &mut conn,
+        &root,
+        &Compose {
+            claims: vec!["build X".into()],
+            parts: vec![(Ref::New(0), Ref::Existing(root.clone()))],
+            ..Compose::default()
+        },
+    )
+    .unwrap()
+    .try_into()
+    .unwrap();
+    praxis_graph::revise(&mut conn, &build, "build X in Rust").unwrap();
+    praxis_graph::prove(&mut conn, &build, "the build's hash").unwrap();
+    praxis_graph::accept(&mut conn, &build).unwrap();
+    praxis_graph::reject(&mut conn, &build).unwrap();
+    let log = praxis_graph::log(&conn).unwrap();
+    assert_eq!(
+        log.iter()
+            .map(|entry| (entry.seq, entry.claim.as_str(), entry.event.clone()))
+            .collect::<Vec<_>>(),
+        [
+            (
+                1,
+                root.as_str(),
+                Event::Claim {
+                    request: "ship X".into()
+                }
+            ),
+            (
+                2,
+                root.as_str(),
+                Event::Compose {
+                    claims: vec![(build.clone(), "build X".into())],
+                    parts: vec![(build.clone(), root.clone())],
+                    deps: vec![],
+                    supersedes: vec![],
+                }
+            ),
+            (
+                3,
+                build.as_str(),
+                Event::Revise {
+                    request: "build X in Rust".into()
+                }
+            ),
+            (
+                4,
+                build.as_str(),
+                Event::Prove {
+                    form: "the build's hash".into()
+                }
+            ),
+            (5, build.as_str(), Event::Accept),
+            (6, build.as_str(), Event::Reject),
+        ]
+    );
+    let history = |claim: &str| -> Vec<i64> {
+        log.iter()
+            .filter(|entry| entry.names().contains(claim))
+            .map(|entry| entry.seq)
+            .collect()
+    };
+    assert_eq!(history(&root), [1, 2]);
+    assert_eq!(history(&build), [2, 3, 4, 5, 6]);
+    assert!(log.iter().all(|entry: &Entry| entry.ts.ends_with('Z')));
+    assert_eq!(
+        log.get(1).map(Entry::names),
+        Some(BTreeSet::from([root.as_str(), build.as_str()]))
+    );
+}
+
+#[test]
+fn a_prefix_of_the_log_replays_to_the_graph_as_it_stood() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    praxis_graph::init(&conn).unwrap();
+    // The snapshot after each write; each holds the seq it stood at.
+    let root = praxis_graph::claim(&mut conn, "ship X").unwrap();
+    let after_claim = praxis_graph::snapshot(&conn).unwrap();
+    let [design, build]: [String; 2] = praxis_graph::compose(
+        &mut conn,
+        &root,
+        &Compose {
+            claims: vec!["design X".into(), "build X".into()],
+            parts: vec![
+                (Ref::New(0), Ref::Existing(root.clone())),
+                (Ref::New(1), Ref::Existing(root.clone())),
+            ],
+            deps: vec![(Ref::New(1), Ref::New(0))],
+            ..Compose::default()
+        },
+    )
+    .unwrap()
+    .try_into()
+    .unwrap();
+    let after_compose = praxis_graph::snapshot(&conn).unwrap();
+    let writes: [Box<dyn Fn(&mut Connection)>; 6] = [
+        Box::new(|conn| praxis_graph::prove(conn, &design, "design 1").unwrap()),
+        Box::new(|conn| praxis_graph::accept(conn, &design).unwrap()),
+        Box::new(|conn| praxis_graph::prove(conn, &build, "build 1").unwrap()),
+        Box::new(|conn| praxis_graph::revise(conn, &design, "design X again").unwrap()),
+        Box::new(|conn| praxis_graph::prove(conn, &design, "design 2").unwrap()),
+        Box::new(|conn| praxis_graph::reject(conn, &root).unwrap()),
+    ];
+    let rest: Vec<Snapshot> = writes
+        .iter()
+        .map(|write| {
+            write(&mut conn);
+            praxis_graph::snapshot(&conn).unwrap()
+        })
+        .collect();
+    let stood: Vec<Snapshot> = [after_claim, after_compose]
+        .into_iter()
+        .chain(rest)
+        .collect();
+    assert_eq!(stood.last().map(|s| s.seq), Some(8));
+    stood.iter().for_each(|then| {
+        assert_eq!(
+            &praxis_graph::at(&conn, then.seq).unwrap(),
+            then,
+            "seq {}",
+            then.seq
+        );
+    });
+    let empty = praxis_graph::at(&conn, 0).unwrap();
+    assert_eq!((empty.seq, empty.claims.len()), (0, 0));
+    // The revise leaves design's material stale; design's new form then
+    // leaves build's stale.
+    let stale = |seq: i64| {
+        stood
+            .iter()
+            .find(|then| then.seq == seq)
+            .map(|then| then.stale.clone())
+    };
+    assert_eq!(stale(6), Some([design.clone()].into()));
+    assert_eq!(stale(7), Some([build.clone()].into()));
 }

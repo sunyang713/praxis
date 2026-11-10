@@ -77,6 +77,7 @@ fn tree(conn: &mut Connection) -> Tree {
 fn proof_log_is_append_only() {
     let mut conn = db();
     let t = tree(&mut conn);
+    praxis_graph::revise(&mut conn, &t.verify, "verify X twice").unwrap();
     let held = praxis_graph::acquire(&conn, &t.implement, "runner", LONG).unwrap();
     praxis_graph::prove_holding(&mut conn, &held, "hash").unwrap();
     [
@@ -84,6 +85,8 @@ fn proof_log_is_append_only() {
         "DELETE FROM proof",
         "UPDATE proof_claim SET request = 'x'",
         "DELETE FROM proof_compose_dep",
+        "UPDATE proof_revise SET request = 'x'",
+        "DELETE FROM proof_revise",
         "DELETE FROM proof_fence",
     ]
     .iter()
@@ -398,6 +401,49 @@ fn reject_clears_truth_up_parts_and_forward_dependencies() {
 }
 
 #[test]
+fn revise_sets_the_request_clears_truth_and_leaves_the_material_stale() {
+    let mut conn = db();
+    let t = tree(&mut conn);
+    praxis_graph::prove(&mut conn, &t.implement, "hash-a").unwrap();
+    [&t.implement, &t.verify, &t.root]
+        .iter()
+        .for_each(|id| praxis_graph::accept(&mut conn, id).unwrap());
+    praxis_graph::revise(&mut conn, &t.implement, "implement X in Rust").unwrap();
+    assert_eq!(
+        praxis_graph::request(&conn, &t.implement).unwrap(),
+        "implement X in Rust"
+    );
+    let revised = praxis_graph::snapshot(&conn).unwrap();
+    // implement's truth goes, and with it verify's (it depends on implement)
+    // and root's (implement is a part of it).
+    assert!(revised.truth.is_empty());
+    assert_eq!(
+        revised.material.get(&t.implement).map(String::as_str),
+        Some("hash-a")
+    );
+    assert_eq!(revised.stale, [t.implement.clone()].into());
+    // A prove answers the request as it now reads.
+    praxis_graph::prove(&mut conn, &t.implement, "hash-a2").unwrap();
+    assert!(praxis_graph::snapshot(&conn).unwrap().stale.is_empty());
+    assert!(matches!(
+        praxis_graph::revise(&mut conn, "px-none", "x"),
+        Err(Error::NoClaim(id)) if id == "px-none"
+    ));
+}
+
+#[test]
+fn active_token_blocks_revise() {
+    let mut conn = db();
+    let a = praxis_graph::claim(&mut conn, "a").unwrap();
+    let held = praxis_graph::acquire(&conn, &a, "runner", LONG).unwrap();
+    assert!(
+        refused(praxis_graph::revise(&mut conn, &a, "b")).contains("an active token blocks revise")
+    );
+    praxis_graph::release(&conn, held).unwrap();
+    praxis_graph::revise(&mut conn, &a, "b").unwrap();
+}
+
+#[test]
 fn prove_records_material_and_dependency_forms() {
     let mut conn = db();
     let t = tree(&mut conn);
@@ -434,6 +480,8 @@ fn rebuild_reproduces_every_projection() {
         .iter()
         .for_each(|id| praxis_graph::accept(&mut conn, id).unwrap());
     praxis_graph::reject(&mut conn, &t.verify).unwrap();
+    praxis_graph::accept(&mut conn, &t.verify).unwrap();
+    praxis_graph::revise(&mut conn, &t.verify, "verify X twice").unwrap();
     praxis_graph::accept(&mut conn, &t.verify).unwrap();
     praxis_graph::compose(
         &mut conn,

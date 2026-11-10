@@ -7,3 +7,5 @@ edition = "2024"
 workspace = true
 
 [dependencies]
+praxis-core = { path = "../core" }
+ratatui = "0.30"

@@ -1,0 +1,93 @@
+//! The TUI's boundary. It reads `HOME` once and resolves the store under
+//! `~/.praxis/` (PD25), then loops: one frame, then one input, a key or the
+//! tick (PD20), through `shell::perform`. Every error that ends the program
+//! reaches `main`, which restores the terminal and prints it.
+
+use praxis_core::query::Name;
+use praxis_core::store;
+use praxis_tui::shell::{perform, read};
+use praxis_tui::{Input, State, Time};
+use ratatui::crossterm::event::{self, Event, KeyEventKind};
+use std::error::Error;
+use std::ops::ControlFlow;
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::{env, fs};
+
+// PD20: one tick for everything periodic.
+const TICK: Duration = Duration::from_secs(1);
+
+fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| {
+            i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
+        })
+}
+
+fn main() -> ExitCode {
+    let ran = (|| -> Result<(), Box<dyn Error>> {
+        let dir = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?).join(".praxis");
+        fs::create_dir_all(&dir)?;
+        let focus = dir.join("focus");
+        // The focus file exists from the start, so every read of it reads.
+        fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&focus)?;
+        let mut conn = store::open(&dir.join("praxis.db"))?;
+        let first = State::new(
+            read(&conn, &focus, Time::Live)?,
+            "focus".parse::<Name>()?,
+            now(),
+        );
+        let mut terminal = ratatui::init();
+        let ran = match std::iter::repeat(()).try_fold(
+            (first, Instant::now() + TICK),
+            |(state, deadline), ()| {
+                let polled = terminal
+                    .draw(|frame| frame.render_widget(&state, frame.area()))
+                    .and_then(|_| event::poll(deadline.saturating_duration_since(Instant::now())))
+                    .and_then(|ready| {
+                        if ready {
+                            event::read().map(|event| match event {
+                                Event::Key(key) if key.kind == KeyEventKind::Press => {
+                                    (Some(Input::Key(key)), deadline)
+                                }
+                                Event::Key(_)
+                                | Event::FocusGained
+                                | Event::FocusLost
+                                | Event::Mouse(_)
+                                | Event::Paste(_)
+                                | Event::Resize(..) => (None, deadline),
+                            })
+                        } else {
+                            Ok((Some(Input::Tick { now: now() }), deadline + TICK))
+                        }
+                    });
+                match polled {
+                    Err(e) => ControlFlow::Break(Err(Box::<dyn Error>::from(e))),
+                    Ok((None, deadline)) => ControlFlow::Continue((state, deadline)),
+                    Ok((Some(input), deadline)) => perform(&mut conn, &focus, state, input)
+                        .map_or_else(
+                            || ControlFlow::Break(Ok(())),
+                            |state| ControlFlow::Continue((state, deadline)),
+                        ),
+                }
+            },
+        ) {
+            ControlFlow::Break(ended) => ended,
+            ControlFlow::Continue(_) => Ok(()),
+        };
+        ratatui::restore();
+        ran
+    })();
+    match ran {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("praxis-tui: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}

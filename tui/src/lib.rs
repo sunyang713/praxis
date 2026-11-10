@@ -1,3 +1,1003 @@
-//! The human's interface: key events in, rendered widgets out, over `core`
-//! alone. "Superuser: full graph navigation, material drill-down, machine
-//! observation, version traversal" (`praxis-complete-spec.md:557`).
+//! The person's interface (PD18), over `core` alone (PD9). Every view is a
+//! query (PD19), drawn in one of the graph's relations: Tab picks the
+//! relation, and Shift reverses a navigation. A Mealy machine: `update:
+//! (State, Input) → (State, [Effect])` is pure, and so is drawing a `State`
+//! (`view`); the shell (`shell`, driven by `main.rs`) feeds it keys, the
+//! tick, and reads of the store, and runs the effects it returns.
+
+pub mod draw;
+pub mod shell;
+mod view;
+
+use draw::{Drawing, Row};
+use praxis_core::query::{self, Name, Rel, Set, Structure};
+use praxis_core::store::{Compose, Entry, Ref, Snapshot};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// What the shell reads from the store, once per tick (PD20) and after
+/// every write.
+#[derive(Clone, Debug)]
+pub struct Read {
+    /// The graph live, or as of an event in time mode.
+    pub snapshot: Snapshot,
+    /// Each proved claim's material, from the CAS.
+    pub materials: BTreeMap<String, Vec<u8>>,
+    /// The whole log, live: each claim's history, and time mode's steps.
+    pub log: Vec<Entry>,
+    /// The ids in the focus file (PD21).
+    pub focus: BTreeSet<String>,
+}
+
+/// The screen shows the store live, or as of an event, read-only.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Time {
+    Live,
+    At(i64),
+}
+
+#[derive(Clone, Debug)]
+pub enum Input {
+    Key(KeyEvent),
+    /// The tick, with the clock's time in Unix seconds.
+    Tick {
+        now: i64,
+    },
+    Read(Read),
+    /// A write created this claim.
+    Created(String),
+    /// A read or a write failed.
+    Failed(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Effect {
+    Read(Time),
+    Write(Write),
+    /// The focus file's ids, replaced.
+    Focus(BTreeSet<String>),
+    Quit,
+}
+
+/// One event, for the shell to write through `core::store`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Write {
+    Claim(String),
+    Compose { on: String, plan: Compose },
+    Revise { claim: String, request: String },
+    Prove { claim: String, material: Vec<u8> },
+    Accept(String),
+    Reject(String),
+}
+
+/// Which way a relation's stored edge `(claim, other)` runs on screen:
+/// `Down` draws the claim above the other (a claim above what it depends on,
+/// a version above the one it replaces), `Up` below it (a part below its
+/// whole).
+#[derive(Clone, Copy, Debug)]
+enum Way {
+    Down,
+    Up,
+}
+
+/// The end of a new edge that a create gives the new claim: the edge's
+/// claim, or the other it points at.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum End {
+    Claim,
+    Other,
+}
+
+/// How the TUI draws and creates in one relation of the graph.
+struct Shape {
+    name: &'static str,
+    way: Way,
+    drawing: Drawing,
+    /// `(x, y)` read from x's side, and from y's.
+    forward: &'static str,
+    backward: &'static str,
+    /// The end the new claim takes in a create, and in a Shift-create.
+    create: Option<End>,
+    shift: Option<End>,
+    plan: fn(Vec<(Ref, Ref)>) -> Compose,
+}
+
+// The graph's three relations, in Tab's order, and their creates (SPEC, TUI:
+// "Create, on the cursor's claim x").
+const SHAPES: [Shape; 3] = [
+    Shape {
+        name: "part",
+        way: Way::Up,
+        drawing: Drawing::Tree,
+        forward: "part of",
+        backward: "has part",
+        create: Some(End::Claim),
+        shift: Some(End::Other),
+        plan: |parts| Compose {
+            parts,
+            ..Compose::default()
+        },
+    },
+    Shape {
+        name: "dep",
+        way: Way::Down,
+        drawing: Drawing::Lanes,
+        forward: "depends on",
+        backward: "needed by",
+        create: Some(End::Other),
+        shift: Some(End::Claim),
+        plan: |deps| Compose {
+            deps,
+            ..Compose::default()
+        },
+    },
+    Shape {
+        name: "supersede",
+        way: Way::Down,
+        drawing: Drawing::Lanes,
+        forward: "replaces",
+        backward: "replaced by",
+        create: Some(End::Claim),
+        shift: None,
+        plan: |supersedes| Compose {
+            supersedes,
+            ..Compose::default()
+        },
+    },
+];
+
+/// The relations the world names, each with its shape, in Tab's order.
+fn shapes(world: &Structure) -> Vec<(Name, &'static Shape)> {
+    SHAPES
+        .iter()
+        .filter_map(|shape| {
+            world
+                .relations
+                .keys()
+                .find(|name| name.to_string() == shape.name)
+                .map(|name| (name.clone(), shape))
+        })
+        .collect()
+}
+
+// The active relation, with its index in `shapes(world)`.
+fn active(state: &State) -> Option<(usize, Name, &'static Shape)> {
+    let shapes = shapes(&state.world);
+    state.relation.checked_rem(shapes.len()).and_then(|index| {
+        shapes
+            .get(index)
+            .map(|(name, shape)| (index, name.clone(), *shape))
+    })
+}
+
+/// The query on screen: a base term and the terms that narrow it, each by
+/// intersection. A toggle adds or removes one narrowing term.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Query {
+    base: Set,
+    narrow: Vec<Set>,
+}
+
+impl Query {
+    fn term(&self) -> Set {
+        self.narrow
+            .iter()
+            .cloned()
+            .fold(self.base.clone(), |query, term| {
+                Set::Intersect(Box::new(query), Box::new(term))
+            })
+    }
+}
+
+#[derive(Clone, Debug)]
+enum Purpose {
+    Query,
+    Search,
+    Claim,
+    Create {
+        on: String,
+        relation: usize,
+        end: End,
+    },
+    Revise {
+        claim: String,
+    },
+    Prove {
+        claim: String,
+    },
+}
+
+#[derive(Clone, Debug)]
+struct Prompt {
+    purpose: Purpose,
+    text: String,
+    error: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+enum Mode {
+    Normal,
+    Prompt(Prompt),
+}
+
+#[derive(Clone, Debug)]
+pub struct State {
+    read: Read,
+    /// The name the focus set takes in the world.
+    focus: Name,
+    /// The structure queries evaluate in: the graph's names and `focus`.
+    world: Structure,
+    query: Query,
+    /// The queries Esc returns to, last on top.
+    crumbs: Vec<Query>,
+    /// The active relation, an index into `shapes(world)`.
+    relation: usize,
+    cursor: Option<String>,
+    folds: BTreeSet<String>,
+    help: bool,
+    time: Time,
+    mode: Mode,
+    message: Option<String>,
+    tick: usize,
+    now: i64,
+}
+
+fn world(read: &Read, focus: &Name) -> Structure {
+    let graph = query::structure(&read.snapshot, &read.materials);
+    Structure {
+        sets: graph
+            .sets
+            .clone()
+            .into_iter()
+            .chain([(
+                focus.clone(),
+                read.focus.intersection(&graph.claims).cloned().collect(),
+            )])
+            .collect(),
+        ..graph
+    }
+}
+
+impl State {
+    /// Home: `*` in `part` (SPEC, TUI), live.
+    pub fn new(read: Read, focus: Name, now: i64) -> Self {
+        Self {
+            world: world(&read, &focus),
+            read,
+            focus,
+            query: Query {
+                base: Set::All,
+                narrow: Vec::new(),
+            },
+            crumbs: Vec::new(),
+            relation: 0,
+            cursor: None,
+            folds: BTreeSet::new(),
+            help: false,
+            time: Time::Live,
+            mode: Mode::Normal,
+            message: None,
+            tick: 0,
+            now,
+        }
+    }
+
+    fn told(self, message: impl Into<String>) -> (Self, Vec<Effect>) {
+        (
+            Self {
+                message: Some(message.into()),
+                ..self
+            },
+            Vec::new(),
+        )
+    }
+
+    fn navigated(self, query: Query) -> (Self, Vec<Effect>) {
+        (
+            Self {
+                crumbs: self
+                    .crumbs
+                    .iter()
+                    .cloned()
+                    .chain([self.query.clone()])
+                    .collect(),
+                query,
+                ..self
+            },
+            Vec::new(),
+        )
+    }
+
+    fn prompted(self, purpose: Purpose, text: String) -> (Self, Vec<Effect>) {
+        (
+            Self {
+                mode: Mode::Prompt(Prompt {
+                    purpose,
+                    text,
+                    error: None,
+                }),
+                ..self
+            },
+            Vec::new(),
+        )
+    }
+
+    fn pointed(self, pick: fn(&Screen) -> Option<String>) -> (Self, Vec<Effect>) {
+        let cursor = pick(&screen(&self)).or_else(|| self.cursor.clone());
+        (Self { cursor, ..self }, Vec::new())
+    }
+
+    // `then` on the cursor's claim, if one is on screen.
+    fn on_claim(
+        self,
+        then: impl FnOnce(Self, String) -> (Self, Vec<Effect>),
+    ) -> (Self, Vec<Effect>) {
+        match screen(&self).claim() {
+            Some(claim) => then(self, claim),
+            None => self.told("no claim under the cursor"),
+        }
+    }
+
+    // `then`, unless the screen is in time mode, which is read-only.
+    fn live(self, then: impl FnOnce(Self) -> (Self, Vec<Effect>)) -> (Self, Vec<Effect>) {
+        match self.time {
+            Time::Live => then(self),
+            Time::At(_) => self.told("time mode is read-only; ] steps toward live"),
+        }
+    }
+
+    fn toggled(self, set: &str) -> (Self, Vec<Effect>) {
+        match self
+            .world
+            .sets
+            .keys()
+            .find(|name| name.to_string() == set)
+            .map(|name| Set::Named(name.clone()))
+        {
+            Some(term) => {
+                let narrow = if self.query.narrow.contains(&term) {
+                    self.query
+                        .narrow
+                        .iter()
+                        .filter(|kept| **kept != term)
+                        .cloned()
+                        .collect()
+                } else {
+                    self.query.narrow.iter().cloned().chain([term]).collect()
+                };
+                let base = self.query.base.clone();
+                self.navigated(Query { base, narrow })
+            }
+            None => self.told(format!("no set is named {set}")),
+        }
+    }
+
+    // A new claim joined to the cursor's claim in the active relation; with
+    // no claim on screen, a claim on its own.
+    fn created(self, hand: Hand) -> (Self, Vec<Effect>) {
+        self.live(|state| match (screen(&state).claim(), active(&state)) {
+            (None, _) => state.prompted(Purpose::Claim, String::new()),
+            (Some(_), None) => state.told("no relation to create in"),
+            (Some(x), Some((relation, _, shape))) => match match hand {
+                Hand::Plain => shape.create,
+                Hand::Shift => shape.shift,
+            } {
+                Some(end) => state.prompted(
+                    Purpose::Create {
+                        on: x,
+                        relation,
+                        end,
+                    },
+                    String::new(),
+                ),
+                None => state.told(format!("{} has no Shift-create", shape.name)),
+            },
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Hand {
+    Plain,
+    Shift,
+}
+
+/// The query's value laid out in the active relation, and where the cursor
+/// stands in it.
+struct Screen {
+    rows: Result<Vec<Row>, String>,
+    /// Each claim row's index in `rows`, and its claim, top to bottom.
+    nodes: Vec<(usize, String)>,
+    /// The cursor's index in `nodes`: the cursor's claim if it is on
+    /// screen, else the first.
+    selected: Option<usize>,
+}
+
+impl Screen {
+    fn claim(&self) -> Option<String> {
+        self.selected
+            .and_then(|index| self.nodes.get(index))
+            .map(|(_, claim)| claim.clone())
+    }
+
+    fn moved(&self, by: isize) -> Option<String> {
+        self.selected
+            .map(|index| {
+                index
+                    .saturating_add_signed(by)
+                    .min(self.nodes.len().saturating_sub(1))
+            })
+            .and_then(|index| self.nodes.get(index))
+            .map(|(_, claim)| claim.clone())
+    }
+}
+
+fn screen(state: &State) -> Screen {
+    let rows = query::eval(&state.query.term(), &state.world)
+        .map_err(|unknown| unknown.to_string())
+        .and_then(|visible| {
+            active(state)
+                .ok_or_else(|| "no relation to draw".to_owned())
+                .map(|(_, name, shape)| {
+                    let order: Vec<String> = state
+                        .read
+                        .snapshot
+                        .claims
+                        .iter()
+                        .map(|claim| claim.id.clone())
+                        .filter(|id| visible.contains(id))
+                        .collect();
+                    let pairs = state
+                        .world
+                        .relations
+                        .get(&name)
+                        .cloned()
+                        .unwrap_or_default();
+                    let edges = match shape.way {
+                        Way::Down => pairs,
+                        Way::Up => pairs.into_iter().map(|(a, b)| (b, a)).collect(),
+                    };
+                    draw::rows(&order, &edges, shape.drawing, &state.folds)
+                })
+        });
+    let nodes: Vec<(usize, String)> = rows
+        .iter()
+        .flatten()
+        .enumerate()
+        .filter_map(|(index, row)| match row {
+            Row::Node { claim, .. } => Some((index, claim.clone())),
+            Row::Link { .. } => None,
+        })
+        .collect();
+    let selected = nodes
+        .iter()
+        .position(|(_, claim)| Some(claim) == state.cursor.as_ref())
+        .or_else(|| (!nodes.is_empty()).then_some(0));
+    Screen {
+        rows,
+        nodes,
+        selected,
+    }
+}
+
+fn write(write: Write) -> Vec<Effect> {
+    vec![Effect::Write(write), Effect::Read(Time::Live)]
+}
+
+struct Key {
+    codes: &'static [KeyCode],
+    control: bool,
+    label: &'static str,
+    help: &'static str,
+    act: fn(State) -> (State, Vec<Effect>),
+}
+
+// The key table: what `update` dispatches on, and what the help pane lists.
+// Candidates, judged on screen (user, 2026-11-09: "we can work on the keys
+// later. I just need to see it first.").
+const KEYS: &[Key] = &[
+    Key {
+        codes: &[KeyCode::Char('j'), KeyCode::Down],
+        control: false,
+        label: "j ↓",
+        help: "next claim",
+        act: |state| state.pointed(|screen| screen.moved(1)),
+    },
+    Key {
+        codes: &[KeyCode::Char('k'), KeyCode::Up],
+        control: false,
+        label: "k ↑",
+        help: "previous claim",
+        act: |state| state.pointed(|screen| screen.moved(-1)),
+    },
+    Key {
+        codes: &[KeyCode::Char('g'), KeyCode::Home],
+        control: false,
+        label: "g Home",
+        help: "first claim",
+        act: |state| state.pointed(|screen| screen.nodes.first().map(|(_, c)| c.clone())),
+    },
+    Key {
+        codes: &[KeyCode::Char('G'), KeyCode::End],
+        control: false,
+        label: "G End",
+        help: "last claim",
+        act: |state| state.pointed(|screen| screen.nodes.last().map(|(_, c)| c.clone())),
+    },
+    Key {
+        codes: &[KeyCode::Tab],
+        control: false,
+        label: "Tab",
+        help: "next relation",
+        act: |state| {
+            let count = shapes(&state.world).len();
+            (
+                State {
+                    relation: (state.relation + 1).checked_rem(count).unwrap_or(0),
+                    ..state
+                },
+                Vec::new(),
+            )
+        },
+    },
+    Key {
+        codes: &[KeyCode::BackTab],
+        control: false,
+        label: "Shift-Tab",
+        help: "previous relation",
+        act: |state| {
+            let count = shapes(&state.world).len();
+            (
+                State {
+                    relation: (state.relation + count.saturating_sub(1))
+                        .checked_rem(count)
+                        .unwrap_or(0),
+                    ..state
+                },
+                Vec::new(),
+            )
+        },
+    },
+    Key {
+        codes: &[KeyCode::Enter],
+        control: false,
+        label: "Enter",
+        help: "in: the claim and everything below it",
+        act: |state| {
+            state.on_claim(|state, x| match active(&state) {
+                Some((_, name, shape)) => {
+                    let named = Rel::Named(name);
+                    let down = match shape.way {
+                        Way::Down => named,
+                        Way::Up => Rel::Converse(Box::new(named)),
+                    };
+                    let base = Set::Union(
+                        Box::new(Set::Claim(x.clone())),
+                        Box::new(Set::Image(
+                            Rel::Closure(Box::new(down)),
+                            Box::new(Set::Claim(x)),
+                        )),
+                    );
+                    let narrow = state.query.narrow.clone();
+                    state.navigated(Query { base, narrow })
+                }
+                None => state.told("no relation to go in by"),
+            })
+        },
+    },
+    Key {
+        codes: &[KeyCode::Esc],
+        control: false,
+        label: "Esc",
+        help: "back: the query before",
+        act: |state| match state.crumbs.split_last() {
+            Some((last, rest)) => (
+                State {
+                    query: last.clone(),
+                    crumbs: rest.to_vec(),
+                    ..state
+                },
+                Vec::new(),
+            ),
+            None => (state, Vec::new()),
+        },
+    },
+    Key {
+        codes: &[KeyCode::Char(' ')],
+        control: false,
+        label: "Space",
+        help: "fold or unfold (part)",
+        act: |state| {
+            state.on_claim(|state, x| {
+                (
+                    State {
+                        folds: &state.folds ^ &BTreeSet::from([x]),
+                        ..state
+                    },
+                    Vec::new(),
+                )
+            })
+        },
+    },
+    Key {
+        codes: &[KeyCode::Char(':')],
+        control: false,
+        label: ":",
+        help: "type a query",
+        act: |state| {
+            let text = state.query.term().to_string();
+            state.prompted(Purpose::Query, text)
+        },
+    },
+    Key {
+        codes: &[KeyCode::Char('/')],
+        control: false,
+        label: "/",
+        help: "search: (intersect Q (match \"text\"))",
+        act: |state| state.prompted(Purpose::Search, String::new()),
+    },
+    Key {
+        codes: &[KeyCode::Char('t')],
+        control: false,
+        label: "t",
+        help: "only true claims, or all",
+        act: |state| state.toggled("true"),
+    },
+    Key {
+        codes: &[KeyCode::Char('i')],
+        control: false,
+        label: "i",
+        help: "only claims in flight, or all",
+        act: |state| state.toggled("leased"),
+    },
+    Key {
+        codes: &[KeyCode::Char('f')],
+        control: false,
+        label: "f",
+        help: "only focused claims, or all",
+        act: |state| state.toggled("focus"),
+    },
+    Key {
+        codes: &[KeyCode::Char('m')],
+        control: false,
+        label: "m",
+        help: "focus or unfocus the claim",
+        act: |state| {
+            state.on_claim(|state, x| {
+                let effects = vec![
+                    Effect::Focus(&state.read.focus ^ &BTreeSet::from([x])),
+                    Effect::Read(state.time),
+                ];
+                (state, effects)
+            })
+        },
+    },
+    Key {
+        codes: &[KeyCode::Char('c')],
+        control: false,
+        label: "c",
+        help: "new claim, on its own",
+        act: |state| state.live(|state| state.prompted(Purpose::Claim, String::new())),
+    },
+    Key {
+        codes: &[KeyCode::Char('n')],
+        control: false,
+        label: "n",
+        help: "new claim below this one, in the relation",
+        act: |state| state.created(Hand::Plain),
+    },
+    Key {
+        codes: &[KeyCode::Char('N')],
+        control: false,
+        label: "N",
+        help: "new claim above this one, in the relation",
+        act: |state| state.created(Hand::Shift),
+    },
+    Key {
+        codes: &[KeyCode::Char('e')],
+        control: false,
+        label: "e",
+        help: "revise the request",
+        act: |state| {
+            state.live(|state| {
+                state.on_claim(|state, x| {
+                    let text = view::request(&state, &x).to_owned();
+                    state.prompted(Purpose::Revise { claim: x }, text)
+                })
+            })
+        },
+    },
+    Key {
+        codes: &[KeyCode::Char('p')],
+        control: false,
+        label: "p",
+        help: "prove with a typed material",
+        act: |state| {
+            state.live(|state| {
+                state.on_claim(|state, x| {
+                    let text = state
+                        .read
+                        .materials
+                        .get(&x)
+                        .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+                        .unwrap_or_default();
+                    state.prompted(Purpose::Prove { claim: x }, text)
+                })
+            })
+        },
+    },
+    Key {
+        codes: &[KeyCode::Char('a')],
+        control: false,
+        label: "a",
+        help: "accept",
+        act: |state| {
+            state.live(|state| state.on_claim(|state, x| (state, write(Write::Accept(x)))))
+        },
+    },
+    Key {
+        codes: &[KeyCode::Char('r')],
+        control: false,
+        label: "r",
+        help: "reject",
+        act: |state| {
+            state.live(|state| state.on_claim(|state, x| (state, write(Write::Reject(x)))))
+        },
+    },
+    Key {
+        codes: &[KeyCode::Char('[')],
+        control: false,
+        label: "[",
+        help: "time: one event earlier",
+        // The log's seqs are the steps; 0 is the empty store before the
+        // first event.
+        act: |state| {
+            let before = |seq: i64| {
+                state
+                    .read
+                    .log
+                    .iter()
+                    .map(|entry| entry.seq)
+                    .filter(|earlier| *earlier < seq)
+                    .last()
+                    .unwrap_or(0)
+            };
+            let target = match (state.time, state.read.log.last()) {
+                (Time::Live, Some(head)) => Ok(before(head.seq)),
+                (Time::Live, None) => Err("the log is empty"),
+                (Time::At(0), _) => Err("before the first event"),
+                (Time::At(seq), _) => Ok(before(seq)),
+            };
+            match target {
+                Ok(seq) => (
+                    State {
+                        time: Time::At(seq),
+                        ..state
+                    },
+                    vec![Effect::Read(Time::At(seq))],
+                ),
+                Err(message) => state.told(message),
+            }
+        },
+    },
+    Key {
+        codes: &[KeyCode::Char(']')],
+        control: false,
+        label: "]",
+        help: "time: one event later, up to live",
+        act: |state| match state.time {
+            Time::Live => state.told("live"),
+            Time::At(seq) => {
+                let head = state.read.log.last().map(|entry| entry.seq);
+                let next = state
+                    .read
+                    .log
+                    .iter()
+                    .map(|entry| entry.seq)
+                    .find(|later| *later > seq)
+                    .filter(|later| Some(*later) != head)
+                    .map_or(Time::Live, Time::At);
+                (
+                    State {
+                        time: next,
+                        ..state
+                    },
+                    vec![Effect::Read(next)],
+                )
+            }
+        },
+    },
+    Key {
+        codes: &[KeyCode::Char('?')],
+        control: false,
+        label: "?",
+        help: "this pane",
+        act: |state| {
+            (
+                State {
+                    help: !state.help,
+                    ..state
+                },
+                Vec::new(),
+            )
+        },
+    },
+    Key {
+        codes: &[KeyCode::Char('q')],
+        control: false,
+        label: "q",
+        help: "quit",
+        act: |state| (state, vec![Effect::Quit]),
+    },
+    Key {
+        codes: &[KeyCode::Char('c')],
+        control: true,
+        label: "Ctrl-C",
+        help: "quit",
+        act: |state| (state, vec![Effect::Quit]),
+    },
+];
+
+pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
+    match input {
+        Input::Tick { now } => {
+            let time = state.time;
+            (
+                State {
+                    tick: state.tick.wrapping_add(1),
+                    now,
+                    ..state
+                },
+                vec![Effect::Read(time)],
+            )
+        }
+        Input::Read(read) => (
+            State {
+                world: world(&read, &state.focus),
+                read,
+                ..state
+            },
+            Vec::new(),
+        ),
+        Input::Created(claim) => (
+            State {
+                cursor: Some(claim),
+                ..state
+            },
+            Vec::new(),
+        ),
+        Input::Failed(message) => state.told(message),
+        Input::Key(key) => {
+            let control = key.modifiers.contains(KeyModifiers::CONTROL);
+            match state.mode.clone() {
+                Mode::Normal => match KEYS
+                    .iter()
+                    .find(|entry| entry.control == control && entry.codes.contains(&key.code))
+                {
+                    Some(entry) => (entry.act)(State {
+                        message: None,
+                        ..state
+                    }),
+                    None => (state, Vec::new()),
+                },
+                // A key while a prompt is open edits its line.
+                Mode::Prompt(prompt) => {
+                    let edited = |state: State, text: String| {
+                        (
+                            State {
+                                mode: Mode::Prompt(Prompt {
+                                    text,
+                                    error: None,
+                                    ..prompt.clone()
+                                }),
+                                ..state
+                            },
+                            Vec::new(),
+                        )
+                    };
+                    let normal = State {
+                        mode: Mode::Normal,
+                        ..state.clone()
+                    };
+                    let text = prompt.text.trim().to_owned();
+                    match (key.code, control, text.is_empty(), prompt.purpose.clone()) {
+                        (KeyCode::Esc, _, _, _)
+                        | (KeyCode::Char('c'), true, _, _)
+                        | (KeyCode::Enter, _, true, _) => (normal, Vec::new()),
+                        (KeyCode::Backspace, _, _, _) => {
+                            let kept = prompt.text.chars().count().saturating_sub(1);
+                            edited(state, prompt.text.chars().take(kept).collect())
+                        }
+                        (KeyCode::Char('u'), true, _, _) => edited(state, String::new()),
+                        (KeyCode::Char(c), false, _, _) => {
+                            edited(state, format!("{}{c}", prompt.text))
+                        }
+                        (KeyCode::Enter, _, false, Purpose::Query) => match text
+                            .parse::<Set>()
+                            .map_err(|error| error.to_string())
+                            .and_then(|term| {
+                                query::eval(&term, &normal.world)
+                                    .map(|_| term)
+                                    .map_err(|unknown| unknown.to_string())
+                            }) {
+                            Ok(base) => normal.navigated(Query {
+                                base,
+                                narrow: Vec::new(),
+                            }),
+                            Err(error) => (
+                                State {
+                                    mode: Mode::Prompt(Prompt {
+                                        error: Some(error),
+                                        ..prompt
+                                    }),
+                                    ..state
+                                },
+                                Vec::new(),
+                            ),
+                        },
+                        (KeyCode::Enter, _, false, Purpose::Search) => {
+                            let narrowed = Query {
+                                narrow: normal
+                                    .query
+                                    .narrow
+                                    .iter()
+                                    .cloned()
+                                    .chain([Set::Match(text)])
+                                    .collect(),
+                                ..normal.query.clone()
+                            };
+                            normal.navigated(narrowed)
+                        }
+                        (KeyCode::Enter, _, false, Purpose::Claim) => {
+                            (normal, write(Write::Claim(text)))
+                        }
+                        (KeyCode::Enter, _, false, Purpose::Create { on, relation, end }) => {
+                            match shapes(&normal.world).get(relation) {
+                                Some((_, shape)) => {
+                                    let edge = match end {
+                                        End::Claim => (Ref::New(0), Ref::Existing(on.clone())),
+                                        End::Other => (Ref::Existing(on.clone()), Ref::New(0)),
+                                    };
+                                    let plan = Compose {
+                                        claims: vec![text],
+                                        ..(shape.plan)(vec![edge])
+                                    };
+                                    (
+                                        // The new claim shows: its whole
+                                        // unfolds.
+                                        State {
+                                            folds: normal
+                                                .folds
+                                                .iter()
+                                                .filter(|id| **id != on)
+                                                .cloned()
+                                                .collect(),
+                                            ..normal
+                                        },
+                                        write(Write::Compose { on, plan }),
+                                    )
+                                }
+                                None => normal.told("the relation is gone"),
+                            }
+                        }
+                        (KeyCode::Enter, _, false, Purpose::Revise { claim }) => (
+                            normal,
+                            write(Write::Revise {
+                                claim,
+                                request: text,
+                            }),
+                        ),
+                        (KeyCode::Enter, _, false, Purpose::Prove { claim }) => (
+                            normal,
+                            write(Write::Prove {
+                                claim,
+                                material: text.into_bytes(),
+                            }),
+                        ),
+                        (_other, _, _, _) => (state, Vec::new()),
+                    }
+                }
+            }
+        }
+    }
+}

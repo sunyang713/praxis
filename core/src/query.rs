@@ -5,14 +5,16 @@
 //! set      = "*" | literal | name
 //!          | "(" "union" set set ")" | "(" "intersect" set set ")"
 //!          | "(" "minus" set set ")" | "(" "image" relation set ")"
+//!          | "(" "match" literal ")"
 //! relation = name | "(" "converse" relation ")" | "(" "closure" relation ")"
 //! literal  = '"' (any character but '"' or '\', or '\' then any character)* '"'
 //! name     = [a-z] [a-z0-9-]*
 //! ```
 //!
-//! A literal is a claim id; a name is a set or a relation that a `Structure`
-//! interprets. `(image R S)` is everything one step of R reaches from S;
-//! `(closure R)` is R followed one or more times. complete-spec's vocabulary
+//! A literal is a claim id, or in `match` a text; a name is a set or a
+//! relation that a `Structure` interprets. `(image R S)` is everything one
+//! step of R reaches from S; `(closure R)` is R followed one or more times;
+//! `(match "t")` is the claims whose text contains t (PD24). complete-spec's vocabulary
 //! (`:412-449`) derives from these: `sub` is `(image (converse part) _)`,
 //! `(source sup S)` is `(minus S (image (converse part) *))`.
 
@@ -32,6 +34,7 @@ pub enum Set {
     Intersect(Box<Set>, Box<Set>),
     Minus(Box<Set>, Box<Set>),
     Image(Rel, Box<Set>),
+    Match(String),
 }
 
 /// A term whose value is a binary relation on claims.
@@ -49,6 +52,14 @@ pub struct Name(String);
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct NotAName(pub String);
+
+impl fmt::Display for NotAName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "not a name: {:?}", self.0)
+    }
+}
+
+impl std::error::Error for NotAName {}
 
 impl FromStr for Name {
     type Err = NotAName;
@@ -85,6 +96,7 @@ impl fmt::Display for Set {
             Self::Intersect(a, b) => write!(f, "(intersect {a} {b})"),
             Self::Minus(a, b) => write!(f, "(minus {a} {b})"),
             Self::Image(r, s) => write!(f, "(image {r} {s})"),
+            Self::Match(text) => write!(f, "(match {})", quoted(text)),
         }
     }
 }
@@ -365,6 +377,8 @@ fn unary(tokens: &[Token], make: fn(Box<Rel>) -> Rel) -> Parsed<'_, Rel> {
     Ok((make(Box::new(r)), rest))
 }
 
+const HEADS: &str = "union, intersect, minus, image, or match";
+
 fn set(tokens: &[Token]) -> Parsed<'_, Set> {
     match tokens {
         [
@@ -410,9 +424,22 @@ fn set(tokens: &[Token]) -> Parsed<'_, Set> {
                     let ((), rest) = close(rest)?;
                     Ok((Set::Image(r, Box::new(s)), rest))
                 }
-                _ => syntax("union, intersect, minus, or image", form),
+                "match" => match rest {
+                    [
+                        Token {
+                            kind: Kind::Literal(text),
+                            ..
+                        },
+                        rest @ ..,
+                    ] => {
+                        let ((), rest) = close(rest)?;
+                        Ok((Set::Match(text.clone()), rest))
+                    }
+                    _ => syntax("a literal", rest),
+                },
+                _ => syntax(HEADS, form),
             },
-            _ => syntax("union, intersect, minus, or image", form),
+            _ => syntax(HEADS, form),
         },
         _ => syntax("a set", tokens),
     }
@@ -453,22 +480,43 @@ fn relation(tokens: &[Token]) -> Parsed<'_, Rel> {
 pub type Relation = BTreeSet<(String, String)>;
 
 /// What a query's names denote: the claims, and each named set and relation
-/// (in model theory, a structure for the query's signature). `structure`
-/// gives the graph's; an interface or a plugin adds its own names to it before
-/// `eval` (P22's plugin seam, PD21's `focus`).
+/// (in model theory, a structure for the query's signature), and each claim's
+/// texts, which `match` reads. `structure` gives the graph's; an interface or
+/// a plugin adds its own names to it before `eval` (P22's plugin seam, PD21's
+/// `focus`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Structure {
     pub claims: BTreeSet<String>,
     pub sets: BTreeMap<Name, BTreeSet<String>>,
     pub relations: BTreeMap<Name, Relation>,
+    pub texts: BTreeMap<String, Vec<String>>,
 }
 
 /// The graph's names: sets `true`, `material`, `leased`, `stale`; relations
 /// `part` (claim to its parent), `dep` (claim to what it depends on),
-/// `supersede` (claim to the claim it replaces).
-pub fn structure(snapshot: &Snapshot) -> Structure {
+/// `supersede` (claim to the claim it replaces). Each claim's texts are its
+/// id, its request, and its material's bytes from `materials` read as UTF-8,
+/// invalid bytes replaced (PD24).
+pub fn structure(snapshot: &Snapshot, materials: &BTreeMap<String, Vec<u8>>) -> Structure {
     let name = |text: &str| Name(text.to_owned());
     Structure {
+        texts: snapshot
+            .claims
+            .iter()
+            .map(|c| {
+                (
+                    c.id.clone(),
+                    [c.id.clone(), c.request.clone()]
+                        .into_iter()
+                        .chain(
+                            materials
+                                .get(&c.id)
+                                .map(|bytes| String::from_utf8_lossy(bytes).into_owned()),
+                        )
+                        .collect(),
+                )
+            })
+            .collect(),
         claims: snapshot.claims.iter().map(|c| c.id.clone()).collect(),
         sets: [
             ("true", snapshot.truth.clone()),
@@ -528,6 +576,19 @@ pub fn eval(term: &Set, structure: &Structure) -> Result<BTreeSet<String>, Unkno
                 .into_iter()
                 .filter(|(x, _)| from.contains(x))
                 .map(|(_, y)| y)
+                .collect())
+        }
+        Set::Match(text) => {
+            let needle = text.to_lowercase();
+            Ok(structure
+                .texts
+                .iter()
+                .filter(|(_, texts)| {
+                    texts
+                        .iter()
+                        .any(|haystack| haystack.to_lowercase().contains(&needle))
+                })
+                .map(|(claim, _)| claim.clone())
                 .collect())
         }
     }

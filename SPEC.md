@@ -32,12 +32,13 @@ flowchart TB
 
 | Area | Status | Code |
 |---|---|---|
-| Graph: log, projections, invariants, lease, snapshot | built; `revise` decided, unbuilt (PD23) | [`graph/`](graph/src/lib.rs), [`schema.sql`](graph/src/schema.sql) |
+| Graph: log, projections, invariants, lease, snapshot, the log read back and replayed to a prefix | built | [`graph/`](graph/src/lib.rs), [`schema.sql`](graph/src/schema.sql) |
 | CAS | built | [`cas/`](cas/src/lib.rs) |
 | Machines: the automaton and its notation | built; analyses deferred (PD15) | [`machine/`](machine/src/lib.rs), [`notation.rs`](machine/src/notation.rs) |
 | Bindings, delegates, context, runner | built | [`core/`](core/src/lib.rs) |
-| Query | built; `match` decided, unbuilt (PD24) | [`query.rs`](core/src/query.rs) |
-| TUI | designed, unbuilt | [`tui/`](tui/src/lib.rs) |
+| Query | built | [`query.rs`](core/src/query.rs) |
+| Store: what every interface opens | built | [`store.rs`](core/src/store.rs) |
+| TUI | built, but for running a machine; keys and glyphs are candidates | [`tui/`](tui/src/lib.rs) |
 | MCP | specified, unbuilt | [`mcp/`](mcp/src/lib.rs) |
 | CLI | unspecified | [`cli/`](cli/src/lib.rs) |
 
@@ -65,8 +66,8 @@ A claim has an id, a request (text), and a creation time. An id is `px-N`, with 
 |---|---|---|---|
 | `claim` | `proof_claim (request)` | a `claim` row with a fresh id | — |
 | `compose` | `proof_compose_claim (claim, request)`, `proof_compose_part`, `proof_compose_dep`, `proof_compose_supersede` | the new claims, and exactly the edges given; a new claim is a part of nothing unless an edge says so | an edge closes a cycle through `part ∪ dep ∪ supersede`, or breaks a relation's shape |
-| `revise` (PD23, unbuilt) | `proof_revise (request)` | `claim.request` set to the new request; `truth` removed as `reject` removes it; the material stays, and is stale | — |
-| `prove` | `proof_prove (form)`; `proof_fence (epoch)` when written under a lease | `material.form` set; `material_dep` re-recorded as each dependency's current form | under a lease, the epoch is not the claim's live one |
+| `revise` (PD23) | `proof_revise (request)` | `claim.request` set to the new request; `truth` removed as `reject` removes it; the material stays, and is stale | a live lease holds the claim: a run reads the request once, at its start, so its prove would record a request its material never answered |
+| `prove` | `proof_prove (form)`; `proof_fence (epoch)` when written under a lease | `material` set to the form and to the claim's request at that moment; `material_dep` re-recorded as each dependency's current form | under a lease, the epoch is not the claim's live one |
 | `accept` | — | a `truth` row | a part or a dependency is not true; a live lease holds the claim |
 | `reject` | — | `truth` removed from the claim and from every claim reached from it by steps, in any order, up a part edge (to the claim it is a part of) or back along a dependency edge (to a claim that depends on it); materials stay | — |
 
@@ -75,6 +76,8 @@ Every event but `claim` names a claim that exists. `compose` names the claim it 
 ### The log
 
 `proof (seq, claim, type, ts)` with one typed detail table per event type that carries detail. Every log table refuses UPDATE and DELETE by trigger. The projections — `claim`, `truth`, `part`, `dependency`, `supersede`, `material`, `material_dep` — are a function of the log: `rebuild` empties them and replays every event through the same projector. Preconditions on the lease, which is live state, are triggers on the log, so replay re-projects without judging an event against a lease that is gone.
+
+`log` reads the events back in order, each with its typed detail. A claim's history is the events that name it: the claim an event is written on, and a compose's new claims and both ends of its edges. `at (seq)` replays the first events through `seq`, by the same projector, into a store held in memory, and reads its snapshot: the graph as it stood after event `seq`. No lease is live there; a lease is not the log's.
 
 ### Relations
 
@@ -95,7 +98,7 @@ Acyclicity holds across the union of all three, checked from the edges each `com
 | true | the claim has a `truth` row |
 | proved | the claim has a `material` row |
 | open | neither |
-| stale | proved, and an input changed since the prove: the request was revised (PD23, unbuilt), or some dependency now holds a material whose form differs from the one recorded at prove time, or none was recorded |
+| stale | proved, and an input changed since the prove: the request differs from the one recorded at prove time (PD23), or some dependency now holds a material whose form differs from the one recorded at prove time, or none was recorded |
 | leased | a `token` row with `expires` ahead of the database's clock |
 | superseded | another claim replaces it |
 
@@ -210,7 +213,7 @@ literal  = '"' (any character but '"' or '\', or '\' then any character)* '"'
 name     = [a-z] [a-z0-9-]*
 ```
 
-`match` is decided and unbuilt (PD24). Printing a term and parsing the text give back the term. A parse error names what the grammar expected, what it found, and the character offset.
+Printing a term and parsing the text give back the term. A parse error names what the grammar expected, what it found, and the character offset.
 
 ### Semantics
 
@@ -247,30 +250,32 @@ Aliases come after the primitives, as ergonomics.
 
 Each interface translates its protocol into `core` functions and reaches nothing past `core`. Every write is one of the six events, so the store's invariants hold for every interface.
 
-Every interface opens the same store: `~/.praxis/praxis.db`, the graph and the CAS in one file. The TUI's focus set is `~/.praxis/focus`. Each binary reads `HOME` once, at its boundary, creates `~/.praxis/` if it is absent, and hands the paths down; every function below the boundary takes its paths as arguments (PD4, PD25). No one names a path. The TUI and the MCP serve a person who is present and driving: they take no lease, and `prove` goes through its unfenced path.
+Every interface opens the same store: `~/.praxis/praxis.db`, the graph and the CAS in one file, through `core::store`. It carries the graph's events and reads and adds the person's prove: the material's bytes into the CAS, their hash into the graph. The TUI's focus set is `~/.praxis/focus`, one claim id per line. Each binary reads `HOME` once, at its boundary, creates `~/.praxis/` if it is absent, and hands the paths down; every function below the boundary takes its paths as arguments (PD4, PD25). No one names a path. The TUI and the MCP serve a person who is present and driving: they take no lease, and `prove` goes through its unfenced path.
 
 ### TUI
 
 | Element | Design |
 |---|---|
-| Files | `~/.praxis/praxis.db` and `~/.praxis/focus`, resolved at startup; no arguments |
-| Model | `State = (query, active relation, cursor, folds, panes, seq)`. `update: (State, Key) → (State, [Effect])` and `view: (Snapshot, State) → Frame` are pure; the shell runs the effects and the tick |
+| Files | `~/.praxis/praxis.db` and `~/.praxis/focus`, resolved at startup; no arguments. The binary is `praxis-tui` |
+| Model | a Mealy machine. `update: (State, Input) → (State, [Effect])` is pure; an input is a key, the tick, a read of the store, a write's new claim, or a failure. Drawing a `State` is pure. The state holds the last read (snapshot, materials, log, focus), the query, the queries Esc returns to, the active relation, the cursor's claim, folds, the help pane, the time, an open prompt, and the last message. The shell (`tui/src/shell.rs`) runs the effects: a read, one of the six writes, the focus file |
 | Views | every view is a query; the screen is its value drawn in the active relation |
-| Query bar | prints the current term after every key; `:` takes a typed term |
+| Query | a base term and the terms that narrow it, each by intersection |
+| Query bar | prints the current term after every key; `:` takes a typed term, and keeps the prompt open on a parse error or an unknown name |
 | Relations | Tab cycles the active relation through `part`, `dep`, `supersede`, then any an interface adds; Shift-Tab reverses |
 | Shift | reverses every navigation: it is `converse` |
-| Modifiers | a toggle adds or removes one term: `(intersect Q leased)` in flight, `(intersect Q true)` accepted, `(intersect Q focus)`; a cycle steps through n terms |
-| Drawing | `part` as a tree with folds; `dep` as a DAG in lanes; `supersede` as version chains |
-| Panes | the list; the detail pane on the cursor's claim, inbox style (request, state, material, edges in each relation, history); the help pane, toggled by `?`, listing every key |
+| In, back | Enter sets the base to the cursor's claim and everything below it in the active relation, `(union "x" (image (closure D) "x"))`, where D runs down the screen: `(converse part)`, `dep`, `supersede`. Esc returns to the query before any change |
+| Modifiers | a toggle adds or removes one narrowing term: `leased` in flight, `true` accepted, `focus` |
+| Drawing | `part` as a tree with folds; `dep` and `supersede` in lanes, as `git log --graph` draws, every claim above the claims below it, oldest root first |
+| Panes | the list; the detail pane on the cursor's claim, inbox style (state, request, age, edges in each relation, history, then the material, whole); the help pane, toggled by `?`, listing every key |
 | Tick | one, 1 s (PD20): re-reads the store, which other processes write; advances the spinner; ages |
-| Time mode | the store as of event N, read-only, stepped one event at a time |
+| Time mode | the store as of event N (`at`), read-only, stepped one event at a time: `[` earlier, to the empty store at 0; `]` later; the last event is live. History shows the events through N |
 | Search | `/` and text narrow the current query Q to `(intersect Q (match "text"))` |
 | Focus | a set of claim ids in its own file, outside the database (PD21), named `focus` in the structure |
 | Home | `*` in `part` |
-| Writes | create on the cursor's claim by the active relation (below); revise; prove; accept; reject; run a machine |
-| Keys | Tab, Shift, `?`, `:`, `/`, Enter (in), Esc (back); the rest are judged on screen |
+| Writes | create on the cursor's claim by the active relation (below), or a claim on its own; revise; prove with a typed material; accept; reject; all refused in time mode. Running a machine is unbuilt (Open) |
+| Keys | one table in `tui/src/lib.rs` (`KEYS`): `update` dispatches on it, and `?` lists it. Beyond Tab, Shift, `?`, `:`, `/`, Enter, Esc, its keys are candidates judged on screen |
 
-Create, on the cursor's claim x. Each is one `compose`.
+Create, on the cursor's claim x. Each is one `compose`. With no claim on screen, create makes a claim on its own (`claim`).
 
 | Active relation | Create | Shift-create |
 |---|---|---|
@@ -287,6 +292,7 @@ Glyphs, one per dimension; candidates until judged on screen:
 | stale | no, yes | blank, `↻` |
 | superseded | no, yes | blank, `⊘` |
 | focus | no, yes | blank, `◆` |
+| fold (`part`) | leaf, open, folded | blank, `▾`, `▸` and the count it hides |
 
 Only the runner takes a lease, so a live lease is a running delegate.
 
@@ -339,10 +345,10 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | Who accepts beyond `auto-accept` | deferred (PD6) |
 | The receipt cursor | deferred with PD6 |
 | Persisted runs and named machines (`run` and `machine` tables): running a machine from the TUI, observing a run | unbuilt |
-| A claim's history from the log; the log replayed to a prefix | unbuilt; the TUI's detail pane and time mode need them |
+| An edge between two claims that exist: the TUI's creates join the cursor's claim only to a new one | no caller |
 | Static analyses, machine algebra, a machine's canonical form and hash | deferred (PD15) |
 | The adversarial machine | after the interfaces (PD18) |
-| Keys and glyphs | judged on screen |
+| Keys and glyphs | candidates on screen; the user judges them |
 
 ## Decisions
 

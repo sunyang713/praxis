@@ -1,0 +1,217 @@
+//! A person's session, key by key, through the shell against a store: create
+//! in each relation, prove, accept, revise, search, focus, query, step back
+//! in time. The screen is read back as text from a drawn frame.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use praxis_core::query::Name;
+use praxis_core::store;
+use praxis_tui::shell::{perform, read};
+use praxis_tui::{Input, State, Time};
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
+use ratatui::widgets::Widget;
+use std::path::Path;
+
+const AREA: Rect = Rect {
+    x: 0,
+    y: 0,
+    width: 120,
+    height: 30,
+};
+
+// Whether the drawn frame holds `text` on one line.
+fn shows(state: &State, text: &str) -> bool {
+    let mut buf = Buffer::empty(AREA);
+    state.render(AREA, &mut buf);
+    (0..AREA.height).any(|y| {
+        (0..AREA.width)
+            .filter_map(|x| buf.cell((x, y)).map(|cell| cell.symbol().to_owned()))
+            .collect::<String>()
+            .contains(text)
+    })
+}
+
+enum K {
+    Code(KeyCode),
+    Control(char),
+    Text(&'static str),
+}
+
+#[test]
+fn a_person_builds_a_graph_and_reads_it_back() {
+    use K::{Code, Control, Text};
+    let dir = std::env::temp_dir().join(format!("praxis-tui-session-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let focus = dir.join("focus");
+    std::fs::write(&focus, "").unwrap();
+    let mut conn = store::open(Path::new(":memory:")).unwrap();
+    let state = State::new(
+        read(&conn, &focus, Time::Live).unwrap(),
+        "focus".parse::<Name>().unwrap(),
+        0,
+    );
+    assert!(shows(&state, "No claims here. c makes one."));
+    let mut go = |state: State, keys: &[K]| {
+        keys.iter()
+            .flat_map(|key| match key {
+                K::Code(code) => vec![KeyEvent::new(*code, KeyModifiers::NONE)],
+                K::Control(c) => vec![KeyEvent::new(KeyCode::Char(*c), KeyModifiers::CONTROL)],
+                K::Text(text) => text
+                    .chars()
+                    .map(|c| {
+                        KeyEvent::new(
+                            KeyCode::Char(c),
+                            if c.is_uppercase() {
+                                KeyModifiers::SHIFT
+                            } else {
+                                KeyModifiers::NONE
+                            },
+                        )
+                    })
+                    .collect(),
+            })
+            .fold(state, |state, key| {
+                perform(&mut conn, &focus, state, Input::Key(key)).expect("no key here quits")
+            })
+    };
+
+    // A claim on its own, then two parts of it: the cursor follows each new
+    // claim.
+    let state = go(
+        state,
+        &[Text("c"), Text("Ship the TUI"), Code(KeyCode::Enter)],
+    );
+    assert!(shows(&state, "px-1 Ship the TUI"));
+    let state = go(
+        state,
+        &[Text("n"), Text("Draw the list"), Code(KeyCode::Enter)],
+    );
+    assert!(shows(&state, "└─ ○"));
+    let state = go(
+        state,
+        &[
+            Text("k"),
+            Text("n"),
+            Text("Write the pane"),
+            Code(KeyCode::Enter),
+        ],
+    );
+    assert!(shows(&state, "├─ ○"));
+    assert!(shows(&state, "px-3 Write the pane"));
+
+    // Space folds the root over its two parts, and unfolds it.
+    let state = go(state, &[Text("g"), Text(" ")]);
+    assert!(shows(&state, "(+2)"));
+    assert!(!shows(&state, "Draw the list"));
+    let state = go(state, &[Text(" ")]);
+    assert!(shows(&state, "Draw the list"));
+
+    // In `dep`, a new claim the cursor's claim depends on.
+    let state = go(
+        state,
+        &[
+            Code(KeyCode::Tab),
+            Text("j"),
+            Text("j"),
+            Text("n"),
+            Text("Design the pane"),
+            Code(KeyCode::Enter),
+        ],
+    );
+    assert!(shows(&state, "needed by px-3"));
+    // In `supersede` there is no Shift-create.
+    let state = go(state, &[Code(KeyCode::Tab), Text("N")]);
+    assert!(shows(&state, "supersede has no Shift-create"));
+    let state = go(state, &[Code(KeyCode::BackTab)]);
+
+    // Prove px-4 with a typed material, then accept it.
+    let state = go(
+        state,
+        &[Text("p"), Text("a two-pane layout"), Code(KeyCode::Enter)],
+    );
+    assert!(shows(&state, "◉"));
+    assert!(shows(&state, "a two-pane layout"));
+    let state = go(state, &[Text("a")]);
+    assert!(shows(&state, "● "));
+
+    // Revise it: its truth clears and its material goes stale.
+    let state = go(
+        state,
+        &[
+            Text("e"),
+            Control('u'),
+            Text("Design the two panes"),
+            Code(KeyCode::Enter),
+        ],
+    );
+    assert!(shows(&state, "px-4 Design the two panes"));
+    assert!(shows(&state, "↻"));
+    assert!(shows(&state, "proved · stale"));
+
+    // Back in `part`, the root refuses accept: its parts are open.
+    let state = go(
+        state,
+        &[Code(KeyCode::Tab), Code(KeyCode::Tab), Text("g"), Text("a")],
+    );
+    assert!(shows(&state, "unresolved parts block accept"));
+
+    // Search narrows the query; Esc returns to it.
+    let state = go(state, &[Text("/"), Text("pane"), Code(KeyCode::Enter)]);
+    assert!(shows(&state, "(intersect * (match \"pane\"))"));
+    assert!(shows(&state, "px-3 Write the pane"));
+    assert!(!shows(&state, "Draw the list"));
+    let state = go(state, &[Code(KeyCode::Esc)]);
+    assert!(shows(&state, "Draw the list"));
+
+    // Focus the root; the focus toggle narrows to it.
+    let state = go(state, &[Text("m"), Text("f")]);
+    assert_eq!(std::fs::read_to_string(&focus).unwrap(), "px-1\n");
+    assert!(shows(&state, "(intersect * focus)"));
+    assert!(!shows(&state, "Draw the list"));
+    let state = go(state, &[Text("f")]);
+    assert!(shows(&state, "Draw the list"));
+
+    // A typed query that does not parse stays open with its error.
+    let state = go(
+        state,
+        &[
+            Text(":"),
+            Control('u'),
+            Text("(image part"),
+            Code(KeyCode::Enter),
+        ],
+    );
+    assert!(shows(&state, "expected a set, found the end of the query"));
+    let state = go(state, &[Code(KeyCode::Esc)]);
+
+    // One event back is the store before the revise, read-only.
+    let state = go(state, &[Text("[")]);
+    assert!(shows(&state, "at #6 of #7, read-only"));
+    assert!(shows(&state, "px-4 Design the pane"));
+    let state = go(state, &[Text("a")]);
+    assert!(shows(&state, "time mode is read-only"));
+    let state = go(state, &[Text("]")]);
+    assert!(shows(&state, "live #7"));
+
+    // Shift-create in `part`: a new whole for a claim that has none.
+    let state = go(
+        state,
+        &[
+            Text("G"),
+            Text("N"),
+            Text("Ship the panes"),
+            Code(KeyCode::Enter),
+        ],
+    );
+    assert!(shows(&state, "└─ ◉"));
+    assert!(shows(&state, "px-5 Ship the panes"));
+
+    // The help pane lists every key; q quits.
+    let state = go(state, &[Text("?")]);
+    assert!(shows(&state, " keys "));
+    assert!(shows(&state, "Ctrl-C"));
+    let quit = KeyEvent::new(KeyCode::Char('q'), KeyModifiers::NONE);
+    assert!(perform(&mut conn, &focus, state, Input::Key(quit)).is_none());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

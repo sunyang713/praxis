@@ -4,9 +4,10 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_core::query::{self, Error, Found, Name, NotAName, Set, Structure, Unknown};
+use praxis_core::store;
 use praxis_graph::{Compose, Ref};
 use rusqlite::Connection;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[test]
 fn print_and_parse_are_inverse() {
@@ -18,6 +19,7 @@ fn print_and_parse_are_inverse() {
         "(minus * (image (converse part) *))",
         "(image (closure (converse part)) \"px-1\")",
         "(intersect (image dep \"a \\\"q\\\" \\\\ b\") material)",
+        "(intersect * (match \"Build \\\"X\\\"\"))",
     ]
     .into_iter()
     .for_each(|text| assert_eq!(text.parse::<Set>().unwrap().to_string(), text));
@@ -40,8 +42,10 @@ fn the_grammar_refuses_what_it_does_not_derive() {
         ("(union * * *)", syntax(")", at(11, "*"))),
         (
             "(foo *)",
-            syntax("union, intersect, minus, or image", at(1, "foo")),
+            syntax("union, intersect, minus, image, or match", at(1, "foo")),
         ),
+        ("(match *)", syntax("a literal", at(7, "*"))),
+        ("(match \"a\" \"b\")", syntax(")", at(11, "\"b\""))),
         ("(image * true)", syntax("a relation", at(7, "*"))),
         (
             "(image (inverse part) *)",
@@ -102,7 +106,7 @@ fn the_graph_vocabulary_derives_from_the_primitives() {
     .unwrap();
     praxis_graph::prove(&mut conn, &design, "the design's hash").unwrap();
     praxis_graph::accept(&mut conn, &design).unwrap();
-    let structure = query::structure(&praxis_graph::snapshot(&conn).unwrap());
+    let structure = query::structure(&praxis_graph::snapshot(&conn).unwrap(), &BTreeMap::new());
     let ask = |text: &str| query::eval(&text.parse().unwrap(), &structure).unwrap();
 
     // sub, sup, sub*
@@ -186,6 +190,7 @@ fn closure_follows_a_chain_to_its_end_and_reverses_with_converse() {
                 .collect(),
         )]
         .into(),
+        texts: [].into(),
     };
     let ask = |text: &str| query::eval(&text.parse().unwrap(), &structure).unwrap();
     let named = |names: &[&str]| -> BTreeSet<String> {
@@ -204,4 +209,36 @@ fn closure_follows_a_chain_to_its_end_and_reverses_with_converse() {
         ask("(image (converse (closure dep)) \"f\")")
     );
     assert_eq!(ask("(image (closure dep) \"f\")"), BTreeSet::new());
+}
+
+// PD24: the claims whose id, request, or material contains the text,
+// ignoring case; a material is read as UTF-8 with invalid bytes replaced.
+#[test]
+fn match_reads_each_claims_id_request_and_material_ignoring_case() {
+    let mut conn = store::open(std::path::Path::new(":memory:")).unwrap();
+    let ship = store::claim(&mut conn, "Ship the TUI").unwrap();
+    let docs = store::claim(&mut conn, "write the docs").unwrap();
+    let blob = store::claim(&mut conn, "a binary material").unwrap();
+    store::prove(&mut conn, &docs, b"see the TUI section").unwrap();
+    store::prove(&mut conn, &blob, b"\xff\xfeTUI\xff").unwrap();
+    let snapshot = store::snapshot(&conn).unwrap();
+    let materials = store::materials(&conn, &snapshot).unwrap();
+    assert_eq!(
+        materials.get(&docs).map(Vec::as_slice),
+        Some(&b"see the TUI section"[..])
+    );
+    let structure = query::structure(&snapshot, &materials);
+    let ask = |text: &str| query::eval(&text.parse().unwrap(), &structure).unwrap();
+    let ids = |claims: &[&String]| -> BTreeSet<String> {
+        claims.iter().map(|claim| (*claim).clone()).collect()
+    };
+    assert_eq!(ask("(match \"tui\")"), ids(&[&ship, &docs, &blob]));
+    assert_eq!(ask("(match \"SHIP\")"), ids(&[&ship]));
+    assert_eq!(ask(&format!("(match \"{docs}\")")), ids(&[&docs]));
+    assert_eq!(ask("(match \"\u{fffd}\u{fffd}tui\")"), ids(&[&blob]));
+    assert_eq!(ask("(match \"nothing has this\")"), BTreeSet::new());
+    assert_eq!(
+        ask("(intersect (match \"the\") (minus * material))"),
+        ids(&[&ship])
+    );
 }
