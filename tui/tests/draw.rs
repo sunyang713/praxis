@@ -133,6 +133,38 @@ fn lines_that_share_a_claim_join_where_they_meet() {
 }
 
 #[test]
+fn where_lines_that_share_no_claim_cross_the_vertical_passes_through() {
+    // The harness store's largest dep component (P31's dry run, read by
+    // `drive-query`): px-7's line to px-6 crosses px-16's to px-3.
+    let layers = layer::layout(
+        &claims(&[
+            "px-2", "px-3", "px-4", "px-6", "px-7", "px-8", "px-9", "px-12", "px-13", "px-14",
+            "px-16",
+        ]),
+        &edges(&[
+            ("px-3", "px-2"),
+            ("px-4", "px-2"),
+            ("px-4", "px-3"),
+            ("px-6", "px-13"),
+            ("px-6", "px-2"),
+            ("px-6", "px-3"),
+            ("px-6", "px-8"),
+            ("px-7", "px-6"),
+            ("px-9", "px-7"),
+            ("px-12", "px-2"),
+            ("px-12", "px-6"),
+            ("px-16", "px-14"),
+            ("px-16", "px-3"),
+        ]),
+    );
+    assert!(
+        layers.lines.iter().any(|line| line.contains("─│─")),
+        "{:#?}",
+        layers.lines
+    );
+}
+
+#[test]
 fn components_lay_out_apart_and_pack_into_shelves() {
     // Two chains and a claim on its own; none of their boxes overlap.
     let layers = layer::layout(
