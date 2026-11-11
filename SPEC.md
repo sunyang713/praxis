@@ -11,7 +11,7 @@ flowchart TB
     mcpC["mcp: an LLM session"]
     cliC["cli: scripts"]
   end
-  coreC["core: runner, bindings, delegates, context, query"]
+  coreC["core: runner, bindings, delegates, context, query, store, api"]
   subgraph leaves["leaves: import nothing"]
     graphC["graph: log, projections, lease"]
     machineC["machine: automaton, notation"]
@@ -38,8 +38,9 @@ flowchart TB
 | Bindings, delegates, context, runner | built | [`core/`](core/src/lib.rs) |
 | Query | built | [`query.rs`](core/src/query.rs) |
 | Store: what every interface opens | built | [`store.rs`](core/src/store.rs) |
+| API: the read and the write a wire protocol carries | built | [`api.rs`](core/src/api.rs) |
 | TUI | built, but for running a machine; keys and glyphs are candidates | [`tui/`](tui/src/lib.rs) |
-| MCP | specified, unbuilt | [`mcp/`](mcp/src/lib.rs) |
+| MCP | built | [`mcp/`](mcp/src/lib.rs) |
 | CLI | unspecified | [`cli/`](cli/src/lib.rs) |
 
 ## Principles
@@ -65,7 +66,7 @@ A claim has an id, a request (text), and a creation time. An id is `px-N`, with 
 | Event | Detail tables | Effect on the projections | Refused when |
 |---|---|---|---|
 | `claim` | `proof_claim (request)` | a `claim` row with a fresh id | — |
-| `compose` | `proof_compose_claim (claim, request)`, `proof_compose_part`, `proof_compose_dep`, `proof_compose_supersede` | the new claims, and exactly the edges given; a new claim is a part of nothing unless an edge says so | an edge closes a cycle through `part ∪ dep ∪ supersede`, or breaks a relation's shape |
+| `compose` | `proof_compose_claim (claim, request)`, `proof_compose_part`, `proof_compose_dep`, `proof_compose_supersede` | the new claims, and exactly the edges given; a new claim is a part of nothing unless an edge says so | an edge's existing end names no claim; an edge closes a cycle through `part ∪ dep ∪ supersede`, or breaks a relation's shape |
 | `revise` (PD23) | `proof_revise (request)` | `claim.request` set to the new request; `truth` removed as `reject` removes it; the material stays, and is stale | a live lease holds the claim: a run reads the request once, at its start, so its prove would record a request its material never answered |
 | `prove` | `proof_prove (form)`; `proof_fence (epoch)` when written under a lease | `material` set to the form and to the claim's request at that moment; `material_dep` re-recorded as each dependency's current form | under a lease, the epoch is not the claim's live one |
 | `accept` | — | a `truth` row | a part or a dependency is not true; a live lease holds the claim |
@@ -296,9 +297,33 @@ Glyphs, one per dimension; candidates until judged on screen:
 
 Only the runner takes a lease, so a live lease is a running delegate.
 
+### API
+
+`core::api` holds the two objects an interface over a wire protocol carries, and their meaning (PD27). `Query` is a read; `Mutation` is a write of exactly one event, picked by the fields it carries, so no interface names `revise`: an edit of a claim's request is one. An interface hands them to `core` as they arrive; the MCP is one transport, and a published API would be another.
+
+| Object | Fields | Effect | Reply |
+|---|---|---|---|
+| `Query` | `q` | the query's value | its claims in creation order, each with the snapshot |
+| `Query` | `id` | — | the claim, the snapshot, the events that name it, its material |
+| `Mutation` | `request` | `claim` | every claim the event touched, in creation order |
+| `Mutation` | `id`, `request` | `revise` | as above |
+| `Mutation` | `id`, `material` | `prove`, the person's path | as above |
+| `Mutation` | `id`, `action` (`accept`, `reject`) | `accept` or `reject` | as above |
+| `Mutation` | `id`, any of `parts`, `part_of`, `depends_on`, `supersedes` | one `compose` on `id` | as above |
+
+Any other set of fields is refused, as is a read with both or neither of `q` and `id`, or a field neither object has. `parts` are new claims, each a part of the claim it is nested in, at any depth; each carries a `request` and may carry a `key`, its own `parts`, `depends_on`, and `supersedes`. `part_of`, `depends_on`, and `supersedes` are edges the claim starts. A reference is the `key` of a new claim in the same mutation, or else the id of a claim that exists; a key given twice is refused.
+
 ### MCP
 
-Tools: `claim`, `compose`, `prove`, `accept`, `reject`, `show`, `list` (takes a query), `history`.
+JSON-RPC 2.0 over stdio, one message per line; the binary is `praxis-mcp`. It answers `initialize` (protocol `2025-03-26`, server `praxis`), `ping`, `tools/list`, and `tools/call`, and nothing to a notification. Two tools, after `on-llm-tool-ergonomics.md:13` ("The structural pattern is two tools per domain: `query` for all reads, `mutate` for all writes."): `query` takes a `Query` and `mutate` a `Mutation`, as they arrive. A reply is text for an LLM to read:
+
+| Reply | Text |
+|---|---|
+| A list | one line per claim: id, `[states]` (open, proved, or true, then any of stale, leased, superseded), the request's first line, and the edges it starts; `no claims` for ∅ |
+| One claim | its states, creation time, both ends of each relation, the request, its history (`#seq ts on claim: event`), and its material |
+| A refusal | `isError`, and the refusal's text |
+
+The MCP may `accept` (PD27); who accepts is open (PD6).
 
 ### CLI
 
@@ -324,6 +349,7 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | `claude` runs from `~/workspace` | PD11 |
 | A delegate's session is a copy of the main session's environment | D33 |
 | `praxis-tui` installs as `~/workspace/bin/djs-praxis-tui` (`RUST_BINS`), and the zsh alias `pxt` runs it | PD26 |
+| `praxis-mcp` installs as `~/workspace/bin/djs-praxis-mcp` (`RUST_BINS`); `claude/mcp.json` names the server `praxis`, so its tools are `mcp__praxis__query` and `mcp__praxis__mutate` | PD28 |
 
 ## Not in Praxis
 
@@ -343,10 +369,10 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | Question | State |
 |---|---|
 | Relation union is not a primitive, so the reject cascade (the closure of `part ∪ (converse dep)`) has no query | open, no caller |
-| Who accepts beyond `auto-accept` | deferred (PD6) |
+| Who accepts beyond `auto-accept` | deferred (PD6); the TUI and the MCP accept for now (PD27), and an LLM session that proves can accept its own proof |
 | The receipt cursor | deferred with PD6 |
 | Persisted runs and named machines (`run` and `machine` tables): running a machine from the TUI, observing a run | unbuilt |
-| An edge between two claims that exist: the TUI's creates join the cursor's claim only to a new one | no caller |
+| An edge between two claims that exist, from the TUI: its creates join the cursor's claim only to a new one | no caller in the TUI; the MCP's `mutate` writes one (PD27) |
 | Static analyses, machine algebra, a machine's canonical form and hash | deferred (PD15) |
 | The adversarial machine | after the interfaces (PD18) |
 | Keys and glyphs | candidates on screen; the user judges them |
@@ -381,3 +407,5 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | PD24 | The query gains a ninth form, `(match "text")`: the claims whose id, request, or material contains the text, ignoring case. | 2026-11-10 |
 | PD25 | The store lives in `~/.praxis/`: `praxis.db` and `focus`. Each binary resolves the paths once, at its boundary; amends PD21's "named by argument". | 2026-11-10 |
 | PD26 | djs installs the TUI as `djs-praxis-tui`, run by the alias `pxt`. A rule of djs's deployment. | 2026-11-10 |
+| PD27 | The MCP is two tools, `query` and `mutate`, over `core::api`'s `Query` and `Mutation`, which a published API would share. A mutation is exactly one event, picked by its fields, so `revise` is no verb of its own. The MCP may `accept`, for now; edges join claims that exist. | 2026-11-11 |
+| PD28 | djs installs the MCP as `djs-praxis-mcp`, the server `praxis` in `claude/mcp.json`. A rule of djs's deployment. | 2026-11-11 |

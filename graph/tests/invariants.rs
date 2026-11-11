@@ -152,13 +152,14 @@ fn every_event_but_claim_names_an_existing_claim() {
     .iter()
     .for_each(|e| assert_eq!(e, "no claim px-9"));
     let root = praxis_graph::claim(&mut conn, "r").unwrap();
-    assert!(
+    // An edge's existing end, too, names the claim it lacks.
+    assert_eq!(
         refused(praxis_graph::compose(
             &mut conn,
             &root,
             &deps(&root, "px-9")
-        ))
-        .contains("FOREIGN KEY constraint failed")
+        )),
+        "no claim px-9"
     );
     assert!(
         refused(praxis_graph::acquire(&conn, "px-9", "runner", LONG))

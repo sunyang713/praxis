@@ -206,7 +206,9 @@ pub fn compose(conn: &mut Connection, parent: &str, plan: &Compose) -> Result<Ve
         let ids = fresh(tx, plan.claims.len())?;
         let at = |r: &Ref| match r {
             Ref::New(i) => ids.get(*i).cloned().ok_or(Error::NoNewClaim(*i)),
-            Ref::Existing(id) => Ok(id.clone()),
+            Ref::Existing(id) => exists(tx, id)?
+                .then(|| id.clone())
+                .ok_or_else(|| Error::NoClaim(id.clone())),
         };
         let resolve = |edges: &[(Ref, Ref)]| {
             edges
@@ -562,12 +564,7 @@ fn append<T>(
         | Event::Revise { .. }
         | Event::Prove { .. }
         | Event::Accept
-        | Event::Reject => tx
-            .query_row(
-                "SELECT EXISTS (SELECT 1 FROM claim WHERE id = ?1)",
-                [&claim],
-                |r| r.get::<_, bool>(0),
-            )?
+        | Event::Reject => exists(&tx, &claim)?
             .then_some(())
             .ok_or_else(|| Error::NoClaim(claim.clone())),
     }?;
@@ -632,6 +629,15 @@ fn detail(tx: &Transaction, entry: &Entry) -> Result<()> {
             .map(drop),
         Event::Accept | Event::Reject => Ok(()),
     }
+    .map_err(Error::from)
+}
+
+fn exists(tx: &Transaction, id: &str) -> Result<bool> {
+    tx.query_row(
+        "SELECT EXISTS (SELECT 1 FROM claim WHERE id = ?1)",
+        [id],
+        |r| r.get(0),
+    )
     .map_err(Error::from)
 }
 

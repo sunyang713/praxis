@@ -12,3 +12,4 @@ praxis-cas = { path = "../cas" }
 praxis-graph = { path = "../graph" }
 praxis-machine = { path = "../machine" }
 rusqlite = { version = "0.38", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }

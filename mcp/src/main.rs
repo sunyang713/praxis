@@ -1,0 +1,32 @@
+//! The MCP's boundary. It reads `HOME` once and opens the store under
+//! `~/.praxis/` (PD25), then answers each line of stdin on stdout, one
+//! JSON-RPC message per line, until stdin ends. An error that ends the
+//! program reaches `main`, which prints it.
+
+use praxis_core::store;
+use praxis_mcp::respond;
+use std::error::Error;
+use std::io::{self, BufRead, Write};
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::{env, fs};
+
+fn main() -> ExitCode {
+    let ran = (|| -> Result<(), Box<dyn Error>> {
+        let dir = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?).join(".praxis");
+        fs::create_dir_all(&dir)?;
+        let mut conn = store::open(&dir.join("praxis.db"))?;
+        io::stdin().lock().lines().try_for_each(|line| {
+            respond(&mut conn, &line?)
+                .map_or(Ok(()), |reply| writeln!(io::stdout(), "{reply}"))
+                .map_err(Box::<dyn Error>::from)
+        })
+    })();
+    match ran {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("praxis-mcp: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
