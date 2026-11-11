@@ -206,7 +206,7 @@ Prove precedes release and release precedes accept: the fence refuses a prove wi
 
 ```text
 set      = "*" | literal | name
-         | "(" "union" set set ")" | "(" "intersect" set set ")"
+         | "(" "union" set set ")" | "(" "intersect" set* ")"
          | "(" "minus" set set ")" | "(" "image" relation set ")"
          | "(" "match" literal ")"
 relation = name | "(" "converse" relation ")" | "(" "closure" relation ")"
@@ -223,7 +223,8 @@ Printing a term and parsing the text give back the term. A parse error names wha
 | `*` | every claim |
 | `"px-17"` | the claim with that id; ∅ if none has it |
 | a name | the set the structure names |
-| `(union A B)`, `(intersect A B)`, `(minus A B)` | A ∪ B, A ∩ B, A ∖ B |
+| `(union A B)`, `(minus A B)` | A ∪ B, A ∖ B |
+| `(intersect A B …)` | A ∩ B ∩ …, any number of terms (PD29); `*` is its identity, so `(intersect)` is every claim |
 | `(image R S)` | everything one step of R reaches from S: `{y : x ∈ S, (x, y) ∈ R}` |
 | `(converse R)` | R reversed: `{(y, x) : (x, y) ∈ R}` |
 | `(closure R)` | R followed one or more times: the least transitive relation containing R |
@@ -258,19 +259,19 @@ Every interface opens the same store: `~/.praxis/praxis.db`, the graph and the C
 | Element | Design |
 |---|---|
 | Files | `~/.praxis/praxis.db` and `~/.praxis/focus`, resolved at startup; no arguments. The binary is `praxis-tui` |
-| Model | a Mealy machine. `update: (State, Input) → (State, [Effect])` is pure; an input is a key, the tick, a read of the store, a write's new claim, or a failure. Drawing a `State` is pure. The state holds the last read (snapshot, materials, log, focus), the query, the queries Esc returns to, the active relation, the cursor's claim, folds, the help pane, the time, an open prompt, and the last message. The shell (`tui/src/shell.rs`) runs the effects: a read, one of the six writes, the focus file |
+| Model | a Mealy machine. `update: (State, Input) → (State, [Effect])` is pure; an input is a key, the tick, a read of the store, a write's new claim, or a failure. Drawing a `State` is pure. The state holds the last read (snapshot, materials, log, focus), the query, the bases Esc returns to, the active relation, the cursor's claim, folds, the help pane, the time, an open prompt, and the last message. The shell (`tui/src/shell.rs`) runs the effects: a read, one of the six writes, the focus file |
 | Views | every view is a query; the screen is its value drawn in the active relation |
-| Query | a base term and the terms that narrow it, each by intersection |
-| Query bar | prints the current term after every key; `:` takes a typed term, and keeps the prompt open on a parse error or an unknown name |
+| Query | a base term and the terms that narrow it; its term is one intersection of both, reduced: each term once, `*` dropped, a lone term bare (PD29) |
+| Query bar | prints the current term after every key; `:` takes a typed term as the base, with no narrowing, and keeps the prompt open on a parse error or an unknown name |
 | Relations | Tab cycles the active relation through `part`, `dep`, `supersede`, then any an interface adds; Shift-Tab reverses |
 | Shift | reverses every navigation: it is `converse` |
-| In, back | Enter sets the base to the cursor's claim and everything below it in the active relation, `(union "x" (image (closure D) "x"))`, where D runs down the screen: `(converse part)`, `dep`, `supersede`. Esc returns to the query before any change |
-| Modifiers | a toggle adds or removes one narrowing term: `leased` in flight, `true` accepted, `focus` |
+| In, back | Enter sets the base to the cursor's claim and everything below it in the active relation, `(union "x" (image (closure D) "x"))`, where D runs down the screen: `(converse part)`, `dep`, `supersede`. Esc is Enter's inverse only: it returns to the base before the last Enter and keeps the narrowing (PD29). No key undoes |
+| Modifiers | a toggle takes its term off when the printed term holds it, from the narrowing or a typed base, and else narrows by it: `leased` in flight, `true` accepted, `focus` |
 | Drawing | `part` as a tree with folds; `dep` and `supersede` in lanes, as `git log --graph` draws, every claim above the claims below it, oldest root first |
 | Panes | the list; the detail pane on the cursor's claim, inbox style (state, request, age, edges in each relation in creation order, history, then the material, whole); under both, the help pane, toggled by `?`, listing every key |
 | Tick | one, 1 s (PD20): re-reads the store, which other processes write; advances the spinner; ages |
 | Time mode | the store as of event N (`at`), read-only, stepped one event at a time: `[` earlier, to the empty store at 0; `]` later; the last event is live. The query bar prints event N and what it changed; history shows the events through N. What an event changed: a request's first line, a compose's new claims and its edges, a material's hash |
-| Search | `/` and text narrow the current query Q to `(intersect Q (match "text"))` |
+| Search | `/` opens on the term's search, and its text replaces it: the query narrows by `(match "text")`, or with no text loses its search |
 | Focus | a set of claim ids in its own file, outside the database (PD21), named `focus` in the structure |
 | Home | `*` in `part` |
 | Writes | create on the cursor's claim by the active relation (below), or a claim on its own; revise; prove with a typed material; accept; reject; all refused in time mode. Running a machine is unbuilt (Open) |

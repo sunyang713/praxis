@@ -3,7 +3,7 @@
 //!
 //! ```text
 //! set      = "*" | literal | name
-//!          | "(" "union" set set ")" | "(" "intersect" set set ")"
+//!          | "(" "union" set set ")" | "(" "intersect" set* ")"
 //!          | "(" "minus" set set ")" | "(" "image" relation set ")"
 //!          | "(" "match" literal ")"
 //! relation = name | "(" "converse" relation ")" | "(" "closure" relation ")"
@@ -12,9 +12,11 @@
 //! ```
 //!
 //! A literal is a claim id, or in `match` a text; a name is a set or a
-//! relation that a `Structure` interprets. `(image R S)` is everything one
-//! step of R reaches from S; `(closure R)` is R followed one or more times;
-//! `(match "t")` is the claims whose text contains t (PD24). complete-spec's vocabulary
+//! relation that a `Structure` interprets. `intersect` takes any number of
+//! sets (PD29): `*` is its identity, so `(intersect)` is `*`. `(image R S)`
+//! is everything one step of R reaches from S; `(closure R)` is R followed
+//! one or more times; `(match "t")` is the claims whose text contains t
+//! (PD24). complete-spec's vocabulary
 //! (`:412-449`) derives from these: `sub` is `(image (converse part) _)`,
 //! `(source sup S)` is `(minus S (image (converse part) *))`.
 
@@ -31,7 +33,7 @@ pub enum Set {
     Claim(String),
     Named(Name),
     Union(Box<Set>, Box<Set>),
-    Intersect(Box<Set>, Box<Set>),
+    Intersect(Vec<Set>),
     Minus(Box<Set>, Box<Set>),
     Image(Rel, Box<Set>),
     Match(String),
@@ -93,7 +95,14 @@ impl fmt::Display for Set {
             Self::Claim(id) => f.write_str(&quoted(id)),
             Self::Named(name) => write!(f, "{name}"),
             Self::Union(a, b) => write!(f, "(union {a} {b})"),
-            Self::Intersect(a, b) => write!(f, "(intersect {a} {b})"),
+            Self::Intersect(terms) => write!(
+                f,
+                "(intersect{})",
+                terms
+                    .iter()
+                    .map(|term| format!(" {term}"))
+                    .collect::<String>()
+            ),
             Self::Minus(a, b) => write!(f, "(minus {a} {b})"),
             Self::Image(r, s) => write!(f, "(image {r} {s})"),
             Self::Match(text) => write!(f, "(match {})", quoted(text)),
@@ -371,6 +380,24 @@ fn binary(tokens: &[Token], make: fn(Box<Set>, Box<Set>) -> Set) -> Parsed<'_, S
     Ok((make(Box::new(a), Box::new(b)), rest))
 }
 
+// Sets up to the form's `)`, which it takes.
+fn sets(tokens: &[Token]) -> Parsed<'_, Vec<Set>> {
+    match tokens {
+        [
+            Token {
+                kind: Kind::Close, ..
+            },
+            rest @ ..,
+        ] => Ok((Vec::new(), rest)),
+        [] => syntax("a set or )", tokens),
+        _ => {
+            let (first, rest) = set(tokens)?;
+            let (others, rest) = sets(rest)?;
+            Ok((std::iter::once(first).chain(others).collect(), rest))
+        }
+    }
+}
+
 fn unary(tokens: &[Token], make: fn(Box<Rel>) -> Rel) -> Parsed<'_, Rel> {
     let (r, rest) = relation(tokens)?;
     let ((), rest) = close(rest)?;
@@ -416,7 +443,7 @@ fn set(tokens: &[Token]) -> Parsed<'_, Set> {
                 rest @ ..,
             ] => match head.as_str() {
                 "union" => binary(rest, Set::Union),
-                "intersect" => binary(rest, Set::Intersect),
+                "intersect" => sets(rest).map(|(terms, rest)| (Set::Intersect(terms), rest)),
                 "minus" => binary(rest, Set::Minus),
                 "image" => {
                     let (r, rest) = relation(rest)?;
@@ -567,7 +594,11 @@ pub fn eval(term: &Set, structure: &Structure) -> Result<BTreeSet<String>, Unkno
             .cloned()
             .ok_or_else(|| Unknown::Set(name.clone())),
         Set::Union(a, b) => Ok(&eval(a, structure)? | &eval(b, structure)?),
-        Set::Intersect(a, b) => Ok(&eval(a, structure)? & &eval(b, structure)?),
+        Set::Intersect(terms) => terms
+            .iter()
+            .try_fold(structure.claims.clone(), |claims, term| {
+                Ok(&claims & &eval(term, structure)?)
+            }),
         Set::Minus(a, b) => Ok(&eval(a, structure)? - &eval(b, structure)?),
         Set::Image(r, s) => {
             let pairs = denote(r, structure)?;

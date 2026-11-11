@@ -170,22 +170,79 @@ fn active(state: &State) -> Option<(usize, Name, &'static Shape)> {
     })
 }
 
-/// The query on screen: a base term and the terms that narrow it, each by
-/// intersection. A toggle adds or removes one narrowing term.
+/// The query on screen: a base, which Enter replaces and Esc restores, and
+/// the terms that narrow it. Its term is one intersection of both, reduced
+/// (PD29).
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Query {
     base: Set,
     narrow: Vec<Set>,
 }
 
+// The terms a set intersects: an intersect's own, none for `*` (intersect's
+// identity), else the set itself.
+fn terms(set: &Set) -> Vec<Set> {
+    match set {
+        Set::All => Vec::new(),
+        Set::Intersect(terms) => terms.clone(),
+        Set::Claim(_)
+        | Set::Named(_)
+        | Set::Union(..)
+        | Set::Minus(..)
+        | Set::Image(..)
+        | Set::Match(_) => vec![set.clone()],
+    }
+}
+
+// The intersection of `terms`, reduced: each term once and no `*`; `*` for
+// none, and a lone term for one.
+fn meet(terms: Vec<Set>) -> Set {
+    let once = terms.into_iter().fold(Vec::new(), |kept: Vec<Set>, term| {
+        if term == Set::All || kept.contains(&term) {
+            kept
+        } else {
+            kept.into_iter().chain([term]).collect()
+        }
+    });
+    match <[Set; 1]>::try_from(once) {
+        Ok([one]) => one,
+        Err(none) if none.is_empty() => Set::All,
+        Err(many) => Set::Intersect(many),
+    }
+}
+
 impl Query {
     fn term(&self) -> Set {
-        self.narrow
-            .iter()
-            .cloned()
-            .fold(self.base.clone(), |query, term| {
-                Set::Intersect(Box::new(query), Box::new(term))
-            })
+        meet(
+            terms(&self.base)
+                .into_iter()
+                .chain(self.narrow.iter().cloned())
+                .collect(),
+        )
+    }
+
+    // The query without the terms `drop` picks, from the base's terms and
+    // the narrowing, and then narrowed by `add`.
+    fn edited(&self, drop: impl Fn(&Set) -> bool, add: Option<Set>) -> Self {
+        Self {
+            base: if terms(&self.base).iter().any(&drop) {
+                meet(
+                    terms(&self.base)
+                        .into_iter()
+                        .filter(|term| !drop(term))
+                        .collect(),
+                )
+            } else {
+                self.base.clone()
+            },
+            narrow: self
+                .narrow
+                .iter()
+                .filter(|term| !drop(term))
+                .cloned()
+                .chain(add)
+                .collect(),
+        }
     }
 }
 
@@ -228,8 +285,9 @@ pub struct State {
     /// The structure queries evaluate in: the graph's names and `focus`.
     world: Structure,
     query: Query,
-    /// The queries Esc returns to, last on top.
-    crumbs: Vec<Query>,
+    /// The bases Esc returns to, last on top: each the base an Enter
+    /// replaced.
+    crumbs: Vec<Set>,
     /// The active relation, an index into `shapes(world)`.
     relation: usize,
     cursor: Option<String>,
@@ -292,20 +350,8 @@ impl State {
         )
     }
 
-    fn navigated(self, query: Query) -> (Self, Vec<Effect>) {
-        (
-            Self {
-                crumbs: self
-                    .crumbs
-                    .iter()
-                    .cloned()
-                    .chain([self.query.clone()])
-                    .collect(),
-                query,
-                ..self
-            },
-            Vec::new(),
-        )
+    fn queried(self, query: Query) -> (Self, Vec<Effect>) {
+        (Self { query, ..self }, Vec::new())
     }
 
     fn prompted(self, purpose: Purpose, text: String) -> (Self, Vec<Effect>) {
@@ -354,19 +400,14 @@ impl State {
             .find(|name| name.to_string() == set)
             .map(|name| Set::Named(name.clone()))
         {
+            // On if the printed term lacks it, else off, wherever it stands.
             Some(term) => {
-                let narrow = if self.query.narrow.contains(&term) {
-                    self.query
-                        .narrow
-                        .iter()
-                        .filter(|kept| **kept != term)
-                        .cloned()
-                        .collect()
+                let query = if terms(&self.query.term()).contains(&term) {
+                    self.query.edited(|kept| *kept == term, None)
                 } else {
-                    self.query.narrow.iter().cloned().chain([term]).collect()
+                    self.query.edited(|_| false, Some(term))
                 };
-                let base = self.query.base.clone();
-                self.navigated(Query { base, narrow })
+                self.queried(query)
             }
             None => self.told(format!("no set is named {set}")),
         }
@@ -578,8 +619,22 @@ const KEYS: &[Key] = &[
                             Box::new(Set::Claim(x)),
                         )),
                     );
-                    let narrow = state.query.narrow.clone();
-                    state.navigated(Query { base, narrow })
+                    (
+                        State {
+                            crumbs: state
+                                .crumbs
+                                .iter()
+                                .cloned()
+                                .chain([state.query.base.clone()])
+                                .collect(),
+                            query: Query {
+                                base,
+                                narrow: state.query.narrow.clone(),
+                            },
+                            ..state
+                        },
+                        Vec::new(),
+                    )
                 }
                 None => state.told("no relation to go in by"),
             })
@@ -589,11 +644,14 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Esc],
         control: false,
         label: "Esc",
-        help: "back: the query before",
+        help: "out: the base before the last Enter",
         act: |state| match state.crumbs.split_last() {
             Some((last, rest)) => (
                 State {
-                    query: last.clone(),
+                    query: Query {
+                        base: last.clone(),
+                        narrow: state.query.narrow.clone(),
+                    },
                     crumbs: rest.to_vec(),
                     ..state
                 },
@@ -633,8 +691,21 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Char('/')],
         control: false,
         label: "/",
-        help: "search: (intersect Q (match \"text\"))",
-        act: |state| state.prompted(Purpose::Search, String::new()),
+        help: "search: (match \"text\"); empty clears",
+        // The prompt opens on the search the term holds.
+        act: |state| {
+            let text = terms(&state.query.term())
+                .into_iter()
+                .find_map(|term| {
+                    if let Set::Match(text) = term {
+                        Some(text)
+                    } else {
+                        None
+                    }
+                })
+                .unwrap_or_default();
+            state.prompted(Purpose::Search, text)
+        },
     },
     Key {
         codes: &[KeyCode::Char('t')],
@@ -900,7 +971,16 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                         ..state.clone()
                     };
                     let text = prompt.text.trim().to_owned();
+                    // A search replaces the term's last one; an empty one
+                    // only clears it.
+                    let searched = |state: State, text: Option<String>| {
+                        let query = state
+                            .query
+                            .edited(|term| matches!(term, Set::Match(_)), text.map(Set::Match));
+                        state.queried(query)
+                    };
                     match (key.code, control, text.is_empty(), prompt.purpose.clone()) {
+                        (KeyCode::Enter, _, true, Purpose::Search) => searched(normal, None),
                         (KeyCode::Esc, _, _, _)
                         | (KeyCode::Char('c'), true, _, _)
                         | (KeyCode::Enter, _, true, _) => (normal, Vec::new()),
@@ -920,7 +1000,7 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                                     .map(|_| term)
                                     .map_err(|unknown| unknown.to_string())
                             }) {
-                            Ok(base) => normal.navigated(Query {
+                            Ok(base) => normal.queried(Query {
                                 base,
                                 narrow: Vec::new(),
                             }),
@@ -935,19 +1015,7 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                                 Vec::new(),
                             ),
                         },
-                        (KeyCode::Enter, _, false, Purpose::Search) => {
-                            let narrowed = Query {
-                                narrow: normal
-                                    .query
-                                    .narrow
-                                    .iter()
-                                    .cloned()
-                                    .chain([Set::Match(text)])
-                                    .collect(),
-                                ..normal.query.clone()
-                            };
-                            normal.navigated(narrowed)
-                        }
+                        (KeyCode::Enter, _, false, Purpose::Search) => searched(normal, Some(text)),
                         (KeyCode::Enter, _, false, Purpose::Claim) => {
                             (normal, write(Write::Claim(text)))
                         }

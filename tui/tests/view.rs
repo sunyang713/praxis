@@ -1,6 +1,7 @@
 //! What a frame shows: a blank flag takes no color, the detail pane lists
-//! ids in creation order, time mode prints the event at N, and the help pane
-//! sits under the list.
+//! ids in creation order, time mode prints the event at N, the help pane
+//! sits under the list, and the query bar's term is reduced, which Esc steps
+//! out of and the toggles edit (PD29).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_core::query::Name;
@@ -39,6 +40,13 @@ fn lines(buf: &Buffer) -> Vec<String> {
         .collect()
 }
 
+fn bar(state: &State, width: u16) -> String {
+    lines(&frame(state, area(width)))
+        .into_iter()
+        .next()
+        .unwrap()
+}
+
 // A store holding px-1 and `parts` parts of it, px-2 onward, and an empty
 // focus file in a folder of its own.
 fn store(name: &str, parts: usize) -> (Connection, PathBuf) {
@@ -71,14 +79,17 @@ fn home(conn: &Connection, focus: &Path) -> State {
     )
 }
 
-fn press(conn: &mut Connection, focus: &Path, state: State, c: char) -> State {
-    perform(
-        conn,
-        focus,
-        state,
-        Input::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)),
-    )
-    .expect("no key here quits")
+// Each character of `text` as a key, unmodified.
+fn plain(text: &str) -> Vec<KeyEvent> {
+    text.chars()
+        .map(|c| KeyEvent::from(KeyCode::Char(c)))
+        .collect()
+}
+
+fn press(conn: &mut Connection, focus: &Path, state: State, keys: &[KeyEvent]) -> State {
+    keys.iter().fold(state, |state, key| {
+        perform(conn, focus, state, Input::Key(*key)).expect("no key here quits")
+    })
 }
 
 #[test]
@@ -124,21 +135,14 @@ fn time_mode_prints_the_event_at_n_beside_the_query() {
     store::prove(&mut conn, "px-2", b"drawn").unwrap();
     store::accept(&mut conn, "px-2").unwrap();
     store::prove(&mut conn, "px-3", b"drawn").unwrap();
-    let bar = |state: &State, width: u16| {
-        lines(&frame(state, area(width)))
-            .into_iter()
-            .next()
-            .unwrap()
-    };
     let state = home(&conn, &focus);
-    let state = press(&mut conn, &focus, state, '[');
+    let state = press(&mut conn, &focus, state, &plain("["));
     assert!(
         bar(&state, 200).ends_with("at #4 of #5, read-only accept px-2"),
         "{}",
         bar(&state, 200)
     );
-    let state = press(&mut conn, &focus, state, '[');
-    let state = press(&mut conn, &focus, state, '[');
+    let state = press(&mut conn, &focus, state, &plain("[["));
     assert!(
         bar(&state, 200).ends_with(
             "at #2 of #5, read-only compose px-1 + px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 \
@@ -154,7 +158,7 @@ fn time_mode_prints_the_event_at_n_beside_the_query() {
         "{}",
         bar(&state, 80)
     );
-    let state = press(&mut conn, &focus, state, '[');
+    let state = press(&mut conn, &focus, state, &plain("["));
     assert!(bar(&state, 200).ends_with("at #1 of #5, read-only claim px-1 Ship the TUI"));
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
 }
@@ -163,7 +167,7 @@ fn time_mode_prints_the_event_at_n_beside_the_query() {
 fn the_help_pane_sits_under_the_list() {
     let (mut conn, focus) = store("help", 1);
     let state = home(&conn, &focus);
-    let state = press(&mut conn, &focus, state, '?');
+    let state = press(&mut conn, &focus, state, &plain("?"));
     let shown = lines(&frame(&state, area(120)));
     let keys = shown
         .iter()
@@ -175,5 +179,61 @@ fn the_help_pane_sits_under_the_list() {
         .expect("the list's rows");
     assert!(list < keys, "{shown:#?}");
     assert!(shown.iter().skip(keys).any(|line| line.contains("Ctrl-C")));
+    std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn esc_steps_out_of_enter_and_keeps_the_narrowing() {
+    let (mut conn, focus) = store("narrow", 1);
+    ["px-2", "px-1"].into_iter().for_each(|claim| {
+        store::prove(&mut conn, claim, b"done").unwrap();
+        store::accept(&mut conn, claim).unwrap();
+    });
+    let term = |state: &State| {
+        bar(state, 200)
+            .strip_prefix(" part  dep  supersede   ")
+            .and_then(|rest| rest.split("  ").next())
+            .unwrap()
+            .to_owned()
+    };
+    // Each toggle joins one intersection, and `*` drops from it.
+    let state = home(&conn, &focus);
+    let state = press(&mut conn, &focus, state, &plain("t"));
+    assert_eq!(term(&state), "true");
+    let state = press(&mut conn, &focus, state, &plain("mf"));
+    assert_eq!(term(&state), "(intersect true focus)");
+    // Enter replaces the base and keeps the narrowing; Esc steps out to the
+    // base before it and keeps the narrowing, and with no Enter left to step
+    // out of does nothing.
+    let enter = KeyEvent::from(KeyCode::Enter);
+    let esc = KeyEvent::from(KeyCode::Esc);
+    let state = press(&mut conn, &focus, state, &[enter]);
+    assert_eq!(
+        term(&state),
+        "(intersect (union \"px-1\" (image (closure (converse part)) \"px-1\")) true focus)"
+    );
+    let state = press(&mut conn, &focus, state, &[esc]);
+    assert_eq!(term(&state), "(intersect true focus)");
+    let state = press(&mut conn, &focus, state, &[esc]);
+    assert_eq!(term(&state), "(intersect true focus)");
+    let state = press(&mut conn, &focus, state, &plain("t"));
+    assert_eq!(term(&state), "focus");
+    // A toggle takes its term off a typed query too.
+    let state = press(
+        &mut conn,
+        &focus,
+        state,
+        &[
+            plain(":"),
+            vec![KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL)],
+            plain("(intersect true focus)"),
+            vec![enter],
+            plain("t"),
+        ]
+        .concat(),
+    );
+    assert_eq!(term(&state), "focus");
+    let state = press(&mut conn, &focus, state, &plain("f"));
+    assert_eq!(term(&state), "*");
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
 }

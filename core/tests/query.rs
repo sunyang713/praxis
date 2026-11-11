@@ -20,6 +20,9 @@ fn print_and_parse_are_inverse() {
         "(image (closure (converse part)) \"px-1\")",
         "(intersect (image dep \"a \\\"q\\\" \\\\ b\") material)",
         "(intersect * (match \"Build \\\"X\\\"\"))",
+        "(intersect)",
+        "(intersect true)",
+        "(intersect true focus (minus * stale))",
     ]
     .into_iter()
     .for_each(|text| assert_eq!(text.parse::<Set>().unwrap().to_string(), text));
@@ -40,6 +43,8 @@ fn the_grammar_refuses_what_it_does_not_derive() {
         ("", syntax("a set", Found::End)),
         ("(union *)", syntax("a set", at(8, ")"))),
         ("(union * * *)", syntax(")", at(11, "*"))),
+        ("(intersect * true", syntax("a set or )", Found::End)),
+        ("(intersect * Part)", syntax("a set", at(13, "Part"))),
         (
             "(foo *)",
             syntax("union, intersect, minus, image, or match", at(1, "foo")),
@@ -142,6 +147,15 @@ fn the_graph_vocabulary_derives_from_the_primitives() {
         ids(&[&unit])
     );
     assert_eq!(ask("(intersect true material)"), ids(&[&design]));
+    // Any number of terms (PD29): none is every claim, one is itself.
+    assert_eq!(ask("(intersect)"), ask("*"));
+    assert_eq!(ask("(intersect material)"), ids(&[&design]));
+    assert_eq!(
+        ask(&format!(
+            "(intersect (minus * true) (image (converse part) \"{ship}\") (minus * (image part *)))"
+        )),
+        ids(&[&docs])
+    );
     assert_eq!(
         ask("(union \"px-none\" (intersect stale leased))"),
         BTreeSet::new()

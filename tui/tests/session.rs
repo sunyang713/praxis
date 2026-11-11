@@ -156,18 +156,22 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     );
     assert!(shows(&state, "unresolved parts block accept"));
 
-    // Search narrows the query; Esc returns to it.
+    // Search narrows the query; `/` opens on that search, and an empty one
+    // clears it.
     let state = go(state, &[Text("/"), Text("pane"), Code(KeyCode::Enter)]);
-    assert!(shows(&state, "(intersect * (match \"pane\"))"));
+    assert!(shows(&state, "supersede   (match \"pane\")"));
     assert!(shows(&state, "px-3 Write the pane"));
     assert!(!shows(&state, "Draw the list"));
-    let state = go(state, &[Code(KeyCode::Esc)]);
+    let state = go(state, &[Text("/")]);
+    assert!(shows(&state, "search: pane"));
+    let state = go(state, &[Control('u'), Code(KeyCode::Enter)]);
+    assert!(shows(&state, "supersede   * "));
     assert!(shows(&state, "Draw the list"));
 
     // Focus the root; the focus toggle narrows to it.
     let state = go(state, &[Text("m"), Text("f")]);
     assert_eq!(std::fs::read_to_string(&focus).unwrap(), "px-1\n");
-    assert!(shows(&state, "(intersect * focus)"));
+    assert!(shows(&state, "supersede   focus "));
     assert!(!shows(&state, "Draw the list"));
     let state = go(state, &[Text("f")]);
     assert!(shows(&state, "Draw the list"));
