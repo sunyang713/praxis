@@ -288,7 +288,7 @@ impl Widget for &State {
                 .red()
                 .wrap(Wrap { trim: false })
                 .render(list, buf),
-            Ok(rows) if rows.is_empty() => Paragraph::new("No claims here. c makes one.")
+            Ok(rows) if rows.is_empty() => Paragraph::new("No claims here. C makes one.")
                 .dark_gray()
                 .render(list, buf),
             Ok(rows) => StatefulWidget::render(

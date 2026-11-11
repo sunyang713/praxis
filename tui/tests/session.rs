@@ -51,7 +51,7 @@ fn a_person_builds_a_graph_and_reads_it_back() {
         "focus".parse::<Name>().unwrap(),
         0,
     );
-    assert!(shows(&state, "No claims here. c makes one."));
+    assert!(shows(&state, "No claims here. C makes one."));
     let mut go = |state: State, keys: &[K]| {
         keys.iter()
             .flat_map(|key| match key {
@@ -80,19 +80,19 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     // claim.
     let state = go(
         state,
-        &[Text("c"), Text("Ship the TUI"), Code(KeyCode::Enter)],
+        &[Text("C"), Text("Ship the TUI"), Code(KeyCode::Enter)],
     );
     assert!(shows(&state, "px-1 Ship the TUI"));
     let state = go(
         state,
-        &[Text("n"), Text("Draw the list"), Code(KeyCode::Enter)],
+        &[Text("N"), Text("Draw the list"), Code(KeyCode::Enter)],
     );
     assert!(shows(&state, "└─ ○"));
     let state = go(
         state,
         &[
             Text("k"),
-            Text("n"),
+            Text("N"),
             Text("Write the pane"),
             Code(KeyCode::Enter),
         ],
@@ -114,32 +114,32 @@ fn a_person_builds_a_graph_and_reads_it_back() {
             Code(KeyCode::Tab),
             Text("j"),
             Text("j"),
-            Text("n"),
+            Text("N"),
             Text("Design the pane"),
             Code(KeyCode::Enter),
         ],
     );
     assert!(shows(&state, "needed by px-3"));
-    // In `supersede` there is no Shift-create.
-    let state = go(state, &[Code(KeyCode::Tab), Text("N")]);
-    assert!(shows(&state, "supersede has no Shift-create"));
+    // In `supersede` there is no converse create.
+    let state = go(state, &[Code(KeyCode::Tab), Text("U")]);
+    assert!(shows(&state, "supersede has no converse create"));
     let state = go(state, &[Code(KeyCode::BackTab)]);
 
     // Prove px-4 with a typed material, then accept it.
     let state = go(
         state,
-        &[Text("p"), Text("a two-pane layout"), Code(KeyCode::Enter)],
+        &[Text("P"), Text("a two-pane layout"), Code(KeyCode::Enter)],
     );
     assert!(shows(&state, "◉"));
     assert!(shows(&state, "a two-pane layout"));
-    let state = go(state, &[Text("a")]);
+    let state = go(state, &[Text("A")]);
     assert!(shows(&state, "● "));
 
     // Revise it: its truth clears and its material goes stale.
     let state = go(
         state,
         &[
-            Text("e"),
+            Text("E"),
             Control('u'),
             Text("Design the two panes"),
             Code(KeyCode::Enter),
@@ -152,7 +152,7 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     // Back in `part`, the root refuses accept: its parts are open.
     let state = go(
         state,
-        &[Code(KeyCode::Tab), Code(KeyCode::Tab), Text("g"), Text("a")],
+        &[Code(KeyCode::Tab), Code(KeyCode::Tab), Text("g"), Text("A")],
     );
     assert!(shows(&state, "unresolved parts block accept"));
 
@@ -193,17 +193,17 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     let state = go(state, &[Text("[")]);
     assert!(shows(&state, "at #6 of #7, read-only"));
     assert!(shows(&state, "px-4 Design the pane"));
-    let state = go(state, &[Text("a")]);
+    let state = go(state, &[Text("A")]);
     assert!(shows(&state, "time mode is read-only"));
     let state = go(state, &[Text("]")]);
     assert!(shows(&state, "live #7"));
 
-    // Shift-create in `part`: a new whole for a claim that has none.
+    // The converse create in `part`: a new whole for a claim that has none.
     let state = go(
         state,
         &[
             Text("G"),
-            Text("N"),
+            Text("U"),
             Text("Ship the panes"),
             Code(KeyCode::Enter),
         ],

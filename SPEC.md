@@ -264,7 +264,7 @@ Every interface opens the same store: `~/.praxis/praxis.db`, the graph and the C
 | Query | a base term and the terms that narrow it; its term is one intersection of both, reduced: each term once, `*` dropped, a lone term bare (PD29) |
 | Query bar | prints the current term after every key; `:` takes a typed term as the base, with no narrowing, and keeps the prompt open on a parse error or an unknown name |
 | Relations | Tab cycles the active relation through `part`, `dep`, `supersede`, then any an interface adds; Shift-Tab reverses |
-| Shift | reverses every navigation: it is `converse` |
+| Shift | reverses every navigation: it is `converse`; on a letter, it makes the key a write (Keys) |
 | In, back | Enter sets the base to the cursor's claim and everything below it in the active relation, `(union "x" (image (closure D) "x"))`, where D runs down the screen: `(converse part)`, `dep`, `supersede`. Esc is Enter's inverse only: it returns to the base before the last Enter and keeps the narrowing (PD29). No key undoes |
 | Modifiers | a toggle takes its term off when the printed term holds it, from the narrowing or a typed base, and else narrows by it: `leased` in flight, `true` accepted, `focus` |
 | Drawing | `part` as a tree with folds; `dep` and `supersede` in lanes, as `git log --graph` draws, every claim above the claims below it, oldest root first |
@@ -275,11 +275,11 @@ Every interface opens the same store: `~/.praxis/praxis.db`, the graph and the C
 | Focus | a set of claim ids in its own file, outside the database (PD21), named `focus` in the structure |
 | Home | `*` in `part` |
 | Writes | create on the cursor's claim by the active relation (below), or a claim on its own; revise; prove with a typed material; accept; reject; all refused in time mode. Running a machine is unbuilt (Open) |
-| Keys | one table in `tui/src/lib.rs` (`KEYS`): `update` dispatches on it, and `?` lists it. Beyond Tab, Shift, `?`, `:`, `/`, Enter, Esc, its keys are candidates judged on screen |
+| Keys | one table in `tui/src/lib.rs` (`KEYS`): `update` dispatches on it, and `?` lists it. A key that writes to the log is a capital, so Shift is the command mode and a lowercase key never writes (PD30): `C` a claim on its own, `N` create, `U` the converse create, `E` revise, `P` prove, `A` accept, `R` reject. `m` writes the focus file, not the log, and stays lowercase; `G` is a capital that moves. Beyond these, Tab, Shift-Tab, `?`, `:`, `/`, Enter, Esc, its keys are candidates judged on screen |
 
 Create, on the cursor's claim x. Each is one `compose`. With no claim on screen, create makes a claim on its own (`claim`).
 
-| Active relation | Create | Shift-create |
+| Active relation | Create (`N`) | Converse create (`U`) |
 |---|---|---|
 | `part` | a new part of x | a new parent of x, if x has none |
 | `dep` | a new claim x depends on | a new claim that depends on x |

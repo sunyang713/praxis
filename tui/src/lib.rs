@@ -1,6 +1,7 @@
 //! The person's interface (PD18), over `core` alone (PD9). Every view is a
 //! query (PD19), drawn in one of the graph's relations: Tab picks the
-//! relation, and Shift reverses a navigation. A Mealy machine: `update:
+//! relation, and Shift reverses a navigation; a key that writes to the log is
+//! a capital, so a lowercase key never writes (PD30). A Mealy machine: `update:
 //! (State, Input) → (State, [Effect])` is pure, and so is drawing a `State`
 //! (`view`); the shell (`shell`, driven by `main.rs`) feeds it keys, the
 //! tick, and reads of the store, and runs the effects it returns.
@@ -96,9 +97,10 @@ struct Shape {
     /// `(x, y)` read from x's side, and from y's.
     forward: &'static str,
     backward: &'static str,
-    /// The end the new claim takes in a create, and in a Shift-create.
+    /// The end the new claim takes in a create (`N`), and in the converse
+    /// create (`U`).
     create: Option<End>,
-    shift: Option<End>,
+    converse: Option<End>,
     plan: fn(Vec<(Ref, Ref)>) -> Compose,
 }
 
@@ -112,7 +114,7 @@ const SHAPES: [Shape; 3] = [
         forward: "part of",
         backward: "has part",
         create: Some(End::Claim),
-        shift: Some(End::Other),
+        converse: Some(End::Other),
         plan: |parts| Compose {
             parts,
             ..Compose::default()
@@ -125,7 +127,7 @@ const SHAPES: [Shape; 3] = [
         forward: "depends on",
         backward: "needed by",
         create: Some(End::Other),
-        shift: Some(End::Claim),
+        converse: Some(End::Claim),
         plan: |deps| Compose {
             deps,
             ..Compose::default()
@@ -138,7 +140,7 @@ const SHAPES: [Shape; 3] = [
         forward: "replaces",
         backward: "replaced by",
         create: Some(End::Claim),
-        shift: None,
+        converse: None,
         plan: |supersedes| Compose {
             supersedes,
             ..Compose::default()
@@ -420,8 +422,8 @@ impl State {
             (None, _) => state.prompted(Purpose::Claim, String::new()),
             (Some(_), None) => state.told("no relation to create in"),
             (Some(x), Some((relation, _, shape))) => match match hand {
-                Hand::Plain => shape.create,
-                Hand::Shift => shape.shift,
+                Hand::Create => shape.create,
+                Hand::Converse => shape.converse,
             } {
                 Some(end) => state.prompted(
                     Purpose::Create {
@@ -431,7 +433,7 @@ impl State {
                     },
                     String::new(),
                 ),
-                None => state.told(format!("{} has no Shift-create", shape.name)),
+                None => state.told(format!("{} has no converse create", shape.name)),
             },
         })
     }
@@ -439,8 +441,8 @@ impl State {
 
 #[derive(Clone, Copy, Debug)]
 enum Hand {
-    Plain,
-    Shift,
+    Create,
+    Converse,
 }
 
 /// The query's value laid out in the active relation, and where the cursor
@@ -743,31 +745,32 @@ const KEYS: &[Key] = &[
             })
         },
     },
+    // The writes, each a capital (PD30).
     Key {
-        codes: &[KeyCode::Char('c')],
+        codes: &[KeyCode::Char('C')],
         control: false,
-        label: "c",
+        label: "C",
         help: "new claim, on its own",
         act: |state| state.live(|state| state.prompted(Purpose::Claim, String::new())),
-    },
-    Key {
-        codes: &[KeyCode::Char('n')],
-        control: false,
-        label: "n",
-        help: "new claim below this one, in the relation",
-        act: |state| state.created(Hand::Plain),
     },
     Key {
         codes: &[KeyCode::Char('N')],
         control: false,
         label: "N",
-        help: "new claim above this one, in the relation",
-        act: |state| state.created(Hand::Shift),
+        help: "new claim below this one, in the relation",
+        act: |state| state.created(Hand::Create),
     },
     Key {
-        codes: &[KeyCode::Char('e')],
+        codes: &[KeyCode::Char('U')],
         control: false,
-        label: "e",
+        label: "U",
+        help: "new claim above this one, in the relation",
+        act: |state| state.created(Hand::Converse),
+    },
+    Key {
+        codes: &[KeyCode::Char('E')],
+        control: false,
+        label: "E",
         help: "revise the request",
         act: |state| {
             state.live(|state| {
@@ -779,9 +782,9 @@ const KEYS: &[Key] = &[
         },
     },
     Key {
-        codes: &[KeyCode::Char('p')],
+        codes: &[KeyCode::Char('P')],
         control: false,
-        label: "p",
+        label: "P",
         help: "prove with a typed material",
         act: |state| {
             state.live(|state| {
@@ -798,18 +801,18 @@ const KEYS: &[Key] = &[
         },
     },
     Key {
-        codes: &[KeyCode::Char('a')],
+        codes: &[KeyCode::Char('A')],
         control: false,
-        label: "a",
+        label: "A",
         help: "accept",
         act: |state| {
             state.live(|state| state.on_claim(|state, x| (state, write(Write::Accept(x)))))
         },
     },
     Key {
-        codes: &[KeyCode::Char('r')],
+        codes: &[KeyCode::Char('R')],
         control: false,
-        label: "r",
+        label: "R",
         help: "reject",
         act: |state| {
             state.live(|state| state.on_claim(|state, x| (state, write(Write::Reject(x)))))

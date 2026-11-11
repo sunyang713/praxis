@@ -1,7 +1,7 @@
 //! What a frame shows: a blank flag takes no color, the detail pane lists
 //! ids in creation order, time mode prints the event at N, the help pane
 //! sits under the list, and the query bar's term is reduced, which Esc steps
-//! out of and the toggles edit (PD29).
+//! out of and the toggles edit (PD29). No lowercase key writes (PD30).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_core::query::Name;
@@ -235,5 +235,52 @@ fn esc_steps_out_of_enter_and_keeps_the_narrowing() {
     assert_eq!(term(&state), "focus");
     let state = press(&mut conn, &focus, state, &plain("f"));
     assert_eq!(term(&state), "*");
+    std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn no_lowercase_key_writes_to_the_log() {
+    // px-1 alone and proved, so an accept or a reject under the cursor would
+    // land; each letter but `q` (quit), then Esc to close any prompt it
+    // opened.
+    let (mut conn, focus) = store("lowercase", 0);
+    store::prove(&mut conn, "px-1", b"done").unwrap();
+    let before = store::log(&conn).unwrap();
+    let state = home(&conn, &focus);
+    let keys: Vec<KeyEvent> = ('a'..='z')
+        .filter(|c| *c != 'q')
+        .flat_map(|c| {
+            [
+                KeyEvent::from(KeyCode::Char(c)),
+                KeyEvent::from(KeyCode::Esc),
+            ]
+        })
+        .collect();
+    let state = press(&mut conn, &focus, state, &keys);
+    assert_eq!(store::log(&conn).unwrap(), before);
+    // The capitals write: back on `*`, past the toggles' narrowing, `A`
+    // accepts.
+    press(
+        &mut conn,
+        &focus,
+        state,
+        &[
+            plain(":"),
+            vec![KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL)],
+            plain("*"),
+            vec![
+                KeyEvent::from(KeyCode::Enter),
+                KeyEvent::from(KeyCode::Char('A')),
+            ],
+        ]
+        .concat(),
+    );
+    assert_eq!(
+        store::log(&conn)
+            .unwrap()
+            .last()
+            .map(|entry| (entry.claim.as_str(), entry.event.kind())),
+        Some(("px-1", "accept"))
+    );
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
 }
