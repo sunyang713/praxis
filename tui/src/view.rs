@@ -3,14 +3,14 @@
 //! A pure function of the state; the shell hands it a frame's buffer.
 
 use crate::draw::{Drawing, Fold, Row};
-use crate::{End, KEYS, Mode, Purpose, State, Time, active, screen, shapes};
-use praxis_core::store::Event;
+use crate::{End, KEYS, Mode, Purpose, SHAPES, State, Time, active, screen, shapes};
+use praxis_core::store::{Event, Snapshot};
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{
-    Block, Borders, Clear, List, ListItem, ListState, Paragraph, StatefulWidget, Widget, Wrap,
+    Block, Borders, List, ListItem, ListState, Paragraph, StatefulWidget, Widget, Wrap,
 };
 use std::collections::BTreeSet;
 
@@ -23,8 +23,14 @@ const STALE: &str = "↻";
 const SUPERSEDED: &str = "⊘";
 const FOCUS: &str = "◆";
 
+// A blank takes no color: the cursor row's highlight reverses each cell's
+// colors, and would paint a colored blank as a block.
 fn flag(on: bool, glyph: &'static str, color: Color) -> Span<'static> {
-    Span::styled(if on { glyph } else { " " }, Style::new().fg(color))
+    if on {
+        Span::styled(glyph, Style::new().fg(color))
+    } else {
+        Span::raw(" ")
+    }
 }
 
 pub(crate) fn request<'s>(state: &'s State, claim: &str) -> &'s str {
@@ -67,19 +73,117 @@ fn age(now: i64, ts: &str) -> String {
     )
 }
 
-fn ids(claims: &BTreeSet<&str>) -> String {
-    if claims.is_empty() {
+// The claims in `set`, in creation order.
+fn ids(snapshot: &Snapshot, set: &BTreeSet<&str>) -> String {
+    let listed: Vec<&str> = snapshot
+        .claims
+        .iter()
+        .map(|claim| claim.id.as_str())
+        .filter(|id| set.contains(id))
+        .collect();
+    if listed.is_empty() {
         "—".to_owned()
     } else {
-        claims.iter().copied().collect::<Vec<_>>().join(" ")
+        listed.join(" ")
+    }
+}
+
+// What an event changed, after its type and claim: a request's first line;
+// a compose's new claims, then its edges, each relation's grouped by the
+// claim they point at; a material's hash, abbreviated as git abbreviates one,
+// to 7 digits (`core.abbrev`'s default).
+fn change(event: &Event) -> String {
+    match event {
+        Event::Claim { request } | Event::Revise { request } => {
+            request.lines().next().unwrap_or_default().to_owned()
+        }
+        Event::Compose {
+            claims,
+            parts,
+            deps,
+            supersedes,
+        } => claims
+            .first()
+            .map(|_| {
+                format!(
+                    "+ {}",
+                    claims
+                        .iter()
+                        .map(|(id, _)| id.as_str())
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                )
+            })
+            .into_iter()
+            .chain(
+                [("part", parts), ("dep", deps), ("supersede", supersedes)]
+                    .into_iter()
+                    .flat_map(|(name, edges)| {
+                        let words = SHAPES
+                            .iter()
+                            .find(|shape| shape.name == name)
+                            .map_or(name, |shape| shape.forward);
+                        edges
+                            .iter()
+                            .fold(Vec::<&str>::new(), |seen, (_, to)| {
+                                if seen.contains(&to.as_str()) {
+                                    seen
+                                } else {
+                                    seen.into_iter().chain([to.as_str()]).collect()
+                                }
+                            })
+                            .into_iter()
+                            .map(move |to| {
+                                format!(
+                                    "{} {words} {to}",
+                                    edges
+                                        .iter()
+                                        .filter(|(_, other)| other == to)
+                                        .map(|(from, _)| from.as_str())
+                                        .collect::<Vec<_>>()
+                                        .join(" ")
+                                )
+                            })
+                    }),
+            )
+            .collect::<Vec<_>>()
+            .join(" · "),
+        Event::Prove { form } => form.get(..7).unwrap_or(form).to_owned(),
+        Event::Accept | Event::Reject => String::new(),
     }
 }
 
 impl Widget for &State {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let [bar, body, status] = Layout::vertical([
+        // The help pane's keys in columns of one width, as many as the screen
+        // holds: a margin, the longest label and a space, the longest help
+        // text, and a gap of two.
+        let label = KEYS
+            .iter()
+            .map(|key| key.label.chars().count())
+            .max()
+            .unwrap_or(0)
+            + 1;
+        let column = 1
+            + label
+            + KEYS
+                .iter()
+                .map(|key| key.help.chars().count())
+                .max()
+                .unwrap_or(0)
+            + 2;
+        let rows = KEYS
+            .len()
+            .div_ceil((usize::from(area.width) / column).max(1));
+        let [bar, body, help, status] = Layout::vertical([
             Constraint::Length(1),
             Constraint::Min(0),
+            // The pane's rows under its titled rule.
+            Constraint::Length(if self.help {
+                u16::try_from(rows + 1).unwrap_or(u16::MAX)
+            } else {
+                0
+            }),
             Constraint::Length(1),
         ])
         .areas(area);
@@ -95,9 +199,10 @@ impl Widget for &State {
             .collect();
 
         // The query bar: the relations, the active one reversed, then the
-        // query; at the right, the store's time.
+        // query; at the right, the store's time, and in time mode the event
+        // at N, what it changed.
         let current = self.relation.checked_rem(shapes.len());
-        Line::from(
+        let query = Line::from(
             shapes
                 .iter()
                 .enumerate()
@@ -114,19 +219,55 @@ impl Widget for &State {
                     Span::raw(self.query.term().to_string()).bold(),
                 ])
                 .collect::<Vec<_>>(),
-        )
-        .render(bar, buf);
-        match self.time {
-            Time::Live => Line::from(format!("live #{}", snapshot.seq)).dark_gray(),
-            Time::At(seq) => Line::from(format!(
+        );
+        let badge = match self.time {
+            Time::Live => Span::raw(format!("live #{}", snapshot.seq)).dark_gray(),
+            Time::At(seq) => Span::raw(format!(
                 "at #{seq} of #{}, read-only",
                 self.read.log.last().map_or(0, |entry| entry.seq)
             ))
             .black()
             .on_yellow(),
-        }
-        .right_aligned()
-        .render(bar, buf);
+        };
+        let clock = Line::from(
+            [badge.clone()]
+                .into_iter()
+                .chain(
+                    self.read
+                        .log
+                        .iter()
+                        .find(|entry| Time::At(entry.seq) == self.time)
+                        .map(|entry| {
+                            let change = change(&entry.event);
+                            Span::raw(format!(
+                                " {}",
+                                [entry.event.kind(), entry.claim.as_str(), change.as_str()]
+                                    .into_iter()
+                                    .filter(|word| !word.is_empty())
+                                    .collect::<Vec<_>>()
+                                    .join(" ")
+                            ))
+                        }),
+                )
+                .collect::<Vec<_>>(),
+        );
+        // The clock ends at the bar's right edge; a long one starts a space
+        // after the query and loses its end, though never its badge.
+        let width = |line: &Line| u16::try_from(line.width()).unwrap_or(u16::MAX);
+        let start = bar
+            .width
+            .saturating_sub(width(&clock))
+            .max(width(&query).saturating_add(1))
+            .min(bar.width.saturating_sub(width(&Line::from(badge))));
+        query.render(bar, buf);
+        clock.render(
+            Rect {
+                x: bar.x + start,
+                width: bar.width - start,
+                ..bar
+            },
+            buf,
+        );
 
         // The list: one row per claim or link, the cursor's reversed. In
         // lanes, every claim's flags and id start in one column: the widest
@@ -302,9 +443,9 @@ impl Widget for &State {
                     Span::raw(format!(
                         "{} {} · {} {}",
                         shape.forward,
-                        ids(&forward),
+                        ids(snapshot, &forward),
                         shape.backward,
-                        ids(&backward)
+                        ids(snapshot, &backward)
                     )),
                 ])
             }))
@@ -324,23 +465,7 @@ impl Widget for &State {
                             Span::raw(format!("{:>4}  ", age(self.now, &entry.ts))).dark_gray(),
                             // The longest event type, `compose`, and a space.
                             Span::raw(format!("{:<8}", entry.event.kind())),
-                            Span::raw(match &entry.event {
-                                Event::Claim { .. } | Event::Accept | Event::Reject => on,
-                                Event::Compose { claims, .. } => format!(
-                                    "{on}+ {}",
-                                    claims
-                                        .iter()
-                                        .map(|(id, _)| id.as_str())
-                                        .collect::<Vec<_>>()
-                                        .join(" ")
-                                ),
-                                Event::Revise { request } => format!("{on}{request}"),
-                                // A hash abbreviated as git abbreviates one,
-                                // to 7 digits (`core.abbrev`'s default).
-                                Event::Prove { form } => {
-                                    format!("{on}{}", form.get(..7).unwrap_or(form))
-                                }
-                            }),
+                            Span::raw(format!("{on}{}", change(&entry.event))),
                         ])
                     }),
             )
@@ -410,31 +535,9 @@ impl Widget for &State {
         }
         .render(status, buf);
 
-        // The help pane: every key in the table, over the screen, in two
-        // columns when one is taller than the screen.
+        // The help pane, under the list and the detail pane: every key in the
+        // table, down each column, then across.
         if self.help {
-            let tall = usize::from(area.height).saturating_sub(2);
-            let rows = if KEYS.len() <= tall {
-                KEYS.len()
-            } else {
-                KEYS.len().div_ceil(2)
-            };
-            // A label takes the longest label's width and a space; a column,
-            // a margin, the label, its longest help text, and a gap of two.
-            let label = KEYS
-                .iter()
-                .map(|key| key.label.chars().count())
-                .max()
-                .unwrap_or(0)
-                + 1;
-            let column = 1
-                + label
-                + KEYS
-                    .iter()
-                    .map(|key| key.help.chars().count())
-                    .max()
-                    .unwrap_or(0)
-                + 2;
             let columns: Vec<Vec<Line<'static>>> = KEYS
                 .chunks(rows.max(1))
                 .map(|keys| {
@@ -448,20 +551,12 @@ impl Widget for &State {
                         .collect()
                 })
                 .collect();
-            let width = area
-                .width
-                .min(u16::try_from(column * columns.len() + 2).unwrap_or(u16::MAX));
-            let height = area.height.min(u16::try_from(rows + 2).unwrap_or(u16::MAX));
-            let pane = Rect {
-                x: area.x + (area.width - width) / 2,
-                y: area.y + (area.height - height) / 2,
-                width,
-                height,
-            };
-            let block = Block::bordered().title(" keys ");
-            let inner = block.inner(pane);
-            Clear.render(pane, buf);
-            block.render(pane, buf);
+            let block = Block::new()
+                .borders(Borders::TOP)
+                .border_style(Style::new().dark_gray())
+                .title(" keys ");
+            let inner = block.inner(help);
+            block.render(help, buf);
             Layout::horizontal(columns.iter().map(|_| Constraint::Fill(1)))
                 .split(inner)
                 .iter()

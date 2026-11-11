@@ -267,9 +267,9 @@ Every interface opens the same store: `~/.praxis/praxis.db`, the graph and the C
 | In, back | Enter sets the base to the cursor's claim and everything below it in the active relation, `(union "x" (image (closure D) "x"))`, where D runs down the screen: `(converse part)`, `dep`, `supersede`. Esc returns to the query before any change |
 | Modifiers | a toggle adds or removes one narrowing term: `leased` in flight, `true` accepted, `focus` |
 | Drawing | `part` as a tree with folds; `dep` and `supersede` in lanes, as `git log --graph` draws, every claim above the claims below it, oldest root first |
-| Panes | the list; the detail pane on the cursor's claim, inbox style (state, request, age, edges in each relation, history, then the material, whole); the help pane, toggled by `?`, listing every key |
+| Panes | the list; the detail pane on the cursor's claim, inbox style (state, request, age, edges in each relation in creation order, history, then the material, whole); under both, the help pane, toggled by `?`, listing every key |
 | Tick | one, 1 s (PD20): re-reads the store, which other processes write; advances the spinner; ages |
-| Time mode | the store as of event N (`at`), read-only, stepped one event at a time: `[` earlier, to the empty store at 0; `]` later; the last event is live. History shows the events through N |
+| Time mode | the store as of event N (`at`), read-only, stepped one event at a time: `[` earlier, to the empty store at 0; `]` later; the last event is live. The query bar prints event N and what it changed; history shows the events through N. What an event changed: a request's first line, a compose's new claims and its edges, a material's hash |
 | Search | `/` and text narrow the current query Q to `(intersect Q (match "text"))` |
 | Focus | a set of claim ids in its own file, outside the database (PD21), named `focus` in the structure |
 | Home | `*` in `part` |

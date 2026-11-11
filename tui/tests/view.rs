@@ -1,0 +1,179 @@
+//! What a frame shows: a blank flag takes no color, the detail pane lists
+//! ids in creation order, time mode prints the event at N, and the help pane
+//! sits under the list.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use praxis_core::query::Name;
+use praxis_core::store::{self, Compose, Connection, Ref};
+use praxis_tui::shell::{perform, read};
+use praxis_tui::{Input, State, Time};
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
+use ratatui::style::Color;
+use ratatui::widgets::Widget;
+use std::path::{Path, PathBuf};
+
+fn area(width: u16) -> Rect {
+    Rect {
+        x: 0,
+        y: 0,
+        width,
+        height: 30,
+    }
+}
+
+fn frame(state: &State, area: Rect) -> Buffer {
+    let mut buf = Buffer::empty(area);
+    state.render(area, &mut buf);
+    buf
+}
+
+fn lines(buf: &Buffer) -> Vec<String> {
+    (0..buf.area.height)
+        .map(|y| {
+            (0..buf.area.width)
+                .filter_map(|x| buf.cell((x, y)).map(|cell| cell.symbol().to_owned()))
+                .collect()
+        })
+        .collect()
+}
+
+// A store holding px-1 and `parts` parts of it, px-2 onward, and an empty
+// focus file in a folder of its own.
+fn store(name: &str, parts: usize) -> (Connection, PathBuf) {
+    let dir = std::env::temp_dir().join(format!("praxis-tui-view-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let focus = dir.join("focus");
+    std::fs::write(&focus, "").unwrap();
+    let mut conn = store::open(Path::new(":memory:")).unwrap();
+    let root = store::claim(&mut conn, "Ship the TUI").unwrap();
+    store::compose(
+        &mut conn,
+        &root,
+        &Compose {
+            claims: (0..parts).map(|n| format!("part {n}")).collect(),
+            parts: (0..parts)
+                .map(|n| (Ref::New(n), Ref::Existing(root.clone())))
+                .collect(),
+            ..Compose::default()
+        },
+    )
+    .unwrap();
+    (conn, focus)
+}
+
+fn home(conn: &Connection, focus: &Path) -> State {
+    State::new(
+        read(conn, focus, Time::Live).unwrap(),
+        "focus".parse::<Name>().unwrap(),
+        0,
+    )
+}
+
+fn press(conn: &mut Connection, focus: &Path, state: State, c: char) -> State {
+    perform(
+        conn,
+        focus,
+        state,
+        Input::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)),
+    )
+    .expect("no key here quits")
+}
+
+#[test]
+fn a_blank_flag_takes_no_color() {
+    let (conn, focus) = store("flag", 0);
+    let buf = frame(&home(&conn, &focus), area(120));
+    // The cursor's row, the first under the bar, reverses each cell's
+    // colors, so a blank with a color draws as a block of it.
+    let colored: Vec<(usize, Color)> = (0..120)
+        .filter_map(|x| buf.cell((x, 1)))
+        .enumerate()
+        .filter(|(_, cell)| {
+            cell.symbol() == " "
+                && [Color::Cyan, Color::Yellow, Color::Red, Color::Magenta].contains(&cell.fg)
+        })
+        .map(|(x, cell)| (x, cell.fg))
+        .collect();
+    assert!(
+        lines(&buf)
+            .get(1)
+            .is_some_and(|row| row.contains("px-1 Ship the TUI"))
+    );
+    assert_eq!(colored, []);
+    std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn the_detail_pane_lists_ids_in_creation_order() {
+    let (conn, focus) = store("ids", 9);
+    let shown = lines(&frame(&home(&conn, &focus), area(200)));
+    assert!(
+        shown
+            .iter()
+            .any(|line| line.contains("has part px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10")),
+        "{shown:#?}"
+    );
+    std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn time_mode_prints_the_event_at_n_beside_the_query() {
+    let (mut conn, focus) = store("time", 9);
+    store::prove(&mut conn, "px-2", b"drawn").unwrap();
+    store::accept(&mut conn, "px-2").unwrap();
+    store::prove(&mut conn, "px-3", b"drawn").unwrap();
+    let bar = |state: &State, width: u16| {
+        lines(&frame(state, area(width)))
+            .into_iter()
+            .next()
+            .unwrap()
+    };
+    let state = home(&conn, &focus);
+    let state = press(&mut conn, &focus, state, '[');
+    assert!(
+        bar(&state, 200).ends_with("at #4 of #5, read-only accept px-2"),
+        "{}",
+        bar(&state, 200)
+    );
+    let state = press(&mut conn, &focus, state, '[');
+    let state = press(&mut conn, &focus, state, '[');
+    assert!(
+        bar(&state, 200).ends_with(
+            "at #2 of #5, read-only compose px-1 + px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 \
+             px-10 · px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 part of px-1"
+        ),
+        "{}",
+        bar(&state, 200)
+    );
+    // Too long for the bar, it starts a space after the query and loses its
+    // end.
+    assert!(
+        bar(&state, 80).starts_with(" part  dep  supersede   * at #2 of #5, read-only compose"),
+        "{}",
+        bar(&state, 80)
+    );
+    let state = press(&mut conn, &focus, state, '[');
+    assert!(bar(&state, 200).ends_with("at #1 of #5, read-only claim px-1 Ship the TUI"));
+    std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn the_help_pane_sits_under_the_list() {
+    let (mut conn, focus) = store("help", 1);
+    let state = home(&conn, &focus);
+    let state = press(&mut conn, &focus, state, '?');
+    let shown = lines(&frame(&state, area(120)));
+    let keys = shown
+        .iter()
+        .position(|line| line.starts_with(" keys "))
+        .expect("a rule titled keys at the left edge");
+    let list = shown
+        .iter()
+        .position(|line| line.contains("px-2 part 0"))
+        .expect("the list's rows");
+    assert!(list < keys, "{shown:#?}");
+    assert!(shown.iter().skip(keys).any(|line| line.contains("Ctrl-C")));
+    std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+}
