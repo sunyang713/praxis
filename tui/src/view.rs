@@ -2,8 +2,8 @@
 //! the detail pane on the cursor's claim, the status line, and the help pane.
 //! A pure function of the state; the shell hands it a frame's buffer.
 
-use crate::draw::{Drawing, Fold, Row};
-use crate::{End, KEYS, Mode, Purpose, SHAPES, State, Time, active, screen, shapes};
+use crate::draw::Fold;
+use crate::{Drawn, End, KEYS, Mode, Purpose, SHAPES, State, Time, screen, shapes};
 use praxis_core::store::{Event, Snapshot};
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -30,6 +30,18 @@ fn flag(on: bool, glyph: &'static str, color: Color) -> Span<'static> {
         Span::styled(glyph, Style::new().fg(color))
     } else {
         Span::raw(" ")
+    }
+}
+
+// A claim's truth glyph, in its color.
+fn truth(snapshot: &Snapshot, claim: &str) -> Span<'static> {
+    match (
+        snapshot.truth.contains(claim),
+        snapshot.material.contains_key(claim),
+    ) {
+        (true, _) => Span::raw(TRUE).green(),
+        (false, true) => Span::raw(PROVED).yellow(),
+        (false, false) => Span::raw(OPEN),
     }
 }
 
@@ -269,84 +281,122 @@ impl Widget for &State {
             buf,
         );
 
-        // The list: one row per claim or link, the cursor's reversed. In
-        // lanes, every claim's flags and id start in one column: the widest
-        // lane prefix's.
-        let lanes = active(self).is_some_and(|(_, _, shape)| shape.drawing == Drawing::Lanes);
-        let prefix = screen
-            .rows
-            .iter()
-            .flatten()
-            .fold(0, |widest, row| match row {
-                Row::Node { before, after, .. } if lanes => {
-                    widest.max(before.chars().count() + after.chars().count())
-                }
-                Row::Node { .. } | Row::Link { .. } => widest,
-            });
-        match &screen.rows {
+        // The list: a tree, one row per claim, the cursor's reversed; or
+        // layers, a window on them that keeps the cursor's box in view.
+        let empty = Paragraph::new("No claims here. C makes one.").dark_gray();
+        match &screen.drawn {
             Err(error) => Paragraph::new(error.as_str())
                 .red()
                 .wrap(Wrap { trim: false })
                 .render(list, buf),
-            Ok(rows) if rows.is_empty() => Paragraph::new("No claims here. C makes one.")
-                .dark_gray()
-                .render(list, buf),
-            Ok(rows) => StatefulWidget::render(
-                List::new(rows.iter().map(|row| {
-                    ListItem::new(match row {
-                        Row::Link { lines } => Line::from(Span::raw(lines.clone()).dark_gray()),
-                        Row::Node {
-                            claim,
-                            before,
-                            after,
-                            fold,
-                        } => Line::from(vec![
-                            Span::raw(before.clone()).dark_gray(),
-                            match (
-                                snapshot.truth.contains(claim),
-                                snapshot.material.contains_key(claim),
-                            ) {
-                                (true, _) => Span::raw(TRUE).green(),
-                                (false, true) => Span::raw(PROVED).yellow(),
-                                (false, false) => Span::raw(OPEN),
-                            },
-                            Span::raw(format!(
-                                "{after:<pad$}",
-                                pad = prefix.saturating_sub(before.chars().count())
-                            ))
-                            .dark_gray(),
-                            Span::raw(" "),
-                            flag(
-                                snapshot.leased.contains(claim),
-                                SPINNER
-                                    .get(self.tick % SPINNER.len())
-                                    .copied()
-                                    .unwrap_or(" "),
-                                Color::Cyan,
-                            ),
-                            flag(snapshot.stale.contains(claim), STALE, Color::Yellow),
-                            flag(replaced.contains(claim.as_str()), SUPERSEDED, Color::Red),
-                            flag(self.read.focus.contains(claim), FOCUS, Color::Magenta),
-                            Span::raw(match fold {
-                                Fold::Leaf => " ",
-                                Fold::Open => "▾",
-                                Fold::Folded(_) => "▸",
-                            }),
-                            Span::raw(format!(" {claim} ")).dark_gray(),
-                            Span::raw(
-                                request(self, claim)
-                                    .lines()
-                                    .next()
-                                    .unwrap_or_default()
-                                    .to_owned(),
-                            ),
-                            Span::raw(match fold {
-                                Fold::Folded(hidden) => format!(" (+{hidden})"),
-                                Fold::Leaf | Fold::Open => String::new(),
-                            })
-                            .dark_gray(),
-                        ]),
+            Ok(Drawn::Rows(rows)) if rows.is_empty() => empty.render(list, buf),
+            Ok(Drawn::Layers(layers)) if layers.placed.is_empty() => empty.render(list, buf),
+            Ok(Drawn::Layers(layers)) => {
+                let cursor = screen.claim();
+                let here = layers
+                    .placed
+                    .iter()
+                    .find(|placed| Some(&placed.claim) == cursor.as_ref());
+                // Where the layers outgrow the pane, the cursor's box sits
+                // at its middle.
+                let window = |extent: usize, size: u16, at: usize| {
+                    at.saturating_sub(usize::from(size) / 2)
+                        .min(extent.saturating_sub(usize::from(size)))
+                };
+                let breadth = layers
+                    .lines
+                    .iter()
+                    .map(|line| line.chars().count())
+                    .chain(layers.placed.iter().map(|placed| placed.x + placed.width))
+                    .max()
+                    .unwrap_or(0);
+                let top = here.map_or(0, |placed| {
+                    window(layers.lines.len(), list.height, placed.row)
+                });
+                let left = here.map_or(0, |placed| {
+                    window(breadth, list.width, placed.x + placed.width / 2)
+                });
+                let cell = |at: usize| u16::try_from(at).unwrap_or(u16::MAX);
+                layers
+                    .lines
+                    .iter()
+                    .skip(top)
+                    .take(usize::from(list.height))
+                    .enumerate()
+                    .for_each(|(dy, line)| {
+                        buf.set_stringn(
+                            list.x,
+                            list.y.saturating_add(cell(dy)),
+                            line.chars().skip(left).collect::<String>(),
+                            usize::from(list.width),
+                            Style::new().dark_gray(),
+                        );
+                    });
+                // A box off the window's left edge is not drawn; its lines
+                // are.
+                layers
+                    .placed
+                    .iter()
+                    .filter(|placed| {
+                        placed.x >= left
+                            && placed.row >= top
+                            && placed.row < top + usize::from(list.height)
                     })
+                    .for_each(|placed| {
+                        let x = list.x.saturating_add(cell(placed.x - left));
+                        let label = Line::from(vec![
+                            truth(snapshot, &placed.claim),
+                            Span::raw(format!(" {}", placed.claim)),
+                        ]);
+                        buf.set_line(
+                            x,
+                            list.y.saturating_add(cell(placed.row - top)),
+                            &if Some(&placed.claim) == cursor.as_ref() {
+                                label.reversed()
+                            } else {
+                                label
+                            },
+                            list.right().saturating_sub(x),
+                        );
+                    });
+            }
+            Ok(Drawn::Rows(rows)) => StatefulWidget::render(
+                List::new(rows.iter().map(|row| {
+                    let claim = &row.claim;
+                    ListItem::new(Line::from(vec![
+                        Span::raw(row.before.clone()).dark_gray(),
+                        truth(snapshot, claim),
+                        Span::raw(" "),
+                        flag(
+                            snapshot.leased.contains(claim),
+                            SPINNER
+                                .get(self.tick % SPINNER.len())
+                                .copied()
+                                .unwrap_or(" "),
+                            Color::Cyan,
+                        ),
+                        flag(snapshot.stale.contains(claim), STALE, Color::Yellow),
+                        flag(replaced.contains(claim.as_str()), SUPERSEDED, Color::Red),
+                        flag(self.read.focus.contains(claim), FOCUS, Color::Magenta),
+                        Span::raw(match row.fold {
+                            Fold::Leaf => " ",
+                            Fold::Open => "▾",
+                            Fold::Folded(_) => "▸",
+                        }),
+                        Span::raw(format!(" {claim} ")).dark_gray(),
+                        Span::raw(
+                            request(self, claim)
+                                .lines()
+                                .next()
+                                .unwrap_or_default()
+                                .to_owned(),
+                        ),
+                        Span::raw(match row.fold {
+                            Fold::Folded(hidden) => format!(" (+{hidden})"),
+                            Fold::Leaf | Fold::Open => String::new(),
+                        })
+                        .dark_gray(),
+                    ]))
                 }))
                 .highlight_style(Style::new().add_modifier(Modifier::REVERSED)),
                 list,

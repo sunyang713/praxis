@@ -7,10 +7,12 @@
 //! tick, and reads of the store, and runs the effects it returns.
 
 pub mod draw;
+pub mod layer;
 pub mod shell;
 mod view;
 
 use draw::{Drawing, Row};
+use layer::{Layers, Toward};
 use praxis_core::query::{self, Name, Rel, Set, Structure, Term};
 use praxis_core::store::{Compose, Entry, Ref, Snapshot};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -123,7 +125,7 @@ const SHAPES: [Shape; 3] = [
     Shape {
         name: "dep",
         way: Way::Down,
-        drawing: Drawing::Lanes,
+        drawing: Drawing::Layers,
         forward: "depends on",
         backward: "needed by",
         create: Some(End::Other),
@@ -136,7 +138,7 @@ const SHAPES: [Shape; 3] = [
     Shape {
         name: "supersede",
         way: Way::Down,
-        drawing: Drawing::Lanes,
+        drawing: Drawing::Layers,
         forward: "replaces",
         backward: "replaced by",
         create: Some(End::Claim),
@@ -460,11 +462,19 @@ enum Hand {
     Converse,
 }
 
+/// The query's sequence drawn in the active relation: a tree's rows, or
+/// layers.
+enum Drawn {
+    Rows(Vec<Row>),
+    Layers(Layers),
+}
+
 /// The query's value laid out in the active relation, and where the cursor
 /// stands in it.
 struct Screen {
-    rows: Result<Vec<Row>, String>,
-    /// Each claim row's index in `rows`, and its claim, top to bottom.
+    drawn: Result<Drawn, String>,
+    /// Each claim on screen, top to bottom, with its index in the tree's
+    /// rows or among the layers' boxes.
     nodes: Vec<(usize, String)>,
     /// The cursor's index in `nodes`: the cursor's claim if it is on
     /// screen, else the first.
@@ -478,20 +488,32 @@ impl Screen {
             .map(|(_, claim)| claim.clone())
     }
 
-    fn moved(&self, by: isize) -> Option<String> {
-        self.selected
-            .map(|index| {
+    // The claim a motion reaches: in a tree, the next row down or up; in
+    // layers, a level or a slot away (`layer::step`).
+    fn toward(&self, toward: Toward) -> Option<String> {
+        match &self.drawn {
+            Ok(Drawn::Layers(layers)) => self
+                .claim()
+                .and_then(|claim| layer::step(layers, &claim, toward)),
+            Ok(Drawn::Rows(_)) | Err(_) => match toward {
+                Toward::Down => Some(1),
+                Toward::Up => Some(-1),
+                Toward::Left | Toward::Right => None,
+            }
+            .zip(self.selected)
+            .map(|(by, index)| {
                 index
                     .saturating_add_signed(by)
                     .min(self.nodes.len().saturating_sub(1))
             })
             .and_then(|index| self.nodes.get(index))
-            .map(|(_, claim)| claim.clone())
+            .map(|(_, claim)| claim.clone()),
+        }
     }
 }
 
 fn screen(state: &State) -> Screen {
-    let rows = query::sequence(&state.query.term(), &state.world)
+    let drawn = query::sequence(&state.query.term(), &state.world)
         .map_err(|unknown| unknown.to_string())
         .and_then(|order| {
             active(state)
@@ -507,24 +529,32 @@ fn screen(state: &State) -> Screen {
                         Way::Down => pairs,
                         Way::Up => pairs.into_iter().map(|(a, b)| (b, a)).collect(),
                     };
-                    draw::rows(&order, &edges, shape.drawing, &state.folds)
+                    match shape.drawing {
+                        Drawing::Tree => Drawn::Rows(draw::rows(&order, &edges, &state.folds)),
+                        Drawing::Layers => Drawn::Layers(layer::layout(&order, &edges)),
+                    }
                 })
         });
-    let nodes: Vec<(usize, String)> = rows
-        .iter()
-        .flatten()
-        .enumerate()
-        .filter_map(|(index, row)| match row {
-            Row::Node { claim, .. } => Some((index, claim.clone())),
-            Row::Link { .. } => None,
-        })
-        .collect();
+    let nodes: Vec<(usize, String)> = match &drawn {
+        Ok(Drawn::Rows(rows)) => rows
+            .iter()
+            .enumerate()
+            .map(|(index, row)| (index, row.claim.clone()))
+            .collect(),
+        Ok(Drawn::Layers(layers)) => layers
+            .placed
+            .iter()
+            .enumerate()
+            .map(|(index, placed)| (index, placed.claim.clone()))
+            .collect(),
+        Err(_) => Vec::new(),
+    };
     let selected = nodes
         .iter()
         .position(|(_, claim)| Some(claim) == state.cursor.as_ref())
         .or_else(|| (!nodes.is_empty()).then_some(0));
     Screen {
-        rows,
+        drawn,
         nodes,
         selected,
     }
@@ -550,15 +580,29 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Char('j'), KeyCode::Down],
         control: false,
         label: "j ↓",
-        help: "next claim",
-        act: |state| state.pointed(|screen| screen.moved(1)),
+        help: "next claim; in layers, a level down",
+        act: |state| state.pointed(|screen| screen.toward(Toward::Down)),
     },
     Key {
         codes: &[KeyCode::Char('k'), KeyCode::Up],
         control: false,
         label: "k ↑",
-        help: "previous claim",
-        act: |state| state.pointed(|screen| screen.moved(-1)),
+        help: "previous claim; in layers, a level up",
+        act: |state| state.pointed(|screen| screen.toward(Toward::Up)),
+    },
+    Key {
+        codes: &[KeyCode::Char('h'), KeyCode::Left],
+        control: false,
+        label: "h ←",
+        help: "in layers, left in the level",
+        act: |state| state.pointed(|screen| screen.toward(Toward::Left)),
+    },
+    Key {
+        codes: &[KeyCode::Char('l'), KeyCode::Right],
+        control: false,
+        label: "l →",
+        help: "in layers, right in the level",
+        act: |state| state.pointed(|screen| screen.toward(Toward::Right)),
     },
     Key {
         codes: &[KeyCode::Char('g'), KeyCode::Home],

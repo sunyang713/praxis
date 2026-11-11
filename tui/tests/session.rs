@@ -107,7 +107,9 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     let state = go(state, &[Text(" ")]);
     assert!(shows(&state, "Draw the list"));
 
-    // In `dep`, a new claim the cursor's claim depends on.
+    // In `dep`, drawn in layers, a new claim the cursor's claim depends on.
+    // The three claims have no dep yet, so each is a component on its own
+    // shelf, and j reaches the next one down.
     let state = go(
         state,
         &[
@@ -145,8 +147,10 @@ fn a_person_builds_a_graph_and_reads_it_back() {
             Code(KeyCode::Enter),
         ],
     );
-    assert!(shows(&state, "px-4 Design the two panes"));
-    assert!(shows(&state, "↻"));
+    // In layers a box is the claim's glyph and id; the detail pane holds
+    // the request.
+    assert!(shows(&state, "◉ px-4"));
+    assert!(shows(&state, "│Design the two panes"));
     assert!(shows(&state, "proved · stale"));
 
     // Back in `part`, the root refuses accept: its parts are open.
