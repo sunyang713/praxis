@@ -205,6 +205,8 @@ Prove precedes release and release precedes accept: the fence refuses a prove wi
 ### Grammar
 
 ```text
+query    = set | "(" "sort" key set ")"
+key      = "created" | "(" "topo" relation ")"
 set      = "*" | literal | name
          | "(" "union" set set ")" | "(" "intersect" set* ")"
          | "(" "minus" set set ")" | "(" "image" relation set ")"
@@ -229,6 +231,13 @@ Printing a term and parsing the text give back the term. A parse error names wha
 | `(converse R)` | R reversed: `{(y, x) : (x, y) ∈ R}` |
 | `(closure R)` | R followed one or more times: the least transitive relation containing R |
 | `(match "text")` | the claims whose id, request, or material contains the text, ignoring case; a material is read as UTF-8, with invalid bytes replaced |
+
+A query's value is a sequence (PD31). A set's is its claims in creation order. A sort is outermost and takes one set:
+
+| Query | Sequence |
+|---|---|
+| a set, `(sort created S)` | S in creation order |
+| `(sort (topo R) S)` | S with each claim before every claim of S that `(closure R)` reaches from it, so a claim S leaves out still carries the order; ties in creation order; on a cycle, the oldest claim left first |
 
 A structure interprets the names: the claims, and each named set and relation. The graph's are the sets `true`, `material`, `leased`, `stale` and the relations `part`, `dep`, `supersede`, as stored. An interface or a plugin adds its own names before evaluation; that argument is the plugin seam. A name the structure lacks is an error.
 
@@ -261,13 +270,13 @@ Every interface opens the same store: `~/.praxis/praxis.db`, the graph and the C
 | Files | `~/.praxis/praxis.db` and `~/.praxis/focus`, resolved at startup; no arguments. The binary is `praxis-tui` |
 | Model | a Mealy machine. `update: (State, Input) → (State, [Effect])` is pure; an input is a key, the tick, a read of the store, a write's new claim, or a failure. Drawing a `State` is pure. The state holds the last read (snapshot, materials, log, focus), the query, the bases Esc returns to, the active relation, the cursor's claim, folds, the help pane, the time, an open prompt, and the last message. The shell (`tui/src/shell.rs`) runs the effects: a read, one of the six writes, the focus file |
 | Views | every view is a query; the screen is its value drawn in the active relation |
-| Query | a base term and the terms that narrow it; its term is one intersection of both, reduced: each term once, `*` dropped, a lone term bare (PD29) |
+| Query | a base term, the terms that narrow it, and a sort; its set is one intersection of the base and the narrowing, reduced: each term once, `*` dropped, a lone term bare (PD29). The sort is outermost (PD31): it comes with a typed query and stays through Enter, Esc, the toggles, and search |
 | Query bar | prints the current term after every key; `:` takes a typed term as the base, with no narrowing, and keeps the prompt open on a parse error or an unknown name |
 | Relations | Tab cycles the active relation through `part`, `dep`, `supersede`, then any an interface adds; Shift-Tab reverses |
 | Shift | reverses every navigation: it is `converse`; on a letter, it makes the key a write (Keys) |
 | In, back | Enter sets the base to the cursor's claim and everything below it in the active relation, `(union "x" (image (closure D) "x"))`, where D runs down the screen: `(converse part)`, `dep`, `supersede`. Esc is Enter's inverse only: it returns to the base before the last Enter and keeps the narrowing (PD29). No key undoes |
 | Modifiers | a toggle takes its term off when the printed term holds it, from the narrowing or a typed base, and else narrows by it: `leased` in flight, `true` accepted, `focus` |
-| Drawing | `part` as a tree with folds; `dep` and `supersede` in lanes, as `git log --graph` draws, every claim above the claims below it, oldest root first |
+| Drawing | in the query's sequence: `part` as a tree with folds, its roots and each claim's parts in that order; `dep` and `supersede` in lanes, as `git log --graph` draws, every claim above the claims below it, the sequence's first root first |
 | Panes | the list; the detail pane on the cursor's claim, inbox style (state, request, age, edges in each relation in creation order, history, then the material, whole); under both, the help pane, toggled by `?`, listing every key |
 | Tick | one, 1 s (PD20): re-reads the store, which other processes write; advances the spinner; ages |
 | Time mode | the store as of event N (`at`), read-only, stepped one event at a time: `[` earlier, to the empty store at 0; `]` later; the last event is live. The query bar prints event N and what it changed; history shows the events through N. What an event changed: a request's first line, a compose's new claims and its edges, a material's hash |
@@ -304,7 +313,7 @@ Only the runner takes a lease, so a live lease is a running delegate.
 
 | Object | Fields | Effect | Reply |
 |---|---|---|---|
-| `Query` | `q` | the query's value | its claims in creation order, each with the snapshot |
+| `Query` | `q` | the query's value | its claims in its sequence, each with the snapshot |
 | `Query` | `id` | — | the claim, the snapshot, the events that name it, its material |
 | `Mutation` | `request` | `claim` | every claim the event touched, in creation order |
 | `Mutation` | `id`, `request` | `revise` | as above |

@@ -11,7 +11,7 @@ pub mod shell;
 mod view;
 
 use draw::{Drawing, Row};
-use praxis_core::query::{self, Name, Rel, Set, Structure};
+use praxis_core::query::{self, Name, Rel, Set, Structure, Term};
 use praxis_core::store::{Compose, Entry, Ref, Snapshot};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::collections::{BTreeMap, BTreeSet};
@@ -172,13 +172,15 @@ fn active(state: &State) -> Option<(usize, Name, &'static Shape)> {
     })
 }
 
-/// The query on screen: a base, which Enter replaces and Esc restores, and
-/// the terms that narrow it. Its term is one intersection of both, reduced
-/// (PD29).
+/// The query on screen: a base, which Enter replaces and Esc restores, the
+/// terms that narrow it, and a sort. Its set is one intersection of the base
+/// and the narrowing, reduced (PD29); the sort, outermost, orders it (PD31)
+/// and stays through every key but a typed query.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Query {
     base: Set,
     narrow: Vec<Set>,
+    sort: Option<query::Key>,
 }
 
 // The terms a set intersects: an intersect's own, none for `*` (intersect's
@@ -214,12 +216,19 @@ fn meet(terms: Vec<Set>) -> Set {
 }
 
 impl Query {
-    fn term(&self) -> Set {
+    fn set(&self) -> Set {
         meet(
             terms(&self.base)
                 .into_iter()
                 .chain(self.narrow.iter().cloned())
                 .collect(),
+        )
+    }
+
+    fn term(&self) -> Term {
+        self.sort.as_ref().map_or_else(
+            || Term::Set(self.set()),
+            |key| Term::Sort(key.clone(), self.set()),
         )
     }
 
@@ -244,6 +253,7 @@ impl Query {
                 .cloned()
                 .chain(add)
                 .collect(),
+            sort: self.sort.clone(),
         }
     }
 }
@@ -311,7 +321,11 @@ fn world(read: &Read, focus: &Name) -> Structure {
             .into_iter()
             .chain([(
                 focus.clone(),
-                read.focus.intersection(&graph.claims).cloned().collect(),
+                read.focus
+                    .iter()
+                    .filter(|id| graph.claims.contains(id))
+                    .cloned()
+                    .collect(),
             )])
             .collect(),
         ..graph
@@ -328,6 +342,7 @@ impl State {
             query: Query {
                 base: Set::All,
                 narrow: Vec::new(),
+                sort: None,
             },
             crumbs: Vec::new(),
             relation: 0,
@@ -404,7 +419,7 @@ impl State {
         {
             // On if the printed term lacks it, else off, wherever it stands.
             Some(term) => {
-                let query = if terms(&self.query.term()).contains(&term) {
+                let query = if terms(&self.query.set()).contains(&term) {
                     self.query.edited(|kept| *kept == term, None)
                 } else {
                     self.query.edited(|_| false, Some(term))
@@ -476,20 +491,12 @@ impl Screen {
 }
 
 fn screen(state: &State) -> Screen {
-    let rows = query::eval(&state.query.term(), &state.world)
+    let rows = query::sequence(&state.query.term(), &state.world)
         .map_err(|unknown| unknown.to_string())
-        .and_then(|visible| {
+        .and_then(|order| {
             active(state)
                 .ok_or_else(|| "no relation to draw".to_owned())
                 .map(|(_, name, shape)| {
-                    let order: Vec<String> = state
-                        .read
-                        .snapshot
-                        .claims
-                        .iter()
-                        .map(|claim| claim.id.clone())
-                        .filter(|id| visible.contains(id))
-                        .collect();
                     let pairs = state
                         .world
                         .relations
@@ -631,7 +638,7 @@ const KEYS: &[Key] = &[
                                 .collect(),
                             query: Query {
                                 base,
-                                narrow: state.query.narrow.clone(),
+                                ..state.query.clone()
                             },
                             ..state
                         },
@@ -652,7 +659,7 @@ const KEYS: &[Key] = &[
                 State {
                     query: Query {
                         base: last.clone(),
-                        narrow: state.query.narrow.clone(),
+                        ..state.query.clone()
                     },
                     crumbs: rest.to_vec(),
                     ..state
@@ -696,7 +703,7 @@ const KEYS: &[Key] = &[
         help: "search: (match \"text\"); empty clears",
         // The prompt opens on the search the term holds.
         act: |state| {
-            let text = terms(&state.query.term())
+            let text = terms(&state.query.set())
                 .into_iter()
                 .find_map(|term| {
                     if let Set::Match(text) = term {
@@ -995,18 +1002,27 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                         (KeyCode::Char(c), false, _, _) => {
                             edited(state, format!("{}{c}", prompt.text))
                         }
+                        // A typed query is the base, with no narrowing, and
+                        // its own sort or none.
                         (KeyCode::Enter, _, false, Purpose::Query) => match text
-                            .parse::<Set>()
+                            .parse::<Term>()
                             .map_err(|error| error.to_string())
                             .and_then(|term| {
-                                query::eval(&term, &normal.world)
+                                query::sequence(&term, &normal.world)
                                     .map(|_| term)
                                     .map_err(|unknown| unknown.to_string())
                             }) {
-                            Ok(base) => normal.queried(Query {
-                                base,
-                                narrow: Vec::new(),
-                            }),
+                            Ok(term) => {
+                                let (base, sort) = match term {
+                                    Term::Set(set) => (set, None),
+                                    Term::Sort(key, set) => (set, Some(key)),
+                                };
+                                normal.queried(Query {
+                                    base,
+                                    narrow: Vec::new(),
+                                    sort,
+                                })
+                            }
                             Err(error) => (
                                 State {
                                     mode: Mode::Prompt(Prompt {

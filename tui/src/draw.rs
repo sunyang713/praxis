@@ -55,9 +55,11 @@ enum Join {
     Fork,
 }
 
-/// Lays out the claims of `order`, which lists them in creation order.
-/// `edges` runs from each claim to the claims drawn below it; an edge with
-/// an end outside `order` is not drawn. A folded claim hides its subtree.
+/// Lays out the claims of `order`, the query's sequence (PD31): a tree's
+/// roots and each claim's children follow it, and lanes, which keep every
+/// claim above the claims below it, follow it where they may. `edges` runs
+/// from each claim to the claims drawn below it; an edge with an end outside
+/// `order` is not drawn. A folded claim hides its subtree.
 pub fn rows(
     order: &[String],
     edges: &BTreeSet<(String, String)>,
@@ -69,7 +71,7 @@ pub fn rows(
         .enumerate()
         .map(|(index, claim)| (claim.as_str(), index))
         .collect();
-    // One step down from each claim, in creation order: the edges from `x`
+    // One step down from each claim, in `order`'s order: the edges from `x`
     // are the pairs sorted from `(x, "")` while their first is `x`.
     let below: Below<'_> = order
         .iter()
@@ -98,7 +100,8 @@ pub fn rows(
         Drawing::Lanes => {
             // Reverse postorder of a depth-first walk: every claim above the
             // claims below it, and each chain kept together. The walk starts
-            // from the newest claim, so that reversed, the oldest comes first.
+            // from `order`'s last claim, so that reversed, its first comes
+            // first.
             let (_, post) = order
                 .iter()
                 .rev()

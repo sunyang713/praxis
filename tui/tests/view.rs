@@ -1,7 +1,8 @@
 //! What a frame shows: a blank flag takes no color, the detail pane lists
 //! ids in creation order, time mode prints the event at N, the help pane
 //! sits under the list, and the query bar's term is reduced, which Esc steps
-//! out of and the toggles edit (PD29). No lowercase key writes (PD30).
+//! out of and the toggles edit (PD29). No lowercase key writes (PD30). A
+//! sort orders the list (PD31).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_core::query::Name;
@@ -282,5 +283,73 @@ fn no_lowercase_key_writes_to_the_log() {
             .map(|entry| (entry.claim.as_str(), entry.event.kind())),
         Some(("px-1", "accept"))
     );
+    std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn a_typed_sort_orders_the_list_and_outlasts_a_search() {
+    // px-1's parts px-2, px-3, px-4: px-2 depends on px-3, px-3 on px-4.
+    let (mut conn, focus) = store("sort", 3);
+    [("px-2", "px-3"), ("px-3", "px-4")]
+        .into_iter()
+        .for_each(|(claim, on)| {
+            store::compose(
+                &mut conn,
+                claim,
+                &Compose {
+                    deps: vec![(
+                        Ref::Existing(claim.to_owned()),
+                        Ref::Existing(on.to_owned()),
+                    )],
+                    ..Compose::default()
+                },
+            )
+            .unwrap();
+        });
+    let typed = |text: &str| {
+        [
+            plain(":"),
+            vec![KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL)],
+            plain(text),
+            vec![KeyEvent::from(KeyCode::Enter)],
+        ]
+        .concat()
+    };
+    // Each part's row, top to bottom.
+    let parts = |state: &State| -> Vec<usize> {
+        let shown = lines(&frame(state, area(120)));
+        ["px-2 part", "px-3 part", "px-4 part"]
+            .into_iter()
+            .map(|row| shown.iter().position(|line| line.contains(row)).unwrap())
+            .collect()
+    };
+    let state = home(&conn, &focus);
+    let [two, three, four]: [usize; 3] = parts(&state).try_into().unwrap();
+    assert!(two < three && three < four);
+    // What each depends on first.
+    let state = press(
+        &mut conn,
+        &focus,
+        state,
+        &typed("(sort (topo (converse dep)) *)"),
+    );
+    assert!(bar(&state, 120).contains("supersede   (sort (topo (converse dep)) *) "));
+    let [two, three, four]: [usize; 3] = parts(&state).try_into().unwrap();
+    assert!(four < three && three < two);
+    // A search narrows the set; the sort stays outermost, and the parts,
+    // roots now, keep its order.
+    let state = press(
+        &mut conn,
+        &focus,
+        state,
+        &[plain("/part"), vec![KeyEvent::from(KeyCode::Enter)]].concat(),
+    );
+    assert!(bar(&state, 120).contains("(sort (topo (converse dep)) (match \"part\")) "));
+    let [two, three, four]: [usize; 3] = parts(&state).try_into().unwrap();
+    assert!(four < three && three < two);
+    // A typed query with no sort has none.
+    let state = press(&mut conn, &focus, state, &typed("*"));
+    let [two, three, four]: [usize; 3] = parts(&state).try_into().unwrap();
+    assert!(two < three && three < four);
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
 }

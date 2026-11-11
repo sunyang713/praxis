@@ -6,14 +6,14 @@
 //! API would be another (`on-llm-tool-ergonomics.md:43`: "The schema is the
 //! interface.").
 
-use crate::query::{self, Set};
+use crate::query::{self, Term};
 use crate::store::{self, Compose, Connection, Entry, Ref, Snapshot};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-/// A read: `q`, a query, lists the claims in its value; `id` is one claim in
-/// full. Exactly one of the two.
+/// A read: `q`, a query, lists the claims in its sequence; `id` is one claim
+/// in full. Exactly one of the two.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Query {
@@ -61,7 +61,8 @@ pub struct Node {
     supersedes: Option<String>,
 }
 
-/// Claims in creation order, with the snapshot that describes them.
+/// Claims in sequence: a query's (PD31), or a write's in creation order;
+/// with the snapshot that describes them.
 #[derive(Debug)]
 pub struct Listing {
     pub snapshot: Snapshot,
@@ -159,13 +160,12 @@ impl std::error::Error for Error {
     }
 }
 
-fn listing(snapshot: Snapshot, members: &BTreeSet<String>) -> Listing {
+// The claims `order` names, in its order, with the snapshot.
+fn listing(snapshot: Snapshot, order: &[String]) -> Listing {
     Listing {
-        claims: snapshot
-            .claims
+        claims: order
             .iter()
-            .filter(|c| members.contains(&c.id))
-            .cloned()
+            .filter_map(|id| snapshot.claims.iter().find(|c| c.id == *id).cloned())
             .collect(),
         snapshot,
     }
@@ -175,11 +175,11 @@ pub fn read(conn: &Connection, query: Query) -> Result<Reply, Error> {
     let snapshot = store::snapshot(conn)?;
     match (query.q, query.id) {
         (Some(q), None) => {
-            let value = query::eval(
-                &q.parse::<Set>()?,
+            let order = query::sequence(
+                &q.parse::<Term>()?,
                 &query::structure(&snapshot, &store::materials(conn, &snapshot)?),
             )?;
-            Ok(Reply::List(listing(snapshot, &value)))
+            Ok(Reply::List(listing(snapshot, &order)))
         }
         (None, Some(id)) => {
             let claim = snapshot
@@ -307,5 +307,12 @@ pub fn mutate(conn: &mut Connection, mutation: Mutation) -> Result<Listing, Erro
         }
         _ => Err(Error::Write),
     }?;
-    Ok(listing(store::snapshot(conn)?, &touched))
+    let snapshot = store::snapshot(conn)?;
+    let order: Vec<String> = snapshot
+        .claims
+        .iter()
+        .map(|c| c.id.clone())
+        .filter(|id| touched.contains(id))
+        .collect();
+    Ok(listing(snapshot, &order))
 }

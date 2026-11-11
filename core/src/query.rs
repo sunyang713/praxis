@@ -1,7 +1,10 @@
 //! The query (PD19): a term whose value is a set of claims, written as an
-//! s-expression. Every view of every interface is one (P22).
+//! s-expression, and outermost, a sort of one (PD31), whose value is a
+//! sequence. Every view of every interface is one (P22).
 //!
 //! ```text
+//! query    = set | "(" "sort" key set ")"
+//! key      = "created" | "(" "topo" relation ")"
 //! set      = "*" | literal | name
 //!          | "(" "union" set set ")" | "(" "intersect" set* ")"
 //!          | "(" "minus" set set ")" | "(" "image" relation set ")"
@@ -18,7 +21,9 @@
 //! one or more times; `(match "t")` is the claims whose text contains t
 //! (PD24). complete-spec's vocabulary
 //! (`:412-449`) derives from these: `sub` is `(image (converse part) _)`,
-//! `(source sup S)` is `(minus S (image (converse part) *))`.
+//! `(source sup S)` is `(minus S (image (converse part) *))`. A set's
+//! sequence is creation order; `(sort (topo R) S)` puts each claim of S
+//! before every claim of S that `(closure R)` reaches from it.
 
 use praxis_graph::Snapshot;
 use std::collections::{BTreeMap, BTreeSet};
@@ -37,6 +42,21 @@ pub enum Set {
     Minus(Box<Set>, Box<Set>),
     Image(Rel, Box<Set>),
     Match(String),
+}
+
+/// The outermost term (PD31): a set, or a set sorted by a key. Its value is
+/// a sequence of claims.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Term {
+    Set(Set),
+    Sort(Key, Set),
+}
+
+/// What a sort orders by: creation, or a relation's topology.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Key {
+    Created,
+    Topo(Rel),
 }
 
 /// A term whose value is a binary relation on claims.
@@ -106,6 +126,24 @@ impl fmt::Display for Set {
             Self::Minus(a, b) => write!(f, "(minus {a} {b})"),
             Self::Image(r, s) => write!(f, "(image {r} {s})"),
             Self::Match(text) => write!(f, "(match {})", quoted(text)),
+        }
+    }
+}
+
+impl fmt::Display for Term {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Set(set) => write!(f, "{set}"),
+            Self::Sort(key, set) => write!(f, "(sort {key} {set})"),
+        }
+    }
+}
+
+impl fmt::Display for Key {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Created => f.write_str("created"),
+            Self::Topo(r) => write!(f, "(topo {r})"),
         }
     }
 }
@@ -243,10 +281,9 @@ fn begin(tokens: Vec<Token>, at: usize, c: char) -> (Vec<Token>, Lex) {
     }
 }
 
-impl FromStr for Set {
-    type Err = Error;
-
-    fn from_str(source: &str) -> Result<Self, Error> {
+// The source's tokens, each with its character offset.
+fn lex(source: &str) -> Result<Vec<Token>, Error> {
+    {
         let (lexed, last) = source.chars().enumerate().fold(
             (Vec::new(), Lex::Between),
             |(tokens, state), (i, c)| match (state, c) {
@@ -315,7 +352,7 @@ impl FromStr for Set {
                 (Lex::Between, c) => begin(tokens, i, c),
             },
         );
-        let tokens = match last {
+        match last {
             Lex::Between => Ok(lexed),
             Lex::Word { at, text } => Ok(push(
                 lexed,
@@ -325,12 +362,72 @@ impl FromStr for Set {
                 },
             )),
             Lex::Literal { at, .. } => Err(Error::Unclosed { at }),
-        }?;
-        let (term, rest) = set(&tokens)?;
-        match rest {
-            [] => Ok(term),
-            _ => syntax("the end of the query", rest),
         }
+    }
+}
+
+// A parse that took every token.
+fn whole<T>((term, rest): (T, &[Token])) -> Result<T, Error> {
+    match rest {
+        [] => Ok(term),
+        _ => syntax("the end of the query", rest),
+    }
+}
+
+impl FromStr for Set {
+    type Err = Error;
+
+    fn from_str(source: &str) -> Result<Self, Error> {
+        whole(set(&lex(source)?)?)
+    }
+}
+
+impl FromStr for Term {
+    type Err = Error;
+
+    fn from_str(source: &str) -> Result<Self, Error> {
+        let tokens = lex(source)?;
+        whole(match tokens.as_slice() {
+            [
+                Token {
+                    kind: Kind::Open, ..
+                },
+                Token {
+                    kind: Kind::Word(head),
+                    ..
+                },
+                rest @ ..,
+            ] if head == "sort" => {
+                let (key, rest) = match rest {
+                    [
+                        Token {
+                            kind: Kind::Word(word),
+                            ..
+                        },
+                        rest @ ..,
+                    ] if word == "created" => Ok((Key::Created, rest)),
+                    [
+                        Token {
+                            kind: Kind::Open, ..
+                        },
+                        Token {
+                            kind: Kind::Word(head),
+                            ..
+                        },
+                        rest @ ..,
+                    ] if head == "topo" => {
+                        let (r, rest) = relation(rest)?;
+                        let ((), rest) = close(rest)?;
+                        Ok((Key::Topo(r), rest))
+                    }
+                    _ => syntax("created or (topo R)", rest),
+                }?;
+                let (s, rest) = set(rest)?;
+                let ((), rest) = close(rest)?;
+                Ok((Self::Sort(key, s), rest))
+            }
+            all => set(all).map(|(s, rest)| (Self::Set(s), rest)),
+        }?)
     }
 }
 
@@ -506,14 +603,15 @@ fn relation(tokens: &[Token]) -> Parsed<'_, Rel> {
 
 pub type Relation = BTreeSet<(String, String)>;
 
-/// What a query's names denote: the claims, and each named set and relation
-/// (in model theory, a structure for the query's signature), and each claim's
-/// texts, which `match` reads. `structure` gives the graph's; an interface or
-/// a plugin adds its own names to it before `eval` (P22's plugin seam, PD21's
+/// What a query's names denote: the claims, in creation order, which a
+/// sequence follows; each named set and relation (in model theory, a
+/// structure for the query's signature); and each claim's texts, which
+/// `match` reads. `structure` gives the graph's; an interface or a plugin
+/// adds its own names to it before `eval` (P22's plugin seam, PD21's
 /// `focus`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Structure {
-    pub claims: BTreeSet<String>,
+    pub claims: Vec<String>,
     pub sets: BTreeMap<Name, BTreeSet<String>>,
     pub relations: BTreeMap<Name, Relation>,
     pub texts: BTreeMap<String, Vec<String>>,
@@ -583,11 +681,73 @@ impl fmt::Display for Unknown {
 
 impl std::error::Error for Unknown {}
 
+/// The term's claims in sequence (PD31): a set's, and a sort by `created`,
+/// in creation order; a sort by `(topo R)`, each claim before every claim
+/// that `(closure R)` reaches from it, ties in creation order, and on a
+/// cycle the oldest claim left first.
+pub fn sequence(term: &Term, structure: &Structure) -> Result<Vec<String>, Unknown> {
+    let created = |members: &BTreeSet<String>| -> Vec<String> {
+        structure
+            .claims
+            .iter()
+            .filter(|claim| members.contains(*claim))
+            .cloned()
+            .collect()
+    };
+    match term {
+        Term::Set(set) | Term::Sort(Key::Created, set) => Ok(created(&eval(set, structure)?)),
+        Term::Sort(Key::Topo(r), set) => {
+            let members = eval(set, structure)?;
+            let before: Relation = denote(&Rel::Closure(Box::new(r.clone())), structure)?
+                .into_iter()
+                .filter(|(x, y)| x != y && members.contains(x) && members.contains(y))
+                .collect();
+            // Kahn's algorithm: each step takes the oldest claim left that no
+            // claim left precedes.
+            let left = created(&members);
+            Ok(left
+                .iter()
+                .fold((Vec::new(), left.clone()), |(taken, left), _| {
+                    let next = left
+                        .iter()
+                        .position(|claim| {
+                            !before.iter().any(|(x, y)| y == claim && left.contains(x))
+                        })
+                        .unwrap_or(0);
+                    let (picked, rest): (Vec<_>, Vec<_>) = left
+                        .into_iter()
+                        .enumerate()
+                        .partition(|(index, _)| *index == next);
+                    (
+                        taken
+                            .into_iter()
+                            .chain(picked.into_iter().map(|(_, claim)| claim))
+                            .collect(),
+                        rest.into_iter().map(|(_, claim)| claim).collect(),
+                    )
+                })
+                .0)
+        }
+    }
+}
+
 /// The term's value. A literal naming no claim is the empty set.
 pub fn eval(term: &Set, structure: &Structure) -> Result<BTreeSet<String>, Unknown> {
+    let all = || {
+        structure
+            .claims
+            .iter()
+            .cloned()
+            .collect::<BTreeSet<String>>()
+    };
     match term {
-        Set::All => Ok(structure.claims.clone()),
-        Set::Claim(id) => Ok(structure.claims.get(id).into_iter().cloned().collect()),
+        Set::All => Ok(all()),
+        Set::Claim(id) => Ok(structure
+            .claims
+            .iter()
+            .filter(|claim| *claim == id)
+            .cloned()
+            .collect()),
         Set::Named(name) => structure
             .sets
             .get(name)
@@ -596,9 +756,7 @@ pub fn eval(term: &Set, structure: &Structure) -> Result<BTreeSet<String>, Unkno
         Set::Union(a, b) => Ok(&eval(a, structure)? | &eval(b, structure)?),
         Set::Intersect(terms) => terms
             .iter()
-            .try_fold(structure.claims.clone(), |claims, term| {
-                Ok(&claims & &eval(term, structure)?)
-            }),
+            .try_fold(all(), |claims, term| Ok(&claims & &eval(term, structure)?)),
         Set::Minus(a, b) => Ok(&eval(a, structure)? - &eval(b, structure)?),
         Set::Image(r, s) => {
             let pairs = denote(r, structure)?;

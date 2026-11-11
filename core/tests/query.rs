@@ -3,7 +3,7 @@
 //! evaluates as derived from the primitives.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use praxis_core::query::{self, Error, Found, Name, NotAName, Set, Structure, Unknown};
+use praxis_core::query::{self, Error, Found, Name, NotAName, Set, Structure, Term, Unknown};
 use praxis_core::store;
 use praxis_graph::{Compose, Ref};
 use rusqlite::Connection;
@@ -30,6 +30,16 @@ fn print_and_parse_are_inverse() {
         "  ( union\n\ttrue   stale )".parse::<Set>(),
         "(union true stale)".parse::<Set>()
     );
+    // A sort is outermost (PD31).
+    [
+        "*",
+        "(intersect true focus)",
+        "(sort created *)",
+        "(sort (topo dep) (intersect true focus))",
+        "(sort (topo (converse (closure part))) (match \"x\"))",
+    ]
+    .into_iter()
+    .for_each(|text| assert_eq!(text.parse::<Term>().unwrap().to_string(), text));
 }
 
 #[test]
@@ -63,6 +73,18 @@ fn the_grammar_refuses_what_it_does_not_derive() {
     ]
     .into_iter()
     .for_each(|(text, error)| assert_eq!(text.parse::<Set>(), Err(error), "{text}"));
+    [
+        ("(sort *)", syntax("created or (topo R)", at(6, "*"))),
+        ("(sort (topo) *)", syntax("a relation", at(11, ")"))),
+        ("(sort created *", syntax(")", Found::End)),
+        ("(sort created * *)", syntax(")", at(16, "*"))),
+        (
+            "(union (sort created *) *)",
+            syntax("union, intersect, minus, image, or match", at(8, "sort")),
+        ),
+    ]
+    .into_iter()
+    .for_each(|(text, error)| assert_eq!(text.parse::<Term>(), Err(error), "{text}"));
     ["", "Part", "1a", "a b", "*", "-a"]
         .into_iter()
         .for_each(|text| assert_eq!(text.parse::<Name>(), Err(NotAName(text.to_owned()))));
@@ -161,6 +183,29 @@ fn the_graph_vocabulary_derives_from_the_primitives() {
         BTreeSet::new()
     );
 
+    // A set's sequence is creation order; a topological sort puts each claim
+    // before every claim the relation's closure reaches from it, and a claim
+    // the set leaves out still carries the order through (PD31). build
+    // depends on design, docs on build.
+    let order = |text: &str| query::sequence(&text.parse().unwrap(), &structure).unwrap();
+    let seq = |claims: &[&String]| -> Vec<String> {
+        claims.iter().map(|claim| (*claim).clone()).collect()
+    };
+    assert_eq!(order("*"), seq(&[&ship, &design, &build, &docs, &unit]));
+    assert_eq!(order("(sort created *)"), order("*"));
+    assert_eq!(
+        order("(sort (topo dep) *)"),
+        seq(&[&ship, &docs, &build, &design, &unit])
+    );
+    assert_eq!(
+        order("(sort (topo (converse dep)) *)"),
+        seq(&[&ship, &design, &build, &docs, &unit])
+    );
+    assert_eq!(
+        order(&format!("(sort (topo dep) (minus * \"{build}\"))")),
+        seq(&[&ship, &docs, &design, &unit])
+    );
+
     // A name the structure lacks is refused; an interface adds its own.
     let focus: Name = "focus".parse().unwrap();
     assert_eq!(
@@ -223,6 +268,30 @@ fn closure_follows_a_chain_to_its_end_and_reverses_with_converse() {
         ask("(image (converse (closure dep)) \"f\")")
     );
     assert_eq!(ask("(image (closure dep) \"f\")"), BTreeSet::new());
+    // Against the chain's creation order, its converse sorts newest first.
+    let order = |text: &str| query::sequence(&text.parse().unwrap(), &structure).unwrap();
+    assert_eq!(order("(sort (topo dep) *)"), chain);
+    assert_eq!(
+        order("(sort (topo (converse dep)) *)"),
+        chain.iter().rev().cloned().collect::<Vec<_>>()
+    );
+    // On a cycle, the oldest claim left goes first.
+    let cycle = Structure {
+        claims: chain.iter().take(3).cloned().collect(),
+        relations: [(
+            "dep".parse().unwrap(),
+            [("a", "c"), ("c", "a")]
+                .into_iter()
+                .map(|(x, y)| (x.to_owned(), y.to_owned()))
+                .collect(),
+        )]
+        .into(),
+        ..structure.clone()
+    };
+    assert_eq!(
+        query::sequence(&"(sort (topo dep) *)".parse().unwrap(), &cycle).unwrap(),
+        ["b", "a", "c"]
+    );
 }
 
 // PD24: the claims whose id, request, or material contains the text,
