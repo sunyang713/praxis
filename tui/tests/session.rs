@@ -5,13 +5,16 @@
 
 use praxis_core::query::Name;
 use praxis_core::store;
-use praxis_tui::shell::{perform, read};
+use praxis_tui::shell::{Shell, perform, read};
 use praxis_tui::{Input, State, Time};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use ratatui::widgets::Widget;
-use std::path::Path;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::time::Duration;
 
 const AREA: Rect = Rect {
     x: 0,
@@ -35,6 +38,17 @@ fn shows(state: &State, text: &str) -> bool {
 // The machine the shell records for a person's proof, as `main` would
 // build it for an executable whose abbrev is 3f9a2c.
 const MACHINE: &[u8] = b"interface 17\npraxis-tui 3f9a2c\n";
+
+// A shell over a store in memory: no machine runs there.
+fn shell(focus: &Path) -> Shell {
+    Shell {
+        store: PathBuf::from(":memory:"),
+        focus: focus.to_owned(),
+        machines: focus.with_file_name("machines"),
+        machine: MACHINE.to_vec(),
+        ran: mpsc::channel().0,
+    }
+}
 
 enum K {
     Code(KeyCode),
@@ -76,7 +90,8 @@ fn a_person_builds_a_graph_and_reads_it_back() {
                     .collect(),
             })
             .fold(state, |state, key| {
-                perform(&mut conn, &focus, MACHINE, state, Input::Key(key)).expect("no key here quits")
+                perform(&mut conn, &shell(&focus), state, Input::Key(key))
+                    .expect("no key here quits")
             })
     };
 
@@ -224,7 +239,7 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     assert!(shows(&state, " keys "));
     assert!(shows(&state, "Ctrl-C"));
     let quit = KeyEvent::new(KeyCode::Char('q'), KeyModifiers::NONE);
-    assert!(perform(&mut conn, &focus, MACHINE, state, Input::Key(quit)).is_none());
+    assert!(perform(&mut conn, &shell(&focus), state, Input::Key(quit)).is_none());
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -256,7 +271,7 @@ fn a_typed_prove_records_the_tui_and_when_its_prompt_opened() {
     ]
     .into_iter()
     .fold(state, |state, input| {
-        perform(&mut conn, &focus, MACHINE, state, input).expect("no input here quits")
+        perform(&mut conn, &shell(&focus), state, input).expect("no input here quits")
     });
     // Each hash read back through the CAS's blobs.
     let row: (String, Vec<u8>, Vec<u8>, Vec<u8>, String, i64, String) = conn
@@ -292,4 +307,52 @@ fn a_typed_prove_records_the_tui_and_when_its_prompt_opened() {
             "2023-11-14T22:13:20.000Z".into()
         )
     );
+}
+
+// `M` runs the folder's one machine on the cursor's claim, on a thread and
+// a connection of its own: its end comes back on the channel, its answer is
+// the claim's proof, and the person still accepts (PD34). A folder holding
+// no machine is refused.
+#[test]
+fn m_runs_the_one_machine_in_the_background_and_its_answer_proves_the_claim() {
+    let dir = std::env::temp_dir().join(format!("praxis-tui-run-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("machines")).unwrap();
+    let focus = dir.join("focus");
+    std::fs::write(&focus, "").unwrap();
+    let path = dir.join("praxis.db");
+    let mut conn = store::open(&path).unwrap();
+    let claim = store::claim(&mut conn, "say done").unwrap();
+    let (ran, ends) = mpsc::channel();
+    let shell = Shell {
+        store: path,
+        focus: focus.clone(),
+        machines: dir.join("machines"),
+        machine: MACHINE.to_vec(),
+        ran,
+    };
+    let state = State::new(
+        read(&conn, &focus, Time::Live).unwrap(),
+        "focus".parse::<Name>().unwrap(),
+        0,
+    );
+    let m = Input::Key(KeyEvent::new(KeyCode::Char('M'), KeyModifiers::SHIFT));
+    let state = perform(&mut conn, &shell, state, m.clone()).expect("M does not quit");
+    assert!(shows(&state, "0 machines in"));
+    let machine = dir.join("machines").join("says-done");
+    std::fs::write(&machine, "#!/bin/sh\nprintf done\nprintf traced >&2\n").unwrap();
+    std::fs::set_permissions(&machine, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let state = perform(&mut conn, &shell, state, m).expect("M does not quit");
+    assert!(shows(&state, &format!("running the machine on {claim}")));
+    let end = ends.recv_timeout(Duration::from_secs(10)).unwrap();
+    let state = perform(&mut conn, &shell, state, end).expect("an end does not quit");
+    assert!(shows(&state, &format!("{claim}: answered, proved")));
+    // The end re-reads the store: the row's glyph is the proved one.
+    assert!(shows(&state, "◉"));
+    assert_eq!(
+        store::proofs(&conn, &store::snapshot(&conn).unwrap())
+            .unwrap()
+            .get(&claim),
+        Some(&b"done".to_vec())
+    );
+    assert!(store::snapshot(&conn).unwrap().truth.is_empty());
 }

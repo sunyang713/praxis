@@ -7,7 +7,7 @@
 
 use praxis_core::query::Name;
 use praxis_core::store::{self, Compose, Connection, Ref};
-use praxis_tui::shell::{perform, read};
+use praxis_tui::shell::{Shell, perform, read};
 use praxis_tui::{Input, State, Time};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -15,6 +15,7 @@ use ratatui::layout::Rect;
 use ratatui::style::Color;
 use ratatui::widgets::Widget;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc;
 
 fn area(width: u16) -> Rect {
     Rect {
@@ -88,8 +89,15 @@ fn plain(text: &str) -> Vec<KeyEvent> {
 }
 
 fn press(conn: &mut Connection, focus: &Path, state: State, keys: &[KeyEvent]) -> State {
+    let shell = Shell {
+        store: PathBuf::from(":memory:"),
+        focus: focus.to_owned(),
+        machines: focus.with_file_name("machines"),
+        machine: b"a test".to_vec(),
+        ran: mpsc::channel().0,
+    };
     keys.iter().fold(state, |state, key| {
-        perform(conn, focus, b"a test", state, Input::Key(*key)).expect("no key here quits")
+        perform(conn, &shell, state, Input::Key(*key)).expect("no key here quits")
     })
 }
 

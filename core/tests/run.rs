@@ -260,3 +260,51 @@ fn a_held_claim_does_not_run() {
     ));
     assert!(work(&g.conn, &g.build).is_empty());
 }
+
+// `praxis/machines/claude-once` through the `claude` that PATH finds, on a
+// claim of its own in a store in memory. It calls the model, so it runs only
+// by name, from the HOME the model's login lives in:
+// `cargo test --release -p praxis-core --test run -- --ignored --nocapture`.
+#[test]
+#[ignore = "calls the model"]
+fn claude_once_answers_through_a_real_claude() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    praxis_graph::init(&conn).unwrap();
+    praxis_cas::init(&conn).unwrap();
+    let claim = praxis_graph::claim(
+        &mut conn,
+        "Reply with the single word `done` and nothing else. Read no file and call no tool.",
+    )
+    .unwrap();
+    let exit = run::run(
+        &mut conn,
+        &runner(Duration::from_secs(600)),
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../machines/claude-once"),
+        &claim,
+    )
+    .unwrap();
+    println!("answer: {}", String::from_utf8_lossy(&exit.stdout));
+    println!("trace: {} bytes", exit.stderr.len());
+    let trace = String::from_utf8_lossy(&exit.stderr);
+    println!(
+        "trace begins: {}",
+        trace.chars().take(600).collect::<String>()
+    );
+    println!(
+        "trace ends: {}",
+        trace
+            .chars()
+            .rev()
+            .take(600)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect::<String>()
+    );
+    assert_eq!(exit.end, End::Answered);
+    assert!(String::from_utf8_lossy(&exit.stderr).contains("\"sessionId\""));
+    assert_eq!(
+        proof(&conn, &claim).map(|work| work.answer),
+        Some(Hash::of(&exit.stdout).to_string())
+    );
+}

@@ -1,17 +1,19 @@
-//! The TUI's boundary. It reads `HOME` once and resolves the store under
-//! `~/.praxis/` (PD25), then loops: one frame, then one input, a key or the
-//! tick (PD20), through `shell::perform`. Every error that ends the program
-//! reaches `main`, which restores the terminal and prints it.
+//! The TUI's boundary. It reads `HOME` once and resolves the store, the
+//! focus file, and the machines under `~/.praxis/` (PD25, PD49), then loops:
+//! one frame, then the inputs that arrived, a key or the tick (PD20), and the
+//! end of any run, through `shell::perform`. Every error that ends the
+//! program reaches `main`, which restores the terminal and prints it.
 
 use praxis_core::query::Name;
 use praxis_core::store;
-use praxis_tui::shell::{perform, read};
+use praxis_tui::shell::{Shell, perform, read};
 use praxis_tui::{Input, State, Time};
 use ratatui::crossterm::event::{self, Event, KeyEventKind};
 use std::error::Error;
 use std::ops::ControlFlow;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::mpsc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use std::{env, fs};
 
@@ -37,18 +39,25 @@ fn main() -> ExitCode {
             .append(true)
             .open(&focus)?;
         let mut conn = store::open(&dir.join("praxis.db"))?;
-        // The TUI as its proofs record it: its name and its executable's
-        // abbrev (PD47), read once.
-        let machine = store::interface(
-            &format!(
-                "{} {}",
-                env!("CARGO_PKG_NAME"),
-                store::abbrev(&fs::read(env::current_exe()?)?)
+        let (ran, ends) = mpsc::channel();
+        let shell = Shell {
+            store: dir.join("praxis.db"),
+            machines: dir.join("machines"),
+            // The TUI as its proofs record it: its name and its executable's
+            // abbrev (PD47), read once.
+            machine: store::interface(
+                &format!(
+                    "{} {}",
+                    env!("CARGO_PKG_NAME"),
+                    store::abbrev(&fs::read(env::current_exe()?)?)
+                ),
+                None,
             ),
-            None,
-        );
+            ran,
+            focus,
+        };
         let first = State::new(
-            read(&conn, &focus, Time::Live)?,
+            read(&conn, &shell.focus, Time::Live)?,
             "focus".parse::<Name>()?,
             now(),
         );
@@ -78,8 +87,12 @@ fn main() -> ExitCode {
                     });
                 match polled {
                     Err(e) => ControlFlow::Break(Err(Box::<dyn Error>::from(e))),
-                    Ok((None, deadline)) => ControlFlow::Continue((state, deadline)),
-                    Ok((Some(input), deadline)) => perform(&mut conn, &focus, &machine, state, input)
+                    Ok((input, deadline)) => input
+                        .into_iter()
+                        .chain(ends.try_iter())
+                        .try_fold(state, |state, input| {
+                            perform(&mut conn, &shell, state, input)
+                        })
                         .map_or_else(
                             || ControlFlow::Break(Ok(())),
                             |state| ControlFlow::Continue((state, deadline)),

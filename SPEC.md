@@ -131,7 +131,7 @@ A machine is one command (PD40, PD41). Praxis runs every machine the same way: t
 | stderr | the trace |
 | exit code | whether it answered: 0 answered; any other code did not |
 
-A machine is no judge. An answer proves the claim, and the person accepts it or not (PD34); a run never accepts. An LLM wrapped in a script, a compiler, a proof checker: each is a machine, and what it calls and how is the script's (PD35). A person who types a proof is one more machine (PD32).
+A machine is no judge. An answer proves the claim, and the person accepts it or not (PD34); a run never accepts. An LLM wrapped in a script, a compiler, a proof checker: each is a machine, and what it calls and how is the script's (PD35). A person who types a proof is one more machine (PD32). The first is `praxis/machines/claude-once`: the wrapper (PD35) and the context to `claude -p` under a session id it picks (PD45), the reply on stdout, the session's transcript, found by that id under `~/.claude/projects/`, on stderr.
 
 ### Delegates
 
@@ -245,13 +245,13 @@ Aliases come after the primitives, as ergonomics.
 
 Each interface translates its protocol into `core` functions and reaches nothing past `core`. Every write is one of the six events, so the store's invariants hold for every interface.
 
-Every interface opens the same store: `~/.praxis/praxis.db`, the graph and the CAS in one file, through `core::store`. It carries the graph's events and reads and adds the person's prove: its work's bytes into the CAS, their hashes into the graph (Work). The TUI's focus set is `~/.praxis/focus`, one claim id per line. Each binary reads `HOME` once, at its boundary, creates `~/.praxis/` if it is absent, and hands the paths down; every function below the boundary takes its paths as arguments (PD4, PD25). No one names a path. The TUI and the MCP serve a person who is present and driving: they take no lease, and `prove` goes through its unfenced path.
+Every interface opens the same store: `~/.praxis/praxis.db`, the graph and the CAS in one file, through `core::store`. It carries the graph's events and reads and adds the person's prove: its work's bytes into the CAS, their hashes into the graph (Work). The TUI's focus set is `~/.praxis/focus`, one claim id per line, and its machines are the executables in `~/.praxis/machines/` (PD49). Each binary reads `HOME` once, at its boundary, creates `~/.praxis/` if it is absent, and hands the paths down; every function below the boundary takes its paths as arguments (PD4, PD25). No one names a path. The TUI and the MCP serve a person who is present and driving: they take no lease, and `prove` goes through its unfenced path.
 
 ### TUI
 
 | Element | Design |
 |---|---|
-| Files | `~/.praxis/praxis.db` and `~/.praxis/focus`, resolved at startup; no arguments. The binary is `praxis-tui` |
+| Files | `~/.praxis/praxis.db`, `~/.praxis/focus`, and `~/.praxis/machines/`, resolved at startup; no arguments. The binary is `praxis-tui` |
 | Model | a Mealy machine. `update: (State, Input) → (State, [Effect])` is pure; an input is a key, the tick, a read of the store, a write's new claim, or a failure. Drawing a `State` is pure. The state holds the last read (snapshot, proofs, log, focus), the query, the bases Esc returns to, the active relation, the cursor's claim, folds, the help pane, the time, an open prompt, and the last message. The shell (`tui/src/shell.rs`) runs the effects: a read, one of the six writes, the focus file |
 | Views | every view is a query; the screen is its value drawn in the active relation |
 | Query | a base term, the terms that narrow it, and a sort; its set is one intersection of the base and the narrowing, reduced: each term once, `*` dropped, a lone term bare (PD29). The sort is outermost (PD31): it comes with a typed query and stays through Enter, Esc, the toggles, and search |
@@ -267,8 +267,8 @@ Every interface opens the same store: `~/.praxis/praxis.db`, the graph and the C
 | Search | `/` opens on the term's search, and its text replaces it: the query narrows by `(match "text")`, or with no text loses its search |
 | Focus | a set of claim ids in its own file, outside the database (PD21), named `focus` in the structure |
 | Home | `*` in `part` |
-| Writes | create on the cursor's claim by the active relation (below), or a claim on its own; revise; prove with typed text; accept; reject; all refused in time mode. Running a machine is unbuilt (Open) |
-| Keys | one table in `tui/src/lib.rs` (`KEYS`): `update` dispatches on it, and `?` lists it. A key that writes to the log is a capital, so Shift is the command mode and a lowercase key never writes (PD30): `C` a claim on its own, `N` create, `U` the converse create, `E` revise, `P` prove, `A` accept, `R` reject. `m` writes the focus file, not the log, and stays lowercase; `G` is a capital that moves. Beyond these, Tab, Shift-Tab, `?`, `:`, `/`, Enter, Esc, its keys are candidates judged on screen |
+| Writes | create on the cursor's claim by the active relation (below), or a claim on its own; revise; prove with typed text; accept; reject; all refused in time mode. `M` runs the machine on the cursor's claim in the background: the one executable in `~/.praxis/machines/`, a folder holding none or several being refused, on its own thread and connection, under the 90-minute limit (PD46). Its lease is the row's spinner; its end comes back as a message and a read; the person accepts (PD34) |
+| Keys | one table in `tui/src/lib.rs` (`KEYS`): `update` dispatches on it, and `?` lists it. A key that writes to the log is a capital, so Shift is the command mode and a lowercase key never writes (PD30): `C` a claim on its own, `N` create, `U` the converse create, `E` revise, `P` prove, `M` run the machine, `A` accept, `R` reject. `m` writes the focus file, not the log, and stays lowercase; `G` is a capital that moves. Beyond these, Tab, Shift-Tab, `?`, `:`, `/`, Enter, Esc, its keys are candidates judged on screen |
 
 Create, on the cursor's claim x. Each is one `compose`. With no claim on screen, create makes a claim on its own (`claim`).
 
@@ -328,20 +328,22 @@ Imports `core` only. Its commands are unspecified.
 | Constant | Value | Derivation |
 |---|---|---|
 | `GRACE` | 2 s | the SIGTERM grace of the original design |
+| A run's limit, from the TUI | 90 min | the user's choice (PD46) |
 | A run's lease | `limit + GRACE` | a delegate returns within `limit + GRACE`; the fence, not the length, keeps a run correct |
 | Tick | 1 s | the user's choice (PD20) |
 | Claim id | `px-N` | the user's choice |
-| The store | `~/.praxis/praxis.db`, `~/.praxis/focus` | the user's choice (PD25): a dotfolder in the home directory, so no one names a path |
+| The store | `~/.praxis/praxis.db`, `~/.praxis/focus`, `~/.praxis/machines/` | the user's choice (PD25): a dotfolder in the home directory, so no one names a path |
 
 ## Deployment in djs
 
-These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). The first three hold in djs's machine scripts, which Praxis runs as it runs any machine (PD41, PD42).
+These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). A machine names nothing of djs (PD49), so the first three reach it through the process it inherits: `PATH`, on which djs's wrapper comes first, and the directory the TUI was started in, with no `cd` (PD50).
 
 | Rule | Decision |
 |---|---|
 | A machine that calls `claude` runs djs's one `claude` wrapper | PD5 |
-| `claude` runs from `~/workspace` | PD11 |
+| `claude` runs from `~/workspace`, for a machine when the TUI starts there | PD11, PD50 |
 | Its session is a copy of the main session's environment | D33 |
+| `~/.praxis/machines` is a link to `praxis/machines/` in djs's master, made by `make activate`; a real folder there is refused | PD49 |
 | `praxis-tui` installs as `~/workspace/bin/djs-praxis-tui` (`RUST_BINS`), and the zsh alias `pxt` runs it | PD26 |
 | `praxis-mcp` installs as `~/workspace/bin/djs-praxis-mcp` (`RUST_BINS`); `claude/mcp.json` names the server `praxis`, so its tools are `mcp__praxis__query` and `mcp__praxis__mutate` | PD28 |
 
@@ -366,7 +368,9 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | Relation union is not a primitive, so the reject cascade (the closure of `part ∪ (converse dep)`) has no query | open, no caller |
 | Who accepts through the MCP | deferred (PD6); the person accepts (PD34), and the TUI and the MCP accept for now (PD27), so an LLM session that proves can accept its own proof |
 | The receipt cursor | deferred with PD6 |
-| Reading the work, and running a machine from the TUI with a 90-minute limit (P28, PD46); the machines in `praxis/machines/`, read from `~/.praxis/machines/` by file name (PD49) | unbuilt; the work is recorded (PD43, PD44) |
+| Reading the work in the TUI: the claim's executions in the detail pane, a trace paged | unbuilt; the work is recorded (PD43, PD44) |
+| Naming one machine among several for `M` | no caller: `praxis/machines/` holds one |
+| A run in flight when the TUI quits: its thread ends with the process, its machine leads its own group and keeps running, and no work is recorded | open |
 | Pruning the work | no caller |
 | An edge between two claims that exist, from the TUI: its creates join the cursor's claim only to a new one | no caller in the TUI; the MCP's `mutate` writes one (PD27) |
 | Keys and glyphs | candidates on screen; the user judges them |
@@ -385,7 +389,7 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | PD8 | Praxis lives in djs as `praxis/`, extractable: no path leaves it. | 2026-11-06 |
 | PD9 | Leaves `cas`, `graph`, `machine` import nothing; `core` composes them; `cli`, `mcp`, `tui` import `core` only. Since PD40 the leaves are `cas` and `graph`. | 2026-11-06 |
 | PD10 | Tokens are the claim mutex and nothing more: one universal role, not a crate. | 2026-11-06 |
-| PD11 | `claude` runs from `~/workspace`. A rule of djs's deployment since PD17. | 2026-11-06 |
+| PD11 | `claude` runs from `~/workspace`. A rule of djs's deployment since PD17. Since PD50, for a machine, when the TUI starts there. | 2026-11-06 |
 | PD12 | A delegate's context is on its stdin; its result is its stdout. No files, no folder. | 2026-11-06 |
 | PD13 | An LLM is never an oracle: a prompt's event is always `done`; `fail` comes only from a check's exit code. Since PD41 the exit code says whether the machine answered, and the judge is the person (PD34). | 2026-11-06 |
 | PD14 | The context is records of a header line `<key…> <byte length>`, the bytes, `\n`. Revisit if ASN.1 with COER is adopted. | 2026-11-06 |
@@ -424,3 +428,4 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | PD47 | No semantic versions: an interface names itself by its executable's abbrev, the first six hex digits of its SHA-256, the rule a script follows (PD42); Praxis's manifests carry no `version`, so Cargo reports 0.0.0. | 2026-11-11 |
 | PD48 | A run whose prove the fence refuses keeps its work: the record and its prove are two writes, the record first. | 2026-11-11 |
 | PD49 | Machines live in git, in `praxis/machines/`, one executable each, its file name its name, and name nothing of djs; Praxis reads them from `~/.praxis/machines/`. | 2026-11-11 |
+| PD50 | No `cd`: a machine runs in the directory the TUI was started in. | 2026-11-11 |

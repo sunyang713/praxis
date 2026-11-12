@@ -1,13 +1,33 @@
-//! The effects `update` asks for, run against the store and the focus file:
-//! the imperative shell around the pure state machine. The terminal loop in
-//! `main.rs` drives it with keys and the tick; a test drives it with keys
-//! alone.
+//! The effects `update` asks for, run against the store, the focus file, and
+//! the machines: the imperative shell around the pure state machine. The
+//! terminal loop in `main.rs` drives it with keys, the tick, and the ends of
+//! runs; a test drives it with keys alone.
 
 use crate::{Effect, Input, Read, State, Time, Write, update};
+use praxis_core::delegate::{Abort, End};
+use praxis_core::run::{self, Runner};
 use praxis_core::store::{self, Connection};
 use std::error::Error;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::Sender;
+use std::time::Duration;
+
+/// A run's limit (PD46). User, 2026-11-11: "let's cap a run at 90 minutes
+/// for now."
+const LIMIT: Duration = Duration::from_secs(90 * 60);
+
+/// What the shell acts on besides the connection, resolved by `main` at the
+/// boundary (PD25): the store's file, which a run opens again on its own
+/// thread; the focus file; the machines' folder (PD49); the TUI as a
+/// person's proof records it (PD44, PD47); and where a run reports its end.
+pub struct Shell {
+    pub store: PathBuf,
+    pub focus: PathBuf,
+    pub machines: PathBuf,
+    pub machine: Vec<u8>,
+    pub ran: Sender<Input>,
+}
 
 /// The store as `time` shows it, its log, its proofs, and the focus
 /// file's ids.
@@ -30,23 +50,17 @@ pub fn read(conn: &Connection, focus: &Path, time: Time) -> Result<Read, Box<dyn
 
 /// Feeds one input to `update` and runs the effects it returns, in order: a
 /// read, a write's new claim, and a failure are inputs in turn. `None` is a
-/// quit. `machine` is the TUI as a person's proof records it (PD44, PD47).
-pub fn perform(
-    conn: &mut Connection,
-    focus: &Path,
-    machine: &[u8],
-    state: State,
-    input: Input,
-) -> Option<State> {
+/// quit.
+pub fn perform(conn: &mut Connection, shell: &Shell, state: State, input: Input) -> Option<State> {
     let (state, effects) = update(state, input);
     effects
         .into_iter()
         .try_fold(state, |state, effect| match effect {
             Effect::Quit => None,
             Effect::Read(time) => {
-                let input = read(conn, focus, time)
+                let input = read(conn, &shell.focus, time)
                     .map_or_else(|e| Input::Failed(e.to_string()), Input::Read);
-                perform(conn, focus, machine, state, input)
+                perform(conn, shell, state, input)
             }
             Effect::Write(write) => {
                 let wrote = match write {
@@ -64,14 +78,8 @@ pub fn perform(
                         claim,
                         proof,
                         started,
-                    } => store::prove(
-                        conn,
-                        &claim,
-                        machine,
-                        &proof,
-                        started as f64,
-                    )
-                    .map(|()| None),
+                    } => store::prove(conn, &claim, &shell.machine, &proof, started as f64)
+                        .map(|()| None),
                     Write::Accept(claim) => store::accept(conn, &claim)
                         .map(|()| None)
                         .map_err(store::Error::from),
@@ -80,17 +88,79 @@ pub fn perform(
                         .map_err(store::Error::from),
                 };
                 match wrote {
-                    Ok(Some(created)) => perform(conn, focus, machine, state, Input::Created(created)),
+                    Ok(Some(created)) => perform(conn, shell, state, Input::Created(created)),
                     Ok(None) => Some(state),
-                    Err(e) => perform(conn, focus, machine, state, Input::Failed(e.to_string())),
+                    Err(e) => perform(conn, shell, state, Input::Failed(e.to_string())),
                 }
             }
             Effect::Focus(ids) => match fs::write(
-                focus,
+                &shell.focus,
                 ids.iter().map(|id| format!("{id}\n")).collect::<String>(),
             ) {
                 Ok(()) => Some(state),
-                Err(e) => perform(conn, focus, machine, state, Input::Failed(e.to_string())),
+                Err(e) => perform(conn, shell, state, Input::Failed(e.to_string())),
             },
+            // The folder's one machine runs on its own thread and its own
+            // connection, so the screen keeps its tick; the lease it holds is
+            // the row's spinner, and its end comes back on `ran`. A folder
+            // with no machine or with several is refused: naming one among
+            // several waits on a second machine.
+            Effect::Run(claim) => {
+                let started = fs::read_dir(&shell.machines)
+                    .and_then(|entries| {
+                        entries
+                            .map(|entry| entry.map(|entry| entry.path()))
+                            .collect::<std::io::Result<Vec<PathBuf>>>()
+                    })
+                    .map_err(|e| format!("{}: {e}", shell.machines.display()))
+                    .and_then(|machines| match machines.as_slice() {
+                        [machine] => Ok(machine.clone()),
+                        others => Err(format!(
+                            "{} machines in {}; M needs exactly one",
+                            others.len(),
+                            shell.machines.display()
+                        )),
+                    })
+                    .map(|machine| {
+                        let (path, ran) = (shell.store.clone(), shell.ran.clone());
+                        std::thread::spawn(move || {
+                            let runner = Runner {
+                                holder: env!("CARGO_PKG_NAME").to_owned(),
+                                limit: LIMIT,
+                            };
+                            let said = store::open(&path)
+                                .map_err(|e| e.to_string())
+                                .and_then(|mut conn| {
+                                    run::run(&mut conn, &runner, &machine, &claim)
+                                        .map_err(|e| e.to_string())
+                                })
+                                .map_or_else(
+                                    |e| format!("{claim}: {e}"),
+                                    |exit| {
+                                        format!(
+                                            "{claim}: {}",
+                                            match exit.end {
+                                                End::Answered => "answered, proved".to_owned(),
+                                                End::Unanswered(Abort::Exit(code)) => {
+                                                    format!("exit {code}, unproved")
+                                                }
+                                                End::Unanswered(Abort::Signal(signal)) => {
+                                                    format!("signal {signal}, unproved")
+                                                }
+                                                End::Unanswered(Abort::Timeout(_)) => {
+                                                    "timed out, unproved".to_owned()
+                                                }
+                                            }
+                                        )
+                                    },
+                                );
+                            ran.send(Input::Ran(said))
+                        });
+                    });
+                match started {
+                    Ok(()) => Some(state),
+                    Err(message) => perform(conn, shell, state, Input::Failed(message)),
+                }
+            }
         })
 }

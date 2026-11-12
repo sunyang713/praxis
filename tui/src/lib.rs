@@ -51,12 +51,17 @@ pub enum Input {
     Created(String),
     /// A read or a write failed.
     Failed(String),
+    /// A machine's run ended, in words: how, or why it never started.
+    Ran(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Effect {
     Read(Time),
     Write(Write),
+    /// Run the machine on this claim, in the background (P28); its end comes
+    /// back as `Input::Ran`.
+    Run(String),
     /// The focus file's ids, replaced.
     Focus(BTreeSet<String>),
     Quit,
@@ -866,6 +871,25 @@ const KEYS: &[Key] = &[
         },
     },
     Key {
+        codes: &[KeyCode::Char('M')],
+        control: false,
+        label: "M",
+        help: "run the machine on it, in the background",
+        act: |state| {
+            state.live(|state| {
+                state.on_claim(|state, x| {
+                    (
+                        State {
+                            message: Some(format!("running the machine on {x}")),
+                            ..state
+                        },
+                        vec![Effect::Run(x)],
+                    )
+                })
+            })
+        },
+    },
+    Key {
         codes: &[KeyCode::Char('A')],
         control: false,
         label: "A",
@@ -1006,6 +1030,17 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
             Vec::new(),
         ),
         Input::Failed(message) => state.told(message),
+        // The run wrote its work and, if it answered, its proof: read them.
+        Input::Ran(message) => {
+            let time = state.time;
+            (
+                State {
+                    message: Some(message),
+                    ..state
+                },
+                vec![Effect::Read(time)],
+            )
+        }
         Input::Key(key) => {
             let control = key.modifiers.contains(KeyModifiers::CONTROL);
             match state.mode.clone() {

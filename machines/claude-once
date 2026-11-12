@@ -1,0 +1,22 @@
+#!/usr/bin/env sh
+# claude-once: the one-shot LLM machine (PD41, PD42). The claim's context on
+# stdin goes to `claude -p` after a wrapper (PD35); the reply is the answer on
+# stdout, and the session's transcript, then what `claude` wrote on stderr,
+# is the trace on stderr. The session id is this script's own pick (PD45).
+# `claude` is whatever PATH finds first, and it runs in the directory the
+# machine was started in (PD50): this script names no path of any one
+# deployment (PD49).
+#
+# `claude` writes its stderr to a file of its own, not to this script's: it
+# leaves the pipes it inherits non-blocking, so a `cat` of a transcript past
+# the pipe's 64 KiB into a pipe it touched fails with EAGAIN.
+set -eu
+session=$(uuidgen | tr '[:upper:]' '[:lower:]')
+said=$(mktemp)
+trap 'rm -f "$said"' EXIT
+{
+	printf '%s\n\n' "You are a machine in Praxis, proving one claim. After this paragraph comes the claim's context as records, each a header line \`<key> <byte length>\`, then exactly that many bytes, then a newline. \`request\` is the claim. Each \`dependency <id> request\` and \`dependency <id> proof\` is a claim this one depends on, already accepted, and its proof. Do what the request asks. Your reply is the claim's proof: a person reads it and accepts or rejects the claim. Reply with the proof alone."
+	cat
+} | claude -p --session-id "$session" 2>"$said"
+transcript=$(find "$HOME/.claude/projects" -maxdepth 2 -name "$session.jsonl")
+cat "$transcript" "$said" >&2
