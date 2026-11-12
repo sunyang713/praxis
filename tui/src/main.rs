@@ -139,6 +139,8 @@ fn main() -> ExitCode {
                         // from a thread on a connection of its own, and
                         // `less` follows it until the run's end closes the
                         // pipe (P47); a failure there comes back on `ran`.
+                        // macOS's `less` 668 does not notice the close, and
+                        // ^X or ^C ends its wait.
                         .and_then(|state| {
                             pages.try_iter().try_fold(state, |state, page: Page| {
                                 let paged = disable_raw_mode()
