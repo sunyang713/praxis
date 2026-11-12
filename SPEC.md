@@ -384,6 +384,18 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | PD26 | djs installs the TUI as `djs-praxis-tui`, run by the alias `pxt`. A rule of djs's deployment. | 2026-11-10 |
 | PD27 | The MCP is two tools, `query` and `mutate`, over `core::api`'s `Query` and `Mutation`, which a published API would share. A mutation is exactly one event, picked by its fields, so `revise` is no verb of its own. The MCP may `accept`, for now; edges join claims that exist. | 2026-11-11 |
 | PD28 | djs installs the MCP as `djs-praxis-mcp`, the server `praxis` in `claude/mcp.json`. A rule of djs's deployment. | 2026-11-11 |
+| PD29 | Esc is Enter's inverse only: it returns to the base before the last Enter and keeps the narrowing; a filter comes off by its toggle; no key undoes. The printed term is reduced: `intersect` takes any number of terms, and `*`, its identity, drops. | 2026-11-11 |
+| PD30 | A key that writes to the log is a capital: `C`, `N`, `U`, `E`, `P`, `A`, `R`. A lowercase key never writes to the log; `m`, which writes the focus file, stays lowercase. | 2026-11-11 |
+| PD31 | A sort is one outer form over a query, `(sort KEY Q)`, whose value is a sequence; the keys are `created` and `(topo R)`. | 2026-11-11 |
+| PD32 | The hand-typed prove stays: a person writing the proof is one more machine. | 2026-11-11 |
+| PD33 | Praxis writes its own layered view for `dep` and `supersede`, from the published algorithms, with no project as a dependency and no code copied; `part` stays a tree. | 2026-11-11 |
+| PD34 | The one-shot LLM machine proves; the person accepts. | 2026-11-11 |
+| PD35 | The one-shot machine wraps the request in its own prompt, an implementation detail of the machine. | 2026-11-11 |
+| PD36 | A proof records the machine that produced it. | 2026-11-11 |
 | PD37 | A claim's proof replaces its material: the projection `proof`, `proof_dep`, the set `proved`. The log, once the `proof` table, is `log`, its detail `log_<type>`; "event" keeps its senses. The proof's fields (its machine, context, trace, output, verdict) come next. | 2026-11-11 |
+| PD38 | The real store started fresh at PD37's rename: the old file moved aside to `~/.praxis/praxis.db.2026-11-11`, kept, not migrated. Work goes on in a scratch store until a prototype is ready for use. | 2026-11-11 |
+| PD39 | Every execution of a machine is recorded, a failed one too, outside the log: live state that no event writes, prunable without touching truth. The execution that answered is the claim's proof. | 2026-11-11 |
 | PD40 | The state-machine layer goes: the `machine` crate (the tuple, the notation, `bind`'s fail-edge rule) and the runner's walk over states; git keeps them. A machine is one step. | 2026-11-11 |
 | PD41 | One binding, no kinds: a machine is one command, run the same way every time: stdin the context, stdout the answer, stderr the trace, the exit code whether it answered. | 2026-11-11 |
+| PD42 | A machine lives as a named script whose bytes Praxis stores by hash; its identity is that hash. The first is `claude-once`: `claude -p` with the wrapper prompt (PD35) and a session id Praxis picks, the reply on stdout, the transcript on stderr. | 2026-11-11 |
+| PD43 | The words of an execution. **Work** is one execution of a machine on a claim, recorded whether or not it answered: its machine, context, trace, answer, exit code, and when (PD39's record). The **context** is what it read on stdin, the **answer** what it wrote on stdout, the **trace** what it wrote on stderr. The **proof** is the claim's pointer to the work that answered. "Output" stays where a process's stdout is meant before it is an answer. | 2026-11-11 |
