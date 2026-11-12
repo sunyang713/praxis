@@ -57,6 +57,15 @@ enum Arrival {
     Exited(std::io::Result<ExitStatus>),
 }
 
+// How a wait ended: the leader's status; the deadline, the leader still
+// running; or a piece of the trace the caller refused, the leader running
+// or not.
+enum Waited {
+    Exited(std::io::Result<ExitStatus>),
+    Deadline,
+    Refused(std::io::Error),
+}
+
 /// Runs `command` in a new process group with `input` on its stdin, for at
 /// most `limit`. At the limit the group gets SIGTERM, then SIGKILL after the
 /// grace. When the leader exits by itself, whatever it left running in its
@@ -135,41 +144,46 @@ pub fn run(
         },
     ];
     std::thread::spawn(move || arrive.send(Arrival::Exited(child.wait())));
-    let ended = wait(&arrivals, Some(Instant::now() + limit), &mut trace).and_then(|exited| {
-        exited.map_or_else(
-            || {
-                signal(group, libc::SIGTERM)
-                    .and_then(|()| wait(&arrivals, Some(Instant::now() + GRACE), &mut trace))
-                    .and_then(|exited| {
-                        exited.map_or_else(
-                            // SIGKILL cannot be caught or ignored: the kernel ends a
-                            // leader the runner may signal, so the wait has no
-                            // bound. complete-spec `:169` ends at SIGKILL; a leader
-                            // the runner may not signal is not a delegate, and no
-                            // bound would end it.
-                            || {
-                                signal(group, libc::SIGKILL)
-                                    .and_then(|()| wait(&arrivals, None, &mut trace))
-                                    .and_then(|exited| {
-                                        exited.ok_or_else(|| {
-                                            std::io::Error::other(format!(
-                                                "leader {group} left no status"
-                                            ))
-                                        })
-                                    })
-                            },
-                            Ok,
-                        )
-                    })
-                    .map(|exited| (exited, true))
-            },
-            |exited| Ok((exited, false)),
-        )
+    let ended = wait(&arrivals, Some(Instant::now() + limit), &mut trace).and_then(|waited| {
+        match waited {
+            Waited::Deadline => signal(group, libc::SIGTERM)
+                .and_then(|()| wait(&arrivals, Some(Instant::now() + GRACE), &mut trace))
+                .and_then(|waited| match waited {
+                    // SIGKILL cannot be caught or ignored: the kernel ends a
+                    // leader the runner may signal, so the wait has no bound.
+                    // complete-spec `:169` ends at SIGKILL; a leader the
+                    // runner may not signal is not a delegate, and no bound
+                    // would end it.
+                    Waited::Deadline => signal(group, libc::SIGKILL)
+                        .and_then(|()| wait(&arrivals, None, &mut trace)),
+                    Waited::Exited(_) | Waited::Refused(_) => Ok(waited),
+                })
+                .map(|waited| (waited, true)),
+            Waited::Exited(_) | Waited::Refused(_) => Ok((waited, false)),
+        }
     });
     // However the wait ended, the group goes: whatever the leader left, and
     // the machine whose trace `trace` refused.
     signal(group, libc::SIGKILL)?;
-    let (exited, timed_out) = ended?;
+    let (waited, timed_out) = ended?;
+    let exited = match waited {
+        Waited::Exited(status) => status,
+        // A refusal can come while the leader forks, and a child forked
+        // under its group's kill can miss it: the kill comes again once the
+        // leader's status is in, as the one kill does after a leader that
+        // ended by itself.
+        Waited::Refused(refused) => Err(
+            match wait(&arrivals, None, &mut |_: &[u8]| Ok(()))
+                .and_then(|_| signal(group, libc::SIGKILL))
+            {
+                Ok(()) => refused,
+                Err(e) => std::io::Error::other(format!("{refused}; then ending the group: {e}")),
+            },
+        ),
+        Waited::Deadline => Err(std::io::Error::other(format!(
+            "leader {group} left no status"
+        ))),
+    };
     // The pieces written before the group ended, up to the end of stderr.
     arrivals.iter().try_for_each(|arrival| match arrival {
         Arrival::Trace(piece) => trace(&piece),
@@ -203,25 +217,26 @@ pub fn run(
     })
 }
 
-// What arrives until the leader's status, or `deadline`, each piece of the
-// trace handed to `trace` as it comes. `None` is the deadline, passed with
-// the leader still running.
+// What arrives until the leader's status, `deadline`, or a refused piece,
+// each piece of the trace handed to `trace` as it comes. With no deadline
+// the wait has no bound.
 fn wait(
     arrivals: &Receiver<Arrival>,
     deadline: Option<Instant>,
     trace: &mut impl FnMut(&[u8]) -> std::io::Result<()>,
-) -> std::io::Result<Option<std::io::Result<ExitStatus>>> {
+) -> std::io::Result<Waited> {
     let left = || std::io::Error::other("the delegate's leader left no status");
     match std::iter::repeat(()).try_for_each(|()| {
         match deadline.map_or_else(
             || arrivals.recv().map_err(RecvTimeoutError::from),
             |deadline| arrivals.recv_timeout(deadline.saturating_duration_since(Instant::now())),
         ) {
-            Ok(Arrival::Trace(piece)) => {
-                trace(&piece).map_or_else(|e| ControlFlow::Break(Err(e)), ControlFlow::Continue)
-            }
-            Ok(Arrival::Exited(status)) => ControlFlow::Break(Ok(Some(status))),
-            Err(RecvTimeoutError::Timeout) => ControlFlow::Break(Ok(None)),
+            Ok(Arrival::Trace(piece)) => trace(&piece).map_or_else(
+                |e| ControlFlow::Break(Ok(Waited::Refused(e))),
+                ControlFlow::Continue,
+            ),
+            Ok(Arrival::Exited(status)) => ControlFlow::Break(Ok(Waited::Exited(status))),
+            Err(RecvTimeoutError::Timeout) => ControlFlow::Break(Ok(Waited::Deadline)),
             Err(RecvTimeoutError::Disconnected) => ControlFlow::Break(Err(left())),
         }
     }) {

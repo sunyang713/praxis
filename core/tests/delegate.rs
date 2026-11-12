@@ -104,9 +104,13 @@ fn the_trace_arrives_while_the_delegate_runs() {
     std::fs::remove_file(&go).unwrap();
 }
 
-// A piece the sink refuses ends the run with that refusal, and the group
-// with it: the leader, which wrote its pid to a file before its trace, is
-// gone, and the run did not wait out its `sleep`.
+// A piece the sink refuses ends the run with that refusal, and the whole
+// group with it. After its trace the leader forks without pause, so the
+// kill meets it inside a fork, and a child forked under a group's kill can
+// miss it: seen as a `sleep 30` left in a killed group, its leader gone,
+// which held another test's leaked pipe ends (std on macOS sets
+// close-on-exec after `pipe`) and kept that test 30 s. The leader wrote its
+// pid, the group's id, to a file before its trace.
 #[test]
 fn a_piece_the_sink_refuses_ends_the_delegate() {
     let pid = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
@@ -114,7 +118,7 @@ fn a_piece_the_sink_refuses_ends_the_delegate() {
     let started = Instant::now();
     let refused = delegate::run(
         sh(&format!(
-            "echo $$ > '{}'; printf x >&2; sleep 30",
+            "echo $$ > '{}'; printf x >&2; i=0; while [ $i -lt 200 ]; do i=$((i+1)); sleep 10 & done; wait",
             pid.display()
         )),
         Vec::new(),
@@ -126,7 +130,20 @@ fn a_piece_the_sink_refuses_ends_the_delegate() {
         "{refused:?}"
     );
     assert!(started.elapsed() < Duration::from_secs(5));
-    assert!(gone(&std::fs::read(&pid).unwrap()));
+    let group = format!(
+        "-{}",
+        String::from_utf8_lossy(&std::fs::read(&pid).unwrap()).trim()
+    );
+    let emptied = (0..50).any(|_| {
+        std::thread::sleep(Duration::from_millis(20));
+        !Command::new("/bin/kill")
+            .args(["-0", "--", &group])
+            .stderr(std::process::Stdio::null())
+            .status()
+            .unwrap()
+            .success()
+    });
+    assert!(emptied, "the group {group} kept a process");
     std::fs::remove_file(&pid).unwrap();
 }
 
