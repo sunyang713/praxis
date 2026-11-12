@@ -10,7 +10,7 @@
 use praxis_core::query::Name;
 use praxis_core::store;
 use praxis_tui::shell::{Shell, perform, read};
-use praxis_tui::{Input, State, Time};
+use praxis_tui::{Input, Page, State, Time};
 use ratatui::crossterm::event::{self, Event, KeyEventKind};
 use ratatui::crossterm::execute;
 use ratatui::crossterm::terminal::{
@@ -21,7 +21,8 @@ use std::io::{self, Write};
 use std::ops::ControlFlow;
 use std::path::PathBuf;
 use std::process::{Command, ExitCode, Stdio};
-use std::sync::mpsc;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use std::{env, fs};
 
@@ -38,6 +39,16 @@ fn now() -> i64 {
 
 fn main() -> ExitCode {
     let ran = (|| -> Result<(), Box<dyn Error>> {
+        // While `less` holds the terminal, raw mode is off, and ^C sends
+        // SIGINT to the TUI's process group, `less` and the TUI alike; by
+        // default it ended the TUI (P47). A handler replaces that default.
+        // Unlike an ignored signal, a handler does not pass through exec, so
+        // `less` keeps ^C as the key that stops it following. No one reads
+        // the flag.
+        signal_hook::flag::register(
+            signal_hook::consts::SIGINT,
+            Arc::new(AtomicBool::new(false)),
+        )?;
         let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
         let root = match env::args().skip(1).collect::<Vec<_>>().as_slice() {
             [] => Ok(store::find(&env::current_dir()?, &home)),
@@ -122,20 +133,51 @@ fn main() -> ExitCode {
                             perform(&mut conn, &shell, state, input)
                         })
                         // Each trace to page: the terminal goes to `less`,
-                        // the bytes on its stdin, and comes back to be drawn
-                        // whole, since `less` drew over it.
+                        // and comes back to be drawn whole, since `less` drew
+                        // over it. Bytes go on its stdin whole. A claim's
+                        // live trace goes on as it arrives, each tick (PD20),
+                        // from a thread on a connection of its own, and
+                        // `less` follows it until the run's end closes the
+                        // pipe (P47); a failure there comes back on `ran`.
                         .and_then(|state| {
-                            pages.try_iter().try_fold(state, |state, bytes: Vec<u8>| {
+                            pages.try_iter().try_fold(state, |state, page: Page| {
                                 let paged = disable_raw_mode()
                                     .and_then(|()| execute!(io::stdout(), LeaveAlternateScreen))
                                     .and_then(|()| {
-                                        Command::new("less").stdin(Stdio::piped()).spawn()
+                                        Command::new("less")
+                                            .args(match &page {
+                                                Page::Bytes(_) => Vec::new(),
+                                                Page::Follow(_) => {
+                                                    vec!["+F", "--exit-follow-on-close"]
+                                                }
+                                            })
+                                            .stdin(Stdio::piped())
+                                            .spawn()
                                     })
                                     .and_then(|mut less| {
-                                        let written = less
-                                            .stdin
-                                            .take()
-                                            .map(|mut stdin| stdin.write_all(&bytes));
+                                        let written =
+                                            less.stdin.take().and_then(|mut stdin| match page {
+                                                Page::Bytes(bytes) => Some(stdin.write_all(&bytes)),
+                                                Page::Follow(claim) => {
+                                                    let (db, failed) =
+                                                        (dir.join("praxis.db"), shell.ran.clone());
+                                                    std::thread::spawn(move || {
+                                                        store::open(&db)
+                                                            .and_then(|conn| {
+                                                                store::follow(
+                                                                    &conn, &claim, TICK, stdin,
+                                                                )
+                                                            })
+                                                            .err()
+                                                            .map(|e| {
+                                                                failed.send(Input::Failed(format!(
+                                                                    "following {claim}: {e}"
+                                                                )))
+                                                            })
+                                                    });
+                                                    None
+                                                }
+                                            });
                                         less.wait().map(|status| (status, written))
                                     })
                                     .map_err(|e| format!("less: {e}"))

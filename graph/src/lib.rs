@@ -350,17 +350,37 @@ pub fn stream(conn: &Connection, token: &Token, piece: &[u8]) -> Result<()> {
     .map_err(Error::from)
 }
 
-/// The trace of the claim's last run under a lease, as far as it has
-/// arrived: its pieces joined, from the start (PD55).
-pub fn trace(conn: &Connection, claim: &str) -> Result<Vec<u8>> {
-    conn.prepare(
-        "SELECT t.bytes FROM trace t JOIN token k ON k.claim = t.claim AND k.epoch = t.epoch
-         WHERE t.claim = ?1 ORDER BY t.id",
-    )?
-    .query_map([claim], |r| r.get::<_, Vec<u8>>(0))?
-    .collect::<rusqlite::Result<Vec<_>>>()
-    .map(|pieces| pieces.concat())
-    .map_err(Error::from)
+/// A run's trace as far as it has arrived (PD55): the epoch of the lease the
+/// run holds or held, whether that lease is live, and its pieces joined.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Trace {
+    pub epoch: i64,
+    pub live: bool,
+    pub bytes: Vec<u8>,
+}
+
+/// The trace of the claim's last run under a lease, from the start, read in
+/// one statement. A run writes its pieces before it releases its lease, so a
+/// read that finds the lease no longer live finds every piece. `None` when
+/// no run has held the claim.
+pub fn trace(conn: &Connection, claim: &str) -> Result<Option<Trace>> {
+    let rows: Vec<(i64, bool, Option<Vec<u8>>)> = conn
+        .prepare(
+            "SELECT k.epoch, k.expires > unixepoch('subsec'), t.bytes
+             FROM token k LEFT JOIN trace t ON t.claim = k.claim AND t.epoch = k.epoch
+             WHERE k.claim = ?1 ORDER BY t.id",
+        )?
+        .query_map([claim], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows.first().map(|&(epoch, live, _)| Trace {
+        epoch,
+        live,
+        bytes: rows
+            .iter()
+            .filter_map(|(_, _, piece)| piece.as_deref())
+            .collect::<Vec<&[u8]>>()
+            .concat(),
+    }))
 }
 
 /// The database's clock, in Unix seconds: the one clock every holder shares.

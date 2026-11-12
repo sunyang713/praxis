@@ -67,9 +67,20 @@ pub enum Effect {
     /// Page the blob this hash names: the shell reads it, and `main` hands
     /// the terminal to `less` with it.
     Page(String),
+    /// Follow this claim's live trace (PD55): `main` hands the terminal to
+    /// `less`, which a thread feeds as the trace arrives.
+    Follow(String),
     /// The focus file's ids, replaced.
     Focus(BTreeSet<String>),
     Quit,
+}
+
+/// What the shell hands `main` to page: bytes whole, or a claim whose live
+/// trace `main` follows (P47).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Page {
+    Bytes(Vec<u8>),
+    Follow(String),
 }
 
 /// One event, for the shell to write through `core::store`.
@@ -884,12 +895,14 @@ const KEYS: &[Key] = &[
         act: |state| state.toggled("focus"),
     },
     // A read, so lowercase (PD30): the trace of the work row the detail
-    // pane's cursor stands on, else the proof's, in time mode as of N.
+    // pane's cursor stands on; else, for a claim in flight, its run's trace,
+    // followed as it arrives (P47); else the proof's, in time mode as of N,
+    // where no lease is live.
     Key {
         codes: &[KeyCode::Char('w')],
         control: false,
         label: "w",
-        help: "page a work's trace, else the proof's",
+        help: "page a trace, following a live one",
         act: |state| {
             state.on_claim(|state, x| {
                 let rows = view::detail(&state, &x);
@@ -902,15 +915,25 @@ const KEYS: &[Key] = &[
                         }),
                     Pane::List => None,
                 };
-                match run.or_else(|| {
-                    state
-                        .read
-                        .snapshot
-                        .proof
-                        .get(&x)
-                        .map(|work| work.trace.clone())
-                }) {
-                    Some(trace) => (state, vec![Effect::Page(trace)]),
+                match run
+                    .map(Effect::Page)
+                    .or_else(|| {
+                        state
+                            .read
+                            .snapshot
+                            .leased
+                            .contains(&x)
+                            .then(|| Effect::Follow(x.clone()))
+                    })
+                    .or_else(|| {
+                        state
+                            .read
+                            .snapshot
+                            .proof
+                            .get(&x)
+                            .map(|work| Effect::Page(work.trace.clone()))
+                    }) {
+                    Some(page) => (state, vec![page]),
                     None => state.told(format!("{x} has no proof")),
                 }
             })

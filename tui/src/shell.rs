@@ -3,7 +3,7 @@
 //! terminal loop in `main.rs` drives it with keys, the tick, and the ends of
 //! runs; a test drives it with keys and the ends of runs.
 
-use crate::{Effect, Input, Read, State, Time, Write, update};
+use crate::{Effect, Input, Page, Read, State, Time, Write, update};
 use praxis_core::store::{self, Connection};
 use std::error::Error;
 use std::fs;
@@ -17,8 +17,8 @@ use std::sync::mpsc::Sender;
 /// whose `.praxis/` is the open store, as `--store` names it, and the `HOME`
 /// whose `.praxis/machines/` a run reads, both handed to that `praxis`; the
 /// focus file; the TUI as a person's proof records it (PD44, PD47); where a
-/// run reports its end; and where the bytes to page go, to `main`, which
-/// holds the terminal.
+/// run reports its end; and where what to page goes, to `main`, which holds
+/// the terminal.
 pub struct Shell {
     pub praxis: PathBuf,
     pub root: PathBuf,
@@ -26,7 +26,7 @@ pub struct Shell {
     pub focus: PathBuf,
     pub machine: Vec<u8>,
     pub ran: Sender<Input>,
-    pub page: Sender<Vec<u8>>,
+    pub page: Sender<Page>,
 }
 
 /// The store as `time` shows it, its log, its work, its proofs, and the
@@ -99,10 +99,19 @@ pub fn perform(conn: &mut Connection, shell: &Shell, state: State, input: Input)
             }
             Effect::Page(hash) => match store::blob(conn, &hash)
                 .map_err(|e| e.to_string())
-                .and_then(|bytes| shell.page.send(bytes).map_err(|e| e.to_string()))
+                .and_then(|bytes| {
+                    shell
+                        .page
+                        .send(Page::Bytes(bytes))
+                        .map_err(|e| e.to_string())
+                })
                 .err()
             {
                 Some(message) => perform(conn, shell, state, Input::Failed(message)),
+                None => Some(state),
+            },
+            Effect::Follow(claim) => match shell.page.send(Page::Follow(claim)).err() {
+                Some(e) => perform(conn, shell, state, Input::Failed(e.to_string())),
                 None => Some(state),
             },
             Effect::Focus(ids) => match fs::write(

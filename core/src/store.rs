@@ -12,7 +12,10 @@ pub use praxis_graph::{
 pub use rusqlite::Connection;
 use std::collections::BTreeMap;
 use std::fmt;
+use std::io::{ErrorKind, Write};
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 #[derive(Debug)]
 pub enum Error {
@@ -20,6 +23,7 @@ pub enum Error {
     Graph(praxis_graph::Error),
     Cas(praxis_cas::Error),
     Name(NotAName),
+    Io(std::io::Error),
 }
 
 impl From<rusqlite::Error> for Error {
@@ -53,6 +57,7 @@ impl fmt::Display for Error {
             Self::Graph(e) => write!(f, "{e}"),
             Self::Cas(e) => write!(f, "{e}"),
             Self::Name(e) => write!(f, "{e}"),
+            Self::Io(e) => write!(f, "{e}"),
         }
     }
 }
@@ -64,6 +69,7 @@ impl std::error::Error for Error {
             Self::Graph(e) => Some(e),
             Self::Cas(e) => Some(e),
             Self::Name(e) => Some(e),
+            Self::Io(e) => Some(e),
         }
     }
 }
@@ -161,4 +167,42 @@ pub fn proofs(conn: &Connection, snapshot: &Snapshot) -> Result<BTreeMap<String,
 /// The bytes a hash names, as the graph holds a hash: text (Work).
 pub fn blob(conn: &Connection, hash: &str) -> Result<Vec<u8>, Error> {
     Ok(praxis_cas::get(conn, &hash.parse()?)?)
+}
+
+/// Writes the trace of the claim's last run to `out` as it arrives (PD55):
+/// what has arrived, from the start, then every `tick` what arrived since.
+/// It stops when that run has ended, its last pieces written; when another
+/// run has taken the claim; when no run ever held it; and when `out` closes,
+/// a pager that quit.
+pub fn follow(
+    conn: &Connection,
+    claim: &str,
+    tick: Duration,
+    mut out: impl Write,
+) -> Result<(), Error> {
+    match std::iter::repeat(()).try_fold((None, 0), |(began, written): (Option<i64>, usize), ()| {
+        match praxis_graph::trace(conn, claim) {
+            Err(e) => ControlFlow::Break(Err(Error::Graph(e))),
+            Ok(None) => ControlFlow::Break(Ok(())),
+            Ok(Some(read)) if began.is_some_and(|epoch| epoch != read.epoch) => {
+                ControlFlow::Break(Ok(()))
+            }
+            Ok(Some(read)) => match out
+                .write_all(read.bytes.get(written..).unwrap_or(&[]))
+                .and_then(|()| out.flush())
+            {
+                Err(e) if e.kind() == ErrorKind::BrokenPipe => ControlFlow::Break(Ok(())),
+                Err(e) => ControlFlow::Break(Err(Error::Io(e))),
+                Ok(()) if !read.live => ControlFlow::Break(Ok(())),
+                Ok(()) => {
+                    std::thread::sleep(tick);
+                    ControlFlow::Continue((Some(read.epoch), read.bytes.len()))
+                }
+            },
+        }
+    }) {
+        ControlFlow::Break(followed) => followed,
+        // An endless iterator ends only by a break.
+        ControlFlow::Continue(_) => Ok(()),
+    }
 }

@@ -6,7 +6,7 @@
 use praxis_core::query::Name;
 use praxis_core::store;
 use praxis_tui::shell::{Shell, perform, read};
-use praxis_tui::{Input, State, Time};
+use praxis_tui::{Input, Page, State, Time};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
@@ -57,7 +57,7 @@ fn shell(focus: &Path) -> Shell {
 // reads its machine from `dir/.praxis/machines/`, created here. `M` starts
 // the `praxis` beside `praxis-tui` in the build, as `main` finds it; make
 // builds it there before these tests (`bins/praxis-cli`).
-fn running(dir: &Path, ran: mpsc::Sender<Input>, page: mpsc::Sender<Vec<u8>>) -> Shell {
+fn running(dir: &Path, ran: mpsc::Sender<Input>, page: mpsc::Sender<Page>) -> Shell {
     std::fs::create_dir_all(dir.join(".praxis").join("machines")).unwrap();
     std::fs::write(dir.join(".praxis").join("focus"), "").unwrap();
     Shell {
@@ -448,7 +448,7 @@ fn the_detail_pane_lists_the_work_and_w_pages_the_proofs_trace() {
         "{shown:#?}"
     );
     let state = perform(&mut conn, &shell, state, key('w')).expect("w does not quit");
-    assert_eq!(pages.try_recv().unwrap(), b"traced");
+    assert_eq!(pages.try_recv().unwrap(), Page::Bytes(b"traced".to_vec()));
     // At event 1, the claim, no work had ended and no proof stood.
     let state = perform(&mut conn, &shell, state, key('[')).expect("[ does not quit");
     assert!(rows.iter().all(|row| !shows(&state, row)));
@@ -460,12 +460,14 @@ fn the_detail_pane_lists_the_work_and_w_pages_the_proofs_trace() {
 
 // A claim in flight frames the detail pane in its margin (P49): rounded,
 // titled with the spinner, its color alternating with the tick. The pane's
-// text stands where it stood before the run, during it, and after it.
+// text stands where it stood before the run, during it, and after it. `w`
+// on it follows its live trace (P47); after the run, `w` pages the proof's.
 #[test]
 fn a_claim_in_flight_frames_the_detail_pane_and_moves_no_text() {
     let dir = std::env::temp_dir().join(format!("praxis-tui-flight-{}", std::process::id()));
     let (ran, ends) = mpsc::channel();
-    let shell = running(&dir, ran, mpsc::channel().0);
+    let (page, pages) = mpsc::channel();
+    let shell = running(&dir, ran, page);
     let focus = shell.focus.clone();
     let mut conn = store::open(&dir.join(".praxis").join("praxis.db")).unwrap();
     let claim = store::claim(&mut conn, "say done, slowly").unwrap();
@@ -526,11 +528,16 @@ fn a_claim_in_flight_frames_the_detail_pane_and_moves_no_text() {
         ),
         "{first:?} {second:?}"
     );
+    let w = Input::Key(KeyEvent::from(KeyCode::Char('w')));
+    let state = perform(&mut conn, &shell, state, w.clone()).expect("w does not quit");
+    assert_eq!(pages.try_recv().unwrap(), Page::Follow(claim.clone()));
     let end = ends.recv_timeout(Duration::from_secs(10)).unwrap();
     let state = perform(&mut conn, &shell, state, end).expect("an end does not quit");
     let (after, gone) = look(&state, &format!("{claim}  proved"));
     assert_eq!(after, before);
     assert_eq!(gone, None);
+    perform(&mut conn, &shell, state, w).expect("w does not quit");
+    assert_eq!(pages.try_recv().unwrap(), Page::Bytes(Vec::new()));
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -608,13 +615,13 @@ fn enter_moves_a_cursor_over_the_detail_panes_rows() {
     });
     assert!(marked(&state).is_some_and(|row| row.ends_with("exit 1")));
     let state = press(state, char('w'), &mut conn);
-    assert_eq!(pages.try_recv().unwrap(), b"failed");
+    assert_eq!(pages.try_recv().unwrap(), Page::Bytes(b"failed".to_vec()));
     let state = press(state, char('k'), &mut conn);
     assert!(marked(&state).is_some_and(|row| row.ends_with("answered")));
     // Esc: the keys are the list's again, and `w` pages the proof's trace.
     let state = press(state, key(KeyCode::Esc), &mut conn);
     assert_eq!(marked(&state), None);
     press(state, char('w'), &mut conn);
-    assert_eq!(pages.try_recv().unwrap(), b"traced");
+    assert_eq!(pages.try_recv().unwrap(), Page::Bytes(b"traced".to_vec()));
     std::fs::remove_dir_all(&dir).unwrap();
 }

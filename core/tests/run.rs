@@ -257,26 +257,32 @@ fn the_trace_is_in_the_store_while_the_machine_runs() {
         std::thread::spawn(move || run::run(&mut conn, &runner(LIMIT), &machine, &claim))
     };
     let seen = (0..200)
-        .map(|_| {
+        .find_map(|_| {
             std::thread::sleep(Duration::from_millis(25));
-            praxis_graph::trace(&viewer, &claim).unwrap()
+            praxis_graph::trace(&viewer, &claim)
+                .unwrap()
+                .filter(|seen| !seen.bytes.is_empty())
         })
-        .find(|seen| !seen.is_empty())
         .unwrap();
-    assert_eq!(seen, b"first");
-    assert!(work(&viewer, &claim).is_empty());
-    assert!(
-        praxis_graph::snapshot(&viewer)
-            .unwrap()
-            .leased
-            .contains(&claim)
+    assert_eq!(
+        seen,
+        praxis_graph::Trace {
+            epoch: 1,
+            live: true,
+            bytes: b"first".to_vec()
+        }
     );
+    assert!(work(&viewer, &claim).is_empty());
     std::fs::write(&go, b"").unwrap();
     let exit = running.join().unwrap().unwrap();
     assert_eq!(exit.stderr, b"firstsecond");
     assert_eq!(
         praxis_graph::trace(&viewer, &claim).unwrap(),
-        b"firstsecond"
+        Some(praxis_graph::Trace {
+            epoch: 1,
+            live: false,
+            bytes: b"firstsecond".to_vec()
+        })
     );
     assert_eq!(
         work(&viewer, &claim)
@@ -293,7 +299,95 @@ fn the_trace_is_in_the_store_while_the_machine_runs() {
         &claim,
     )
     .unwrap();
-    assert_eq!(praxis_graph::trace(&viewer, &claim).unwrap(), b"again");
+    assert_eq!(
+        praxis_graph::trace(&viewer, &claim)
+            .unwrap()
+            .map(|again| (again.epoch, again.bytes)),
+        Some((2, b"again".to_vec()))
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+// A writer that hands each write on as it comes, and one already closed,
+// as a pager's pipe is once it quits.
+struct Sent(std::sync::mpsc::Sender<Vec<u8>>);
+struct Closed;
+
+impl std::io::Write for Sent {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0
+            .send(bytes.to_vec())
+            .map(|()| bytes.len())
+            .map_err(std::io::Error::other)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl std::io::Write for Closed {
+    fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+        Err(std::io::ErrorKind::BrokenPipe.into())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+// `follow` writes a run's trace as it arrives (PD55): what the store held
+// when it began, then what came, until the run ends. A follower that came
+// while the machine waited, past its first piece, writes the first piece
+// before the machine writes its second, and the whole by the end. A writer
+// that closed, a pager that quit, ends it while the run goes on.
+#[test]
+fn follow_writes_the_trace_as_it_arrives_until_the_run_ends() {
+    let dir =
+        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("run-follow-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("praxis.db");
+    let mut conn = praxis_core::store::open(&path).unwrap();
+    let claim = praxis_graph::claim(&mut conn, "say first, then second").unwrap();
+    let go = dir.join("go");
+    let machine = script(
+        "run-follow",
+        &format!(
+            "printf first >&2; i=0; while [ ! -e '{}' ] && [ $i -lt 200 ]; do i=$((i+1)); sleep 0.05; done; printf second >&2",
+            go.display()
+        ),
+    );
+    let running = {
+        let claim = claim.clone();
+        std::thread::spawn(move || run::run(&mut conn, &runner(LIMIT), &machine, &claim))
+    };
+    let viewer = praxis_core::store::open(&path).unwrap();
+    (0..200)
+        .find(|_| {
+            std::thread::sleep(Duration::from_millis(25));
+            praxis_graph::trace(&viewer, &claim)
+                .unwrap()
+                .is_some_and(|seen| seen.live && !seen.bytes.is_empty())
+        })
+        .unwrap();
+    let tick = Duration::from_millis(50);
+    assert!(praxis_core::store::follow(&viewer, &claim, tick, Closed).is_ok());
+    assert!(!running.is_finished());
+    let (piece, pieces) = std::sync::mpsc::channel();
+    let following = {
+        let (path, claim) = (path.clone(), claim.clone());
+        std::thread::spawn(move || {
+            let conn = praxis_core::store::open(&path).unwrap();
+            praxis_core::store::follow(&conn, &claim, tick, Sent(piece))
+        })
+    };
+    assert_eq!(
+        pieces.recv_timeout(Duration::from_secs(10)).unwrap(),
+        b"first"
+    );
+    assert!(!running.is_finished());
+    std::fs::write(&go, b"").unwrap();
+    assert_eq!(pieces.iter().collect::<Vec<_>>().concat(), b"second");
+    assert!(following.join().unwrap().is_ok());
+    running.join().unwrap().unwrap();
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
