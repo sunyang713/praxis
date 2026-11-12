@@ -9,14 +9,21 @@
 #
 # `claude` writes its stderr to a file of its own, not to this script's: it
 # leaves the pipes it inherits non-blocking, so a `cat` of a transcript past
-# the pipe's 64 KiB into a pipe it touched fails with EAGAIN.
+# the pipe's 64 KiB into a pipe it touched fails with EAGAIN. When `claude`
+# fails, the script hands on what it has, perhaps no transcript but always
+# `claude`'s stderr, and exits with `claude`'s status.
 set -eu
 session=$(uuidgen | tr '[:upper:]' '[:lower:]')
 said=$(mktemp)
 trap 'rm -f "$said"' EXIT
+status=0
 {
 	printf '%s\n\n' "You are a machine in Praxis, proving one claim. After this paragraph comes the claim's context as records, each a header line \`<key> <byte length>\`, then exactly that many bytes, then a newline. \`request\` is the claim. Each \`dependency <id> request\` and \`dependency <id> proof\` is a claim this one depends on, already accepted, and its proof. Do what the request asks. Your reply is the claim's proof: a person reads it and accepts or rejects the claim. Reply with the proof alone."
 	cat
-} | claude -p --session-id "$session" 2>"$said"
-transcript=$(find "$HOME/.claude/projects" -maxdepth 2 -name "$session.jsonl")
-cat "$transcript" "$said" >&2
+} | claude -p --session-id "$session" 2>"$said" || status=$?
+projects=$HOME/.claude/projects
+transcript=
+[ ! -d "$projects" ] || transcript=$(find "$projects" -maxdepth 2 -name "$session.jsonl")
+[ -z "$transcript" ] || cat "$transcript" >&2
+cat "$said" >&2
+exit "$status"
