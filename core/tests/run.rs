@@ -1,55 +1,33 @@
-//! The runner (automata-spec `:60`, `:74-96`): a claim run through a bound
-//! machine, from its dependencies' proofs to its own, through stand-in
-//! delegates.
+//! The runner (PD40, PD41): a claim run through one command, from its
+//! dependencies' proofs to its own, through stand-in machines.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_cas::Hash;
-use praxis_core::binding::{self, Binding, Bound, Claude};
 use praxis_core::context::{self, Context, Dependency, Name};
-use praxis_core::delegate::Abort;
-use praxis_core::run::{self, End, Error, Halt, Record, Runner};
+use praxis_core::delegate::{Abort, End};
+use praxis_core::run::{self, Error, Runner};
 use praxis_graph::{Compose, Ref};
-use praxis_machine::{Accept, Machine, Step, Symbol, Target};
 use rusqlite::Connection;
 use std::collections::BTreeMap;
+use std::num::NonZeroI32;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 // An executable shell script named `name` under cargo's scratch folder.
-fn script((name, body): (&str, &str)) -> PathBuf {
+fn script(name: &str, body: &str) -> PathBuf {
     let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
     path
 }
 
-// The stand-in claude answers with everything it read: the prompt, then the
-// context.
-fn runner(steps: usize) -> Runner {
+fn runner() -> Runner {
     Runner {
-        claude: Claude {
-            program: script(("run-echo-claude", "cat")),
-            dir: PathBuf::from(env!("CARGO_TARGET_TMPDIR")),
-        },
         holder: "test".into(),
         limit: Duration::from_secs(10),
-        steps,
     }
 }
-
-const PROMPT: &[u8] = b"implement the request\n";
-
-// Verify checks. `ONCE` rejects an implementation that has not seen a
-// critique and approves one that has: implement echoes its context, so its
-// second output holds verify's first one as `from 1`.
-const ONCE: (&str, &str) = (
-    "run-verify-once",
-    "grep -q '^from 1 ' && { printf approved; exit 0; }; printf 'add tests'; exit 1",
-);
-const ALWAYS: (&str, &str) = ("run-verify-always", "printf 'add tests'; exit 1");
-const PASS: (&str, &str) = ("run-verify-pass", "printf approved");
-const BROKEN: (&str, &str) = ("run-verify-broken", "exit 3");
 
 // A claim "build X" that depends on "design X", which is proven with
 // "the design" and accepted.
@@ -86,47 +64,6 @@ fn graph() -> Graph {
     }
 }
 
-fn step(done: Option<Target>, fail: Option<Target>, see: &[usize]) -> Step<()> {
-    Step {
-        done,
-        fail,
-        see: see.iter().copied().collect(),
-        bind: (),
-    }
-}
-
-// implement (a prompt, sees verify) → verify (a check, sees implement);
-// verify's `fail` goes back to implement.
-fn implement_verify(verify: (&str, &str), accept: Accept) -> Bound {
-    binding::bind(
-        Machine::new(
-            step(Some(Target::Step(1)), None, &[1]),
-            vec![step(Some(Target::Final(0)), Some(Target::Step(0)), &[0])],
-            vec![accept],
-        )
-        .unwrap(),
-        vec![
-            Binding::Prompt(PROMPT.to_vec()),
-            Binding::Check(script(verify)),
-        ],
-    )
-    .unwrap()
-}
-
-fn base(g: &Graph) -> Context {
-    Context {
-        request: b"build X".to_vec(),
-        dependencies: BTreeMap::from([(
-            g.design.parse::<Name>().unwrap(),
-            Dependency {
-                request: b"design X".to_vec(),
-                proof: b"the design".to_vec(),
-            },
-        )]),
-        from: BTreeMap::new(),
-    }
-}
-
 fn proof(conn: &Connection, claim: &str) -> Option<String> {
     conn.query_row("SELECT form FROM proof WHERE claim = ?1", [claim], |r| {
         r.get(0)
@@ -134,171 +71,86 @@ fn proof(conn: &Connection, claim: &str) -> Option<String> {
     .ok()
 }
 
-fn accepted(conn: &Connection, claim: &str) -> bool {
-    conn.query_row(
-        "SELECT count(*) FROM truth WHERE claim = ?1",
-        [claim],
-        |r| r.get::<_, i64>(0),
-    )
-    .unwrap()
-        == 1
-}
-
 // The lease is free again: another holder can take the claim.
 fn released(g: &Graph) {
     praxis_graph::acquire(&g.conn, &g.build, "next", Duration::from_secs(1)).unwrap();
 }
 
+// The machine prints its argument count, then the context it read; its
+// trace goes to stderr. The run proves and leaves the accept to the person
+// (PD34).
 #[test]
-fn implement_verify_retries_once_then_proves_and_accepts() {
+fn an_answer_proves_the_claim_and_leaves_it_unaccepted() {
     let mut g = graph();
-    let trace = run::run(
+    let exit = run::run(
         &mut g.conn,
-        &runner(10),
-        &implement_verify(ONCE, Accept::Auto),
+        &runner(),
+        &script(
+            "run-answers",
+            r#"printf '%s|' "$#"; cat; printf 'the trace' >&2"#,
+        ),
         &g.build,
     )
     .unwrap();
-    let symbols: Vec<(usize, Symbol)> = trace
-        .records
-        .iter()
-        .map(|record| (record.step, record.symbol))
-        .collect();
-    assert_eq!(
-        symbols,
-        [
-            (0, Symbol::Done),
-            (1, Symbol::Fail),
-            (0, Symbol::Done),
-            (1, Symbol::Done)
-        ]
-    );
-    // implement first sees the request and the dependency, and no output.
-    let first = [PROMPT, &context::encode(&base(&g))].concat();
-    // On the retry it sees verify's critique and not its own first try.
-    let retry = [
-        PROMPT,
+    let answer = [
+        b"0|".as_slice(),
         &context::encode(&Context {
-            from: BTreeMap::from([(Name::from(1), b"add tests".to_vec())]),
-            ..base(&g)
+            request: b"build X".to_vec(),
+            dependencies: BTreeMap::from([(
+                g.design.parse::<Name>().unwrap(),
+                Dependency {
+                    request: b"design X".to_vec(),
+                    proof: b"the design".to_vec(),
+                },
+            )]),
         }),
     ]
     .concat();
-    let outputs: Vec<Vec<u8>> = trace
-        .records
-        .iter()
-        .map(|record| praxis_cas::get(&g.conn, &record.output).unwrap())
-        .collect();
-    assert_eq!(
-        outputs,
-        [first, b"add tests".to_vec(), retry, b"approved".to_vec()]
-    );
-    let approved = Hash::of(b"approved");
-    assert_eq!(
-        trace.end,
-        End::Proved {
-            index: 0,
-            proof: approved,
-            accept: Accept::Auto
-        }
-    );
-    assert_eq!(proof(&g.conn, &g.build), Some(approved.to_string()));
-    assert!(accepted(&g.conn, &g.build));
-}
-
-#[test]
-fn a_hold_final_proves_without_accepting() {
-    let mut g = graph();
-    let trace = run::run(
-        &mut g.conn,
-        &runner(10),
-        &implement_verify(PASS, Accept::Hold),
-        &g.build,
-    )
-    .unwrap();
-    assert_eq!(
-        trace.end,
-        End::Proved {
-            index: 0,
-            proof: Hash::of(b"approved"),
-            accept: Accept::Hold
-        }
-    );
+    assert_eq!(exit.end, End::Answered);
+    assert_eq!(exit.stdout, answer);
+    assert_eq!(exit.stderr, b"the trace");
     assert_eq!(
         proof(&g.conn, &g.build),
-        Some(Hash::of(b"approved").to_string())
+        Some(Hash::of(&answer).to_string())
     );
-    assert!(!accepted(&g.conn, &g.build));
+    assert_eq!(
+        praxis_cas::get(&g.conn, &Hash::of(&answer)).unwrap(),
+        answer
+    );
+    assert_eq!(
+        g.conn
+            .query_row(
+                "SELECT count(*) FROM truth WHERE claim = ?1",
+                [&g.build],
+                |r| r.get::<_, i64>(0),
+            )
+            .unwrap(),
+        0
+    );
     released(&g);
 }
 
+// Exit 1 is no verdict (PD41): the machine did not answer.
 #[test]
-fn an_error_halts_the_run_without_a_prove() {
+fn an_exit_but_zero_proves_nothing() {
     let mut g = graph();
-    let trace = run::run(
+    let exit = run::run(
         &mut g.conn,
-        &runner(10),
-        &implement_verify(BROKEN, Accept::Auto),
+        &runner(),
+        &script(
+            "run-unanswered",
+            "printf 'partial'; printf 'why' >&2; exit 1",
+        ),
         &g.build,
     )
     .unwrap();
-    assert_eq!(trace.records.len(), 1);
     assert_eq!(
-        trace.end,
-        End::Halted(Halt::Abort {
-            step: 1,
-            abort: Abort::Exit(3)
-        })
+        exit.end,
+        End::Unanswered(Abort::Exit(NonZeroI32::new(1).unwrap()))
     );
+    assert_eq!(exit.stdout, b"partial");
+    assert_eq!(exit.stderr, b"why");
     assert_eq!(proof(&g.conn, &g.build), None);
-    released(&g);
-}
-
-#[test]
-fn a_loop_that_never_passes_halts_at_the_step_limit() {
-    let mut g = graph();
-    let trace = run::run(
-        &mut g.conn,
-        &runner(5),
-        &implement_verify(ALWAYS, Accept::Auto),
-        &g.build,
-    )
-    .unwrap();
-    assert_eq!(trace.records.len(), 5);
-    assert_eq!(trace.end, End::Halted(Halt::Limit));
-    assert_eq!(proof(&g.conn, &g.build), None);
-    released(&g);
-}
-
-#[test]
-fn an_undefined_transition_halts_the_run() {
-    let mut g = graph();
-    let bound = binding::bind(
-        Machine::new(
-            step(Some(Target::Final(0)), None, &[]),
-            Vec::new(),
-            vec![Accept::Auto],
-        )
-        .unwrap(),
-        vec![Binding::Check(script(("run-check-rejects", "exit 1")))],
-    )
-    .unwrap();
-    let trace = run::run(&mut g.conn, &runner(10), &bound, &g.build).unwrap();
-    assert_eq!(
-        trace.records,
-        [Record {
-            step: 0,
-            symbol: Symbol::Fail,
-            output: Hash::of(b"")
-        }]
-    );
-    assert_eq!(
-        trace.end,
-        End::Halted(Halt::Stuck {
-            step: 0,
-            symbol: Symbol::Fail
-        })
-    );
     released(&g);
 }
 
@@ -308,8 +160,8 @@ fn an_unaccepted_dependency_blocks_the_run() {
     praxis_graph::reject(&mut g.conn, &g.design).unwrap();
     let refused = run::run(
         &mut g.conn,
-        &runner(10),
-        &implement_verify(PASS, Accept::Auto),
+        &runner(),
+        &script("run-blocked", "cat"),
         &g.build,
     );
     assert!(matches!(refused, Err(Error::Blocked(claim)) if claim == g.design));
@@ -320,12 +172,7 @@ fn an_unaccepted_dependency_blocks_the_run() {
 fn a_held_claim_does_not_run() {
     let mut g = graph();
     praxis_graph::acquire(&g.conn, &g.build, "other", Duration::from_secs(60)).unwrap();
-    let refused = run::run(
-        &mut g.conn,
-        &runner(10),
-        &implement_verify(PASS, Accept::Auto),
-        &g.build,
-    );
+    let refused = run::run(&mut g.conn, &runner(), &script("run-held", "cat"), &g.build);
     assert!(matches!(
         refused,
         Err(Error::Graph(praxis_graph::Error::Held(claim))) if claim == g.build

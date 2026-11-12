@@ -9,11 +9,10 @@ use std::path::{Path, PathBuf};
 
 // Leaves import nothing; `core` is the one composition; each interface
 // translates `core` and reaches past it to nothing.
-const IMPORTS: [(&str, &[&str]); 7] = [
+const IMPORTS: [(&str, &[&str]); 6] = [
     ("cas", &[]),
     ("graph", &[]),
-    ("machine", &[]),
-    ("core", &["cas", "graph", "machine"]),
+    ("core", &["cas", "graph"]),
     ("cli", &["core"]),
     ("mcp", &["core"]),
     ("tui", &["core"]),

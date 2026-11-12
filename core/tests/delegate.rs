@@ -1,9 +1,11 @@
 //! The delegate subprocess of complete-spec `:159-169` and `:232-241`: input
-//! on stdin (PD12), exit codes to events, the timeout, the grace before
-//! SIGKILL, and the group.
+//! on stdin (PD12), the answer on stdout and the trace on stderr, the exit
+//! code whether it answered (PD41), the timeout, the grace before SIGKILL,
+//! and the group.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use praxis_core::delegate::{self, Abort, Event};
+use praxis_core::delegate::{self, Abort, End};
+use std::num::NonZeroI32;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
@@ -13,10 +15,14 @@ fn sh(script: &str) -> Command {
     command
 }
 
-fn event(script: &str) -> Event {
+fn end(script: &str) -> End {
     delegate::run(sh(script), Vec::new(), Duration::from_secs(10))
         .unwrap()
-        .event
+        .end
+}
+
+fn exit(code: i32) -> End {
+    End::Unanswered(Abort::Exit(NonZeroI32::new(code).unwrap()))
 }
 
 // A pid the script printed is gone soon after `run` returns. Its parent shell
@@ -34,53 +40,61 @@ fn gone(stdout: &[u8]) -> bool {
     })
 }
 
+// Exit 0 answered; every other end did not, exit 1 included (PD41).
 #[test]
-fn exit_codes_map_to_events() {
-    assert_eq!(event("exit 0"), Event::Done);
-    assert_eq!(event("exit 1"), Event::Fail);
-    assert_eq!(event("exit 3"), Event::Error(Abort::Exit(3)));
+fn only_exit_zero_answers() {
+    assert_eq!(end("exit 0"), End::Answered);
+    assert_eq!(end("exit 1"), exit(1));
+    assert_eq!(end("exit 3"), exit(3));
     assert!(matches!(
-        event("kill -9 $$"),
-        Event::Error(Abort::Signaled(_))
+        end("kill -9 $$"),
+        End::Unanswered(Abort::Signaled(_))
     ));
 }
 
 #[test]
-fn stdout_is_the_output() {
-    let exit = delegate::run(
-        sh("printf 'the material'"),
+fn stdout_is_the_answer_and_stderr_the_trace() {
+    let ran = delegate::run(
+        sh("printf 'the answer'; printf 'the trace' >&2"),
         Vec::new(),
         Duration::from_secs(10),
     )
     .unwrap();
-    assert_eq!(exit.stdout, b"the material");
+    assert_eq!(ran.stdout, b"the answer");
+    assert_eq!(ran.stderr, b"the trace");
 }
 
 #[test]
 fn the_input_arrives_on_stdin_and_ends() {
-    let exit = delegate::run(
+    let ran = delegate::run(
         sh("cat; echo end"),
         b"the context\n".to_vec(),
         Duration::from_secs(10),
     )
     .unwrap();
-    assert_eq!(exit.event, Event::Done);
-    assert_eq!(exit.stdout, b"the context\nend\n");
+    assert_eq!(ran.end, End::Answered);
+    assert_eq!(ran.stdout, b"the context\nend\n");
 }
 
-// Larger than a pipe buffer in both directions: neither pipe stalls the run.
+// Larger than a pipe buffer on all three pipes: none stalls the run.
 #[test]
 fn a_large_input_passes_through_whole() {
     let input: Vec<u8> = (0..1 << 20).map(|i: u32| i.to_le_bytes()[0]).collect();
-    let exit = delegate::run(sh("cat"), input.clone(), Duration::from_secs(10)).unwrap();
-    assert_eq!(exit.event, Event::Done);
-    assert_eq!(exit.stdout, input);
+    let ran = delegate::run(
+        sh("tee /dev/stderr"),
+        input.clone(),
+        Duration::from_secs(10),
+    )
+    .unwrap();
+    assert_eq!(ran.end, End::Answered);
+    assert_eq!(ran.stdout, input);
+    assert_eq!(ran.stderr, input);
 }
 
 #[test]
 fn a_delegate_may_exit_without_reading_its_input() {
-    let exit = delegate::run(sh("exit 1"), vec![0; 1 << 20], Duration::from_secs(10)).unwrap();
-    assert_eq!(exit.event, Event::Fail);
+    let ran = delegate::run(sh("exit 1"), vec![0; 1 << 20], Duration::from_secs(10)).unwrap();
+    assert_eq!(ran.end, exit(1));
 }
 
 // A limit long enough for `sh` to start and run its first line while the
@@ -88,11 +102,11 @@ fn a_delegate_may_exit_without_reading_its_input() {
 const LIMIT: Duration = Duration::from_secs(1);
 
 #[test]
-fn the_limit_ends_the_run_as_an_error() {
+fn the_limit_ends_the_run_unanswered() {
     let started = Instant::now();
-    let exit = delegate::run(sh("echo started; sleep 30"), Vec::new(), LIMIT).unwrap();
-    assert_eq!(exit.event, Event::Error(Abort::Timeout));
-    assert_eq!(exit.stdout, b"started\n");
+    let ran = delegate::run(sh("echo started; sleep 30"), Vec::new(), LIMIT).unwrap();
+    assert_eq!(ran.end, End::Unanswered(Abort::Timeout));
+    assert_eq!(ran.stdout, b"started\n");
     let took = started.elapsed();
     assert!(
         took < LIMIT + Duration::from_secs(2),
@@ -103,13 +117,13 @@ fn the_limit_ends_the_run_as_an_error() {
 #[test]
 fn a_delegate_that_ignores_sigterm_gets_sigkill_after_the_grace() {
     let started = Instant::now();
-    let exit = delegate::run(
+    let ran = delegate::run(
         sh("trap '' TERM; while :; do sleep 1; done"),
         Vec::new(),
         LIMIT,
     )
     .unwrap();
-    assert_eq!(exit.event, Event::Error(Abort::Timeout));
+    assert_eq!(ran.end, End::Unanswered(Abort::Timeout));
     let took = started.elapsed();
     assert!(
         took >= LIMIT + Duration::from_secs(2) && took < LIMIT + Duration::from_secs(5),
@@ -119,21 +133,21 @@ fn a_delegate_that_ignores_sigterm_gets_sigkill_after_the_grace() {
 
 #[test]
 fn the_timeout_reaches_the_whole_group() {
-    let exit = delegate::run(sh("sleep 30 & echo $!; wait"), Vec::new(), LIMIT).unwrap();
-    assert_eq!(exit.event, Event::Error(Abort::Timeout));
-    assert!(gone(&exit.stdout));
+    let ran = delegate::run(sh("sleep 30 & echo $!; wait"), Vec::new(), LIMIT).unwrap();
+    assert_eq!(ran.end, End::Unanswered(Abort::Timeout));
+    assert!(gone(&ran.stdout));
 }
 
 #[test]
 fn what_the_delegate_leaves_running_dies_with_it() {
     let started = Instant::now();
-    let exit = delegate::run(
+    let ran = delegate::run(
         sh("sleep 30 & echo $!"),
         Vec::new(),
         Duration::from_secs(10),
     )
     .unwrap();
-    assert_eq!(exit.event, Event::Done);
-    assert!(gone(&exit.stdout));
+    assert_eq!(ran.end, End::Answered);
+    assert!(gone(&ran.stdout));
     assert!(started.elapsed() < Duration::from_secs(2));
 }

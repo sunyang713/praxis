@@ -1,37 +1,37 @@
-//! The delegate protocol's process half (complete-spec `:159-169`,
-//! `:232-241`): a subprocess reads its whole context on stdin, Praxis keeps
-//! its stdout and turns its exit into a transition event (PD12: no context
-//! files). The delegate leads its own process group, so a signal to the group
-//! reaches everything it started.
+//! The delegate protocol's process half (PD41): a subprocess reads its whole
+//! context on stdin and writes its answer on stdout and its trace on stderr;
+//! its exit code says whether it answered (PD12: no context files). The
+//! delegate leads its own process group, so a signal to the group reaches
+//! everything it started.
 
 use std::io::{ErrorKind, Read, Write};
+use std::num::NonZeroI32;
 use std::os::unix::process::CommandExt;
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
-/// What a delegate's exit means to the machine (complete-spec `:236-241`).
+/// Whether a delegate answered (PD41).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Event {
-    /// Exit 0.
-    Done,
-    /// Exit 1: a substantive rejection.
-    Fail,
-    /// Anything else: no transition fires and the machine stops.
-    Error(Abort),
+pub enum End {
+    /// Exit 0: its stdout is its answer.
+    Answered,
+    /// Anything else.
+    Unanswered(Abort),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Abort {
-    Exit(i32),
+    Exit(NonZeroI32),
     Signaled(ExitStatus),
     Timeout,
 }
 
 #[derive(Debug)]
 pub struct Exit {
-    pub event: Event,
+    pub end: End,
     pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
 }
 
 /// SIGTERM's grace before SIGKILL (complete-spec `:169`). `run` returns
@@ -47,28 +47,33 @@ pub fn run(mut command: Command, input: Vec<u8>, limit: Duration) -> std::io::Re
         .process_group(0)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
         .spawn()?;
     let group = libc::pid_t::try_from(child.id()).map_err(std::io::Error::other)?;
     let mut sink = child
         .stdin
         .take()
         .ok_or_else(|| std::io::Error::other("spawned without a stdin pipe"))?;
-    let mut out = child
+    let out = child
         .stdout
         .take()
         .ok_or_else(|| std::io::Error::other("spawned without a stdout pipe"))?;
-    // Both pipes move on threads, so neither a full stdin nor a full stdout
-    // can stall the wait. Dropping `sink` closes stdin: the input's end. A
-    // delegate may exit before reading all of it; its exit is the result, so
-    // the broken pipe is not.
+    let err = child
+        .stderr
+        .take()
+        .ok_or_else(|| std::io::Error::other("spawned without a stderr pipe"))?;
+    // Every pipe moves on a thread, so no full pipe can stall the wait.
+    // Dropping `sink` closes stdin: the input's end. A delegate may exit
+    // before reading all of it; its exit is the result, so the broken pipe is
+    // not.
     let writer = std::thread::spawn(move || match sink.write_all(&input) {
         Err(e) if e.kind() == ErrorKind::BrokenPipe => Ok(()),
         written => written,
     });
-    let reader = std::thread::spawn(move || {
-        let mut bytes = Vec::new();
-        out.read_to_end(&mut bytes).map(|_| bytes)
-    });
+    let readers = [
+        std::thread::spawn(move || drain(out)),
+        std::thread::spawn(move || drain(err)),
+    ];
     let (sent, status) = mpsc::channel();
     std::thread::spawn(move || sent.send(child.wait()));
     let (exited, timed_out) = match status.recv_timeout(limit) {
@@ -92,21 +97,32 @@ pub fn run(mut command: Command, input: Vec<u8>, limit: Duration) -> std::io::Re
         }
     };
     signal(group, libc::SIGKILL)?;
-    let stdout = reader
-        .join()
-        .map_err(|panic| std::io::Error::other(format!("stdout reader panicked: {panic:?}")))??;
+    let [stdout, stderr] = readers.map(|reader| {
+        reader
+            .join()
+            .map_err(|panic| std::io::Error::other(format!("pipe reader panicked: {panic:?}")))?
+    });
     writer
         .join()
         .map_err(|panic| std::io::Error::other(format!("stdin writer panicked: {panic:?}")))??;
     let status = exited?;
-    let event = match (timed_out, status.code()) {
-        (true, _) => Event::Error(Abort::Timeout),
-        (false, Some(0)) => Event::Done,
-        (false, Some(1)) => Event::Fail,
-        (false, Some(code)) => Event::Error(Abort::Exit(code)),
-        (false, None) => Event::Error(Abort::Signaled(status)),
+    let end = match (timed_out, status.code()) {
+        (true, _) => End::Unanswered(Abort::Timeout),
+        (false, Some(code)) => {
+            NonZeroI32::new(code).map_or(End::Answered, |code| End::Unanswered(Abort::Exit(code)))
+        }
+        (false, None) => End::Unanswered(Abort::Signaled(status)),
     };
-    Ok(Exit { event, stdout })
+    Ok(Exit {
+        end,
+        stdout: stdout?,
+        stderr: stderr?,
+    })
+}
+
+fn drain(mut pipe: impl Read) -> std::io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    pipe.read_to_end(&mut bytes).map(|_| bytes)
 }
 
 // Signals every process in the group. ESRCH means the group has no process

@@ -1,6 +1,6 @@
 # Praxis
 
-Praxis is a proof-management calculus over a graph of claims. A claim is a proposition and a task at once. Six events — `claim`, `compose`, `revise`, `prove`, `accept`, `reject` — are the only writes, and an append-only log of them is the sole source of truth; every other table is a projection of the log. A machine is a tactic: a finite automaton whose steps run delegates, programs that turn a claim's context into bytes, and its last output becomes the claim's proof. Truth is a judgment separate from proof. Every read is a query, an s-expression whose value is a set of claims. Three interfaces — a TUI for a person, an MCP server for an LLM session, a CLI for scripts — translate their protocols into the same core functions. One SQLite file under `~/.praxis/`, Rust, local, bytes only.
+Praxis is a proof-management calculus over a graph of claims. A claim is a proposition and a task at once. Six events — `claim`, `compose`, `revise`, `prove`, `accept`, `reject` — are the only writes, and an append-only log of them is the sole source of truth; every other table is a projection of the log. A machine is one command: it reads a claim's context on stdin, writes its answer on stdout and its trace on stderr, and its exit code says whether it answered; an answer becomes the claim's proof. Truth is a judgment separate from proof, and the person makes it. Every read is a query, an s-expression whose value is a set of claims. Three interfaces — a TUI for a person, an MCP server for an LLM session, a CLI for scripts — translate their protocols into the same core functions. One SQLite file under `~/.praxis/`, Rust, local, bytes only.
 
 This file is the design. It overrides the `praxis-*` documents in djs's `artifacts/`, which are history. A decision lands as an edit to this file, in the same commit as any code it changes; the decisions are listed at the end.
 
@@ -11,31 +11,28 @@ flowchart TB
     mcpC["mcp: an LLM session"]
     cliC["cli: scripts"]
   end
-  coreC["core: runner, bindings, delegates, context, query, store, api"]
+  coreC["core: runner, delegates, context, query, store, api"]
   subgraph leaves["leaves: import nothing"]
     graphC["graph: log, projections, lease"]
-    machineC["machine: automaton, notation"]
     casC["cas: blobs by hash"]
   end
   db[("one SQLite file")]
-  proc["delegate: a subprocess"]
+  proc["machine: one command, a subprocess"]
   tuiC --> coreC
   mcpC --> coreC
   cliC --> coreC
   coreC --> graphC
-  coreC --> machineC
   coreC --> casC
   graphC --> db
   casC --> db
-  coreC -- "stdin: context; stdout: bytes; exit: σ" --> proc
+  coreC -- "stdin: context; stdout: answer; stderr: trace; exit 0: answered" --> proc
 ```
 
 | Area | Status | Code |
 |---|---|---|
 | Graph: log, projections, invariants, lease, snapshot, the log read back and replayed to a prefix | built | [`graph/`](graph/src/lib.rs), [`schema.sql`](graph/src/schema.sql) |
 | CAS | built | [`cas/`](cas/src/lib.rs) |
-| Machines: the automaton and its notation | built; analyses deferred (PD15) | [`machine/`](machine/src/lib.rs), [`notation.rs`](machine/src/notation.rs) |
-| Bindings, delegates, context, runner | built | [`core/`](core/src/lib.rs) |
+| Machines: delegates, context, runner | built; named machines and the work unbuilt (Open) | [`core/`](core/src/lib.rs) |
 | Query | built | [`query.rs`](core/src/query.rs) |
 | Store: what every interface opens | built | [`store.rs`](core/src/store.rs) |
 | API: the read and the write a wire protocol carries | built | [`api.rs`](core/src/api.rs) |
@@ -47,10 +44,10 @@ flowchart TB
 
 | Principle | Rule | Decision |
 |---|---|---|
-| Bytes only | Praxis stores, hashes, proves, and hands on the bytes a step prints. Files, repositories, and version control belong to the bindings. Praxis is publishable without djs. | PD17 |
+| Bytes only | Praxis stores, hashes, proves, and hands on the bytes a machine prints. Files, repositories, and version control belong to the machines. Praxis is publishable without djs. | PD17 |
 | No approval gates | No human gate stands between a proof and its acceptance. | PD2 |
-| An LLM is never an oracle | A verdict (`fail`) comes only from an executable's exit code, a decision procedure. | PD13 |
-| Each object in its own shape | Proof detail is typed tables; configuration is arguments; a delegate's context is length-prefixed records; a machine is its notation; a query is an s-expression. | PD4, PD14, PD19 |
+| A machine is no judge | Its exit code says only whether it answered; the person accepts. | PD13, PD34, PD41 |
+| Each object in its own shape | Proof detail is typed tables; configuration is arguments; a machine's context is length-prefixed records; a machine is a command; a query is an s-expression. | PD4, PD14, PD19, PD41 |
 | Extractable, layered | No path leaves `praxis/`. Leaves import nothing, `core` composes them, interfaces import `core` only. | PD8, PD9 |
 | Fix forward | The log only grows. A correction is a new event beside the old one. | — |
 | Derived or asked | A choice is derived from a source or a need, or asked. No constant without a derivation; no code without a caller. | — |
@@ -125,56 +122,26 @@ A `token` row is never deleted and its epoch only grows, both by trigger, so a h
 
 ## Machines
 
-### The automaton
+A machine is one command (PD40, PD41). Praxis runs every machine the same way: the executable, with no arguments, as a delegate.
 
-`M = (S, s₀, F, Σ, δ, V)`.
-
-| Part | Meaning |
+| Channel | Carries |
 |---|---|
-| S | the states: steps `S ∖ F`, in declaration order, and finals `F` |
-| s₀ | the first step; never final |
-| F | the finals, non-empty; each has an accept policy, `auto-accept` or hold |
-| Σ | `{done, fail}`, fixed |
-| δ | `(S ∖ F) × Σ ⇀ S`, partial |
-| V | for each step, the steps whose latest outputs it reads |
+| stdin | the claim's context |
+| stdout | the answer |
+| stderr | the trace |
+| exit code | whether it answered: 0 answered; any other code did not |
 
-A machine knows no claim, no prompt, and no graph. Every target it holds is a state (`Machine::new` refuses a dangling one).
+A machine is no judge. An answer proves the claim, and the person accepts it or not (PD34); a run never accepts. An LLM wrapped in a script, a compiler, a proof checker: each is a machine, and what it calls and how is the script's (PD35). A person who types a proof is one more machine (PD32).
 
-### Notation
+### Delegates
 
-```text
-machine      = "machine" name "{" declaration* transition* "}"
-declaration  = name "[" annotation ("," annotation)* "]"
-annotation   = "initial" | "final" | see | "auto-accept"
-see          = "see" name+
-transition   = name "--" event "-->" name
-event        = "done" | "fail"
-name         = [A-Za-z0-9_] [A-Za-z0-9_-]*
-```
+A delegate leads its own process group, reads its whole input on stdin, and prints its answer on stdout and its trace on stderr.
 
-A name is declared once and an annotation given once per declaration. `initial` is on the first non-final declaration and nowhere else. A final state has no `initial` and no `see`; `auto-accept` is on finals only. `see` names declared steps, never finals. A transition joins declared states, and none leaves a final. δ has one row per state and event. Keywords are positional, so a state may be named `done`.
-
-### Bindings
-
-β gives each step one binding. `bind` refuses a β whose length is not `|S ∖ F|`, and a prompt bound to a step with a `fail` transition (PD13). It does not refuse an `auto-accept` final reachable without a check (PD16).
-
-| Binding | Type | Runs as | Event |
-|---|---|---|---|
-| Prompt (bytes) | Context → Artifact | `claude -p`, started in the configured directory; stdin is the prompt's bytes, then the context | `done`; a nonzero exit from claude is `error` |
-| Check (path) | Context → Σ × Artifact | the executable, no arguments; stdin is the context | exit 0 `done`, exit 1 `fail` |
-
-## Delegates
-
-### Process
-
-A delegate leads its own process group, reads its whole input on stdin, and prints its output on stdout.
-
-| Outcome | Event |
+| Outcome | End |
 |---|---|
-| exit 0 | `done` |
-| exit 1 | `fail` |
-| any other exit, or a signal | `error`: no transition fires, and the machine stops |
-| the time limit | SIGTERM to the group, then SIGKILL after `GRACE`; `error` |
+| exit 0 | answered |
+| any other exit, or a signal | unanswered |
+| the time limit | SIGTERM to the group, then SIGKILL after `GRACE`; unanswered |
 
 When the leader exits, whatever it left in its group is killed: a delegate has no side channels. A delegate has no Praxis access and makes no graph write.
 
@@ -182,23 +149,22 @@ When the leader exits, whatever it left in its group is killed: a delegate has n
 
 ```text
 context = record("request", request)
-          for each dependency, by id:      record("dependency <id> request", …) record("dependency <id> proof", …)
-          for each step in V(s) that ran:  record("from <step index>", output)
+          for each dependency, by id:  record("dependency <id> request", …) record("dependency <id> proof", …)
 record(key, value) = key " " byte-length(value) "\n" value "\n"
 ```
 
-A length, not a delimiter, ends each value, so the form is total over any bytes. The first header is where a prompt's text ends. The claim id is absent: a delegate has no Praxis access, so the id would be inert.
+A length, not a delimiter, ends each value, so the form is total over any bytes. The claim id is absent: a delegate has no Praxis access, so the id would be inert.
 
 ## The runner
 
-`run (runner, bound machine, claim)`:
+`run (runner, machine, claim)`:
 
 1. Read the request and each dependency. Every dependency must be true and proved, or the run is refused (`Blocked`).
 2. Acquire a lease of `limit + GRACE`.
-3. From s₀, for at most `runner.steps` steps: renew the lease; run the step's binding on the context; on `error`, halt (`Abort`); store the output in the CAS; follow δ. Undefined: halt (`Stuck`). A final: proved. A step: continue, that step's output replacing its previous one.
-4. Proved: renew, `prove_holding` with the last output's hash as the proof (PD15), release, then accept if the final has `auto-accept`. Halted: release; nothing is proven.
+3. Run the machine on the context.
+4. Answered: store the answer in the CAS, renew, `prove_holding` with its hash as the proof, release. Unanswered: release; nothing is proven.
 
-Prove precedes release and release precedes accept: the fence refuses a prove without the live lease, and a live lease refuses an accept. The trace — each step's index, symbol, and output hash, and how the run ended — is held in memory; a run leaves its events and its blobs, nothing else.
+Prove precedes release: the fence refuses a prove without the live lease. The run returns how the machine ended, its answer, and its trace, held in memory; a run leaves its events and its answer's blob, nothing else. Recording each execution is the work's (PD43, Open).
 
 ## The query
 
@@ -305,7 +271,7 @@ Glyphs, one per dimension; candidates until judged on screen:
 | focus | no, yes | blank, `◆` |
 | fold (`part`) | leaf, open, folded | blank, `▾`, `▸` and the count it hides |
 
-Only the runner takes a lease, so a live lease is a running delegate.
+Only the runner takes a lease, so a live lease is a running machine.
 
 ### API
 
@@ -351,13 +317,13 @@ Imports `core` only. Its commands are unspecified.
 
 ## Deployment in djs
 
-These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). Praxis receives them as the `Claude` value: a program and a directory.
+These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). The first three hold in djs's machine scripts, which Praxis runs as it runs any machine (PD41, PD42).
 
 | Rule | Decision |
 |---|---|
-| Every prompt runs through djs's one `claude` wrapper | PD5 |
+| A machine that calls `claude` runs djs's one `claude` wrapper | PD5 |
 | `claude` runs from `~/workspace` | PD11 |
-| A delegate's session is a copy of the main session's environment | D33 |
+| Its session is a copy of the main session's environment | D33 |
 | `praxis-tui` installs as `~/workspace/bin/djs-praxis-tui` (`RUST_BINS`), and the zsh alias `pxt` runs it | PD26 |
 | `praxis-mcp` installs as `~/workspace/bin/djs-praxis-mcp` (`RUST_BINS`); `claude/mcp.json` names the server `praxis`, so its tools are `mcp__praxis__query` and `mcp__praxis__mutate` | PD28 |
 
@@ -373,18 +339,17 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | CAS manifests and file trees | PD17 |
 | Capability tokens and roles | PD10 |
 | The March benchmarks as evidence | PD7 |
+| A state machine over steps: the automaton, its notation, bindings of two kinds, auto-accept | PD40, PD41 |
 
 ## Open
 
 | Question | State |
 |---|---|
 | Relation union is not a primitive, so the reject cascade (the closure of `part ∪ (converse dep)`) has no query | open, no caller |
-| Who accepts beyond `auto-accept` | deferred (PD6); the TUI and the MCP accept for now (PD27), and an LLM session that proves can accept its own proof |
+| Who accepts through the MCP | deferred (PD6); the person accepts (PD34), and the TUI and the MCP accept for now (PD27), so an LLM session that proves can accept its own proof |
 | The receipt cursor | deferred with PD6 |
-| Persisted runs and named machines (`run` and `machine` tables): running a machine from the TUI, observing a run | unbuilt |
+| Named machines and the work (PD42, PD43): a machine's script stored by hash, each execution recorded with its machine, context, trace, answer, and exit code, the proof pointing at the work that answered; running a machine from the TUI | unbuilt |
 | An edge between two claims that exist, from the TUI: its creates join the cursor's claim only to a new one | no caller in the TUI; the MCP's `mutate` writes one (PD27) |
-| Static analyses, machine algebra, a machine's canonical form and hash | deferred (PD15) |
-| The adversarial machine | after the interfaces (PD18) |
 | Keys and glyphs | candidates on screen; the user judges them |
 
 ## Decisions
@@ -395,19 +360,19 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | PD2 | No human approval gates. | 2026-11-05 |
 | PD3 | Linters, `djs-vis`, typesetting, and toolchains have no Praxis counterpart; Praxis calls them as functions. | 2026-11-05 |
 | PD4 | No s-expressions; each object takes the form it already has: proof detail as typed tables, configuration as arguments. Revisit for a tree of terms (done by PD19). | 2026-11-06 |
-| PD5 | Praxis owns the LLM call: a function is a prompt run through one `claude` wrapper, or an executable. A rule of djs's deployment since PD17. | 2026-11-06 |
-| PD6 | Who accepts stays open; `auto-accept` on a final is the only accept path until a machine needs an acceptor. | deferred |
+| PD5 | Praxis owns the LLM call: a function is a prompt run through one `claude` wrapper, or an executable. A rule of djs's deployment since PD17. Since PD41 every machine is an executable, and one that calls `claude` runs the wrapper itself. | 2026-11-06 |
+| PD6 | Who accepts stays open; `auto-accept` on a final is the only accept path until a machine needs an acceptor. Since PD34 and PD40 there is no `auto-accept`: the person accepts. | deferred |
 | PD7 | The March benchmarks are not evidence. | 2026-11-06 |
 | PD8 | Praxis lives in djs as `praxis/`, extractable: no path leaves it. | 2026-11-06 |
-| PD9 | Leaves `cas`, `graph`, `machine` import nothing; `core` composes them; `cli`, `mcp`, `tui` import `core` only. | 2026-11-06 |
+| PD9 | Leaves `cas`, `graph`, `machine` import nothing; `core` composes them; `cli`, `mcp`, `tui` import `core` only. Since PD40 the leaves are `cas` and `graph`. | 2026-11-06 |
 | PD10 | Tokens are the claim mutex and nothing more: one universal role, not a crate. | 2026-11-06 |
 | PD11 | `claude` runs from `~/workspace`. A rule of djs's deployment since PD17. | 2026-11-06 |
 | PD12 | A delegate's context is on its stdin; its result is its stdout. No files, no folder. | 2026-11-06 |
-| PD13 | An LLM is never an oracle: a prompt's event is always `done`; `fail` comes only from a check's exit code. | 2026-11-06 |
+| PD13 | An LLM is never an oracle: a prompt's event is always `done`; `fail` comes only from a check's exit code. Since PD41 the exit code says whether the machine answered, and the judge is the person (PD34). | 2026-11-06 |
 | PD14 | The context is records of a header line `<key…> <byte length>`, the bytes, `\n`. Revisit if ASN.1 with COER is adopted. | 2026-11-06 |
-| PD15 | The proof is the last step's output. Static analyses, algebra, and canonical form are deferred; implement-verify is a test fixture; red/blue adversarial stays a bet. | 2026-11-08 |
-| PD16 | `bind` does not refuse an `auto-accept` final reachable without a check. | 2026-11-08 |
-| PD17 | Praxis is bytes only and publishable without djs; files, repositories, and version control belong to the bindings. | 2026-11-08 |
+| PD15 | The proof is the last step's output. Static analyses, algebra, and canonical form are deferred; implement-verify is a test fixture; red/blue adversarial stays a bet. Since PD40 a machine is one step, its answer is the proof, and the rest is moot. | 2026-11-08 |
+| PD16 | `bind` does not refuse an `auto-accept` final reachable without a check. Moot since PD40. | 2026-11-08 |
+| PD17 | Praxis is bytes only and publishable without djs; files, repositories, and version control belong to the bindings. Since PD41, to the machines. | 2026-11-08 |
 | PD18 | Interfaces before more machines: the TUI first, then the MCP. | 2026-11-08 |
 | PD19 | The query is an s-expression over eight primitives: `*`, a claim id, a named set; a named relation; union, intersection, difference; converse; closure (one or more steps); image. | 2026-11-09 |
 | PD20 | The TUI has one tick for everything periodic: 1 s. | 2026-11-09 |
@@ -420,3 +385,5 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | PD27 | The MCP is two tools, `query` and `mutate`, over `core::api`'s `Query` and `Mutation`, which a published API would share. A mutation is exactly one event, picked by its fields, so `revise` is no verb of its own. The MCP may `accept`, for now; edges join claims that exist. | 2026-11-11 |
 | PD28 | djs installs the MCP as `djs-praxis-mcp`, the server `praxis` in `claude/mcp.json`. A rule of djs's deployment. | 2026-11-11 |
 | PD37 | A claim's proof replaces its material: the projection `proof`, `proof_dep`, the set `proved`. The log, once the `proof` table, is `log`, its detail `log_<type>`; "event" keeps its senses. The proof's fields (its machine, context, trace, output, verdict) come next. | 2026-11-11 |
+| PD40 | The state-machine layer goes: the `machine` crate (the tuple, the notation, `bind`'s fail-edge rule) and the runner's walk over states; git keeps them. A machine is one step. | 2026-11-11 |
+| PD41 | One binding, no kinds: a machine is one command, run the same way every time: stdin the context, stdout the answer, stderr the trace, the exit code whether it answered. | 2026-11-11 |

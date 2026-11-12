@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_core::context::{self, Context, Dependency, Name, NotAName};
-use praxis_core::delegate::{self, Event};
+use praxis_core::delegate::{self, End};
 use std::collections::BTreeMap;
 use std::process::Command;
 use std::time::Duration;
@@ -13,7 +13,7 @@ fn name(text: &str) -> Name {
 }
 
 #[test]
-fn records_are_the_request_then_dependencies_by_id_then_outputs_by_state() {
+fn records_are_the_request_then_dependencies_by_id() {
     let context = Context {
         request: b"implement the auth handler".to_vec(),
         dependencies: BTreeMap::from([
@@ -32,7 +32,6 @@ fn records_are_the_request_then_dependencies_by_id_then_outputs_by_state() {
                 },
             ),
         ]),
-        from: BTreeMap::from([(name("implement"), b"out".to_vec())]),
     };
     assert_eq!(
         String::from_utf8(context::encode(&context)).unwrap(),
@@ -40,8 +39,7 @@ fn records_are_the_request_then_dependencies_by_id_then_outputs_by_state() {
          dependency px-a1 request 6\ndesign\n\
          dependency px-a1 proof 4\nspec\n\
          dependency px-b2 request 1\nb\n\
-         dependency px-b2 proof 1\nB\n\
-         from implement 3\nout\n"
+         dependency px-b2 proof 1\nB\n"
     );
 }
 
@@ -50,7 +48,6 @@ fn an_empty_value_is_a_zero_length_record() {
     let context = Context {
         request: Vec::new(),
         dependencies: BTreeMap::new(),
-        from: BTreeMap::new(),
     };
     assert_eq!(context::encode(&context), b"request 0\n\n");
 }
@@ -63,27 +60,36 @@ fn a_name_is_one_header_word() {
         .for_each(|text| assert_eq!(text.parse::<Name>(), Err(NotAName(text.to_owned()))));
 }
 
-// A check splits the context with `read` and `dd bs=1 count=<length>`, and
-// prints each record back as `[key]value]`. Proofs that look like headers,
-// hold NUL, or end without a newline come through whole: lengths, not lines,
-// end them. `dd bs=1` reads one byte per read(2), so it stops at the length;
-// `head -c` buffers, and on a pipe it swallowed every record after the first.
+// A machine splits the context with `read` and `dd bs=1 count=<length>`, and
+// prints each record back as `[key]value]`. Values that look like headers,
+// hold NUL, are only newlines, or end without a newline come through whole:
+// lengths, not lines, end them. `dd bs=1` reads one byte per read(2), so it
+// stops at the length; `head -c` buffers, and on a pipe it swallowed every
+// record after the first.
 #[test]
-fn a_shell_check_reads_every_record_back() {
-    let proof = b"request 3\nabc\n# heading\nfrom x 1\n\0\xff no newline".to_vec();
+fn a_shell_machine_reads_every_record_back() {
+    let proof = b"request 3\nabc\n# heading\ndependency x proof 1\n\0\xff no newline".to_vec();
     let context = Context {
-        request: b"from forged 5\n".to_vec(),
-        dependencies: BTreeMap::from([(
-            name("px-a1"),
-            Dependency {
-                request: Vec::new(),
-                proof: proof.clone(),
-            },
-        )]),
-        from: BTreeMap::from([(name("implement"), b"\n\n".to_vec())]),
+        request: b"dependency forged request 5\n".to_vec(),
+        dependencies: BTreeMap::from([
+            (
+                name("px-a1"),
+                Dependency {
+                    request: Vec::new(),
+                    proof: proof.clone(),
+                },
+            ),
+            (
+                name("px-a2"),
+                Dependency {
+                    request: b"\n\n".to_vec(),
+                    proof: Vec::new(),
+                },
+            ),
+        ]),
     };
-    let mut check = Command::new("/bin/sh");
-    check.args([
+    let mut machine = Command::new("/bin/sh");
+    machine.args([
         "-c",
         r#"while IFS= read -r header; do
              printf '[%s]' "${header% *}"
@@ -92,16 +98,17 @@ fn a_shell_check_reads_every_record_back() {
              printf ']'
            done"#,
     ]);
-    let exit = delegate::run(check, context::encode(&context), Duration::from_secs(10)).unwrap();
-    assert_eq!(exit.event, Event::Done);
+    let ran = delegate::run(machine, context::encode(&context), Duration::from_secs(10)).unwrap();
+    assert_eq!(ran.end, End::Answered);
     assert_eq!(
-        exit.stdout,
+        ran.stdout,
         [
-            &b"[request]from forged 5\n]"[..],
+            &b"[request]dependency forged request 5\n]"[..],
             b"[dependency px-a1 request]]",
             b"[dependency px-a1 proof]",
             &proof,
-            b"][from implement]\n\n]",
+            b"][dependency px-a2 request]\n\n]",
+            b"[dependency px-a2 proof]]",
         ]
         .concat()
     );
