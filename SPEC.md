@@ -131,7 +131,7 @@ A machine is one command (PD40, PD41). Praxis runs every machine the same way: t
 | stderr | the trace |
 | exit code | whether it answered: 0 answered; any other code did not |
 
-A machine is no judge. An answer proves the claim, and the person accepts it or not (PD34); a run never accepts. An LLM wrapped in a script, a compiler, a proof checker: each is a machine, and what it calls and how is the script's (PD35). A person who types a proof is one more machine (PD32). The first is `praxis/machines/claude-once`: the wrapper (PD35) and the context to `claude -p` under a session id it picks (PD45), the reply on stdout, the session's transcript, found by that id under `~/.claude/projects/`, on stderr.
+A machine is no judge. An answer proves the claim, and the person accepts it or not (PD34); a run never accepts. An LLM wrapped in a script, a compiler, a proof checker: each is a machine, and what it calls and how is the script's (PD35). A person who types a proof is one more machine (PD32). The first is `praxis/machines/claude-once`: the wrapper (PD35) and the context to `claude -p --output-format stream-json --verbose` under a session id it picks (PD45). Each event, one JSON object a line, goes to stderr as it arrives, and what `claude` wrote on its own stderr follows it (PD54); the stream's last line is a `result`, and its `result` text, read by `jq`, is the answer on stdout. Its exit is `claude`'s; when `claude` exits 0 and the stream ends on no `result`, `jq -e`'s 4. `--print` refuses stream-json without `--verbose` ("When using --print, --output-format=stream-json requires --verbose", `claude` 2.1.311).
 
 ### Delegates
 

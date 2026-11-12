@@ -370,7 +370,17 @@ fn claude_once_answers_through_a_real_claude() {
             .collect::<String>()
     );
     assert_eq!(exit.end, End::Answered);
-    assert!(String::from_utf8_lossy(&exit.stderr).contains("\"sessionId\""));
+    // The trace is the stream-json events (PD54): the session named, the
+    // `result` last.
+    assert!(trace.contains("\"session_id\""));
+    assert!(
+        trace
+            .lines()
+            .rev()
+            .find(|line| line.starts_with('{'))
+            .is_some_and(|line| line.contains("\"type\":\"result\"")),
+        "{trace}"
+    );
     assert_eq!(
         proof(&conn, &claim).map(|work| work.answer),
         Some(Hash::of(&exit.stdout).to_string())

@@ -1,29 +1,37 @@
 #!/usr/bin/env sh
 # claude-once: the one-shot LLM machine (PD41, PD42). The claim's context on
-# stdin goes to `claude -p` after a wrapper (PD35); the reply is the answer on
-# stdout, and the session's transcript, then what `claude` wrote on stderr,
-# is the trace on stderr. The session id is this script's own pick (PD45).
-# `claude` is whatever PATH finds first, and it runs in the directory the
-# machine was started in (PD50): this script names no path of any one
-# deployment (PD49).
+# stdin goes to `claude -p` after a wrapper (PD35). `claude` writes its
+# events as stream-json, one JSON object a line (PD54), which `--print`
+# allows only with `--verbose`; each is handed on to stderr, the trace, as it
+# arrives, and what `claude` wrote on its own stderr ends the trace. The
+# stream's last line is the `result`, and its text is the answer on stdout,
+# when `claude` answered and when it failed. The session id is this script's
+# own pick (PD45), named in the stream's events. `claude` and `jq` are
+# whatever PATH finds first, and `claude` runs in the directory the machine
+# was started in (PD50): this script names no path of any one deployment
+# (PD49).
 #
 # `claude` writes its stderr to a file of its own, not to this script's: it
-# leaves the pipes it inherits non-blocking, so a `cat` of a transcript past
-# the pipe's 64 KiB into a pipe it touched fails with EAGAIN. When `claude`
-# fails, the script hands on what it has, perhaps no transcript but always
-# `claude`'s stderr, and exits with `claude`'s status.
+# leaves the pipes it inherits non-blocking, and a write past a full pipe it
+# touched fails with EAGAIN. The script exits with `claude`'s status; when
+# `claude` exits 0 and the stream ends on no `result`, with `jq`'s.
 set -eu
 session=$(uuidgen | tr '[:upper:]' '[:lower:]')
 said=$(mktemp)
-trap 'rm -f "$said"' EXIT
-status=0
+stream=$(mktemp)
+code=$(mktemp)
+trap 'rm -f "$said" "$stream" "$code"' EXIT
 {
-	printf '%s\n\n' "You are a machine in Praxis, proving one claim. After this paragraph comes the claim's context as records, each a header line \`<key> <byte length>\`, then exactly that many bytes, then a newline. \`request\` is the claim. Each \`dependency <id> request\` and \`dependency <id> proof\` is a claim this one depends on, already accepted, and its proof. Do what the request asks. Your reply is the claim's proof: a person reads it and accepts or rejects the claim. Reply with the proof alone."
-	cat
-} | claude -p --session-id "$session" 2>"$said" || status=$?
-projects=$HOME/.claude/projects
-transcript=
-[ ! -d "$projects" ] || transcript=$(find "$projects" -maxdepth 2 -name "$session.jsonl")
-[ -z "$transcript" ] || cat "$transcript" >&2
+	status=0
+	{
+		printf '%s\n\n' "You are a machine in Praxis, proving one claim. After this paragraph comes the claim's context as records, each a header line \`<key> <byte length>\`, then exactly that many bytes, then a newline. \`request\` is the claim. Each \`dependency <id> request\` and \`dependency <id> proof\` is a claim this one depends on, already accepted, and its proof. Do what the request asks. Your reply is the claim's proof: a person reads it and accepts or rejects the claim. Reply with the proof alone."
+		cat
+	} | claude -p --session-id "$session" --output-format stream-json --verbose 2>"$said" || status=$?
+	printf '%s\n' "$status" >"$code"
+} | tee "$stream" >&2
 cat "$said" >&2
+read_status=0
+tail -n 1 "$stream" | jq -e -j 'select(.type == "result") | .result // (.errors // [] | join("\n"))' || read_status=$?
+status=$(cat "$code")
+[ "$status" -ne 0 ] || status=$read_status
 exit "$status"
