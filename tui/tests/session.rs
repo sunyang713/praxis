@@ -10,6 +10,7 @@ use praxis_tui::{Input, State, Time};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
+use ratatui::style::Color;
 use ratatui::widgets::Widget;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -169,9 +170,9 @@ fn a_person_builds_a_graph_and_reads_it_back() {
         ],
     );
     // In layers a box is the claim's glyph and id; the detail pane holds
-    // the request.
+    // the request, a cell inside its rule (P49).
     assert!(shows(&state, "◉ px-4"));
-    assert!(shows(&state, "│Design the two panes"));
+    assert!(shows(&state, "│ Design the two panes"));
     assert!(shows(&state, "proved · stale"));
 
     // Back in `part`, the root refuses accept: its parts are open.
@@ -440,5 +441,91 @@ fn the_detail_pane_lists_the_work_and_w_pages_the_proofs_trace() {
     let state = perform(&mut conn, &shell, state, key('w')).expect("w does not quit");
     assert!(shows(&state, &format!("{claim} has no proof")));
     assert!(pages.try_recv().is_err());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+// A claim in flight frames the detail pane in its margin (P49): rounded,
+// titled with the spinner, its color alternating with the tick. The pane's
+// text stands where it stood before the run, during it, and after it.
+#[test]
+fn a_claim_in_flight_frames_the_detail_pane_and_moves_no_text() {
+    let dir = std::env::temp_dir().join(format!("praxis-tui-flight-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("machines")).unwrap();
+    let focus = dir.join("focus");
+    std::fs::write(&focus, "").unwrap();
+    let path = dir.join("praxis.db");
+    let mut conn = store::open(&path).unwrap();
+    let claim = store::claim(&mut conn, "say done, slowly").unwrap();
+    let (ran, ends) = mpsc::channel();
+    let shell = Shell {
+        store: path,
+        focus: focus.clone(),
+        machines: dir.join("machines"),
+        machine: MACHINE.to_vec(),
+        ran,
+        page: mpsc::channel().0,
+    };
+    let machine = dir.join("machines").join("slow");
+    std::fs::write(&machine, "#!/bin/sh\nsleep 2\nprintf done\n").unwrap();
+    std::fs::set_permissions(&machine, std::fs::Permissions::from_mode(0o755)).unwrap();
+    // Where `text` starts in the drawn frame, as a cell; and the detail
+    // pane's frame corner's color, if it has one (the pane starts at 60).
+    let look = |state: &State, text: &str| {
+        let mut buf = Buffer::empty(AREA);
+        state.render(AREA, &mut buf);
+        let cells = || (0..AREA.height).flat_map(|y| (0..AREA.width).map(move |x| (x, y)));
+        let at = cells().find(|&(x, y)| {
+            text.chars().zip(x..).all(|(c, x)| {
+                buf.cell((x, y))
+                    .is_some_and(|cell| cell.symbol() == c.to_string())
+            })
+        });
+        let corner = cells()
+            .filter(|&(x, _)| x >= 60)
+            .find_map(|(x, y)| buf.cell((x, y)).filter(|cell| cell.symbol() == "╭"))
+            .map(|cell| cell.fg);
+        (at, corner)
+    };
+    let state = State::new(
+        read(&conn, &focus, Time::Live).unwrap(),
+        "focus".parse::<Name>().unwrap(),
+        "~/a-test/.praxis".to_owned(),
+        0,
+    );
+    let heading = format!("{claim}  open");
+    let (before, none) = look(&state, &heading);
+    assert!(before.is_some());
+    assert_eq!(none, None);
+    let m = Input::Key(KeyEvent::new(KeyCode::Char('M'), KeyModifiers::SHIFT));
+    let state = perform(&mut conn, &shell, state, m).expect("M does not quit");
+    // Ticks re-read the store until the run's lease shows.
+    let tick = |state: State, conn: &mut store::Connection| {
+        std::thread::sleep(Duration::from_millis(50));
+        perform(conn, &shell, state, Input::Tick { now: 0 }).expect("a tick does not quit")
+    };
+    let state = (0..40).fold(state, |state, _| {
+        if look(&state, &heading).1.is_some() {
+            state
+        } else {
+            tick(state, &mut conn)
+        }
+    });
+    let (during, first) = look(&state, &heading);
+    assert_eq!(during, before);
+    assert!(shows(&state, "in flight ─"));
+    let state = tick(state, &mut conn);
+    let (_, second) = look(&state, &heading);
+    assert!(
+        matches!(
+            [first, second],
+            [Some(Color::Cyan), Some(Color::DarkGray)] | [Some(Color::DarkGray), Some(Color::Cyan)]
+        ),
+        "{first:?} {second:?}"
+    );
+    let end = ends.recv_timeout(Duration::from_secs(10)).unwrap();
+    let state = perform(&mut conn, &shell, state, end).expect("an end does not quit");
+    let (after, gone) = look(&state, &format!("{claim}  proved"));
+    assert_eq!(after, before);
+    assert_eq!(gone, None);
     std::fs::remove_dir_all(&dir).unwrap();
 }

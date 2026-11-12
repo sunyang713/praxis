@@ -7,11 +7,11 @@ use crate::{Drawn, End, KEYS, Mode, Purpose, SHAPES, State, Time, screen, shapes
 use praxis_core::query::{self, Name, Part, Structure};
 use praxis_core::store::{self, Event, Snapshot};
 use ratatui::buffer::Buffer;
-use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::layout::{Constraint, Layout, Margin, Rect};
 use ratatui::style::{Color, Modifier, Style, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{
-    Block, Borders, List, ListItem, ListState, Paragraph, StatefulWidget, Widget, Wrap,
+    Block, BorderType, Borders, List, ListItem, ListState, Paragraph, StatefulWidget, Widget, Wrap,
 };
 use std::collections::BTreeSet;
 
@@ -23,6 +23,9 @@ const SPINNER: [&str; 4] = ["◐", "◓", "◑", "◒"];
 const STALE: &str = "↻";
 const SUPERSEDED: &str = "⊘";
 const FOCUS: &str = "◆";
+// The frame around the detail pane of a claim in flight, one color per tick:
+// it pulses at the tick's pace (PD20). A candidate, judged on screen.
+const FLIGHT: [Color; 2] = [Color::Cyan, Color::DarkGray];
 
 // A query's text, each piece colored by what it is (P50), in the terminal's
 // own sixteen colors, which a theme sets, so the colors follow the theme:
@@ -462,6 +465,36 @@ impl Widget for &State {
             Time::At(seq) => seq,
         };
         let heading = |text: &'static str| Line::from(Span::raw(text).bold());
+        // The text sits a cell inside the pane's rule on every side, always,
+        // so the frame a claim in flight draws in that margin moves nothing
+        // (P49): rounded, titled with the spinner, its color pulsing with the
+        // tick.
+        let pane = Block::new()
+            .borders(Borders::LEFT)
+            .border_style(Style::new().dark_gray());
+        let ring = pane.inner(detail);
+        pane.render(detail, buf);
+        if screen
+            .claim()
+            .is_some_and(|claim| snapshot.leased.contains(&claim))
+        {
+            Block::bordered()
+                .border_type(BorderType::Rounded)
+                .border_style(
+                    Style::new().fg(FLIGHT
+                        .get(self.tick % FLIGHT.len())
+                        .copied()
+                        .unwrap_or(Color::Cyan)),
+                )
+                .title(format!(
+                    " {} in flight ",
+                    SPINNER
+                        .get(self.tick % SPINNER.len())
+                        .copied()
+                        .unwrap_or(" ")
+                ))
+                .render(ring, buf);
+        }
         Paragraph::new(screen.claim().map_or_else(Vec::new, |claim| {
             let claim = claim.as_str();
             let proved = snapshot.proof.contains_key(claim);
@@ -626,12 +659,13 @@ impl Widget for &State {
             .collect()
         }))
         .wrap(Wrap { trim: false })
-        .block(
-            Block::new()
-                .borders(Borders::LEFT)
-                .border_style(Style::new().dark_gray()),
-        )
-        .render(detail, buf);
+        .render(
+            ring.inner(Margin {
+                horizontal: 1,
+                vertical: 1,
+            }),
+            buf,
+        );
 
         // The status line: the open prompt, or the last message.
         match &self.mode {
