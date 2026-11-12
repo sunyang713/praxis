@@ -2,14 +2,16 @@
 //! context on stdin and writes its answer on stdout and its trace on stderr;
 //! its exit code says whether it answered (PD12: no context files). The
 //! delegate leads its own process group, so a signal to the group reaches
-//! everything it started.
+//! everything it started. Its trace is handed on as it arrives (PD55), each
+//! piece to the caller on the caller's own thread, and whole in the exit.
 
-use std::io::{ErrorKind, Read, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::num::NonZeroI32;
+use std::ops::ControlFlow;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
-use std::process::{Command, Stdio};
-use std::sync::mpsc::{self, RecvTimeoutError};
-use std::time::Duration;
+use std::process::{Command, ExitStatus, Stdio};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::time::{Duration, Instant};
 
 /// Whether a delegate answered (PD41).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,11 +50,25 @@ pub struct Exit {
 /// within `limit + GRACE`, then as soon as the kernel ends the leader.
 pub const GRACE: Duration = Duration::from_secs(2);
 
+// What reaches the waiting thread: a piece of the trace, or how the leader
+// ended.
+enum Arrival {
+    Trace(Vec<u8>),
+    Exited(std::io::Result<ExitStatus>),
+}
+
 /// Runs `command` in a new process group with `input` on its stdin, for at
 /// most `limit`. At the limit the group gets SIGTERM, then SIGKILL after the
 /// grace. When the leader exits by itself, whatever it left running in its
-/// group is killed, since a delegate has no side channels.
-pub fn run(mut command: Command, input: Vec<u8>, limit: Duration) -> std::io::Result<Exit> {
+/// group is killed, since a delegate has no side channels. Each piece of
+/// stderr goes to `trace` as it arrives, on this thread; a piece `trace`
+/// refuses kills the group, and the run is that refusal.
+pub fn run(
+    mut command: Command,
+    input: Vec<u8>,
+    limit: Duration,
+    mut trace: impl FnMut(&[u8]) -> std::io::Result<()>,
+) -> std::io::Result<Exit> {
     let mut child = command
         .process_group(0)
         .stdin(Stdio::piped())
@@ -80,33 +96,85 @@ pub fn run(mut command: Command, input: Vec<u8>, limit: Duration) -> std::io::Re
         Err(e) if e.kind() == ErrorKind::BrokenPipe => Ok(()),
         written => written,
     });
+    // The channel's senders are the trace's reader and the leader's waiter
+    // only, so it closes when both are done. The trace's reader takes stderr
+    // to its end, sends each piece on as it arrives, as much as one read of
+    // `BufReader`'s own buffer takes, and returns the whole. A piece sent
+    // with no one waiting ends the read: the run has returned, and the
+    // machine meets a closed pipe.
+    let (arrive, arrivals) = mpsc::channel();
     let readers = [
-        std::thread::spawn(move || drain(out)),
-        std::thread::spawn(move || drain(err)),
+        std::thread::spawn(move || {
+            let mut bytes = Vec::new();
+            BufReader::new(out).read_to_end(&mut bytes).map(|_| bytes)
+        }),
+        {
+            let arrive = arrive.clone();
+            std::thread::spawn(move || {
+                let mut reader = BufReader::new(err);
+                std::iter::from_fn(|| {
+                    reader
+                        .fill_buf()
+                        .map(|piece| (!piece.is_empty()).then(|| piece.to_vec()))
+                        .transpose()
+                        .map(|piece| {
+                            piece.and_then(|piece| {
+                                reader.consume(piece.len());
+                                arrive
+                                    .send(Arrival::Trace(piece.clone()))
+                                    .map(|()| piece)
+                                    .map_err(|e| {
+                                        std::io::Error::other(format!("the trace's reader: {e}"))
+                                    })
+                            })
+                        })
+                })
+                .collect::<std::io::Result<Vec<Vec<u8>>>>()
+                .map(|pieces| pieces.concat())
+            })
+        },
     ];
-    let (sent, status) = mpsc::channel();
-    std::thread::spawn(move || sent.send(child.wait()));
-    let (exited, timed_out) = match status.recv_timeout(limit) {
-        Ok(exited) => (exited, false),
-        Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {
-            signal(group, libc::SIGTERM)?;
-            let exited = match status.recv_timeout(GRACE) {
-                Ok(exited) => exited,
-                // SIGKILL cannot be caught or ignored: the kernel ends a leader
-                // the runner may signal, so the wait has no bound. complete-spec
-                // `:169` ends at SIGKILL; a leader the runner may not signal is
-                // not a delegate, and no bound would end it.
-                Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {
-                    signal(group, libc::SIGKILL)?;
-                    status.recv().map_err(|e| {
-                        std::io::Error::other(format!("leader {group} left no status: {e}"))
-                    })?
-                }
-            };
-            (exited, true)
-        }
-    };
+    std::thread::spawn(move || arrive.send(Arrival::Exited(child.wait())));
+    let ended = wait(&arrivals, Some(Instant::now() + limit), &mut trace).and_then(|exited| {
+        exited.map_or_else(
+            || {
+                signal(group, libc::SIGTERM)
+                    .and_then(|()| wait(&arrivals, Some(Instant::now() + GRACE), &mut trace))
+                    .and_then(|exited| {
+                        exited.map_or_else(
+                            // SIGKILL cannot be caught or ignored: the kernel ends a
+                            // leader the runner may signal, so the wait has no
+                            // bound. complete-spec `:169` ends at SIGKILL; a leader
+                            // the runner may not signal is not a delegate, and no
+                            // bound would end it.
+                            || {
+                                signal(group, libc::SIGKILL)
+                                    .and_then(|()| wait(&arrivals, None, &mut trace))
+                                    .and_then(|exited| {
+                                        exited.ok_or_else(|| {
+                                            std::io::Error::other(format!(
+                                                "leader {group} left no status"
+                                            ))
+                                        })
+                                    })
+                            },
+                            Ok,
+                        )
+                    })
+                    .map(|exited| (exited, true))
+            },
+            |exited| Ok((exited, false)),
+        )
+    });
+    // However the wait ended, the group goes: whatever the leader left, and
+    // the machine whose trace `trace` refused.
     signal(group, libc::SIGKILL)?;
+    let (exited, timed_out) = ended?;
+    // The pieces written before the group ended, up to the end of stderr.
+    arrivals.iter().try_for_each(|arrival| match arrival {
+        Arrival::Trace(piece) => trace(&piece),
+        Arrival::Exited(_) => Ok(()),
+    })?;
     let [stdout, stderr] = readers.map(|reader| {
         reader
             .join()
@@ -135,9 +203,32 @@ pub fn run(mut command: Command, input: Vec<u8>, limit: Duration) -> std::io::Re
     })
 }
 
-fn drain(mut pipe: impl Read) -> std::io::Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    pipe.read_to_end(&mut bytes).map(|_| bytes)
+// What arrives until the leader's status, or `deadline`, each piece of the
+// trace handed to `trace` as it comes. `None` is the deadline, passed with
+// the leader still running.
+fn wait(
+    arrivals: &Receiver<Arrival>,
+    deadline: Option<Instant>,
+    trace: &mut impl FnMut(&[u8]) -> std::io::Result<()>,
+) -> std::io::Result<Option<std::io::Result<ExitStatus>>> {
+    let left = || std::io::Error::other("the delegate's leader left no status");
+    match std::iter::repeat(()).try_for_each(|()| {
+        match deadline.map_or_else(
+            || arrivals.recv().map_err(RecvTimeoutError::from),
+            |deadline| arrivals.recv_timeout(deadline.saturating_duration_since(Instant::now())),
+        ) {
+            Ok(Arrival::Trace(piece)) => {
+                trace(&piece).map_or_else(|e| ControlFlow::Break(Err(e)), ControlFlow::Continue)
+            }
+            Ok(Arrival::Exited(status)) => ControlFlow::Break(Ok(Some(status))),
+            Err(RecvTimeoutError::Timeout) => ControlFlow::Break(Ok(None)),
+            Err(RecvTimeoutError::Disconnected) => ControlFlow::Break(Err(left())),
+        }
+    }) {
+        ControlFlow::Break(waited) => waited,
+        // An endless iterator ends only by a break; no status came.
+        ControlFlow::Continue(()) => Err(left()),
+    }
 }
 
 // Signals every process in the group. ESRCH means the group has no process

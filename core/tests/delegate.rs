@@ -9,6 +9,11 @@ use std::num::NonZeroI32;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
+// The trace's sink for a test that reads the trace whole, from the exit.
+fn whole(_: &[u8]) -> std::io::Result<()> {
+    Ok(())
+}
+
 fn sh(script: &str) -> Command {
     let mut command = Command::new("/bin/sh");
     command.args(["-c", script]);
@@ -16,7 +21,7 @@ fn sh(script: &str) -> Command {
 }
 
 fn end(script: &str) -> End {
-    delegate::run(sh(script), Vec::new(), Duration::from_secs(10))
+    delegate::run(sh(script), Vec::new(), Duration::from_secs(10), whole)
         .unwrap()
         .end
 }
@@ -55,10 +60,74 @@ fn stdout_is_the_answer_and_stderr_the_trace() {
         sh("printf 'the answer'; printf 'the trace' >&2"),
         Vec::new(),
         Duration::from_secs(10),
+        whole,
     )
     .unwrap();
     assert_eq!(ran.stdout, b"the answer");
     assert_eq!(ran.stderr, b"the trace");
+}
+
+// Each piece of stderr reaches the sink while the delegate runs (PD55): the
+// first is there before the delegate, waiting on a file the test makes, can
+// write the second. The whole is in the exit too. The wait is at most 10 s,
+// the limit: a test that fails leaves no delegate behind, since the
+// delegate's thread ends with the test.
+#[test]
+fn the_trace_arrives_while_the_delegate_runs() {
+    let go = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("delegate-go-{}", std::process::id()));
+    let script = format!(
+        "printf first >&2; i=0; while [ ! -e '{}' ] && [ $i -lt 200 ]; do i=$((i+1)); sleep 0.05; done; printf second >&2",
+        go.display()
+    );
+    let (piece, pieces) = std::sync::mpsc::channel();
+    let running = std::thread::spawn(move || {
+        delegate::run(sh(&script), Vec::new(), Duration::from_secs(10), |bytes| {
+            piece.send(bytes.to_vec()).map_err(std::io::Error::other)
+        })
+    });
+    let first = pieces
+        .iter()
+        .scan(Vec::new(), |seen, bytes| {
+            seen.extend(bytes);
+            Some(seen.clone())
+        })
+        .find(|seen| seen.len() >= b"first".len())
+        .unwrap();
+    assert_eq!(first, b"first");
+    assert!(!running.is_finished());
+    std::fs::write(&go, b"").unwrap();
+    let ran = running.join().unwrap().unwrap();
+    assert_eq!(ran.end, End::Answered);
+    assert_eq!(ran.stderr, b"firstsecond");
+    assert_eq!(pieces.iter().collect::<Vec<_>>().concat(), b"second");
+    std::fs::remove_file(&go).unwrap();
+}
+
+// A piece the sink refuses ends the run with that refusal, and the group
+// with it: the leader, which wrote its pid to a file before its trace, is
+// gone, and the run did not wait out its `sleep`.
+#[test]
+fn a_piece_the_sink_refuses_ends_the_delegate() {
+    let pid = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("delegate-refused-{}", std::process::id()));
+    let started = Instant::now();
+    let refused = delegate::run(
+        sh(&format!(
+            "echo $$ > '{}'; printf x >&2; sleep 30",
+            pid.display()
+        )),
+        Vec::new(),
+        Duration::from_secs(10),
+        |_| Err(std::io::Error::other("the store is full")),
+    );
+    assert!(
+        matches!(&refused, Err(e) if e.to_string() == "the store is full"),
+        "{refused:?}"
+    );
+    assert!(started.elapsed() < Duration::from_secs(5));
+    assert!(gone(&std::fs::read(&pid).unwrap()));
+    std::fs::remove_file(&pid).unwrap();
 }
 
 #[test]
@@ -67,6 +136,7 @@ fn the_input_arrives_on_stdin_and_ends() {
         sh("cat; echo end"),
         b"the context\n".to_vec(),
         Duration::from_secs(10),
+        whole,
     )
     .unwrap();
     assert_eq!(ran.end, End::Answered);
@@ -81,6 +151,7 @@ fn a_large_input_passes_through_whole() {
         sh("tee /dev/stderr"),
         input.clone(),
         Duration::from_secs(10),
+        whole,
     )
     .unwrap();
     assert_eq!(ran.end, End::Answered);
@@ -90,7 +161,13 @@ fn a_large_input_passes_through_whole() {
 
 #[test]
 fn a_delegate_may_exit_without_reading_its_input() {
-    let ran = delegate::run(sh("exit 1"), vec![0; 1 << 20], Duration::from_secs(10)).unwrap();
+    let ran = delegate::run(
+        sh("exit 1"),
+        vec![0; 1 << 20],
+        Duration::from_secs(10),
+        whole,
+    )
+    .unwrap();
     assert_eq!(ran.end, exit(1));
 }
 
@@ -101,7 +178,7 @@ const LIMIT: Duration = Duration::from_secs(1);
 #[test]
 fn the_limit_ends_the_run_unanswered() {
     let started = Instant::now();
-    let ran = delegate::run(sh("echo started; sleep 30"), Vec::new(), LIMIT).unwrap();
+    let ran = delegate::run(sh("echo started; sleep 30"), Vec::new(), LIMIT, whole).unwrap();
     assert_eq!(ran.end, End::Unanswered(Abort::Timeout(Status::Signal(15))));
     assert_eq!(ran.stdout, b"started\n");
     let took = started.elapsed();
@@ -118,6 +195,7 @@ fn a_delegate_that_ignores_sigterm_gets_sigkill_after_the_grace() {
         sh("trap '' TERM; while :; do sleep 1; done"),
         Vec::new(),
         LIMIT,
+        whole,
     )
     .unwrap();
     assert_eq!(ran.end, End::Unanswered(Abort::Timeout(Status::Signal(9))));
@@ -130,7 +208,7 @@ fn a_delegate_that_ignores_sigterm_gets_sigkill_after_the_grace() {
 
 #[test]
 fn the_timeout_reaches_the_whole_group() {
-    let ran = delegate::run(sh("sleep 30 & echo $!; wait"), Vec::new(), LIMIT).unwrap();
+    let ran = delegate::run(sh("sleep 30 & echo $!; wait"), Vec::new(), LIMIT, whole).unwrap();
     assert_eq!(ran.end, End::Unanswered(Abort::Timeout(Status::Signal(15))));
     assert!(gone(&ran.stdout));
 }
@@ -142,6 +220,7 @@ fn what_the_delegate_leaves_running_dies_with_it() {
         sh("sleep 30 & echo $!"),
         Vec::new(),
         Duration::from_secs(10),
+        whole,
     )
     .unwrap();
     assert_eq!(ran.end, End::Answered);

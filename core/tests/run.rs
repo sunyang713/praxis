@@ -229,6 +229,74 @@ fn a_timeout_is_recorded_with_the_signal_that_ended_it() {
     released(&g);
 }
 
+// The trace goes into the store as it arrives (PD55): a second connection,
+// a viewer's, reads the first piece while the machine, waiting on a file the
+// test makes, has written no other and no work is recorded. Joined, the
+// pieces are the work's trace; the next run's trace is its own. The machine
+// waits at most 10 s, `LIMIT`: a test that fails leaves no machine behind,
+// since the delegate's thread ends with the test.
+#[test]
+fn the_trace_is_in_the_store_while_the_machine_runs() {
+    let dir =
+        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("run-live-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("praxis.db");
+    let mut conn = praxis_core::store::open(&path).unwrap();
+    let claim = praxis_graph::claim(&mut conn, "say first, then second").unwrap();
+    let go = dir.join("go");
+    let machine = script(
+        "run-live",
+        &format!(
+            "printf first >&2; i=0; while [ ! -e '{}' ] && [ $i -lt 200 ]; do i=$((i+1)); sleep 0.05; done; printf second >&2",
+            go.display()
+        ),
+    );
+    let viewer = praxis_core::store::open(&path).unwrap();
+    let running = {
+        let (machine, claim) = (machine.clone(), claim.clone());
+        std::thread::spawn(move || run::run(&mut conn, &runner(LIMIT), &machine, &claim))
+    };
+    let seen = (0..200)
+        .map(|_| {
+            std::thread::sleep(Duration::from_millis(25));
+            praxis_graph::trace(&viewer, &claim).unwrap()
+        })
+        .find(|seen| !seen.is_empty())
+        .unwrap();
+    assert_eq!(seen, b"first");
+    assert!(work(&viewer, &claim).is_empty());
+    assert!(
+        praxis_graph::snapshot(&viewer)
+            .unwrap()
+            .leased
+            .contains(&claim)
+    );
+    std::fs::write(&go, b"").unwrap();
+    let exit = running.join().unwrap().unwrap();
+    assert_eq!(exit.stderr, b"firstsecond");
+    assert_eq!(
+        praxis_graph::trace(&viewer, &claim).unwrap(),
+        b"firstsecond"
+    );
+    assert_eq!(
+        work(&viewer, &claim)
+            .into_iter()
+            .map(|(work, _, _)| work.trace)
+            .collect::<Vec<_>>(),
+        [Hash::of(b"firstsecond").to_string()]
+    );
+    let mut conn = praxis_core::store::open(&path).unwrap();
+    run::run(
+        &mut conn,
+        &runner(LIMIT),
+        &script("run-again", "printf again >&2"),
+        &claim,
+    )
+    .unwrap();
+    assert_eq!(praxis_graph::trace(&viewer, &claim).unwrap(), b"again");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn an_unaccepted_dependency_blocks_the_run() {
     let mut g = graph();

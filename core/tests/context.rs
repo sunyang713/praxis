@@ -98,7 +98,13 @@ fn a_shell_machine_reads_every_record_back() {
              printf ']'
            done"#,
     ]);
-    let ran = delegate::run(machine, context::encode(&context), Duration::from_secs(10)).unwrap();
+    let ran = delegate::run(
+        machine,
+        context::encode(&context),
+        Duration::from_secs(10),
+        |_| Ok(()),
+    )
+    .unwrap();
     assert_eq!(ran.end, End::Answered);
     assert_eq!(
         ran.stdout,

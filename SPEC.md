@@ -30,7 +30,7 @@ flowchart TB
 
 | Area | Status | Code |
 |---|---|---|
-| Graph: log, projections, invariants, lease, snapshot, the log read back and replayed to a prefix | built | [`graph/`](graph/src/lib.rs), [`schema.sql`](graph/src/schema.sql) |
+| Graph: log, projections, invariants, lease, snapshot, the log read back and replayed to a prefix, a run's trace as it arrives | built | [`graph/`](graph/src/lib.rs), [`schema.sql`](graph/src/schema.sql) |
 | CAS | built | [`cas/`](cas/src/lib.rs) |
 | Machines: delegates, context, runner, work | built; naming machines unbuilt (Open) | [`core/`](core/src/lib.rs) |
 | Query | built | [`query.rs`](core/src/query.rs) |
@@ -135,7 +135,7 @@ A machine is no judge. An answer proves the claim, and the person accepts it or 
 
 ### Delegates
 
-A delegate leads its own process group, reads its whole input on stdin, and prints its answer on stdout and its trace on stderr.
+A delegate leads its own process group, reads its whole input on stdin, and prints its answer on stdout and its trace on stderr. Each piece of the trace goes to the caller as it arrives, on the caller's thread, and the whole comes back at the end (PD55); a piece the caller refuses ends the group, and the run is that refusal.
 
 | Outcome | End |
 |---|---|
@@ -159,6 +159,8 @@ Each execution of a machine on a claim is a row of `work`, however it ended (PD3
 
 The prove of a work that answered carries its four hashes into the log, so the log alone restores a proof whose work was pruned. A work is recorded before its prove, so it stands when the prove is refused. `work` reads every execution back in the order recorded, each with its `id`, the row's number in that order.
 
+While a machine runs, each piece of its stderr is a row of `trace (id, claim, epoch, bytes)` as it arrives, under the epoch of the lease the run holds (PD55): live state like `work`, which no event writes and a rebuild leaves, and unfenced as `record` is, so the last pieces of a run that outlasted its lease are kept. `trace` reads the claim's last run under a lease from its start, its pieces joined in order, so a viewer that comes late reads what has arrived and then follows it. Joined, a run's pieces are its work's trace; they stay beside the whole in the CAS until pruning (Open).
+
 A person's proof is work too (PD32, PD44). Its machine is the interface, PD14 records `interface <name> <abbrev>` and, for the MCP, `client <name> <version>` from `initialize`'s `clientInfo`; an interface's abbrev is the first six hex digits of the SHA-256 of its executable, read once at its boundary (PD47), the rule a script's identity follows; its context is the claim's as it reads at that moment; its trace and its answer are the text; it starts when the TUI's prompt opens, or at the MCP's call.
 
 ### Context
@@ -178,7 +180,7 @@ A length, not a delimiter, ends each value, so the form is total over any bytes.
 1. Read the request and each dependency. Every dependency must be true and proved, or the run is refused (`Blocked`).
 2. Store the script's bytes and the context in the CAS.
 3. Acquire a lease of `limit + GRACE`.
-4. Run the machine on the context.
+4. Run the machine on the context, each piece of its trace into `trace` as it arrives (PD55).
 5. Store the trace and the answer in the CAS, and record the work, however it ended.
 6. Answered: renew, `prove_holding` with the work as the proof, release. Unanswered: release; nothing is proven.
 
@@ -387,7 +389,7 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | Who accepts through the MCP | deferred (PD6); the person accepts (PD34), and the TUI and the MCP accept for now (PD27), so an LLM session that proves can accept its own proof |
 | The receipt cursor | deferred with PD6 |
 | Naming one machine among several for a run | no caller: `praxis/machines/` holds one |
-| Pruning the work | no caller |
+| Pruning the work, and a finished run's pieces of trace, which repeat its whole trace in the CAS | no caller |
 | An edge between two claims that exist, from the TUI: its creates join the cursor's claim only to a new one | no caller in the TUI; the MCP's `mutate` writes one (PD27) |
 | Keys and glyphs | candidates on screen; the user judges them |
 

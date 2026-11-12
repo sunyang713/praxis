@@ -31,7 +31,10 @@ fn run(dir: &Path, context: &[u8]) -> delegate::Exit {
             format!("{}:/usr/bin:/bin", dir.join("bin").display()),
         )
         .env("HOME", dir.join("home"));
-    delegate::run(machine, context.to_vec(), Duration::from_secs(10)).unwrap()
+    delegate::run(machine, context.to_vec(), Duration::from_secs(10), |_| {
+        Ok(())
+    })
+    .unwrap()
 }
 
 // The stand-in keeps what it read, writes a transcript under the session id

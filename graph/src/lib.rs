@@ -338,6 +338,31 @@ pub fn record(conn: &Connection, claim: &str, work: &Work, end: End, started: f6
     .map_err(Error::from)
 }
 
+/// Adds a piece of the trace the lease holder's machine is writing, as it
+/// arrives (PD55). Unfenced, as `record` is: the trace is live state, and
+/// the last pieces of a run that outlasted its lease still belong to it.
+pub fn stream(conn: &Connection, token: &Token, piece: &[u8]) -> Result<()> {
+    conn.execute(
+        "INSERT INTO trace (claim, epoch, bytes) VALUES (?1, ?2, ?3)",
+        params![token.claim, token.epoch, piece],
+    )
+    .map(drop)
+    .map_err(Error::from)
+}
+
+/// The trace of the claim's last run under a lease, as far as it has
+/// arrived: its pieces joined, from the start (PD55).
+pub fn trace(conn: &Connection, claim: &str) -> Result<Vec<u8>> {
+    conn.prepare(
+        "SELECT t.bytes FROM trace t JOIN token k ON k.claim = t.claim AND k.epoch = t.epoch
+         WHERE t.claim = ?1 ORDER BY t.id",
+    )?
+    .query_map([claim], |r| r.get::<_, Vec<u8>>(0))?
+    .collect::<rusqlite::Result<Vec<_>>>()
+    .map(|pieces| pieces.concat())
+    .map_err(Error::from)
+}
+
 /// The database's clock, in Unix seconds: the one clock every holder shares.
 pub fn now(conn: &Connection) -> Result<f64> {
     conn.query_row("SELECT unixepoch('subsec')", [], |r| r.get(0))

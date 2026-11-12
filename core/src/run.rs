@@ -122,9 +122,13 @@ pub fn run(
     let ran = praxis_graph::now(conn)
         .map_err(Error::from)
         .and_then(|started| {
-            delegate::run(Command::new(machine), context, runner.limit)
-                .map_err(Error::from)
-                .map(|exit| (started, exit))
+            // The trace goes into the store as it arrives (PD55), under the
+            // run's lease, for a viewer that comes before the end.
+            delegate::run(Command::new(machine), context, runner.limit, |piece| {
+                praxis_graph::stream(conn, &token, piece).map_err(std::io::Error::other)
+            })
+            .map_err(Error::from)
+            .map(|exit| (started, exit))
         })
         .and_then(|(started, exit)| {
             let work = Work {

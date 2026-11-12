@@ -161,6 +161,19 @@ CREATE TABLE IF NOT EXISTS work (
   CHECK ("end" != 'exit' OR code != 0)
 );
 
+-- A run's trace as it arrives (PD55): each piece its machine wrote on
+-- stderr, in order, under the lease the run holds, so a viewer that comes
+-- late reads it from the start and then follows it. Live state, like
+-- `work`: no event writes it and a rebuild leaves it. Joined, a run's pieces
+-- are its work's trace.
+CREATE TABLE IF NOT EXISTS trace (
+  id    INTEGER PRIMARY KEY,
+  claim TEXT NOT NULL REFERENCES claim,
+  epoch INTEGER NOT NULL,
+  bytes BLOB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS trace_of_a_run ON trace (claim, epoch, id);
+
 -- The epoch an event was written under, for events a lease holder writes.
 -- Part of the log: append-only like the rest of it.
 CREATE TABLE IF NOT EXISTS log_fence (
