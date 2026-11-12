@@ -589,13 +589,13 @@ impl Widget for &State {
         // layers, a window on them that keeps the cursor's box in view.
         let empty = Paragraph::new("No claims here. C makes one.").dark_gray();
         match &screen.drawn {
-            Err(error) => Paragraph::new(error.as_str())
+            Drawn::Failed(error) => Paragraph::new(error.as_str())
                 .red()
                 .wrap(Wrap { trim: false })
                 .render(list, buf),
-            Ok(Drawn::Rows(rows)) if rows.is_empty() => empty.render(list, buf),
-            Ok(Drawn::Layers(layers)) if layers.placed.is_empty() => empty.render(list, buf),
-            Ok(Drawn::Layers(layers)) => {
+            Drawn::Rows(rows) if rows.is_empty() => empty.render(list, buf),
+            Drawn::Layers(layers) if layers.placed.is_empty() => empty.render(list, buf),
+            Drawn::Layers(layers) => {
                 let cursor = screen.claim();
                 let here = layers
                     .placed
@@ -664,7 +664,7 @@ impl Widget for &State {
                         );
                     });
             }
-            Ok(Drawn::Rows(rows)) => StatefulWidget::render(
+            Drawn::Rows(rows) => StatefulWidget::render(
                 List::new(rows.iter().map(|row| {
                     let claim = &row.claim;
                     ListItem::new(Line::from(vec![

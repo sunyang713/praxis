@@ -170,9 +170,13 @@ fn list(listing: &Listing) -> String {
 /// The session after one line of input, and the reply to it, or none for a
 /// notification or a blank line.
 pub fn respond(conn: &mut Connection, session: Session, line: &str) -> (Session, Option<Value>) {
-    match serde_json::from_str::<Request>(line) {
-        Err(_) if line.trim().is_empty() => (session, None),
-        Err(e) => (
+    // A blank line is no message, so it is never parsed.
+    match Some(line)
+        .filter(|line| !line.trim().is_empty())
+        .map(serde_json::from_str::<Request>)
+    {
+        None => (session, None),
+        Some(Err(e)) => (
             session,
             Some(failure(
                 &Value::Null,
@@ -183,12 +187,12 @@ pub fn respond(conn: &mut Connection, session: Session, line: &str) -> (Session,
                 &e.to_string(),
             )),
         ),
-        Ok(Request { id: None, .. }) => (session, None),
-        Ok(Request {
+        Some(Ok(Request { id: None, .. })) => (session, None),
+        Some(Ok(Request {
             id: Some(id),
             method,
             params,
-        }) => {
+        })) => {
             let (session, result) = match method.as_str() {
                 "initialize" => match serde_json::from_value::<Initialize>(params) {
                     Ok(Initialize { client }) => (

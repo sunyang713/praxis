@@ -531,16 +531,17 @@ enum Hand {
 }
 
 /// The query's sequence drawn in the active relation: a tree's rows, or
-/// layers.
+/// layers; or why it could not be drawn, which the screen shows.
 enum Drawn {
     Rows(Vec<Row>),
     Layers(Layers),
+    Failed(String),
 }
 
 /// The query's value laid out in the active relation, and where the cursor
 /// stands in it.
 struct Screen {
-    drawn: Result<Drawn, String>,
+    drawn: Drawn,
     /// Each claim on screen, top to bottom, with its index in the tree's
     /// rows or among the layers' boxes.
     nodes: Vec<(usize, String)>,
@@ -560,10 +561,10 @@ impl Screen {
     // layers, a level or a slot away (`layer::step`).
     fn toward(&self, toward: Toward) -> Option<String> {
         match &self.drawn {
-            Ok(Drawn::Layers(layers)) => self
+            Drawn::Layers(layers) => self
                 .claim()
                 .and_then(|claim| layer::step(layers, &claim, toward)),
-            Ok(Drawn::Rows(_)) | Err(_) => match toward {
+            Drawn::Rows(_) | Drawn::Failed(_) => match toward {
                 Toward::Down => Some(1),
                 Toward::Up => Some(-1),
                 Toward::Left | Toward::Right => None,
@@ -602,21 +603,21 @@ fn screen(state: &State) -> Screen {
                         Drawing::Layers => Drawn::Layers(layer::layout(&order, &edges)),
                     }
                 })
-        });
-    // The nodes of what was drawn; a failed drawing has none, and `drawn`
-    // keeps its error for the screen.
-    let nodes: Vec<(usize, String)> = drawn
-        .iter()
-        .flat_map(|drawn| match drawn {
-            Drawn::Rows(rows) => rows.iter().map(|row| row.claim.clone()).collect::<Vec<_>>(),
-            Drawn::Layers(layers) => layers
-                .placed
-                .iter()
-                .map(|placed| placed.claim.clone())
-                .collect(),
         })
-        .enumerate()
-        .collect();
+        .unwrap_or_else(Drawn::Failed);
+    // The nodes of what was drawn; a failed drawing has none.
+    let nodes: Vec<(usize, String)> = match &drawn {
+        Drawn::Rows(rows) => rows.iter().map(|row| row.claim.clone()).collect::<Vec<_>>(),
+        Drawn::Layers(layers) => layers
+            .placed
+            .iter()
+            .map(|placed| placed.claim.clone())
+            .collect(),
+        Drawn::Failed(_) => Vec::new(),
+    }
+    .into_iter()
+    .enumerate()
+    .collect();
     let selected = nodes
         .iter()
         .position(|(_, claim)| Some(claim) == state.cursor.as_ref())
