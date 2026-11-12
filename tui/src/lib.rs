@@ -66,9 +66,20 @@ pub enum Effect {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Write {
     Claim(String),
-    Compose { on: String, plan: Compose },
-    Revise { claim: String, request: String },
-    Prove { claim: String, proof: Vec<u8> },
+    Compose {
+        on: String,
+        plan: Compose,
+    },
+    Revise {
+        claim: String,
+        request: String,
+    },
+    /// `started` is when the prompt opened, in Unix seconds (PD44).
+    Prove {
+        claim: String,
+        proof: Vec<u8>,
+        started: i64,
+    },
     Accept(String),
     Reject(String),
 }
@@ -275,6 +286,8 @@ enum Purpose {
     },
     Prove {
         claim: String,
+        /// The clock when `P` opened the prompt: the work's start (PD44).
+        started: i64,
     },
 }
 
@@ -846,7 +859,8 @@ const KEYS: &[Key] = &[
                         .get(&x)
                         .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
                         .unwrap_or_default();
-                    state.prompted(Purpose::Prove { claim: x }, text)
+                    let started = state.now;
+                    state.prompted(Purpose::Prove { claim: x, started }, text)
                 })
             })
         },
@@ -1118,11 +1132,12 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                                 request: text,
                             }),
                         ),
-                        (KeyCode::Enter, _, false, Purpose::Prove { claim }) => (
+                        (KeyCode::Enter, _, false, Purpose::Prove { claim, started }) => (
                             normal,
                             write(Write::Prove {
                                 claim,
                                 proof: text.into_bytes(),
+                                started,
                             }),
                         ),
                         (_other, _, _, _) => (state, Vec::new()),

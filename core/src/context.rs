@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::str::FromStr;
 
-/// A word in a header: a claim id. Non-empty, with no whitespace or control
+/// A word in a context's header: a claim id. Non-empty, with no whitespace or control
 /// character, so a header splits on its spaces.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Name(String);
@@ -57,21 +57,30 @@ pub struct Dependency {
 /// The request, then each dependency's request and proof in id order. The
 /// map fixes the order, so one context has one encoding, and one hash.
 pub fn encode(context: &Context) -> Vec<u8> {
-    std::iter::once((String::from("request"), &context.request))
-        .chain(context.dependencies.iter().flat_map(|(id, dependency)| {
-            [
-                (format!("dependency {} request", id.0), &dependency.request),
-                (format!("dependency {} proof", id.0), &dependency.proof),
-            ]
-        }))
-        .map(|(key, value)| {
-            [
-                format!("{key} {}\n", value.len()).as_bytes(),
-                value.as_slice(),
-                b"\n",
-            ]
-            .concat()
-        })
+    records(
+        std::iter::once((String::from("request"), context.request.as_slice())).chain(
+            context.dependencies.iter().flat_map(|(id, dependency)| {
+                [
+                    (
+                        format!("dependency {} request", id.0),
+                        dependency.request.as_slice(),
+                    ),
+                    (
+                        format!("dependency {} proof", id.0),
+                        dependency.proof.as_slice(),
+                    ),
+                ]
+            }),
+        ),
+    )
+}
+
+/// PD14's form of any keyed values, in the order given: the context's, and
+/// an interface's name as the machine a person's proof records (PD44).
+pub fn records<'a>(pairs: impl IntoIterator<Item = (String, &'a [u8])>) -> Vec<u8> {
+    pairs
+        .into_iter()
+        .map(|(key, value)| [format!("{key} {}\n", value.len()).as_bytes(), value, b"\n"].concat())
         .collect::<Vec<_>>()
         .concat()
 }

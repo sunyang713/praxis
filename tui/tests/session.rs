@@ -223,3 +223,69 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     assert!(perform(&mut conn, &focus, state, Input::Key(quit)).is_none());
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+// `P` stamps the work's start when its prompt opens (PD44): a tick while
+// the person types moves the clock and not the start. The TUI names itself
+// as the machine, and the text is the trace and the answer.
+#[test]
+fn a_typed_prove_records_the_tui_and_when_its_prompt_opened() {
+    let dir = std::env::temp_dir().join(format!("praxis-tui-work-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let focus = dir.join("focus");
+    std::fs::write(&focus, "").unwrap();
+    let mut conn = store::open(Path::new(":memory:")).unwrap();
+    let claim = store::claim(&mut conn, "a claim").unwrap();
+    let state = State::new(
+        read(&conn, &focus, Time::Live).unwrap(),
+        "focus".parse::<Name>().unwrap(),
+        1_700_000_000,
+    );
+    let char = |c: char, modifiers| Input::Key(KeyEvent::new(KeyCode::Char(c), modifiers));
+    [
+        char('P', KeyModifiers::SHIFT),
+        Input::Tick { now: 1_700_000_090 },
+        char('d', KeyModifiers::NONE),
+        char('o', KeyModifiers::NONE),
+        char('n', KeyModifiers::NONE),
+        char('e', KeyModifiers::NONE),
+        Input::Key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)),
+    ]
+    .into_iter()
+    .fold(state, |state, input| {
+        perform(&mut conn, &focus, state, input).expect("no input here quits")
+    });
+    // Each hash read back through the CAS's blobs.
+    let row: (String, Vec<u8>, Vec<u8>, Vec<u8>, String, i64, String) = conn
+        .query_row(
+            "SELECT w.claim, m.content, t.content, a.content, w.\"end\", w.code, w.started
+             FROM work w
+             JOIN blobs m ON m.hash = w.machine
+             JOIN blobs t ON t.hash = w.trace
+             JOIN blobs a ON a.hash = w.answer",
+            [],
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                ))
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        row,
+        (
+            claim,
+            store::interface(concat!("praxis-tui ", env!("CARGO_PKG_VERSION")), None),
+            b"done".to_vec(),
+            b"done".to_vec(),
+            "answered".into(),
+            0,
+            "2023-11-14T22:13:20.000Z".into()
+        )
+    );
+}

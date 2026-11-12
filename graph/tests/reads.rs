@@ -3,9 +3,19 @@
 //! makes: the snapshot, the log, and the graph as of any event.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use praxis_graph::{Compose, Entry, Error, Event, Ref, Snapshot, Upstream};
+use praxis_graph::{Compose, Entry, Error, Event, Ref, Snapshot, Upstream, Work};
 use rusqlite::Connection;
 use std::collections::BTreeSet;
+
+// A work whose four hashes all derive from its answer's.
+fn work(answer: &str) -> Work {
+    Work {
+        machine: format!("{answer}'s machine"),
+        context: format!("{answer}'s context"),
+        trace: format!("{answer}'s trace"),
+        answer: answer.to_owned(),
+    }
+}
 
 #[test]
 fn a_claim_reads_its_request_and_its_dependencies() {
@@ -29,17 +39,17 @@ fn a_claim_reads_its_request_and_its_dependencies() {
         praxis_graph::request(&conn, "px-none"),
         Err(Error::NoClaim(id)) if id == "px-none"
     ));
-    let upstream = |form: Option<&str>, accepted| Upstream {
+    let upstream = |answer: Option<&str>, accepted| Upstream {
         claim: design.clone(),
         request: "design X".into(),
-        form: form.map(str::to_owned),
+        answer: answer.map(str::to_owned),
         accepted,
     };
     assert_eq!(
         praxis_graph::dependencies(&conn, &build).unwrap(),
         [upstream(None, false)]
     );
-    praxis_graph::prove(&mut conn, &design, "the design's hash").unwrap();
+    praxis_graph::prove(&mut conn, &design, &work("the design's hash")).unwrap();
     assert_eq!(
         praxis_graph::dependencies(&conn, &build).unwrap(),
         [upstream(Some("the design's hash"), false)]
@@ -74,8 +84,8 @@ fn a_snapshot_holds_every_projection_and_survives_a_rebuild() {
     .unwrap()
     .try_into()
     .unwrap();
-    praxis_graph::prove(&mut conn, &first, "first's hash").unwrap();
-    praxis_graph::prove(&mut conn, &second, "second's hash").unwrap();
+    praxis_graph::prove(&mut conn, &first, &work("first's hash")).unwrap();
+    praxis_graph::prove(&mut conn, &second, &work("second's hash")).unwrap();
     praxis_graph::accept(&mut conn, &first).unwrap();
     let fresh = praxis_graph::snapshot(&conn).unwrap();
     assert_eq!(fresh.seq, 5);
@@ -99,7 +109,7 @@ fn a_snapshot_holds_every_projection_and_survives_a_rebuild() {
     assert!(fresh.leased.is_empty());
 
     // Re-proving what `second` was proven against leaves `second` stale.
-    praxis_graph::prove(&mut conn, &first, "first's new hash").unwrap();
+    praxis_graph::prove(&mut conn, &first, &work("first's new hash")).unwrap();
     let token = praxis_graph::acquire(&conn, &second, "a test", std::time::Duration::from_secs(60))
         .unwrap();
     let moved = praxis_graph::snapshot(&conn).unwrap();
@@ -130,7 +140,7 @@ fn the_log_reads_back_each_event_with_the_claims_it_names() {
     .try_into()
     .unwrap();
     praxis_graph::revise(&mut conn, &build, "build X in Rust").unwrap();
-    praxis_graph::prove(&mut conn, &build, "the build's hash").unwrap();
+    praxis_graph::prove(&mut conn, &build, &work("the build's hash")).unwrap();
     praxis_graph::accept(&mut conn, &build).unwrap();
     praxis_graph::reject(&mut conn, &build).unwrap();
     let log = praxis_graph::log(&conn).unwrap();
@@ -166,9 +176,7 @@ fn the_log_reads_back_each_event_with_the_claims_it_names() {
             (
                 4,
                 build.as_str(),
-                Event::Prove {
-                    form: "the build's hash".into()
-                }
+                Event::Prove(work("the build's hash"))
             ),
             (5, build.as_str(), Event::Accept),
             (6, build.as_str(), Event::Reject),
@@ -214,11 +222,11 @@ fn a_prefix_of_the_log_replays_to_the_graph_as_it_stood() {
     .unwrap();
     let after_compose = praxis_graph::snapshot(&conn).unwrap();
     let writes: [Box<dyn Fn(&mut Connection)>; 6] = [
-        Box::new(|conn| praxis_graph::prove(conn, &design, "design 1").unwrap()),
+        Box::new(|conn| praxis_graph::prove(conn, &design, &work("design 1")).unwrap()),
         Box::new(|conn| praxis_graph::accept(conn, &design).unwrap()),
-        Box::new(|conn| praxis_graph::prove(conn, &build, "build 1").unwrap()),
+        Box::new(|conn| praxis_graph::prove(conn, &build, &work("build 1")).unwrap()),
         Box::new(|conn| praxis_graph::revise(conn, &design, "design X again").unwrap()),
-        Box::new(|conn| praxis_graph::prove(conn, &design, "design 2").unwrap()),
+        Box::new(|conn| praxis_graph::prove(conn, &design, &work("design 2")).unwrap()),
         Box::new(|conn| praxis_graph::reject(conn, &root).unwrap()),
     ];
     let rest: Vec<Snapshot> = writes
@@ -243,7 +251,7 @@ fn a_prefix_of_the_log_replays_to_the_graph_as_it_stood() {
     });
     let empty = praxis_graph::at(&conn, 0).unwrap();
     assert_eq!((empty.seq, empty.claims.len()), (0, 0));
-    // The revise leaves design's proof stale; design's new form then
+    // The revise leaves design's proof stale; design's new answer then
     // leaves build's stale.
     let stale = |seq: i64| {
         stood

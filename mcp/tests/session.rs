@@ -1,15 +1,16 @@
 //! A session of JSON-RPC lines through `respond`, against a store in memory:
 //! the protocol's methods, then the graph built and worked through `mutate`
-//! and read back through `query`, then each refusal.
+//! and read back through `query`, then each refusal. Only `initialize`
+//! changes the session, so the other lines leave theirs.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_core::store::{self, Connection};
-use praxis_mcp::respond;
+use praxis_mcp::{Session, respond};
 use serde_json::{Value, json};
 use std::path::Path;
 
-fn send(conn: &mut Connection, message: &Value) -> Option<Value> {
-    respond(conn, &message.to_string())
+fn send(conn: &mut Connection, session: &Session, message: &Value) -> Option<Value> {
+    respond(conn, session.clone(), &message.to_string()).1
 }
 
 // The value at a JSON pointer into a reply.
@@ -18,9 +19,10 @@ fn at(reply: Option<Value>, pointer: &str) -> Option<Value> {
 }
 
 // A tool's reply text and whether it is an error.
-fn call(conn: &mut Connection, tool: &str, arguments: &Value) -> (String, bool) {
+fn call(conn: &mut Connection, session: &Session, tool: &str, arguments: &Value) -> (String, bool) {
     let reply = send(
         conn,
+        session,
         &json!({"jsonrpc": "2.0", "id": 7, "method": "tools/call",
                 "params": {"name": tool, "arguments": arguments}}),
     );
@@ -35,14 +37,14 @@ fn call(conn: &mut Connection, tool: &str, arguments: &Value) -> (String, bool) 
     )
 }
 
-fn ok(conn: &mut Connection, tool: &str, arguments: &Value) -> String {
-    let (text, failed) = call(conn, tool, arguments);
+fn ok(conn: &mut Connection, session: &Session, tool: &str, arguments: &Value) -> String {
+    let (text, failed) = call(conn, session, tool, arguments);
     assert!(!failed, "{tool} {arguments} failed: {text}");
     text
 }
 
-fn refused(conn: &mut Connection, tool: &str, arguments: &Value) -> String {
-    let (text, failed) = call(conn, tool, arguments);
+fn refused(conn: &mut Connection, session: &Session, tool: &str, arguments: &Value) -> String {
+    let (text, failed) = call(conn, session, tool, arguments);
     assert!(failed, "{tool} {arguments} was not refused: {text}");
     text
 }
@@ -51,9 +53,25 @@ fn refused(conn: &mut Connection, tool: &str, arguments: &Value) -> String {
 fn the_protocol_answers_requests_and_not_notifications() {
     let mut conn = store::open(Path::new(":memory:")).unwrap();
     let c = &mut conn;
-    let init = send(
+    let s = &Session::default();
+    // An `initialize` that names no client leaves the server alone in the
+    // session; one with no params at all is refused.
+    let (named, init) = respond(
         c,
-        &json!({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {}}),
+        Session::default(),
+        &json!({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {}}).to_string(),
+    );
+    assert_eq!(&named, s);
+    assert_eq!(
+        at(
+            send(
+                c,
+                s,
+                &json!({"jsonrpc": "2.0", "id": 9, "method": "initialize"})
+            ),
+            "/error/code"
+        ),
+        Some(json!(-32602))
     );
     assert_eq!(at(init.clone(), "/id"), Some(json!(0)));
     assert_eq!(
@@ -64,14 +82,19 @@ fn the_protocol_answers_requests_and_not_notifications() {
     assert_eq!(
         send(
             c,
+            s,
             &json!({"jsonrpc": "2.0", "method": "notifications/initialized"})
         ),
         None
     );
-    assert_eq!(respond(c, "  "), None);
+    assert_eq!(respond(c, s.clone(), "  ").1, None);
     assert_eq!(
         at(
-            send(c, &json!({"jsonrpc": "2.0", "id": "p", "method": "ping"})),
+            send(
+                c,
+                s,
+                &json!({"jsonrpc": "2.0", "id": "p", "method": "ping"})
+            ),
             "/result"
         ),
         Some(json!({}))
@@ -80,6 +103,7 @@ fn the_protocol_answers_requests_and_not_notifications() {
         at(
             send(
                 c,
+                s,
                 &json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
             ),
             "/result/tools"
@@ -98,21 +122,26 @@ fn the_protocol_answers_requests_and_not_notifications() {
         at(
             send(
                 c,
+                s,
                 &json!({"jsonrpc": "2.0", "id": 2, "method": "resources/list"})
             ),
             "/error/code"
         ),
         Some(json!(-32601))
     );
-    assert_eq!(at(respond(c, "{"), "/error/code"), Some(json!(-32700)));
     assert_eq!(
-        at(respond(c, "{\"id\": 3}"), "/error/code"),
+        at(respond(c, s.clone(), "{").1, "/error/code"),
+        Some(json!(-32700))
+    );
+    assert_eq!(
+        at(respond(c, s.clone(), "{\"id\": 3}").1, "/error/code"),
         Some(json!(-32600))
     );
     assert_eq!(
         at(
             send(
                 c,
+                s,
                 &json!({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {}})
             ),
             "/error/code"
@@ -125,15 +154,24 @@ fn the_protocol_answers_requests_and_not_notifications() {
 fn a_session_builds_and_works_the_graph() {
     let mut conn = store::open(Path::new(":memory:")).unwrap();
     let c = &mut conn;
+    let (session, _) = respond(
+        c,
+        Session::default(),
+        &json!({"jsonrpc": "2.0", "id": 0, "method": "initialize",
+                "params": {"clientInfo": {"name": "a-test-client", "version": "1.0"}}})
+        .to_string(),
+    );
+    let s = &session;
 
     assert_eq!(
-        ok(c, "mutate", &json!({"request": "ship praxis"})),
+        ok(c, s, "mutate", &json!({"request": "ship praxis"})),
         "px-1 [open] ship praxis"
     );
     // Nesting makes parts; a key names a new claim to its sibling's edge.
     assert_eq!(
         ok(
             c,
+            s,
             "mutate",
             &json!({"id": "px-1", "parts": [
                 {"request": "design the store", "key": "design"},
@@ -148,12 +186,18 @@ fn a_session_builds_and_works_the_graph() {
     );
     // An edge between two claims that exist.
     assert_eq!(
-        ok(c, "mutate", &json!({"id": "px-4", "depends_on": ["px-2"]})),
+        ok(
+            c,
+            s,
+            "mutate",
+            &json!({"id": "px-4", "depends_on": ["px-2"]})
+        ),
         "px-4 [open] answer tools/list — part of px-3; depends on px-2"
     );
     assert_eq!(
         ok(
             c,
+            s,
             "query",
             &json!({"q": "(image (converse part) \"px-1\")"})
         ),
@@ -161,15 +205,16 @@ fn a_session_builds_and_works_the_graph() {
          px-3 [open] build the server — part of px-1; depends on px-2"
     );
     assert_eq!(
-        ok(c, "query", &json!({"q": "(match \"TOOLS/LIST\")"})),
+        ok(c, s, "query", &json!({"q": "(match \"TOOLS/LIST\")"})),
         "px-4 [open] answer tools/list — part of px-3; depends on px-2"
     );
-    assert_eq!(ok(c, "query", &json!({"q": "true"})), "no claims");
+    assert_eq!(ok(c, s, "query", &json!({"q": "true"})), "no claims");
 
     // A request on an id is a revise.
     assert_eq!(
         ok(
             c,
+            s,
             "mutate",
             &json!({"id": "px-2", "request": "design the tables"})
         ),
@@ -178,26 +223,45 @@ fn a_session_builds_and_works_the_graph() {
     assert_eq!(
         ok(
             c,
+            s,
             "mutate",
             &json!({"id": "px-2", "proof": "claim, proof, part"})
         ),
         "px-2 [proved] design the tables — part of px-1"
     );
+    // The proof's work names the server and its client (PD44).
     assert_eq!(
-        ok(c, "mutate", &json!({"id": "px-2", "action": "accept"})),
+        c.query_row(
+            "SELECT m.content, a.content FROM work w
+             JOIN blobs m ON m.hash = w.machine JOIN blobs a ON a.hash = w.answer",
+            [],
+            |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, Vec<u8>>(1)?)),
+        )
+        .unwrap(),
+        (
+            store::interface(
+                concat!("praxis-mcp ", env!("CARGO_PKG_VERSION")),
+                Some("a-test-client 1.0")
+            ),
+            b"claim, proof, part".to_vec()
+        )
+    );
+    assert_eq!(
+        ok(c, s, "mutate", &json!({"id": "px-2", "action": "accept"})),
         "px-2 [true] design the tables — part of px-1"
     );
     assert!(
-        refused(c, "mutate", &json!({"id": "px-3", "action": "accept"}))
+        refused(c, s, "mutate", &json!({"id": "px-3", "action": "accept"}))
             .contains("unresolved parts block accept")
     );
     assert_eq!(
-        ok(c, "mutate", &json!({"id": "px-2", "action": "reject"})),
+        ok(c, s, "mutate", &json!({"id": "px-2", "action": "reject"})),
         "px-2 [proved] design the tables — part of px-1"
     );
     assert_eq!(
         ok(
             c,
+            s,
             "mutate",
             &json!({"id": "px-2", "request": "design the schema"})
         ),
@@ -205,7 +269,7 @@ fn a_session_builds_and_works_the_graph() {
     );
 
     // One claim in full; times and the CAS hash vary, so they are cut.
-    let shown: Vec<String> = ok(c, "query", &json!({"id": "px-2"}))
+    let shown: Vec<String> = ok(c, s, "query", &json!({"id": "px-2"}))
         .lines()
         .map(|line| {
             match line
@@ -253,7 +317,8 @@ fn a_session_builds_and_works_the_graph() {
 fn each_refusal_names_the_fix() {
     let mut conn = store::open(Path::new(":memory:")).unwrap();
     let c = &mut conn;
-    ok(c, "mutate", &json!({"request": "root"}));
+    let s = &Session::default();
+    ok(c, s, "mutate", &json!({"request": "root"}));
     let write = "a mutation is exactly one event";
     let read = "a query takes exactly one of `q`";
     [
@@ -321,9 +386,9 @@ fn each_refusal_names_the_fix() {
     ]
     .iter()
     .for_each(|(tool, arguments, says)| {
-        let text = refused(c, tool, arguments);
+        let text = refused(c, s, tool, arguments);
         assert!(text.contains(says), "{tool} {arguments}: {text}");
     });
     // Nothing a refusal sent was written.
-    assert_eq!(ok(c, "query", &json!({"q": "*"})), "px-1 [open] root");
+    assert_eq!(ok(c, s, "query", &json!({"q": "*"})), "px-1 [open] root");
 }

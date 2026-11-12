@@ -1,6 +1,6 @@
 # Praxis
 
-Praxis is a proof-management calculus over a graph of claims. A claim is a proposition and a task at once. Six events — `claim`, `compose`, `revise`, `prove`, `accept`, `reject` — are the only writes, and an append-only log of them is the sole source of truth; every other table is a projection of the log. A machine is one command: it reads a claim's context on stdin, writes its answer on stdout and its trace on stderr, and its exit code says whether it answered; an answer becomes the claim's proof. Truth is a judgment separate from proof, and the person makes it. Every read is a query, an s-expression whose value is a set of claims. Three interfaces — a TUI for a person, an MCP server for an LLM session, a CLI for scripts — translate their protocols into the same core functions. One SQLite file under `~/.praxis/`, Rust, local, bytes only.
+Praxis is a proof-management calculus over a graph of claims. A claim is a proposition and a task at once. Six events — `claim`, `compose`, `revise`, `prove`, `accept`, `reject` — are the only writes, and an append-only log of them is the sole source of truth; every other table is a projection of the log. A machine is one command: it reads a claim's context on stdin, writes its answer on stdout and its trace on stderr, and its exit code says whether it answered. Every execution is recorded as work, and the work that answered is the claim's proof. Truth is a judgment separate from proof, and the person makes it. Every read is a query, an s-expression whose value is a set of claims. Three interfaces — a TUI for a person, an MCP server for an LLM session, a CLI for scripts — translate their protocols into the same core functions. One SQLite file under `~/.praxis/`, Rust, local, bytes only.
 
 This file is the design. It overrides the `praxis-*` documents in djs's `artifacts/`, which are history. A decision lands as an edit to this file, in the same commit as any code it changes; the decisions are listed at the end.
 
@@ -32,7 +32,7 @@ flowchart TB
 |---|---|---|
 | Graph: log, projections, invariants, lease, snapshot, the log read back and replayed to a prefix | built | [`graph/`](graph/src/lib.rs), [`schema.sql`](graph/src/schema.sql) |
 | CAS | built | [`cas/`](cas/src/lib.rs) |
-| Machines: delegates, context, runner | built; named machines and the work unbuilt (Open) | [`core/`](core/src/lib.rs) |
+| Machines: delegates, context, runner, work | built; reading the work and naming machines unbuilt (Open) | [`core/`](core/src/lib.rs) |
 | Query | built | [`query.rs`](core/src/query.rs) |
 | Store: what every interface opens | built | [`store.rs`](core/src/store.rs) |
 | API: the read and the write a wire protocol carries | built | [`api.rs`](core/src/api.rs) |
@@ -65,11 +65,11 @@ A claim has an id, a request (text), and a creation time. An id is `px-N`, with 
 | `claim` | `log_claim (request)` | a `claim` row with a fresh id | — |
 | `compose` | `log_compose_claim (claim, request)`, `log_compose_part`, `log_compose_dep`, `log_compose_supersede` | the new claims, and exactly the edges given; a new claim is a part of nothing unless an edge says so | an edge's existing end names no claim; an edge closes a cycle through `part ∪ dep ∪ supersede`, or breaks a relation's shape |
 | `revise` (PD23) | `log_revise (request)` | `claim.request` set to the new request; `truth` removed as `reject` removes it; the proof stays, and is stale | a live lease holds the claim: a run reads the request once, at its start, so its prove would record a request its proof never answered |
-| `prove` | `log_prove (form)`; `log_fence (epoch)` when written under a lease | `proof` set to the form and to the claim's request at that moment; `proof_dep` re-recorded as each dependency's current form | under a lease, the epoch is not the claim's live one |
+| `prove` | `log_prove (machine, context, trace, answer)`, the work that answered (PD43); `log_fence (epoch)` when written under a lease | `proof` set to the work's four hashes and to the claim's request at that moment; `proof_dep` re-recorded as each dependency's current answer | under a lease, the epoch is not the claim's live one |
 | `accept` | — | a `truth` row | a part or a dependency is not true; a live lease holds the claim |
 | `reject` | — | `truth` removed from the claim and from every claim reached from it by steps, in any order, up a part edge (to the claim it is a part of) or back along a dependency edge (to a claim that depends on it); proofs stay | — |
 
-Every event but `claim` names a claim that exists. `compose` names the claim it is written on; its edges join any claims, new ones by index and existing ones by id. `form` is a CAS hash held as text: the graph stores it and never reads the CAS. `prove` has two paths: unfenced, for a person, and `prove_holding`, under a lease. One command writes one event, its detail, and its projection in one transaction.
+Every event but `claim` names a claim that exists. `compose` names the claim it is written on; its edges join any claims, new ones by index and existing ones by id. A work's four hashes are CAS hashes held as text: the graph stores them and never reads the CAS. `prove` has two paths: unfenced, for a person, and `prove_holding`, under a lease. One command writes one event, its detail, and its projection in one transaction.
 
 ### The log
 
@@ -96,7 +96,7 @@ Acyclicity holds across the union of all three, checked from the edges each `com
 | true | the claim has a `truth` row |
 | proved | the claim has a `proof` row |
 | open | neither |
-| stale | proved, and an input changed since the prove: the request differs from the one recorded at prove time (PD23), or some dependency now holds a proof whose form differs from the one recorded at prove time, or none was recorded |
+| stale | proved, and an input changed since the prove: the request differs from the one recorded at prove time (PD23), or some dependency now holds a proof whose answer differs from the one recorded at prove time, or none was recorded |
 | leased | a `token` row with `expires` ahead of the database's clock |
 | superseded | another claim replaces it |
 
@@ -114,7 +114,7 @@ A `token` row is never deleted and its epoch only grows, both by trigger, so a h
 
 ### Snapshot
 
-`snapshot` reads, in one transaction, the last `seq` (0 before the first event), every claim in creation order, the three relations, `truth`, `proof`, and the derived `stale` and `leased` sets.
+`snapshot` reads, in one transaction, the last `seq` (0 before the first event), every claim in creation order, the three relations, `truth`, `proof` (each proved claim's work), and the derived `stale` and `leased` sets. It does not read the work, which is no projection.
 
 ## The CAS
 
@@ -145,6 +145,22 @@ A delegate leads its own process group, reads its whole input on stdin, and prin
 
 When the leader exits, whatever it left in its group is killed: a delegate has no side channels. A delegate has no Praxis access and makes no graph write.
 
+### Work
+
+Each execution of a machine on a claim is a row of `work`, however it ended (PD39, PD43): live state, like a lease, that no event writes and a rebuild leaves, so it can be pruned without touching truth.
+
+| Column | Holds |
+|---|---|
+| `claim` | the claim it ran on |
+| `machine` | the hash of the script's bytes (PD42), or of an interface's name (below) |
+| `context`, `trace`, `answer` | the hashes of what it read on stdin, wrote on stderr, and wrote on stdout |
+| `end`, `code` | `answered` and 0; `exit` and the code; `signal` and its number; `timeout` and the exit code or signal number that ended the process after the limit (PD44) |
+| `started`, `ended` | UTC, ISO 8601, millisecond precision |
+
+The prove of a work that answered carries its four hashes into the log, so the log alone restores a proof whose work was pruned. A work is recorded before its prove, so it stands when the prove is refused.
+
+A person's proof is work too (PD32, PD44). Its machine is the interface, PD14 records `interface <name> <version>` and, for the MCP, `client <name> <version>` from `initialize`'s `clientInfo`; its context is the claim's as it reads at that moment; its trace and its answer are the text; it starts when the TUI's prompt opens, or at the MCP's call.
+
 ### Context
 
 ```text
@@ -153,18 +169,20 @@ context = record("request", request)
 record(key, value) = key " " byte-length(value) "\n" value "\n"
 ```
 
-A length, not a delimiter, ends each value, so the form is total over any bytes. The claim id is absent: a delegate has no Praxis access, so the id would be inert.
+A length, not a delimiter, ends each value, so the form is total over any bytes. The claim id is absent: a delegate has no Praxis access, so the id would be inert. A run's dependencies are all true and proved; a person's proof records each dependency that has a proof (PD44).
 
 ## The runner
 
 `run (runner, machine, claim)`:
 
 1. Read the request and each dependency. Every dependency must be true and proved, or the run is refused (`Blocked`).
-2. Acquire a lease of `limit + GRACE`.
-3. Run the machine on the context.
-4. Answered: store the answer in the CAS, renew, `prove_holding` with its hash as the proof, release. Unanswered: release; nothing is proven.
+2. Store the script's bytes and the context in the CAS.
+3. Acquire a lease of `limit + GRACE`.
+4. Run the machine on the context.
+5. Store the trace and the answer in the CAS, and record the work, however it ended.
+6. Answered: renew, `prove_holding` with the work as the proof, release. Unanswered: release; nothing is proven.
 
-Prove precedes release: the fence refuses a prove without the live lease. The run returns how the machine ended, its answer, and its trace, held in memory; a run leaves its events and its answer's blob, nothing else. Recording each execution is the work's (PD43, Open).
+Prove precedes release: the fence refuses a prove without the live lease. The run returns how the machine ended, its answer, and its trace; a run leaves its work, its blobs, and, if it answered, its prove.
 
 ## The query
 
@@ -227,7 +245,7 @@ Aliases come after the primitives, as ergonomics.
 
 Each interface translates its protocol into `core` functions and reaches nothing past `core`. Every write is one of the six events, so the store's invariants hold for every interface.
 
-Every interface opens the same store: `~/.praxis/praxis.db`, the graph and the CAS in one file, through `core::store`. It carries the graph's events and reads and adds the person's prove: the proof's bytes into the CAS, their hash into the graph. The TUI's focus set is `~/.praxis/focus`, one claim id per line. Each binary reads `HOME` once, at its boundary, creates `~/.praxis/` if it is absent, and hands the paths down; every function below the boundary takes its paths as arguments (PD4, PD25). No one names a path. The TUI and the MCP serve a person who is present and driving: they take no lease, and `prove` goes through its unfenced path.
+Every interface opens the same store: `~/.praxis/praxis.db`, the graph and the CAS in one file, through `core::store`. It carries the graph's events and reads and adds the person's prove: its work's bytes into the CAS, their hashes into the graph (Work). The TUI's focus set is `~/.praxis/focus`, one claim id per line. Each binary reads `HOME` once, at its boundary, creates `~/.praxis/` if it is absent, and hands the paths down; every function below the boundary takes its paths as arguments (PD4, PD25). No one names a path. The TUI and the MCP serve a person who is present and driving: they take no lease, and `prove` goes through its unfenced path.
 
 ### TUI
 
@@ -245,7 +263,7 @@ Every interface opens the same store: `~/.praxis/praxis.db`, the graph and the C
 | Drawing | in the query's sequence: `part` as a tree with folds, its roots and each claim's parts in that order; `dep` and `supersede` in layers (PD33, `tui/src/layer.rs`), every claim above the claims below it: levels by longest path, a dummy per level a long edge skips, barycenter sweeps kept while they remove crossings, blocks on the median upper neighbor compacted left (one of Brandes-Köpf's four passes), each weakly connected component apart, packed into shelves as wide as a square of their area on screen. A box is the claim's truth glyph and id; the request is in the detail pane. Lines leave and enter a box at its middle; under each level, each claim whose lines bend takes a track row unless the runs leave a column between them. A join takes `├ ┤ ┬ ┴ ┼`; where lines that share no claim cross, the vertical passes through, `─│─`. The pane is a window on the layers with the cursor's box at its middle. Motion: `j`/`k` a level down or up to the nearest claim in the component, `h`/`l` the next slot in the level, else the nearest claim that way |
 | Panes | the list; the detail pane on the cursor's claim, inbox style (state, request, age, edges in each relation in creation order, history, then the proof, whole); under both, the help pane, toggled by `?`, listing every key |
 | Tick | one, 1 s (PD20): re-reads the store, which other processes write; advances the spinner; ages |
-| Time mode | the store as of event N (`at`), read-only, stepped one event at a time: `[` earlier, to the empty store at 0; `]` later; the last event is live. The query bar prints event N and what it changed; history shows the events through N. What an event changed: a request's first line, a compose's new claims and its edges, a proof's hash |
+| Time mode | the store as of event N (`at`), read-only, stepped one event at a time: `[` earlier, to the empty store at 0; `]` later; the last event is live. The query bar prints event N and what it changed; history shows the events through N. What an event changed: a request's first line, a compose's new claims and its edges, a proof's answer's hash |
 | Search | `/` opens on the term's search, and its text replaces it: the query narrows by `(match "text")`, or with no text loses its search |
 | Focus | a set of claim ids in its own file, outside the database (PD21), named `focus` in the structure |
 | Home | `*` in `part` |
@@ -283,7 +301,7 @@ Only the runner takes a lease, so a live lease is a running machine.
 | `Query` | `id` | — | the claim, the snapshot, the events that name it, its proof |
 | `Mutation` | `request` | `claim` | every claim the event touched, in creation order |
 | `Mutation` | `id`, `request` | `revise` | as above |
-| `Mutation` | `id`, `proof` | `prove`, the person's path | as above |
+| `Mutation` | `id`, `proof` | `prove`, the person's path, the caller as its machine (PD44) | as above |
 | `Mutation` | `id`, `action` (`accept`, `reject`) | `accept` or `reject` | as above |
 | `Mutation` | `id`, any of `parts`, `part_of`, `depends_on`, `supersedes` | one `compose` on `id` | as above |
 
@@ -299,7 +317,7 @@ JSON-RPC 2.0 over stdio, one message per line; the binary is `praxis-mcp`. It an
 | One claim | its states, creation time, both ends of each relation, the request, its history (`#seq ts on claim: event`), and its proof |
 | A refusal | `isError`, and the refusal's text |
 
-The MCP may `accept` (PD27); who accepts is open (PD6).
+A session keeps what `initialize`'s `clientInfo` names, so a proof through it records the server and its client as its machine (PD44). The MCP may `accept` (PD27); who accepts is open (PD6).
 
 ### CLI
 
@@ -348,7 +366,8 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | Relation union is not a primitive, so the reject cascade (the closure of `part ∪ (converse dep)`) has no query | open, no caller |
 | Who accepts through the MCP | deferred (PD6); the person accepts (PD34), and the TUI and the MCP accept for now (PD27), so an LLM session that proves can accept its own proof |
 | The receipt cursor | deferred with PD6 |
-| Named machines and the work (PD42, PD43): a machine's script stored by hash, each execution recorded with its machine, context, trace, answer, and exit code, the proof pointing at the work that answered; running a machine from the TUI | unbuilt |
+| Reading the work, and running a machine from the TUI (P28); a named machine, a script found by its name (PD42) | unbuilt; the work is recorded (PD43, PD44) |
+| Pruning the work | no caller |
 | An edge between two claims that exist, from the TUI: its creates join the cursor's claim only to a new one | no caller in the TUI; the MCP's `mutate` writes one (PD27) |
 | Keys and glyphs | candidates on screen; the user judges them |
 
@@ -399,3 +418,5 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | PD41 | One binding, no kinds: a machine is one command, run the same way every time: stdin the context, stdout the answer, stderr the trace, the exit code whether it answered. | 2026-11-11 |
 | PD42 | A machine lives as a named script whose bytes Praxis stores by hash; its identity is that hash. The first is `claude-once`: `claude -p` with the wrapper prompt (PD35) and a session id Praxis picks, the reply on stdout, the transcript on stderr. | 2026-11-11 |
 | PD43 | The words of an execution. **Work** is one execution of a machine on a claim, recorded whether or not it answered: its machine, context, trace, answer, exit code, and when (PD39's record). The **context** is what it read on stdin, the **answer** what it wrote on stdout, the **trace** what it wrote on stderr. The **proof** is the claim's pointer to the work that answered. "Output" stays where a process's stdout is meant before it is an answer. | 2026-11-11 |
+| PD44 | Work records how its machine ended as `end` (`answered`, `exit`, `signal`, `timeout`) and `code`. An interface's machine is PD14 records stored like a script: `interface <name> <version>`, and the MCP's `client <name> <version>`. A person's proof's context holds each dependency that has a proof; it starts when the TUI's prompt opens, or at the MCP's call. The empty real store moves aside to `praxis.db.2026-11-11-P38`. | 2026-11-11 |
+| PD45 | `claude-once` picks its own session id and names it in its trace. Its wrapper prompt is the agent's draft, to revisit. A rule of djs's deployment. | 2026-11-11 |

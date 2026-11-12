@@ -6,8 +6,8 @@
 
 use std::io::{ErrorKind, Read, Write};
 use std::num::NonZeroI32;
-use std::os::unix::process::CommandExt;
-use std::process::{Command, ExitStatus, Stdio};
+use std::os::unix::process::{CommandExt, ExitStatusExt};
+use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
@@ -23,8 +23,18 @@ pub enum End {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Abort {
     Exit(NonZeroI32),
-    Signaled(ExitStatus),
-    Timeout,
+    /// The signal's number.
+    Signal(i32),
+    /// The time limit, and how the process ended after the group's signals.
+    Timeout(Status),
+}
+
+/// How a process ended, as wait(2) reports it: its exit code, or the number
+/// of the signal that ended it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status {
+    Exit(i32),
+    Signal(i32),
 }
 
 #[derive(Debug)]
@@ -106,12 +116,17 @@ pub fn run(mut command: Command, input: Vec<u8>, limit: Duration) -> std::io::Re
         .join()
         .map_err(|panic| std::io::Error::other(format!("stdin writer panicked: {panic:?}")))??;
     let status = exited?;
-    let end = match (timed_out, status.code()) {
-        (true, _) => End::Unanswered(Abort::Timeout),
-        (false, Some(code)) => {
+    let ended = status
+        .code()
+        .map(Status::Exit)
+        .or_else(|| status.signal().map(Status::Signal))
+        .ok_or_else(|| std::io::Error::other(format!("{status}: neither an exit nor a signal")))?;
+    let end = match (timed_out, ended) {
+        (true, ended) => End::Unanswered(Abort::Timeout(ended)),
+        (false, Status::Exit(code)) => {
             NonZeroI32::new(code).map_or(End::Answered, |code| End::Unanswered(Abort::Exit(code)))
         }
-        (false, None) => End::Unanswered(Abort::Signaled(status)),
+        (false, Status::Signal(signal)) => End::Unanswered(Abort::Signal(signal)),
     };
     Ok(Exit {
         end,

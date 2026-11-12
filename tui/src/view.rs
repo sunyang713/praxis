@@ -102,7 +102,7 @@ fn ids(snapshot: &Snapshot, set: &BTreeSet<&str>) -> String {
 
 // What an event changed, after its type and claim: a request's first line;
 // a compose's new claims, then its edges, each relation's grouped by the
-// claim they point at; a proof's hash, abbreviated as git abbreviates one,
+// claim they point at; a proof's answer's hash, abbreviated as git abbreviates one,
 // to 7 digits (`core.abbrev`'s default).
 fn change(event: &Event) -> String {
     match event {
@@ -160,7 +160,7 @@ fn change(event: &Event) -> String {
             )
             .collect::<Vec<_>>()
             .join(" · "),
-        Event::Prove { form } => form.get(..7).unwrap_or(form).to_owned(),
+        Event::Prove(work) => work.answer.get(..7).unwrap_or(&work.answer).to_owned(),
         Event::Accept | Event::Reject => String::new(),
     }
 }
@@ -562,7 +562,7 @@ impl Widget for &State {
                                 )
                             }
                             Purpose::Revise { claim } => format!("revise {claim}"),
-                            Purpose::Prove { claim } => format!("prove {claim} with"),
+                            Purpose::Prove { claim, .. } => format!("prove {claim} with"),
                         }
                     ))
                     .bold(),

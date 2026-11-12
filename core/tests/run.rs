@@ -1,12 +1,13 @@
 //! The runner (PD40, PD41): a claim run through one command, from its
-//! dependencies' proofs to its own, through stand-in machines.
+//! dependencies' proofs to its own, through stand-in machines, each run
+//! recorded as work (PD39, PD43, PD44).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_cas::Hash;
 use praxis_core::context::{self, Context, Dependency, Name};
-use praxis_core::delegate::{Abort, End};
+use praxis_core::delegate::{Abort, End, Status};
 use praxis_core::run::{self, Error, Runner};
-use praxis_graph::{Compose, Ref};
+use praxis_graph::{Compose, Ref, Work};
 use rusqlite::Connection;
 use std::collections::BTreeMap;
 use std::num::NonZeroI32;
@@ -22,12 +23,14 @@ fn script(name: &str, body: &str) -> PathBuf {
     path
 }
 
-fn runner() -> Runner {
+fn runner(limit: Duration) -> Runner {
     Runner {
         holder: "test".into(),
-        limit: Duration::from_secs(10),
+        limit,
     }
 }
+
+const LIMIT: Duration = Duration::from_secs(10);
 
 // A claim "build X" that depends on "design X", which is proven with
 // "the design" and accepted.
@@ -54,8 +57,7 @@ fn graph() -> Graph {
     .unwrap()
     .try_into()
     .unwrap();
-    let form = praxis_cas::put(&conn, b"the design").unwrap();
-    praxis_graph::prove(&mut conn, &design, &form.to_string()).unwrap();
+    praxis_core::store::prove(&mut conn, &design, b"a test", b"the design", 0.0).unwrap();
     praxis_graph::accept(&mut conn, &design).unwrap();
     Graph {
         conn,
@@ -64,11 +66,46 @@ fn graph() -> Graph {
     }
 }
 
-fn proof(conn: &Connection, claim: &str) -> Option<String> {
-    conn.query_row("SELECT form FROM proof WHERE claim = ?1", [claim], |r| {
-        r.get(0)
-    })
+// The claim's proof, if it has one: the work that answered it.
+fn proof(conn: &Connection, claim: &str) -> Option<Work> {
+    conn.query_row(
+        "SELECT machine, context, trace, answer FROM proof WHERE claim = ?1",
+        [claim],
+        |r| {
+            Ok(Work {
+                machine: r.get(0)?,
+                context: r.get(1)?,
+                trace: r.get(2)?,
+                answer: r.get(3)?,
+            })
+        },
+    )
     .ok()
+}
+
+// The claim's work rows, oldest first: the four hashes, the end, and the
+// code.
+fn work(conn: &Connection, claim: &str) -> Vec<(Work, String, i64)> {
+    conn.prepare(
+        "SELECT machine, context, trace, answer, \"end\", code FROM work
+         WHERE claim = ?1 ORDER BY id",
+    )
+    .unwrap()
+    .query_map([claim], |r| {
+        Ok((
+            Work {
+                machine: r.get(0)?,
+                context: r.get(1)?,
+                trace: r.get(2)?,
+                answer: r.get(3)?,
+            },
+            r.get(4)?,
+            r.get(5)?,
+        ))
+    })
+    .unwrap()
+    .collect::<Result<_, _>>()
+    .unwrap()
 }
 
 // The lease is free again: another holder can take the claim.
@@ -77,46 +114,50 @@ fn released(g: &Graph) {
 }
 
 // The machine prints its argument count, then the context it read; its
-// trace goes to stderr. The run proves and leaves the accept to the person
-// (PD34).
+// trace goes to stderr. The work is recorded and is the proof, its machine
+// the script's bytes (PD42); the run leaves the accept to the person (PD34).
 #[test]
-fn an_answer_proves_the_claim_and_leaves_it_unaccepted() {
+fn an_answer_is_recorded_and_proves_the_claim_and_leaves_it_unaccepted() {
     let mut g = graph();
-    let exit = run::run(
-        &mut g.conn,
-        &runner(),
-        &script(
-            "run-answers",
-            r#"printf '%s|' "$#"; cat; printf 'the trace' >&2"#,
-        ),
-        &g.build,
-    )
-    .unwrap();
-    let answer = [
-        b"0|".as_slice(),
-        &context::encode(&Context {
-            request: b"build X".to_vec(),
-            dependencies: BTreeMap::from([(
-                g.design.parse::<Name>().unwrap(),
-                Dependency {
-                    request: b"design X".to_vec(),
-                    proof: b"the design".to_vec(),
-                },
-            )]),
-        }),
-    ]
-    .concat();
+    let machine = script(
+        "run-answers",
+        r#"printf '%s|' "$#"; cat; printf 'the trace' >&2"#,
+    );
+    let exit = run::run(&mut g.conn, &runner(LIMIT), &machine, &g.build).unwrap();
+    let context = context::encode(&Context {
+        request: b"build X".to_vec(),
+        dependencies: BTreeMap::from([(
+            g.design.parse::<Name>().unwrap(),
+            Dependency {
+                request: b"design X".to_vec(),
+                proof: b"the design".to_vec(),
+            },
+        )]),
+    });
+    let answer = [b"0|".as_slice(), &context].concat();
+    let script = std::fs::read(&machine).unwrap();
     assert_eq!(exit.end, End::Answered);
     assert_eq!(exit.stdout, answer);
     assert_eq!(exit.stderr, b"the trace");
+    let done = Work {
+        machine: Hash::of(&script).to_string(),
+        context: Hash::of(&context).to_string(),
+        trace: Hash::of(b"the trace").to_string(),
+        answer: Hash::of(&answer).to_string(),
+    };
     assert_eq!(
-        proof(&g.conn, &g.build),
-        Some(Hash::of(&answer).to_string())
+        work(&g.conn, &g.build),
+        [(done.clone(), "answered".into(), 0)]
     );
-    assert_eq!(
-        praxis_cas::get(&g.conn, &Hash::of(&answer)).unwrap(),
-        answer
-    );
+    assert_eq!(proof(&g.conn, &g.build), Some(done));
+    [context.as_slice(), b"the trace", &answer, &script]
+        .iter()
+        .for_each(|bytes| {
+            assert_eq!(
+                praxis_cas::get(&g.conn, &Hash::of(bytes)).unwrap(),
+                bytes.to_vec()
+            );
+        });
     assert_eq!(
         g.conn
             .query_row(
@@ -130,26 +171,60 @@ fn an_answer_proves_the_claim_and_leaves_it_unaccepted() {
     released(&g);
 }
 
-// Exit 1 is no verdict (PD41): the machine did not answer.
+// Exit 1 is no verdict (PD41): the machine did not answer, and its work is
+// recorded all the same.
 #[test]
-fn an_exit_but_zero_proves_nothing() {
+fn an_exit_but_zero_is_recorded_and_proves_nothing() {
     let mut g = graph();
-    let exit = run::run(
-        &mut g.conn,
-        &runner(),
-        &script(
-            "run-unanswered",
-            "printf 'partial'; printf 'why' >&2; exit 1",
-        ),
-        &g.build,
-    )
-    .unwrap();
+    let machine = script(
+        "run-unanswered",
+        "printf 'partial'; printf 'why' >&2; exit 1",
+    );
+    let exit = run::run(&mut g.conn, &runner(LIMIT), &machine, &g.build).unwrap();
     assert_eq!(
         exit.end,
         End::Unanswered(Abort::Exit(NonZeroI32::new(1).unwrap()))
     );
     assert_eq!(exit.stdout, b"partial");
     assert_eq!(exit.stderr, b"why");
+    assert_eq!(
+        work(&g.conn, &g.build)
+            .into_iter()
+            .map(|(work, end, code)| (work.trace, work.answer, end, code))
+            .collect::<Vec<_>>(),
+        [(
+            Hash::of(b"why").to_string(),
+            Hash::of(b"partial").to_string(),
+            "exit".into(),
+            1
+        )]
+    );
+    assert_eq!(proof(&g.conn, &g.build), None);
+    released(&g);
+}
+
+// The limit ends the machine; SIGTERM ends `sh`, so the code is 15.
+#[test]
+fn a_timeout_is_recorded_with_the_signal_that_ended_it() {
+    let mut g = graph();
+    let exit = run::run(
+        &mut g.conn,
+        &runner(Duration::from_secs(1)),
+        &script("run-hangs", "printf 'begun' >&2; sleep 30"),
+        &g.build,
+    )
+    .unwrap();
+    assert_eq!(
+        exit.end,
+        End::Unanswered(Abort::Timeout(Status::Signal(15)))
+    );
+    assert_eq!(
+        work(&g.conn, &g.build)
+            .into_iter()
+            .map(|(work, end, code)| (work.trace, end, code))
+            .collect::<Vec<_>>(),
+        [(Hash::of(b"begun").to_string(), "timeout".into(), 15)]
+    );
     assert_eq!(proof(&g.conn, &g.build), None);
     released(&g);
 }
@@ -160,11 +235,12 @@ fn an_unaccepted_dependency_blocks_the_run() {
     praxis_graph::reject(&mut g.conn, &g.design).unwrap();
     let refused = run::run(
         &mut g.conn,
-        &runner(),
+        &runner(LIMIT),
         &script("run-blocked", "cat"),
         &g.build,
     );
     assert!(matches!(refused, Err(Error::Blocked(claim)) if claim == g.design));
+    assert!(work(&g.conn, &g.build).is_empty());
     released(&g);
 }
 
@@ -172,9 +248,15 @@ fn an_unaccepted_dependency_blocks_the_run() {
 fn a_held_claim_does_not_run() {
     let mut g = graph();
     praxis_graph::acquire(&g.conn, &g.build, "other", Duration::from_secs(60)).unwrap();
-    let refused = run::run(&mut g.conn, &runner(), &script("run-held", "cat"), &g.build);
+    let refused = run::run(
+        &mut g.conn,
+        &runner(LIMIT),
+        &script("run-held", "cat"),
+        &g.build,
+    );
     assert!(matches!(
         refused,
         Err(Error::Graph(praxis_graph::Error::Held(claim))) if claim == g.build
     ));
+    assert!(work(&g.conn, &g.build).is_empty());
 }

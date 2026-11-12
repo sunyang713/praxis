@@ -4,7 +4,7 @@
 //! and the group.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use praxis_core::delegate::{self, Abort, End};
+use praxis_core::delegate::{self, Abort, End, Status};
 use std::num::NonZeroI32;
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -46,10 +46,7 @@ fn only_exit_zero_answers() {
     assert_eq!(end("exit 0"), End::Answered);
     assert_eq!(end("exit 1"), exit(1));
     assert_eq!(end("exit 3"), exit(3));
-    assert!(matches!(
-        end("kill -9 $$"),
-        End::Unanswered(Abort::Signaled(_))
-    ));
+    assert_eq!(end("kill -9 $$"), End::Unanswered(Abort::Signal(9)));
 }
 
 #[test]
@@ -105,7 +102,7 @@ const LIMIT: Duration = Duration::from_secs(1);
 fn the_limit_ends_the_run_unanswered() {
     let started = Instant::now();
     let ran = delegate::run(sh("echo started; sleep 30"), Vec::new(), LIMIT).unwrap();
-    assert_eq!(ran.end, End::Unanswered(Abort::Timeout));
+    assert_eq!(ran.end, End::Unanswered(Abort::Timeout(Status::Signal(15))));
     assert_eq!(ran.stdout, b"started\n");
     let took = started.elapsed();
     assert!(
@@ -123,7 +120,7 @@ fn a_delegate_that_ignores_sigterm_gets_sigkill_after_the_grace() {
         LIMIT,
     )
     .unwrap();
-    assert_eq!(ran.end, End::Unanswered(Abort::Timeout));
+    assert_eq!(ran.end, End::Unanswered(Abort::Timeout(Status::Signal(9))));
     let took = started.elapsed();
     assert!(
         took >= LIMIT + Duration::from_secs(2) && took < LIMIT + Duration::from_secs(5),
@@ -134,7 +131,7 @@ fn a_delegate_that_ignores_sigterm_gets_sigkill_after_the_grace() {
 #[test]
 fn the_timeout_reaches_the_whole_group() {
     let ran = delegate::run(sh("sleep 30 & echo $!; wait"), Vec::new(), LIMIT).unwrap();
-    assert_eq!(ran.end, End::Unanswered(Abort::Timeout));
+    assert_eq!(ran.end, End::Unanswered(Abort::Timeout(Status::Signal(15))));
     assert!(gone(&ran.stdout));
 }
 

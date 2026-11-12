@@ -17,9 +17,14 @@ CREATE TABLE IF NOT EXISTS log_revise (
   seq     INTEGER PRIMARY KEY REFERENCES log,
   request TEXT NOT NULL
 );
+-- The four hashes of the work that answered (PD43), so the log alone
+-- restores a proof whose work was pruned.
 CREATE TABLE IF NOT EXISTS log_prove (
-  seq  INTEGER PRIMARY KEY REFERENCES log,
-  form TEXT NOT NULL
+  seq     INTEGER PRIMARY KEY REFERENCES log,
+  machine TEXT NOT NULL,
+  context TEXT NOT NULL,
+  trace   TEXT NOT NULL,
+  answer  TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS log_compose_claim (
   seq     INTEGER NOT NULL REFERENCES log,
@@ -90,20 +95,24 @@ CREATE TABLE IF NOT EXISTS supersede (
   of    TEXT NOT NULL UNIQUE REFERENCES claim,
   CHECK (claim != of)
 );
--- A claim's proof (PD37; the material before it). `form` is a CAS hash held
--- as a value (automata-spec `:769`). `request` is the claim's request when it
--- was proved, the input a revise changes (PD23).
+-- A claim's proof (PD37; the material before it): the four hashes of the
+-- work that answered it (PD43), CAS hashes held as values (automata-spec
+-- `:769`). `answer` is what dependents read. `request` is the claim's request
+-- when it was proved, the input a revise changes (PD23).
 CREATE TABLE IF NOT EXISTS proof (
   claim   TEXT PRIMARY KEY REFERENCES claim,
-  form    TEXT NOT NULL,
+  machine TEXT NOT NULL,
+  context TEXT NOT NULL,
+  trace   TEXT NOT NULL,
+  answer  TEXT NOT NULL,
   request TEXT NOT NULL
 );
--- Each dependency's form at prove time: the Merkle staleness record
+-- Each dependency's answer at prove time: the Merkle staleness record
 -- (complete-spec `:383`).
 CREATE TABLE IF NOT EXISTS proof_dep (
-  claim TEXT NOT NULL REFERENCES claim,
-  "on"  TEXT NOT NULL REFERENCES claim,
-  form  TEXT NOT NULL,
+  claim  TEXT NOT NULL REFERENCES claim,
+  "on"   TEXT NOT NULL REFERENCES claim,
+  answer TEXT NOT NULL,
   PRIMARY KEY (claim, "on")
 );
 
@@ -130,6 +139,27 @@ BEGIN SELECT RAISE(ABORT, 'a token row keeps its epoch'); END;
 CREATE TRIGGER IF NOT EXISTS token_epoch_grows BEFORE UPDATE OF epoch ON token
 WHEN NEW.epoch <= OLD.epoch
 BEGIN SELECT RAISE(ABORT, 'a token epoch only grows'); END;
+
+-- Each execution of a machine on a claim, answered or not (PD39, PD43): live
+-- state, like `token`. No event writes it and a rebuild leaves it, so it can
+-- be pruned without touching truth. The four hashes are CAS hashes held as
+-- values. How it ended (PD44): `answered` (code 0), `exit` (a nonzero exit
+-- code), `signal` (the signal's number), or `timeout` (the limit, and the
+-- exit code or signal number that ended the process after it).
+CREATE TABLE IF NOT EXISTS work (
+  id      INTEGER PRIMARY KEY,
+  claim   TEXT NOT NULL REFERENCES claim,
+  machine TEXT NOT NULL,
+  context TEXT NOT NULL,
+  trace   TEXT NOT NULL,
+  answer  TEXT NOT NULL,
+  "end"   TEXT NOT NULL CHECK ("end" IN ('answered', 'exit', 'signal', 'timeout')),
+  code    INTEGER NOT NULL,
+  started TEXT NOT NULL,
+  ended   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  CHECK ("end" != 'answered' OR code = 0),
+  CHECK ("end" != 'exit' OR code != 0)
+);
 
 -- The epoch an event was written under, for events a lease holder writes.
 -- Part of the log: append-only like the rest of it.

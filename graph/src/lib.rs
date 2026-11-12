@@ -13,6 +13,7 @@
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::num::NonZeroI32;
 use std::time::Duration;
 
 #[derive(Debug)]
@@ -98,11 +99,46 @@ pub enum Event {
     Revise {
         request: String,
     },
-    Prove {
-        form: String,
-    },
+    /// The work that answered (PD43).
+    Prove(Work),
     Accept,
     Reject,
+}
+
+/// One execution of a machine on a claim, as the four CAS hashes it leaves
+/// (PD43), held as text: what ran, what it read on stdin, what it wrote on
+/// stderr, and what it wrote on stdout. A prove carries the work that
+/// answered, and it is the claim's proof.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Work {
+    pub machine: String,
+    pub context: String,
+    pub trace: String,
+    pub answer: String,
+}
+
+/// How a work ended (PD44).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum End {
+    /// Exit 0: its stdout is its answer.
+    Answered,
+    Exit(NonZeroI32),
+    /// The signal's number.
+    Signal(i32),
+    /// The limit; then the exit code or the signal's number that ended it.
+    Timeout(i32),
+}
+
+impl End {
+    // The `end` and `code` columns of `work`.
+    fn columns(self) -> (&'static str, i32) {
+        match self {
+            Self::Answered => ("answered", 0),
+            Self::Exit(code) => ("exit", code.get()),
+            Self::Signal(signal) => ("signal", signal),
+            Self::Timeout(code) => ("timeout", code),
+        }
+    }
 }
 
 impl Event {
@@ -112,7 +148,7 @@ impl Event {
             Self::Claim { .. } => "claim",
             Self::Compose { .. } => "compose",
             Self::Revise { .. } => "revise",
-            Self::Prove { .. } => "prove",
+            Self::Prove(_) => "prove",
             Self::Accept => "accept",
             Self::Reject => "reject",
         }
@@ -152,7 +188,7 @@ impl Entry {
                 .collect(),
             Event::Claim { .. }
             | Event::Revise { .. }
-            | Event::Prove { .. }
+            | Event::Prove(_)
             | Event::Accept
             | Event::Reject => Vec::new(),
         };
@@ -245,32 +281,50 @@ pub fn revise(conn: &mut Connection, claim: &str, request: &str) -> Result<()> {
     })
 }
 
-/// Attaches `form`, a CAS hash, as the claim's proof, outside any lease
+/// Attaches `work`, which answered, as the claim's proof, outside any lease
 /// (the human path, complete-spec `:562`).
-pub fn prove(conn: &mut Connection, claim: &str, form: &str) -> Result<()> {
+pub fn prove(conn: &mut Connection, claim: &str, work: &Work) -> Result<()> {
     append(conn, None, |_| {
-        Ok((
-            claim.to_owned(),
-            Event::Prove {
-                form: form.to_owned(),
-            },
-            (),
-        ))
+        Ok((claim.to_owned(), Event::Prove(work.clone()), ()))
     })
 }
 
 /// Proves as the lease holder: the event records the token's epoch, and the
 /// log refuses it unless that epoch is the claim's live one.
-pub fn prove_holding(conn: &mut Connection, token: &Token, form: &str) -> Result<()> {
+pub fn prove_holding(conn: &mut Connection, token: &Token, work: &Work) -> Result<()> {
     append(conn, Some(token.epoch), |_| {
-        Ok((
-            token.claim.clone(),
-            Event::Prove {
-                form: form.to_owned(),
-            },
-            (),
-        ))
+        Ok((token.claim.clone(), Event::Prove(work.clone()), ()))
     })
+}
+
+/// Records one execution of a machine on the claim, however it ended
+/// (PD39), begun at `started`, in Unix seconds, and ended now. No event: a
+/// work is live state, and a prove that follows is its own write, so the
+/// record stands even when that prove is refused.
+pub fn record(conn: &Connection, claim: &str, work: &Work, end: End, started: f64) -> Result<()> {
+    let (end, code) = end.columns();
+    conn.execute(
+        "INSERT INTO work (claim, machine, context, trace, answer, \"end\", code, started)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, strftime('%Y-%m-%dT%H:%M:%fZ', ?8, 'unixepoch'))",
+        params![
+            claim,
+            work.machine,
+            work.context,
+            work.trace,
+            work.answer,
+            end,
+            code,
+            started
+        ],
+    )
+    .map(drop)
+    .map_err(Error::from)
+}
+
+/// The database's clock, in Unix seconds: the one clock every holder shares.
+pub fn now(conn: &Connection) -> Result<f64> {
+    conn.query_row("SELECT unixepoch('subsec')", [], |r| r.get(0))
+        .map_err(Error::from)
 }
 
 pub fn accept(conn: &mut Connection, claim: &str) -> Result<()> {
@@ -340,22 +394,22 @@ pub fn request(conn: &Connection, claim: &str) -> Result<String> {
     .ok_or_else(|| Error::NoClaim(claim.to_owned()))
 }
 
-/// A claim that another depends on, as a delegate downstream will read it:
-/// its request, its proof's form if it has been proven, and whether it is
+/// A claim that another depends on, as a machine downstream will read it:
+/// its request, its proof's answer if it has been proven, and whether it is
 /// accepted (complete-spec `:155`, before PD37: "Their delegates receive
 /// this claim's material through dependency edges").
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Upstream {
     pub claim: String,
     pub request: String,
-    pub form: Option<String>,
+    pub answer: Option<String>,
     pub accepted: bool,
 }
 
 /// What `claim` depends on, in id order.
 pub fn dependencies(conn: &Connection, claim: &str) -> Result<Vec<Upstream>> {
     conn.prepare(
-        "SELECT d.\"on\", c.request, m.form, t.claim IS NOT NULL
+        "SELECT d.\"on\", c.request, m.answer, t.claim IS NOT NULL
          FROM dependency d
          JOIN claim c ON c.id = d.\"on\"
          LEFT JOIN proof m ON m.claim = d.\"on\"
@@ -367,7 +421,7 @@ pub fn dependencies(conn: &Connection, claim: &str) -> Result<Vec<Upstream>> {
         Ok(Upstream {
             claim: r.get(0)?,
             request: r.get(1)?,
-            form: r.get(2)?,
+            answer: r.get(2)?,
             accepted: r.get(3)?,
         })
     })?
@@ -397,11 +451,11 @@ pub struct Snapshot {
     pub dependency: BTreeSet<(String, String)>,
     pub supersede: BTreeSet<(String, String)>,
     pub truth: BTreeSet<String>,
-    /// Each proven claim's proof, by its form (PD37).
-    pub proof: BTreeMap<String, String>,
+    /// Each proven claim's proof: the work that answered it (PD37, PD43).
+    pub proof: BTreeMap<String, Work>,
     /// Proven claims whose request was revised since the prove (PD23), or a
-    /// dependency of which now holds a form other than the one recorded at
-    /// prove time, or one where none was (complete-spec `:383`: "compare
+    /// dependency of which now holds an answer other than the one recorded
+    /// at prove time, or one where none was (complete-spec `:383`: "compare
     /// `dep_hashes` against current dependency hashes").
     pub stale: BTreeSet<String>,
     pub leased: BTreeSet<String>,
@@ -412,7 +466,7 @@ SELECT d.claim FROM dependency d
 JOIN proof mine ON mine.claim = d.claim
 JOIN proof theirs ON theirs.claim = d.\"on\"
 LEFT JOIN proof_dep recorded ON recorded.claim = d.claim AND recorded.\"on\" = d.\"on\"
-WHERE recorded.form IS NOT theirs.form
+WHERE recorded.answer IS NOT theirs.answer
 UNION
 SELECT m.claim FROM proof m JOIN claim c ON c.id = m.claim
 WHERE m.request IS NOT c.request";
@@ -445,9 +499,20 @@ pub fn snapshot(conn: &Connection) -> Result<Snapshot> {
         dependency: pairs("SELECT claim, \"on\" FROM dependency")?,
         supersede: pairs("SELECT claim, of FROM supersede")?,
         truth: ids("SELECT claim FROM truth")?,
-        proof: pairs("SELECT claim, form FROM proof")?
-            .into_iter()
-            .collect(),
+        proof: tx
+            .prepare("SELECT claim, machine, context, trace, answer FROM proof")?
+            .query_map([], |r| {
+                Ok((
+                    r.get(0)?,
+                    Work {
+                        machine: r.get(1)?,
+                        context: r.get(2)?,
+                        trace: r.get(3)?,
+                        answer: r.get(4)?,
+                    },
+                ))
+            })?
+            .collect::<rusqlite::Result<_>>()?,
         stale: ids(STALE)?,
         leased: ids("SELECT claim FROM token WHERE expires > unixepoch('subsec')")?,
     };
@@ -487,9 +552,19 @@ pub fn log(conn: &Connection) -> Result<Vec<Entry>> {
                 "revise" => Ok(Event::Revise {
                     request: one("SELECT request FROM log_revise WHERE seq = ?1")?,
                 }),
-                "prove" => Ok(Event::Prove {
-                    form: one("SELECT form FROM log_prove WHERE seq = ?1")?,
-                }),
+                "prove" => Ok(Event::Prove(
+                    conn.prepare_cached(
+                        "SELECT machine, context, trace, answer FROM log_prove WHERE seq = ?1",
+                    )?
+                    .query_row([seq], |r| {
+                        Ok(Work {
+                            machine: r.get(0)?,
+                            context: r.get(1)?,
+                            trace: r.get(2)?,
+                            answer: r.get(3)?,
+                        })
+                    })?,
+                )),
                 "accept" => Ok(Event::Accept),
                 "reject" => Ok(Event::Reject),
                 other => Err(Error::UnknownEvent(other.to_owned())),
@@ -563,7 +638,7 @@ fn append<T>(
         Event::Claim { .. } => Ok(()),
         Event::Compose { .. }
         | Event::Revise { .. }
-        | Event::Prove { .. }
+        | Event::Prove(_)
         | Event::Accept
         | Event::Reject => exists(&tx, &claim)?
             .then_some(())
@@ -622,10 +697,11 @@ fn detail(tx: &Transaction, entry: &Entry) -> Result<()> {
                 params![seq, request],
             )
             .map(drop),
-        Event::Prove { form } => tx
+        Event::Prove(work) => tx
             .execute(
-                "INSERT INTO log_prove (seq, form) VALUES (?1, ?2)",
-                params![seq, form],
+                "INSERT INTO log_prove (seq, machine, context, trace, answer)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![seq, work.machine, work.context, work.trace, work.answer],
             )
             .map(drop),
         Event::Accept | Event::Reject => Ok(()),
@@ -723,19 +799,21 @@ fn project(tx: &Transaction, entry: &Entry) -> Result<()> {
                 .then_some(())
                 .ok_or(Error::Cycle)
         }
-        Event::Prove { form } => tx
+        Event::Prove(work) => tx
             .execute(
-                "INSERT INTO proof (claim, form, request)
-                 SELECT id, ?2, request FROM claim WHERE id = ?1
+                "INSERT INTO proof (claim, machine, context, trace, answer, request)
+                 SELECT id, ?2, ?3, ?4, ?5, request FROM claim WHERE id = ?1
                  ON CONFLICT (claim) DO UPDATE
-                   SET form = excluded.form, request = excluded.request",
-                params![claim, form],
+                   SET machine = excluded.machine, context = excluded.context,
+                       trace = excluded.trace, answer = excluded.answer,
+                       request = excluded.request",
+                params![claim, work.machine, work.context, work.trace, work.answer],
             )
             .and_then(|_| tx.execute("DELETE FROM proof_dep WHERE claim = ?1", [claim]))
             .and_then(|_| {
                 tx.execute(
-                    "INSERT INTO proof_dep (claim, \"on\", form)
-                     SELECT d.claim, d.\"on\", m.form FROM dependency d
+                    "INSERT INTO proof_dep (claim, \"on\", answer)
+                     SELECT d.claim, d.\"on\", m.answer FROM dependency d
                      JOIN proof m ON m.claim = d.\"on\" WHERE d.claim = ?1",
                     [claim],
                 )

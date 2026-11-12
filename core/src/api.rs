@@ -70,7 +70,7 @@ pub struct Listing {
 }
 
 /// One claim in full: the snapshot it stands in, the events that name it,
-/// and its proof's bytes.
+/// and its proof's answer.
 #[derive(Debug)]
 pub struct Detail {
     pub snapshot: Snapshot,
@@ -196,7 +196,7 @@ pub fn read(conn: &Connection, query: Query) -> Result<Reply, Error> {
                 proof: snapshot
                     .proof
                     .get(&id)
-                    .map(|form| Ok::<_, Error>(praxis_cas::get(conn, &form.parse()?)?))
+                    .map(|work| Ok::<_, Error>(praxis_cas::get(conn, &work.answer.parse()?)?))
                     .transpose()?,
                 claim,
                 snapshot,
@@ -224,8 +224,10 @@ fn flatten<'a>(
 }
 
 /// Writes the one event the mutation is, and lists every claim it touched:
-/// the claim it is written on, then any it created.
-pub fn mutate(conn: &mut Connection, mutation: Mutation) -> Result<Listing, Error> {
+/// the claim it is written on, then any it created. `machine` is the
+/// caller as a proof records it (PD44), and a prove's work starts at the
+/// call.
+pub fn mutate(conn: &mut Connection, mutation: Mutation, machine: &[u8]) -> Result<Listing, Error> {
     let Mutation {
         id,
         request,
@@ -247,7 +249,8 @@ pub fn mutate(conn: &mut Connection, mutation: Mutation) -> Result<Listing, Erro
             Ok(BTreeSet::from([id]))
         }
         (Some(id), None, Some(proof), None, false) => {
-            store::prove(conn, &id, proof.as_bytes())?;
+            let started = store::now(conn)?;
+            store::prove(conn, &id, machine, proof.as_bytes(), started)?;
             Ok(BTreeSet::from([id]))
         }
         (Some(id), None, None, Some(action), false) => {

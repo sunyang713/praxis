@@ -131,7 +131,17 @@ fn the_graph_vocabulary_derives_from_the_primitives() {
     .unwrap()
     .try_into()
     .unwrap();
-    praxis_graph::prove(&mut conn, &design, "the design's hash").unwrap();
+    praxis_graph::prove(
+        &mut conn,
+        &design,
+        &praxis_graph::Work {
+            machine: "a person's".into(),
+            context: "the design's context".into(),
+            trace: "the design's hash".into(),
+            answer: "the design's hash".into(),
+        },
+    )
+    .unwrap();
     praxis_graph::accept(&mut conn, &design).unwrap();
     let structure = query::structure(&praxis_graph::snapshot(&conn).unwrap(), &BTreeMap::new());
     let ask = |text: &str| query::eval(&text.parse().unwrap(), &structure).unwrap();
@@ -302,8 +312,8 @@ fn match_reads_each_claims_id_request_and_proof_ignoring_case() {
     let ship = store::claim(&mut conn, "Ship the TUI").unwrap();
     let docs = store::claim(&mut conn, "write the docs").unwrap();
     let blob = store::claim(&mut conn, "a binary material").unwrap();
-    store::prove(&mut conn, &docs, b"see the TUI section").unwrap();
-    store::prove(&mut conn, &blob, b"\xff\xfeTUI\xff").unwrap();
+    store::prove(&mut conn, &docs, b"a test", b"see the TUI section", 0.0).unwrap();
+    store::prove(&mut conn, &blob, b"a test", b"\xff\xfeTUI\xff", 0.0).unwrap();
     let snapshot = store::snapshot(&conn).unwrap();
     let proofs = store::proofs(&conn, &snapshot).unwrap();
     assert_eq!(

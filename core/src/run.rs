@@ -1,14 +1,17 @@
 //! The runner: a machine, one command (PD40, PD41), run on a claim. It reads
 //! the claim and its dependencies from the graph, holds the claim's lease
-//! while the machine runs, and proves the claim with the machine's answer.
+//! while the machine runs, records the work, and proves the claim with the
+//! machine's answer.
 //!
-//! The order at the end is prove, then release. The fence (P13) refuses a
+//! The order at the end is record, prove, release. The fence (P13) refuses a
 //! prove without the live lease. complete-spec `:328-334` releases before
 //! proving; it predates the fence. The run never accepts: the person does
 //! (PD34).
 
-use crate::context::{self, Context, Dependency, Name, NotAName};
-use crate::delegate::{self, End, Exit};
+use crate::context;
+use crate::delegate::{self, Abort, End, Exit, Status};
+use crate::store;
+use praxis_graph::Work;
 use rusqlite::Connection;
 use std::fmt;
 use std::path::Path;
@@ -28,8 +31,8 @@ pub struct Runner {
 pub enum Error {
     Graph(praxis_graph::Error),
     Cas(praxis_cas::Error),
+    Store(store::Error),
     Io(std::io::Error),
-    Name(NotAName),
     /// A dependency is not accepted, or has no proof to hand on
     /// (complete-spec `:142`: "Downstream claims blocked").
     Blocked(String),
@@ -52,15 +55,15 @@ impl From<praxis_cas::Error> for Error {
     }
 }
 
-impl From<std::io::Error> for Error {
-    fn from(e: std::io::Error) -> Self {
-        Self::Io(e)
+impl From<store::Error> for Error {
+    fn from(e: store::Error) -> Self {
+        Self::Store(e)
     }
 }
 
-impl From<NotAName> for Error {
-    fn from(e: NotAName) -> Self {
-        Self::Name(e)
+impl From<std::io::Error> for Error {
+    fn from(e: std::io::Error) -> Self {
+        Self::Io(e)
     }
 }
 
@@ -69,8 +72,8 @@ impl fmt::Display for Error {
         match self {
             Self::Graph(e) => write!(f, "{e}"),
             Self::Cas(e) => write!(f, "{e}"),
+            Self::Store(e) => write!(f, "{e}"),
             Self::Io(e) => write!(f, "{e}"),
-            Self::Name(e) => write!(f, "{e}"),
             Self::Blocked(claim) => {
                 write!(f, "dependency {claim} is not accepted with a proof")
             }
@@ -86,65 +89,74 @@ impl std::error::Error for Error {
         match self {
             Self::Graph(e) | Self::Unreleased { release: e, .. } => Some(e),
             Self::Cas(e) => Some(e),
+            Self::Store(e) => Some(e),
             Self::Io(e) => Some(e),
-            Self::Name(e) => Some(e),
             Self::Blocked(_) => None,
         }
     }
 }
 
-/// Runs the executable `machine`, with no arguments, on `claim`'s context.
-/// If it answered, its stdout, kept in the CAS, is the claim's proof, proven
-/// under the lease. The exit holds its answer and its trace either way.
+/// Runs the executable `machine`, with no arguments, on `claim`'s context,
+/// and records the work however it ends (PD39): the script's bytes as its
+/// machine (PD42), the context, the trace, and the answer, each kept in the
+/// CAS. If it answered, the work is the claim's proof, proven under the
+/// lease. The exit holds the answer and the trace either way.
 pub fn run(
     conn: &mut Connection,
     runner: &Runner,
     machine: &Path,
     claim: &str,
 ) -> Result<Exit, Error> {
-    let context = {
-        let db: &Connection = conn;
-        Context {
-            request: praxis_graph::request(db, claim)?.into_bytes(),
-            dependencies: praxis_graph::dependencies(db, claim)?
-                .into_iter()
-                .map(|up| match (up.accepted, up.form) {
-                    (true, Some(form)) => Ok((
-                        up.claim.parse::<Name>()?,
-                        Dependency {
-                            request: up.request.into_bytes(),
-                            proof: praxis_cas::get(db, &form.parse()?)?,
-                        },
-                    )),
-                    (false, _) | (true, None) => Err(Error::Blocked(up.claim)),
-                })
-                .collect::<Result<_, Error>>()?,
-        }
-    };
+    praxis_graph::dependencies(conn, claim)?
+        .into_iter()
+        .find(|up| !up.accepted || up.answer.is_none())
+        .map_or(Ok(()), |up| Err(Error::Blocked(up.claim)))?;
+    let context = context::encode(&store::context(conn, claim)?);
+    let script = praxis_cas::put(conn, &std::fs::read(machine)?)?.to_string();
+    let read = praxis_cas::put(conn, &context)?.to_string();
     // The lease covers the machine, which returns within `limit + GRACE`
     // (`delegate::GRACE`). The fence, not the length, keeps a run correct: a
     // holder whose lease lapsed has its prove refused (P13).
     let lease = runner.limit + delegate::GRACE;
     let token = praxis_graph::acquire(conn, claim, &runner.holder, lease)?;
-    let ran = delegate::run(
-        Command::new(machine),
-        context::encode(&context),
-        runner.limit,
-    )
-    .map_err(Error::from)
-    .and_then(|exit| match exit.end {
-        // Renewed first, so the machine's time does not stand between the
-        // last renewal and the prove.
-        End::Answered => praxis_cas::put(conn, &exit.stdout)
-            .map_err(Error::from)
-            .and_then(|answer| {
-                praxis_graph::renew(conn, &token, lease)
-                    .and_then(|()| praxis_graph::prove_holding(conn, &token, &answer.to_string()))
+    let ran = praxis_graph::now(conn)
+        .map_err(Error::from)
+        .and_then(|started| {
+            delegate::run(Command::new(machine), context, runner.limit)
+                .map_err(Error::from)
+                .map(|exit| (started, exit))
+        })
+        .and_then(|(started, exit)| {
+            let work = Work {
+                machine: script,
+                context: read,
+                trace: praxis_cas::put(conn, &exit.stderr)?.to_string(),
+                answer: praxis_cas::put(conn, &exit.stdout)?.to_string(),
+            };
+            praxis_graph::record(
+                conn,
+                claim,
+                &work,
+                match exit.end {
+                    End::Answered => praxis_graph::End::Answered,
+                    End::Unanswered(Abort::Exit(code)) => praxis_graph::End::Exit(code),
+                    End::Unanswered(Abort::Signal(signal)) => praxis_graph::End::Signal(signal),
+                    End::Unanswered(Abort::Timeout(Status::Exit(code) | Status::Signal(code))) => {
+                        praxis_graph::End::Timeout(code)
+                    }
+                },
+                started,
+            )?;
+            match exit.end {
+                // Renewed first, so the machine's time does not stand between
+                // the last renewal and the prove.
+                End::Answered => praxis_graph::renew(conn, &token, lease)
+                    .and_then(|()| praxis_graph::prove_holding(conn, &token, &work))
                     .map_err(Error::from)
-            })
-            .map(|()| exit),
-        End::Unanswered(_) => Ok(exit),
-    });
+                    .map(|()| exit),
+                End::Unanswered(_) => Ok(exit),
+            }
+        });
     let released = praxis_graph::release(conn, token);
     match (ran, released) {
         (Ok(exit), Ok(())) => Ok(exit),

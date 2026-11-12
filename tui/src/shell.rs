@@ -53,9 +53,22 @@ pub fn perform(conn: &mut Connection, focus: &Path, state: State, input: Input) 
                     Write::Revise { claim, request } => store::revise(conn, &claim, &request)
                         .map(|()| None)
                         .map_err(store::Error::from),
-                    Write::Prove { claim, proof } => {
-                        store::prove(conn, &claim, &proof).map(|()| None)
-                    }
+                    // The TUI is the person's machine (PD32, PD44).
+                    Write::Prove {
+                        claim,
+                        proof,
+                        started,
+                    } => store::prove(
+                        conn,
+                        &claim,
+                        &store::interface(
+                            concat!(env!("CARGO_PKG_NAME"), " ", env!("CARGO_PKG_VERSION")),
+                            None,
+                        ),
+                        &proof,
+                        started as f64,
+                    )
+                    .map(|()| None),
                     Write::Accept(claim) => store::accept(conn, &claim)
                         .map(|()| None)
                         .map_err(store::Error::from),

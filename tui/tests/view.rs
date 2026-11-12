@@ -133,9 +133,9 @@ fn the_detail_pane_lists_ids_in_creation_order() {
 #[test]
 fn time_mode_prints_the_event_at_n_beside_the_query() {
     let (mut conn, focus) = store("time", 9);
-    store::prove(&mut conn, "px-2", b"drawn").unwrap();
+    store::prove(&mut conn, "px-2", b"a test", b"drawn", 0.0).unwrap();
     store::accept(&mut conn, "px-2").unwrap();
-    store::prove(&mut conn, "px-3", b"drawn").unwrap();
+    store::prove(&mut conn, "px-3", b"a test", b"drawn", 0.0).unwrap();
     let state = home(&conn, &focus);
     let state = press(&mut conn, &focus, state, &plain("["));
     assert!(
@@ -187,7 +187,7 @@ fn the_help_pane_sits_under_the_list() {
 fn esc_steps_out_of_enter_and_keeps_the_narrowing() {
     let (mut conn, focus) = store("narrow", 1);
     ["px-2", "px-1"].into_iter().for_each(|claim| {
-        store::prove(&mut conn, claim, b"done").unwrap();
+        store::prove(&mut conn, claim, b"a test", b"done", 0.0).unwrap();
         store::accept(&mut conn, claim).unwrap();
     });
     let term = |state: &State| {
@@ -245,7 +245,7 @@ fn no_lowercase_key_writes_to_the_log() {
     // land; each letter but `q` (quit), then Esc to close any prompt it
     // opened.
     let (mut conn, focus) = store("lowercase", 0);
-    store::prove(&mut conn, "px-1", b"done").unwrap();
+    store::prove(&mut conn, "px-1", b"a test", b"done", 0.0).unwrap();
     let before = store::log(&conn).unwrap();
     let state = home(&conn, &focus);
     let keys: Vec<KeyEvent> = ('a'..='z')

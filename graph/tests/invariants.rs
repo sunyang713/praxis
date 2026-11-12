@@ -3,7 +3,7 @@
 //! claim mutex as a fenced lease (P13).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use praxis_graph::{Compose, Error, Ref};
+use praxis_graph::{Compose, End, Error, Ref, Work};
 use rusqlite::Connection;
 use std::time::Duration;
 
@@ -20,6 +20,17 @@ fn refused(result: praxis_graph::Result<impl std::fmt::Debug>) -> String {
 fn count(conn: &Connection, table: &str) -> i64 {
     conn.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
         .unwrap()
+}
+
+// A work whose four hashes all derive from its answer's, so each column
+// reads back as itself.
+fn work(answer: &str) -> Work {
+    Work {
+        machine: format!("{answer}'s machine"),
+        context: format!("{answer}'s context"),
+        trace: format!("{answer}'s trace"),
+        answer: answer.to_owned(),
+    }
 }
 
 fn existing(id: &str) -> Ref {
@@ -79,7 +90,7 @@ fn the_log_is_append_only() {
     let t = tree(&mut conn);
     praxis_graph::revise(&mut conn, &t.verify, "verify X twice").unwrap();
     let held = praxis_graph::acquire(&conn, &t.implement, "runner", LONG).unwrap();
-    praxis_graph::prove_holding(&mut conn, &held, "hash").unwrap();
+    praxis_graph::prove_holding(&mut conn, &held, &work("hash")).unwrap();
     [
         "UPDATE log SET claim = 'x'",
         "DELETE FROM log",
@@ -140,7 +151,7 @@ fn a_refused_command_leaves_no_event() {
 fn every_event_but_claim_names_an_existing_claim() {
     let mut conn = db();
     [
-        refused(praxis_graph::prove(&mut conn, "px-9", "h")),
+        refused(praxis_graph::prove(&mut conn, "px-9", &work("h"))),
         refused(praxis_graph::accept(&mut conn, "px-9")),
         refused(praxis_graph::reject(&mut conn, "px-9")),
         refused(praxis_graph::compose(
@@ -312,8 +323,12 @@ fn a_lapsed_lease_frees_the_claim_and_fences_its_holder() {
     assert_eq!(live.epoch(), 2);
     let before = count(&conn, "log");
     assert!(
-        refused(praxis_graph::prove_holding(&mut conn, &stale, "late"))
-            .contains("a lapsed or superseded token cannot write")
+        refused(praxis_graph::prove_holding(
+            &mut conn,
+            &stale,
+            &work("late")
+        ))
+        .contains("a lapsed or superseded token cannot write")
     );
     assert_eq!(count(&conn, "log"), before);
     assert!(matches!(
@@ -324,7 +339,7 @@ fn a_lapsed_lease_frees_the_claim_and_fences_its_holder() {
         praxis_graph::release(&conn, stale),
         Err(Error::Lapsed(_))
     ));
-    praxis_graph::prove_holding(&mut conn, &live, "on time").unwrap();
+    praxis_graph::prove_holding(&mut conn, &live, &work("on time")).unwrap();
     let fence: i64 = conn
         .query_row("SELECT epoch FROM log_fence", [], |r| r.get(0))
         .unwrap();
@@ -342,7 +357,7 @@ fn renewal_keeps_the_lease() {
         praxis_graph::acquire(&conn, &a, "rival", LONG),
         Err(Error::Held(_))
     ));
-    praxis_graph::prove_holding(&mut conn, &held, "still mine").unwrap();
+    praxis_graph::prove_holding(&mut conn, &held, &work("still mine")).unwrap();
 }
 
 #[test]
@@ -405,7 +420,7 @@ fn reject_clears_truth_up_parts_and_forward_dependencies() {
 fn revise_sets_the_request_clears_truth_and_leaves_the_proof_stale() {
     let mut conn = db();
     let t = tree(&mut conn);
-    praxis_graph::prove(&mut conn, &t.implement, "hash-a").unwrap();
+    praxis_graph::prove(&mut conn, &t.implement, &work("hash-a")).unwrap();
     [&t.implement, &t.verify, &t.root]
         .iter()
         .for_each(|id| praxis_graph::accept(&mut conn, id).unwrap());
@@ -418,13 +433,10 @@ fn revise_sets_the_request_clears_truth_and_leaves_the_proof_stale() {
     // implement's truth goes, and with it verify's (it depends on implement)
     // and root's (implement is a part of it).
     assert!(revised.truth.is_empty());
-    assert_eq!(
-        revised.proof.get(&t.implement).map(String::as_str),
-        Some("hash-a")
-    );
+    assert_eq!(revised.proof.get(&t.implement), Some(&work("hash-a")));
     assert_eq!(revised.stale, [t.implement.clone()].into());
     // A prove answers the request as it now reads.
-    praxis_graph::prove(&mut conn, &t.implement, "hash-a2").unwrap();
+    praxis_graph::prove(&mut conn, &t.implement, &work("hash-a2")).unwrap();
     assert!(praxis_graph::snapshot(&conn).unwrap().stale.is_empty());
     assert!(matches!(
         praxis_graph::revise(&mut conn, "px-none", "x"),
@@ -445,25 +457,32 @@ fn active_token_blocks_revise() {
 }
 
 #[test]
-fn prove_records_the_proof_and_dependency_forms() {
+fn prove_records_the_work_and_each_dependencys_answer() {
     let mut conn = db();
     let t = tree(&mut conn);
-    praxis_graph::prove(&mut conn, &t.implement, "hash-a1").unwrap();
-    praxis_graph::prove(&mut conn, &t.verify, "hash-b1").unwrap();
-    praxis_graph::prove(&mut conn, &t.implement, "hash-a2").unwrap();
-    let form: String = conn
+    praxis_graph::prove(&mut conn, &t.implement, &work("hash-a1")).unwrap();
+    praxis_graph::prove(&mut conn, &t.verify, &work("hash-b1")).unwrap();
+    praxis_graph::prove(&mut conn, &t.implement, &work("hash-a2")).unwrap();
+    let proof: Work = conn
         .query_row(
-            "SELECT form FROM proof WHERE claim = ?1",
+            "SELECT machine, context, trace, answer FROM proof WHERE claim = ?1",
             [&t.implement],
-            |r| r.get(0),
+            |r| {
+                Ok(Work {
+                    machine: r.get(0)?,
+                    context: r.get(1)?,
+                    trace: r.get(2)?,
+                    answer: r.get(3)?,
+                })
+            },
         )
         .unwrap();
-    assert_eq!(form, "hash-a2");
-    // verify was proved against implement's first form: the Merkle record
+    assert_eq!(proof, work("hash-a2"));
+    // verify was proved against implement's first answer: the Merkle record
     // that the staleness predicate compares.
     let seen: String = conn
         .query_row(
-            "SELECT form FROM proof_dep WHERE claim = ?1 AND \"on\" = ?2",
+            "SELECT answer FROM proof_dep WHERE claim = ?1 AND \"on\" = ?2",
             [&t.verify, &t.implement],
             |r| r.get(0),
         )
@@ -475,8 +494,8 @@ fn prove_records_the_proof_and_dependency_forms() {
 fn rebuild_reproduces_every_projection() {
     let mut conn = db();
     let t = tree(&mut conn);
-    praxis_graph::prove(&mut conn, &t.implement, "hash-a").unwrap();
-    praxis_graph::prove(&mut conn, &t.verify, "hash-b").unwrap();
+    praxis_graph::prove(&mut conn, &t.implement, &work("hash-a")).unwrap();
+    praxis_graph::prove(&mut conn, &t.verify, &work("hash-b")).unwrap();
     [&t.implement, &t.verify, &t.root]
         .iter()
         .for_each(|id| praxis_graph::accept(&mut conn, id).unwrap());
@@ -497,7 +516,8 @@ fn rebuild_reproduces_every_projection() {
     // A live lease on an accepted claim: replaying that claim's accept must
     // not trip the trigger that refuses a new accept under a live lease.
     let held = praxis_graph::acquire(&conn, &t.implement, "runner", LONG).unwrap();
-    praxis_graph::prove_holding(&mut conn, &held, "hash-a2").unwrap();
+    praxis_graph::record(&conn, &t.implement, &work("hash-a2"), End::Answered, 0.0).unwrap();
+    praxis_graph::prove_holding(&mut conn, &held, &work("hash-a2")).unwrap();
     let dump = |conn: &Connection| -> Vec<String> {
         [
             "claim",
@@ -508,6 +528,7 @@ fn rebuild_reproduces_every_projection() {
             "proof",
             "proof_dep",
             "token",
+            "work",
         ]
         .iter()
         .flat_map(|table| {
@@ -529,7 +550,68 @@ fn rebuild_reproduces_every_projection() {
     };
     let before = dump(&conn);
     assert!(before.iter().any(|row| row.starts_with("truth: ")));
+    assert!(before.iter().any(|row| row.starts_with("work: ")));
     praxis_graph::rebuild(&mut conn).unwrap();
     assert_eq!(dump(&conn), before);
     praxis_graph::release(&conn, held).unwrap();
+}
+
+// A work row records how its machine ended (PD44), however it ended, and
+// writes no event. The checks hold the columns to the ends `End` can name.
+#[test]
+fn a_work_records_how_its_machine_ended_and_writes_no_event() {
+    let mut conn = db();
+    let a = praxis_graph::claim(&mut conn, "a").unwrap();
+    let before = count(&conn, "log");
+    [
+        End::Answered,
+        End::Exit(std::num::NonZeroI32::new(3).unwrap()),
+        End::Signal(9),
+        End::Timeout(15),
+    ]
+    .into_iter()
+    .for_each(|end| praxis_graph::record(&conn, &a, &work("w"), end, 1_700_000_000.25).unwrap());
+    assert_eq!(count(&conn, "log"), before);
+    let rows: Vec<(String, i64, String)> = conn
+        .prepare("SELECT \"end\", code, started FROM work ORDER BY id")
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let started = "2023-11-14T22:13:20.250Z".to_owned();
+    assert_eq!(
+        rows,
+        [
+            ("answered".into(), 0, started.clone()),
+            ("exit".into(), 3, started.clone()),
+            ("signal".into(), 9, started.clone()),
+            ("timeout".into(), 15, started),
+        ]
+    );
+    [
+        "INSERT INTO work (claim, machine, context, trace, answer, \"end\", code, started) VALUES ('px-1', 'm', 'c', 't', 'a', 'answered', 1, 's')",
+        "INSERT INTO work (claim, machine, context, trace, answer, \"end\", code, started) VALUES ('px-1', 'm', 'c', 't', 'a', 'exit', 0, 's')",
+        "INSERT INTO work (claim, machine, context, trace, answer, \"end\", code, started) VALUES ('px-1', 'm', 'c', 't', 'a', 'hung', 0, 's')",
+    ]
+    .iter()
+    .for_each(|sql| {
+        assert!(
+            conn.execute(sql, [])
+                .unwrap_err()
+                .to_string()
+                .contains("CHECK constraint failed"),
+            "{sql}"
+        );
+    });
+    assert!(
+        refused(praxis_graph::record(
+            &conn,
+            "px-9",
+            &work("w"),
+            End::Answered,
+            0.0
+        ))
+        .contains("FOREIGN KEY")
+    );
 }

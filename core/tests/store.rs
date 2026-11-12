@@ -1,0 +1,93 @@
+//! A person's prove (PD32) records a work like a machine's (PD44): the
+//! interface as its machine, the claim's context as it reads, the text as
+//! trace and answer, and when it began.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use praxis_cas::Hash;
+use praxis_core::context::{self, Context, Dependency, Name};
+use praxis_core::store::{self, Compose, Ref, Work};
+use rusqlite::Connection;
+use std::collections::BTreeMap;
+
+#[test]
+fn a_persons_prove_records_the_interface_the_context_and_the_text() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    praxis_graph::init(&conn).unwrap();
+    praxis_cas::init(&conn).unwrap();
+    let root = store::claim(&mut conn, "ship X").unwrap();
+    // build depends on design, proved, and on docs, open.
+    let [design, _, build]: [String; 3] = store::compose(
+        &mut conn,
+        &root,
+        &Compose {
+            claims: vec!["design X".into(), "document X".into(), "build X".into()],
+            deps: vec![(Ref::New(2), Ref::New(0)), (Ref::New(2), Ref::New(1))],
+            ..Compose::default()
+        },
+    )
+    .unwrap()
+    .try_into()
+    .unwrap();
+    let tui = store::interface("praxis-tui 0.1.0", None);
+    assert_eq!(tui, b"interface 16\npraxis-tui 0.1.0\n");
+    store::prove(&mut conn, &design, &tui, b"the design", 1_700_000_000.0).unwrap();
+    let mcp = store::interface("praxis-mcp 0.1.0", Some("claude-code 2.1.37"));
+    assert_eq!(
+        mcp,
+        b"interface 16\npraxis-mcp 0.1.0\nclient 18\nclaude-code 2.1.37\n"
+    );
+    store::prove(&mut conn, &build, &mcp, b"built", 1_700_000_001.5).unwrap();
+    // The context holds design, which has a proof, and not docs.
+    let context = context::encode(&Context {
+        request: b"build X".to_vec(),
+        dependencies: BTreeMap::from([(
+            design.parse::<Name>().unwrap(),
+            Dependency {
+                request: b"design X".to_vec(),
+                proof: b"the design".to_vec(),
+            },
+        )]),
+    });
+    let built = Work {
+        machine: Hash::of(&mcp).to_string(),
+        context: Hash::of(&context).to_string(),
+        trace: Hash::of(b"built").to_string(),
+        answer: Hash::of(b"built").to_string(),
+    };
+    assert_eq!(
+        store::snapshot(&conn).unwrap().proof.get(&build),
+        Some(&built)
+    );
+    let rows: Vec<(String, String, String, i64, String)> = conn
+        .prepare("SELECT claim, machine, \"end\", code, started FROM work ORDER BY id")
+        .unwrap()
+        .query_map([], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+        })
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        rows,
+        [
+            (
+                design,
+                Hash::of(&tui).to_string(),
+                "answered".into(),
+                0,
+                "2023-11-14T22:13:20.000Z".into()
+            ),
+            (
+                build,
+                built.machine,
+                "answered".into(),
+                0,
+                "2023-11-14T22:13:21.500Z".into()
+            ),
+        ]
+    );
+    assert_eq!(
+        praxis_cas::get(&conn, &Hash::of(&context)).unwrap(),
+        context
+    );
+}
