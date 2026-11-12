@@ -314,6 +314,14 @@ enum Mode {
     Prompt(Prompt),
 }
 
+/// Where the cursor keys move (PD56): the list's cursor, or a cursor over
+/// the detail pane's rows, on the row it was put on, counted from the first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pane {
+    List,
+    Detail(usize),
+}
+
 #[derive(Clone, Debug)]
 pub struct State {
     read: Read,
@@ -330,6 +338,7 @@ pub struct State {
     /// The active relation, an index into `shapes(world)`.
     relation: usize,
     cursor: Option<String>,
+    pane: Pane,
     folds: BTreeSet<String>,
     help: bool,
     time: Time,
@@ -375,6 +384,7 @@ impl State {
             crumbs: Vec::new(),
             relation: 0,
             cursor: None,
+            pane: Pane::List,
             folds: BTreeSet::new(),
             help: false,
             time: Time::Live,
@@ -411,6 +421,27 @@ impl State {
             },
             Vec::new(),
         )
+    }
+
+    // The detail pane's cursor moved to the row `pick` chooses among the rows
+    // it stops at (no gaps), from the one it stands on (P48).
+    fn rowed(self, pick: fn(&[usize], usize) -> Option<usize>) -> (Self, Vec<Effect>) {
+        let rows = screen(&self)
+            .claim()
+            .map_or_else(Vec::new, |claim| view::detail(&self, &claim));
+        let stops: Vec<usize> = rows
+            .iter()
+            .enumerate()
+            .filter(|(_, row)| !matches!(row.kind, view::Kind::Gap))
+            .map(|(at, _)| at)
+            .collect();
+        let pane = match self.pane {
+            Pane::Detail(row) => view::stop(&rows, row).map_or(Pane::Detail(row), |here| {
+                Pane::Detail(pick(&stops, here).unwrap_or(here))
+            }),
+            Pane::List => Pane::List,
+        };
+        (Self { pane, ..self }, Vec::new())
     }
 
     fn pointed(self, pick: fn(&Screen) -> Option<String>) -> (Self, Vec<Effect>) {
@@ -606,15 +637,25 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Char('j'), KeyCode::Down],
         control: false,
         label: "j ↓",
-        help: "next claim; in layers, a level down",
-        act: |state| state.pointed(|screen| screen.toward(Toward::Down)),
+        help: "next claim or row; in layers, level down",
+        act: |state| match state.pane {
+            Pane::List => state.pointed(|screen| screen.toward(Toward::Down)),
+            Pane::Detail(_) => {
+                state.rowed(|stops, here| stops.iter().copied().find(|at| *at > here))
+            }
+        },
     },
     Key {
         codes: &[KeyCode::Char('k'), KeyCode::Up],
         control: false,
         label: "k ↑",
-        help: "previous claim; in layers, a level up",
-        act: |state| state.pointed(|screen| screen.toward(Toward::Up)),
+        help: "previous claim or row; in layers, level up",
+        act: |state| match state.pane {
+            Pane::List => state.pointed(|screen| screen.toward(Toward::Up)),
+            Pane::Detail(_) => {
+                state.rowed(|stops, here| stops.iter().copied().rev().find(|at| *at < here))
+            }
+        },
     },
     Key {
         codes: &[KeyCode::Char('h'), KeyCode::Left],
@@ -634,15 +675,21 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Char('g'), KeyCode::Home],
         control: false,
         label: "g Home",
-        help: "first claim",
-        act: |state| state.pointed(|screen| screen.nodes.first().map(|(_, c)| c.clone())),
+        help: "first claim or row",
+        act: |state| match state.pane {
+            Pane::List => state.pointed(|screen| screen.nodes.first().map(|(_, c)| c.clone())),
+            Pane::Detail(_) => state.rowed(|stops, _| stops.first().copied()),
+        },
     },
     Key {
         codes: &[KeyCode::Char('G'), KeyCode::End],
         control: false,
         label: "G End",
-        help: "last claim",
-        act: |state| state.pointed(|screen| screen.nodes.last().map(|(_, c)| c.clone())),
+        help: "last claim or row",
+        act: |state| match state.pane {
+            Pane::List => state.pointed(|screen| screen.nodes.last().map(|(_, c)| c.clone())),
+            Pane::Detail(_) => state.rowed(|stops, _| stops.last().copied()),
+        },
     },
     Key {
         codes: &[KeyCode::Tab],
@@ -678,10 +725,32 @@ const KEYS: &[Key] = &[
             )
         },
     },
+    // Enter moves the cursor into the detail pane, onto its first row; Esc
+    // moves it back (PD56).
     Key {
         codes: &[KeyCode::Enter],
         control: false,
         label: "Enter",
+        help: "into the detail pane's rows",
+        act: |state| {
+            state.on_claim(|state, _| {
+                (
+                    State {
+                        pane: match state.pane {
+                            Pane::List => Pane::Detail(0),
+                            Pane::Detail(row) => Pane::Detail(row),
+                        },
+                        ..state
+                    },
+                    Vec::new(),
+                )
+            })
+        },
+    },
+    Key {
+        codes: &[KeyCode::Char('>')],
+        control: false,
+        label: ">",
         help: "in: the claim and everything below it",
         act: |state| {
             state.on_claim(|state, x| match active(&state) {
@@ -723,9 +792,16 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Esc],
         control: false,
         label: "Esc",
-        help: "out: the base before the last Enter",
-        act: |state| match state.crumbs.split_last() {
-            Some((last, rest)) => (
+        help: "out of the pane, else of the last >",
+        act: |state| match (state.pane, state.crumbs.split_last()) {
+            (Pane::Detail(_), _) => (
+                State {
+                    pane: Pane::List,
+                    ..state
+                },
+                Vec::new(),
+            ),
+            (Pane::List, Some((last, rest))) => (
                 State {
                     query: Query {
                         base: last.clone(),
@@ -736,7 +812,7 @@ const KEYS: &[Key] = &[
                 },
                 Vec::new(),
             ),
-            None => (state, Vec::new()),
+            (Pane::List, None) => (state, Vec::new()),
         },
     },
     Key {
@@ -807,21 +883,33 @@ const KEYS: &[Key] = &[
         help: "only focused claims, or all",
         act: |state| state.toggled("focus"),
     },
-    // A read, so lowercase (PD30), and in time mode the proof as of N.
+    // A read, so lowercase (PD30): the trace of the work row the detail
+    // pane's cursor stands on, else the proof's, in time mode as of N.
     Key {
         codes: &[KeyCode::Char('w')],
         control: false,
         label: "w",
-        help: "page the proof's trace in less",
+        help: "page a work's trace, else the proof's",
         act: |state| {
             state.on_claim(|state, x| {
-                match state
-                    .read
-                    .snapshot
-                    .proof
-                    .get(&x)
-                    .map(|work| work.trace.clone())
-                {
+                let rows = view::detail(&state, &x);
+                let run = match state.pane {
+                    Pane::Detail(row) => view::stop(&rows, row)
+                        .and_then(|at| rows.get(at))
+                        .and_then(|row| match &row.kind {
+                            view::Kind::Work(trace) => Some(trace.clone()),
+                            view::Kind::Gap | view::Kind::Text => None,
+                        }),
+                    Pane::List => None,
+                };
+                match run.or_else(|| {
+                    state
+                        .read
+                        .snapshot
+                        .proof
+                        .get(&x)
+                        .map(|work| work.trace.clone())
+                }) {
                     Some(trace) => (state, vec![Effect::Page(trace)]),
                     None => state.told(format!("{x} has no proof")),
                 }

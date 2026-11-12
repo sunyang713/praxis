@@ -3,7 +3,7 @@
 //! A pure function of the state; the shell hands it a frame's buffer.
 
 use crate::draw::Fold;
-use crate::{Drawn, End, KEYS, Mode, Purpose, SHAPES, State, Time, screen, shapes};
+use crate::{Drawn, End, KEYS, Mode, Pane, Purpose, SHAPES, State, Time, screen, shapes};
 use praxis_core::query::{self, Name, Part, Structure};
 use praxis_core::store::{self, Event, Snapshot};
 use ratatui::buffer::Buffer;
@@ -145,6 +145,232 @@ fn age(now: i64, ts: &str) -> String {
     )
 }
 
+/// What a row of the detail pane is to its cursor (P48): a gap it passes
+/// over (a blank, a heading, a dash for nothing), text, or a run of a
+/// machine on the claim, with its trace's hash.
+pub(crate) enum Kind {
+    Gap,
+    Text,
+    Work(String),
+}
+
+/// A row of the detail pane: what it draws, and what it is.
+pub(crate) struct Detail {
+    pub(crate) line: Line<'static>,
+    pub(crate) kind: Kind,
+}
+
+/// The detail pane's rows on `claim`, inbox style: its states, request,
+/// age, edges in each relation, history, work, and proof.
+pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
+    let snapshot = &state.read.snapshot;
+    let shapes = shapes(&state.world);
+    let replaced: BTreeSet<&str> = snapshot
+        .supersede
+        .iter()
+        .map(|(_, of)| of.as_str())
+        .collect();
+    let until = match state.time {
+        Time::Live => i64::MAX,
+        Time::At(seq) => seq,
+    };
+    let text = |line: Line<'static>| Detail {
+        line,
+        kind: Kind::Text,
+    };
+    let gap = |line: Line<'static>| Detail {
+        line,
+        kind: Kind::Gap,
+    };
+    let heading = |title: &'static str| [gap(Line::from("")), gap(Line::from(title).bold())];
+    let nothing = || gap(Line::from("—").dark_gray());
+    let proved = snapshot.proof.contains_key(claim);
+    let accepted = snapshot.truth.contains(claim);
+    let words: Vec<&str> = [
+        (accepted, "true"),
+        (!accepted && proved, "proved"),
+        (!accepted && !proved, "open"),
+        (snapshot.stale.contains(claim), "stale"),
+        (snapshot.leased.contains(claim), "in flight"),
+        (replaced.contains(claim), "superseded"),
+        (state.read.focus.contains(claim), "focus"),
+    ]
+    .into_iter()
+    .filter(|(on, _)| *on)
+    .map(|(_, word)| word)
+    .collect();
+    let created = snapshot
+        .claims
+        .iter()
+        .find(|c| c.id == claim)
+        .map_or_else(String::new, |c| age(state.now, &c.created));
+    // The labels' column fits the longest label and a space; the seq column,
+    // the log's last seq; the work's id column, the last id's.
+    let gutter = shapes
+        .iter()
+        .map(|(name, _)| name.to_string().chars().count())
+        .chain(["created".len()])
+        .max()
+        .unwrap_or(0)
+        + 1;
+    let digits = state
+        .read
+        .log
+        .last()
+        .map_or(1, |entry| entry.seq.to_string().len());
+    let id_digits = state
+        .read
+        .work
+        .last()
+        .map_or(1, |execution| execution.id.to_string().len());
+    // The claim's states, each in its word's color, the rest dim.
+    std::iter::once(text(Line::from(
+        [Span::raw(claim.to_owned()).bold(), Span::raw("  ")]
+            .into_iter()
+            .chain(words.iter().enumerate().flat_map(|(index, state)| {
+                (index > 0)
+                    .then(|| Span::raw(" · ").dark_gray())
+                    .into_iter()
+                    .chain([word((*state).to_owned(), Style::new().dark_gray())])
+            }))
+            .collect::<Vec<_>>(),
+    )))
+    .chain([gap(Line::from(""))])
+    .chain(
+        request(state, claim)
+            .lines()
+            .map(|line| text(Line::from(line.to_owned()))),
+    )
+    .chain([
+        gap(Line::from("")),
+        text(Line::from(vec![
+            Span::raw(format!("{:<gutter$}", "created")).dark_gray(),
+            Span::raw(created),
+        ])),
+    ])
+    .chain(shapes.iter().map(|(name, shape)| {
+        let pairs = state.world.relations.get(name);
+        let forward: BTreeSet<&str> = pairs
+            .into_iter()
+            .flatten()
+            .filter(|(from, _)| from == claim)
+            .map(|(_, to)| to.as_str())
+            .collect();
+        let backward: BTreeSet<&str> = pairs
+            .into_iter()
+            .flatten()
+            .filter(|(_, to)| to == claim)
+            .map(|(from, _)| from.as_str())
+            .collect();
+        text(Line::from(vec![
+            Span::raw(format!("{:<gutter$}", name.to_string())).dark_gray(),
+            Span::raw(format!(
+                "{} {} · {} {}",
+                shape.forward,
+                ids(snapshot, &forward),
+                shape.backward,
+                ids(snapshot, &backward)
+            )),
+        ]))
+    }))
+    .chain(heading("history"))
+    .chain(
+        state
+            .read
+            .log
+            .iter()
+            .filter(|entry| entry.seq <= until && entry.names().contains(claim))
+            .map(|entry| {
+                let on = (entry.claim != claim)
+                    .then(|| format!("on {} ", entry.claim))
+                    .unwrap_or_default();
+                text(Line::from(vec![
+                    Span::raw(format!("#{:<digits$} ", entry.seq)).dark_gray(),
+                    // An age under 1000 days fits 4 characters.
+                    Span::raw(format!("{:>4}  ", age(state.now, &entry.ts))).dark_gray(),
+                    // The longest event type, `compose`, and a space.
+                    word(format!("{:<8}", entry.event.kind()), Style::new()),
+                    Span::raw(format!("{on}{}", change(&entry.event))),
+                ]))
+            }),
+    )
+    // The claim's work, newest first, since the pane clips its foot: each
+    // execution's id, its machine's abbrev (PD47), how long ago it ended,
+    // and how. In time mode, what had ended by event N.
+    .chain(heading("work"))
+    .chain({
+        let shown: Vec<Detail> = state
+            .read
+            .work
+            .iter()
+            .rev()
+            .filter(|execution| execution.claim == claim)
+            .filter(|execution| match state.time {
+                Time::Live => true,
+                Time::At(seq) => state
+                    .read
+                    .log
+                    .iter()
+                    .find(|entry| entry.seq == seq)
+                    .is_some_and(|entry| execution.ended <= entry.ts),
+            })
+            .map(|execution| {
+                let machine = &execution.work.machine;
+                Detail {
+                    line: Line::from(vec![
+                        Span::raw(format!("#{:<id_digits$} ", execution.id)).dark_gray(),
+                        Span::raw(format!("{} ", machine.get(..6).unwrap_or(machine))),
+                        Span::raw(format!("{:>4}  ", age(state.now, &execution.ended))).dark_gray(),
+                        word(
+                            match execution.end {
+                                store::End::Answered => "answered".to_owned(),
+                                store::End::Exit(code) => format!("exit {code}"),
+                                store::End::Signal(signal) => format!("signal {signal}"),
+                                store::End::Timeout(code) => format!("timeout {code}"),
+                            },
+                            Style::new(),
+                        ),
+                    ]),
+                    kind: Kind::Work(execution.work.trace.clone()),
+                }
+            })
+            .collect();
+        if shown.is_empty() {
+            vec![nothing()]
+        } else {
+            shown
+        }
+    })
+    // The proof last, whole.
+    .chain(heading("proof"))
+    .chain(state.read.proofs.get(claim).map_or_else(
+        || vec![nothing()],
+        |bytes| {
+            String::from_utf8_lossy(bytes)
+                .lines()
+                .map(|line| text(Line::from(line.to_owned())))
+                .collect()
+        },
+    ))
+    .collect()
+}
+
+/// The row the detail pane's cursor stands on, given the row it was put on:
+/// the last row at or before it that is no gap, else the first that is none;
+/// none for rows of gaps alone.
+pub(crate) fn stop(rows: &[Detail], row: usize) -> Option<usize> {
+    let stops = || {
+        rows.iter()
+            .enumerate()
+            .filter(|(_, detail)| !matches!(detail.kind, Kind::Gap))
+            .map(|(at, _)| at)
+    };
+    stops()
+        .rev()
+        .find(|at| *at <= row)
+        .or_else(|| stops().next())
+}
+
 // The claims in `set`, in creation order.
 fn ids(snapshot: &Snapshot, set: &BTreeSet<&str>) -> String {
     let listed: Vec<&str> = snapshot
@@ -259,7 +485,7 @@ impl Widget for &State {
             Constraint::Length(1),
         ])
         .areas(area);
-        let [list, detail] =
+        let [list, side] =
             Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)]).areas(body);
         let screen = screen(self);
         let shapes = shapes(&self.world);
@@ -488,22 +714,16 @@ impl Widget for &State {
             ),
         }
 
-        // The detail pane, inbox style: the claim's states, request, edges
-        // in each relation, history, work, and proof.
-        let until = match self.time {
-            Time::Live => i64::MAX,
-            Time::At(seq) => seq,
-        };
-        let heading = |text: &'static str| Line::from(Span::raw(text).bold());
-        // The text sits a cell inside the pane's rule on every side, always,
+        // The detail pane (`detail`). The text sits a cell inside the pane's
+        // rule on every side, always,
         // so the frame a claim in flight draws in that margin moves nothing
         // (P49): rounded, titled with the spinner, its color pulsing with the
         // tick.
         let pane = Block::new()
             .borders(Borders::LEFT)
             .border_style(Style::new().dark_gray());
-        let ring = pane.inner(detail);
-        pane.render(detail, buf);
+        let ring = pane.inner(side);
+        pane.render(side, buf);
         if screen
             .claim()
             .is_some_and(|claim| snapshot.leased.contains(&claim))
@@ -525,187 +745,60 @@ impl Widget for &State {
                 ))
                 .render(ring, buf);
         }
-        Paragraph::new(screen.claim().map_or_else(Vec::new, |claim| {
-            let claim = claim.as_str();
-            let proved = snapshot.proof.contains_key(claim);
-            let accepted = snapshot.truth.contains(claim);
-            let words: Vec<&str> = [
-                (accepted, "true"),
-                (!accepted && proved, "proved"),
-                (!accepted && !proved, "open"),
-                (snapshot.stale.contains(claim), "stale"),
-                (snapshot.leased.contains(claim), "in flight"),
-                (replaced.contains(claim), "superseded"),
-                (self.read.focus.contains(claim), "focus"),
-            ]
-            .into_iter()
-            .filter(|(on, _)| *on)
-            .map(|(_, state)| state)
-            .collect();
-            let created = snapshot
-                .claims
-                .iter()
-                .find(|c| c.id == claim)
-                .map_or_else(String::new, |c| age(self.now, &c.created));
-            // The labels' column fits the longest label and a space; the
-            // seq column, the log's last seq.
-            let gutter = shapes
-                .iter()
-                .map(|(name, _)| name.to_string().chars().count())
-                .chain(["created".len()])
-                .max()
-                .unwrap_or(0)
-                + 1;
-            let digits = self
-                .read
-                .log
-                .last()
-                .map_or(1, |entry| entry.seq.to_string().len());
-            // The work's id column, the last id's.
-            let id_digits = self
-                .read
-                .work
-                .last()
-                .map_or(1, |execution| execution.id.to_string().len());
-            [
-                // The claim's states, each in its word's color, the rest dim.
-                Line::from(
-                    [Span::raw(claim.to_owned()).bold(), Span::raw("  ")]
-                        .into_iter()
-                        .chain(words.iter().enumerate().flat_map(|(index, state)| {
-                            (index > 0)
-                                .then(|| Span::raw(" · ").dark_gray())
-                                .into_iter()
-                                .chain([word((*state).to_owned(), Style::new().dark_gray())])
-                        }))
-                        .collect::<Vec<_>>(),
-                ),
-                Line::from(""),
-            ]
-            .into_iter()
-            .chain(
-                request(self, claim)
-                    .lines()
-                    .map(|line| Line::from(line.to_owned())),
-            )
-            .chain([
-                Line::from(""),
-                Line::from(vec![
-                    Span::raw(format!("{:<gutter$}", "created")).dark_gray(),
-                    Span::raw(created),
-                ]),
-            ])
-            .chain(shapes.iter().map(|(name, shape)| {
-                let pairs = self.world.relations.get(name);
-                let forward: BTreeSet<&str> = pairs
-                    .into_iter()
-                    .flatten()
-                    .filter(|(from, _)| from == claim)
-                    .map(|(_, to)| to.as_str())
-                    .collect();
-                let backward: BTreeSet<&str> = pairs
-                    .into_iter()
-                    .flatten()
-                    .filter(|(_, to)| to == claim)
-                    .map(|(from, _)| from.as_str())
-                    .collect();
-                Line::from(vec![
-                    Span::raw(format!("{:<gutter$}", name.to_string())).dark_gray(),
-                    Span::raw(format!(
-                        "{} {} · {} {}",
-                        shape.forward,
-                        ids(snapshot, &forward),
-                        shape.backward,
-                        ids(snapshot, &backward)
-                    )),
-                ])
-            }))
-            .chain([Line::from(""), heading("history")])
-            .chain(
-                self.read
-                    .log
-                    .iter()
-                    .filter(|entry| entry.seq <= until && entry.names().contains(claim))
-                    .map(|entry| {
-                        let on = (entry.claim != claim)
-                            .then(|| format!("on {} ", entry.claim))
-                            .unwrap_or_default();
-                        Line::from(vec![
-                            Span::raw(format!("#{:<digits$} ", entry.seq)).dark_gray(),
-                            // An age under 1000 days fits 4 characters.
-                            Span::raw(format!("{:>4}  ", age(self.now, &entry.ts))).dark_gray(),
-                            // The longest event type, `compose`, and a space.
-                            word(format!("{:<8}", entry.event.kind()), Style::new()),
-                            Span::raw(format!("{on}{}", change(&entry.event))),
-                        ])
-                    }),
-            )
-            // The claim's work, newest first, since the pane clips its foot:
-            // each execution's id, its machine's abbrev (PD47), how long ago
-            // it ended, and how. In time mode, what had ended by event N.
-            .chain([Line::from(""), heading("work")])
-            .chain({
-                let shown: Vec<Line> = self
-                    .read
-                    .work
-                    .iter()
-                    .rev()
-                    .filter(|execution| execution.claim == claim)
-                    .filter(|execution| match self.time {
-                        Time::Live => true,
-                        Time::At(seq) => self
-                            .read
-                            .log
-                            .iter()
-                            .find(|entry| entry.seq == seq)
-                            .is_some_and(|entry| execution.ended <= entry.ts),
-                    })
-                    .map(|execution| {
-                        let machine = &execution.work.machine;
-                        Line::from(vec![
-                            Span::raw(format!("#{:<id_digits$} ", execution.id)).dark_gray(),
-                            Span::raw(format!("{} ", machine.get(..6).unwrap_or(machine))),
-                            Span::raw(format!("{:>4}  ", age(self.now, &execution.ended)))
-                                .dark_gray(),
-                            word(
-                                match execution.end {
-                                    store::End::Answered => "answered".to_owned(),
-                                    store::End::Exit(code) => format!("exit {code}"),
-                                    store::End::Signal(signal) => format!("signal {signal}"),
-                                    store::End::Timeout(code) => format!("timeout {code}"),
-                                },
-                                Style::new(),
-                            ),
-                        ])
-                    })
-                    .collect();
-                if shown.is_empty() {
-                    vec![Line::from("—").dark_gray()]
-                } else {
-                    shown
-                }
+        // The rows, from the first, or with the cursor in the pane (PD56), a
+        // window whose middle holds the cursor's row, by each row's height
+        // once wrapped, and that leaves no blank under the last row; the
+        // cursor's row reversed.
+        let details = screen
+            .claim()
+            .map_or_else(Vec::new, |claim| detail(self, &claim));
+        let inside = ring.inner(Margin {
+            horizontal: 1,
+            vertical: 1,
+        });
+        let cursor = match self.pane {
+            Pane::Detail(row) => stop(&details, row),
+            Pane::List => None,
+        };
+        let heights: Vec<usize> = details
+            .iter()
+            .map(|row| {
+                Paragraph::new(row.line.clone())
+                    .wrap(Wrap { trim: false })
+                    .line_count(inside.width)
             })
-            // The proof last, whole: the pane clips what does not fit.
-            .chain([Line::from(""), heading("proof")])
-            .chain(self.read.proofs.get(claim).map_or_else(
-                || vec![Line::from("—").dark_gray()],
-                |bytes| {
-                    String::from_utf8_lossy(bytes)
-                        .lines()
-                        .map(|line| Line::from(line.to_owned()))
-                        .collect()
-                },
-            ))
-            .collect()
-        }))
+            .collect();
+        let height = usize::from(inside.height);
+        let top = cursor.map_or(0, |cursor| {
+            let middle = (0..cursor).rev().fold(cursor, |top, at| {
+                if top == at + 1
+                    && heights.iter().skip(at).take(cursor - at).sum::<usize>() <= height / 2
+                {
+                    at
+                } else {
+                    top
+                }
+            });
+            (0..=middle)
+                .find(|at| heights.iter().skip(*at).sum::<usize>() <= height)
+                .unwrap_or(middle)
+        });
+        Paragraph::new(
+            details
+                .into_iter()
+                .enumerate()
+                .skip(top)
+                .map(|(at, row)| {
+                    if Some(at) == cursor {
+                        row.line.reversed()
+                    } else {
+                        row.line
+                    }
+                })
+                .collect::<Vec<_>>(),
+        )
         .wrap(Wrap { trim: false })
-        .render(
-            ring.inner(Margin {
-                horizontal: 1,
-                vertical: 1,
-            }),
-            buf,
-        );
+        .render(inside, buf);
 
         // The status line: the open prompt, or the last message.
         match &self.mode {

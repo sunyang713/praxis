@@ -194,7 +194,7 @@ fn the_help_pane_sits_under_the_list() {
 }
 
 #[test]
-fn esc_steps_out_of_enter_and_keeps_the_narrowing() {
+fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
     let (mut conn, focus) = store("narrow", 1);
     ["px-2", "px-1"].into_iter().for_each(|claim| {
         store::prove(&mut conn, claim, b"a test", b"done", 0.0).unwrap();
@@ -213,10 +213,10 @@ fn esc_steps_out_of_enter_and_keeps_the_narrowing() {
     assert_eq!(term(&state), "true");
     let state = press(&mut conn, &focus, state, &plain("mf"));
     assert_eq!(term(&state), "(intersect true focus)");
-    // Enter replaces the base and keeps the narrowing; Esc steps out to the
-    // base before it and keeps the narrowing, and with no Enter left to step
-    // out of does nothing.
-    let enter = KeyEvent::from(KeyCode::Enter);
+    // `>` replaces the base and keeps the narrowing (PD56); Esc steps out to
+    // the base before it and keeps the narrowing, and with no `>` left to
+    // step out of does nothing.
+    let enter = KeyEvent::from(KeyCode::Char('>'));
     let esc = KeyEvent::from(KeyCode::Esc);
     let state = press(&mut conn, &focus, state, &[enter]);
     assert_eq!(
@@ -238,7 +238,7 @@ fn esc_steps_out_of_enter_and_keeps_the_narrowing() {
             plain(":"),
             vec![KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL)],
             plain("(intersect true focus)"),
-            vec![enter],
+            vec![KeyEvent::from(KeyCode::Enter)],
             plain("t"),
         ]
         .concat(),

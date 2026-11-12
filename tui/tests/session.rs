@@ -10,7 +10,7 @@ use praxis_tui::{Input, State, Time};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
-use ratatui::style::Color;
+use ratatui::style::{Color, Modifier};
 use ratatui::widgets::Widget;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -527,5 +527,101 @@ fn a_claim_in_flight_frames_the_detail_pane_and_moves_no_text() {
     let (after, gone) = look(&state, &format!("{claim}  proved"));
     assert_eq!(after, before);
     assert_eq!(gone, None);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+// Enter moves a cursor into the detail pane (PD56): `j` and `k` step over its
+// rows and pass its gaps, `G` reaches the last row in a window that keeps it
+// in view, `w` on a work row pages that work's trace, and Esc gives the keys
+// back to the list, where `w` pages the proof's.
+#[test]
+fn enter_moves_a_cursor_over_the_detail_panes_rows() {
+    let dir = std::env::temp_dir().join(format!("praxis-tui-rows-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("machines")).unwrap();
+    let focus = dir.join("focus");
+    std::fs::write(&focus, "").unwrap();
+    let path = dir.join("praxis.db");
+    let mut conn = store::open(&path).unwrap();
+    let claim = store::claim(&mut conn, "say a lot").unwrap();
+    let (ran, ends) = mpsc::channel();
+    let (page, pages) = mpsc::channel();
+    let shell = Shell {
+        store: path,
+        focus: focus.clone(),
+        machines: dir.join("machines"),
+        machine: MACHINE.to_vec(),
+        ran,
+        page,
+    };
+    let state = State::new(
+        read(&conn, &focus, Time::Live).unwrap(),
+        "focus".parse::<Name>().unwrap(),
+        "~/a-test/.praxis".to_owned(),
+        0,
+    );
+    let key = |code: KeyCode| Input::Key(KeyEvent::from(code));
+    let char = |c: char| key(KeyCode::Char(c));
+    // A run that fails, then one whose answer, the proof, is 60 lines long.
+    let fails: &[u8] = b"#!/bin/sh\nprintf failed >&2\nexit 1\n";
+    let answers: &[u8] = b"#!/bin/sh\nseq 1 60 | sed 's/^/line /'\nprintf traced >&2\n";
+    let machine = dir.join("machines").join("the-machine");
+    let state = [fails, answers].into_iter().fold(state, |state, script| {
+        std::fs::write(&machine, script).unwrap();
+        std::fs::set_permissions(&machine, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let state = perform(&mut conn, &shell, state, char('M')).expect("M does not quit");
+        let end = ends.recv_timeout(Duration::from_secs(10)).unwrap();
+        perform(&mut conn, &shell, state, end).expect("an end does not quit")
+    });
+    // The text of the detail pane's row drawn reversed, if one is.
+    let marked = |state: &State| {
+        let mut buf = Buffer::empty(AREA);
+        state.render(AREA, &mut buf);
+        (0..AREA.height).find_map(|y| {
+            let cells: Vec<_> = (61..AREA.width).filter_map(|x| buf.cell((x, y))).collect();
+            cells
+                .iter()
+                .any(|cell| cell.modifier.contains(Modifier::REVERSED))
+                .then(|| {
+                    cells
+                        .iter()
+                        .map(|cell| cell.symbol())
+                        .collect::<String>()
+                        .trim()
+                        .to_owned()
+                })
+        })
+    };
+    let press = |state: State, input: Input, conn: &mut store::Connection| {
+        perform(conn, &shell, state, input).expect("no key here quits")
+    };
+    assert_eq!(marked(&state), None);
+    let state = press(state, key(KeyCode::Enter), &mut conn);
+    assert!(marked(&state).is_some_and(|row| row.starts_with(&claim)));
+    // The blank under the claim's states is a gap; the request is next.
+    let state = press(state, char('j'), &mut conn);
+    assert_eq!(marked(&state).as_deref(), Some("say a lot"));
+    let state = press(state, char('G'), &mut conn);
+    assert_eq!(marked(&state).as_deref(), Some("line 60"));
+    let state = press(state, char('g'), &mut conn);
+    let state = press(state, char('k'), &mut conn);
+    assert!(marked(&state).is_some_and(|row| row.starts_with(&claim)));
+    // Down to the failed run's row; its trace, then the answered run's.
+    let state = (0..30).fold(state, |state, _| {
+        if marked(&state).is_some_and(|row| row.ends_with("exit 1")) {
+            state
+        } else {
+            press(state, char('j'), &mut conn)
+        }
+    });
+    assert!(marked(&state).is_some_and(|row| row.ends_with("exit 1")));
+    let state = press(state, char('w'), &mut conn);
+    assert_eq!(pages.try_recv().unwrap(), b"failed");
+    let state = press(state, char('k'), &mut conn);
+    assert!(marked(&state).is_some_and(|row| row.ends_with("answered")));
+    // Esc: the keys are the list's again, and `w` pages the proof's trace.
+    let state = press(state, key(KeyCode::Esc), &mut conn);
+    assert_eq!(marked(&state), None);
+    press(state, char('w'), &mut conn);
+    assert_eq!(pages.try_recv().unwrap(), b"traced");
     std::fs::remove_dir_all(&dir).unwrap();
 }

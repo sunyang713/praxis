@@ -7,4 +7,5 @@ workspace = true
 
 [dependencies]
 praxis-core = { path = "../core" }
-ratatui = "0.30"
+# `Paragraph::line_count`: a detail pane row's height once wrapped (P48).
+ratatui = { version = "0.30", features = ["unstable-rendered-line-info"] }
