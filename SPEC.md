@@ -39,6 +39,7 @@ flowchart TB
 | TUI | built; keys and glyphs are candidates | [`tui/`](tui/src/lib.rs) |
 | MCP | built | [`mcp/`](mcp/src/lib.rs) |
 | CLI | `praxis run` | [`cli/`](cli/src/main.rs) |
+| View: a trace's text for a person, outside Praxis's reads | built; its look is a candidate | [`view/`](view/src/main.rs) |
 
 ## Principles
 
@@ -163,6 +164,20 @@ While a machine runs, each piece of its stderr is a row of `trace (id, claim, ep
 
 A person's proof is work too (PD32, PD44). Its machine is the interface, PD14 records `interface <name> <abbrev>` and, for the MCP, `client <name> <version>` from `initialize`'s `clientInfo`; an interface's abbrev is the first six hex digits of the SHA-256 of its executable, read once at its boundary (PD47), the rule a script's identity follows; its context is the claim's as it reads at that moment; its trace and its answer are the text; it starts when the TUI's prompt opens, or at the MCP's call.
 
+### The view
+
+A trace's format is its machine's, and Praxis reads none (PD17). A person reads a trace through the view (PD57): one filter, `~/.praxis/view`, a trace on stdin and text on stdout, which renders the formats it knows and passes every other byte through unchanged, a line out as soon as it is in. It belongs to the format, not to a machine, since every machine that runs `claude -p` writes the same stream, and not to an interface, since an interface that read a format would be Praxis reading one. Prior art: git's `textconv`, `less`'s `LESSOPEN`. Its first format is Claude Code's events, which stream-json writes one to a line and a session transcript shares, rendered by our own code (`praxis/view`, a Rust binary that imports no Praxis crate):
+
+| Line | Text |
+|---|---|
+| `system` | dim: `system`, then its subtype, session, model, and directory |
+| `assistant` | `⏺ ` before its text; `⏺ ` and the tool's name in bold before what it acts on (`command`, `file_path`, `description`, `skill`, `query`, `url`, `pattern`, the first its input holds), else its whole input; `✻ ` and dim before thinking |
+| `user` | `> ` before a prompt; `  ⎿  ` before a tool's result, red when it failed |
+| `result` | dim, red on an error: `──`, its subtype, `turns`, cost, seconds |
+| any other line | its bytes, as they came |
+
+Each line opens and closes its own color, since `less -R` keeps one within a line only. The look is a candidate, judged on screen (P29).
+
 ### Context
 
 ```text
@@ -253,7 +268,7 @@ A store is a `.praxis/` folder: `praxis.db`, the graph and the CAS in one file, 
 
 | Element | Design |
 |---|---|
-| Files | the store found from the starting directory, or `--store DIR`'s (PD53), with its `focus`, and the `praxis` beside its own executable (CLI), resolved at startup; `praxis-tui [--store DIR]`. The binary is `praxis-tui` |
+| Files | the store found from the starting directory, or `--store DIR`'s (PD53), with its `focus`; the `praxis` beside its own executable (CLI); and the view, `~/.praxis/view` (PD57); resolved at startup; `praxis-tui [--store DIR]`. The binary is `praxis-tui` |
 | Model | a Mealy machine. `update: (State, Input) → (State, [Effect])` is pure; an input is a key, the tick, a read of the store, a write's new claim, or a failure. Drawing a `State` is pure. The state holds the last read (snapshot, proofs, log, work, focus), the query, the bases Esc returns to, the active relation, the cursor's claim, the pane the cursor keys move in and the detail cursor's row, folds, the help pane, the time, an open prompt, and the last message. The shell (`tui/src/shell.rs`) runs the effects: a read, one of the six writes, the focus file, a run's start, and a page, bytes or a claim to follow, which it hands to `main`, which hands the terminal to `less` and takes it back. While `less` holds it, raw mode is off and ^C reaches the TUI's process group; the TUI handles SIGINT, so ^C stops `less` and leaves the TUI running |
 | Views | every view is a query; the screen is its value drawn in the active relation |
 | Query | a base term, the terms that narrow it, and a sort; its set is one intersection of the base and the narrowing, reduced: each term once, `*` dropped, a lone term bare (PD29). The sort is outermost (PD31): it comes with a typed query and stays through Enter, Esc, the toggles, and search |
@@ -271,7 +286,7 @@ A store is a `.praxis/` folder: `praxis.db`, the graph and the CAS in one file, 
 | Focus | a set of claim ids in its own file, outside the database (PD21), named `focus` in the structure |
 | Home | `*` in `part` |
 | Writes | create on the cursor's claim by the active relation (below), or a claim on its own; revise; prove with typed text; accept; reject; all refused in time mode. `M` starts `praxis run --store DIR <id>` on the cursor's claim (PD51), `DIR` the folder whose `.praxis/` is open and `HOME` the TUI's, in the directory the TUI started in (PD50), its stdin empty. It leads a process group of its own, so the signals a terminal and its shell send the TUI's group, a hangup or a job's end, pass it by, and it outlives the TUI. Its lease is the row's spinner; what it prints, how the machine ended or why it never ran, comes back as a message, then a read; the person accepts (PD34) |
-| Keys | one table in `tui/src/lib.rs` (`KEYS`): `update` dispatches on it, and `?` lists it. A key that writes to the log is a capital, so Shift is the command mode and a lowercase key never writes (PD30): `C` a claim on its own, `N` create, `U` the converse create, `E` revise, `P` prove, `M` run the machine, `A` accept, `R` reject. `m` writes the focus file, not the log, and stays lowercase; `w` pages a trace in `less`: the detail cursor's work row's; else, for a claim in flight, its run's trace, followed as it arrives (`less +F --exit-follow-on-close`, fed each tick by `follow` from a thread with its own connection), until the run's end closes the pipe; `less` 668, macOS's, does not notice the close and keeps "Waiting for data... (^X or interrupt to abort)", so ^X or ^C ends its wait; else the proof's, in time mode the proof as of N, where no lease is live; `G` is a capital that moves. Beyond these, Tab, Shift-Tab, `?`, `:`, `/`, Enter, `>`, Esc, its keys are candidates judged on screen |
+| Keys | one table in `tui/src/lib.rs` (`KEYS`): `update` dispatches on it, and `?` lists it. A key that writes to the log is a capital, so Shift is the command mode and a lowercase key never writes (PD30): `C` a claim on its own, `N` create, `U` the converse create, `E` revise, `P` prove, `M` run the machine, `A` accept, `R` reject. `m` writes the focus file, not the log, and stays lowercase; `w` pages a trace in `less`, through the view into `less -R` when the view is there (PD57): the detail cursor's work row's; else, for a claim in flight, its run's trace, followed as it arrives (`less +F --exit-follow-on-close`, fed each tick by `follow` from a thread with its own connection), until the run's end closes the pipe; `less` 668, macOS's, does not notice the close and keeps "Waiting for data... (^X or interrupt to abort)", so ^X or ^C ends its wait; else the proof's, in time mode the proof as of N, where no lease is live; `G` is a capital that moves. Beyond these, Tab, Shift-Tab, `?`, `:`, `/`, Enter, `>`, Esc, its keys are candidates judged on screen |
 
 Create, on the cursor's claim x. Each is one `compose`. With no claim on screen, create makes a claim on its own (`claim`).
 
@@ -363,6 +378,7 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | `claude` runs from `~/workspace`, for a machine when the TUI starts there | PD11, PD50 |
 | Its session is a copy of the main session's environment | D33 |
 | `~/.praxis/machines` is a link to `praxis/machines/` in djs's master, made by `make activate`; a real folder there is refused | PD49 |
+| `~/.praxis/view` is a link to `target/installed/praxis-view`, the build of `praxis/view/` in djs's master, made by `make activate`; a real file there is refused | PD57 |
 | `praxis-tui` installs as `~/workspace/bin/djs-praxis-tui` (`RUST_BINS`), and the zsh alias `pxt` runs it | PD26 |
 | `praxis` installs as `~/workspace/bin/djs-praxis` (`RUST_BINS`), a link to `target/installed/praxis`, beside the TUI's `target/installed/praxis-tui` | PD51 |
 | `praxis-mcp` installs as `~/workspace/bin/djs-praxis-mcp` (`RUST_BINS`); `claude/mcp.json` names the server `praxis`, so its tools are `mcp__praxis__query` and `mcp__praxis__mutate` | PD28 |
@@ -453,3 +469,4 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | PD54 | `claude-once`'s trace is `claude -p --output-format stream-json`'s events, as they arrive, and its answer the stream's final text. | 2026-11-12 |
 | PD55 | A run's stderr goes into the store as it arrives, live state beside `work`, so a viewer reads it from the start and then follows it. | 2026-11-12 |
 | PD56 | Enter moves the cursor into the detail pane, a cursor over its rows; Esc moves it back. Going in to a claim and what lies below it is `>`. | 2026-11-12 |
+| PD57 | A trace's view belongs to its format, not to the machine and not to pxt: one filter, `~/.praxis/view`, a trace on stdin and text on stdout, rendering the formats it knows and passing other bytes through; `w` pipes a trace through it, when present, into `less -R`. It lives in git as `praxis/view`, linked by `make activate` as machines are (PD49); its first format, stream-json, is rendered by our own code. | 2026-11-12 |

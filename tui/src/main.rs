@@ -58,6 +58,8 @@ fn main() -> ExitCode {
         let dir = root.join(".praxis");
         fs::create_dir_all(&dir)?;
         let exe = env::current_exe()?;
+        // The view `w` pages a trace through, whatever store is open (PD57).
+        let view = home.join(".praxis").join("view");
         let focus = dir.join("focus");
         // The focus file exists from the start, so every read of it reads.
         fs::OpenOptions::new()
@@ -145,41 +147,87 @@ fn main() -> ExitCode {
                             pages.try_iter().try_fold(state, |state, page: Page| {
                                 let paged = disable_raw_mode()
                                     .and_then(|()| execute!(io::stdout(), LeaveAlternateScreen))
+                                    // The view, when present, stands between
+                                    // the trace and `less`, which then passes
+                                    // its colors (PD57).
                                     .and_then(|()| {
+                                        view.is_file()
+                                            .then(|| {
+                                                Command::new(&view)
+                                                    .stdin(Stdio::piped())
+                                                    .stdout(Stdio::piped())
+                                                    .stderr(Stdio::piped())
+                                                    .spawn()
+                                            })
+                                            .transpose()
+                                    })
+                                    .and_then(|mut viewer| {
+                                        let shown =
+                                            viewer.as_mut().and_then(|viewer| viewer.stdout.take());
                                         Command::new("less")
-                                            .args(match &page {
+                                            .args(viewer.iter().map(|_| "-R").chain(match &page {
                                                 Page::Bytes(_) => Vec::new(),
                                                 Page::Follow(_) => {
                                                     vec!["+F", "--exit-follow-on-close"]
                                                 }
-                                            })
-                                            .stdin(Stdio::piped())
+                                            }))
+                                            .stdin(shown.map_or_else(Stdio::piped, Stdio::from))
                                             .spawn()
+                                            .map(|less| (viewer, less))
                                     })
-                                    .and_then(|mut less| {
-                                        let written =
-                                            less.stdin.take().and_then(|mut stdin| match page {
-                                                Page::Bytes(bytes) => Some(stdin.write_all(&bytes)),
-                                                Page::Follow(claim) => {
-                                                    let (db, failed) =
-                                                        (dir.join("praxis.db"), shell.ran.clone());
-                                                    std::thread::spawn(move || {
-                                                        store::open(&db)
-                                                            .and_then(|conn| {
-                                                                store::follow(
-                                                                    &conn, &claim, TICK, stdin,
-                                                                )
-                                                            })
-                                                            .err()
-                                                            .map(|e| {
-                                                                failed.send(Input::Failed(format!(
-                                                                    "following {claim}: {e}"
-                                                                )))
-                                                            })
-                                                    });
-                                                    None
-                                                }
+                                    .and_then(|(mut viewer, mut less)| {
+                                        let sink = match viewer.as_mut() {
+                                            Some(viewer) => viewer.stdin.take(),
+                                            None => less.stdin.take(),
+                                        };
+                                        // The view's end: a thread waits for
+                                        // it, and what it wrote on stderr comes
+                                        // back on `ran`.
+                                        viewer.into_iter().for_each(|viewer| {
+                                            let failed = shell.ran.clone();
+                                            std::thread::spawn(move || {
+                                                viewer
+                                                    .wait_with_output()
+                                                    .map_or_else(
+                                                        |e| Some(format!("{e}")),
+                                                        |output| {
+                                                            let said = String::from_utf8_lossy(
+                                                                &output.stderr,
+                                                            )
+                                                            .trim()
+                                                            .to_owned();
+                                                            (!said.is_empty()).then_some(said)
+                                                        },
+                                                    )
+                                                    .map(|said| {
+                                                        failed.send(Input::Failed(format!(
+                                                            "the view: {said}"
+                                                        )))
+                                                    })
                                             });
+                                        });
+                                        let written = sink.and_then(|mut stdin| match page {
+                                            Page::Bytes(bytes) => Some(stdin.write_all(&bytes)),
+                                            Page::Follow(claim) => {
+                                                let (db, failed) =
+                                                    (dir.join("praxis.db"), shell.ran.clone());
+                                                std::thread::spawn(move || {
+                                                    store::open(&db)
+                                                        .and_then(|conn| {
+                                                            store::follow(
+                                                                &conn, &claim, TICK, stdin,
+                                                            )
+                                                        })
+                                                        .err()
+                                                        .map(|e| {
+                                                            failed.send(Input::Failed(format!(
+                                                                "following {claim}: {e}"
+                                                            )))
+                                                        })
+                                                });
+                                                None
+                                            }
+                                        });
                                         less.wait().map(|status| (status, written))
                                     })
                                     .map_err(|e| format!("less: {e}"))

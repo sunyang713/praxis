@@ -8,14 +8,17 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 // Leaves import nothing; `core` is the one composition; each interface
-// translates `core` and reaches past it to nothing.
-const IMPORTS: [(&str, &[&str]); 6] = [
+// translates `core` and reaches past it to nothing. The view (PD57) is a
+// filter over a trace's bytes, as a machine is a command, and imports no
+// Praxis crate.
+const IMPORTS: [(&str, &[&str]); 7] = [
     ("cas", &[]),
     ("graph", &[]),
     ("core", &["cas", "graph"]),
     ("cli", &["core"]),
     ("mcp", &["core"]),
     ("tui", &["core"]),
+    ("view", &[]),
 ];
 
 // Every crate directory under `praxis/`, with its manifest's text.
