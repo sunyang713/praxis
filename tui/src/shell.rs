@@ -1,31 +1,29 @@
 //! The effects `update` asks for, run against the store, the focus file, and
-//! the machines: the imperative shell around the pure state machine. The
+//! `praxis run`: the imperative shell around the pure state machine. The
 //! terminal loop in `main.rs` drives it with keys, the tick, and the ends of
-//! runs; a test drives it with keys alone.
+//! runs; a test drives it with keys and the ends of runs.
 
 use crate::{Effect, Input, Read, State, Time, Write, update};
-use praxis_core::delegate::{Abort, End};
-use praxis_core::run::{self, Runner};
 use praxis_core::store::{self, Connection};
 use std::error::Error;
 use std::fs;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::sync::mpsc::Sender;
-use std::time::Duration;
-
-/// A run's limit (PD46). User, 2026-11-11: "let's cap a run at 90 minutes
-/// for now."
-const LIMIT: Duration = Duration::from_secs(90 * 60);
 
 /// What the shell acts on besides the connection, resolved by `main` at the
-/// boundary (PD25): the store's file, which a run opens again on its own
-/// thread; the focus file; the machines' folder (PD49); the TUI as a
-/// person's proof records it (PD44, PD47); where a run reports its end; and
-/// where the bytes to page go, to `main`, which holds the terminal.
+/// boundary (PD25): the `praxis` that runs a machine (PD51); the folder
+/// whose `.praxis/` is the open store, as `--store` names it, and the `HOME`
+/// whose `.praxis/machines/` a run reads, both handed to that `praxis`; the
+/// focus file; the TUI as a person's proof records it (PD44, PD47); where a
+/// run reports its end; and where the bytes to page go, to `main`, which
+/// holds the terminal.
 pub struct Shell {
-    pub store: PathBuf,
+    pub praxis: PathBuf,
+    pub root: PathBuf,
+    pub home: PathBuf,
     pub focus: PathBuf,
-    pub machines: PathBuf,
     pub machine: Vec<u8>,
     pub ran: Sender<Input>,
     pub page: Sender<Vec<u8>>,
@@ -116,67 +114,45 @@ pub fn perform(conn: &mut Connection, shell: &Shell, state: State, input: Input)
                 Some(e) => perform(conn, shell, state, Input::Failed(e.to_string())),
                 None => Some(state),
             },
-            // The folder's one machine runs on its own thread and its own
-            // connection, so the screen keeps its tick; the lease it holds is
-            // the row's spinner, and its end comes back on `ran`. A folder
-            // with no machine or with several is refused: naming one among
-            // several waits on a second machine.
-            Effect::Run(claim) => {
-                let started = fs::read_dir(&shell.machines)
-                    .and_then(|entries| {
-                        entries
-                            .map(|entry| entry.map(|entry| entry.path()))
-                            .collect::<std::io::Result<Vec<PathBuf>>>()
-                    })
-                    .map_err(|e| format!("{}: {e}", shell.machines.display()))
-                    .and_then(|machines| match machines.as_slice() {
-                        [machine] => Ok(machine.clone()),
-                        others => Err(format!(
-                            "{} machines in {}; M needs exactly one",
-                            others.len(),
-                            shell.machines.display()
-                        )),
-                    })
-                    .map(|machine| {
-                        let (path, ran) = (shell.store.clone(), shell.ran.clone());
-                        std::thread::spawn(move || {
-                            let runner = Runner {
-                                holder: env!("CARGO_PKG_NAME").to_owned(),
-                                limit: LIMIT,
-                            };
-                            let said = store::open(&path)
-                                .map_err(|e| e.to_string())
-                                .and_then(|mut conn| {
-                                    run::run(&mut conn, &runner, &machine, &claim)
-                                        .map_err(|e| e.to_string())
-                                })
-                                .map_or_else(
-                                    |e| format!("{claim}: {e}"),
-                                    |exit| {
-                                        format!(
-                                            "{claim}: {}",
-                                            match exit.end {
-                                                End::Answered => "answered, proved".to_owned(),
-                                                End::Unanswered(Abort::Exit(code)) => {
-                                                    format!("exit {code}, unproved")
-                                                }
-                                                End::Unanswered(Abort::Signal(signal)) => {
-                                                    format!("signal {signal}, unproved")
-                                                }
-                                                End::Unanswered(Abort::Timeout(_)) => {
-                                                    "timed out, unproved".to_owned()
-                                                }
-                                            }
-                                        )
-                                    },
-                                );
-                            ran.send(Input::Ran(said))
-                        });
+            // The run is `praxis run`, a process of its own (PD51), in the
+            // directory the TUI started in (PD50). It leads its own process
+            // group, so what a terminal and its shell send the TUI's group, a
+            // hangup or a job's end, passes it by, and it outlives the TUI.
+            // The lease it holds is the row's spinner. A thread waits for it
+            // and sends what it printed on `ran`, how the machine ended or
+            // why it never ran.
+            Effect::Run(claim) => match Command::new(&shell.praxis)
+                .arg("run")
+                .arg("--store")
+                .arg(&shell.root)
+                .arg(&claim)
+                .env("HOME", &shell.home)
+                .process_group(0)
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .map(|child| {
+                    let ran = shell.ran.clone();
+                    std::thread::spawn(move || {
+                        let said = child.wait_with_output().map_or_else(
+                            |e| format!("{e}"),
+                            |output| {
+                                [&output.stdout, &output.stderr]
+                                    .into_iter()
+                                    .map(|bytes| String::from_utf8_lossy(bytes).trim().to_owned())
+                                    .find(|text| !text.is_empty())
+                                    .unwrap_or_else(|| output.status.to_string())
+                            },
+                        );
+                        ran.send(Input::Ran(format!("{claim}: {said}")))
                     });
-                match started.err() {
-                    Some(message) => perform(conn, shell, state, Input::Failed(message)),
-                    None => Some(state),
-                }
-            }
+                })
+                .map_err(|e| format!("{}: {e}", shell.praxis.display()))
+                .err()
+            {
+                Some(message) => perform(conn, shell, state, Input::Failed(message)),
+                None => Some(state),
+            },
         })
 }

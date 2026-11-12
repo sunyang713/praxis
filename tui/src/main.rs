@@ -1,6 +1,6 @@
 //! The TUI's boundary. It reads `HOME` and its arguments once and resolves
 //! the store and its focus file, `--store DIR`'s or the nearest from here up
-//! (PD53), and the machines under `~/.praxis/` (PD49), then loops:
+//! (PD53), and the `praxis` that runs a machine (PD51), then loops:
 //! one frame, then the inputs that arrived, a key or the tick (PD20), and the
 //! end of any run, through `shell::perform`, then each trace to page, for
 //! which it hands the terminal to `less` and takes it back. Every error that
@@ -39,12 +39,14 @@ fn now() -> i64 {
 fn main() -> ExitCode {
     let ran = (|| -> Result<(), Box<dyn Error>> {
         let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
-        let dir = match env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        let root = match env::args().skip(1).collect::<Vec<_>>().as_slice() {
             [] => Ok(store::find(&env::current_dir()?, &home)),
-            [flag, dir] if flag == "--store" => Ok(PathBuf::from(dir).join(".praxis")),
+            [flag, dir] if flag == "--store" => Ok(PathBuf::from(dir)),
             _ => Err("usage: praxis-tui [--store DIR]"),
         }?;
+        let dir = root.join(".praxis");
         fs::create_dir_all(&dir)?;
+        let exe = env::current_exe()?;
         let focus = dir.join("focus");
         // The focus file exists from the start, so every read of it reads.
         fs::OpenOptions::new()
@@ -55,18 +57,23 @@ fn main() -> ExitCode {
         let (ran, ends) = mpsc::channel();
         let (page, pages) = mpsc::channel();
         let shell = Shell {
-            store: dir.join("praxis.db"),
-            machines: home.join(".praxis").join("machines"),
+            // The `praxis` of the TUI's own build: cargo builds both into one
+            // folder, and an install keeps them together, so it is the file
+            // beside this executable once its links are resolved. Praxis
+            // names no install of its own (PD17).
+            praxis: exe.canonicalize()?.with_file_name("praxis"),
             // The TUI as its proofs record it: its name and its executable's
             // abbrev (PD47), read once.
             machine: store::interface(
                 &format!(
                     "{} {}",
                     env!("CARGO_PKG_NAME"),
-                    store::abbrev(&fs::read(env::current_exe()?)?)
+                    store::abbrev(&fs::read(&exe)?)
                 ),
                 None,
             ),
+            root,
+            home: home.clone(),
             ran,
             page,
             focus,

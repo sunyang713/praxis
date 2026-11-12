@@ -61,8 +61,8 @@ pub enum Input {
 pub enum Effect {
     Read(Time),
     Write(Write),
-    /// Run the machine on this claim, in the background (P28); its end comes
-    /// back as `Input::Ran`.
+    /// Start `praxis run` on this claim, a process of its own (PD51); what it
+    /// prints comes back as `Input::Ran`.
     Run(String),
     /// Page the blob this hash names: the shell reads it, and `main` hands
     /// the terminal to `less` with it.

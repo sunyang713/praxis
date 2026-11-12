@@ -17,7 +17,8 @@ fn main() -> ExitCode {
         let dir = store::find(
             &env::current_dir()?,
             &PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?),
-        );
+        )
+        .join(".praxis");
         fs::create_dir_all(&dir)?;
         let mut conn = store::open(&dir.join("praxis.db"))?;
         // The server's abbrev (PD47), from its executable, read once.

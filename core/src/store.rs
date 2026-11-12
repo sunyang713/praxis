@@ -68,15 +68,15 @@ impl std::error::Error for Error {
     }
 }
 
-/// The store folder a binary started in `start` opens (PD53): the nearest
-/// of `start` and its ancestors holding `.praxis/praxis.db`, as git finds
-/// `.git`; with none, `home/.praxis`, the default.
+/// The folder whose `.praxis/` a binary started in `start` opens (PD53), as
+/// `--store DIR` names one: the nearest of `start` and its ancestors holding
+/// `.praxis/praxis.db`, as git finds `.git`; with none, `home`, the default.
 pub fn find(start: &Path, home: &Path) -> PathBuf {
     start
         .ancestors()
-        .map(|dir| dir.join(".praxis"))
-        .find(|dir| dir.join("praxis.db").is_file())
-        .unwrap_or_else(|| home.join(".praxis"))
+        .find(|dir| dir.join(".praxis").join("praxis.db").is_file())
+        .unwrap_or(home)
+        .to_owned()
 }
 
 /// Opens the store at `path`, creating the file and its tables if absent.

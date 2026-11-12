@@ -90,10 +90,12 @@ fn plain(text: &str) -> Vec<KeyEvent> {
 }
 
 fn press(conn: &mut Connection, focus: &Path, state: State, keys: &[KeyEvent]) -> State {
+    // No key here runs a machine, so no `praxis` is there to start.
     let shell = Shell {
-        store: PathBuf::from(":memory:"),
+        praxis: focus.with_file_name("praxis"),
+        root: focus.with_file_name("root"),
+        home: focus.with_file_name("home"),
         focus: focus.to_owned(),
-        machines: focus.with_file_name("machines"),
         machine: b"a test".to_vec(),
         ran: mpsc::channel().0,
         page: mpsc::channel().0,

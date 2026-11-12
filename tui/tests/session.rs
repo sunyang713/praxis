@@ -13,7 +13,7 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier};
 use ratatui::widgets::Widget;
 use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -43,12 +43,31 @@ const MACHINE: &[u8] = b"interface 17\npraxis-tui 3f9a2c\n";
 // A shell over a store in memory: no machine runs there.
 fn shell(focus: &Path) -> Shell {
     Shell {
-        store: PathBuf::from(":memory:"),
+        praxis: focus.with_file_name("praxis"),
+        root: focus.with_file_name("root"),
+        home: focus.with_file_name("home"),
         focus: focus.to_owned(),
-        machines: focus.with_file_name("machines"),
         machine: MACHINE.to_vec(),
         ran: mpsc::channel().0,
         page: mpsc::channel().0,
+    }
+}
+
+// A shell over the store in `dir/.praxis/`, with `dir` as HOME too, so a run
+// reads its machine from `dir/.praxis/machines/`, created here. `M` starts
+// the `praxis` beside `praxis-tui` in the build, as `main` finds it; make
+// builds it there before these tests (`bins/praxis-cli`).
+fn running(dir: &Path, ran: mpsc::Sender<Input>, page: mpsc::Sender<Vec<u8>>) -> Shell {
+    std::fs::create_dir_all(dir.join(".praxis").join("machines")).unwrap();
+    std::fs::write(dir.join(".praxis").join("focus"), "").unwrap();
+    Shell {
+        praxis: Path::new(env!("CARGO_BIN_EXE_praxis-tui")).with_file_name("praxis"),
+        root: dir.to_owned(),
+        home: dir.to_owned(),
+        focus: dir.join(".praxis").join("focus"),
+        machine: MACHINE.to_vec(),
+        ran,
+        page,
     }
 }
 
@@ -313,54 +332,60 @@ fn a_typed_prove_records_the_tui_and_when_its_prompt_opened() {
     );
 }
 
-// `M` runs the folder's one machine on the cursor's claim, on a thread and
-// a connection of its own: its end comes back on the channel, its answer is
-// the claim's proof, and the person still accepts (PD34). A folder holding
-// no machine is refused.
+// `M` starts `praxis run` on the cursor's claim, a process of its own (PD51):
+// what it printed comes back on the channel as the run's end, a folder with
+// no machine refused, and the answer of the folder's one machine is the
+// claim's proof; the person still accepts (PD34). The machine answers with
+// its parent's pid and process group: `praxis run` leads a group of its own,
+// out of reach of what a terminal sends the TUI's.
 #[test]
 fn m_runs_the_one_machine_in_the_background_and_its_answer_proves_the_claim() {
     let dir = std::env::temp_dir().join(format!("praxis-tui-run-{}", std::process::id()));
-    std::fs::create_dir_all(dir.join("machines")).unwrap();
-    let focus = dir.join("focus");
-    std::fs::write(&focus, "").unwrap();
-    let path = dir.join("praxis.db");
-    let mut conn = store::open(&path).unwrap();
-    let claim = store::claim(&mut conn, "say done").unwrap();
     let (ran, ends) = mpsc::channel();
-    let shell = Shell {
-        store: path,
-        focus: focus.clone(),
-        machines: dir.join("machines"),
-        machine: MACHINE.to_vec(),
-        ran,
-        page: mpsc::channel().0,
-    };
+    let shell = running(&dir, ran, mpsc::channel().0);
+    let mut conn = store::open(&dir.join(".praxis").join("praxis.db")).unwrap();
+    let claim = store::claim(&mut conn, "say who ran you").unwrap();
     let state = State::new(
-        read(&conn, &focus, Time::Live).unwrap(),
+        read(&conn, &shell.focus, Time::Live).unwrap(),
         "focus".parse::<Name>().unwrap(),
         "~/a-test/.praxis".to_owned(),
         0,
     );
     let m = Input::Key(KeyEvent::new(KeyCode::Char('M'), KeyModifiers::SHIFT));
-    let state = perform(&mut conn, &shell, state, m.clone()).expect("M does not quit");
-    assert!(shows(&state, "0 machines in"));
-    let machine = dir.join("machines").join("says-done");
-    std::fs::write(&machine, "#!/bin/sh\nprintf done\nprintf traced >&2\n").unwrap();
+    let end = |state: State, conn: &mut store::Connection| {
+        let state = perform(conn, &shell, state, m.clone()).expect("M does not quit");
+        assert!(shows(&state, &format!("running the machine on {claim}")));
+        let end = ends.recv_timeout(Duration::from_secs(10)).unwrap();
+        perform(conn, &shell, state, end).expect("an end does not quit")
+    };
+    let state = end(state, &mut conn);
+    assert!(shows(
+        &state,
+        &format!("{claim}: praxis: 0 machines in {}", dir.display())
+    ));
+    let machine = dir.join(".praxis").join("machines").join("says-who");
+    std::fs::write(
+        &machine,
+        "#!/bin/sh\nprintf '%s %s' \"$PPID\" \"$(ps -o pgid= -p \"$PPID\" | tr -d ' ')\"\n",
+    )
+    .unwrap();
     std::fs::set_permissions(&machine, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let state = perform(&mut conn, &shell, state, m).expect("M does not quit");
-    assert!(shows(&state, &format!("running the machine on {claim}")));
-    let end = ends.recv_timeout(Duration::from_secs(10)).unwrap();
-    let state = perform(&mut conn, &shell, state, end).expect("an end does not quit");
+    let state = end(state, &mut conn);
     assert!(shows(&state, &format!("{claim}: answered, proved")));
     // The end re-reads the store: the row's glyph is the proved one.
     assert!(shows(&state, "◉"));
-    assert_eq!(
-        store::proofs(&conn, &store::snapshot(&conn).unwrap())
-            .unwrap()
-            .get(&claim),
-        Some(&b"done".to_vec())
+    let answer = store::proofs(&conn, &store::snapshot(&conn).unwrap())
+        .unwrap()
+        .get(&claim)
+        .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+        .unwrap();
+    let ids: Vec<&str> = answer.split(' ').collect();
+    assert!(
+        matches!(ids.as_slice(), [pid, group] if pid == group && !pid.is_empty()),
+        "{answer:?}"
     );
     assert!(store::snapshot(&conn).unwrap().truth.is_empty());
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 // The detail pane lists the claim's work, newest first: each execution's id,
@@ -370,24 +395,13 @@ fn m_runs_the_one_machine_in_the_background_and_its_answer_proves_the_claim() {
 #[test]
 fn the_detail_pane_lists_the_work_and_w_pages_the_proofs_trace() {
     let dir = std::env::temp_dir().join(format!("praxis-tui-page-{}", std::process::id()));
-    std::fs::create_dir_all(dir.join("machines")).unwrap();
-    let focus = dir.join("focus");
-    std::fs::write(&focus, "").unwrap();
-    let path = dir.join("praxis.db");
-    let mut conn = store::open(&path).unwrap();
-    let claim = store::claim(&mut conn, "say done").unwrap();
     let (ran, ends) = mpsc::channel();
     let (page, pages) = mpsc::channel();
-    let shell = Shell {
-        store: path,
-        focus: focus.clone(),
-        machines: dir.join("machines"),
-        machine: MACHINE.to_vec(),
-        ran,
-        page,
-    };
+    let shell = running(&dir, ran, page);
+    let mut conn = store::open(&dir.join(".praxis").join("praxis.db")).unwrap();
+    let claim = store::claim(&mut conn, "say done").unwrap();
     let state = State::new(
-        read(&conn, &focus, Time::Live).unwrap(),
+        read(&conn, &shell.focus, Time::Live).unwrap(),
         "focus".parse::<Name>().unwrap(),
         "~/a-test/.praxis".to_owned(),
         0,
@@ -400,7 +414,7 @@ fn the_detail_pane_lists_the_work_and_w_pages_the_proofs_trace() {
     // answers.
     let fails: &[u8] = b"#!/bin/sh\nprintf failed >&2\nexit 1\n";
     let answers: &[u8] = b"#!/bin/sh\nprintf done\nprintf traced >&2\n";
-    let machine = dir.join("machines").join("the-machine");
+    let machine = dir.join(".praxis").join("machines").join("the-machine");
     let state = [fails, answers].into_iter().fold(state, |state, script| {
         std::fs::write(&machine, script).unwrap();
         std::fs::set_permissions(&machine, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -450,22 +464,12 @@ fn the_detail_pane_lists_the_work_and_w_pages_the_proofs_trace() {
 #[test]
 fn a_claim_in_flight_frames_the_detail_pane_and_moves_no_text() {
     let dir = std::env::temp_dir().join(format!("praxis-tui-flight-{}", std::process::id()));
-    std::fs::create_dir_all(dir.join("machines")).unwrap();
-    let focus = dir.join("focus");
-    std::fs::write(&focus, "").unwrap();
-    let path = dir.join("praxis.db");
-    let mut conn = store::open(&path).unwrap();
-    let claim = store::claim(&mut conn, "say done, slowly").unwrap();
     let (ran, ends) = mpsc::channel();
-    let shell = Shell {
-        store: path,
-        focus: focus.clone(),
-        machines: dir.join("machines"),
-        machine: MACHINE.to_vec(),
-        ran,
-        page: mpsc::channel().0,
-    };
-    let machine = dir.join("machines").join("slow");
+    let shell = running(&dir, ran, mpsc::channel().0);
+    let focus = shell.focus.clone();
+    let mut conn = store::open(&dir.join(".praxis").join("praxis.db")).unwrap();
+    let claim = store::claim(&mut conn, "say done, slowly").unwrap();
+    let machine = dir.join(".praxis").join("machines").join("slow");
     std::fs::write(&machine, "#!/bin/sh\nsleep 2\nprintf done\n").unwrap();
     std::fs::set_permissions(&machine, std::fs::Permissions::from_mode(0o755)).unwrap();
     // Where `text` starts in the drawn frame, as a cell; and the detail
@@ -537,24 +541,13 @@ fn a_claim_in_flight_frames_the_detail_pane_and_moves_no_text() {
 #[test]
 fn enter_moves_a_cursor_over_the_detail_panes_rows() {
     let dir = std::env::temp_dir().join(format!("praxis-tui-rows-{}", std::process::id()));
-    std::fs::create_dir_all(dir.join("machines")).unwrap();
-    let focus = dir.join("focus");
-    std::fs::write(&focus, "").unwrap();
-    let path = dir.join("praxis.db");
-    let mut conn = store::open(&path).unwrap();
-    let claim = store::claim(&mut conn, "say a lot").unwrap();
     let (ran, ends) = mpsc::channel();
     let (page, pages) = mpsc::channel();
-    let shell = Shell {
-        store: path,
-        focus: focus.clone(),
-        machines: dir.join("machines"),
-        machine: MACHINE.to_vec(),
-        ran,
-        page,
-    };
+    let shell = running(&dir, ran, page);
+    let mut conn = store::open(&dir.join(".praxis").join("praxis.db")).unwrap();
+    let claim = store::claim(&mut conn, "say a lot").unwrap();
     let state = State::new(
-        read(&conn, &focus, Time::Live).unwrap(),
+        read(&conn, &shell.focus, Time::Live).unwrap(),
         "focus".parse::<Name>().unwrap(),
         "~/a-test/.praxis".to_owned(),
         0,
@@ -564,7 +557,7 @@ fn enter_moves_a_cursor_over_the_detail_panes_rows() {
     // A run that fails, then one whose answer, the proof, is 60 lines long.
     let fails: &[u8] = b"#!/bin/sh\nprintf failed >&2\nexit 1\n";
     let answers: &[u8] = b"#!/bin/sh\nseq 1 60 | sed 's/^/line /'\nprintf traced >&2\n";
-    let machine = dir.join("machines").join("the-machine");
+    let machine = dir.join(".praxis").join("machines").join("the-machine");
     let state = [fails, answers].into_iter().fold(state, |state, script| {
         std::fs::write(&machine, script).unwrap();
         std::fs::set_permissions(&machine, std::fs::Permissions::from_mode(0o755)).unwrap();

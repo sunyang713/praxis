@@ -5,4 +5,10 @@ edition = "2024"
 [lints]
 workspace = true
 
+# `praxis run <id>` (PD51).
+[[bin]]
+name = "praxis"
+path = "src/main.rs"
+
 [dependencies]
+praxis-core = { path = "../core" }
