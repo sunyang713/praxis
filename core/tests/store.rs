@@ -97,3 +97,27 @@ fn a_persons_prove_records_the_interface_the_context_and_the_text() {
 fn an_abbrev_is_the_first_six_hex_digits_of_the_sha256() {
     assert_eq!(store::abbrev(b""), "e3b0c4");
 }
+
+// The nearest `.praxis/` holding a store, from the start upward; a
+// `.praxis/` without one is passed over; none at all is HOME's (PD53).
+#[test]
+fn a_store_is_found_from_where_a_binary_starts_upward() {
+    let root = std::env::temp_dir().join(format!("praxis-find-{}", std::process::id()));
+    let deep = root.join("workspace/project/src");
+    std::fs::create_dir_all(&deep).unwrap();
+    std::fs::create_dir_all(root.join("workspace/project/.praxis")).unwrap();
+    let home = root.join("home");
+    assert_eq!(store::find(&deep, &home), home.join(".praxis"));
+    std::fs::create_dir_all(root.join("workspace/.praxis")).unwrap();
+    std::fs::write(root.join("workspace/.praxis/praxis.db"), b"").unwrap();
+    assert_eq!(store::find(&deep, &home), root.join("workspace/.praxis"));
+    std::fs::write(root.join("workspace/project/.praxis/praxis.db"), b"").unwrap();
+    assert_eq!(
+        store::find(&deep, &home),
+        root.join("workspace/project/.praxis")
+    );
+    assert_eq!(
+        store::find(&root.join("workspace"), &home),
+        root.join("workspace/.praxis")
+    );
+}

@@ -67,6 +67,7 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     let state = State::new(
         read(&conn, &focus, Time::Live).unwrap(),
         "focus".parse::<Name>().unwrap(),
+        "~/a-test/.praxis".to_owned(),
         0,
     );
     assert!(shows(&state, "No claims here. C makes one."));
@@ -257,6 +258,7 @@ fn a_typed_prove_records_the_tui_and_when_its_prompt_opened() {
     let state = State::new(
         read(&conn, &focus, Time::Live).unwrap(),
         "focus".parse::<Name>().unwrap(),
+        "~/a-test/.praxis".to_owned(),
         1_700_000_000,
     );
     let char = |c: char, modifiers| Input::Key(KeyEvent::new(KeyCode::Char(c), modifiers));
@@ -333,6 +335,7 @@ fn m_runs_the_one_machine_in_the_background_and_its_answer_proves_the_claim() {
     let state = State::new(
         read(&conn, &focus, Time::Live).unwrap(),
         "focus".parse::<Name>().unwrap(),
+        "~/a-test/.praxis".to_owned(),
         0,
     );
     let m = Input::Key(KeyEvent::new(KeyCode::Char('M'), KeyModifiers::SHIFT));

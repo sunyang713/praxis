@@ -12,7 +12,7 @@ pub use praxis_graph::{
 pub use rusqlite::Connection;
 use std::collections::BTreeMap;
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug)]
 pub enum Error {
@@ -66,6 +66,17 @@ impl std::error::Error for Error {
             Self::Name(e) => Some(e),
         }
     }
+}
+
+/// The store folder a binary started in `start` opens (PD53): the nearest
+/// of `start` and its ancestors holding `.praxis/praxis.db`, as git finds
+/// `.git`; with none, `home/.praxis`, the default.
+pub fn find(start: &Path, home: &Path) -> PathBuf {
+    start
+        .ancestors()
+        .map(|dir| dir.join(".praxis"))
+        .find(|dir| dir.join("praxis.db").is_file())
+        .unwrap_or_else(|| home.join(".praxis"))
 }
 
 /// Opens the store at `path`, creating the file and its tables if absent.

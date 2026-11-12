@@ -211,8 +211,9 @@ impl Widget for &State {
             .collect();
 
         // The query bar: the relations, the active one reversed, then the
-        // query; at the right, the store's time, and in time mode the event
-        // at N, what it changed.
+        // query; at the right, the store's folder when the bar has room for
+        // it (PD53), the store's time, and in time mode the event at N, what
+        // it changed.
         let current = self.relation.checked_rem(shapes.len());
         let query = Line::from(
             shapes
@@ -266,6 +267,20 @@ impl Widget for &State {
         // The clock ends at the bar's right edge; a long one starts a space
         // after the query and loses its end, though never its badge.
         let width = |line: &Line| u16::try_from(line.width()).unwrap_or(u16::MAX);
+        let placed = Line::from(
+            std::iter::once(Span::raw(format!("{}  ", self.store)).dark_gray())
+                .chain(clock.spans.iter().cloned())
+                .collect::<Vec<_>>(),
+        );
+        let clock = if width(&query)
+            .saturating_add(1)
+            .saturating_add(width(&placed))
+            <= bar.width
+        {
+            placed
+        } else {
+            clock
+        };
         let start = bar
             .width
             .saturating_sub(width(&clock))

@@ -77,6 +77,7 @@ fn home(conn: &Connection, focus: &Path) -> State {
     State::new(
         read(conn, focus, Time::Live).unwrap(),
         "focus".parse::<Name>().unwrap(),
+        "~/a-test/.praxis".to_owned(),
         0,
     )
 }
@@ -360,4 +361,20 @@ fn a_typed_sort_orders_the_list_and_outlasts_a_search() {
     let [two, three, four]: [usize; 3] = parts(&state).try_into().unwrap();
     assert!(two < three && three < four);
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+}
+
+// The bar names the open store before its clock (PD53), and drops the name,
+// never the badge, when the bar has no room for both.
+#[test]
+fn the_bar_names_the_open_store_when_it_fits() {
+    let (conn, focus) = store("named", 0);
+    let state = home(&conn, &focus);
+    assert!(
+        bar(&state, 120).ends_with("~/a-test/.praxis  live #2"),
+        "{}",
+        bar(&state, 120)
+    );
+    let narrow = bar(&state, 40);
+    assert!(!narrow.contains("~/a-test"), "{narrow}");
+    assert!(narrow.ends_with("live #2"), "{narrow}");
 }

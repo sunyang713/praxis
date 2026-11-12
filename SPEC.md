@@ -245,13 +245,13 @@ Aliases come after the primitives, as ergonomics.
 
 Each interface translates its protocol into `core` functions and reaches nothing past `core`. Every write is one of the six events, so the store's invariants hold for every interface.
 
-Every interface opens the same store: `~/.praxis/praxis.db`, the graph and the CAS in one file, through `core::store`. It carries the graph's events and reads and adds the person's prove: its work's bytes into the CAS, their hashes into the graph (Work). The TUI's focus set is `~/.praxis/focus`, one claim id per line, and its machines are the executables in `~/.praxis/machines/` (PD49). Each binary reads `HOME` once, at its boundary, creates `~/.praxis/` if it is absent, and hands the paths down; every function below the boundary takes its paths as arguments (PD4, PD25). No one names a path. The TUI and the MCP serve a person who is present and driving: they take no lease, and `prove` goes through its unfenced path.
+A store is a `.praxis/` folder: `praxis.db`, the graph and the CAS in one file, opened through `core::store`, and `focus`. A binary opens the store nearest the directory it starts in, as git finds `.git`: that directory or the first ancestor whose `.praxis/` holds `praxis.db`; with none, `~/.praxis/`, the default (PD53). The TUI's `--store DIR` opens `DIR/.praxis/` instead, created if absent; the MCP finds its store from the directory Claude Code starts it in, a session's own. The TUI's bar names the open store. It carries the graph's events and reads and adds the person's prove: its work's bytes into the CAS, their hashes into the graph (Work). The TUI's focus set is the store's `focus`, one claim id per line, and its machines, whatever store is open, are the executables in `~/.praxis/machines/` (PD49). Each binary reads `HOME`, its directory, and its arguments once, at its boundary, creates the store's folder if it is absent, and hands the paths down; every function below the boundary takes its paths as arguments (PD4, PD25). No one names a path. The TUI and the MCP serve a person who is present and driving: they take no lease, and `prove` goes through its unfenced path.
 
 ### TUI
 
 | Element | Design |
 |---|---|
-| Files | `~/.praxis/praxis.db`, `~/.praxis/focus`, and `~/.praxis/machines/`, resolved at startup; no arguments. The binary is `praxis-tui` |
+| Files | the store found from the starting directory, or `--store DIR`'s (PD53), with its `focus`, and `~/.praxis/machines/`, resolved at startup; `praxis-tui [--store DIR]`. The binary is `praxis-tui` |
 | Model | a Mealy machine. `update: (State, Input) → (State, [Effect])` is pure; an input is a key, the tick, a read of the store, a write's new claim, or a failure. Drawing a `State` is pure. The state holds the last read (snapshot, proofs, log, focus), the query, the bases Esc returns to, the active relation, the cursor's claim, folds, the help pane, the time, an open prompt, and the last message. The shell (`tui/src/shell.rs`) runs the effects: a read, one of the six writes, the focus file |
 | Views | every view is a query; the screen is its value drawn in the active relation |
 | Query | a base term, the terms that narrow it, and a sort; its set is one intersection of the base and the narrowing, reduced: each term once, `*` dropped, a lone term bare (PD29). The sort is outermost (PD31): it comes with a typed query and stays through Enter, Esc, the toggles, and search |
@@ -332,7 +332,7 @@ Imports `core` only. Its commands are unspecified.
 | A run's lease | `limit + GRACE` | a delegate returns within `limit + GRACE`; the fence, not the length, keeps a run correct |
 | Tick | 1 s | the user's choice (PD20) |
 | Claim id | `px-N` | the user's choice |
-| The store | `~/.praxis/praxis.db`, `~/.praxis/focus`, `~/.praxis/machines/` | the user's choice (PD25): a dotfolder in the home directory, so no one names a path |
+| The store | the nearest `.praxis/` up from the starting directory, else `~/.praxis/`; machines in `~/.praxis/machines/` | the user's choice (PD25, PD53): a dotfolder, found as git finds `.git`, with a default in the home directory |
 
 ## Deployment in djs
 
@@ -403,7 +403,7 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | PD22 | This file is the design. It overrides the `praxis-*` documents; a decision lands as an edit to it. | 2026-11-09 |
 | PD23 | Editing a claim is a sixth event, `revise`: a new request on the same id; truth clears as `reject` clears it; the proof stays and is stale. | 2026-11-10 |
 | PD24 | The query gains a ninth form, `(match "text")`: the claims whose id, request, or proof contains the text, ignoring case. | 2026-11-10 |
-| PD25 | The store lives in `~/.praxis/`: `praxis.db` and `focus`. Each binary resolves the paths once, at its boundary; amends PD21's "named by argument". | 2026-11-10 |
+| PD25 | The store lives in `~/.praxis/`: `praxis.db` and `focus`. Each binary resolves the paths once, at its boundary; amends PD21's "named by argument". Since PD53, `~/.praxis/` is the default, and the nearest store wins. | 2026-11-10 |
 | PD26 | djs installs the TUI as `djs-praxis-tui`, run by the alias `pxt`. A rule of djs's deployment. | 2026-11-10 |
 | PD27 | The MCP is two tools, `query` and `mutate`, over `core::api`'s `Query` and `Mutation`, which a published API would share. A mutation is exactly one event, picked by its fields, so `revise` is no verb of its own. The MCP may `accept`, for now; edges join claims that exist. | 2026-11-11 |
 | PD28 | djs installs the MCP as `djs-praxis-mcp`, the server `praxis` in `claude/mcp.json`. A rule of djs's deployment. | 2026-11-11 |
@@ -431,3 +431,4 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | PD50 | No `cd`: a machine runs in the directory the TUI was started in. | 2026-11-11 |
 | PD51 | A run lives in a process of its own, `praxis run <id>`, which the TUI's `M` starts detached. | 2026-11-12 |
 | PD52 | Reject drops the claim's own proof, as well as truth; the log and the work keep it. | 2026-11-12 |
+| PD53 | A binary opens the store nearest the directory it starts in, as git finds `.git`, else `~/.praxis/`; `pxt --store DIR` opens `DIR/.praxis/`; the TUI's bar names the open store. | 2026-11-12 |

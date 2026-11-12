@@ -312,6 +312,8 @@ enum Mode {
 #[derive(Clone, Debug)]
 pub struct State {
     read: Read,
+    /// The open store's folder as the bar shows it (PD53).
+    store: String,
     /// The name the focus set takes in the world.
     focus: Name,
     /// The structure queries evaluate in: the graph's names and `focus`.
@@ -354,10 +356,11 @@ fn world(read: &Read, focus: &Name) -> Structure {
 
 impl State {
     /// Home: `*` in `part` (SPEC, TUI), live.
-    pub fn new(read: Read, focus: Name, now: i64) -> Self {
+    pub fn new(read: Read, focus: Name, store: String, now: i64) -> Self {
         Self {
             world: world(&read, &focus),
             read,
+            store,
             focus,
             query: Query {
                 base: Set::All,

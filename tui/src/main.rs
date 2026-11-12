@@ -1,5 +1,6 @@
-//! The TUI's boundary. It reads `HOME` once and resolves the store, the
-//! focus file, and the machines under `~/.praxis/` (PD25, PD49), then loops:
+//! The TUI's boundary. It reads `HOME` and its arguments once and resolves
+//! the store and its focus file, `--store DIR`'s or the nearest from here up
+//! (PD53), and the machines under `~/.praxis/` (PD49), then loops:
 //! one frame, then the inputs that arrived, a key or the tick (PD20), and the
 //! end of any run, through `shell::perform`. Every error that ends the
 //! program reaches `main`, which restores the terminal and prints it.
@@ -30,7 +31,12 @@ fn now() -> i64 {
 
 fn main() -> ExitCode {
     let ran = (|| -> Result<(), Box<dyn Error>> {
-        let dir = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?).join(".praxis");
+        let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
+        let dir = match env::args().skip(1).collect::<Vec<_>>().as_slice() {
+            [] => Ok(store::find(&env::current_dir()?, &home)),
+            [flag, dir] if flag == "--store" => Ok(PathBuf::from(dir).join(".praxis")),
+            _ => Err("usage: praxis-tui [--store DIR]"),
+        }?;
         fs::create_dir_all(&dir)?;
         let focus = dir.join("focus");
         // The focus file exists from the start, so every read of it reads.
@@ -42,7 +48,7 @@ fn main() -> ExitCode {
         let (ran, ends) = mpsc::channel();
         let shell = Shell {
             store: dir.join("praxis.db"),
-            machines: dir.join("machines"),
+            machines: home.join(".praxis").join("machines"),
             // The TUI as its proofs record it: its name and its executable's
             // abbrev (PD47), read once.
             machine: store::interface(
@@ -59,6 +65,10 @@ fn main() -> ExitCode {
         let first = State::new(
             read(&conn, &shell.focus, Time::Live)?,
             "focus".parse::<Name>()?,
+            dir.strip_prefix(&home).map_or_else(
+                |_| dir.display().to_string(),
+                |rest| format!("~/{}", rest.display()),
+            ),
             now(),
         );
         let mut terminal = ratatui::init();
