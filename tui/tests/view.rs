@@ -364,12 +364,16 @@ fn a_typed_sort_orders_the_list_and_outlasts_a_search() {
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
 }
 
-// The query's pieces take the terminal's own colors (P50), in the bar and in
-// the `:` prompt as it is typed: a name the world lacks is red until it is
-// one.
+// A word that names a state, or an event or an end that makes one, takes the
+// state's color wherever it is printed (P52): in the query, the `:` prompt,
+// the detail pane's states, history, and work. The rest is plain, and a name
+// the world lacks is red as it is typed.
 #[test]
-fn the_query_is_colored_by_its_pieces_in_the_bar_and_as_it_is_typed() {
-    let (mut conn, focus) = store("colors", 1);
+fn a_meaning_word_takes_its_states_color_and_the_rest_stays_plain() {
+    let (mut conn, focus) = store("colors", 0);
+    store::prove(&mut conn, "px-1", b"a test", b"done", 0.0).unwrap();
+    store::accept(&mut conn, "px-1").unwrap();
+    store::reject(&mut conn, "px-1").unwrap();
     let clear = KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL);
     let state = home(&conn, &focus);
     let state = press(
@@ -379,34 +383,46 @@ fn the_query_is_colored_by_its_pieces_in_the_bar_and_as_it_is_typed() {
         &[
             plain(":"),
             vec![clear],
-            plain(r#"(sort created (union true (minus * (image part "px-1"))))"#),
+            // px-1 alone, so the detail pane is px-1's.
+            plain(r#"(sort created (union "px-1" (minus focus (image part true))))"#),
             vec![KeyEvent::from(KeyCode::Enter)],
         ]
         .concat(),
     );
-    // The color of the cell `skip` characters into the first `needle` on the
-    // row: the bar's rows are ASCII, so a byte offset is a column.
-    let color = |state: &State, last: bool, needle: &str, skip: usize| {
+    // The color of the cell `skip` characters into the first `needle` in the
+    // frame, read cell by cell, top to bottom.
+    let color = |state: &State, needle: &str, skip: u16| {
         let buf = frame(state, area(200));
-        let shown = lines(&buf);
-        let y = if last { shown.len() - 1 } else { 0 };
-        let x = shown.get(y).and_then(|row| row.find(needle)).unwrap() + skip;
-        buf.cell((u16::try_from(x).unwrap(), u16::try_from(y).unwrap()))
+        (0..30)
+            .flat_map(|y| (0..200).map(move |x| (x, y)))
+            .find(|&(x, y)| {
+                needle.chars().zip(x..).all(|(c, x)| {
+                    buf.cell((x, y))
+                        .is_some_and(|cell| cell.symbol() == c.to_string())
+                })
+            })
+            .and_then(|(x, y)| buf.cell((x + skip, y)).map(|cell| cell.fg))
             .unwrap()
-            .fg
     };
     [
-        ("(sort", 0, Color::DarkGray),
-        ("sort", 0, Color::Magenta),
-        ("created", 0, Color::Magenta),
-        ("true", 0, Color::Cyan),
-        ("* (image", 0, Color::Yellow),
-        ("image part", 6, Color::Blue),
-        ("\"px-1\"", 0, Color::Green),
+        ("(sort", 0, Color::Reset),
+        ("(sort", 1, Color::Reset),
+        ("created", 0, Color::Reset),
+        ("union \"px-1\"", 6, Color::Reset),
+        ("minus focus", 6, Color::Magenta),
+        ("image part", 6, Color::Reset),
+        ("part true", 5, Color::Green),
+        // The detail pane: the claim's state, then its history and work.
+        ("open", 0, Color::DarkGray),
+        ("claim   Ship", 0, Color::Reset),
+        ("prove   ", 0, Color::Yellow),
+        ("accept  ", 0, Color::Green),
+        ("reject  ", 0, Color::Red),
+        ("answered", 0, Color::Yellow),
     ]
     .into_iter()
     .for_each(|(needle, skip, expected)| {
-        assert_eq!(color(&state, false, needle, skip), expected, "{needle}");
+        assert_eq!(color(&state, needle, skip), expected, "{needle} +{skip}");
     });
     let state = press(
         &mut conn,
@@ -414,10 +430,10 @@ fn the_query_is_colored_by_its_pieces_in_the_bar_and_as_it_is_typed() {
         state,
         &[plain(":"), vec![clear], plain("(union tr")].concat(),
     );
-    assert_eq!(color(&state, true, "union tr", 0), Color::Magenta);
-    assert_eq!(color(&state, true, "union tr", 6), Color::Red);
+    assert_eq!(color(&state, "(union tr▏", 1), Color::Reset);
+    assert_eq!(color(&state, "(union tr▏", 7), Color::Red);
     let state = press(&mut conn, &focus, state, &plain("ue"));
-    assert_eq!(color(&state, true, "union true", 6), Color::Cyan);
+    assert_eq!(color(&state, "(union true▏", 7), Color::Green);
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
 }
 

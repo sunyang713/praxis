@@ -255,7 +255,7 @@ A store is a `.praxis/` folder: `praxis.db`, the graph and the CAS in one file, 
 | Model | a Mealy machine. `update: (State, Input) → (State, [Effect])` is pure; an input is a key, the tick, a read of the store, a write's new claim, or a failure. Drawing a `State` is pure. The state holds the last read (snapshot, proofs, log, work, focus), the query, the bases Esc returns to, the active relation, the cursor's claim, folds, the help pane, the time, an open prompt, and the last message. The shell (`tui/src/shell.rs`) runs the effects: a read, one of the six writes, the focus file, a run, and a page, whose bytes it hands to `main`, which hands the terminal to `less` and takes it back |
 | Views | every view is a query; the screen is its value drawn in the active relation |
 | Query | a base term, the terms that narrow it, and a sort; its set is one intersection of the base and the narrowing, reduced: each term once, `*` dropped, a lone term bare (PD29). The sort is outermost (PD31): it comes with a typed query and stays through Enter, Esc, the toggles, and search |
-| Query bar | prints the current term after every key; `:` takes a typed term as the base, with no narrowing, and keeps the prompt open on a parse error or an unknown name. The term, and `:`'s text as it is typed, take color by piece (`parts`) from the terminal's sixteen colors, which a theme sets: keywords magenta, the world's sets cyan and relations blue, literals green, `*` yellow, parens dim, a name the world lacks red; candidates until judged on screen |
+| Query bar | prints the current term after every key; `:` takes a typed term as the base, with no narrowing, and keeps the prompt open on a parse error or an unknown name. In the term, and in `:`'s text as it is typed (cut by `parts`), a word of meaning takes its color (Colors, below), a name the world lacks is red, and the rest is plain |
 | Relations | Tab cycles the active relation through `part`, `dep`, `supersede`, then any an interface adds; Shift-Tab reverses |
 | Shift | reverses every navigation: it is `converse`; on a letter, it makes the key a write (Keys) |
 | In, back | Enter sets the base to the cursor's claim and everything below it in the active relation, `(union "x" (image (closure D) "x"))`, where D runs down the screen: `(converse part)`, `dep`, `supersede`. Esc is Enter's inverse only: it returns to the base before the last Enter and keeps the narrowing (PD29). No key undoes |
@@ -290,6 +290,16 @@ Glyphs, one per dimension; candidates until judged on screen:
 | fold (`part`) | leaf, open, folded | blank, `▾`, `▸` and the count it hides |
 
 Only the runner takes a lease, so a live lease is a running machine.
+
+Colors mark meaning, not syntax (P52): a word that names a state takes its glyph's color, and an event or a run's end takes the color of the state it makes, wherever the screen prints it (the query, the detail pane's states, history, and work, time mode's bar); every other word is plain. They are the terminal's sixteen colors, so a theme sets them; candidates until judged on screen:
+
+| Color | Meaning | Words |
+|---|---|---|
+| green | true | `true`, `accept` |
+| yellow | proved, stale | `proved`, `prove`, `answered`, `stale`, `revise` |
+| cyan | in flight | `leased`, `in flight` |
+| magenta | focus | `focus` |
+| red | loss: truth or a proof taken away, a claim replaced, a run that failed | `reject`, `superseded`, `exit`, `signal`, `timeout` |
 
 ### API
 

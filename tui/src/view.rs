@@ -27,33 +27,58 @@ const FOCUS: &str = "◆";
 // it pulses at the tick's pace (PD20). A candidate, judged on screen.
 const FLIGHT: [Color; 2] = [Color::Cyan, Color::DarkGray];
 
-// A query's text, each piece colored by what it is (P50), in the terminal's
-// own sixteen colors, which a theme sets, so the colors follow the theme:
-// the grammar's words, the world's sets and relations, a claim id or a text,
-// and `*`; a name the world lacks is red, so a typo shows as it is typed.
-// Candidates, judged on screen.
+// The words that carry meaning, each in one color wherever the screen prints
+// it (P52): a state takes its glyph's color, and an event or a run's end
+// takes the color of the state it makes; red is loss, truth or a proof taken
+// away, a claim replaced, a run that failed. Every other word stays plain.
+// The terminal's own sixteen colors, so a theme sets them. Candidates, judged
+// on screen.
+const WORDS: [(&str, Color); 15] = [
+    ("true", Color::Green),
+    ("accept", Color::Green),
+    ("proved", Color::Yellow),
+    ("prove", Color::Yellow),
+    ("answered", Color::Yellow),
+    ("stale", Color::Yellow),
+    ("revise", Color::Yellow),
+    ("leased", Color::Cyan),
+    ("in flight", Color::Cyan),
+    ("focus", Color::Magenta),
+    ("superseded", Color::Red),
+    ("reject", Color::Red),
+    ("exit", Color::Red),
+    ("signal", Color::Red),
+    ("timeout", Color::Red),
+];
+
+// The text in its word's color, when the text is the word, padded or not, or
+// begins with it (`exit 1`); else in `otherwise`.
+fn word(text: String, otherwise: Style) -> Span<'static> {
+    let style = WORDS
+        .iter()
+        .find(|(word, _)| text.trim_end() == *word || text.starts_with(&format!("{word} ")))
+        .map_or(otherwise, |(_, color)| Style::new().fg(*color));
+    Span::styled(text, style)
+}
+
+// A query's text as `parts` cuts it: a name the world knows in its word's
+// color (`WORDS`), one it lacks red, so a typo shows as it is typed; the rest
+// plain.
 fn colored(text: &str, world: &Structure) -> Vec<Span<'static>> {
     query::parts(text)
         .into_iter()
-        .map(|(part, piece)| {
-            let style = match part {
-                Part::Space => Style::new(),
-                Part::Paren => Style::new().dark_gray(),
-                Part::Keyword => Style::new().magenta(),
-                Part::All => Style::new().yellow(),
-                Part::Literal => Style::new().green(),
-                Part::Name => match piece.parse::<Name>().map(|name| {
-                    (
-                        world.sets.contains_key(&name),
-                        world.relations.contains_key(&name),
-                    )
-                }) {
-                    Ok((true, _)) => Style::new().cyan(),
-                    Ok((false, true)) => Style::new().blue(),
-                    Ok((false, false)) | Err(_) => Style::new().red(),
-                },
-            };
-            Span::styled(piece, style)
+        .map(|(part, piece)| match part {
+            Part::Name
+                if piece.parse::<Name>().is_ok_and(|name| {
+                    world.sets.contains_key(&name) || world.relations.contains_key(&name)
+                }) =>
+            {
+                word(piece, Style::new())
+            }
+            Part::Name => Span::styled(piece, Style::new().red()),
+            Part::Space | Part::Paren | Part::Keyword | Part::All | Part::Literal => {
+                Span::raw(piece)
+            }
         })
         .collect()
 }
@@ -285,15 +310,20 @@ impl Widget for &State {
                         .find(|entry| Time::At(entry.seq) == self.time)
                         .map(|entry| {
                             let change = change(&entry.event);
-                            Span::raw(format!(
-                                " {}",
-                                [entry.event.kind(), entry.claim.as_str(), change.as_str()]
-                                    .into_iter()
-                                    .filter(|word| !word.is_empty())
-                                    .collect::<Vec<_>>()
-                                    .join(" ")
-                            ))
-                        }),
+                            [
+                                Span::raw(" "),
+                                word(entry.event.kind().to_owned(), Style::new()),
+                                Span::raw(
+                                    [entry.claim.as_str(), change.as_str()]
+                                        .into_iter()
+                                        .filter(|piece| !piece.is_empty())
+                                        .map(|piece| format!(" {piece}"))
+                                        .collect::<String>(),
+                                ),
+                            ]
+                        })
+                        .into_iter()
+                        .flatten(),
                 )
                 .collect::<Vec<_>>(),
         );
@@ -510,7 +540,7 @@ impl Widget for &State {
             ]
             .into_iter()
             .filter(|(on, _)| *on)
-            .map(|(_, word)| word)
+            .map(|(_, state)| state)
             .collect();
             let created = snapshot
                 .claims
@@ -538,11 +568,18 @@ impl Widget for &State {
                 .last()
                 .map_or(1, |execution| execution.id.to_string().len());
             [
-                Line::from(vec![
-                    Span::raw(claim.to_owned()).bold(),
-                    Span::raw("  "),
-                    Span::raw(words.join(" · ")).dark_gray(),
-                ]),
+                // The claim's states, each in its word's color, the rest dim.
+                Line::from(
+                    [Span::raw(claim.to_owned()).bold(), Span::raw("  ")]
+                        .into_iter()
+                        .chain(words.iter().enumerate().flat_map(|(index, state)| {
+                            (index > 0)
+                                .then(|| Span::raw(" · ").dark_gray())
+                                .into_iter()
+                                .chain([word((*state).to_owned(), Style::new().dark_gray())])
+                        }))
+                        .collect::<Vec<_>>(),
+                ),
                 Line::from(""),
             ]
             .into_iter()
@@ -598,7 +635,7 @@ impl Widget for &State {
                             // An age under 1000 days fits 4 characters.
                             Span::raw(format!("{:>4}  ", age(self.now, &entry.ts))).dark_gray(),
                             // The longest event type, `compose`, and a space.
-                            Span::raw(format!("{:<8}", entry.event.kind())),
+                            word(format!("{:<8}", entry.event.kind()), Style::new()),
                             Span::raw(format!("{on}{}", change(&entry.event))),
                         ])
                     }),
@@ -630,12 +667,15 @@ impl Widget for &State {
                             Span::raw(format!("{} ", machine.get(..6).unwrap_or(machine))),
                             Span::raw(format!("{:>4}  ", age(self.now, &execution.ended)))
                                 .dark_gray(),
-                            Span::raw(match execution.end {
-                                store::End::Answered => "answered".to_owned(),
-                                store::End::Exit(code) => format!("exit {code}"),
-                                store::End::Signal(signal) => format!("signal {signal}"),
-                                store::End::Timeout(code) => format!("timeout {code}"),
-                            }),
+                            word(
+                                match execution.end {
+                                    store::End::Answered => "answered".to_owned(),
+                                    store::End::Exit(code) => format!("exit {code}"),
+                                    store::End::Signal(signal) => format!("signal {signal}"),
+                                    store::End::Timeout(code) => format!("timeout {code}"),
+                                },
+                                Style::new(),
+                            ),
                         ])
                     })
                     .collect();
