@@ -96,6 +96,7 @@ fn press(conn: &mut Connection, focus: &Path, state: State, keys: &[KeyEvent]) -
         machines: focus.with_file_name("machines"),
         machine: b"a test".to_vec(),
         ran: mpsc::channel().0,
+        page: mpsc::channel().0,
     };
     keys.iter().fold(state, |state, key| {
         perform(conn, &shell, state, Input::Key(*key)).expect("no key here quits")

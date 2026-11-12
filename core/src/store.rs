@@ -6,8 +6,8 @@
 use crate::context::{self, Context, Dependency, Name, NotAName};
 pub use praxis_cas::Hash;
 pub use praxis_graph::{
-    Claim, Compose, End, Entry, Event, Ref, Snapshot, Work, accept, at, claim, compose, log, now,
-    reject, revise, snapshot,
+    Claim, Compose, End, Entry, Event, Execution, Ref, Snapshot, Work, accept, at, claim, compose,
+    log, now, reject, revise, snapshot, work,
 };
 pub use rusqlite::Connection;
 use std::collections::BTreeMap;
@@ -101,7 +101,7 @@ pub fn context(conn: &Connection, claim: &str) -> Result<Context, Error> {
                     id.parse::<Name>()?,
                     Dependency {
                         request: request.into_bytes(),
-                        proof: praxis_cas::get(conn, &answer.parse()?)?,
+                        proof: blob(conn, &answer)?,
                     },
                 ))
             })
@@ -154,6 +154,11 @@ pub fn proofs(conn: &Connection, snapshot: &Snapshot) -> Result<BTreeMap<String,
     snapshot
         .proof
         .iter()
-        .map(|(claim, work)| Ok((claim.clone(), praxis_cas::get(conn, &work.answer.parse()?)?)))
+        .map(|(claim, work)| Ok((claim.clone(), blob(conn, &work.answer)?)))
         .collect()
+}
+
+/// The bytes a hash names, as the graph holds a hash: text (Work).
+pub fn blob(conn: &Connection, hash: &str) -> Result<Vec<u8>, Error> {
+    Ok(praxis_cas::get(conn, &hash.parse()?)?)
 }

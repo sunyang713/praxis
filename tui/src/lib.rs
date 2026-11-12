@@ -14,7 +14,7 @@ mod view;
 use draw::{Drawing, Row};
 use layer::{Layers, Toward};
 use praxis_core::query::{self, Name, Rel, Set, Structure, Term};
-use praxis_core::store::{Compose, Entry, Ref, Snapshot};
+use praxis_core::store::{Compose, Entry, Execution, Ref, Snapshot};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -28,6 +28,8 @@ pub struct Read {
     pub proofs: BTreeMap<String, Vec<u8>>,
     /// The whole log, live: each claim's history, and time mode's steps.
     pub log: Vec<Entry>,
+    /// Every execution recorded, live: each claim's work.
+    pub work: Vec<Execution>,
     /// The ids in the focus file (PD21).
     pub focus: BTreeSet<String>,
 }
@@ -62,6 +64,9 @@ pub enum Effect {
     /// Run the machine on this claim, in the background (P28); its end comes
     /// back as `Input::Ran`.
     Run(String),
+    /// Page the blob this hash names: the shell reads it, and `main` hands
+    /// the terminal to `less` with it.
+    Page(String),
     /// The focus file's ids, replaced.
     Focus(BTreeSet<String>),
     Quit,
@@ -801,6 +806,27 @@ const KEYS: &[Key] = &[
         label: "f",
         help: "only focused claims, or all",
         act: |state| state.toggled("focus"),
+    },
+    // A read, so lowercase (PD30), and in time mode the proof as of N.
+    Key {
+        codes: &[KeyCode::Char('w')],
+        control: false,
+        label: "w",
+        help: "page the proof's trace in less",
+        act: |state| {
+            state.on_claim(|state, x| {
+                match state
+                    .read
+                    .snapshot
+                    .proof
+                    .get(&x)
+                    .map(|work| work.trace.clone())
+                {
+                    Some(trace) => (state, vec![Effect::Page(trace)]),
+                    None => state.told(format!("{x} has no proof")),
+                }
+            })
+        },
     },
     Key {
         codes: &[KeyCode::Char('m')],

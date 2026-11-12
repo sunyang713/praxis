@@ -47,6 +47,7 @@ fn shell(focus: &Path) -> Shell {
         machines: focus.with_file_name("machines"),
         machine: MACHINE.to_vec(),
         ran: mpsc::channel().0,
+        page: mpsc::channel().0,
     }
 }
 
@@ -331,6 +332,7 @@ fn m_runs_the_one_machine_in_the_background_and_its_answer_proves_the_claim() {
         machines: dir.join("machines"),
         machine: MACHINE.to_vec(),
         ran,
+        page: mpsc::channel().0,
     };
     let state = State::new(
         read(&conn, &focus, Time::Live).unwrap(),
@@ -358,4 +360,85 @@ fn m_runs_the_one_machine_in_the_background_and_its_answer_proves_the_claim() {
         Some(&b"done".to_vec())
     );
     assert!(store::snapshot(&conn).unwrap().truth.is_empty());
+}
+
+// The detail pane lists the claim's work, newest first: each execution's id,
+// its machine's abbrev (PD47), how long ago it ended, and how. `w`, a read,
+// hands the proof's trace to `main` to page. In time mode, the work is what
+// had ended by event N, and the proof N's.
+#[test]
+fn the_detail_pane_lists_the_work_and_w_pages_the_proofs_trace() {
+    let dir = std::env::temp_dir().join(format!("praxis-tui-page-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("machines")).unwrap();
+    let focus = dir.join("focus");
+    std::fs::write(&focus, "").unwrap();
+    let path = dir.join("praxis.db");
+    let mut conn = store::open(&path).unwrap();
+    let claim = store::claim(&mut conn, "say done").unwrap();
+    let (ran, ends) = mpsc::channel();
+    let (page, pages) = mpsc::channel();
+    let shell = Shell {
+        store: path,
+        focus: focus.clone(),
+        machines: dir.join("machines"),
+        machine: MACHINE.to_vec(),
+        ran,
+        page,
+    };
+    let state = State::new(
+        read(&conn, &focus, Time::Live).unwrap(),
+        "focus".parse::<Name>().unwrap(),
+        "~/a-test/.praxis".to_owned(),
+        0,
+    );
+    let key = |c: char| Input::Key(KeyEvent::from(KeyCode::Char(c)));
+    // `w` before any proof.
+    let state = perform(&mut conn, &shell, state, key('w')).expect("w does not quit");
+    assert!(shows(&state, &format!("{claim} has no proof")));
+    // Two runs of the folder's one machine: the first exits 1, the second
+    // answers.
+    let fails: &[u8] = b"#!/bin/sh\nprintf failed >&2\nexit 1\n";
+    let answers: &[u8] = b"#!/bin/sh\nprintf done\nprintf traced >&2\n";
+    let machine = dir.join("machines").join("the-machine");
+    let state = [fails, answers].into_iter().fold(state, |state, script| {
+        std::fs::write(&machine, script).unwrap();
+        std::fs::set_permissions(&machine, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let state = perform(&mut conn, &shell, state, key('M')).expect("M does not quit");
+        let end = ends.recv_timeout(Duration::from_secs(10)).unwrap();
+        perform(&mut conn, &shell, state, end).expect("an end does not quit")
+    });
+    // A tick 125 s on, by the database's clock.
+    let now = store::now(&conn).unwrap() as i64 + 125;
+    let state =
+        perform(&mut conn, &shell, state, Input::Tick { now }).expect("a tick does not quit");
+    let rows = [
+        format!("#2 {}   2m  answered", store::abbrev(answers)),
+        format!("#1 {}   2m  exit 1", store::abbrev(fails)),
+    ];
+    let mut buf = Buffer::empty(AREA);
+    state.render(AREA, &mut buf);
+    let shown: Vec<String> = (0..AREA.height)
+        .map(|y| {
+            (0..AREA.width)
+                .filter_map(|x| buf.cell((x, y)).map(|cell| cell.symbol().to_owned()))
+                .collect()
+        })
+        .collect();
+    let at: Vec<Option<usize>> = rows
+        .iter()
+        .map(|row| shown.iter().position(|line| line.contains(row.as_str())))
+        .collect();
+    assert!(
+        matches!(at.as_slice(), [Some(newer), Some(older)] if newer < older),
+        "{shown:#?}"
+    );
+    let state = perform(&mut conn, &shell, state, key('w')).expect("w does not quit");
+    assert_eq!(pages.try_recv().unwrap(), b"traced");
+    // At event 1, the claim, no work had ended and no proof stood.
+    let state = perform(&mut conn, &shell, state, key('[')).expect("[ does not quit");
+    assert!(rows.iter().all(|row| !shows(&state, row)));
+    let state = perform(&mut conn, &shell, state, key('w')).expect("w does not quit");
+    assert!(shows(&state, &format!("{claim} has no proof")));
+    assert!(pages.try_recv().is_err());
+    std::fs::remove_dir_all(&dir).unwrap();
 }

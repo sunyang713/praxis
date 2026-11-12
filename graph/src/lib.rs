@@ -25,6 +25,8 @@ pub enum Error {
     Lapsed(String),
     Cycle,
     UnknownEvent(String),
+    /// A work row's `end` and `code` that no `End` names.
+    UnknownEnd(String, i32),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -45,6 +47,7 @@ impl fmt::Display for Error {
             Self::Lapsed(id) => write!(f, "the lease on {id} lapsed or was superseded"),
             Self::Cycle => write!(f, "compose would close a cycle"),
             Self::UnknownEvent(kind) => write!(f, "unknown event type {kind}"),
+            Self::UnknownEnd(end, code) => write!(f, "no end is {end} with code {code}"),
         }
     }
 }
@@ -58,7 +61,8 @@ impl std::error::Error for Error {
             | Self::Held(_)
             | Self::Lapsed(_)
             | Self::Cycle
-            | Self::UnknownEvent(_) => None,
+            | Self::UnknownEvent(_)
+            | Self::UnknownEnd(..) => None,
         }
     }
 }
@@ -139,6 +143,19 @@ impl End {
             Self::Timeout(code) => ("timeout", code),
         }
     }
+}
+
+/// One row of `work`: an execution of a machine on a claim, as `record`
+/// wrote it. `id` numbers the rows in the order recorded; the times are UTC,
+/// ISO 8601, to the millisecond, as the log's are.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Execution {
+    pub id: i64,
+    pub claim: String,
+    pub work: Work,
+    pub end: End,
+    pub started: String,
+    pub ended: String,
 }
 
 impl Event {
@@ -577,6 +594,55 @@ pub fn log(conn: &Connection) -> Result<Vec<Entry>> {
                 claim,
                 ts,
                 event,
+            })
+        })
+        .collect()
+}
+
+/// Every execution recorded, in the order recorded. The work is live state,
+/// not the log's, so no snapshot holds it.
+pub fn work(conn: &Connection) -> Result<Vec<Execution>> {
+    type Row = (i64, String, Work, String, i32, String, String);
+    let rows: Vec<Row> = conn
+        .prepare(
+            "SELECT id, claim, machine, context, trace, answer, \"end\", code, started, ended
+             FROM work ORDER BY id",
+        )?
+        .query_map([], |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                Work {
+                    machine: r.get(2)?,
+                    context: r.get(3)?,
+                    trace: r.get(4)?,
+                    answer: r.get(5)?,
+                },
+                r.get(6)?,
+                r.get(7)?,
+                r.get(8)?,
+                r.get(9)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    rows.into_iter()
+        .map(|(id, claim, work, end, code, started, ended)| {
+            // `End::columns` read back; the table's checks admit no other
+            // pair.
+            let end = match (end.as_str(), NonZeroI32::new(code)) {
+                ("answered", None) => Ok(End::Answered),
+                ("exit", Some(code)) => Ok(End::Exit(code)),
+                ("signal", _) => Ok(End::Signal(code)),
+                ("timeout", _) => Ok(End::Timeout(code)),
+                (other, _) => Err(Error::UnknownEnd(other.to_owned(), code)),
+            }?;
+            Ok(Execution {
+                id,
+                claim,
+                work,
+                end,
+                started,
+                ended,
             })
         })
         .collect()

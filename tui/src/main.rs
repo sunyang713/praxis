@@ -2,18 +2,25 @@
 //! the store and its focus file, `--store DIR`'s or the nearest from here up
 //! (PD53), and the machines under `~/.praxis/` (PD49), then loops:
 //! one frame, then the inputs that arrived, a key or the tick (PD20), and the
-//! end of any run, through `shell::perform`. Every error that ends the
-//! program reaches `main`, which restores the terminal and prints it.
+//! end of any run, through `shell::perform`, then each trace to page, for
+//! which it hands the terminal to `less` and takes it back. Every error that
+//! ends the program reaches `main`, which restores the terminal and prints
+//! it.
 
 use praxis_core::query::Name;
 use praxis_core::store;
 use praxis_tui::shell::{Shell, perform, read};
 use praxis_tui::{Input, State, Time};
 use ratatui::crossterm::event::{self, Event, KeyEventKind};
+use ratatui::crossterm::execute;
+use ratatui::crossterm::terminal::{
+    EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
+};
 use std::error::Error;
+use std::io::{self, Write};
 use std::ops::ControlFlow;
 use std::path::PathBuf;
-use std::process::ExitCode;
+use std::process::{Command, ExitCode, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use std::{env, fs};
@@ -46,6 +53,7 @@ fn main() -> ExitCode {
             .open(&focus)?;
         let mut conn = store::open(&dir.join("praxis.db"))?;
         let (ran, ends) = mpsc::channel();
+        let (page, pages) = mpsc::channel();
         let shell = Shell {
             store: dir.join("praxis.db"),
             machines: home.join(".praxis").join("machines"),
@@ -60,6 +68,7 @@ fn main() -> ExitCode {
                 None,
             ),
             ran,
+            page,
             focus,
         };
         let first = State::new(
@@ -102,6 +111,58 @@ fn main() -> ExitCode {
                         .chain(ends.try_iter())
                         .try_fold(state, |state, input| {
                             perform(&mut conn, &shell, state, input)
+                        })
+                        // Each trace to page: the terminal goes to `less`,
+                        // the bytes on its stdin, and comes back to be drawn
+                        // whole, since `less` drew over it.
+                        .and_then(|state| {
+                            pages.try_iter().try_fold(state, |state, bytes: Vec<u8>| {
+                                let paged = disable_raw_mode()
+                                    .and_then(|()| execute!(io::stdout(), LeaveAlternateScreen))
+                                    .and_then(|()| {
+                                        Command::new("less").stdin(Stdio::piped()).spawn()
+                                    })
+                                    .and_then(|mut less| {
+                                        let written = less
+                                            .stdin
+                                            .take()
+                                            .map(|mut stdin| stdin.write_all(&bytes));
+                                        less.wait().map(|status| (status, written))
+                                    })
+                                    .map_err(|e| format!("less: {e}"))
+                                    // `less` reads as the person pages and may
+                                    // quit before the end, which ends the
+                                    // write: its exit, not the write's, says
+                                    // whether it paged.
+                                    .and_then(|(status, written)| {
+                                        status.success().then_some(()).ok_or_else(|| {
+                                            format!(
+                                                "less: {status}{}",
+                                                written
+                                                    .and_then(Result::err)
+                                                    .map_or_else(String::new, |e| format!(
+                                                        "; the trace: {e}"
+                                                    ))
+                                            )
+                                        })
+                                    });
+                                let back = enable_raw_mode()
+                                    .and_then(|()| execute!(io::stdout(), EnterAlternateScreen))
+                                    .and_then(|()| terminal.clear())
+                                    .map_err(|e| format!("the terminal: {e}"));
+                                let failed: Vec<String> =
+                                    [paged, back].into_iter().filter_map(Result::err).collect();
+                                if failed.is_empty() {
+                                    Some(state)
+                                } else {
+                                    perform(
+                                        &mut conn,
+                                        &shell,
+                                        state,
+                                        Input::Failed(failed.join("; ")),
+                                    )
+                                }
+                            })
                         })
                         .map_or_else(
                             || ControlFlow::Break(Ok(())),

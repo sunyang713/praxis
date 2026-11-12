@@ -32,7 +32,7 @@ flowchart TB
 |---|---|---|
 | Graph: log, projections, invariants, lease, snapshot, the log read back and replayed to a prefix | built | [`graph/`](graph/src/lib.rs), [`schema.sql`](graph/src/schema.sql) |
 | CAS | built | [`cas/`](cas/src/lib.rs) |
-| Machines: delegates, context, runner, work | built; reading the work and naming machines unbuilt (Open) | [`core/`](core/src/lib.rs) |
+| Machines: delegates, context, runner, work | built; naming machines unbuilt (Open) | [`core/`](core/src/lib.rs) |
 | Query | built | [`query.rs`](core/src/query.rs) |
 | Store: what every interface opens | built | [`store.rs`](core/src/store.rs) |
 | API: the read and the write a wire protocol carries | built | [`api.rs`](core/src/api.rs) |
@@ -157,7 +157,7 @@ Each execution of a machine on a claim is a row of `work`, however it ended (PD3
 | `end`, `code` | `answered` and 0; `exit` and the code; `signal` and its number; `timeout` and the exit code or signal number that ended the process after the limit (PD44) |
 | `started`, `ended` | UTC, ISO 8601, millisecond precision |
 
-The prove of a work that answered carries its four hashes into the log, so the log alone restores a proof whose work was pruned. A work is recorded before its prove, so it stands when the prove is refused.
+The prove of a work that answered carries its four hashes into the log, so the log alone restores a proof whose work was pruned. A work is recorded before its prove, so it stands when the prove is refused. `work` reads every execution back in the order recorded, each with its `id`, the row's number in that order.
 
 A person's proof is work too (PD32, PD44). Its machine is the interface, PD14 records `interface <name> <abbrev>` and, for the MCP, `client <name> <version>` from `initialize`'s `clientInfo`; an interface's abbrev is the first six hex digits of the SHA-256 of its executable, read once at its boundary (PD47), the rule a script's identity follows; its context is the claim's as it reads at that moment; its trace and its answer are the text; it starts when the TUI's prompt opens, or at the MCP's call.
 
@@ -252,7 +252,7 @@ A store is a `.praxis/` folder: `praxis.db`, the graph and the CAS in one file, 
 | Element | Design |
 |---|---|
 | Files | the store found from the starting directory, or `--store DIR`'s (PD53), with its `focus`, and `~/.praxis/machines/`, resolved at startup; `praxis-tui [--store DIR]`. The binary is `praxis-tui` |
-| Model | a Mealy machine. `update: (State, Input) → (State, [Effect])` is pure; an input is a key, the tick, a read of the store, a write's new claim, or a failure. Drawing a `State` is pure. The state holds the last read (snapshot, proofs, log, focus), the query, the bases Esc returns to, the active relation, the cursor's claim, folds, the help pane, the time, an open prompt, and the last message. The shell (`tui/src/shell.rs`) runs the effects: a read, one of the six writes, the focus file |
+| Model | a Mealy machine. `update: (State, Input) → (State, [Effect])` is pure; an input is a key, the tick, a read of the store, a write's new claim, or a failure. Drawing a `State` is pure. The state holds the last read (snapshot, proofs, log, work, focus), the query, the bases Esc returns to, the active relation, the cursor's claim, folds, the help pane, the time, an open prompt, and the last message. The shell (`tui/src/shell.rs`) runs the effects: a read, one of the six writes, the focus file, a run, and a page, whose bytes it hands to `main`, which hands the terminal to `less` and takes it back |
 | Views | every view is a query; the screen is its value drawn in the active relation |
 | Query | a base term, the terms that narrow it, and a sort; its set is one intersection of the base and the narrowing, reduced: each term once, `*` dropped, a lone term bare (PD29). The sort is outermost (PD31): it comes with a typed query and stays through Enter, Esc, the toggles, and search |
 | Query bar | prints the current term after every key; `:` takes a typed term as the base, with no narrowing, and keeps the prompt open on a parse error or an unknown name |
@@ -261,14 +261,14 @@ A store is a `.praxis/` folder: `praxis.db`, the graph and the CAS in one file, 
 | In, back | Enter sets the base to the cursor's claim and everything below it in the active relation, `(union "x" (image (closure D) "x"))`, where D runs down the screen: `(converse part)`, `dep`, `supersede`. Esc is Enter's inverse only: it returns to the base before the last Enter and keeps the narrowing (PD29). No key undoes |
 | Modifiers | a toggle takes its term off when the printed term holds it, from the narrowing or a typed base, and else narrows by it: `leased` in flight, `true` accepted, `focus` |
 | Drawing | in the query's sequence: `part` as a tree with folds, its roots and each claim's parts in that order; `dep` and `supersede` in layers (PD33, `tui/src/layer.rs`), every claim above the claims below it: levels by longest path, a dummy per level a long edge skips, barycenter sweeps kept while they remove crossings, blocks on the median upper neighbor compacted left (one of Brandes-Köpf's four passes), each weakly connected component apart, packed into shelves as wide as a square of their area on screen. A box is the claim's truth glyph and id; the request is in the detail pane. Lines leave and enter a box at its middle; under each level, each claim whose lines bend takes a track row unless the runs leave a column between them. A join takes `├ ┤ ┬ ┴ ┼`; where lines that share no claim cross, the vertical passes through, `─│─`. The pane is a window on the layers with the cursor's box at its middle. Motion: `j`/`k` a level down or up to the nearest claim in the component, `h`/`l` the next slot in the level, else the nearest claim that way |
-| Panes | the list; the detail pane on the cursor's claim, inbox style (state, request, age, edges in each relation in creation order, history, then the proof, whole); under both, the help pane, toggled by `?`, listing every key |
+| Panes | the list; the detail pane on the cursor's claim, inbox style (state, request, age, edges in each relation in creation order, history, the work, then the proof, whole); under both, the help pane, toggled by `?`, listing every key. The work is newest first, since the pane clips its foot: each execution's id, its machine's abbrev (PD47), how long ago it ended, and how, `#2 a31cdf   2m  answered` |
 | Tick | one, 1 s (PD20): re-reads the store, which other processes write; advances the spinner; ages |
-| Time mode | the store as of event N (`at`), read-only, stepped one event at a time: `[` earlier, to the empty store at 0; `]` later; the last event is live. The query bar prints event N and what it changed; history shows the events through N. What an event changed: a request's first line, a compose's new claims and its edges, a proof's answer's hash |
+| Time mode | the store as of event N (`at`), read-only, stepped one event at a time: `[` earlier, to the empty store at 0; `]` later; the last event is live. The query bar prints event N and what it changed; history shows the events through N, and the work what had ended by event N's time. What an event changed: a request's first line, a compose's new claims and its edges, a proof's answer's hash |
 | Search | `/` opens on the term's search, and its text replaces it: the query narrows by `(match "text")`, or with no text loses its search |
 | Focus | a set of claim ids in its own file, outside the database (PD21), named `focus` in the structure |
 | Home | `*` in `part` |
 | Writes | create on the cursor's claim by the active relation (below), or a claim on its own; revise; prove with typed text; accept; reject; all refused in time mode. `M` runs the machine on the cursor's claim in the background: the one executable in `~/.praxis/machines/`, a folder holding none or several being refused, on its own thread and connection, under the 90-minute limit (PD46). Its lease is the row's spinner; its end comes back as a message and a read; the person accepts (PD34) |
-| Keys | one table in `tui/src/lib.rs` (`KEYS`): `update` dispatches on it, and `?` lists it. A key that writes to the log is a capital, so Shift is the command mode and a lowercase key never writes (PD30): `C` a claim on its own, `N` create, `U` the converse create, `E` revise, `P` prove, `M` run the machine, `A` accept, `R` reject. `m` writes the focus file, not the log, and stays lowercase; `G` is a capital that moves. Beyond these, Tab, Shift-Tab, `?`, `:`, `/`, Enter, Esc, its keys are candidates judged on screen |
+| Keys | one table in `tui/src/lib.rs` (`KEYS`): `update` dispatches on it, and `?` lists it. A key that writes to the log is a capital, so Shift is the command mode and a lowercase key never writes (PD30): `C` a claim on its own, `N` create, `U` the converse create, `E` revise, `P` prove, `M` run the machine, `A` accept, `R` reject. `m` writes the focus file, not the log, and stays lowercase; `w` pages the proof's trace in `less`, in time mode the proof as of N; `G` is a capital that moves. Beyond these, Tab, Shift-Tab, `?`, `:`, `/`, Enter, Esc, its keys are candidates judged on screen |
 
 Create, on the cursor's claim x. Each is one `compose`. With no claim on screen, create makes a claim on its own (`claim`).
 
@@ -368,7 +368,7 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | Relation union is not a primitive, so the reject cascade (the closure of `part ∪ (converse dep)`) has no query | open, no caller |
 | Who accepts through the MCP | deferred (PD6); the person accepts (PD34), and the TUI and the MCP accept for now (PD27), so an LLM session that proves can accept its own proof |
 | The receipt cursor | deferred with PD6 |
-| Reading the work in the TUI: the claim's executions in the detail pane, a trace paged | unbuilt; the work is recorded (PD43, PD44) |
+| Paging the trace of a work that is not the proof, such as a failed run's | no key: `w` pages the proof's alone |
 | Naming one machine among several for `M` | no caller: `praxis/machines/` holds one |
 | A run in flight when the TUI quits: its thread ends with the process, its machine leads its own group and keeps running, and no work is recorded | open |
 | Pruning the work | no caller |

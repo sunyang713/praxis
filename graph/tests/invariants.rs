@@ -583,20 +583,22 @@ fn rebuild_reproduces_every_projection() {
 }
 
 // A work row records how its machine ended (PD44), however it ended, and
-// writes no event. The checks hold the columns to the ends `End` can name.
+// writes no event; `work` reads each back as recorded, in order. The checks
+// hold the columns to the ends `End` can name.
 #[test]
 fn a_work_records_how_its_machine_ended_and_writes_no_event() {
     let mut conn = db();
     let a = praxis_graph::claim(&mut conn, "a").unwrap();
     let before = count(&conn, "log");
-    [
+    let ends = [
         End::Answered,
         End::Exit(std::num::NonZeroI32::new(3).unwrap()),
         End::Signal(9),
         End::Timeout(15),
-    ]
-    .into_iter()
-    .for_each(|end| praxis_graph::record(&conn, &a, &work("w"), end, 1_700_000_000.25).unwrap());
+    ];
+    ends.into_iter().for_each(|end| {
+        praxis_graph::record(&conn, &a, &work("w"), end, 1_700_000_000.25).unwrap()
+    });
     assert_eq!(count(&conn, "log"), before);
     let rows: Vec<(String, i64, String)> = conn
         .prepare("SELECT \"end\", code, started FROM work ORDER BY id")
@@ -612,8 +614,32 @@ fn a_work_records_how_its_machine_ended_and_writes_no_event() {
             ("answered".into(), 0, started.clone()),
             ("exit".into(), 3, started.clone()),
             ("signal".into(), 9, started.clone()),
-            ("timeout".into(), 15, started),
+            ("timeout".into(), 15, started.clone()),
         ]
+    );
+    let read = praxis_graph::work(&conn).unwrap();
+    assert_eq!(
+        read.iter()
+            .map(|e| (
+                e.id,
+                e.claim.clone(),
+                e.work.clone(),
+                e.end,
+                e.started.clone()
+            ))
+            .collect::<Vec<_>>(),
+        ends.into_iter()
+            .zip(1..)
+            .map(|(end, id)| (id, a.clone(), work("w"), end, started.clone()))
+            .collect::<Vec<_>>()
+    );
+    // Each ended at the database's clock, after it started, in the order
+    // recorded.
+    assert!(read.iter().all(|e| e.started < e.ended));
+    assert!(
+        read.iter()
+            .zip(read.iter().skip(1))
+            .all(|(earlier, later)| earlier.ended <= later.ended)
     );
     [
         "INSERT INTO work (claim, machine, context, trace, answer, \"end\", code, started) VALUES ('px-1', 'm', 'c', 't', 'a', 'answered', 1, 's')",

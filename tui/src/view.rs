@@ -4,7 +4,7 @@
 
 use crate::draw::Fold;
 use crate::{Drawn, End, KEYS, Mode, Purpose, SHAPES, State, Time, screen, shapes};
-use praxis_core::store::{Event, Snapshot};
+use praxis_core::store::{self, Event, Snapshot};
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style, Stylize};
@@ -426,7 +426,7 @@ impl Widget for &State {
         }
 
         // The detail pane, inbox style: the claim's states, request, edges
-        // in each relation, proof, and history.
+        // in each relation, history, work, and proof.
         let until = match self.time {
             Time::Live => i64::MAX,
             Time::At(seq) => seq,
@@ -468,6 +468,12 @@ impl Widget for &State {
                 .log
                 .last()
                 .map_or(1, |entry| entry.seq.to_string().len());
+            // The work's id column, the last id's.
+            let id_digits = self
+                .read
+                .work
+                .last()
+                .map_or(1, |execution| execution.id.to_string().len());
             [
                 Line::from(vec![
                     Span::raw(claim.to_owned()).bold(),
@@ -534,6 +540,48 @@ impl Widget for &State {
                         ])
                     }),
             )
+            // The claim's work, newest first, since the pane clips its foot:
+            // each execution's id, its machine's abbrev (PD47), how long ago
+            // it ended, and how. In time mode, what had ended by event N.
+            .chain([Line::from(""), heading("work")])
+            .chain({
+                let shown: Vec<Line> = self
+                    .read
+                    .work
+                    .iter()
+                    .rev()
+                    .filter(|execution| execution.claim == claim)
+                    .filter(|execution| match self.time {
+                        Time::Live => true,
+                        Time::At(seq) => self
+                            .read
+                            .log
+                            .iter()
+                            .find(|entry| entry.seq == seq)
+                            .is_some_and(|entry| execution.ended <= entry.ts),
+                    })
+                    .map(|execution| {
+                        let machine = &execution.work.machine;
+                        Line::from(vec![
+                            Span::raw(format!("#{:<id_digits$} ", execution.id)).dark_gray(),
+                            Span::raw(format!("{} ", machine.get(..6).unwrap_or(machine))),
+                            Span::raw(format!("{:>4}  ", age(self.now, &execution.ended)))
+                                .dark_gray(),
+                            Span::raw(match execution.end {
+                                store::End::Answered => "answered".to_owned(),
+                                store::End::Exit(code) => format!("exit {code}"),
+                                store::End::Signal(signal) => format!("signal {signal}"),
+                                store::End::Timeout(code) => format!("timeout {code}"),
+                            }),
+                        ])
+                    })
+                    .collect();
+                if shown.is_empty() {
+                    vec![Line::from("—").dark_gray()]
+                } else {
+                    shown
+                }
+            })
             // The proof last, whole: the pane clips what does not fit.
             .chain([Line::from(""), heading("proof")])
             .chain(self.read.proofs.get(claim).map_or_else(

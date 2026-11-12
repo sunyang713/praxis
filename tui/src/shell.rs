@@ -20,17 +20,19 @@ const LIMIT: Duration = Duration::from_secs(90 * 60);
 /// What the shell acts on besides the connection, resolved by `main` at the
 /// boundary (PD25): the store's file, which a run opens again on its own
 /// thread; the focus file; the machines' folder (PD49); the TUI as a
-/// person's proof records it (PD44, PD47); and where a run reports its end.
+/// person's proof records it (PD44, PD47); where a run reports its end; and
+/// where the bytes to page go, to `main`, which holds the terminal.
 pub struct Shell {
     pub store: PathBuf,
     pub focus: PathBuf,
     pub machines: PathBuf,
     pub machine: Vec<u8>,
     pub ran: Sender<Input>,
+    pub page: Sender<Vec<u8>>,
 }
 
-/// The store as `time` shows it, its log, its proofs, and the focus
-/// file's ids.
+/// The store as `time` shows it, its log, its work, its proofs, and the
+/// focus file's ids.
 pub fn read(conn: &Connection, focus: &Path, time: Time) -> Result<Read, Box<dyn Error>> {
     let snapshot = match time {
         Time::Live => store::snapshot(conn)?,
@@ -39,6 +41,7 @@ pub fn read(conn: &Connection, focus: &Path, time: Time) -> Result<Read, Box<dyn
     Ok(Read {
         proofs: store::proofs(conn, &snapshot)?,
         log: store::log(conn)?,
+        work: store::work(conn)?,
         focus: fs::read_to_string(focus)?
             .lines()
             .filter(|line| !line.is_empty())
@@ -93,6 +96,13 @@ pub fn perform(conn: &mut Connection, shell: &Shell, state: State, input: Input)
                     Err(e) => perform(conn, shell, state, Input::Failed(e.to_string())),
                 }
             }
+            Effect::Page(hash) => match store::blob(conn, &hash)
+                .map_err(|e| e.to_string())
+                .and_then(|bytes| shell.page.send(bytes).map_err(|e| e.to_string()))
+            {
+                Ok(()) => Some(state),
+                Err(message) => perform(conn, shell, state, Input::Failed(message)),
+            },
             Effect::Focus(ids) => match fs::write(
                 &shell.focus,
                 ids.iter().map(|id| format!("{id}\n")).collect::<String>(),
