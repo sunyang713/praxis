@@ -179,7 +179,7 @@ fn a_session_builds_and_works_the_graph() {
         ok(
             c,
             "mutate",
-            &json!({"id": "px-2", "material": "claim, proof, part"})
+            &json!({"id": "px-2", "proof": "claim, proof, part"})
         ),
         "px-2 [proved] design the tables — part of px-1"
     );
@@ -243,7 +243,7 @@ fn a_session_builds_and_works_the_graph() {
             "#6 on px-2: accept",
             "#7 on px-2: reject",
             "#8 on px-2: revise to design the schema",
-            "material:",
+            "proof:",
             "claim, proof, part",
         ]
     );
@@ -265,12 +265,12 @@ fn each_refusal_names_the_fix() {
         ),
         (
             "mutate",
-            json!({"id": "px-1", "request": "a", "material": "b"}),
+            json!({"id": "px-1", "request": "a", "proof": "b"}),
             write,
         ),
         (
             "mutate",
-            json!({"id": "px-1", "material": "b", "depends_on": ["px-1"]}),
+            json!({"id": "px-1", "proof": "b", "depends_on": ["px-1"]}),
             write,
         ),
         ("query", json!({}), read),

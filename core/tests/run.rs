@@ -1,5 +1,5 @@
 //! The runner (automata-spec `:60`, `:74-96`): a claim run through a bound
-//! machine, from its dependencies' materials to its own, through stand-in
+//! machine, from its dependencies' proofs to its own, through stand-in
 //! delegates.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -120,15 +120,15 @@ fn base(g: &Graph) -> Context {
             g.design.parse::<Name>().unwrap(),
             Dependency {
                 request: b"design X".to_vec(),
-                material: b"the design".to_vec(),
+                proof: b"the design".to_vec(),
             },
         )]),
         from: BTreeMap::new(),
     }
 }
 
-fn material(conn: &Connection, claim: &str) -> Option<String> {
-    conn.query_row("SELECT form FROM material WHERE claim = ?1", [claim], |r| {
+fn proof(conn: &Connection, claim: &str) -> Option<String> {
+    conn.query_row("SELECT form FROM proof WHERE claim = ?1", [claim], |r| {
         r.get(0)
     })
     .ok()
@@ -198,11 +198,11 @@ fn implement_verify_retries_once_then_proves_and_accepts() {
         trace.end,
         End::Proved {
             index: 0,
-            material: approved,
+            proof: approved,
             accept: Accept::Auto
         }
     );
-    assert_eq!(material(&g.conn, &g.build), Some(approved.to_string()));
+    assert_eq!(proof(&g.conn, &g.build), Some(approved.to_string()));
     assert!(accepted(&g.conn, &g.build));
 }
 
@@ -220,12 +220,12 @@ fn a_hold_final_proves_without_accepting() {
         trace.end,
         End::Proved {
             index: 0,
-            material: Hash::of(b"approved"),
+            proof: Hash::of(b"approved"),
             accept: Accept::Hold
         }
     );
     assert_eq!(
-        material(&g.conn, &g.build),
+        proof(&g.conn, &g.build),
         Some(Hash::of(b"approved").to_string())
     );
     assert!(!accepted(&g.conn, &g.build));
@@ -250,7 +250,7 @@ fn an_error_halts_the_run_without_a_prove() {
             abort: Abort::Exit(3)
         })
     );
-    assert_eq!(material(&g.conn, &g.build), None);
+    assert_eq!(proof(&g.conn, &g.build), None);
     released(&g);
 }
 
@@ -266,7 +266,7 @@ fn a_loop_that_never_passes_halts_at_the_step_limit() {
     .unwrap();
     assert_eq!(trace.records.len(), 5);
     assert_eq!(trace.end, End::Halted(Halt::Limit));
-    assert_eq!(material(&g.conn, &g.build), None);
+    assert_eq!(proof(&g.conn, &g.build), None);
     released(&g);
 }
 

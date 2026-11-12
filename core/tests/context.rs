@@ -21,14 +21,14 @@ fn records_are_the_request_then_dependencies_by_id_then_outputs_by_state() {
                 name("px-b2"),
                 Dependency {
                     request: b"b".to_vec(),
-                    material: b"B".to_vec(),
+                    proof: b"B".to_vec(),
                 },
             ),
             (
                 name("px-a1"),
                 Dependency {
                     request: b"design".to_vec(),
-                    material: b"spec".to_vec(),
+                    proof: b"spec".to_vec(),
                 },
             ),
         ]),
@@ -38,9 +38,9 @@ fn records_are_the_request_then_dependencies_by_id_then_outputs_by_state() {
         String::from_utf8(context::encode(&context)).unwrap(),
         "request 26\nimplement the auth handler\n\
          dependency px-a1 request 6\ndesign\n\
-         dependency px-a1 material 4\nspec\n\
+         dependency px-a1 proof 4\nspec\n\
          dependency px-b2 request 1\nb\n\
-         dependency px-b2 material 1\nB\n\
+         dependency px-b2 proof 1\nB\n\
          from implement 3\nout\n"
     );
 }
@@ -64,20 +64,20 @@ fn a_name_is_one_header_word() {
 }
 
 // A check splits the context with `read` and `dd bs=1 count=<length>`, and
-// prints each record back as `[key]value]`. Materials that look like headers,
+// prints each record back as `[key]value]`. Proofs that look like headers,
 // hold NUL, or end without a newline come through whole: lengths, not lines,
 // end them. `dd bs=1` reads one byte per read(2), so it stops at the length;
 // `head -c` buffers, and on a pipe it swallowed every record after the first.
 #[test]
 fn a_shell_check_reads_every_record_back() {
-    let material = b"request 3\nabc\n# heading\nfrom x 1\n\0\xff no newline".to_vec();
+    let proof = b"request 3\nabc\n# heading\nfrom x 1\n\0\xff no newline".to_vec();
     let context = Context {
         request: b"from forged 5\n".to_vec(),
         dependencies: BTreeMap::from([(
             name("px-a1"),
             Dependency {
                 request: Vec::new(),
-                material: material.clone(),
+                proof: proof.clone(),
             },
         )]),
         from: BTreeMap::from([(name("implement"), b"\n\n".to_vec())]),
@@ -99,8 +99,8 @@ fn a_shell_check_reads_every_record_back() {
         [
             &b"[request]from forged 5\n]"[..],
             b"[dependency px-a1 request]]",
-            b"[dependency px-a1 material]",
-            &material,
+            b"[dependency px-a1 proof]",
+            &proof,
             b"][from implement]\n\n]",
         ]
         .concat()

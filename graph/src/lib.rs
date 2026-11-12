@@ -1,9 +1,9 @@
-//! Truth: claims, the proof log, the three edge types, the projections and
+//! Truth: claims, the log, the three edge types, the projections and
 //! their snapshot, and the claim mutex (`token`, `receipt`). Holds hashes as
 //! values, never the CAS (`praxis-automata-spec.md:747`, `:761`).
 //!
 //! Every write is one of six events (complete-spec `:28-36`, and `revise` by
-//! PD23), appended to the proof log and projected in the same transaction.
+//! PD23), appended to the log and projected in the same transaction.
 //! The log reads back as typed entries (`log`), and any prefix of it replays
 //! into a graph held in memory (`at`). The invariants are
 //! constraints and triggers in `schema.sql`, the claim mutex's included
@@ -43,7 +43,7 @@ impl fmt::Display for Error {
             Self::Held(id) => write!(f, "a live lease holds {id}"),
             Self::Lapsed(id) => write!(f, "the lease on {id} lapsed or was superseded"),
             Self::Cycle => write!(f, "compose would close a cycle"),
-            Self::UnknownEvent(kind) => write!(f, "unknown proof event type {kind}"),
+            Self::UnknownEvent(kind) => write!(f, "unknown event type {kind}"),
         }
     }
 }
@@ -81,7 +81,7 @@ pub struct Compose {
 
 pub type Edges = Vec<(String, String)>;
 
-/// One proof event's typed detail, with every reference resolved to an id. A
+/// One event's typed detail, with every reference resolved to an id. A
 /// compose's `claims` pairs each new id with its request; each edge reads as
 /// in `Compose`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -231,7 +231,7 @@ pub fn compose(conn: &mut Connection, parent: &str, plan: &Compose) -> Result<Ve
 }
 
 /// Sets a new request on the claim, keeping its id (PD23). Its truth clears
-/// as `reject` clears it; its material stays, and is stale, since it answered
+/// as `reject` clears it; its proof stays, and is stale, since it answered
 /// the old request. Refused while a live lease holds the claim.
 pub fn revise(conn: &mut Connection, claim: &str, request: &str) -> Result<()> {
     append(conn, None, |_| {
@@ -245,7 +245,7 @@ pub fn revise(conn: &mut Connection, claim: &str, request: &str) -> Result<()> {
     })
 }
 
-/// Attaches `form`, a CAS hash, as the claim's material, outside any lease
+/// Attaches `form`, a CAS hash, as the claim's proof, outside any lease
 /// (the human path, complete-spec `:562`).
 pub fn prove(conn: &mut Connection, claim: &str, form: &str) -> Result<()> {
     append(conn, None, |_| {
@@ -341,9 +341,9 @@ pub fn request(conn: &Connection, claim: &str) -> Result<String> {
 }
 
 /// A claim that another depends on, as a delegate downstream will read it:
-/// its request, its material's form if it has been proven, and whether it is
-/// accepted (complete-spec `:155`: "Their delegates receive this claim's
-/// material through dependency edges").
+/// its request, its proof's form if it has been proven, and whether it is
+/// accepted (complete-spec `:155`, before PD37: "Their delegates receive
+/// this claim's material through dependency edges").
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Upstream {
     pub claim: String,
@@ -358,7 +358,7 @@ pub fn dependencies(conn: &Connection, claim: &str) -> Result<Vec<Upstream>> {
         "SELECT d.\"on\", c.request, m.form, t.claim IS NOT NULL
          FROM dependency d
          JOIN claim c ON c.id = d.\"on\"
-         LEFT JOIN material m ON m.claim = d.\"on\"
+         LEFT JOIN proof m ON m.claim = d.\"on\"
          LEFT JOIN truth t ON t.claim = d.\"on\"
          WHERE d.claim = ?1
          ORDER BY d.\"on\"",
@@ -397,7 +397,8 @@ pub struct Snapshot {
     pub dependency: BTreeSet<(String, String)>,
     pub supersede: BTreeSet<(String, String)>,
     pub truth: BTreeSet<String>,
-    pub material: BTreeMap<String, String>,
+    /// Each proven claim's proof, by its form (PD37).
+    pub proof: BTreeMap<String, String>,
     /// Proven claims whose request was revised since the prove (PD23), or a
     /// dependency of which now holds a form other than the one recorded at
     /// prove time, or one where none was (complete-spec `:383`: "compare
@@ -408,12 +409,12 @@ pub struct Snapshot {
 
 const STALE: &str = "
 SELECT d.claim FROM dependency d
-JOIN material mine ON mine.claim = d.claim
-JOIN material theirs ON theirs.claim = d.\"on\"
-LEFT JOIN material_dep recorded ON recorded.claim = d.claim AND recorded.\"on\" = d.\"on\"
+JOIN proof mine ON mine.claim = d.claim
+JOIN proof theirs ON theirs.claim = d.\"on\"
+LEFT JOIN proof_dep recorded ON recorded.claim = d.claim AND recorded.\"on\" = d.\"on\"
 WHERE recorded.form IS NOT theirs.form
 UNION
-SELECT m.claim FROM material m JOIN claim c ON c.id = m.claim
+SELECT m.claim FROM proof m JOIN claim c ON c.id = m.claim
 WHERE m.request IS NOT c.request";
 
 pub fn snapshot(conn: &Connection) -> Result<Snapshot> {
@@ -429,7 +430,7 @@ pub fn snapshot(conn: &Connection) -> Result<Snapshot> {
             .collect::<rusqlite::Result<BTreeSet<String>>>()
     };
     let snapshot = Snapshot {
-        seq: tx.query_row("SELECT coalesce(max(seq), 0) FROM proof", [], |r| r.get(0))?,
+        seq: tx.query_row("SELECT coalesce(max(seq), 0) FROM log", [], |r| r.get(0))?,
         claims: tx
             .prepare("SELECT id, request, created FROM claim ORDER BY rowid")?
             .query_map([], |r| {
@@ -444,7 +445,7 @@ pub fn snapshot(conn: &Connection) -> Result<Snapshot> {
         dependency: pairs("SELECT claim, \"on\" FROM dependency")?,
         supersede: pairs("SELECT claim, of FROM supersede")?,
         truth: ids("SELECT claim FROM truth")?,
-        material: pairs("SELECT claim, form FROM material")?
+        proof: pairs("SELECT claim, form FROM proof")?
             .into_iter()
             .collect(),
         stale: ids(STALE)?,
@@ -454,10 +455,10 @@ pub fn snapshot(conn: &Connection) -> Result<Snapshot> {
     Ok(snapshot)
 }
 
-/// The proof log in order, each event with its typed detail.
+/// The log in order, each event with its typed detail.
 pub fn log(conn: &Connection) -> Result<Vec<Entry>> {
     let rows: Vec<(i64, String, String, String)> = conn
-        .prepare("SELECT seq, claim, type, ts FROM proof ORDER BY seq")?
+        .prepare("SELECT seq, claim, type, ts FROM log ORDER BY seq")?
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
         .collect::<rusqlite::Result<_>>()?;
     rows.into_iter()
@@ -475,19 +476,19 @@ pub fn log(conn: &Connection) -> Result<Vec<Entry>> {
             };
             let event = match kind.as_str() {
                 "claim" => Ok(Event::Claim {
-                    request: one("SELECT request FROM proof_claim WHERE seq = ?1")?,
+                    request: one("SELECT request FROM log_claim WHERE seq = ?1")?,
                 }),
                 "compose" => Ok(Event::Compose {
-                    claims: edges("proof_compose_claim", "request")?,
-                    parts: edges("proof_compose_part", "of")?,
-                    deps: edges("proof_compose_dep", "\"on\"")?,
-                    supersedes: edges("proof_compose_supersede", "of")?,
+                    claims: edges("log_compose_claim", "request")?,
+                    parts: edges("log_compose_part", "of")?,
+                    deps: edges("log_compose_dep", "\"on\"")?,
+                    supersedes: edges("log_compose_supersede", "of")?,
                 }),
                 "revise" => Ok(Event::Revise {
-                    request: one("SELECT request FROM proof_revise WHERE seq = ?1")?,
+                    request: one("SELECT request FROM log_revise WHERE seq = ?1")?,
                 }),
                 "prove" => Ok(Event::Prove {
-                    form: one("SELECT form FROM proof_prove WHERE seq = ?1")?,
+                    form: one("SELECT form FROM log_prove WHERE seq = ?1")?,
                 }),
                 "accept" => Ok(Event::Accept),
                 "reject" => Ok(Event::Reject),
@@ -515,7 +516,7 @@ pub fn at(conn: &Connection, seq: i64) -> Result<Snapshot> {
         .take_while(|entry| entry.seq <= seq)
         .try_for_each(|entry| {
             tx.execute(
-                "INSERT INTO proof (seq, claim, type, ts) VALUES (?1, ?2, ?3, ?4)",
+                "INSERT INTO log (seq, claim, type, ts) VALUES (?1, ?2, ?3, ?4)",
                 params![entry.seq, entry.claim, entry.event.kind(), entry.ts],
             )?;
             detail(&tx, entry)?;
@@ -525,13 +526,13 @@ pub fn at(conn: &Connection, seq: i64) -> Result<Snapshot> {
     snapshot(&past)
 }
 
-/// Replays the proof log from the first event into empty projections. The
+/// Replays the log from the first event into empty projections. The
 /// token table is live state and keeps its rows.
 pub fn rebuild(conn: &mut Connection) -> Result<()> {
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     tx.execute_batch(
         "PRAGMA defer_foreign_keys = ON;
-         DELETE FROM material_dep; DELETE FROM material; DELETE FROM truth;
+         DELETE FROM proof_dep; DELETE FROM proof; DELETE FROM truth;
          DELETE FROM supersede; DELETE FROM dependency; DELETE FROM part;
          DELETE FROM claim;",
     )?;
@@ -540,10 +541,10 @@ pub fn rebuild(conn: &mut Connection) -> Result<()> {
 }
 
 const COMPOSE_LOG: [&str; 4] = [
-    "INSERT INTO proof_compose_claim (seq, claim, request) VALUES (?1, ?2, ?3)",
-    "INSERT INTO proof_compose_part (seq, claim, of) VALUES (?1, ?2, ?3)",
-    "INSERT INTO proof_compose_dep (seq, claim, \"on\") VALUES (?1, ?2, ?3)",
-    "INSERT INTO proof_compose_supersede (seq, claim, of) VALUES (?1, ?2, ?3)",
+    "INSERT INTO log_compose_claim (seq, claim, request) VALUES (?1, ?2, ?3)",
+    "INSERT INTO log_compose_part (seq, claim, of) VALUES (?1, ?2, ?3)",
+    "INSERT INTO log_compose_dep (seq, claim, \"on\") VALUES (?1, ?2, ?3)",
+    "INSERT INTO log_compose_supersede (seq, claim, of) VALUES (?1, ?2, ?3)",
 ];
 
 // One command, one event: check, log, project, all in one write transaction.
@@ -569,14 +570,14 @@ fn append<T>(
             .ok_or_else(|| Error::NoClaim(claim.clone())),
     }?;
     let (seq, ts): (i64, String) = tx.query_row(
-        "INSERT INTO proof (claim, type) VALUES (?1, ?2) RETURNING seq, ts",
+        "INSERT INTO log (claim, type) VALUES (?1, ?2) RETURNING seq, ts",
         params![claim, event.kind()],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
     fence
         .map(|epoch| {
             tx.execute(
-                "INSERT INTO proof_fence (seq, epoch) VALUES (?1, ?2)",
+                "INSERT INTO log_fence (seq, epoch) VALUES (?1, ?2)",
                 params![seq, epoch],
             )
         })
@@ -599,7 +600,7 @@ fn detail(tx: &Transaction, entry: &Entry) -> Result<()> {
     match &entry.event {
         Event::Claim { request } => tx
             .execute(
-                "INSERT INTO proof_claim (seq, request) VALUES (?1, ?2)",
+                "INSERT INTO log_claim (seq, request) VALUES (?1, ?2)",
                 params![seq, request],
             )
             .map(drop),
@@ -617,13 +618,13 @@ fn detail(tx: &Transaction, entry: &Entry) -> Result<()> {
             }),
         Event::Revise { request } => tx
             .execute(
-                "INSERT INTO proof_revise (seq, request) VALUES (?1, ?2)",
+                "INSERT INTO log_revise (seq, request) VALUES (?1, ?2)",
                 params![seq, request],
             )
             .map(drop),
         Event::Prove { form } => tx
             .execute(
-                "INSERT INTO proof_prove (seq, form) VALUES (?1, ?2)",
+                "INSERT INTO log_prove (seq, form) VALUES (?1, ?2)",
                 params![seq, form],
             )
             .map(drop),
@@ -662,9 +663,9 @@ WITH RECURSIVE
     UNION ALL SELECT claim, \"on\" FROM dependency
     UNION ALL SELECT claim, of FROM supersede),
   reach(origin, node) AS (
-    SELECT claim, of FROM proof_compose_part WHERE seq = ?1
-    UNION ALL SELECT claim, \"on\" FROM proof_compose_dep WHERE seq = ?1
-    UNION ALL SELECT claim, of FROM proof_compose_supersede WHERE seq = ?1
+    SELECT claim, of FROM log_compose_part WHERE seq = ?1
+    UNION ALL SELECT claim, \"on\" FROM log_compose_dep WHERE seq = ?1
+    UNION ALL SELECT claim, of FROM log_compose_supersede WHERE seq = ?1
     UNION SELECT reach.origin, edge.b FROM reach JOIN edge ON edge.a = reach.node)
 SELECT EXISTS (SELECT 1 FROM reach WHERE origin = node)";
 
@@ -724,18 +725,18 @@ fn project(tx: &Transaction, entry: &Entry) -> Result<()> {
         }
         Event::Prove { form } => tx
             .execute(
-                "INSERT INTO material (claim, form, request)
+                "INSERT INTO proof (claim, form, request)
                  SELECT id, ?2, request FROM claim WHERE id = ?1
                  ON CONFLICT (claim) DO UPDATE
                    SET form = excluded.form, request = excluded.request",
                 params![claim, form],
             )
-            .and_then(|_| tx.execute("DELETE FROM material_dep WHERE claim = ?1", [claim]))
+            .and_then(|_| tx.execute("DELETE FROM proof_dep WHERE claim = ?1", [claim]))
             .and_then(|_| {
                 tx.execute(
-                    "INSERT INTO material_dep (claim, \"on\", form)
+                    "INSERT INTO proof_dep (claim, \"on\", form)
                      SELECT d.claim, d.\"on\", m.form FROM dependency d
-                     JOIN material m ON m.claim = d.\"on\" WHERE d.claim = ?1",
+                     JOIN proof m ON m.claim = d.\"on\" WHERE d.claim = ?1",
                     [claim],
                 )
             })

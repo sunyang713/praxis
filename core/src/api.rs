@@ -22,14 +22,14 @@ pub struct Query {
 }
 
 /// A write, one event. `request` alone is a `claim`; on `id`, `request` is a
-/// `revise`, `material` a `prove`, `action` an `accept` or a `reject`, and
+/// `revise`, `proof` a `prove`, `action` an `accept` or a `reject`, and
 /// any of `parts`, `part_of`, `depends_on`, `supersedes` one `compose`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Mutation {
     id: Option<String>,
     request: Option<String>,
-    material: Option<String>,
+    proof: Option<String>,
     action: Option<Action>,
     #[serde(default)]
     parts: Vec<Node>,
@@ -70,13 +70,13 @@ pub struct Listing {
 }
 
 /// One claim in full: the snapshot it stands in, the events that name it,
-/// and its material's bytes.
+/// and its proof's bytes.
 #[derive(Debug)]
 pub struct Detail {
     pub snapshot: Snapshot,
     pub claim: store::Claim,
     pub history: Vec<Entry>,
-    pub material: Option<Vec<u8>>,
+    pub proof: Option<Vec<u8>>,
 }
 
 #[derive(Debug)]
@@ -140,7 +140,7 @@ impl fmt::Display for Error {
             ),
             Self::Write => f.write_str(
                 "a mutation is exactly one event: `request` (a new claim); or `id` with \
-                 one of `request` (a new request), `material` (prove), `action` (accept \
+                 one of `request` (a new request), `proof` (prove), `action` (accept \
                  or reject), or any of `parts`, `part_of`, `depends_on`, `supersedes` \
                  (compose)",
             ),
@@ -177,7 +177,7 @@ pub fn read(conn: &Connection, query: Query) -> Result<Reply, Error> {
         (Some(q), None) => {
             let order = query::sequence(
                 &q.parse::<Term>()?,
-                &query::structure(&snapshot, &store::materials(conn, &snapshot)?),
+                &query::structure(&snapshot, &store::proofs(conn, &snapshot)?),
             )?;
             Ok(Reply::List(listing(snapshot, &order)))
         }
@@ -193,8 +193,8 @@ pub fn read(conn: &Connection, query: Query) -> Result<Reply, Error> {
                     .into_iter()
                     .filter(|entry| entry.names().contains(id.as_str()))
                     .collect(),
-                material: snapshot
-                    .material
+                proof: snapshot
+                    .proof
                     .get(&id)
                     .map(|form| Ok::<_, Error>(praxis_cas::get(conn, &form.parse()?)?))
                     .transpose()?,
@@ -229,7 +229,7 @@ pub fn mutate(conn: &mut Connection, mutation: Mutation) -> Result<Listing, Erro
     let Mutation {
         id,
         request,
-        material,
+        proof,
         action,
         parts,
         part_of,
@@ -238,7 +238,7 @@ pub fn mutate(conn: &mut Connection, mutation: Mutation) -> Result<Listing, Erro
     } = mutation;
     let edges =
         !parts.is_empty() || part_of.is_some() || !depends_on.is_empty() || supersedes.is_some();
-    let touched: BTreeSet<String> = match (id, request, material, action, edges) {
+    let touched: BTreeSet<String> = match (id, request, proof, action, edges) {
         (None, Some(request), None, None, false) => {
             Ok(BTreeSet::from([store::claim(conn, &request)?]))
         }
@@ -246,8 +246,8 @@ pub fn mutate(conn: &mut Connection, mutation: Mutation) -> Result<Listing, Erro
             store::revise(conn, &id, &request)?;
             Ok(BTreeSet::from([id]))
         }
-        (Some(id), None, Some(material), None, false) => {
-            store::prove(conn, &id, material.as_bytes())?;
+        (Some(id), None, Some(proof), None, false) => {
+            store::prove(conn, &id, proof.as_bytes())?;
             Ok(BTreeSet::from([id]))
         }
         (Some(id), None, None, Some(action), false) => {

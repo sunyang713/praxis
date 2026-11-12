@@ -617,12 +617,12 @@ pub struct Structure {
     pub texts: BTreeMap<String, Vec<String>>,
 }
 
-/// The graph's names: sets `true`, `material`, `leased`, `stale`; relations
+/// The graph's names: sets `true`, `proved`, `leased`, `stale`; relations
 /// `part` (claim to its parent), `dep` (claim to what it depends on),
 /// `supersede` (claim to the claim it replaces). Each claim's texts are its
-/// id, its request, and its material's bytes from `materials` read as UTF-8,
+/// id, its request, and its proof's bytes from `proofs` read as UTF-8,
 /// invalid bytes replaced (PD24).
-pub fn structure(snapshot: &Snapshot, materials: &BTreeMap<String, Vec<u8>>) -> Structure {
+pub fn structure(snapshot: &Snapshot, proofs: &BTreeMap<String, Vec<u8>>) -> Structure {
     let name = |text: &str| Name(text.to_owned());
     Structure {
         texts: snapshot
@@ -634,7 +634,7 @@ pub fn structure(snapshot: &Snapshot, materials: &BTreeMap<String, Vec<u8>>) -> 
                     [c.id.clone(), c.request.clone()]
                         .into_iter()
                         .chain(
-                            materials
+                            proofs
                                 .get(&c.id)
                                 .map(|bytes| String::from_utf8_lossy(bytes).into_owned()),
                         )
@@ -645,7 +645,7 @@ pub fn structure(snapshot: &Snapshot, materials: &BTreeMap<String, Vec<u8>>) -> 
         claims: snapshot.claims.iter().map(|c| c.id.clone()).collect(),
         sets: [
             ("true", snapshot.truth.clone()),
-            ("material", snapshot.material.keys().cloned().collect()),
+            ("proved", snapshot.proof.keys().cloned().collect()),
             ("leased", snapshot.leased.clone()),
             ("stale", snapshot.stale.clone()),
         ]

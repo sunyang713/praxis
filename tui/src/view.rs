@@ -37,7 +37,7 @@ fn flag(on: bool, glyph: &'static str, color: Color) -> Span<'static> {
 fn truth(snapshot: &Snapshot, claim: &str) -> Span<'static> {
     match (
         snapshot.truth.contains(claim),
-        snapshot.material.contains_key(claim),
+        snapshot.proof.contains_key(claim),
     ) {
         (true, _) => Span::raw(TRUE).green(),
         (false, true) => Span::raw(PROVED).yellow(),
@@ -102,7 +102,7 @@ fn ids(snapshot: &Snapshot, set: &BTreeSet<&str>) -> String {
 
 // What an event changed, after its type and claim: a request's first line;
 // a compose's new claims, then its edges, each relation's grouped by the
-// claim they point at; a material's hash, abbreviated as git abbreviates one,
+// claim they point at; a proof's hash, abbreviated as git abbreviates one,
 // to 7 digits (`core.abbrev`'s default).
 fn change(event: &Event) -> String {
     match event {
@@ -411,7 +411,7 @@ impl Widget for &State {
         }
 
         // The detail pane, inbox style: the claim's states, request, edges
-        // in each relation, material, and history.
+        // in each relation, proof, and history.
         let until = match self.time {
             Time::Live => i64::MAX,
             Time::At(seq) => seq,
@@ -419,7 +419,7 @@ impl Widget for &State {
         let heading = |text: &'static str| Line::from(Span::raw(text).bold());
         Paragraph::new(screen.claim().map_or_else(Vec::new, |claim| {
             let claim = claim.as_str();
-            let proved = snapshot.material.contains_key(claim);
+            let proved = snapshot.proof.contains_key(claim);
             let accepted = snapshot.truth.contains(claim);
             let words: Vec<&str> = [
                 (accepted, "true"),
@@ -519,9 +519,9 @@ impl Widget for &State {
                         ])
                     }),
             )
-            // The material last, whole: the pane clips what does not fit.
-            .chain([Line::from(""), heading("material")])
-            .chain(self.read.materials.get(claim).map_or_else(
+            // The proof last, whole: the pane clips what does not fit.
+            .chain([Line::from(""), heading("proof")])
+            .chain(self.read.proofs.get(claim).map_or_else(
                 || vec![Line::from("—").dark_gray()],
                 |bytes| {
                     String::from_utf8_lossy(bytes)

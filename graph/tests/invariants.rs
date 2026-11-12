@@ -74,20 +74,20 @@ fn tree(conn: &mut Connection) -> Tree {
 }
 
 #[test]
-fn proof_log_is_append_only() {
+fn the_log_is_append_only() {
     let mut conn = db();
     let t = tree(&mut conn);
     praxis_graph::revise(&mut conn, &t.verify, "verify X twice").unwrap();
     let held = praxis_graph::acquire(&conn, &t.implement, "runner", LONG).unwrap();
     praxis_graph::prove_holding(&mut conn, &held, "hash").unwrap();
     [
-        "UPDATE proof SET claim = 'x'",
-        "DELETE FROM proof",
-        "UPDATE proof_claim SET request = 'x'",
-        "DELETE FROM proof_compose_dep",
-        "UPDATE proof_revise SET request = 'x'",
-        "DELETE FROM proof_revise",
-        "DELETE FROM proof_fence",
+        "UPDATE log SET claim = 'x'",
+        "DELETE FROM log",
+        "UPDATE log_claim SET request = 'x'",
+        "DELETE FROM log_compose_dep",
+        "UPDATE log_revise SET request = 'x'",
+        "DELETE FROM log_revise",
+        "DELETE FROM log_fence",
     ]
     .iter()
     .for_each(|sql| {
@@ -95,7 +95,7 @@ fn proof_log_is_append_only() {
             conn.execute(sql, [])
                 .unwrap_err()
                 .to_string()
-                .contains("proof is append-only"),
+                .contains("the log is append-only"),
             "{sql}"
         );
     });
@@ -107,7 +107,7 @@ fn one_command_writes_one_event_with_typed_detail() {
     let t = tree(&mut conn);
     assert_eq!([&t.implement, &t.verify], ["px-2", "px-3"]);
     let log: Vec<(String, String)> = conn
-        .prepare("SELECT claim, type FROM proof ORDER BY seq")
+        .prepare("SELECT claim, type FROM log ORDER BY seq")
         .unwrap()
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
         .unwrap()
@@ -117,22 +117,22 @@ fn one_command_writes_one_event_with_typed_detail() {
         log,
         [(t.root.clone(), "claim".into()), (t.root, "compose".into())]
     );
-    assert_eq!(count(&conn, "proof_compose_claim"), 2);
-    assert_eq!(count(&conn, "proof_compose_part"), 2);
-    assert_eq!(count(&conn, "proof_compose_dep"), 1);
+    assert_eq!(count(&conn, "log_compose_claim"), 2);
+    assert_eq!(count(&conn, "log_compose_part"), 2);
+    assert_eq!(count(&conn, "log_compose_dep"), 1);
 }
 
 #[test]
 fn a_refused_command_leaves_no_event() {
     let mut conn = db();
     let t = tree(&mut conn);
-    let before = count(&conn, "proof");
+    let before = count(&conn, "log");
     refused(praxis_graph::compose(
         &mut conn,
         &t.implement,
         &deps(&t.implement, &t.verify),
     ));
-    assert_eq!(count(&conn, "proof"), before);
+    assert_eq!(count(&conn, "log"), before);
     assert_eq!(count(&conn, "dependency"), 1);
 }
 
@@ -310,12 +310,12 @@ fn a_lapsed_lease_frees_the_claim_and_fences_its_holder() {
     praxis_graph::accept(&mut conn, &a).unwrap();
     let live = praxis_graph::acquire(&conn, &a, "successor", LONG).unwrap();
     assert_eq!(live.epoch(), 2);
-    let before = count(&conn, "proof");
+    let before = count(&conn, "log");
     assert!(
         refused(praxis_graph::prove_holding(&mut conn, &stale, "late"))
             .contains("a lapsed or superseded token cannot write")
     );
-    assert_eq!(count(&conn, "proof"), before);
+    assert_eq!(count(&conn, "log"), before);
     assert!(matches!(
         praxis_graph::renew(&conn, &stale, LONG),
         Err(Error::Lapsed(_))
@@ -326,7 +326,7 @@ fn a_lapsed_lease_frees_the_claim_and_fences_its_holder() {
     ));
     praxis_graph::prove_holding(&mut conn, &live, "on time").unwrap();
     let fence: i64 = conn
-        .query_row("SELECT epoch FROM proof_fence", [], |r| r.get(0))
+        .query_row("SELECT epoch FROM log_fence", [], |r| r.get(0))
         .unwrap();
     assert_eq!(fence, 2);
 }
@@ -402,7 +402,7 @@ fn reject_clears_truth_up_parts_and_forward_dependencies() {
 }
 
 #[test]
-fn revise_sets_the_request_clears_truth_and_leaves_the_material_stale() {
+fn revise_sets_the_request_clears_truth_and_leaves_the_proof_stale() {
     let mut conn = db();
     let t = tree(&mut conn);
     praxis_graph::prove(&mut conn, &t.implement, "hash-a").unwrap();
@@ -419,7 +419,7 @@ fn revise_sets_the_request_clears_truth_and_leaves_the_material_stale() {
     // and root's (implement is a part of it).
     assert!(revised.truth.is_empty());
     assert_eq!(
-        revised.material.get(&t.implement).map(String::as_str),
+        revised.proof.get(&t.implement).map(String::as_str),
         Some("hash-a")
     );
     assert_eq!(revised.stale, [t.implement.clone()].into());
@@ -445,7 +445,7 @@ fn active_token_blocks_revise() {
 }
 
 #[test]
-fn prove_records_material_and_dependency_forms() {
+fn prove_records_the_proof_and_dependency_forms() {
     let mut conn = db();
     let t = tree(&mut conn);
     praxis_graph::prove(&mut conn, &t.implement, "hash-a1").unwrap();
@@ -453,7 +453,7 @@ fn prove_records_material_and_dependency_forms() {
     praxis_graph::prove(&mut conn, &t.implement, "hash-a2").unwrap();
     let form: String = conn
         .query_row(
-            "SELECT form FROM material WHERE claim = ?1",
+            "SELECT form FROM proof WHERE claim = ?1",
             [&t.implement],
             |r| r.get(0),
         )
@@ -463,7 +463,7 @@ fn prove_records_material_and_dependency_forms() {
     // that the staleness predicate compares.
     let seen: String = conn
         .query_row(
-            "SELECT form FROM material_dep WHERE claim = ?1 AND \"on\" = ?2",
+            "SELECT form FROM proof_dep WHERE claim = ?1 AND \"on\" = ?2",
             [&t.verify, &t.implement],
             |r| r.get(0),
         )
@@ -505,8 +505,8 @@ fn rebuild_reproduces_every_projection() {
             "part",
             "dependency",
             "supersede",
-            "material",
-            "material_dep",
+            "proof",
+            "proof_dep",
             "token",
         ]
         .iter()

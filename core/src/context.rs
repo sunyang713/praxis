@@ -2,7 +2,7 @@
 //! list of records, each a header line `<key…> <byte length>`, then exactly
 //! that many bytes, then `\n`. It is the layout of `git cat-file --batch`. A
 //! length, not a delimiter, ends each value, so the form is total over any
-//! material, and the first header is where a prompt's text ends.
+//! proof, and the first header is where a prompt's text ends.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -61,10 +61,10 @@ pub struct Context {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Dependency {
     pub request: Vec<u8>,
-    pub material: Vec<u8>,
+    pub proof: Vec<u8>,
 }
 
-/// The request, then each dependency's request and material in id order,
+/// The request, then each dependency's request and proof in id order,
 /// then each visible output in state order. The maps fix the order, so one
 /// context has one encoding, and one hash.
 pub fn encode(context: &Context) -> Vec<u8> {
@@ -72,10 +72,7 @@ pub fn encode(context: &Context) -> Vec<u8> {
         .chain(context.dependencies.iter().flat_map(|(id, dependency)| {
             [
                 (format!("dependency {} request", id.0), &dependency.request),
-                (
-                    format!("dependency {} material", id.0),
-                    &dependency.material,
-                ),
+                (format!("dependency {} proof", id.0), &dependency.proof),
             ]
         }))
         .chain(

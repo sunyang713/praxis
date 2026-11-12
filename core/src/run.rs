@@ -43,13 +43,13 @@ pub struct Record {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum End {
-    /// Final state `index` was reached. The last output is the claim's
-    /// material ("When the final state is reached, the last state's blob hash
-    /// becomes the material", complete-spec `:347`), proven under the lease,
-    /// and accepted if `accept` is `Auto`.
+    /// Final state `index` was reached. The last output is the claim's proof
+    /// (PD37; complete-spec `:347`, of the material before it: "When the
+    /// final state is reached, the last state's blob hash becomes the
+    /// material"), proven under the lease, and accepted if `accept` is `Auto`.
     Proved {
         index: usize,
-        material: Hash,
+        proof: Hash,
         accept: Accept,
     },
     /// The machine stopped short of F. Nothing was proven.
@@ -80,7 +80,7 @@ pub enum Error {
     Cas(praxis_cas::Error),
     Io(std::io::Error),
     Name(NotAName),
-    /// A dependency is not accepted, or has no material to hand on
+    /// A dependency is not accepted, or has no proof to hand on
     /// (complete-spec `:142`: "Downstream claims blocked").
     Blocked(String),
     /// The run failed, and so did releasing its lease.
@@ -122,7 +122,7 @@ impl fmt::Display for Error {
             Self::Io(e) => write!(f, "{e}"),
             Self::Name(e) => write!(f, "{e}"),
             Self::Blocked(claim) => {
-                write!(f, "dependency {claim} is not accepted with a material")
+                write!(f, "dependency {claim} is not accepted with a proof")
             }
             Self::Unreleased { run, release } => {
                 write!(f, "{run}; releasing the lease failed too: {release}")
@@ -169,7 +169,7 @@ pub fn run(
                         up.claim.parse::<Name>()?,
                         Dependency {
                             request: up.request.into_bytes(),
-                            material: praxis_cas::get(db, &form.parse()?)?,
+                            proof: praxis_cas::get(db, &form.parse()?)?,
                         },
                     )),
                     (false, _) | (true, None) => Err(Error::Blocked(up.claim)),
@@ -263,7 +263,7 @@ pub fn run(
                                             records,
                                             end: End::Proved {
                                                 index: last,
-                                                material: output,
+                                                proof: output,
                                                 accept,
                                             },
                                         }),
@@ -295,8 +295,8 @@ pub fn run(
     let ran = walked.and_then(|trace| match &trace.end {
         // Renewed first, so no delegate's time stands between the last
         // renewal and the prove.
-        End::Proved { material, .. } => praxis_graph::renew(conn, &token, lease)
-            .and_then(|()| praxis_graph::prove_holding(conn, &token, &material.to_string()))
+        End::Proved { proof, .. } => praxis_graph::renew(conn, &token, lease)
+            .and_then(|()| praxis_graph::prove_holding(conn, &token, &proof.to_string()))
             .map(|()| trace)
             .map_err(Error::from),
         End::Halted(_) => Ok(trace),

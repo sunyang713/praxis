@@ -18,7 +18,7 @@ fn print_and_parse_are_inverse() {
         "(union true stale)",
         "(minus * (image (converse part) *))",
         "(image (closure (converse part)) \"px-1\")",
-        "(intersect (image dep \"a \\\"q\\\" \\\\ b\") material)",
+        "(intersect (image dep \"a \\\"q\\\" \\\\ b\") proved)",
         "(intersect * (match \"Build \\\"X\\\"\"))",
         "(intersect)",
         "(intersect true)",
@@ -168,10 +168,10 @@ fn the_graph_vocabulary_derives_from_the_primitives() {
         ask("(minus (minus (minus * true) (image part *)) (image (converse dep) (minus * true)))"),
         ids(&[&unit])
     );
-    assert_eq!(ask("(intersect true material)"), ids(&[&design]));
+    assert_eq!(ask("(intersect true proved)"), ids(&[&design]));
     // Any number of terms (PD29): none is every claim, one is itself.
     assert_eq!(ask("(intersect)"), ask("*"));
-    assert_eq!(ask("(intersect material)"), ids(&[&design]));
+    assert_eq!(ask("(intersect proved)"), ids(&[&design]));
     assert_eq!(
         ask(&format!(
             "(intersect (minus * true) (image (converse part) \"{ship}\") (minus * (image part *)))"
@@ -294,10 +294,10 @@ fn closure_follows_a_chain_to_its_end_and_reverses_with_converse() {
     );
 }
 
-// PD24: the claims whose id, request, or material contains the text,
-// ignoring case; a material is read as UTF-8 with invalid bytes replaced.
+// PD24: the claims whose id, request, or proof contains the text, ignoring
+// case; a proof is read as UTF-8 with invalid bytes replaced.
 #[test]
-fn match_reads_each_claims_id_request_and_material_ignoring_case() {
+fn match_reads_each_claims_id_request_and_proof_ignoring_case() {
     let mut conn = store::open(std::path::Path::new(":memory:")).unwrap();
     let ship = store::claim(&mut conn, "Ship the TUI").unwrap();
     let docs = store::claim(&mut conn, "write the docs").unwrap();
@@ -305,12 +305,12 @@ fn match_reads_each_claims_id_request_and_material_ignoring_case() {
     store::prove(&mut conn, &docs, b"see the TUI section").unwrap();
     store::prove(&mut conn, &blob, b"\xff\xfeTUI\xff").unwrap();
     let snapshot = store::snapshot(&conn).unwrap();
-    let materials = store::materials(&conn, &snapshot).unwrap();
+    let proofs = store::proofs(&conn, &snapshot).unwrap();
     assert_eq!(
-        materials.get(&docs).map(Vec::as_slice),
+        proofs.get(&docs).map(Vec::as_slice),
         Some(&b"see the TUI section"[..])
     );
-    let structure = query::structure(&snapshot, &materials);
+    let structure = query::structure(&snapshot, &proofs);
     let ask = |text: &str| query::eval(&text.parse().unwrap(), &structure).unwrap();
     let ids = |claims: &[&String]| -> BTreeSet<String> {
         claims.iter().map(|claim| (*claim).clone()).collect()
@@ -321,7 +321,7 @@ fn match_reads_each_claims_id_request_and_material_ignoring_case() {
     assert_eq!(ask("(match \"\u{fffd}\u{fffd}tui\")"), ids(&[&blob]));
     assert_eq!(ask("(match \"nothing has this\")"), BTreeSet::new());
     assert_eq!(
-        ask("(intersect (match \"the\") (minus * material))"),
+        ask("(intersect (match \"the\") (minus * proved))"),
         ids(&[&ship])
     );
 }

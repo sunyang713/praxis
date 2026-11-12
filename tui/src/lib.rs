@@ -24,8 +24,8 @@ use std::collections::{BTreeMap, BTreeSet};
 pub struct Read {
     /// The graph live, or as of an event in time mode.
     pub snapshot: Snapshot,
-    /// Each proved claim's material, from the CAS.
-    pub materials: BTreeMap<String, Vec<u8>>,
+    /// Each proved claim's proof, from the CAS.
+    pub proofs: BTreeMap<String, Vec<u8>>,
     /// The whole log, live: each claim's history, and time mode's steps.
     pub log: Vec<Entry>,
     /// The ids in the focus file (PD21).
@@ -68,7 +68,7 @@ pub enum Write {
     Claim(String),
     Compose { on: String, plan: Compose },
     Revise { claim: String, request: String },
-    Prove { claim: String, material: Vec<u8> },
+    Prove { claim: String, proof: Vec<u8> },
     Accept(String),
     Reject(String),
 }
@@ -315,7 +315,7 @@ pub struct State {
 }
 
 fn world(read: &Read, focus: &Name) -> Structure {
-    let graph = query::structure(&read.snapshot, &read.materials);
+    let graph = query::structure(&read.snapshot, &read.proofs);
     Structure {
         sets: graph
             .sets
@@ -836,13 +836,13 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Char('P')],
         control: false,
         label: "P",
-        help: "prove with a typed material",
+        help: "prove with typed text",
         act: |state| {
             state.live(|state| {
                 state.on_claim(|state, x| {
                     let text = state
                         .read
-                        .materials
+                        .proofs
                         .get(&x)
                         .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
                         .unwrap_or_default();
@@ -1122,7 +1122,7 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                             normal,
                             write(Write::Prove {
                                 claim,
-                                material: text.into_bytes(),
+                                proof: text.into_bytes(),
                             }),
                         ),
                         (_other, _, _, _) => (state, Vec::new()),

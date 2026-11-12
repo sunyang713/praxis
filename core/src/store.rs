@@ -1,7 +1,7 @@
 //! The store an interface opens (PD25): the graph and the CAS in one SQLite
 //! file, reached through `core` alone (PD9). Every write is one of the six
 //! events. A person's prove is the one write that meets both leaves: the
-//! material's bytes go into the CAS and their hash into the graph.
+//! proof's bytes go into the CAS and their hash into the graph.
 
 pub use praxis_graph::{
     Claim, Compose, Entry, Event, Ref, Snapshot, accept, at, claim, compose, log, reject, revise,
@@ -65,22 +65,19 @@ pub fn open(path: &Path) -> Result<Connection, Error> {
     Ok(conn)
 }
 
-/// Proves `claim` with `material` outside any lease, the path of a person
+/// Proves `claim` with `proof` outside any lease, the path of a person
 /// who is present and driving: the bytes into the CAS, their hash as the
-/// claim's material.
-pub fn prove(conn: &mut Connection, claim: &str, material: &[u8]) -> Result<(), Error> {
-    let hash = praxis_cas::put(conn, material)?;
+/// claim's proof.
+pub fn prove(conn: &mut Connection, claim: &str, proof: &[u8]) -> Result<(), Error> {
+    let hash = praxis_cas::put(conn, proof)?;
     praxis_graph::prove(conn, claim, &hash.to_string()).map_err(Error::from)
 }
 
-/// Each proved claim's material, read from the CAS. A past snapshot's forms
+/// Each proved claim's proof, read from the CAS. A past snapshot's forms
 /// read too: a blob is never deleted.
-pub fn materials(
-    conn: &Connection,
-    snapshot: &Snapshot,
-) -> Result<BTreeMap<String, Vec<u8>>, Error> {
+pub fn proofs(conn: &Connection, snapshot: &Snapshot) -> Result<BTreeMap<String, Vec<u8>>, Error> {
     snapshot
-        .material
+        .proof
         .iter()
         .map(|(claim, form)| Ok((claim.clone(), praxis_cas::get(conn, &form.parse()?)?)))
         .collect()

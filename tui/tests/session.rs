@@ -127,7 +127,7 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     assert!(shows(&state, "supersede has no converse create"));
     let state = go(state, &[Code(KeyCode::BackTab)]);
 
-    // Prove px-4 with a typed material, then accept it.
+    // Prove px-4 with typed text, then accept it.
     let state = go(
         state,
         &[Text("P"), Text("a two-pane layout"), Code(KeyCode::Enter)],
@@ -137,7 +137,7 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     let state = go(state, &[Text("A")]);
     assert!(shows(&state, "● "));
 
-    // Revise it: its truth clears and its material goes stale.
+    // Revise it: its truth clears and its proof goes stale.
     let state = go(
         state,
         &[

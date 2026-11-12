@@ -68,10 +68,7 @@ fn ends<'a>(relation: &'a BTreeSet<(String, String)>, id: &str) -> (Vec<&'a str>
 // stale, leased, superseded hold.
 fn states(snapshot: &Snapshot, id: &str) -> String {
     std::iter::once(
-        match (
-            snapshot.truth.contains(id),
-            snapshot.material.contains_key(id),
-        ) {
+        match (snapshot.truth.contains(id), snapshot.proof.contains_key(id)) {
             (true, _) => "true",
             (false, true) => "proved",
             (false, false) => "open",
@@ -168,11 +165,11 @@ pub fn respond(conn: &mut Connection, line: &str) -> Option<Value> {
                             "properties": {
                                 "q": {
                                     "type": "string",
-                                    "description": "A query: an s-expression whose value is a set of claims. The reply is one line per claim, in creation order unless sorted: id, [states], the request's first line, and the edges it starts.\n\nquery = S | (sort created S) | (sort (topo R) S)\nset = * | \"px-N\" | name | (union S S) | (intersect S ...) | (minus S S) | (image R S) | (match \"text\")\nrelation = name | (converse R) | (closure R)\n\n(intersect S ...) takes any number of sets; (intersect) is *. A sort is outermost: (sort (topo R) S) lists each claim of S before every claim of S that (closure R) reaches from it, ties in creation order; (sort (topo (converse dep)) S) is S in the order its dependencies allow. Sets: true (accepted), material (proved), stale (proved, and its request or a dependency's material changed since), leased (a machine is running on it). Relations, each read claim to other: part (claim is a part of other), dep (claim depends on other), supersede (claim replaces other). (image R S) is one step of R from S; (closure R) is R one or more times; (match \"t\") is the claims whose id, request, or material contains t, ignoring case.\n\nChildren of x: (image (converse part) \"x\"). Parent: (image part \"x\"). Descendants: (image (closure (converse part)) \"x\"). What depends on x: (image (converse dep) \"x\"). Roots: (minus * (image (converse part) *)). Open leaves whose dependencies are all true: (minus (minus (minus * true) (image part *)) (image (converse dep) (minus * true)))."
+                                    "description": "A query: an s-expression whose value is a set of claims. The reply is one line per claim, in creation order unless sorted: id, [states], the request's first line, and the edges it starts.\n\nquery = S | (sort created S) | (sort (topo R) S)\nset = * | \"px-N\" | name | (union S S) | (intersect S ...) | (minus S S) | (image R S) | (match \"text\")\nrelation = name | (converse R) | (closure R)\n\n(intersect S ...) takes any number of sets; (intersect) is *. A sort is outermost: (sort (topo R) S) lists each claim of S before every claim of S that (closure R) reaches from it, ties in creation order; (sort (topo (converse dep)) S) is S in the order its dependencies allow. Sets: true (accepted), proved (has a proof), stale (proved, and its request or a dependency's proof changed since), leased (a machine is running on it). Relations, each read claim to other: part (claim is a part of other), dep (claim depends on other), supersede (claim replaces other). (image R S) is one step of R from S; (closure R) is R one or more times; (match \"t\") is the claims whose id, request, or proof contains t, ignoring case.\n\nChildren of x: (image (converse part) \"x\"). Parent: (image part \"x\"). Descendants: (image (closure (converse part)) \"x\"). What depends on x: (image (converse dep) \"x\"). Roots: (minus * (image (converse part) *)). Open leaves whose dependencies are all true: (minus (minus (minus * true) (image part *)) (image (converse dep) (minus * true)))."
                                 },
                                 "id": {
                                     "type": "string",
-                                    "description": "A claim id, px-N. The reply is that claim in full: states, creation time, edges both ways, the request, its history (every event that names it), and its material."
+                                    "description": "A claim id, px-N. The reply is that claim in full: states, creation time, edges both ways, the request, its history (every event that names it), and its proof."
                                 }
                             },
                             "additionalProperties": false
@@ -181,13 +178,13 @@ pub fn respond(conn: &mut Connection, line: &str) -> Option<Value> {
                     },
                     {
                         "name": "mutate",
-                        "description": "Writes to the Praxis graph. Each call is exactly one event, picked by the fields given; the log only grows. The reply lists every claim the event touched, as `query` lists them.\n- {request}: a new claim on its own.\n- {id, request}: the claim's request replaced; its proof goes stale, and its truth clears, with every truth that rests on it.\n- {id, material}: the claim proved, the material (text) its proof.\n- {id, action: accept}: the claim true; refused while a part or a dependency is not true.\n- {id, action: reject}: the claim's truth cleared, with every truth that rests on it.\n- {id, and any of parts, part_of, depends_on, supersedes}: one compose on the claim. `parts` are new claims, each a part of it, nested to any depth; `part_of`, `depends_on`, and `supersedes` are edges the claim starts. No edge may close a cycle; a claim is a part of at most one claim, supersedes at most one, and is superseded by at most one.\nA reference (in part_of, depends_on, supersedes, at any depth) is the key of a new claim in the same call, or else the id of a claim that exists.",
+                        "description": "Writes to the Praxis graph. Each call is exactly one event, picked by the fields given; the log only grows. The reply lists every claim the event touched, as `query` lists them.\n- {request}: a new claim on its own.\n- {id, request}: the claim's request replaced; its proof goes stale, and its truth clears, with every truth that rests on it.\n- {id, proof}: the claim proved, the text its proof.\n- {id, action: accept}: the claim true; refused while a part or a dependency is not true.\n- {id, action: reject}: the claim's truth cleared, with every truth that rests on it.\n- {id, and any of parts, part_of, depends_on, supersedes}: one compose on the claim. `parts` are new claims, each a part of it, nested to any depth; `part_of`, `depends_on`, and `supersedes` are edges the claim starts. No edge may close a cycle; a claim is a part of at most one claim, supersedes at most one, and is superseded by at most one.\nA reference (in part_of, depends_on, supersedes, at any depth) is the key of a new claim in the same call, or else the id of a claim that exists.",
                         "inputSchema": {
                             "type": "object",
                             "properties": {
                                 "id": {"type": "string", "description": "The claim the event is written on, px-N. Absent only for a new claim on its own."},
                                 "request": {"type": "string", "description": "What the claim proposes and asks to be done."},
-                                "material": {"type": "string", "description": "The proof's material, text."},
+                                "proof": {"type": "string", "description": "The claim's proof, text."},
                                 "action": {"type": "string", "enum": ["accept", "reject"]},
                                 "parts": {
                                     "type": "array",
@@ -227,7 +224,7 @@ pub fn respond(conn: &mut Connection, line: &str) -> Option<Value> {
                                         snapshot,
                                         claim,
                                         history,
-                                        material,
+                                        proof,
                                     }) => {
                                         let arrows = |edges: &[(String, String)]| {
                                             joined(
@@ -238,7 +235,7 @@ pub fn respond(conn: &mut Connection, line: &str) -> Option<Value> {
                                             )
                                         };
                                         format!(
-                                            "{} [{}]\ncreated: {}\n{}\nrequest:\n{}\nhistory:\n{}\nmaterial:\n{}",
+                                            "{} [{}]\ncreated: {}\n{}\nrequest:\n{}\nhistory:\n{}\nproof:\n{}",
                                             claim.id,
                                             states(&snapshot, &claim.id),
                                             claim.created,
@@ -282,7 +279,7 @@ pub fn respond(conn: &mut Connection, line: &str) -> Option<Value> {
                                                 ))
                                                 .collect::<Vec<_>>()
                                                 .join("\n"),
-                                            material.map_or_else(
+                                            proof.map_or_else(
                                                 || "—".to_owned(),
                                                 |bytes| String::from_utf8_lossy(&bytes).into_owned()
                                             ),

@@ -1,5 +1,5 @@
 //! The reads a runner makes before it runs a claim (the request, and each
-//! dependency's request, material, and truth), and the reads an interface
+//! dependency's request, proof, and truth), and the reads an interface
 //! makes: the snapshot, the log, and the graph as of any event.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -94,7 +94,7 @@ fn a_snapshot_holds_every_projection_and_survives_a_rebuild() {
     assert_eq!(fresh.part.len(), 10);
     assert_eq!(fresh.dependency, [(second.clone(), first.clone())].into());
     assert_eq!(fresh.truth, [first.clone()].into());
-    assert_eq!(fresh.material.len(), 2);
+    assert_eq!(fresh.proof.len(), 2);
     assert!(fresh.stale.is_empty());
     assert!(fresh.leased.is_empty());
 
@@ -243,7 +243,7 @@ fn a_prefix_of_the_log_replays_to_the_graph_as_it_stood() {
     });
     let empty = praxis_graph::at(&conn, 0).unwrap();
     assert_eq!((empty.seq, empty.claims.len()), (0, 0));
-    // The revise leaves design's material stale; design's new form then
+    // The revise leaves design's proof stale; design's new form then
     // leaves build's stale.
     let stale = |seq: i64| {
         stood

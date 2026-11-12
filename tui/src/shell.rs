@@ -9,7 +9,7 @@ use std::error::Error;
 use std::fs;
 use std::path::Path;
 
-/// The store as `time` shows it, its log, its materials, and the focus
+/// The store as `time` shows it, its log, its proofs, and the focus
 /// file's ids.
 pub fn read(conn: &Connection, focus: &Path, time: Time) -> Result<Read, Box<dyn Error>> {
     let snapshot = match time {
@@ -17,7 +17,7 @@ pub fn read(conn: &Connection, focus: &Path, time: Time) -> Result<Read, Box<dyn
         Time::At(seq) => store::at(conn, seq)?,
     };
     Ok(Read {
-        materials: store::materials(conn, &snapshot)?,
+        proofs: store::proofs(conn, &snapshot)?,
         log: store::log(conn)?,
         focus: fs::read_to_string(focus)?
             .lines()
@@ -53,8 +53,8 @@ pub fn perform(conn: &mut Connection, focus: &Path, state: State, input: Input) 
                     Write::Revise { claim, request } => store::revise(conn, &claim, &request)
                         .map(|()| None)
                         .map_err(store::Error::from),
-                    Write::Prove { claim, material } => {
-                        store::prove(conn, &claim, &material).map(|()| None)
+                    Write::Prove { claim, proof } => {
+                        store::prove(conn, &claim, &proof).map(|()| None)
                     }
                     Write::Accept(claim) => store::accept(conn, &claim)
                         .map(|()| None)
