@@ -561,20 +561,20 @@ fn screen(state: &State) -> Screen {
                     }
                 })
         });
-    let nodes: Vec<(usize, String)> = match &drawn {
-        Ok(Drawn::Rows(rows)) => rows
-            .iter()
-            .enumerate()
-            .map(|(index, row)| (index, row.claim.clone()))
-            .collect(),
-        Ok(Drawn::Layers(layers)) => layers
-            .placed
-            .iter()
-            .enumerate()
-            .map(|(index, placed)| (index, placed.claim.clone()))
-            .collect(),
-        Err(_) => Vec::new(),
-    };
+    // The nodes of what was drawn; a failed drawing has none, and `drawn`
+    // keeps its error for the screen.
+    let nodes: Vec<(usize, String)> = drawn
+        .iter()
+        .flat_map(|drawn| match drawn {
+            Drawn::Rows(rows) => rows.iter().map(|row| row.claim.clone()).collect::<Vec<_>>(),
+            Drawn::Layers(layers) => layers
+                .placed
+                .iter()
+                .map(|placed| placed.claim.clone())
+                .collect(),
+        })
+        .enumerate()
+        .collect();
     let selected = nodes
         .iter()
         .position(|(_, claim)| Some(claim) == state.cursor.as_ref())
@@ -954,21 +954,26 @@ const KEYS: &[Key] = &[
                     .last()
                     .unwrap_or(0)
             };
-            let target = match (state.time, state.read.log.last()) {
-                (Time::Live, Some(head)) => Ok(before(head.seq)),
-                (Time::Live, None) => Err("the log is empty"),
-                (Time::At(0), _) => Err("before the first event"),
-                (Time::At(seq), _) => Ok(before(seq)),
-            };
-            match target {
-                Ok(seq) => (
+            let back = |state: State, seq: i64| {
+                (
                     State {
                         time: Time::At(seq),
                         ..state
                     },
                     vec![Effect::Read(Time::At(seq))],
-                ),
-                Err(message) => state.told(message),
+                )
+            };
+            match (state.time, state.read.log.last().map(|entry| entry.seq)) {
+                (Time::Live, Some(head)) => {
+                    let seq = before(head);
+                    back(state, seq)
+                }
+                (Time::Live, None) => state.told("the log is empty"),
+                (Time::At(0), _) => state.told("before the first event"),
+                (Time::At(seq), _) => {
+                    let seq = before(seq);
+                    back(state, seq)
+                }
             }
         },
     },

@@ -34,11 +34,12 @@ fn main() -> ExitCode {
             })
             .map(drop)
     })();
-    match ran {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(e) => {
-            eprintln!("praxis-mcp: {e}");
-            ExitCode::FAILURE
-        }
-    }
+    // The handler returns the exit and its line, and the line is written
+    // after it (D55).
+    let (code, line) = ran.map_or_else(
+        |e| (ExitCode::FAILURE, format!("praxis-mcp: {e}\n")),
+        |()| (ExitCode::SUCCESS, String::new()),
+    );
+    eprint!("{line}");
+    code
 }

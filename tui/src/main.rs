@@ -74,8 +74,10 @@ fn main() -> ExitCode {
         let first = State::new(
             read(&conn, &shell.focus, Time::Live)?,
             "focus".parse::<Name>()?,
-            dir.strip_prefix(&home).map_or_else(
-                |_| dir.display().to_string(),
+            // `StripPrefixError` holds nothing but its variant, so `ok()`
+            // loses nothing.
+            dir.strip_prefix(&home).ok().map_or_else(
+                || dir.display().to_string(),
                 |rest| format!("~/{}", rest.display()),
             ),
             now(),
@@ -177,11 +179,12 @@ fn main() -> ExitCode {
         ratatui::restore();
         ran
     })();
-    match ran {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(e) => {
-            eprintln!("praxis-tui: {e}");
-            ExitCode::FAILURE
-        }
-    }
+    // The handler returns the exit and its line, and the line is written
+    // after it (D55).
+    let (code, line) = ran.map_or_else(
+        |e| (ExitCode::FAILURE, format!("praxis-tui: {e}\n")),
+        |()| (ExitCode::SUCCESS, String::new()),
+    );
+    eprint!("{line}");
+    code
 }

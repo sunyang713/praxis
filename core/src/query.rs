@@ -554,13 +554,17 @@ fn name<'t>(tokens: &'t [Token], expected: &'static str) -> Parsed<'t, Name> {
     match tokens {
         [
             Token {
+                at,
                 kind: Kind::Word(text),
-                ..
             },
             rest @ ..,
         ] => text
-            .parse()
-            .map_or_else(|_| syntax(expected, tokens), |name| Ok((name, rest))),
+            .parse::<Name>()
+            .map(|name| (name, rest))
+            .map_err(|e| Error::Syntax {
+                expected,
+                found: Found::Token { at: *at, text: e.0 },
+            }),
         _ => syntax(expected, tokens),
     }
 }

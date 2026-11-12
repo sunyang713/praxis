@@ -90,25 +90,31 @@ pub fn perform(conn: &mut Connection, shell: &Shell, state: State, input: Input)
                         .map(|()| None)
                         .map_err(store::Error::from),
                 };
-                match wrote {
-                    Ok(Some(created)) => perform(conn, shell, state, Input::Created(created)),
-                    Ok(None) => Some(state),
-                    Err(e) => perform(conn, shell, state, Input::Failed(e.to_string())),
+                // The new claim or the failure as an input, then its turn.
+                match wrote.map_or_else(
+                    |e| Some(Input::Failed(e.to_string())),
+                    |created| created.map(Input::Created),
+                ) {
+                    Some(input) => perform(conn, shell, state, input),
+                    None => Some(state),
                 }
             }
             Effect::Page(hash) => match store::blob(conn, &hash)
                 .map_err(|e| e.to_string())
                 .and_then(|bytes| shell.page.send(bytes).map_err(|e| e.to_string()))
+                .err()
             {
-                Ok(()) => Some(state),
-                Err(message) => perform(conn, shell, state, Input::Failed(message)),
+                Some(message) => perform(conn, shell, state, Input::Failed(message)),
+                None => Some(state),
             },
             Effect::Focus(ids) => match fs::write(
                 &shell.focus,
                 ids.iter().map(|id| format!("{id}\n")).collect::<String>(),
-            ) {
-                Ok(()) => Some(state),
-                Err(e) => perform(conn, shell, state, Input::Failed(e.to_string())),
+            )
+            .err()
+            {
+                Some(e) => perform(conn, shell, state, Input::Failed(e.to_string())),
+                None => Some(state),
             },
             // The folder's one machine runs on its own thread and its own
             // connection, so the screen keeps its tick; the lease it holds is
@@ -167,9 +173,9 @@ pub fn perform(conn: &mut Connection, shell: &Shell, state: State, input: Input)
                             ran.send(Input::Ran(said))
                         });
                     });
-                match started {
-                    Ok(()) => Some(state),
-                    Err(message) => perform(conn, shell, state, Input::Failed(message)),
+                match started.err() {
+                    Some(message) => perform(conn, shell, state, Input::Failed(message)),
+                    None => Some(state),
                 }
             }
         })
