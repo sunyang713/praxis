@@ -200,7 +200,7 @@ literal  = '"' (any character but '"' or '\', or '\' then any character)* '"'
 name     = [a-z] [a-z0-9-]*
 ```
 
-Printing a term and parsing the text give back the term. A parse error names what the grammar expected, what it found, and the character offset.
+Printing a term and parsing the text give back the term. A parse error names what the grammar expected, what it found, and the character offset. `parts` cuts any text, a partial or malformed one included, into pieces by the parser's own lexer: a paren, a keyword (a word the grammar quotes), a name, `*`, a literal (one left open runs to the end), or space. The pieces rejoin the text, so an interface can color a query as it is typed.
 
 ### Semantics
 
@@ -255,7 +255,7 @@ A store is a `.praxis/` folder: `praxis.db`, the graph and the CAS in one file, 
 | Model | a Mealy machine. `update: (State, Input) → (State, [Effect])` is pure; an input is a key, the tick, a read of the store, a write's new claim, or a failure. Drawing a `State` is pure. The state holds the last read (snapshot, proofs, log, work, focus), the query, the bases Esc returns to, the active relation, the cursor's claim, folds, the help pane, the time, an open prompt, and the last message. The shell (`tui/src/shell.rs`) runs the effects: a read, one of the six writes, the focus file, a run, and a page, whose bytes it hands to `main`, which hands the terminal to `less` and takes it back |
 | Views | every view is a query; the screen is its value drawn in the active relation |
 | Query | a base term, the terms that narrow it, and a sort; its set is one intersection of the base and the narrowing, reduced: each term once, `*` dropped, a lone term bare (PD29). The sort is outermost (PD31): it comes with a typed query and stays through Enter, Esc, the toggles, and search |
-| Query bar | prints the current term after every key; `:` takes a typed term as the base, with no narrowing, and keeps the prompt open on a parse error or an unknown name |
+| Query bar | prints the current term after every key; `:` takes a typed term as the base, with no narrowing, and keeps the prompt open on a parse error or an unknown name. The term, and `:`'s text as it is typed, take color by piece (`parts`) from the terminal's sixteen colors, which a theme sets: keywords magenta, the world's sets cyan and relations blue, literals green, `*` yellow, parens dim, a name the world lacks red; candidates until judged on screen |
 | Relations | Tab cycles the active relation through `part`, `dep`, `supersede`, then any an interface adds; Shift-Tab reverses |
 | Shift | reverses every navigation: it is `converse`; on a letter, it makes the key a write (Keys) |
 | In, back | Enter sets the base to the cursor's claim and everything below it in the active relation, `(union "x" (image (closure D) "x"))`, where D runs down the screen: `(converse part)`, `dep`, `supersede`. Esc is Enter's inverse only: it returns to the base before the last Enter and keeps the narrowing (PD29). No key undoes |

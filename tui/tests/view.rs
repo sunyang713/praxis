@@ -364,6 +364,63 @@ fn a_typed_sort_orders_the_list_and_outlasts_a_search() {
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
 }
 
+// The query's pieces take the terminal's own colors (P50), in the bar and in
+// the `:` prompt as it is typed: a name the world lacks is red until it is
+// one.
+#[test]
+fn the_query_is_colored_by_its_pieces_in_the_bar_and_as_it_is_typed() {
+    let (mut conn, focus) = store("colors", 1);
+    let clear = KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL);
+    let state = home(&conn, &focus);
+    let state = press(
+        &mut conn,
+        &focus,
+        state,
+        &[
+            plain(":"),
+            vec![clear],
+            plain(r#"(sort created (union true (minus * (image part "px-1"))))"#),
+            vec![KeyEvent::from(KeyCode::Enter)],
+        ]
+        .concat(),
+    );
+    // The color of the cell `skip` characters into the first `needle` on the
+    // row: the bar's rows are ASCII, so a byte offset is a column.
+    let color = |state: &State, last: bool, needle: &str, skip: usize| {
+        let buf = frame(state, area(200));
+        let shown = lines(&buf);
+        let y = if last { shown.len() - 1 } else { 0 };
+        let x = shown.get(y).and_then(|row| row.find(needle)).unwrap() + skip;
+        buf.cell((u16::try_from(x).unwrap(), u16::try_from(y).unwrap()))
+            .unwrap()
+            .fg
+    };
+    [
+        ("(sort", 0, Color::DarkGray),
+        ("sort", 0, Color::Magenta),
+        ("created", 0, Color::Magenta),
+        ("true", 0, Color::Cyan),
+        ("* (image", 0, Color::Yellow),
+        ("image part", 6, Color::Blue),
+        ("\"px-1\"", 0, Color::Green),
+    ]
+    .into_iter()
+    .for_each(|(needle, skip, expected)| {
+        assert_eq!(color(&state, false, needle, skip), expected, "{needle}");
+    });
+    let state = press(
+        &mut conn,
+        &focus,
+        state,
+        &[plain(":"), vec![clear], plain("(union tr")].concat(),
+    );
+    assert_eq!(color(&state, true, "union tr", 0), Color::Magenta);
+    assert_eq!(color(&state, true, "union tr", 6), Color::Red);
+    let state = press(&mut conn, &focus, state, &plain("ue"));
+    assert_eq!(color(&state, true, "union true", 6), Color::Cyan);
+    std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+}
+
 // The bar names the open store before its clock (PD53), and drops the name,
 // never the badge, when the bar has no room for both.
 #[test]

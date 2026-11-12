@@ -203,9 +203,11 @@ enum Kind {
     Literal(String),
 }
 
+// A token and the characters it spans, `at` up to `end`, counted from 0.
 #[derive(Debug)]
 struct Token {
     at: usize,
+    end: usize,
     kind: Kind,
 }
 
@@ -247,6 +249,7 @@ fn begin(tokens: Vec<Token>, at: usize, c: char) -> (Vec<Token>, Lex) {
                 tokens,
                 Token {
                     at,
+                    end: at + 1,
                     kind: Kind::Open,
                 },
             ),
@@ -257,6 +260,7 @@ fn begin(tokens: Vec<Token>, at: usize, c: char) -> (Vec<Token>, Lex) {
                 tokens,
                 Token {
                     at,
+                    end: at + 1,
                     kind: Kind::Close,
                 },
             ),
@@ -281,8 +285,9 @@ fn begin(tokens: Vec<Token>, at: usize, c: char) -> (Vec<Token>, Lex) {
     }
 }
 
-// The source's tokens, each with its character offset.
-fn lex(source: &str) -> Result<Vec<Token>, Error> {
+// The source's tokens, each with the characters it spans, and where a
+// literal the source leaves open begins.
+fn lex(source: &str) -> (Vec<Token>, Option<usize>) {
     {
         let (lexed, last) = source.chars().enumerate().fold(
             (Vec::new(), Lex::Between),
@@ -299,6 +304,7 @@ fn lex(source: &str) -> Result<Vec<Token>, Error> {
                         tokens,
                         Token {
                             at,
+                            end: i + 1,
                             kind: Kind::Literal(text),
                         },
                     ),
@@ -335,6 +341,7 @@ fn lex(source: &str) -> Result<Vec<Token>, Error> {
                             tokens,
                             Token {
                                 at,
+                                end: i,
                                 kind: Kind::Word(text),
                             },
                         ),
@@ -353,17 +360,105 @@ fn lex(source: &str) -> Result<Vec<Token>, Error> {
             },
         );
         match last {
-            Lex::Between => Ok(lexed),
-            Lex::Word { at, text } => Ok(push(
-                lexed,
-                Token {
-                    at,
-                    kind: Kind::Word(text),
-                },
-            )),
-            Lex::Literal { at, .. } => Err(Error::Unclosed { at }),
+            Lex::Between => (lexed, None),
+            Lex::Word { at, text } => (
+                push(
+                    lexed,
+                    Token {
+                        at,
+                        end: source.chars().count(),
+                        kind: Kind::Word(text),
+                    },
+                ),
+                None,
+            ),
+            Lex::Literal { at, .. } => (lexed, Some(at)),
         }
     }
+}
+
+// The source's tokens, for a parser: a literal left open is an error.
+fn tokens(source: &str) -> Result<Vec<Token>, Error> {
+    match lex(source) {
+        (tokens, None) => Ok(tokens),
+        (_, Some(at)) => Err(Error::Unclosed { at }),
+    }
+}
+
+/// The words of the grammar: each form's head, and `created`.
+const KEYWORDS: [&str; 10] = [
+    "sort",
+    "created",
+    "topo",
+    "union",
+    "intersect",
+    "minus",
+    "image",
+    "match",
+    "converse",
+    "closure",
+];
+
+/// What a piece of a query's text is, for an interface that colors it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    Space,
+    Paren,
+    /// A word of the grammar (`KEYWORDS`): a form's head, or `created`.
+    Keyword,
+    /// Any other word: a set's or a relation's name, which a `Structure`
+    /// knows or does not.
+    Name,
+    /// `*`, every claim.
+    All,
+    /// A quoted text, or one left open at the end.
+    Literal,
+}
+
+/// The text cut into its pieces, each with what it is, as the parser's
+/// lexer reads it. Total: the pieces' texts, in order, are the text, a
+/// partial or malformed query's too, so a prompt can color what is being
+/// typed.
+pub fn parts(source: &str) -> Vec<(Part, String)> {
+    let (tokens, unclosed) = lex(source);
+    let text = |at: usize, end: usize| source.chars().skip(at).take(end - at).collect::<String>();
+    let length = source.chars().count();
+    let (pieces, end) = tokens
+        .iter()
+        .fold((Vec::new(), 0), |(pieces, from), token| {
+            let part = match &token.kind {
+                Kind::Open | Kind::Close => Part::Paren,
+                Kind::Literal(_) => Part::Literal,
+                Kind::Word(word) if word == "*" => Part::All,
+                Kind::Word(word) if KEYWORDS.contains(&word.as_str()) => Part::Keyword,
+                Kind::Word(_) => Part::Name,
+            };
+            (
+                pieces
+                    .into_iter()
+                    .chain([
+                        (Part::Space, text(from, token.at)),
+                        (part, text(token.at, token.end)),
+                    ])
+                    .collect::<Vec<_>>(),
+                token.end,
+            )
+        });
+    // What follows the last token: a literal left open, else spaces.
+    let tail = unclosed.map_or_else(
+        || vec![(Part::Space, text(end, length))],
+        |at| {
+            vec![
+                (Part::Space, text(end, at)),
+                (Part::Literal, text(at, length)),
+            ]
+        },
+    );
+    pieces
+        .into_iter()
+        .chain(tail)
+        .filter(|(_, piece)| !piece.is_empty())
+        .collect()
 }
 
 // A parse that took every token.
@@ -378,7 +473,7 @@ impl FromStr for Set {
     type Err = Error;
 
     fn from_str(source: &str) -> Result<Self, Error> {
-        whole(set(&lex(source)?)?)
+        whole(set(&tokens(source)?)?)
     }
 }
 
@@ -386,8 +481,8 @@ impl FromStr for Term {
     type Err = Error;
 
     fn from_str(source: &str) -> Result<Self, Error> {
-        let tokens = lex(source)?;
-        whole(match tokens.as_slice() {
+        let lexed = tokens(source)?;
+        whole(match lexed.as_slice() {
             [
                 Token {
                     kind: Kind::Open, ..

@@ -1,13 +1,101 @@
 //! The query (PD19): printing and parsing are inverse, the grammar refuses
-//! what it does not derive, and complete-spec's vocabulary (`:412-449`)
-//! evaluates as derived from the primitives.
+//! what it does not derive, complete-spec's vocabulary (`:412-449`)
+//! evaluates as derived from the primitives, and any text cuts into typed
+//! pieces that rejoin it.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use praxis_core::query::{self, Error, Found, Name, NotAName, Set, Structure, Term, Unknown};
+use praxis_core::query::{
+    self, Error, Found, Name, NotAName, Part, Set, Structure, Term, Unknown, parts,
+};
 use praxis_core::store;
 use praxis_graph::{Compose, Ref};
 use rusqlite::Connection;
 use std::collections::{BTreeMap, BTreeSet};
+
+// `parts` reads a whole query, a partial one, a literal left open, and
+// characters no query holds; the pieces' texts rejoin each text exactly.
+#[test]
+fn any_text_cuts_into_typed_pieces_that_rejoin_it() {
+    use Part::{All, Keyword, Literal, Name, Paren, Space};
+    let cases: [(&str, Vec<(Part, &str)>); 4] = [
+        (
+            r#"(sort created (intersect true "px-1" (match "a \"b\"") *))"#,
+            vec![
+                (Paren, "("),
+                (Keyword, "sort"),
+                (Space, " "),
+                (Keyword, "created"),
+                (Space, " "),
+                (Paren, "("),
+                (Keyword, "intersect"),
+                (Space, " "),
+                (Name, "true"),
+                (Space, " "),
+                (Literal, r#""px-1""#),
+                (Space, " "),
+                (Paren, "("),
+                (Keyword, "match"),
+                (Space, " "),
+                (Literal, r#""a \"b\"""#),
+                (Paren, ")"),
+                (Space, " "),
+                (All, "*"),
+                (Paren, ")"),
+                (Paren, ")"),
+            ],
+        ),
+        (
+            "(image (closure pa",
+            vec![
+                (Paren, "("),
+                (Keyword, "image"),
+                (Space, " "),
+                (Paren, "("),
+                (Keyword, "closure"),
+                (Space, " "),
+                (Name, "pa"),
+            ],
+        ),
+        (
+            "(match  \"op",
+            vec![
+                (Paren, "("),
+                (Keyword, "match"),
+                (Space, "  "),
+                (Literal, "\"op"),
+            ],
+        ),
+        (
+            "  ) Px! ( ",
+            vec![
+                (Space, "  "),
+                (Paren, ")"),
+                (Space, " "),
+                (Name, "Px!"),
+                (Space, " "),
+                (Paren, "("),
+                (Space, " "),
+            ],
+        ),
+    ];
+    cases.into_iter().for_each(|(text, expected)| {
+        let cut = parts(text);
+        assert_eq!(
+            cut.iter()
+                .map(|(_, piece)| piece.as_str())
+                .collect::<String>(),
+            text
+        );
+        assert_eq!(
+            cut,
+            expected
+                .into_iter()
+                .map(|(part, piece)| (part, piece.to_owned()))
+                .collect::<Vec<_>>(),
+            "{text}"
+        );
+    });
+}
 
 #[test]
 fn print_and_parse_are_inverse() {

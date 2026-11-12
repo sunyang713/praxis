@@ -4,6 +4,7 @@
 
 use crate::draw::Fold;
 use crate::{Drawn, End, KEYS, Mode, Purpose, SHAPES, State, Time, screen, shapes};
+use praxis_core::query::{self, Name, Part, Structure};
 use praxis_core::store::{self, Event, Snapshot};
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -22,6 +23,37 @@ const SPINNER: [&str; 4] = ["◐", "◓", "◑", "◒"];
 const STALE: &str = "↻";
 const SUPERSEDED: &str = "⊘";
 const FOCUS: &str = "◆";
+
+// A query's text, each piece colored by what it is (P50), in the terminal's
+// own sixteen colors, which a theme sets, so the colors follow the theme:
+// the grammar's words, the world's sets and relations, a claim id or a text,
+// and `*`; a name the world lacks is red, so a typo shows as it is typed.
+// Candidates, judged on screen.
+fn colored(text: &str, world: &Structure) -> Vec<Span<'static>> {
+    query::parts(text)
+        .into_iter()
+        .map(|(part, piece)| {
+            let style = match part {
+                Part::Space => Style::new(),
+                Part::Paren => Style::new().dark_gray(),
+                Part::Keyword => Style::new().magenta(),
+                Part::All => Style::new().yellow(),
+                Part::Literal => Style::new().green(),
+                Part::Name => match piece.parse::<Name>().map(|name| {
+                    (
+                        world.sets.contains_key(&name),
+                        world.relations.contains_key(&name),
+                    )
+                }) {
+                    Ok((true, _)) => Style::new().cyan(),
+                    Ok((false, true)) => Style::new().blue(),
+                    Ok((false, false)) | Err(_) => Style::new().red(),
+                },
+            };
+            Span::styled(piece, style)
+        })
+        .collect()
+}
 
 // A blank takes no color: the cursor row's highlight reverses each cell's
 // colors, and would paint a colored blank as a block.
@@ -227,10 +259,8 @@ impl Widget for &State {
                         span.dark_gray()
                     }
                 })
-                .chain([
-                    Span::raw("  "),
-                    Span::raw(self.query.term().to_string()).bold(),
-                ])
+                .chain([Span::raw("  ")])
+                .chain(colored(&self.query.term().to_string(), &self.world))
                 .collect::<Vec<_>>(),
         );
         let badge = match self.time {
@@ -606,33 +636,39 @@ impl Widget for &State {
         // The status line: the open prompt, or the last message.
         match &self.mode {
             Mode::Prompt(prompt) => Line::from(
-                [
-                    Span::raw(format!(
-                        "{}: ",
-                        match &prompt.purpose {
-                            Purpose::Query => "query".to_owned(),
-                            Purpose::Search => "search".to_owned(),
-                            Purpose::Claim => "new claim".to_owned(),
-                            Purpose::Create { on, relation, end } => {
-                                shapes.get(*relation).map_or_else(
-                                    || "new claim".to_owned(),
-                                    |(_, shape)| match end {
-                                        End::Claim => format!("new claim, {} {on}", shape.forward),
-                                        End::Other => {
-                                            format!("new claim, {} {on}", shape.backward)
-                                        }
-                                    },
-                                )
-                            }
-                            Purpose::Revise { claim } => format!("revise {claim}"),
-                            Purpose::Prove { claim, .. } => format!("prove {claim} with"),
+                [Span::raw(format!(
+                    "{}: ",
+                    match &prompt.purpose {
+                        Purpose::Query => "query".to_owned(),
+                        Purpose::Search => "search".to_owned(),
+                        Purpose::Claim => "new claim".to_owned(),
+                        Purpose::Create { on, relation, end } => {
+                            shapes.get(*relation).map_or_else(
+                                || "new claim".to_owned(),
+                                |(_, shape)| match end {
+                                    End::Claim => format!("new claim, {} {on}", shape.forward),
+                                    End::Other => {
+                                        format!("new claim, {} {on}", shape.backward)
+                                    }
+                                },
+                            )
                         }
-                    ))
-                    .bold(),
-                    Span::raw(prompt.text.clone()),
-                    Span::raw("▏"),
-                ]
+                        Purpose::Revise { claim } => format!("revise {claim}"),
+                        Purpose::Prove { claim, .. } => format!("prove {claim} with"),
+                    }
+                ))
+                .bold()]
                 .into_iter()
+                // A query being typed is colored as the bar's is.
+                .chain(match prompt.purpose {
+                    Purpose::Query => colored(&prompt.text, &self.world),
+                    Purpose::Search
+                    | Purpose::Claim
+                    | Purpose::Create { .. }
+                    | Purpose::Revise { .. }
+                    | Purpose::Prove { .. } => vec![Span::raw(prompt.text.clone())],
+                })
+                .chain([Span::raw("▏")])
                 .chain(
                     prompt
                         .error
