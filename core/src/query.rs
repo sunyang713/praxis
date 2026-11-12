@@ -556,6 +556,7 @@ fn name<'t>(tokens: &'t [Token], expected: &'static str) -> Parsed<'t, Name> {
             Token {
                 at,
                 kind: Kind::Word(text),
+                ..
             },
             rest @ ..,
         ] => text
