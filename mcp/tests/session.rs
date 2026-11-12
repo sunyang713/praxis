@@ -261,8 +261,19 @@ fn a_session_builds_and_works_the_graph() {
         refused(c, s, "mutate", &json!({"id": "px-3", "action": "accept"}))
             .contains("unresolved parts block accept")
     );
+    // A reject drops the proof (PD52): px-2 is open again, and a new prove
+    // goes stale at the next revise.
     assert_eq!(
         ok(c, s, "mutate", &json!({"id": "px-2", "action": "reject"})),
+        "px-2 [open] design the tables — part of px-1"
+    );
+    assert_eq!(
+        ok(
+            c,
+            s,
+            "mutate",
+            &json!({"id": "px-2", "proof": "claim, proof, part"})
+        ),
         "px-2 [proved] design the tables — part of px-1"
     );
     assert_eq!(
@@ -313,7 +324,8 @@ fn a_session_builds_and_works_the_graph() {
             "#5 on px-2: prove",
             "#6 on px-2: accept",
             "#7 on px-2: reject",
-            "#8 on px-2: revise to design the schema",
+            "#8 on px-2: prove",
+            "#9 on px-2: revise to design the schema",
             "proof:",
             "claim, proof, part",
         ]

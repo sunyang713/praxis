@@ -332,7 +332,9 @@ pub fn accept(conn: &mut Connection, claim: &str) -> Result<()> {
 }
 
 /// Clears the claim's truth and, transitively, that of every claim it is a
-/// part of and every claim that depends on it (complete-spec `:381`).
+/// part of and every claim that depends on it (complete-spec `:381`), and
+/// takes the claim's own proof off, so it is open again (PD52). The log and
+/// the work keep the proof.
 pub fn reject(conn: &mut Connection, claim: &str) -> Result<()> {
     append(conn, None, |_| Ok((claim.to_owned(), Event::Reject, ())))
 }
@@ -455,8 +457,9 @@ pub struct Snapshot {
     pub proof: BTreeMap<String, Work>,
     /// Proven claims whose request was revised since the prove (PD23), or a
     /// dependency of which now holds an answer other than the one recorded
-    /// at prove time, or one where none was (complete-spec `:383`: "compare
-    /// `dep_hashes` against current dependency hashes").
+    /// at prove time: one where none was, or none where one was, its proof
+    /// rejected (PD52) (complete-spec `:383`: "compare `dep_hashes` against
+    /// current dependency hashes").
     pub stale: BTreeSet<String>,
     pub leased: BTreeSet<String>,
 }
@@ -464,7 +467,7 @@ pub struct Snapshot {
 const STALE: &str = "
 SELECT d.claim FROM dependency d
 JOIN proof mine ON mine.claim = d.claim
-JOIN proof theirs ON theirs.claim = d.\"on\"
+LEFT JOIN proof theirs ON theirs.claim = d.\"on\"
 LEFT JOIN proof_dep recorded ON recorded.claim = d.claim AND recorded.\"on\" = d.\"on\"
 WHERE recorded.answer IS NOT theirs.answer
 UNION
@@ -829,6 +832,8 @@ fn project(tx: &Transaction, entry: &Entry) -> Result<()> {
             .map_err(Error::from),
         Event::Reject => tx
             .execute(CLEAR_TRUTH, [claim])
+            .and_then(|_| tx.execute("DELETE FROM proof_dep WHERE claim = ?1", [claim]))
+            .and_then(|_| tx.execute("DELETE FROM proof WHERE claim = ?1", [claim]))
             .map(drop)
             .map_err(Error::from),
     }

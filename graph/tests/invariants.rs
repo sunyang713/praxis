@@ -416,6 +416,32 @@ fn reject_clears_truth_up_parts_and_forward_dependencies() {
     assert_eq!(truth, [lone]);
 }
 
+// A reject takes the claim's own proof off (PD52): it is open again, a
+// claim proved against its answer is stale, and the log still holds the
+// prove. Others' proofs stay.
+#[test]
+fn reject_drops_the_claims_proof_and_leaves_its_dependents_stale() {
+    let mut conn = db();
+    let t = tree(&mut conn);
+    praxis_graph::prove(&mut conn, &t.implement, &work("hash-a")).unwrap();
+    praxis_graph::prove(&mut conn, &t.verify, &work("hash-b")).unwrap();
+    assert!(praxis_graph::snapshot(&conn).unwrap().stale.is_empty());
+    praxis_graph::reject(&mut conn, &t.implement).unwrap();
+    let after = praxis_graph::snapshot(&conn).unwrap();
+    assert_eq!(
+        after.proof.keys().collect::<Vec<_>>(),
+        [&t.verify],
+        "implement is open again; verify keeps its proof"
+    );
+    assert_eq!(after.stale, [t.verify.clone()].into());
+    assert_eq!(count(&conn, "log_prove"), 2);
+    assert_eq!(
+        count(&conn, "proof_dep"),
+        1,
+        "verify's record of implement's answer stays"
+    );
+}
+
 #[test]
 fn revise_sets_the_request_clears_truth_and_leaves_the_proof_stale() {
     let mut conn = db();

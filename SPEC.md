@@ -67,7 +67,7 @@ A claim has an id, a request (text), and a creation time. An id is `px-N`, with 
 | `revise` (PD23) | `log_revise (request)` | `claim.request` set to the new request; `truth` removed as `reject` removes it; the proof stays, and is stale | a live lease holds the claim: a run reads the request once, at its start, so its prove would record a request its proof never answered |
 | `prove` | `log_prove (machine, context, trace, answer)`, the work that answered (PD43); `log_fence (epoch)` when written under a lease | `proof` set to the work's four hashes and to the claim's request at that moment; `proof_dep` re-recorded as each dependency's current answer | under a lease, the epoch is not the claim's live one |
 | `accept` | — | a `truth` row | a part or a dependency is not true; a live lease holds the claim |
-| `reject` | — | `truth` removed from the claim and from every claim reached from it by steps, in any order, up a part edge (to the claim it is a part of) or back along a dependency edge (to a claim that depends on it); proofs stay | — |
+| `reject` | — | `truth` removed from the claim and from every claim reached from it by steps, in any order, up a part edge (to the claim it is a part of) or back along a dependency edge (to a claim that depends on it); the claim's own `proof` and `proof_dep` rows removed, so it is open again (PD52), others' proofs staying | — |
 
 Every event but `claim` names a claim that exists. `compose` names the claim it is written on; its edges join any claims, new ones by index and existing ones by id. A work's four hashes are CAS hashes held as text: the graph stores them and never reads the CAS. `prove` has two paths: unfenced, for a person, and `prove_holding`, under a lease. One command writes one event, its detail, and its projection in one transaction.
 
@@ -96,7 +96,7 @@ Acyclicity holds across the union of all three, checked from the edges each `com
 | true | the claim has a `truth` row |
 | proved | the claim has a `proof` row |
 | open | neither |
-| stale | proved, and an input changed since the prove: the request differs from the one recorded at prove time (PD23), or some dependency now holds a proof whose answer differs from the one recorded at prove time, or none was recorded |
+| stale | proved, and an input changed since the prove: the request differs from the one recorded at prove time (PD23), or some dependency now holds a proof whose answer differs from the one recorded at prove time: one where none was recorded, or none, its proof rejected, where one was |
 | leased | a `token` row with `expires` ahead of the database's clock |
 | superseded | another claim replaces it |
 
@@ -429,3 +429,5 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | PD48 | A run whose prove the fence refuses keeps its work: the record and its prove are two writes, the record first. | 2026-11-11 |
 | PD49 | Machines live in git, in `praxis/machines/`, one executable each, its file name its name, and name nothing of djs; Praxis reads them from `~/.praxis/machines/`. | 2026-11-11 |
 | PD50 | No `cd`: a machine runs in the directory the TUI was started in. | 2026-11-11 |
+| PD51 | A run lives in a process of its own, `praxis run <id>`, which the TUI's `M` starts detached. | 2026-11-12 |
+| PD52 | Reject drops the claim's own proof, as well as truth; the log and the work keep it. | 2026-11-12 |
