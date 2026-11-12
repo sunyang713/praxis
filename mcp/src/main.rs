@@ -17,10 +17,12 @@ fn main() -> ExitCode {
         let dir = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?).join(".praxis");
         fs::create_dir_all(&dir)?;
         let mut conn = store::open(&dir.join("praxis.db"))?;
+        // The server's abbrev (PD47), from its executable, read once.
+        let abbrev = store::abbrev(&fs::read(env::current_exe()?)?);
         io::stdin()
             .lock()
             .lines()
-            .try_fold(Session::default(), |session, line| {
+            .try_fold(Session::new(abbrev), |session, line| {
                 let (session, reply) = respond(&mut conn, session, &line?);
                 reply
                     .map_or(Ok(()), |reply| writeln!(io::stdout(), "{reply}"))

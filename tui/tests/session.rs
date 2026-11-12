@@ -32,6 +32,10 @@ fn shows(state: &State, text: &str) -> bool {
     })
 }
 
+// The machine the shell records for a person's proof, as `main` would
+// build it for an executable whose abbrev is 3f9a2c.
+const MACHINE: &[u8] = b"interface 17\npraxis-tui 3f9a2c\n";
+
 enum K {
     Code(KeyCode),
     Control(char),
@@ -72,7 +76,7 @@ fn a_person_builds_a_graph_and_reads_it_back() {
                     .collect(),
             })
             .fold(state, |state, key| {
-                perform(&mut conn, &focus, state, Input::Key(key)).expect("no key here quits")
+                perform(&mut conn, &focus, MACHINE, state, Input::Key(key)).expect("no key here quits")
             })
     };
 
@@ -220,7 +224,7 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     assert!(shows(&state, " keys "));
     assert!(shows(&state, "Ctrl-C"));
     let quit = KeyEvent::new(KeyCode::Char('q'), KeyModifiers::NONE);
-    assert!(perform(&mut conn, &focus, state, Input::Key(quit)).is_none());
+    assert!(perform(&mut conn, &focus, MACHINE, state, Input::Key(quit)).is_none());
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -252,7 +256,7 @@ fn a_typed_prove_records_the_tui_and_when_its_prompt_opened() {
     ]
     .into_iter()
     .fold(state, |state, input| {
-        perform(&mut conn, &focus, state, input).expect("no input here quits")
+        perform(&mut conn, &focus, MACHINE, state, input).expect("no input here quits")
     });
     // Each hash read back through the CAS's blobs.
     let row: (String, Vec<u8>, Vec<u8>, Vec<u8>, String, i64, String) = conn
@@ -280,7 +284,7 @@ fn a_typed_prove_records_the_tui_and_when_its_prompt_opened() {
         row,
         (
             claim,
-            store::interface(concat!("praxis-tui ", env!("CARGO_PKG_VERSION")), None),
+            MACHINE.to_vec(),
             b"done".to_vec(),
             b"done".to_vec(),
             "answered".into(),

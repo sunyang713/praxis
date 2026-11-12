@@ -9,6 +9,9 @@ use praxis_mcp::{Session, respond};
 use serde_json::{Value, json};
 use std::path::Path;
 
+// The abbrev `main` would read off an executable (PD47).
+const ABBREV: &str = "3f9a2c";
+
 fn send(conn: &mut Connection, session: &Session, message: &Value) -> Option<Value> {
     respond(conn, session.clone(), &message.to_string()).1
 }
@@ -53,12 +56,12 @@ fn refused(conn: &mut Connection, session: &Session, tool: &str, arguments: &Val
 fn the_protocol_answers_requests_and_not_notifications() {
     let mut conn = store::open(Path::new(":memory:")).unwrap();
     let c = &mut conn;
-    let s = &Session::default();
+    let s = &Session::new(ABBREV.into());
     // An `initialize` that names no client leaves the server alone in the
     // session; one with no params at all is refused.
     let (named, init) = respond(
         c,
-        Session::default(),
+        Session::new(ABBREV.into()),
         &json!({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {}}).to_string(),
     );
     assert_eq!(&named, s);
@@ -78,7 +81,11 @@ fn the_protocol_answers_requests_and_not_notifications() {
         at(init.clone(), "/result/protocolVersion"),
         Some(json!("2025-03-26"))
     );
-    assert_eq!(at(init, "/result/serverInfo/name"), Some(json!("praxis")));
+    assert_eq!(
+        at(init.clone(), "/result/serverInfo/name"),
+        Some(json!("praxis"))
+    );
+    assert_eq!(at(init, "/result/serverInfo/version"), Some(json!(ABBREV)));
     assert_eq!(
         send(
             c,
@@ -156,7 +163,7 @@ fn a_session_builds_and_works_the_graph() {
     let c = &mut conn;
     let (session, _) = respond(
         c,
-        Session::default(),
+        Session::new(ABBREV.into()),
         &json!({"jsonrpc": "2.0", "id": 0, "method": "initialize",
                 "params": {"clientInfo": {"name": "a-test-client", "version": "1.0"}}})
         .to_string(),
@@ -240,7 +247,7 @@ fn a_session_builds_and_works_the_graph() {
         .unwrap(),
         (
             store::interface(
-                concat!("praxis-mcp ", env!("CARGO_PKG_VERSION")),
+                "praxis-mcp 3f9a2c",
                 Some("a-test-client 1.0")
             ),
             b"claim, proof, part".to_vec()
@@ -317,7 +324,7 @@ fn a_session_builds_and_works_the_graph() {
 fn each_refusal_names_the_fix() {
     let mut conn = store::open(Path::new(":memory:")).unwrap();
     let c = &mut conn;
-    let s = &Session::default();
+    let s = &Session::new(ABBREV.into());
     ok(c, s, "mutate", &json!({"request": "root"}));
     let write = "a mutation is exactly one event";
     let read = "a query takes exactly one of `q`";

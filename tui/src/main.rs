@@ -37,6 +37,16 @@ fn main() -> ExitCode {
             .append(true)
             .open(&focus)?;
         let mut conn = store::open(&dir.join("praxis.db"))?;
+        // The TUI as its proofs record it: its name and its executable's
+        // abbrev (PD47), read once.
+        let machine = store::interface(
+            &format!(
+                "{} {}",
+                env!("CARGO_PKG_NAME"),
+                store::abbrev(&fs::read(env::current_exe()?)?)
+            ),
+            None,
+        );
         let first = State::new(
             read(&conn, &focus, Time::Live)?,
             "focus".parse::<Name>()?,
@@ -69,7 +79,7 @@ fn main() -> ExitCode {
                 match polled {
                     Err(e) => ControlFlow::Break(Err(Box::<dyn Error>::from(e))),
                     Ok((None, deadline)) => ControlFlow::Continue((state, deadline)),
-                    Ok((Some(input), deadline)) => perform(&mut conn, &focus, state, input)
+                    Ok((Some(input), deadline)) => perform(&mut conn, &focus, &machine, state, input)
                         .map_or_else(
                             || ControlFlow::Break(Ok(())),
                             |state| ControlFlow::Continue((state, deadline)),

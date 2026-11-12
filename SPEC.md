@@ -159,7 +159,7 @@ Each execution of a machine on a claim is a row of `work`, however it ended (PD3
 
 The prove of a work that answered carries its four hashes into the log, so the log alone restores a proof whose work was pruned. A work is recorded before its prove, so it stands when the prove is refused.
 
-A person's proof is work too (PD32, PD44). Its machine is the interface, PD14 records `interface <name> <version>` and, for the MCP, `client <name> <version>` from `initialize`'s `clientInfo`; its context is the claim's as it reads at that moment; its trace and its answer are the text; it starts when the TUI's prompt opens, or at the MCP's call.
+A person's proof is work too (PD32, PD44). Its machine is the interface, PD14 records `interface <name> <abbrev>` and, for the MCP, `client <name> <version>` from `initialize`'s `clientInfo`; an interface's abbrev is the first six hex digits of the SHA-256 of its executable, read once at its boundary (PD47), the rule a script's identity follows; its context is the claim's as it reads at that moment; its trace and its answer are the text; it starts when the TUI's prompt opens, or at the MCP's call.
 
 ### Context
 
@@ -309,7 +309,7 @@ Any other set of fields is refused, as is a read with both or neither of `q` and
 
 ### MCP
 
-JSON-RPC 2.0 over stdio, one message per line; the binary is `praxis-mcp`. It answers `initialize` (protocol `2025-03-26`, server `praxis`), `ping`, `tools/list`, and `tools/call`, and nothing to a notification. Two tools, after `on-llm-tool-ergonomics.md:13` ("The structural pattern is two tools per domain: `query` for all reads, `mutate` for all writes."): `query` takes a `Query` and `mutate` a `Mutation`, as they arrive. A reply is text for an LLM to read:
+JSON-RPC 2.0 over stdio, one message per line; the binary is `praxis-mcp`. It answers `initialize` (protocol `2025-03-26`, server `praxis`, version its abbrev), `ping`, `tools/list`, and `tools/call`, and nothing to a notification. Two tools, after `on-llm-tool-ergonomics.md:13` ("The structural pattern is two tools per domain: `query` for all reads, `mutate` for all writes."): `query` takes a `Query` and `mutate` a `Mutation`, as they arrive. A reply is text for an LLM to read:
 
 | Reply | Text |
 |---|---|
@@ -366,7 +366,7 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | Relation union is not a primitive, so the reject cascade (the closure of `part ∪ (converse dep)`) has no query | open, no caller |
 | Who accepts through the MCP | deferred (PD6); the person accepts (PD34), and the TUI and the MCP accept for now (PD27), so an LLM session that proves can accept its own proof |
 | The receipt cursor | deferred with PD6 |
-| Reading the work, and running a machine from the TUI (P28); a named machine, a script found by its name (PD42) | unbuilt; the work is recorded (PD43, PD44) |
+| Reading the work, and running a machine from the TUI with a 90-minute limit (P28, PD46); the machines in `praxis/machines/`, read from `~/.praxis/machines/` by file name (PD49) | unbuilt; the work is recorded (PD43, PD44) |
 | Pruning the work | no caller |
 | An edge between two claims that exist, from the TUI: its creates join the cursor's claim only to a new one | no caller in the TUI; the MCP's `mutate` writes one (PD27) |
 | Keys and glyphs | candidates on screen; the user judges them |
@@ -418,5 +418,9 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | PD41 | One binding, no kinds: a machine is one command, run the same way every time: stdin the context, stdout the answer, stderr the trace, the exit code whether it answered. | 2026-11-11 |
 | PD42 | A machine lives as a named script whose bytes Praxis stores by hash; its identity is that hash. The first is `claude-once`: `claude -p` with the wrapper prompt (PD35) and a session id Praxis picks, the reply on stdout, the transcript on stderr. | 2026-11-11 |
 | PD43 | The words of an execution. **Work** is one execution of a machine on a claim, recorded whether or not it answered: its machine, context, trace, answer, exit code, and when (PD39's record). The **context** is what it read on stdin, the **answer** what it wrote on stdout, the **trace** what it wrote on stderr. The **proof** is the claim's pointer to the work that answered. "Output" stays where a process's stdout is meant before it is an answer. | 2026-11-11 |
-| PD44 | Work records how its machine ended as `end` (`answered`, `exit`, `signal`, `timeout`) and `code`. An interface's machine is PD14 records stored like a script: `interface <name> <version>`, and the MCP's `client <name> <version>`. A person's proof's context holds each dependency that has a proof; it starts when the TUI's prompt opens, or at the MCP's call. The empty real store moves aside to `praxis.db.2026-11-11-P38`. | 2026-11-11 |
+| PD44 | Work records how its machine ended as `end` (`answered`, `exit`, `signal`, `timeout`) and `code`. An interface's machine is PD14 records stored like a script: `interface <name> <version>`, and the MCP's `client <name> <version>`; the version is an abbrev since PD47. A person's proof's context holds each dependency that has a proof; it starts when the TUI's prompt opens, or at the MCP's call. The empty real store moves aside to `praxis.db.2026-11-11-P38`. | 2026-11-11 |
 | PD45 | `claude-once` picks its own session id and names it in its trace. Its wrapper prompt is the agent's draft, to revisit. A rule of djs's deployment. | 2026-11-11 |
+| PD46 | A run is capped at 90 minutes. | 2026-11-11 |
+| PD47 | No semantic versions: an interface names itself by its executable's abbrev, the first six hex digits of its SHA-256, the rule a script follows (PD42); Praxis's manifests carry no `version`, so Cargo reports 0.0.0. | 2026-11-11 |
+| PD48 | A run whose prove the fence refuses keeps its work: the record and its prove are two writes, the record first. | 2026-11-11 |
+| PD49 | Machines live in git, in `praxis/machines/`, one executable each, its file name its name, and name nothing of djs; Praxis reads them from `~/.praxis/machines/`. | 2026-11-11 |

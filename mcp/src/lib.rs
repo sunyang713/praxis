@@ -42,22 +42,28 @@ struct Client {
     version: String,
 }
 
-/// What the server knows of its caller: the machine a proof through it
-/// records (PD44), the server's name and version, then the client's once
-/// `initialize` names it.
+/// What the server knows of itself and its caller: its executable's abbrev
+/// (PD47), and the machine a proof through it records (PD44), the server's
+/// name and abbrev, then the client's once `initialize` names it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Session {
+    abbrev: String,
     machine: Vec<u8>,
 }
 
-const SERVER: &str = concat!(env!("CARGO_PKG_NAME"), " ", env!("CARGO_PKG_VERSION"));
-
-impl Default for Session {
-    fn default() -> Self {
+impl Session {
+    /// A session before `initialize`, for a server whose executable's abbrev
+    /// is `abbrev`.
+    pub fn new(abbrev: String) -> Self {
         Self {
-            machine: store::interface(SERVER, None),
+            machine: store::interface(&server(&abbrev), None),
+            abbrev,
         }
     }
+}
+
+fn server(abbrev: &str) -> String {
+    format!("{} {abbrev}", env!("CARGO_PKG_NAME"))
 }
 
 fn failure(id: &Value, code: i64, message: &str) -> Value {
@@ -188,18 +194,19 @@ pub fn respond(conn: &mut Connection, session: Session, line: &str) -> (Session,
                     Ok(Initialize { client }) => (
                         Session {
                             machine: store::interface(
-                                SERVER,
+                                &server(&session.abbrev),
                                 client
                                     .map(|Client { name, version }| format!("{name} {version}"))
                                     .as_deref(),
                             ),
+                            abbrev: session.abbrev.clone(),
                         },
                         Ok(json!({
                             // The MCP revision whose `initialize`, `tools/list`, and
                             // `tools/call` this answers.
                             "protocolVersion": "2025-03-26",
                             "capabilities": {"tools": {}},
-                            "serverInfo": {"name": "praxis", "version": env!("CARGO_PKG_VERSION")},
+                            "serverInfo": {"name": "praxis", "version": session.abbrev},
                         })),
                     ),
                     Err(e) => (session, Err((-32602, e.to_string()))),

@@ -28,13 +28,13 @@ fn a_persons_prove_records_the_interface_the_context_and_the_text() {
     .unwrap()
     .try_into()
     .unwrap();
-    let tui = store::interface("praxis-tui 0.1.0", None);
-    assert_eq!(tui, b"interface 16\npraxis-tui 0.1.0\n");
+    let tui = store::interface("praxis-tui 3f9a2c", None);
+    assert_eq!(tui, b"interface 17\npraxis-tui 3f9a2c\n");
     store::prove(&mut conn, &design, &tui, b"the design", 1_700_000_000.0).unwrap();
-    let mcp = store::interface("praxis-mcp 0.1.0", Some("claude-code 2.1.37"));
+    let mcp = store::interface("praxis-mcp 3f9a2c", Some("claude-code 2.1.37"));
     assert_eq!(
         mcp,
-        b"interface 16\npraxis-mcp 0.1.0\nclient 18\nclaude-code 2.1.37\n"
+        b"interface 17\npraxis-mcp 3f9a2c\nclient 18\nclaude-code 2.1.37\n"
     );
     store::prove(&mut conn, &build, &mcp, b"built", 1_700_000_001.5).unwrap();
     // The context holds design, which has a proof, and not docs.
@@ -90,4 +90,10 @@ fn a_persons_prove_records_the_interface_the_context_and_the_text() {
         praxis_cas::get(&conn, &Hash::of(&context)).unwrap(),
         context
     );
+}
+
+// The empty input's SHA-256 is e3b0c442…: its abbrev is its first six digits.
+#[test]
+fn an_abbrev_is_the_first_six_hex_digits_of_the_sha256() {
+    assert_eq!(store::abbrev(b""), "e3b0c4");
 }

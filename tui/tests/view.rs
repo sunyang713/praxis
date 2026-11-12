@@ -89,7 +89,7 @@ fn plain(text: &str) -> Vec<KeyEvent> {
 
 fn press(conn: &mut Connection, focus: &Path, state: State, keys: &[KeyEvent]) -> State {
     keys.iter().fold(state, |state, key| {
-        perform(conn, focus, state, Input::Key(*key)).expect("no key here quits")
+        perform(conn, focus, b"a test", state, Input::Key(*key)).expect("no key here quits")
     })
 }
 

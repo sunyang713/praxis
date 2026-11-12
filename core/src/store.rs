@@ -4,6 +4,7 @@
 //! work's bytes go into the CAS and their hashes into the graph.
 
 use crate::context::{self, Context, Dependency, Name, NotAName};
+pub use praxis_cas::Hash;
 pub use praxis_graph::{
     Claim, Compose, End, Entry, Event, Ref, Snapshot, Work, accept, at, claim, compose, log, now,
     reject, revise, snapshot,
@@ -121,13 +122,19 @@ pub fn prove(
     praxis_graph::prove(conn, claim, &work).map_err(Error::from)
 }
 
-/// The machine an interface records as a person's (PD44): its name and
-/// version, then, for one that serves a client, the client's.
+/// The machine an interface records as a person's (PD44): its name and its
+/// `abbrev` (PD47), then, for one that serves a client, the client's.
 pub fn interface(name: &str, client: Option<&str>) -> Vec<u8> {
     context::records(
         std::iter::once(("interface".to_owned(), name.as_bytes()))
             .chain(client.map(|client| ("client".to_owned(), client.as_bytes()))),
     )
+}
+
+/// The first six hex digits of the bytes' SHA-256: an interface's name for
+/// its own executable (PD47), the rule a script's identity follows (PD42).
+pub fn abbrev(bytes: &[u8]) -> String {
+    Hash::of(bytes).to_string().chars().take(6).collect()
 }
 
 /// Each proved claim's answer, read from the CAS. A past snapshot's answers

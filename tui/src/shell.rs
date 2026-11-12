@@ -30,8 +30,14 @@ pub fn read(conn: &Connection, focus: &Path, time: Time) -> Result<Read, Box<dyn
 
 /// Feeds one input to `update` and runs the effects it returns, in order: a
 /// read, a write's new claim, and a failure are inputs in turn. `None` is a
-/// quit.
-pub fn perform(conn: &mut Connection, focus: &Path, state: State, input: Input) -> Option<State> {
+/// quit. `machine` is the TUI as a person's proof records it (PD44, PD47).
+pub fn perform(
+    conn: &mut Connection,
+    focus: &Path,
+    machine: &[u8],
+    state: State,
+    input: Input,
+) -> Option<State> {
     let (state, effects) = update(state, input);
     effects
         .into_iter()
@@ -40,7 +46,7 @@ pub fn perform(conn: &mut Connection, focus: &Path, state: State, input: Input) 
             Effect::Read(time) => {
                 let input = read(conn, focus, time)
                     .map_or_else(|e| Input::Failed(e.to_string()), Input::Read);
-                perform(conn, focus, state, input)
+                perform(conn, focus, machine, state, input)
             }
             Effect::Write(write) => {
                 let wrote = match write {
@@ -61,10 +67,7 @@ pub fn perform(conn: &mut Connection, focus: &Path, state: State, input: Input) 
                     } => store::prove(
                         conn,
                         &claim,
-                        &store::interface(
-                            concat!(env!("CARGO_PKG_NAME"), " ", env!("CARGO_PKG_VERSION")),
-                            None,
-                        ),
+                        machine,
                         &proof,
                         started as f64,
                     )
@@ -77,9 +80,9 @@ pub fn perform(conn: &mut Connection, focus: &Path, state: State, input: Input) 
                         .map_err(store::Error::from),
                 };
                 match wrote {
-                    Ok(Some(created)) => perform(conn, focus, state, Input::Created(created)),
+                    Ok(Some(created)) => perform(conn, focus, machine, state, Input::Created(created)),
                     Ok(None) => Some(state),
-                    Err(e) => perform(conn, focus, state, Input::Failed(e.to_string())),
+                    Err(e) => perform(conn, focus, machine, state, Input::Failed(e.to_string())),
                 }
             }
             Effect::Focus(ids) => match fs::write(
@@ -87,7 +90,7 @@ pub fn perform(conn: &mut Connection, focus: &Path, state: State, input: Input) 
                 ids.iter().map(|id| format!("{id}\n")).collect::<String>(),
             ) {
                 Ok(()) => Some(state),
-                Err(e) => perform(conn, focus, state, Input::Failed(e.to_string())),
+                Err(e) => perform(conn, focus, machine, state, Input::Failed(e.to_string())),
             },
         })
 }
