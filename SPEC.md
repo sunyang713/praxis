@@ -408,6 +408,15 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | Pruning the work, and a finished run's pieces of trace, which repeat its whole trace in the CAS | no caller |
 | An edge between two claims that exist, from the TUI: its creates join the cursor's claim only to a new one | no caller in the TUI; the MCP's `mutate` writes one (PD27) |
 | Keys and glyphs | candidates on screen; the user judges them |
+| What `dep` means. On truth, `part` and `dep` are one AND: accept waits on both, and reject cascades along both. On work, only `dep` puts its claim's proof in the context and blocks a run. Is a `dep` a premise, whose proof the work consumes, or an order with no data? | open: derived from first principles, then tested on three claims in a scratch store (a plan, the harness snapshot; a proof, √2 is irrational; a design, the lease) |
+| OR: between claims (prove A or B), between ways to prove one claim, or both | open, with `dep` |
+| NOT: an edge (x refutes y), a truth state, or a claim about a claim. The truth states are open, proved, and true; none is false | open, with `dep` |
+| One relation set with a node per connective, or one relation per connective | open, with `dep` |
+| A design's arcs (component A sends to B) relate the things claims describe, not claims: edges, or the claims' content | open, with `dep` |
+| `revise` (a new request, the same id) and `supersede` (a new claim replaces one): two ways to say time, or two things | open, with `dep` |
+| A traverser: a session that reads only along edges from the claims it holds, where the MCP's `query` reads `*`. What bounds it (edges, a depth, a budget), and what is left for it once the queue runs the ready claims | open, after `dep` |
+| Emergent claims: what a machine may give besides an answer (a candidate: subclaims), where it may write (a candidate: only below its own claim), and who finds that a new claim already exists, when its writer sees only its own | open, after `dep`; precedents: a proof assistant's tactic (a goal closed or replaced by subgoals), stigmergy (Grassé), mission command, Hayek's "The Use of Knowledge in Society" |
+| A similarity read, `(near "text")` beside `match` (PD24), to find an emergent claim that already exists and a traverser's entry | no caller; waits on emergent claims |
 
 ## Decisions
 
