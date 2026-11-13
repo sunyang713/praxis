@@ -309,3 +309,42 @@ fn a_claim_is_queued_until_a_run_starts_after_its_entries() {
     assert_eq!(queued(&conn), [a, c, b]);
     assert!(praxis_graph::at(&conn, 3).unwrap().queued.is_empty());
 }
+
+// A run uses its queue entry up as it takes its lease (PD63), before any work
+// is recorded: a claim in flight is not queued, and a run killed before its
+// end leaves it so. A lease another holder still has takes nothing, and a
+// lease taken again on the same row is a new start.
+#[test]
+fn a_run_uses_its_entry_up_as_it_takes_its_lease() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    praxis_graph::init(&conn).unwrap();
+    let [a, b] = ["a", "b"].map(|request| praxis_graph::claim(&mut conn, request).unwrap());
+    let queued = |conn: &Connection| praxis_graph::snapshot(conn).unwrap().queued;
+    let lease = std::time::Duration::from_secs(60);
+    praxis_graph::enqueue(&mut conn, &[a.clone(), b.clone()]).unwrap();
+    let token = praxis_graph::acquire(&conn, &a, "run", lease).unwrap();
+    assert_eq!(queued(&conn), [b.clone()]);
+    assert!(praxis_graph::acquire(&conn, &a, "another", lease).is_err());
+    // Killed: released, nothing recorded; a stays used up.
+    praxis_graph::release(&conn, token).unwrap();
+    assert_eq!(queued(&conn), [b.clone()]);
+    // Queued again, and taken again under the next epoch.
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    praxis_graph::enqueue(&mut conn, std::slice::from_ref(&a)).unwrap();
+    assert_eq!(queued(&conn), [b.clone(), a.clone()]);
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    let again = praxis_graph::acquire(&conn, &a, "run", lease).unwrap();
+    assert_eq!(again.epoch(), 2);
+    assert_eq!(queued(&conn), [b]);
+    let taken = |conn: &Connection| {
+        conn.query_row("SELECT count(*) FROM taken WHERE claim = ?1", [&a], |r| {
+            r.get::<_, i64>(0)
+        })
+        .unwrap()
+    };
+    assert_eq!(taken(&conn), 2);
+    assert!(conn.execute("DELETE FROM taken", []).is_err());
+    assert!(conn.execute("UPDATE taken SET ts = ''", []).is_err());
+    praxis_graph::rebuild(&mut conn).unwrap();
+    assert_eq!(taken(&conn), 2);
+}

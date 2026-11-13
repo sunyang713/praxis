@@ -176,10 +176,11 @@ CREATE INDEX IF NOT EXISTS trace_of_a_run ON trace (claim, epoch, id);
 
 -- The queue (PD58): each time a person put a claim on it. Live state, like
 -- `token`: no event writes it and a rebuild leaves it. Insert only, by
--- trigger. A claim is queued while its latest entry is later than its
--- latest work's start, or it has no work, so a run that starts, a failed one
--- too, uses its entries up. `id` is the order enqueued, which `ts` alone
--- leaves tied within one enqueue.
+-- trigger. A claim is queued while its latest entry is later than the
+-- latest lease taken on it and its latest work's start, or it has neither,
+-- so a run uses its entries up as it takes its lease, a run that fails or is
+-- killed too, and a person's prove as its prompt opens (PD63). `id` is the
+-- order enqueued, which `ts` alone leaves tied within one enqueue.
 CREATE TABLE IF NOT EXISTS queue (
   id    INTEGER PRIMARY KEY,
   claim TEXT NOT NULL REFERENCES claim,
@@ -187,6 +188,22 @@ CREATE TABLE IF NOT EXISTS queue (
 );
 CREATE TRIGGER IF NOT EXISTS queue_no_update BEFORE UPDATE ON queue BEGIN SELECT RAISE(ABORT, 'the queue is insert only'); END;
 CREATE TRIGGER IF NOT EXISTS queue_no_delete BEFORE DELETE ON queue BEGIN SELECT RAISE(ABORT, 'the queue is insert only'); END;
+
+-- Each lease taken on a claim, and when (PD63): the start of the run that
+-- holds it. Written by trigger in the statement that takes the lease, so no
+-- holder can take one without it. Live state, like `token`; insert only.
+CREATE TABLE IF NOT EXISTS taken (
+  claim TEXT NOT NULL REFERENCES claim,
+  epoch INTEGER NOT NULL,
+  ts    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  PRIMARY KEY (claim, epoch)
+);
+CREATE TRIGGER IF NOT EXISTS taken_no_update BEFORE UPDATE ON taken BEGIN SELECT RAISE(ABORT, 'taken is insert only'); END;
+CREATE TRIGGER IF NOT EXISTS taken_no_delete BEFORE DELETE ON taken BEGIN SELECT RAISE(ABORT, 'taken is insert only'); END;
+CREATE TRIGGER IF NOT EXISTS token_taken AFTER INSERT ON token
+BEGIN INSERT INTO taken (claim, epoch) VALUES (NEW.claim, NEW.epoch); END;
+CREATE TRIGGER IF NOT EXISTS token_taken_again AFTER UPDATE OF epoch ON token
+BEGIN INSERT INTO taken (claim, epoch) VALUES (NEW.claim, NEW.epoch); END;
 
 -- The epoch an event was written under, for events a lease holder writes.
 -- Part of the log: append-only like the rest of it.

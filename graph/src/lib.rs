@@ -540,15 +540,18 @@ pub struct Snapshot {
     pub stale: BTreeSet<String>,
     pub leased: BTreeSet<String>,
     /// The claims on the queue, in the order enqueued (PD58), live as
-    /// `leased` is: each claim whose latest entry is later than its latest
-    /// work's start, or that has no work, at the place of its first entry
-    /// since then.
+    /// `leased` is: each claim whose latest entry is later than the latest
+    /// lease taken on it and its latest work's start, or that has neither,
+    /// at the place of its first entry since then (PD63).
     pub queued: Vec<String>,
 }
 
 const QUEUED: &str = "
 SELECT q.claim FROM queue q
-WHERE q.ts > coalesce((SELECT max(w.started) FROM work w WHERE w.claim = q.claim), '')
+WHERE q.ts > coalesce((
+  SELECT max(ts) FROM (
+    SELECT t.ts FROM taken t WHERE t.claim = q.claim
+    UNION ALL SELECT w.started FROM work w WHERE w.claim = q.claim)), '')
 GROUP BY q.claim ORDER BY min(q.id)";
 
 const STALE: &str = "
