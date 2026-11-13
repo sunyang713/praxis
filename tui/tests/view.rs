@@ -11,7 +11,7 @@ use praxis_core::store::{self, Compose, Connection, Ref};
 use praxis_tui::shell::{Shell, perform, read};
 use praxis_tui::{Input, State, Time};
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ModifierKeyCode};
 use ratatui::layout::Rect;
 use ratatui::style::Color;
 use ratatui::widgets::Widget;
@@ -193,6 +193,76 @@ fn the_help_pane_sits_under_the_list() {
         .expect("the list's rows");
     assert!(list < keys, "{shown:#?}");
     assert!(shown.iter().skip(keys).any(|line| line.contains("Ctrl-C")));
+    std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+}
+
+// The help pane follows Shift once the terminal reports it, under the kitty
+// keyboard protocol (P57): until Shift or a release arrives, it lists every
+// key; Shift held, the keys typed with it; released, the rest, in the same
+// rows. A release acts on nothing else; a repeat acts as its press.
+#[test]
+fn the_help_pane_follows_shift_once_the_terminal_reports_it() {
+    let (mut conn, focus) = store("shift", 0);
+    let key = |code, kind| KeyEvent::new_with_kind(code, KeyModifiers::NONE, kind);
+    let shift = |kind| {
+        KeyEvent::new_with_kind(
+            KeyCode::Modifier(ModifierKeyCode::LeftShift),
+            KeyModifiers::SHIFT,
+            kind,
+        )
+    };
+    // The help pane, its rule and its rows, to the foot of the screen.
+    let pane = |state: &State| -> String {
+        lines(&frame(state, area(120)))
+            .into_iter()
+            .skip_while(|line| !line.starts_with(" keys"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let state = home(&conn, &focus);
+    let state = press(&mut conn, &focus, state, &plain("?"));
+    let all = pane(&state);
+    assert!(all.starts_with(" keys ─"), "{all}");
+    assert!(all.contains("next claim or row") && all.contains("new claim, on its own"));
+    // `?`'s release leaves the pane open, and shows the terminal reports
+    // releases: the keys typed without Shift.
+    let state = press(
+        &mut conn,
+        &focus,
+        state,
+        &[key(KeyCode::Char('?'), KeyEventKind::Release)],
+    );
+    let released = pane(&state);
+    assert!(
+        released.starts_with(" keys; hold Shift for the capitals ─"),
+        "{released}"
+    );
+    assert!(released.contains("next claim or row") && released.contains("Ctrl-C"));
+    assert!(!released.contains("new claim, on its own"), "{released}");
+    let state = press(&mut conn, &focus, state, &[shift(KeyEventKind::Press)]);
+    let held = pane(&state);
+    assert!(held.starts_with(" keys with Shift held ─"), "{held}");
+    [
+        "new claim, on its own",
+        "previous relation",
+        "last claim or row",
+        "accept",
+    ]
+    .into_iter()
+    .for_each(|help| assert!(held.contains(help), "{help}: {held}"));
+    assert!(!held.contains("next claim or row"), "{held}");
+    // Shift's rows are the whole table's, so the list above keeps its height.
+    assert_eq!(held.lines().count(), all.lines().count());
+    let state = press(&mut conn, &focus, state, &[shift(KeyEventKind::Release)]);
+    assert_eq!(pane(&state), released);
+    // A repeat of `?` acts as its press: the pane closes.
+    let state = press(
+        &mut conn,
+        &focus,
+        state,
+        &[key(KeyCode::Char('?'), KeyEventKind::Repeat)],
+    );
+    assert_eq!(pane(&state), "");
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
 }
 

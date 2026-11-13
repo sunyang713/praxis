@@ -15,7 +15,7 @@ use draw::{Drawing, Row};
 use layer::{Layers, Toward};
 use praxis_core::query::{self, Name, Rel, Set, Structure, Term};
 use praxis_core::store::{Compose, Entry, Execution, Ref, Snapshot};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ModifierKeyCode};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// What the shell reads from the store, once per tick (PD20) and after
@@ -335,6 +335,16 @@ enum Pane {
     Detail(usize),
 }
 
+/// What the help pane lists (P57): every key until the terminal reports
+/// Shift or a release, which only the kitty keyboard protocol does; then
+/// the keys typed with Shift while it is held, and the rest while it is not.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shift {
+    Unreported,
+    Released,
+    Held,
+}
+
 #[derive(Clone, Debug)]
 pub struct State {
     read: Read,
@@ -353,6 +363,7 @@ pub struct State {
     cursor: Option<String>,
     pane: Pane,
     help: bool,
+    shift: Shift,
     time: Time,
     mode: Mode,
     message: Option<String>,
@@ -398,6 +409,7 @@ impl State {
             cursor: None,
             pane: Pane::List,
             help: false,
+            shift: Shift::Unreported,
             time: Time::Live,
             mode: Mode::Normal,
             message: None,
@@ -1222,9 +1234,27 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
             )
         }
         Input::Key(key) => {
+            let state = State {
+                shift: match (
+                    matches!(
+                        key.code,
+                        KeyCode::Modifier(ModifierKeyCode::LeftShift | ModifierKeyCode::RightShift)
+                    ),
+                    key.kind,
+                    state.shift,
+                ) {
+                    (true, KeyEventKind::Press | KeyEventKind::Repeat, _) => Shift::Held,
+                    (true, KeyEventKind::Release, _)
+                    | (false, KeyEventKind::Release, Shift::Unreported) => Shift::Released,
+                    (_, _, shift) => shift,
+                },
+                ..state
+            };
             let control = key.modifiers.contains(KeyModifiers::CONTROL);
-            match state.mode.clone() {
-                Mode::Normal => match KEYS
+            // A release moves Shift alone; a repeat acts as its press does.
+            match (key.kind, state.mode.clone()) {
+                (KeyEventKind::Release, _) => (state, Vec::new()),
+                (KeyEventKind::Press | KeyEventKind::Repeat, Mode::Normal) => match KEYS
                     .iter()
                     .find(|entry| entry.control == control && entry.codes.contains(&key.code))
                 {
@@ -1235,7 +1265,7 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                     None => (state, Vec::new()),
                 },
                 // A key while a prompt is open edits its line.
-                Mode::Prompt(prompt) => {
+                (KeyEventKind::Press | KeyEventKind::Repeat, Mode::Prompt(prompt)) => {
                     let edited = |state: State, text: String| {
                         (
                             State {

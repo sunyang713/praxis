@@ -2,10 +2,11 @@
 //! the detail pane on the cursor's claim, the status line, and the help pane.
 //! A pure function of the state; the shell hands it a frame's buffer.
 
-use crate::{Drawn, End, KEYS, Mode, Pane, Purpose, SHAPES, State, Time, screen, shapes};
+use crate::{Drawn, End, KEYS, Mode, Pane, Purpose, SHAPES, Shift, State, Time, screen, shapes};
 use praxis_core::query::{self, Name, Part, Structure};
 use praxis_core::store::{self, Event, Snapshot};
 use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Constraint, Layout, Margin, Rect};
 use ratatui::style::{Color, Modifier, Style, Stylize};
 use ratatui::text::{Line, Span};
@@ -853,10 +854,26 @@ impl Widget for &State {
         }
         .render(status, buf);
 
-        // The help pane, under the list and the detail pane: every key in the
-        // table, down each column, then across.
+        // The help pane, under the list and the detail pane: the keys Shift
+        // picks (P57), down each column, then across, in the rows and columns
+        // the whole table takes, so Shift changes the keys and moves nothing.
+        // A key is typed with Shift when a code of it is a capital or
+        // Shift-Tab.
         if self.help {
-            let columns: Vec<Vec<Line<'static>>> = KEYS
+            let listed: Vec<_> =
+                KEYS.iter()
+                    .filter(|key| {
+                        let typed_with_shift = key.codes.iter().any(|code| {
+                            matches!(code, KeyCode::BackTab | KeyCode::Char('A'..='Z'))
+                        });
+                        match self.shift {
+                            Shift::Unreported => true,
+                            Shift::Held => typed_with_shift,
+                            Shift::Released => !typed_with_shift,
+                        }
+                    })
+                    .collect();
+            let columns: Vec<Vec<Line<'static>>> = listed
                 .chunks(rows.max(1))
                 .map(|keys| {
                     keys.iter()
@@ -872,7 +889,11 @@ impl Widget for &State {
             let block = Block::new()
                 .borders(Borders::TOP)
                 .border_style(Style::new().dark_gray())
-                .title(" keys ");
+                .title(match self.shift {
+                    Shift::Unreported => " keys ",
+                    Shift::Released => " keys; hold Shift for the capitals ",
+                    Shift::Held => " keys with Shift held ",
+                });
             let inner = block.inner(help);
             block.render(help, buf);
             Layout::horizontal(columns.iter().map(|_| Constraint::Fill(1)))

@@ -1,9 +1,12 @@
 //! The TUI's boundary. It reads `HOME` and its arguments once and resolves
 //! the store and its focus file, `--store DIR`'s or the nearest from here up
 //! (PD53), and the `praxis` that drains the queue (PD60), then loops:
-//! one frame, then the inputs that arrived, a key or the tick (PD20), and the
-//! end of any drain, through `shell::perform`, then each trace to page, for
-//! which it hands the terminal to `less` and takes it back. Every error that
+//! one frame, then the inputs that arrived, a key's press, repeat, or release
+//! (PD62) or the tick (PD20), and the end of any drain, through
+//! `shell::perform`, then each trace to page, for which it hands the terminal
+//! to `less` and takes it back. The kitty keyboard protocol's flags are on
+//! while the TUI holds the alternate screen, and off while `less` does.
+//! Every error that
 //! ends the program reaches `main`, which restores the terminal and prints
 //! it.
 
@@ -11,7 +14,10 @@ use praxis_core::query::Name;
 use praxis_core::store;
 use praxis_tui::shell::{Shell, perform, read};
 use praxis_tui::{Input, Page, State, Time};
-use ratatui::crossterm::event::{self, Event, KeyEventKind};
+use ratatui::crossterm::event::{
+    self, Event, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
+    PushKeyboardEnhancementFlags,
+};
 use ratatui::crossterm::execute;
 use ratatui::crossterm::terminal::{
     EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
@@ -28,6 +34,15 @@ use std::{env, fs};
 
 // PD20: one tick for everything periodic.
 const TICK: Duration = Duration::from_secs(1);
+
+// The kitty keyboard protocol's flags, so the help pane can follow Shift
+// (P57): all keys as escape codes reports Shift on its own, event types its
+// release, and alternate keys a shifted key as the character it types, so
+// `A` and `(` arrive as typed. A terminal without the protocol ignores them.
+const KEYBOARD: KeyboardEnhancementFlags =
+    KeyboardEnhancementFlags::REPORT_ALL_KEYS_AS_ESCAPE_CODES
+        .union(KeyboardEnhancementFlags::REPORT_EVENT_TYPES)
+        .union(KeyboardEnhancementFlags::REPORT_ALTERNATE_KEYS);
 
 fn now() -> i64 {
     SystemTime::now()
@@ -103,6 +118,10 @@ fn main() -> ExitCode {
             now(),
         );
         let mut terminal = ratatui::init();
+        // On the alternate screen, whose stack of flags is its own (kitty's
+        // keyboard protocol: "Terminals must maintain separate stacks for the
+        // main and alternate screens"), popped before it is left.
+        let pushed = execute!(io::stdout(), PushKeyboardEnhancementFlags(KEYBOARD));
         let ran = match std::iter::repeat(()).try_fold(
             (first, Instant::now() + TICK),
             |(state, deadline), ()| {
@@ -112,11 +131,8 @@ fn main() -> ExitCode {
                     .and_then(|ready| {
                         if ready {
                             event::read().map(|event| match event {
-                                Event::Key(key) if key.kind == KeyEventKind::Press => {
-                                    (Some(Input::Key(key)), deadline)
-                                }
-                                Event::Key(_)
-                                | Event::FocusGained
+                                Event::Key(key) => (Some(Input::Key(key)), deadline),
+                                Event::FocusGained
                                 | Event::FocusLost
                                 | Event::Mouse(_)
                                 | Event::Paste(_)
@@ -145,8 +161,17 @@ fn main() -> ExitCode {
                         // ^X or ^C ends its wait.
                         .and_then(|state| {
                             pages.try_iter().try_fold(state, |state, page: Page| {
+                                // The flags are the alternate screen's, popped
+                                // before it is left, so `less` reads keys as
+                                // it always has, and pushed again after.
                                 let paged = disable_raw_mode()
-                                    .and_then(|()| execute!(io::stdout(), LeaveAlternateScreen))
+                                    .and_then(|()| {
+                                        execute!(
+                                            io::stdout(),
+                                            PopKeyboardEnhancementFlags,
+                                            LeaveAlternateScreen
+                                        )
+                                    })
                                     // The view, when present, stands between
                                     // the trace and `less`, which then passes
                                     // its colors (PD57).
@@ -248,7 +273,13 @@ fn main() -> ExitCode {
                                         })
                                     });
                                 let back = enable_raw_mode()
-                                    .and_then(|()| execute!(io::stdout(), EnterAlternateScreen))
+                                    .and_then(|()| {
+                                        execute!(
+                                            io::stdout(),
+                                            EnterAlternateScreen,
+                                            PushKeyboardEnhancementFlags(KEYBOARD)
+                                        )
+                                    })
                                     .and_then(|()| terminal.clear())
                                     .map_err(|e| format!("the terminal: {e}"));
                                 let failed: Vec<String> =
@@ -275,8 +306,9 @@ fn main() -> ExitCode {
             ControlFlow::Break(ended) => ended,
             ControlFlow::Continue(_) => Ok(()),
         };
+        let popped = execute!(io::stdout(), PopKeyboardEnhancementFlags);
         ratatui::restore();
-        ran
+        ran.and_then(|()| pushed.and(popped).map_err(Box::<dyn Error>::from))
     })();
     // The handler returns the exit and its line, and the line is written
     // after it (D55).
