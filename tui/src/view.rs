@@ -2,7 +2,6 @@
 //! the detail pane on the cursor's claim, the status line, and the help pane.
 //! A pure function of the state; the shell hands it a frame's buffer.
 
-use crate::draw::Fold;
 use crate::{Drawn, End, KEYS, Mode, Pane, Purpose, SHAPES, State, Time, screen, shapes};
 use praxis_core::query::{self, Name, Part, Structure};
 use praxis_core::store::{self, Event, Snapshot};
@@ -20,6 +19,8 @@ const OPEN: &str = "○";
 const PROVED: &str = "◉";
 const TRUE: &str = "●";
 const SPINNER: [&str; 4] = ["◐", "◓", "◑", "◒"];
+// Queued and not yet leased (PD58): the circle the spinner turns in, empty.
+const QUEUED: &str = "◌";
 const STALE: &str = "↻";
 const SUPERSEDED: &str = "⊘";
 const FOCUS: &str = "◆";
@@ -33,7 +34,7 @@ const FLIGHT: [Color; 2] = [Color::Cyan, Color::DarkGray];
 // away, a claim replaced, a run that failed. Every other word stays plain.
 // The terminal's own sixteen colors, so a theme sets them. Candidates, judged
 // on screen.
-const WORDS: [(&str, Color); 15] = [
+const WORDS: [(&str, Color); 16] = [
     ("true", Color::Green),
     ("accept", Color::Green),
     ("proved", Color::Yellow),
@@ -41,6 +42,7 @@ const WORDS: [(&str, Color); 15] = [
     ("answered", Color::Yellow),
     ("stale", Color::Yellow),
     ("revise", Color::Yellow),
+    ("queued", Color::Blue),
     ("leased", Color::Cyan),
     ("in flight", Color::Cyan),
     ("focus", Color::Magenta),
@@ -191,6 +193,10 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
         (!accepted && proved, "proved"),
         (!accepted && !proved, "open"),
         (snapshot.stale.contains(claim), "stale"),
+        (
+            snapshot.queued.iter().any(|queued| queued == claim),
+            "queued",
+        ),
         (snapshot.leased.contains(claim), "in flight"),
         (replaced.contains(claim), "superseded"),
         (state.read.focus.contains(claim), "focus"),
@@ -495,6 +501,7 @@ impl Widget for &State {
             .iter()
             .map(|(_, of)| of.as_str())
             .collect();
+        let queued: BTreeSet<&str> = snapshot.queued.iter().map(String::as_str).collect();
 
         // The query bar: the relations, the active one reversed, then the
         // query; at the right, the store's folder when the bar has room for
@@ -671,22 +678,22 @@ impl Widget for &State {
                         Span::raw(row.before.clone()).dark_gray(),
                         truth(snapshot, claim),
                         Span::raw(" "),
-                        flag(
-                            snapshot.leased.contains(claim),
-                            SPINNER
-                                .get(self.tick % SPINNER.len())
-                                .copied()
-                                .unwrap_or(" "),
-                            Color::Cyan,
-                        ),
+                        // A run on a queued claim is in flight: the spinner.
+                        if snapshot.leased.contains(claim) {
+                            flag(
+                                true,
+                                SPINNER
+                                    .get(self.tick % SPINNER.len())
+                                    .copied()
+                                    .unwrap_or(" "),
+                                Color::Cyan,
+                            )
+                        } else {
+                            flag(queued.contains(claim.as_str()), QUEUED, Color::Blue)
+                        },
                         flag(snapshot.stale.contains(claim), STALE, Color::Yellow),
                         flag(replaced.contains(claim.as_str()), SUPERSEDED, Color::Red),
                         flag(self.read.focus.contains(claim), FOCUS, Color::Magenta),
-                        Span::raw(match row.fold {
-                            Fold::Leaf => " ",
-                            Fold::Open => "▾",
-                            Fold::Folded(_) => "▸",
-                        }),
                         Span::raw(format!(" {claim} ")).dark_gray(),
                         Span::raw(
                             request(self, claim)
@@ -695,11 +702,6 @@ impl Widget for &State {
                                 .unwrap_or_default()
                                 .to_owned(),
                         ),
-                        Span::raw(match row.fold {
-                            Fold::Folded(hidden) => format!(" (+{hidden})"),
-                            Fold::Leaf | Fold::Open => String::new(),
-                        })
-                        .dark_gray(),
                     ]))
                 }))
                 .highlight_style(Style::new().add_modifier(Modifier::REVERSED)),

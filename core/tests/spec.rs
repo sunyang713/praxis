@@ -40,7 +40,7 @@ fn every_query_in_the_specs_vocabulary_parses_as_written() {
         .take_while(|line| line.starts_with('|'))
         .filter_map(|row| row.rsplit('`').nth(1))
         .collect();
-    assert_eq!(queries.len(), 9);
+    assert_eq!(queries.len(), 10);
     queries.into_iter().for_each(|text| {
         assert_eq!(
             text.parse::<Set>().map(|query| query.to_string()),

@@ -717,11 +717,11 @@ pub struct Structure {
     pub texts: BTreeMap<String, Vec<String>>,
 }
 
-/// The graph's names: sets `true`, `proved`, `leased`, `stale`; relations
-/// `part` (claim to its parent), `dep` (claim to what it depends on),
-/// `supersede` (claim to the claim it replaces). Each claim's texts are its
-/// id, its request, and its proof's bytes from `proofs` read as UTF-8,
-/// invalid bytes replaced (PD24).
+/// The graph's names: sets `true`, `proved`, `leased`, `stale`, `queued`
+/// (PD58); relations `part` (claim to its parent), `dep` (claim to what it
+/// depends on), `supersede` (claim to the claim it replaces). Each claim's
+/// texts are its id, its request, and its proof's bytes from `proofs` read as
+/// UTF-8, invalid bytes replaced (PD24).
 pub fn structure(snapshot: &Snapshot, proofs: &BTreeMap<String, Vec<u8>>) -> Structure {
     let name = |text: &str| Name(text.to_owned());
     Structure {
@@ -748,6 +748,7 @@ pub fn structure(snapshot: &Snapshot, proofs: &BTreeMap<String, Vec<u8>>) -> Str
             ("proved", snapshot.proof.keys().cloned().collect()),
             ("leased", snapshot.leased.clone()),
             ("stale", snapshot.stale.clone()),
+            ("queued", snapshot.queued.iter().cloned().collect()),
         ]
         .into_iter()
         .map(|(text, members)| (name(text), members))

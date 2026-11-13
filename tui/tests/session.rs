@@ -141,19 +141,13 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     assert!(shows(&state, "├─ ○"));
     assert!(shows(&state, "px-3 Write the pane"));
 
-    // Space folds the root over its two parts, and unfolds it.
-    let state = go(state, &[Text("g"), Text(" ")]);
-    assert!(shows(&state, "(+2)"));
-    assert!(!shows(&state, "Draw the list"));
-    let state = go(state, &[Text(" ")]);
-    assert!(shows(&state, "Draw the list"));
-
     // In `dep`, drawn in layers, a new claim the cursor's claim depends on.
     // The three claims have no dep yet, so each is a component on its own
-    // shelf, and j reaches the next one down.
+    // shelf, and j reaches the next one down from the root.
     let state = go(
         state,
         &[
+            Text("g"),
             Code(KeyCode::Tab),
             Text("j"),
             Text("j"),
@@ -213,8 +207,8 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     assert!(shows(&state, "supersede   * "));
     assert!(shows(&state, "Draw the list"));
 
-    // Focus the root; the focus toggle narrows to it.
-    let state = go(state, &[Text("m"), Text("f")]);
+    // Space focuses the root; the focus toggle narrows to it.
+    let state = go(state, &[Text(" "), Text("f")]);
     assert_eq!(std::fs::read_to_string(&focus).unwrap(), "px-1\n");
     assert!(shows(&state, "supersede   focus "));
     assert!(!shows(&state, "Draw the list"));
@@ -332,14 +326,15 @@ fn a_typed_prove_records_the_tui_and_when_its_prompt_opened() {
     );
 }
 
-// `M` starts `praxis run` on the cursor's claim, a process of its own (PD51):
-// what it printed comes back on the channel as the run's end, a folder with
-// no machine refused, and the answer of the folder's one machine is the
-// claim's proof; the person still accepts (PD34). The machine answers with
-// its parent's pid and process group: `praxis run` leads a group of its own,
+// `M` queues the cursor's claim (PD58), and `W` starts `praxis work`, the
+// drain, a process of its own (PD51, PD60): what it printed comes back on
+// the channel as the drain's end, a folder with no machine refused, which
+// leaves the claim queued, and the answer of the folder's one machine is the
+// claim's proof, which the drain accepts. The machine answers with its
+// parent's pid and process group: `praxis work` leads a group of its own,
 // out of reach of what a terminal sends the TUI's.
 #[test]
-fn m_runs_the_one_machine_in_the_background_and_its_answer_proves_the_claim() {
+fn m_queues_the_claim_and_w_drains_it_in_the_background() {
     let dir = std::env::temp_dir().join(format!("praxis-tui-run-{}", std::process::id()));
     let (ran, ends) = mpsc::channel();
     let shell = running(&dir, ran, mpsc::channel().0);
@@ -351,18 +346,23 @@ fn m_runs_the_one_machine_in_the_background_and_its_answer_proves_the_claim() {
         "~/a-test/.praxis".to_owned(),
         0,
     );
-    let m = Input::Key(KeyEvent::new(KeyCode::Char('M'), KeyModifiers::SHIFT));
+    let key = |c: char| Input::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::SHIFT));
+    let state = perform(&mut conn, &shell, state, key('M')).expect("M does not quit");
+    assert!(shows(&state, &format!("queued {claim}")));
+    assert!(shows(&state, &format!("{claim}  open · queued")));
+    assert!(shows(&state, "○ ◌"));
     let end = |state: State, conn: &mut store::Connection| {
-        let state = perform(conn, &shell, state, m.clone()).expect("M does not quit");
-        assert!(shows(&state, &format!("running the machine on {claim}")));
+        let state = perform(conn, &shell, state, key('W')).expect("W does not quit");
+        assert!(shows(&state, "draining the queue"));
         let end = ends.recv_timeout(Duration::from_secs(10)).unwrap();
         perform(conn, &shell, state, end).expect("an end does not quit")
     };
     let state = end(state, &mut conn);
     assert!(shows(
         &state,
-        &format!("{claim}: praxis: 0 machines in {}", dir.display())
+        &format!("praxis: 0 machines in {}", dir.display())
     ));
+    assert_eq!(store::snapshot(&conn).unwrap().queued, [claim.clone()]);
     let machine = dir.join(".praxis").join("machines").join("says-who");
     std::fs::write(
         &machine,
@@ -371,9 +371,14 @@ fn m_runs_the_one_machine_in_the_background_and_its_answer_proves_the_claim() {
     .unwrap();
     std::fs::set_permissions(&machine, std::fs::Permissions::from_mode(0o755)).unwrap();
     let state = end(state, &mut conn);
-    assert!(shows(&state, &format!("{claim}: answered, proved")));
-    // The end re-reads the store: the row's glyph is the proved one.
-    assert!(shows(&state, "◉"));
+    assert!(shows(
+        &state,
+        &format!("{claim}: answered, proved, accepted")
+    ));
+    // The end re-reads the store: the row's glyph is the true one, and the
+    // run used the entry up.
+    assert!(shows(&state, "● "));
+    assert!(shows(&state, &format!("{claim}  true")));
     let answer = store::proofs(&conn, &store::snapshot(&conn).unwrap())
         .unwrap()
         .get(&claim)
@@ -384,7 +389,70 @@ fn m_runs_the_one_machine_in_the_background_and_its_answer_proves_the_claim() {
         matches!(ids.as_slice(), [pid, group] if pid == group && !pid.is_empty()),
         "{answer:?}"
     );
-    assert!(store::snapshot(&conn).unwrap().truth.is_empty());
+    let snapshot = store::snapshot(&conn).unwrap();
+    assert_eq!(snapshot.truth, [claim].into());
+    assert!(snapshot.queued.is_empty());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+// Space focuses claims, the selector of many (PD59); `M` queues the focus
+// set, in creation order, and the focus stays; one `W` drains both, the
+// claim that depends on the other after it, each proved and accepted.
+#[test]
+fn space_selects_m_queues_the_focus_set_and_one_w_drains_it() {
+    let dir = std::env::temp_dir().join(format!("praxis-tui-drain-{}", std::process::id()));
+    let (ran, ends) = mpsc::channel();
+    let shell = running(&dir, ran, mpsc::channel().0);
+    let mut conn = store::open(&dir.join(".praxis").join("praxis.db")).unwrap();
+    let first = store::claim(&mut conn, "say first").unwrap();
+    let then = store::compose(
+        &mut conn,
+        &first,
+        &store::Compose {
+            claims: vec!["say then".into()],
+            deps: vec![(store::Ref::New(0), store::Ref::Existing(first.clone()))],
+            ..store::Compose::default()
+        },
+    )
+    .unwrap()
+    .concat();
+    let machine = dir.join(".praxis").join("machines").join("the-machine");
+    std::fs::write(&machine, "#!/bin/sh\nprintf done\n").unwrap();
+    std::fs::set_permissions(&machine, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let state = State::new(
+        read(&conn, &shell.focus, Time::Live).unwrap(),
+        "focus".parse::<Name>().unwrap(),
+        "~/a-test/.praxis".to_owned(),
+        0,
+    );
+    let state = [' ', 'j', ' ', 'M', 'W']
+        .into_iter()
+        .fold(state, |state, c| {
+            perform(
+                &mut conn,
+                &shell,
+                state,
+                Input::Key(KeyEvent::from(KeyCode::Char(c))),
+            )
+            .expect("no key here quits")
+        });
+    assert_eq!(
+        store::snapshot(&conn).unwrap().queued,
+        [first.clone(), then.clone()]
+    );
+    let end = ends.recv_timeout(Duration::from_secs(10)).unwrap();
+    let state = perform(&mut conn, &shell, state, end).expect("an end does not quit");
+    assert!(shows(
+        &state,
+        &format!("{first}: answered, proved, accepted; {then}: answered, proved, accepted")
+    ));
+    let snapshot = store::snapshot(&conn).unwrap();
+    assert_eq!(snapshot.truth, [first.clone(), then.clone()].into());
+    assert_eq!(snapshot.proof.len(), 2);
+    assert_eq!(
+        std::fs::read_to_string(&shell.focus).unwrap(),
+        format!("{first}\n{then}\n")
+    );
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -410,8 +478,8 @@ fn the_detail_pane_lists_the_work_and_w_pages_the_proofs_trace() {
     // `w` before any proof.
     let state = perform(&mut conn, &shell, state, key('w')).expect("w does not quit");
     assert!(shows(&state, &format!("{claim} has no proof")));
-    // Two runs of the folder's one machine: the first exits 1, the second
-    // answers.
+    // Two runs of the folder's one machine, each queued and drained: the
+    // first exits 1, the second answers, and the drain accepts it.
     let fails: &[u8] = b"#!/bin/sh\nprintf failed >&2\nexit 1\n";
     let answers: &[u8] = b"#!/bin/sh\nprintf done\nprintf traced >&2\n";
     let machine = dir.join(".praxis").join("machines").join("the-machine");
@@ -419,6 +487,7 @@ fn the_detail_pane_lists_the_work_and_w_pages_the_proofs_trace() {
         std::fs::write(&machine, script).unwrap();
         std::fs::set_permissions(&machine, std::fs::Permissions::from_mode(0o755)).unwrap();
         let state = perform(&mut conn, &shell, state, key('M')).expect("M does not quit");
+        let state = perform(&mut conn, &shell, state, key('W')).expect("W does not quit");
         let end = ends.recv_timeout(Duration::from_secs(10)).unwrap();
         perform(&mut conn, &shell, state, end).expect("an end does not quit")
     });
@@ -449,8 +518,11 @@ fn the_detail_pane_lists_the_work_and_w_pages_the_proofs_trace() {
     );
     let state = perform(&mut conn, &shell, state, key('w')).expect("w does not quit");
     assert_eq!(pages.try_recv().unwrap(), Page::Bytes(b"traced".to_vec()));
-    // At event 1, the claim, no work had ended and no proof stood.
+    // Two events back, past the accept and the prove, is event 1, the claim:
+    // no work had ended and no proof stood.
     let state = perform(&mut conn, &shell, state, key('[')).expect("[ does not quit");
+    let state = perform(&mut conn, &shell, state, key('[')).expect("[ does not quit");
+    assert!(shows(&state, "at #1 of #3, read-only"));
     assert!(rows.iter().all(|row| !shows(&state, row)));
     let state = perform(&mut conn, &shell, state, key('w')).expect("w does not quit");
     assert!(shows(&state, &format!("{claim} has no proof")));
@@ -502,8 +574,9 @@ fn a_claim_in_flight_frames_the_detail_pane_and_moves_no_text() {
     let (before, none) = look(&state, &heading);
     assert!(before.is_some());
     assert_eq!(none, None);
-    let m = Input::Key(KeyEvent::new(KeyCode::Char('M'), KeyModifiers::SHIFT));
-    let state = perform(&mut conn, &shell, state, m).expect("M does not quit");
+    let key = |c: char| Input::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::SHIFT));
+    let state = perform(&mut conn, &shell, state, key('M')).expect("M does not quit");
+    let state = perform(&mut conn, &shell, state, key('W')).expect("W does not quit");
     // Ticks re-read the store until the run's lease shows.
     let tick = |state: State, conn: &mut store::Connection| {
         std::thread::sleep(Duration::from_millis(50));
@@ -533,7 +606,7 @@ fn a_claim_in_flight_frames_the_detail_pane_and_moves_no_text() {
     assert_eq!(pages.try_recv().unwrap(), Page::Follow(claim.clone()));
     let end = ends.recv_timeout(Duration::from_secs(10)).unwrap();
     let state = perform(&mut conn, &shell, state, end).expect("an end does not quit");
-    let (after, gone) = look(&state, &format!("{claim}  proved"));
+    let (after, gone) = look(&state, &format!("{claim}  true"));
     assert_eq!(after, before);
     assert_eq!(gone, None);
     perform(&mut conn, &shell, state, w).expect("w does not quit");
@@ -569,6 +642,7 @@ fn enter_moves_a_cursor_over_the_detail_panes_rows() {
         std::fs::write(&machine, script).unwrap();
         std::fs::set_permissions(&machine, std::fs::Permissions::from_mode(0o755)).unwrap();
         let state = perform(&mut conn, &shell, state, char('M')).expect("M does not quit");
+        let state = perform(&mut conn, &shell, state, char('W')).expect("W does not quit");
         let end = ends.recv_timeout(Duration::from_secs(10)).unwrap();
         perform(&mut conn, &shell, state, end).expect("an end does not quit")
     });

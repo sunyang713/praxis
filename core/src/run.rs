@@ -5,15 +5,19 @@
 //!
 //! The order at the end is record, prove, release. The fence (P13) refuses a
 //! prove without the live lease. complete-spec `:328-334` releases before
-//! proving; it predates the fence. The run never accepts: the person does
-//! (PD34).
+//! proving; it predates the fence. A run never accepts. A drain runs the
+//! queue's runnable claims one by one and accepts each run that answered
+//! (PD60): the person who starts it accepts what it proves.
 
 use crate::context;
 use crate::delegate::{self, Abort, End, Exit, Status};
+use crate::query::{self, Set};
 use crate::store;
 use praxis_graph::Work;
 use rusqlite::Connection;
+use std::collections::BTreeMap;
 use std::fmt;
+use std::ops::ControlFlow;
 use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
@@ -41,6 +45,9 @@ pub enum Error {
         run: Box<Error>,
         release: praxis_graph::Error,
     },
+    /// `RUNNABLE` does not parse, or names what the graph lacks.
+    Query(query::Error),
+    Unknown(query::Unknown),
 }
 
 impl From<praxis_graph::Error> for Error {
@@ -80,6 +87,8 @@ impl fmt::Display for Error {
             Self::Unreleased { run, release } => {
                 write!(f, "{run}; releasing the lease failed too: {release}")
             }
+            Self::Query(e) => write!(f, "{e}"),
+            Self::Unknown(e) => write!(f, "{e}"),
         }
     }
 }
@@ -91,8 +100,64 @@ impl std::error::Error for Error {
             Self::Cas(e) => Some(e),
             Self::Store(e) => Some(e),
             Self::Io(e) => Some(e),
+            Self::Query(e) => Some(e),
+            Self::Unknown(e) => Some(e),
             Self::Blocked(_) => None,
         }
+    }
+}
+
+/// The claims a drain runs (PD58), as SPEC's derived vocabulary writes them:
+/// queued, ready ("open leaves whose dependencies are all true"), and not
+/// leased.
+pub const RUNNABLE: &str = "(minus (intersect queued (minus (minus (minus * true) (image part *)) (image (converse dep) (minus * true)))) leased)";
+
+/// Runs the runnable claims (`RUNNABLE`) one at a time, in the order
+/// enqueued, each by `run`, and accepts each run that answered (PD60); ends
+/// when none is runnable. Each pass reads the store again, so a claim
+/// enqueued or made ready meanwhile runs too. Its work uses its claim's
+/// entries up (PD58), so a run on a claim enqueued once is its only one. A
+/// refused run or accept ends the drain. Returns each claim it ran, in the
+/// order run, with how its machine ended.
+pub fn drain(
+    conn: &mut Connection,
+    runner: &Runner,
+    machine: &Path,
+) -> Result<Vec<(String, End)>, Error> {
+    let runnable = RUNNABLE.parse::<Set>().map_err(Error::Query)?;
+    match std::iter::repeat(()).try_fold(Vec::new(), |ran: Vec<(String, End)>, ()| {
+        // `RUNNABLE` reads no claim's text, so the structure needs no proof.
+        let next = praxis_graph::snapshot(conn)
+            .map_err(Error::from)
+            .and_then(|snapshot| {
+                query::eval(&runnable, &query::structure(&snapshot, &BTreeMap::new()))
+                    .map_err(Error::Unknown)
+                    .map(|members| {
+                        snapshot
+                            .queued
+                            .into_iter()
+                            .find(|claim| members.contains(claim))
+                    })
+            });
+        match next.and_then(|next| {
+            next.map(|claim| {
+                run(conn, runner, machine, &claim).and_then(|exit| match exit.end {
+                    End::Answered => praxis_graph::accept(conn, &claim)
+                        .map_err(Error::from)
+                        .map(|()| (claim, exit.end)),
+                    End::Unanswered(_) => Ok((claim, exit.end)),
+                })
+            })
+            .transpose()
+        }) {
+            Err(e) => ControlFlow::Break(Err(e)),
+            Ok(None) => ControlFlow::Break(Ok(ran)),
+            Ok(Some(done)) => ControlFlow::Continue(ran.into_iter().chain([done]).collect()),
+        }
+    }) {
+        ControlFlow::Break(drained) => drained,
+        // An endless iterator ends only by a break.
+        ControlFlow::Continue(ran) => Ok(ran),
     }
 }
 

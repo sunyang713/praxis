@@ -173,11 +173,7 @@ fn the_log_reads_back_each_event_with_the_claims_it_names() {
                     request: "build X in Rust".into()
                 }
             ),
-            (
-                4,
-                build.as_str(),
-                Event::Prove(work("the build's hash"))
-            ),
+            (4, build.as_str(), Event::Prove(work("the build's hash"))),
             (5, build.as_str(), Event::Accept),
             (6, build.as_str(), Event::Reject),
         ]
@@ -261,4 +257,55 @@ fn a_prefix_of_the_log_replays_to_the_graph_as_it_stood() {
     };
     assert_eq!(stale(6), Some([design.clone()].into()));
     assert_eq!(stale(7), Some([build.clone()].into()));
+}
+
+// The queue (PD58): a claim is queued while its latest entry is later than
+// its latest work's start, or it has no work, each at the place of its first
+// entry since; a run that starts uses its entries up, a failed one too. The
+// table refuses an update and a delete; a rebuild leaves it, and no past
+// snapshot holds it.
+#[test]
+fn a_claim_is_queued_until_a_run_starts_after_its_entries() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    praxis_graph::init(&conn).unwrap();
+    let [a, b, c] = ["a", "b", "c"].map(|request| praxis_graph::claim(&mut conn, request).unwrap());
+    let queued = |conn: &Connection| praxis_graph::snapshot(conn).unwrap().queued;
+    assert!(queued(&conn).is_empty());
+    // b's second entry keeps its first one's place.
+    praxis_graph::enqueue(&mut conn, &[b.clone(), a.clone()]).unwrap();
+    praxis_graph::enqueue(&mut conn, &[c.clone(), b.clone()]).unwrap();
+    assert_eq!(queued(&conn), [b.clone(), a.clone(), c.clone()]);
+    // A run on b starts after its entries and fails.
+    let started = praxis_graph::now(&conn).unwrap();
+    let failed = praxis_graph::End::Exit(std::num::NonZeroI32::new(1).unwrap());
+    praxis_graph::record(&conn, &b, &work("b's"), failed, started).unwrap();
+    assert_eq!(queued(&conn), [a.clone(), c.clone()]);
+    // Enqueued after that start, b is queued again, last; a work that began
+    // before the entry, a person's prove whose prompt opened then, leaves it.
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    praxis_graph::enqueue(&mut conn, std::slice::from_ref(&b)).unwrap();
+    praxis_graph::record(
+        &conn,
+        &b,
+        &work("b's"),
+        praxis_graph::End::Answered,
+        started,
+    )
+    .unwrap();
+    assert_eq!(queued(&conn), [a.clone(), c.clone(), b.clone()]);
+    // A claim that does not exist refuses the whole enqueue.
+    assert!(matches!(
+        praxis_graph::enqueue(&mut conn, &[a.clone(), "px-9".into()]),
+        Err(Error::NoClaim(id)) if id == "px-9"
+    ));
+    let rows = |conn: &Connection| {
+        conn.query_row("SELECT count(*) FROM queue", [], |r| r.get::<_, i64>(0))
+            .unwrap()
+    };
+    assert_eq!(rows(&conn), 5);
+    assert!(conn.execute("DELETE FROM queue", []).is_err());
+    assert!(conn.execute("UPDATE queue SET ts = ''", []).is_err());
+    praxis_graph::rebuild(&mut conn).unwrap();
+    assert_eq!(queued(&conn), [a, c, b]);
+    assert!(praxis_graph::at(&conn, 3).unwrap().queued.is_empty());
 }

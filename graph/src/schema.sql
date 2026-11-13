@@ -174,6 +174,20 @@ CREATE TABLE IF NOT EXISTS trace (
 );
 CREATE INDEX IF NOT EXISTS trace_of_a_run ON trace (claim, epoch, id);
 
+-- The queue (PD58): each time a person put a claim on it. Live state, like
+-- `token`: no event writes it and a rebuild leaves it. Insert only, by
+-- trigger. A claim is queued while its latest entry is later than its
+-- latest work's start, or it has no work, so a run that starts, a failed one
+-- too, uses its entries up. `id` is the order enqueued, which `ts` alone
+-- leaves tied within one enqueue.
+CREATE TABLE IF NOT EXISTS queue (
+  id    INTEGER PRIMARY KEY,
+  claim TEXT NOT NULL REFERENCES claim,
+  ts    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE TRIGGER IF NOT EXISTS queue_no_update BEFORE UPDATE ON queue BEGIN SELECT RAISE(ABORT, 'the queue is insert only'); END;
+CREATE TRIGGER IF NOT EXISTS queue_no_delete BEFORE DELETE ON queue BEGIN SELECT RAISE(ABORT, 'the queue is insert only'); END;
+
 -- The epoch an event was written under, for events a lease holder writes.
 -- Part of the log: append-only like the rest of it.
 CREATE TABLE IF NOT EXISTS log_fence (

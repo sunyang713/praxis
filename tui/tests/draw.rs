@@ -1,9 +1,9 @@
-//! The layouts: `part` as a forest with folds; `dep` and `supersede` in
-//! layers, every claim above the claims below it, a fork and a merge joined
-//! by tees, components packed apart, and motion along the levels.
+//! The layouts: `part` as a forest; `dep` and `supersede` in layers, every
+//! claim above the claims below it, a fork and a merge joined by tees,
+//! components packed apart, and motion along the levels.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use praxis_tui::draw::{self, Fold, Row};
+use praxis_tui::draw::{self, Row};
 use praxis_tui::layer::{self, Layers, Toward};
 use std::collections::BTreeSet;
 
@@ -21,18 +21,7 @@ fn edges(pairs: &[(&str, &str)]) -> BTreeSet<(String, String)> {
 // Each row as text: a node's glyph is `*`, then its claim.
 fn text(rows: &[Row]) -> Vec<String> {
     rows.iter()
-        .map(|row| {
-            format!(
-                "{}* {}{}",
-                row.before,
-                row.claim,
-                match row.fold {
-                    Fold::Leaf => String::new(),
-                    Fold::Open => " open".to_owned(),
-                    Fold::Folded(hidden) => format!(" +{hidden}"),
-                }
-            )
-        })
+        .map(|row| format!("{}* {}", row.before, row.claim))
         .collect()
 }
 
@@ -46,30 +35,16 @@ fn boxes(layers: &Layers) -> Vec<(&str, usize, usize, usize, usize)> {
 }
 
 #[test]
-fn a_forest_draws_each_root_then_its_parts_and_folds_hide_a_subtree() {
-    let order = claims(&["a", "b", "c", "d", "e"]);
+fn a_forest_draws_each_root_then_its_parts() {
     let below = edges(&[("a", "b"), ("a", "c"), ("c", "d")]);
-    let lay = |folds: &[&str]| {
-        text(&draw::rows(
-            &order,
-            &below,
-            &folds.iter().map(|id| (*id).to_owned()).collect(),
-        ))
-    };
     assert_eq!(
-        lay(&[]),
-        ["* a open", "├─ * b", "└─ * c open", "   └─ * d", "* e"]
+        text(&draw::rows(&claims(&["a", "b", "c", "d", "e"]), &below)),
+        ["* a", "├─ * b", "└─ * c", "   └─ * d", "* e"]
     );
-    assert_eq!(lay(&["c"]), ["* a open", "├─ * b", "└─ * c +1", "* e"]);
-    assert_eq!(lay(&["a"]), ["* a +3", "* e"]);
     // A claim outside the set is not drawn, and its part becomes a root.
     assert_eq!(
-        text(&draw::rows(
-            &claims(&["b", "c", "d"]),
-            &below,
-            &BTreeSet::new()
-        )),
-        ["* b", "* c open", "└─ * d"]
+        text(&draw::rows(&claims(&["b", "c", "d"]), &below)),
+        ["* b", "* c", "└─ * d"]
     );
 }
 

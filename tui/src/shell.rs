@@ -1,7 +1,7 @@
 //! The effects `update` asks for, run against the store, the focus file, and
-//! `praxis run`: the imperative shell around the pure state machine. The
+//! `praxis work`: the imperative shell around the pure state machine. The
 //! terminal loop in `main.rs` drives it with keys, the tick, and the ends of
-//! runs; a test drives it with keys and the ends of runs.
+//! drains; a test drives it with keys and the ends of drains.
 
 use crate::{Effect, Input, Page, Read, State, Time, Write, update};
 use praxis_core::store::{self, Connection};
@@ -13,12 +13,12 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc::Sender;
 
 /// What the shell acts on besides the connection, resolved by `main` at the
-/// boundary (PD25): the `praxis` that runs a machine (PD51); the folder
+/// boundary (PD25): the `praxis` that drains the queue (PD60); the folder
 /// whose `.praxis/` is the open store, as `--store` names it, and the `HOME`
 /// whose `.praxis/machines/` a run reads, both handed to that `praxis`; the
 /// focus file; the TUI as a person's proof records it (PD44, PD47); where a
-/// run reports its end; and where what to page goes, to `main`, which holds
-/// the terminal.
+/// drain reports its end; and where what to page goes, to `main`, which
+/// holds the terminal.
 pub struct Shell {
     pub praxis: PathBuf,
     pub root: PathBuf,
@@ -123,18 +123,21 @@ pub fn perform(conn: &mut Connection, shell: &Shell, state: State, input: Input)
                 Some(e) => perform(conn, shell, state, Input::Failed(e.to_string())),
                 None => Some(state),
             },
-            // The run is `praxis run`, a process of its own (PD51), in the
-            // directory the TUI started in (PD50). It leads its own process
-            // group, so what a terminal and its shell send the TUI's group, a
-            // hangup or a job's end, passes it by, and it outlives the TUI.
-            // The lease it holds is the row's spinner. A thread waits for it
-            // and sends what it printed on `ran`, how the machine ended or
-            // why it never ran.
-            Effect::Run(claim) => match Command::new(&shell.praxis)
-                .arg("run")
+            Effect::Enqueue(claims) => match store::enqueue(conn, &claims).err() {
+                Some(e) => perform(conn, shell, state, Input::Failed(e.to_string())),
+                None => Some(state),
+            },
+            // The drain is `praxis work`, a process of its own (PD51, PD60),
+            // in the directory the TUI started in (PD50). It leads its own
+            // process group, so what a terminal and its shell send the TUI's
+            // group, a hangup or a job's end, passes it by, and it outlives
+            // the TUI. Each run's lease is its row's spinner. A thread waits
+            // for it and sends what it printed on `ran`, a line for each run
+            // or why none ran, the lines joined.
+            Effect::Drain => match Command::new(&shell.praxis)
+                .arg("work")
                 .arg("--store")
                 .arg(&shell.root)
-                .arg(&claim)
                 .env("HOME", &shell.home)
                 .process_group(0)
                 .stdin(Stdio::null())
@@ -147,14 +150,25 @@ pub fn perform(conn: &mut Connection, shell: &Shell, state: State, input: Input)
                         let said = child.wait_with_output().map_or_else(
                             |e| format!("{e}"),
                             |output| {
-                                [&output.stdout, &output.stderr]
+                                let lines: Vec<String> = [&output.stdout, &output.stderr]
                                     .into_iter()
-                                    .map(|bytes| String::from_utf8_lossy(bytes).trim().to_owned())
-                                    .find(|text| !text.is_empty())
-                                    .unwrap_or_else(|| output.status.to_string())
+                                    .flat_map(|bytes| {
+                                        String::from_utf8_lossy(bytes)
+                                            .lines()
+                                            .map(str::trim)
+                                            .filter(|line| !line.is_empty())
+                                            .map(str::to_owned)
+                                            .collect::<Vec<_>>()
+                                    })
+                                    .collect();
+                                if lines.is_empty() {
+                                    output.status.to_string()
+                                } else {
+                                    lines.join("; ")
+                                }
                             },
                         );
-                        ran.send(Input::Ran(format!("{claim}: {said}")))
+                        ran.send(Input::Ran(said))
                     });
                 })
                 .map_err(|e| format!("{}: {e}", shell.praxis.display()))

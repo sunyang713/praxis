@@ -7,7 +7,7 @@ use crate::context::{self, Context, Dependency, Name, NotAName};
 pub use praxis_cas::Hash;
 pub use praxis_graph::{
     Claim, Compose, End, Entry, Event, Execution, Ref, Snapshot, Work, accept, at, claim, compose,
-    log, now, reject, revise, snapshot, work,
+    enqueue, log, now, reject, revise, snapshot, work,
 };
 pub use rusqlite::Connection;
 use std::collections::BTreeMap;

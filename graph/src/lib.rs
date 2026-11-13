@@ -383,6 +383,21 @@ pub fn trace(conn: &Connection, claim: &str) -> Result<Option<Trace>> {
     }))
 }
 
+/// Puts each of `claims` on the queue, in order (PD58). No event: the queue
+/// is live state. Refused whole when one names no claim.
+pub fn enqueue(conn: &mut Connection, claims: &[String]) -> Result<()> {
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    claims.iter().try_for_each(|claim| {
+        exists(&tx, claim)?
+            .then_some(())
+            .ok_or_else(|| Error::NoClaim(claim.clone()))?;
+        tx.execute("INSERT INTO queue (claim) VALUES (?1)", [claim])
+            .map(drop)
+            .map_err(Error::from)
+    })?;
+    tx.commit().map_err(Error::from)
+}
+
 /// The database's clock, in Unix seconds: the one clock every holder shares.
 pub fn now(conn: &Connection) -> Result<f64> {
     conn.query_row("SELECT unixepoch('subsec')", [], |r| r.get(0))
@@ -524,7 +539,17 @@ pub struct Snapshot {
     /// current dependency hashes").
     pub stale: BTreeSet<String>,
     pub leased: BTreeSet<String>,
+    /// The claims on the queue, in the order enqueued (PD58), live as
+    /// `leased` is: each claim whose latest entry is later than its latest
+    /// work's start, or that has no work, at the place of its first entry
+    /// since then.
+    pub queued: Vec<String>,
 }
+
+const QUEUED: &str = "
+SELECT q.claim FROM queue q
+WHERE q.ts > coalesce((SELECT max(w.started) FROM work w WHERE w.claim = q.claim), '')
+GROUP BY q.claim ORDER BY min(q.id)";
 
 const STALE: &str = "
 SELECT d.claim FROM dependency d
@@ -580,6 +605,10 @@ pub fn snapshot(conn: &Connection) -> Result<Snapshot> {
             .collect::<rusqlite::Result<_>>()?,
         stale: ids(STALE)?,
         leased: ids("SELECT claim FROM token WHERE expires > unixepoch('subsec')")?,
+        queued: tx
+            .prepare(QUEUED)?
+            .query_map([], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?,
     };
     tx.commit()?;
     Ok(snapshot)

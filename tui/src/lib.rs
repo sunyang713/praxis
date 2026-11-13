@@ -53,7 +53,7 @@ pub enum Input {
     Created(String),
     /// A read or a write failed.
     Failed(String),
-    /// A machine's run ended, in words: how, or why it never started.
+    /// A drain ended, in words: how each run ended, or why it never began.
     Ran(String),
 }
 
@@ -61,9 +61,11 @@ pub enum Input {
 pub enum Effect {
     Read(Time),
     Write(Write),
-    /// Start `praxis run` on this claim, a process of its own (PD51); what it
+    /// Put these claims on the queue, in order (PD58): live state, no event.
+    Enqueue(Vec<String>),
+    /// Start `praxis work`, the drain, a process of its own (PD60); what it
     /// prints comes back as `Input::Ran`.
-    Run(String),
+    Drain,
     /// Page the blob this hash names: the shell reads it, and `main` hands
     /// the terminal to `less` with it.
     Page(String),
@@ -350,7 +352,6 @@ pub struct State {
     relation: usize,
     cursor: Option<String>,
     pane: Pane,
-    folds: BTreeSet<String>,
     help: bool,
     time: Time,
     mode: Mode,
@@ -396,7 +397,6 @@ impl State {
             relation: 0,
             cursor: None,
             pane: Pane::List,
-            folds: BTreeSet::new(),
             help: false,
             time: Time::Live,
             mode: Mode::Normal,
@@ -418,6 +418,17 @@ impl State {
 
     fn queried(self, query: Query) -> (Self, Vec<Effect>) {
         (Self { query, ..self }, Vec::new())
+    }
+
+    // `claims` onto the queue (PD58), then a read, which shows them queued.
+    fn enqueued(self, claims: Vec<String>) -> (Self, Vec<Effect>) {
+        (
+            Self {
+                message: Some(format!("queued {}", claims.join(" "))),
+                ..self
+            },
+            vec![Effect::Enqueue(claims), Effect::Read(Time::Live)],
+        )
     }
 
     fn prompted(self, purpose: Purpose, text: String) -> (Self, Vec<Effect>) {
@@ -599,7 +610,7 @@ fn screen(state: &State) -> Screen {
                         Way::Up => pairs.into_iter().map(|(a, b)| (b, a)).collect(),
                     };
                     match shape.drawing {
-                        Drawing::Tree => Drawn::Rows(draw::rows(&order, &edges, &state.folds)),
+                        Drawing::Tree => Drawn::Rows(draw::rows(&order, &edges)),
                         Drawing::Layers => Drawn::Layers(layer::layout(&order, &edges)),
                     }
                 })
@@ -827,20 +838,20 @@ const KEYS: &[Key] = &[
             (Pane::List, None) => (state, Vec::new()),
         },
     },
+    // The focus file, not the log, so no capital (PD30); the selector of
+    // many claims, as `M` reads it (PD59).
     Key {
         codes: &[KeyCode::Char(' ')],
         control: false,
         label: "Space",
-        help: "fold or unfold (part)",
+        help: "focus or unfocus the claim",
         act: |state| {
             state.on_claim(|state, x| {
-                (
-                    State {
-                        folds: &state.folds ^ &BTreeSet::from([x]),
-                        ..state
-                    },
-                    Vec::new(),
-                )
+                let effects = vec![
+                    Effect::Focus(&state.read.focus ^ &BTreeSet::from([x])),
+                    Effect::Read(state.time),
+                ];
+                (state, effects)
             })
         },
     },
@@ -940,21 +951,6 @@ const KEYS: &[Key] = &[
             })
         },
     },
-    Key {
-        codes: &[KeyCode::Char('m')],
-        control: false,
-        label: "m",
-        help: "focus or unfocus the claim",
-        act: |state| {
-            state.on_claim(|state, x| {
-                let effects = vec![
-                    Effect::Focus(&state.read.focus ^ &BTreeSet::from([x])),
-                    Effect::Read(state.time),
-                ];
-                (state, effects)
-            })
-        },
-    },
     // The writes, each a capital (PD30).
     Key {
         codes: &[KeyCode::Char('C')],
@@ -1011,22 +1007,52 @@ const KEYS: &[Key] = &[
             })
         },
     },
+    // The focus set, in creation order, when it holds a claim; else the
+    // cursor's claim. The focus stays (PD59).
     Key {
         codes: &[KeyCode::Char('M')],
         control: false,
         label: "M",
-        help: "run the machine on it, in the background",
+        help: "queue the focused claims, else this one",
         act: |state| {
             state.live(|state| {
-                state.on_claim(|state, x| {
-                    (
-                        State {
-                            message: Some(format!("running the machine on {x}")),
-                            ..state
-                        },
-                        vec![Effect::Run(x)],
-                    )
-                })
+                let focused: Vec<String> =
+                    state
+                        .world
+                        .sets
+                        .get(&state.focus)
+                        .map_or_else(Vec::new, |focus| {
+                            state
+                                .read
+                                .snapshot
+                                .claims
+                                .iter()
+                                .map(|claim| claim.id.clone())
+                                .filter(|id| focus.contains(id))
+                                .collect()
+                        });
+                if focused.is_empty() {
+                    state.on_claim(|state, x| state.enqueued(vec![x]))
+                } else {
+                    state.enqueued(focused)
+                }
+            })
+        },
+    },
+    Key {
+        codes: &[KeyCode::Char('W')],
+        control: false,
+        label: "W",
+        help: "drain the queue, accepting each answer",
+        act: |state| {
+            state.live(|state| {
+                (
+                    State {
+                        message: Some("draining the queue".to_owned()),
+                        ..state
+                    },
+                    vec![Effect::Drain],
+                )
             })
         },
     },
@@ -1288,20 +1314,7 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                                         claims: vec![text],
                                         ..(shape.plan)(vec![edge])
                                     };
-                                    (
-                                        // The new claim shows: its whole
-                                        // unfolds.
-                                        State {
-                                            folds: normal
-                                                .folds
-                                                .iter()
-                                                .filter(|id| **id != on)
-                                                .cloned()
-                                                .collect(),
-                                            ..normal
-                                        },
-                                        write(Write::Compose { on, plan }),
-                                    )
+                                    (normal, write(Write::Compose { on, plan }))
                                 }
                                 None => normal.told("the relation is gone"),
                             }

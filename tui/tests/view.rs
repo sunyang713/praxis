@@ -213,7 +213,7 @@ fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
     let state = home(&conn, &focus);
     let state = press(&mut conn, &focus, state, &plain("t"));
     assert_eq!(term(&state), "true");
-    let state = press(&mut conn, &focus, state, &plain("mf"));
+    let state = press(&mut conn, &focus, state, &plain(" f"));
     assert_eq!(term(&state), "(intersect true focus)");
     // `>` replaces the base and keeps the narrowing (PD56); Esc steps out to
     // the base before it and keeps the narrowing, and with no `>` left to

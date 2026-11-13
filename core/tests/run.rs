@@ -423,6 +423,119 @@ fn a_held_claim_does_not_run() {
     assert!(work(&g.conn, &g.build).is_empty());
 }
 
+// A store in memory with claims `first`, `then` (which depends on `first`),
+// `fails`, `whole` (which has a part), and `idle`, each by its request.
+fn queue() -> (Connection, BTreeMap<&'static str, String>) {
+    let mut conn = Connection::open_in_memory().unwrap();
+    praxis_graph::init(&conn).unwrap();
+    praxis_cas::init(&conn).unwrap();
+    let mut claim = |request| praxis_graph::claim(&mut conn, request).unwrap();
+    let [first, fails, whole, idle] = ["first", "fails", "whole", "idle"].map(&mut claim);
+    let new = |conn: &mut Connection, on: &str, request: &str, plan: Compose| {
+        praxis_graph::compose(
+            conn,
+            on,
+            &Compose {
+                claims: vec![request.into()],
+                ..plan
+            },
+        )
+        .unwrap()
+        .concat()
+    };
+    let then = new(
+        &mut conn,
+        &first,
+        "then",
+        Compose {
+            deps: vec![(Ref::New(0), Ref::Existing(first.clone()))],
+            ..Compose::default()
+        },
+    );
+    let part = new(
+        &mut conn,
+        &whole,
+        "a part",
+        Compose {
+            parts: vec![(Ref::New(0), Ref::Existing(whole.clone()))],
+            ..Compose::default()
+        },
+    );
+    let ids = BTreeMap::from([
+        ("first", first),
+        ("then", then),
+        ("fails", fails),
+        ("whole", whole),
+        ("part", part),
+        ("idle", idle),
+    ]);
+    (conn, ids)
+}
+
+// A drain (PD60) runs the runnable claims (PD58) one at a time, in the order
+// enqueued, and accepts each that answered. `then` comes first in the queue
+// but waits on `first`, which the drain accepts; `fails` runs, fails, and its
+// entry is used up; `whole` has a part, so it is no leaf and never runs; and
+// `idle` was never enqueued. A second drain finds nothing to run.
+#[test]
+fn a_drain_runs_the_runnable_claims_in_the_order_enqueued_and_accepts_each_answer() {
+    let (mut conn, ids) = queue();
+    let id = |name: &str| ids.get(name).cloned().unwrap();
+    let machine = script(
+        "drain-answers",
+        "if grep -q fails; then exit 1; fi; printf done",
+    );
+    praxis_graph::enqueue(&mut conn, &["then", "fails", "first", "whole"].map(id)).unwrap();
+    let ran = run::drain(&mut conn, &runner(LIMIT), &machine).unwrap();
+    assert_eq!(
+        ran,
+        [
+            (
+                id("fails"),
+                End::Unanswered(Abort::Exit(NonZeroI32::new(1).unwrap()))
+            ),
+            (id("first"), End::Answered),
+            (id("then"), End::Answered),
+        ]
+    );
+    let snapshot = praxis_graph::snapshot(&conn).unwrap();
+    assert_eq!(snapshot.truth, [id("first"), id("then")].into());
+    assert_eq!(snapshot.proof.len(), 2);
+    assert_eq!(snapshot.queued, [id("whole")]);
+    assert!(
+        run::drain(&mut conn, &runner(LIMIT), &machine)
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(praxis_graph::work(&conn).unwrap().len(), 3);
+}
+
+// A refused run ends the drain: `then`'s dependency is true with no proof to
+// hand on, so the run is blocked and leaves `then` queued, with no work.
+#[test]
+fn a_refused_run_ends_the_drain_and_leaves_its_claim_queued() {
+    let (mut conn, ids) = queue();
+    let id = |name: &str| ids.get(name).cloned().unwrap();
+    praxis_graph::accept(&mut conn, &id("first")).unwrap();
+    praxis_graph::enqueue(&mut conn, &[id("then")]).unwrap();
+    let refused = run::drain(&mut conn, &runner(LIMIT), &script("drain-blocked", "cat"));
+    assert!(matches!(refused, Err(Error::Blocked(claim)) if claim == id("first")));
+    assert_eq!(praxis_graph::snapshot(&conn).unwrap().queued, [id("then")]);
+    assert!(praxis_graph::work(&conn).unwrap().is_empty());
+}
+
+// `RUNNABLE` is SPEC's row for it, word for word.
+#[test]
+fn runnable_is_the_specs_query() {
+    let spec = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../SPEC.md")).unwrap();
+    assert!(
+        spec.lines().any(|line| line.starts_with("| runnable")
+            && line.ends_with(&format!("`{}` |", run::RUNNABLE))),
+        "{}",
+        run::RUNNABLE
+    );
+}
+
 // `praxis/machines/claude-once` through the `claude` that PATH finds, on a
 // claim of its own in a store in memory. It calls the model, so it runs only
 // by name, from the HOME the model's login lives in:

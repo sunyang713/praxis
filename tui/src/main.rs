@@ -1,8 +1,8 @@
 //! The TUI's boundary. It reads `HOME` and its arguments once and resolves
 //! the store and its focus file, `--store DIR`'s or the nearest from here up
-//! (PD53), and the `praxis` that runs a machine (PD51), then loops:
+//! (PD53), and the `praxis` that drains the queue (PD60), then loops:
 //! one frame, then the inputs that arrived, a key or the tick (PD20), and the
-//! end of any run, through `shell::perform`, then each trace to page, for
+//! end of any drain, through `shell::perform`, then each trace to page, for
 //! which it hands the terminal to `less` and takes it back. Every error that
 //! ends the program reaches `main`, which restores the terminal and prints
 //! it.
