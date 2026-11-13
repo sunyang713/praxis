@@ -1,8 +1,9 @@
 //! What a frame shows: a blank flag takes no color, the detail pane lists
 //! ids in creation order, time mode prints the event at N, the help pane
 //! sits under the list, and the query bar's term is reduced, which Esc steps
-//! out of and the toggles edit (PD29). No lowercase key writes (PD30). A
-//! sort orders the list (PD31).
+//! out of and the toggles edit (PD29); `t` keeps the claims not yet accepted
+//! and their roots (P56). No lowercase key writes (PD30). A sort orders the
+//! list (PD31).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_core::query::Name;
@@ -197,11 +198,8 @@ fn the_help_pane_sits_under_the_list() {
 
 #[test]
 fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
+    // Neither claim accepted, so `t` keeps both, and Space has px-1 to focus.
     let (mut conn, focus) = store("narrow", 1);
-    ["px-2", "px-1"].into_iter().for_each(|claim| {
-        store::prove(&mut conn, claim, b"a test", b"done", 0.0).unwrap();
-        store::accept(&mut conn, claim).unwrap();
-    });
     let term = |state: &State| {
         bar(state, 200)
             .strip_prefix(" part  dep  supersede   ")
@@ -212,9 +210,9 @@ fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
     // Each toggle joins one intersection, and `*` drops from it.
     let state = home(&conn, &focus);
     let state = press(&mut conn, &focus, state, &plain("t"));
-    assert_eq!(term(&state), "true");
+    assert_eq!(term(&state), "(minus * true)");
     let state = press(&mut conn, &focus, state, &plain(" f"));
-    assert_eq!(term(&state), "(intersect true focus)");
+    assert_eq!(term(&state), "(intersect (minus * true) focus)");
     // `>` replaces the base and keeps the narrowing (PD56); Esc steps out to
     // the base before it and keeps the narrowing, and with no `>` left to
     // step out of does nothing.
@@ -223,12 +221,12 @@ fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
     let state = press(&mut conn, &focus, state, &[enter]);
     assert_eq!(
         term(&state),
-        "(intersect (union \"px-1\" (image (closure (converse part)) \"px-1\")) true focus)"
+        "(intersect (union \"px-1\" (image (closure (converse part)) \"px-1\")) (minus * true) focus)"
     );
     let state = press(&mut conn, &focus, state, &[esc]);
-    assert_eq!(term(&state), "(intersect true focus)");
+    assert_eq!(term(&state), "(intersect (minus * true) focus)");
     let state = press(&mut conn, &focus, state, &[esc]);
-    assert_eq!(term(&state), "(intersect true focus)");
+    assert_eq!(term(&state), "(intersect (minus * true) focus)");
     let state = press(&mut conn, &focus, state, &plain("t"));
     assert_eq!(term(&state), "focus");
     // A toggle takes its term off a typed query too.
@@ -239,7 +237,7 @@ fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
         &[
             plain(":"),
             vec![KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL)],
-            plain("(intersect true focus)"),
+            plain("(intersect (minus * true) focus)"),
             vec![KeyEvent::from(KeyCode::Enter)],
             plain("t"),
         ]
@@ -248,6 +246,40 @@ fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
     assert_eq!(term(&state), "focus");
     let state = press(&mut conn, &focus, state, &plain("f"));
     assert_eq!(term(&state), "*");
+    std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+}
+
+// `t` narrows to the claims not yet accepted (P56). A true claim's parts are
+// true (`accept_needs_true_parts`), so every claim left keeps its parent, and
+// `part`'s tree its roots.
+#[test]
+fn t_narrows_to_the_claims_not_yet_accepted_and_keeps_their_roots() {
+    let (mut conn, focus) = store("unaccepted", 2);
+    store::prove(&mut conn, "px-2", b"a test", b"done", 0.0).unwrap();
+    store::accept(&mut conn, "px-2").unwrap();
+    // The list's line holding `row`, and the column it starts at.
+    let row = |state: &State, row: &str| {
+        lines(&frame(state, area(120)))
+            .into_iter()
+            .enumerate()
+            .find_map(|(y, line)| {
+                let list: String = line.chars().take(60).collect();
+                list.find(row).map(|x| (y, list[..x].chars().count()))
+            })
+    };
+    let state = home(&conn, &focus);
+    assert!(row(&state, "px-2 part 0").is_some());
+    let state = press(&mut conn, &focus, state, &plain("t"));
+    assert_eq!(row(&state, "px-2 part 0"), None);
+    let (root, under) = row(&state, "px-1 Ship").unwrap();
+    let (part, inset) = row(&state, "px-3 part 1").unwrap();
+    assert!(
+        root < part && under < inset,
+        "{:#?}",
+        lines(&frame(&state, area(120)))
+    );
+    let state = press(&mut conn, &focus, state, &plain("t"));
+    assert!(row(&state, "px-2 part 0").is_some());
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
 }
 

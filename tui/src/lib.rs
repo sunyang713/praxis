@@ -490,16 +490,18 @@ impl State {
         }
     }
 
-    fn toggled(self, set: &str) -> (Self, Vec<Effect>) {
-        match self
-            .world
-            .sets
-            .keys()
-            .find(|name| name.to_string() == set)
-            .map(|name| Set::Named(name.clone()))
-        {
-            // On if the printed term lacks it, else off, wherever it stands.
-            Some(term) => {
+    // The set `text` writes: on if the printed term lacks it, else off,
+    // wherever it stands; refused when the world lacks a name in it.
+    fn toggled(self, text: &str) -> (Self, Vec<Effect>) {
+        match text
+            .parse::<Set>()
+            .map_err(|error| error.to_string())
+            .and_then(|term| {
+                query::eval(&term, &self.world)
+                    .map(|_| term)
+                    .map_err(|unknown| unknown.to_string())
+            }) {
+            Ok(term) => {
                 let query = if terms(&self.query.set()).contains(&term) {
                     self.query.edited(|kept| *kept == term, None)
                 } else {
@@ -507,7 +509,13 @@ impl State {
                 };
                 self.queried(query)
             }
-            None => self.told(format!("no set is named {set}")),
+            Err(error) => (
+                Self {
+                    message: Some(error),
+                    ..self
+                },
+                Vec::new(),
+            ),
         }
     }
 
@@ -889,8 +897,8 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Char('t')],
         control: false,
         label: "t",
-        help: "only true claims, or all",
-        act: |state| state.toggled("true"),
+        help: "only claims not yet accepted, or all",
+        act: |state| state.toggled("(minus * true)"),
     },
     Key {
         codes: &[KeyCode::Char('i')],
