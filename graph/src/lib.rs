@@ -421,10 +421,11 @@ pub fn reject(conn: &mut Connection, claim: &str) -> Result<()> {
 /// `WHERE`.
 pub fn acquire(conn: &Connection, claim: &str, holder: &str, lease: Duration) -> Result<Token> {
     conn.query_row(
-        "INSERT INTO token (claim, holder, epoch, expires)
-         VALUES (?1, ?2, 1, unixepoch('subsec') + ?3)
+        "INSERT INTO token (claim, holder, epoch, expires, started)
+         VALUES (?1, ?2, 1, unixepoch('subsec') + ?3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
          ON CONFLICT (claim) DO UPDATE
-           SET holder = excluded.holder, epoch = token.epoch + 1, expires = excluded.expires
+           SET holder = excluded.holder, epoch = token.epoch + 1, expires = excluded.expires,
+               started = excluded.started
            WHERE token.expires <= unixepoch('subsec')
          RETURNING epoch",
         params![claim, holder, lease.as_secs_f64()],
@@ -539,20 +540,27 @@ pub struct Snapshot {
     /// current dependency hashes").
     pub stale: BTreeSet<String>,
     pub leased: BTreeSet<String>,
-    /// The claims on the queue, in the order enqueued (PD58), live as
-    /// `leased` is: each claim whose latest entry is later than the latest
-    /// lease taken on it and its latest work's start, or that has neither,
-    /// at the place of its first entry since then (PD63).
+    /// The claims on the queue (PD58, PD64), live as `leased` is: each claim
+    /// in flight, by when its run started, then each claim with an entry
+    /// later than its latest run's start, the lease's or the work's, at the
+    /// place of its first entry since. A run uses up the entries before its
+    /// start; its claim stays queued while it is in flight, and a killed
+    /// run's claim does not come back.
     pub queued: Vec<String>,
 }
 
 const QUEUED: &str = "
-SELECT q.claim FROM queue q
-WHERE q.ts > coalesce((
-  SELECT max(ts) FROM (
-    SELECT t.ts FROM taken t WHERE t.claim = q.claim
-    UNION ALL SELECT w.started FROM work w WHERE w.claim = q.claim)), '')
-GROUP BY q.claim ORDER BY min(q.id)";
+SELECT claim FROM (
+  SELECT claim, 0 AS rank, started AS place FROM token WHERE expires > unixepoch('subsec')
+  UNION ALL
+  SELECT q.claim, 1, min(q.id) FROM queue q
+  WHERE q.claim NOT IN (SELECT claim FROM token WHERE expires > unixepoch('subsec'))
+    AND q.ts > coalesce((
+      SELECT max(started) FROM (
+        SELECT w.started FROM work w WHERE w.claim = q.claim
+        UNION ALL SELECT t.started FROM token t WHERE t.claim = q.claim)), '')
+  GROUP BY q.claim)
+ORDER BY rank, place";
 
 const STALE: &str = "
 SELECT d.claim FROM dependency d

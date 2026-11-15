@@ -128,11 +128,14 @@ BEGIN SELECT RAISE(ABORT, 'unresolved parts block accept'); END;
 -- lease is held while `expires` is ahead of the database's own clock, the one
 -- clock every holder shares. The row outlives its leases, so `epoch` only
 -- grows: a holder whose lease lapsed can never write as its successor.
+-- `started` is when the lease at `epoch` was taken: the start of the run that
+-- holds it, which a run killed before its end records nowhere else (PD64).
 CREATE TABLE IF NOT EXISTS token (
   claim   TEXT PRIMARY KEY REFERENCES claim,
   holder  TEXT NOT NULL,
   epoch   INTEGER NOT NULL CHECK (epoch > 0),
-  expires REAL NOT NULL
+  expires REAL NOT NULL,
+  started TEXT NOT NULL
 );
 CREATE TRIGGER IF NOT EXISTS token_keeps_its_epoch BEFORE DELETE ON token
 BEGIN SELECT RAISE(ABORT, 'a token row keeps its epoch'); END;
@@ -176,11 +179,13 @@ CREATE INDEX IF NOT EXISTS trace_of_a_run ON trace (claim, epoch, id);
 
 -- The queue (PD58): each time a person put a claim on it. Live state, like
 -- `token`: no event writes it and a rebuild leaves it. Insert only, by
--- trigger. A claim is queued while its latest entry is later than the
--- latest lease taken on it and its latest work's start, or it has neither,
--- so a run uses its entries up as it takes its lease, a run that fails or is
--- killed too, and a person's prove as its prompt opens (PD63). `id` is the
--- order enqueued, which `ts` alone leaves tied within one enqueue.
+-- trigger. An entry is used up by a run that started after it, once that run
+-- is over: its work recorded, or its lease no longer live, a run killed
+-- before its end too, whose claim does not come back. A claim is queued while
+-- its latest entry is not used up, so a claim in flight is queued; a person's
+-- prove, which takes no lease, uses up the entries before its prompt opened
+-- (PD64). `id` is the order enqueued, which `ts` alone leaves tied within
+-- one enqueue.
 CREATE TABLE IF NOT EXISTS queue (
   id    INTEGER PRIMARY KEY,
   claim TEXT NOT NULL REFERENCES claim,
@@ -188,22 +193,6 @@ CREATE TABLE IF NOT EXISTS queue (
 );
 CREATE TRIGGER IF NOT EXISTS queue_no_update BEFORE UPDATE ON queue BEGIN SELECT RAISE(ABORT, 'the queue is insert only'); END;
 CREATE TRIGGER IF NOT EXISTS queue_no_delete BEFORE DELETE ON queue BEGIN SELECT RAISE(ABORT, 'the queue is insert only'); END;
-
--- Each lease taken on a claim, and when (PD63): the start of the run that
--- holds it. Written by trigger in the statement that takes the lease, so no
--- holder can take one without it. Live state, like `token`; insert only.
-CREATE TABLE IF NOT EXISTS taken (
-  claim TEXT NOT NULL REFERENCES claim,
-  epoch INTEGER NOT NULL,
-  ts    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  PRIMARY KEY (claim, epoch)
-);
-CREATE TRIGGER IF NOT EXISTS taken_no_update BEFORE UPDATE ON taken BEGIN SELECT RAISE(ABORT, 'taken is insert only'); END;
-CREATE TRIGGER IF NOT EXISTS taken_no_delete BEFORE DELETE ON taken BEGIN SELECT RAISE(ABORT, 'taken is insert only'); END;
-CREATE TRIGGER IF NOT EXISTS token_taken AFTER INSERT ON token
-BEGIN INSERT INTO taken (claim, epoch) VALUES (NEW.claim, NEW.epoch); END;
-CREATE TRIGGER IF NOT EXISTS token_taken_again AFTER UPDATE OF epoch ON token
-BEGIN INSERT INTO taken (claim, epoch) VALUES (NEW.claim, NEW.epoch); END;
 
 -- The epoch an event was written under, for events a lease holder writes.
 -- Part of the log: append-only like the rest of it.
