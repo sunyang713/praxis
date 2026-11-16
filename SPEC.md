@@ -32,7 +32,7 @@ flowchart TB
 |---|---|---|
 | Graph: log, projections, invariants, lease, queue, snapshot, the log read back and replayed to a prefix, a run's trace as it arrives | built | [`graph/`](graph/src/lib.rs), [`schema.sql`](graph/src/schema.sql) |
 | CAS | built | [`cas/`](cas/src/lib.rs) |
-| Machines: delegates, context, runner, work, drain | built; naming machines unbuilt (Open) | [`core/`](core/src/lib.rs) |
+| Machines: delegates, context, runner, work, drain | built | [`core/`](core/src/lib.rs) |
 | Query | built | [`query.rs`](core/src/query.rs) |
 | Store: what every interface opens | built | [`store.rs`](core/src/store.rs) |
 | API: the read and the write a wire protocol carries | built | [`api.rs`](core/src/api.rs) |
@@ -133,7 +133,7 @@ A machine is one command (PD40, PD41). Praxis runs every machine the same way: t
 | stderr | the trace |
 | exit code | whether it answered: 0 answered; any other code did not |
 
-A machine is no judge. An answer proves the claim, and the person accepts it or not (PD34); a run never accepts, and a drain the person starts accepts each run that answered (PD60). An LLM wrapped in a script, a compiler, a proof checker: each is a machine, and what it calls and how is the script's (PD35). A person who types a proof is one more machine (PD32). The first is `praxis/machines/claude-once`: the wrapper (PD35) and the context to `claude -p --output-format stream-json --verbose` under a session id it picks (PD45). Each event, one JSON object a line, goes to stderr as it arrives, and what `claude` wrote on its own stderr follows it (PD54); the stream's last line is a `result`, and its `result` text, read by `jq`, is the answer on stdout. Its exit is `claude`'s; when `claude` exits 0 and the stream ends on no `result`, `jq -e`'s 4. `--print` refuses stream-json without `--verbose` ("When using --print, --output-format=stream-json requires --verbose", `claude` 2.1.311).
+A machine is no judge. An answer proves the claim, and the person accepts it or not (PD34); a run never accepts, and a drain the person starts accepts each run that answered (PD60). An LLM wrapped in a script, a compiler, a proof checker: each is a machine, and what it calls and how is the script's (PD35). A person who types a proof is one more machine (PD32). The first is `praxis/machines/claude-once`: the wrapper (PD35) and the context to `claude -p --output-format stream-json --verbose` under a session id it picks (PD45). Each event, one JSON object a line, goes to stderr as it arrives, and what `claude` wrote on its own stderr follows it (PD54); the stream's last line is a `result`, and its `result` text, read by `jq`, is the answer on stdout. Its exit is `claude`'s.
 
 ### Delegates
 
@@ -161,13 +161,13 @@ Each execution of a machine on a claim is a row of `work`, however it ended (PD3
 
 The prove of a work that answered carries its four hashes into the log, so the log alone restores a proof whose work was pruned. A work is recorded before its prove, so it stands when the prove is refused. `work` reads every execution back in the order recorded, each with its `id`, the row's number in that order.
 
-While a machine runs, each piece of its stderr is a row of `trace (id, claim, epoch, bytes)` as it arrives, under the epoch of the lease the run holds (PD55): live state like `work`, which no event writes and a rebuild leaves, and unfenced as `record` is, so the last pieces of a run that outlasted its lease are kept. `trace` reads the claim's last run under a lease from its start, in one statement: its lease's epoch, whether that lease is live, and its pieces joined in order. A run writes its pieces before it releases its lease, so a read that finds the lease no longer live finds every piece. `follow` writes that trace to a writer, what has arrived and then each tick what arrives, until the run ends, another run takes the claim, or the writer closes, so a viewer that comes late reads from the start and then follows (P47). Joined, a run's pieces are its work's trace; they stay beside the whole in the CAS until pruning (Open).
+While a machine runs, each piece of its stderr is a row of `trace (id, claim, epoch, bytes)` as it arrives, under the epoch of the lease the run holds (PD55): live state like `work`, which no event writes and a rebuild leaves, and unfenced as `record` is, so the last pieces of a run that outlasted its lease are kept. `trace` reads the claim's last run under a lease from its start, in one statement: its lease's epoch, whether that lease is live, and its pieces joined in order. A run writes its pieces before it releases its lease, so a read that finds the lease no longer live finds every piece. `follow` writes that trace to a writer, what has arrived and then each tick what arrives, until the run ends, another run takes the claim, or the writer closes, so a viewer that comes late reads from the start and then follows (P47). Joined, a run's pieces are its work's trace; they stay beside the whole in the CAS, and nothing prunes either.
 
 A person's proof is work too (PD32, PD44). Its machine is the interface, PD14 records `interface <name> <abbrev>` and, for the MCP, `client <name> <version>` from `initialize`'s `clientInfo`; an interface's abbrev is the first six hex digits of the SHA-256 of its executable, read once at its boundary (PD47), the rule a script's identity follows; its context is the claim's as it reads at that moment; its trace and its answer are the text; it starts when the TUI's prompt opens, or at the MCP's call.
 
 ### The view
 
-A trace's format is its machine's, and Praxis reads none (PD17). A person reads a trace through the view (PD57): one filter, `~/.praxis/view`, a trace on stdin and text on stdout, which renders the formats it knows and passes every other byte through unchanged, a line out as soon as it is in. It belongs to the format, not to a machine, since every machine that runs `claude -p` writes the same stream, and not to an interface, since an interface that read a format would be Praxis reading one. Prior art: git's `textconv`, `less`'s `LESSOPEN`. Its first format is Claude Code's events, which stream-json writes one to a line and a session transcript shares, rendered by our own code (`praxis/view`, a Rust binary that imports no Praxis crate):
+A trace's format is its machine's, and Praxis reads none (PD17). A person reads a trace through the view (PD57): one filter, `~/.praxis/view`, a trace on stdin and text on stdout, which renders the formats it knows and passes every other byte through unchanged, a line out as soon as it is in. It belongs to the format, not to a machine, since every machine that runs `claude -p` writes the same stream, and not to an interface, since an interface that read a format would be Praxis reading one. Its first format is Claude Code's events, which stream-json writes one to a line and a session transcript shares, rendered by our own code (`praxis/view`, a Rust binary that imports no Praxis crate):
 
 | Line | Text |
 |---|---|
@@ -177,7 +177,7 @@ A trace's format is its machine's, and Praxis reads none (PD17). A person reads 
 | `result` | dim, red on an error: `──`, its subtype, `turns`, cost, seconds |
 | any other line | its bytes, as they came |
 
-Each line opens and closes its own color, since `less -R` keeps one within a line only. The look is a candidate, judged on screen (P29).
+Each line opens and closes its own color, since `less -R` keeps one within a line only. The look is a candidate, judged on screen.
 
 ### Context
 
@@ -410,30 +410,12 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | Git or any version control inside Praxis | PD17 |
 | CAS manifests and file trees | PD17 |
 | Capability tokens and roles | PD10 |
-| The March benchmarks as evidence | PD7 |
 | A state machine over steps: the automaton, its notation, bindings of two kinds | PD40, PD41 |
 | A drain that starts on its own | PD60 |
 
 ## Open
 
-| Question | State |
-|---|---|
-| Relation union is not a primitive, so the reject cascade (the closure of `part ∪ (converse dep)`) has no query | open, no caller |
-| Who accepts through the MCP | deferred (PD6); the person accepts (PD34), by hand or through a drain (PD60), and the TUI and the MCP accept for now (PD27), so an LLM session that proves can accept its own proof |
-| The receipt cursor | deferred with PD6 |
-| Naming one machine among several for a run | no caller: `praxis/machines/` holds one |
-| Pruning the work, and a finished run's pieces of trace, which repeat its whole trace in the CAS | no caller |
-| An edge between two claims that exist, from the TUI: its creates join the cursor's claim only to a new one | no caller in the TUI; the MCP's `mutate` writes one (PD27) |
-| Keys and glyphs | candidates on screen; the user judges them |
-| What `dep` means. On truth, `part` and `dep` are one AND: accept waits on both, and reject cascades along both. On work, only `dep` puts its claim's proof in the context and blocks a run. Is a `dep` a premise, whose proof the work consumes, or an order with no data? | open: derived from first principles, then tested on three claims in a scratch store (a plan, the harness snapshot; a proof, √2 is irrational; a design, the lease) |
-| OR: between claims (prove A or B), between ways to prove one claim, or both | open, with `dep` |
-| NOT: an edge (x refutes y), a truth state, or a claim about a claim. The truth states are open, proved, and true; none is false | open, with `dep` |
-| One relation set with a node per connective, or one relation per connective | open, with `dep` |
-| A design's arcs (component A sends to B) relate the things claims describe, not claims: edges, or the claims' content | open, with `dep` |
-| `revise` (a new request, the same id) and `supersede` (a new claim replaces one): two ways to say time, or two things | open, with `dep` |
-| A traverser: a session that reads only along edges from the claims it holds, where the MCP's `query` reads `*`. What bounds it (edges, a depth, a budget), and what is left for it once the queue runs the ready claims | open, after `dep` |
-| Emergent claims: what a machine may give besides an answer (a candidate: subclaims), where it may write (a candidate: only below its own claim), and who finds that a new claim already exists, when its writer sees only its own | open, after `dep`; precedents: a proof assistant's tactic (a goal closed or replaced by subgoals), stigmergy (Grassé), mission command, Hayek's "The Use of Knowledge in Society" |
-| A similarity read, `(near "text")` beside `match` (PD24), to find an emergent claim that already exists and a traverser's entry | no caller; waits on emergent claims |
+This file holds what is decided and built. djs keeps the open questions and the work in one list, `~/workspace/.tmp/praxis/TRACKER.md`; a question settled lands here as a decision.
 
 ## Decisions
 
@@ -445,7 +427,7 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | PD4 | No s-expressions; each object takes the form it already has: proof detail as typed tables, configuration as arguments. Revisit for a tree of terms (done by PD19). | 2026-11-06 |
 | PD5 | Praxis owns the LLM call: a function is a prompt run through one `claude` wrapper, or an executable. A rule of djs's deployment since PD17. Since PD41 every machine is an executable, and one that calls `claude` runs the wrapper itself. | 2026-11-06 |
 | PD6 | Who accepts stays open; `auto-accept` on a final is the only accept path until a machine needs an acceptor. Since PD34 and PD40 there is no `auto-accept`: the person accepts. Since PD60, a drain the person starts accepts each run that answered. | deferred |
-| PD7 | The March benchmarks are not evidence. | 2026-11-06 |
+| PD7 | The March benchmarks, `praxis-bench-analysis.md` and `praxis-adversarial-bench.md`, are not evidence: no design choice cites them. | 2026-11-06 |
 | PD8 | Praxis lives in djs as `praxis/`, extractable: no path leaves it. | 2026-11-06 |
 | PD9 | Leaves `cas`, `graph`, `machine` import nothing; `core` composes them; `cli`, `mcp`, `tui` import `core` only. Since PD40 the leaves are `cas` and `graph`. | 2026-11-06 |
 | PD10 | Tokens are the claim mutex and nothing more: one universal role, not a crate. | 2026-11-06 |
