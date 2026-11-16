@@ -35,7 +35,7 @@ flowchart TB
 | Machines: delegates, context, runner, work, drain | built | [`core/`](core/src/lib.rs) |
 | Query | built | [`query.rs`](core/src/query.rs) |
 | Store: what every interface opens | built | [`store.rs`](core/src/store.rs) |
-| Many stores, status from the entries held and the trusted base (PD65) | decided; one store built | — |
+| Many stores (PD65) | decided; one store built | — |
 | API: the read and the write a wire protocol carries | built | [`api.rs`](core/src/api.rs) |
 | TUI | built; keys and glyphs are candidates | [`tui/`](tui/src/lib.rs) |
 | MCP | built | [`mcp/`](mcp/src/lib.rs) |
@@ -217,17 +217,13 @@ A run that did not answer goes on to the next; a refused run or accept ends the 
 
 ## Many stores
 
-Praxis is many stores, each holding a set of entries: the log's events and the CAS's blobs (PD65). The build holds one store, the case of one. Decided, not built.
+Praxis is many stores that sync, not one store with many workers (PD65). The build holds one store. Decided, not built.
 
-| Part | Rule |
+| Decided | The user's words, 2026-11-16 |
 |---|---|
-| Entries | A store's entries only grow. Stores exchange entries, and a store's set after an exchange is the union of both. Union is commutative, associative, and idempotent, so stores that exchange entries in any order, any number of times, hold the same set. |
-| Status | A function of two arguments: the entries a store holds, and its trusted base, the authors whose verdicts count. One source of truth is the configuration in which every reader's trusted base is one authority. |
-| Ids | Stores mint ids without talking to each other, so an id is not a count: `px-N` (Claims) holds for one store only. |
-| Live state | The lease, the queue, the drain, work, and traces stay in their store; no exchange carries them. |
-| Assignment | Under an authority, a worker holds only its assignment's subgraph: the claim and the context the authority gives it. A worker cannot work on a claim it does not hold, and its output answers only the claim assigned to it, as a delegate's stdout answers only its run's claim today. |
-| The fence | An assignment carries an epoch. The authority refuses an answer from an assignment it has superseded, as the log refuses a lapsed lease's prove (The lease). A worker the authority started ends with its process group; a worker elsewhere keeps its copy, and the fence stops counting it. |
-| Conflicts | Undecided, and assumed to resolve: status over entries that conflict, as two proofs of one claim, verdicts that disagree, and a shape that breaks only in the union (a cycle, a second parent in `part`, a second replacement in `supersede`). |
+| One store is a case of many stores, and one source of truth remains possible under many stores | "\"many stores\" is, possibly, just a more generalized version of 'one store', right? you could still have *one source of truth*, under the 'many stores' implementation." |
+| Under an authority, a worker is kept off a claim by never holding it | "we could design the 'log' such that, in a distributed case with an authority, \"leasing\" is achieved by *physically removing the node* from a worker's stored graph. a worker can't work on something it doesn't know about." |
+| Trust resolution is open, and assumed to work | "\"merging\" or maybe more formally \"Trust resolution\" \"consensus\" might be an open topic we could revisit; that's a crux that, for now, we might \"assume works\"" |
 
 ## The query
 
@@ -500,4 +496,4 @@ This file holds what is decided and built. djs keeps the open questions and the 
 | PD62 | The help pane follows Shift, under the kitty keyboard protocol: held, the keys typed with it; released, the rest; until the terminal reports Shift or a release, every key. User, 2026-11-13: "is it possible to have the hint panel be 'reactive' to whether or not I hold the shift key? i.e., when I hold the shift key, the panel changes to reflect my actions 'while holding shift', rather than a static pane of 'all possible keys'." | 2026-11-13 |
 | PD63 | A run uses its queue entry up as it takes its lease, not at its end: `taken`, a row per lease taken, written by trigger. A person's prove, which takes no lease, at its work's start as before. Amends PD58. User, 2026-11-13: "a run consumes a queue entry *when it starts*, not when it ends." Since PD64, the start is the lease's column, and a claim in flight reads queued; `taken` goes. | 2026-11-13 |
 | PD64 | A claim in flight is queued: `queued` holds every leased claim, first, by its run's start. A run uses up the entries before its start, the lease's start, `token.started`, so a killed run's claim does not come back once its lease lapses. No table of starts: the latest start covers every earlier one. Amends PD63. User, 2026-11-14: "wait - a claim in flight should still be displayed as 'qeueud', because that can be derived from whether or not a lease exists, no?"; "I don't like the table \"taken\", at the very least for its name. again, do we need a new table ...?"; "a killed run's claim does not go back on the queue." | 2026-11-14 |
-| PD65 | Praxis is many stores (Many stores): entries only grow and merge by union; status is a function of the entries a store holds and its trusted base, and one source of truth is one authority in every trusted base. Under an authority, a worker holds only its assignment's subgraph, answers only its assigned claim, and is fenced by the assignment's epoch where the authority takes in answers. Status over conflicting entries is undecided and assumed to resolve. User, 2026-11-15: "I'm leaning toward the 'many stores' column." User, 2026-11-16: "\"many stores\" is, possibly, just a more generalized version of 'one store', right? you could still have *one source of truth*, under the 'many stores' implementation."; "\"leasing\" is achieved by *physically removing the node* from a worker's stored graph. a worker can't work on something it doesn't know about."; "\"merging\" or maybe more formally \"Trust resolution\" \"consensus\" might be an open topic we could revisit; that's a crux that, for now, we might \"assume works\""; "yes. great stuff." | 2026-11-16 |
+| PD65 | Praxis is many stores that sync, not one store with many workers (Many stores). One store is its case of one, and one source of truth remains possible. Under an authority, a worker is kept off a claim by never holding it. Trust resolution is open, and assumed to work. User, 2026-11-15: "I'm leaning toward the 'many stores' column." User, 2026-11-16: "\"many stores\" is, possibly, just a more generalized version of 'one store', right? you could still have *one source of truth*, under the 'many stores' implementation."; "we could design the 'log' such that, in a distributed case with an authority, \"leasing\" is achieved by *physically removing the node* from a worker's stored graph. a worker can't work on something it doesn't know about."; "this also seems to align with one of Praxis' major goals: scaling context beyond GPU capabilities."; "\"merging\" or maybe more formally \"Trust resolution\" \"consensus\" might be an open topic we could revisit; that's a crux that, for now, we might \"assume works\""; "yes. great stuff." | 2026-11-16 |
