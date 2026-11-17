@@ -1,11 +1,3 @@
-//! The person's interface (PD18), over `core` alone (PD9). Every view is a
-//! query (PD19), drawn in one of the graph's relations: Tab picks the
-//! relation, and Shift reverses a navigation; a key that writes to the log is
-//! a capital, so a lowercase key never writes (PD30). A Mealy machine: `update:
-//! (State, Input) → (State, [Effect])` is pure, and so is drawing a `State`
-//! (`view`); the shell (`shell`, driven by `main.rs`) feeds it keys, the
-//! tick, and reads of the store, and runs the effects it returns.
-
 pub mod draw;
 pub mod layer;
 pub mod shell;
@@ -18,23 +10,15 @@ use praxis_core::store::{Compose, Entry, Execution, Ref, Snapshot};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ModifierKeyCode};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// What the shell reads from the store, once per tick (PD20) and after
-/// every write.
 #[derive(Clone, Debug)]
 pub struct Read {
-    /// The graph live, or as of an event in time mode.
     pub snapshot: Snapshot,
-    /// Each proved claim's proof, from the CAS.
     pub proofs: BTreeMap<String, Vec<u8>>,
-    /// The whole log, live: each claim's history, and time mode's steps.
     pub log: Vec<Entry>,
-    /// Every execution recorded, live: each claim's work.
     pub work: Vec<Execution>,
-    /// The ids in the focus file (PD21).
     pub focus: BTreeSet<String>,
 }
 
-/// The screen shows the store live, or as of an event, read-only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Time {
     Live,
@@ -44,16 +28,10 @@ pub enum Time {
 #[derive(Clone, Debug)]
 pub enum Input {
     Key(KeyEvent),
-    /// The tick, with the clock's time in Unix seconds.
-    Tick {
-        now: i64,
-    },
+    Tick { now: i64 },
     Read(Read),
-    /// A write created this claim.
     Created(String),
-    /// A read or a write failed.
     Failed(String),
-    /// A drain ended, in words: how each run ended, or why it never began.
     Ran(String),
 }
 
@@ -61,31 +39,20 @@ pub enum Input {
 pub enum Effect {
     Read(Time),
     Write(Write),
-    /// Put these claims on the queue, in order (PD58): live state, no event.
     Enqueue(Vec<String>),
-    /// Start `praxis work`, the drain, a process of its own (PD60); what it
-    /// prints comes back as `Input::Ran`.
     Drain,
-    /// Page the blob this hash names: the shell reads it, and `main` hands
-    /// the terminal to `less` with it.
     Page(String),
-    /// Follow this claim's live trace (PD55): `main` hands the terminal to
-    /// `less`, which a thread feeds as the trace arrives.
     Follow(String),
-    /// The focus file's ids, replaced.
     Focus(BTreeSet<String>),
     Quit,
 }
 
-/// What the shell hands `main` to page: bytes whole, or a claim whose live
-/// trace `main` follows (P47).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Page {
     Bytes(Vec<u8>),
     Follow(String),
 }
 
-/// One event, for the shell to write through `core::store`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Write {
     Claim(String),
@@ -97,7 +64,6 @@ pub enum Write {
         claim: String,
         request: String,
     },
-    /// `started` is when the prompt opened, in Unix seconds (PD44).
     Prove {
         claim: String,
         proof: Vec<u8>,
@@ -107,41 +73,29 @@ pub enum Write {
     Reject(String),
 }
 
-/// Which way a relation's stored edge `(claim, other)` runs on screen:
-/// `Down` draws the claim above the other (a claim above what it depends on,
-/// a version above the one it replaces), `Up` below it (a part below its
-/// whole).
 #[derive(Clone, Copy, Debug)]
 enum Way {
     Down,
     Up,
 }
 
-/// The end of a new edge that a create gives the new claim: the edge's
-/// claim, or the other it points at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum End {
     Claim,
     Other,
 }
 
-/// How the TUI draws and creates in one relation of the graph.
 struct Shape {
     name: &'static str,
     way: Way,
     drawing: Drawing,
-    /// `(x, y)` read from x's side, and from y's.
     forward: &'static str,
     backward: &'static str,
-    /// The end the new claim takes in a create (`N`), and in the converse
-    /// create (`U`).
     create: Option<End>,
     converse: Option<End>,
     plan: fn(Vec<(Ref, Ref)>) -> Compose,
 }
 
-// The graph's three relations, in Tab's order, and their creates (SPEC, TUI:
-// "Create, on the cursor's claim x").
 const SHAPES: [Shape; 3] = [
     Shape {
         name: "part",
@@ -184,7 +138,6 @@ const SHAPES: [Shape; 3] = [
     },
 ];
 
-/// The relations the world names, each with its shape, in Tab's order.
 fn shapes(world: &Structure) -> Vec<(Name, &'static Shape)> {
     SHAPES
         .iter()
@@ -198,7 +151,6 @@ fn shapes(world: &Structure) -> Vec<(Name, &'static Shape)> {
         .collect()
 }
 
-// The active relation, with its index in `shapes(world)`.
 fn active(state: &State) -> Option<(usize, Name, &'static Shape)> {
     let shapes = shapes(&state.world);
     state.relation.checked_rem(shapes.len()).and_then(|index| {
@@ -208,10 +160,6 @@ fn active(state: &State) -> Option<(usize, Name, &'static Shape)> {
     })
 }
 
-/// The query on screen: a base, which Enter replaces and Esc restores, the
-/// terms that narrow it, and a sort. Its set is one intersection of the base
-/// and the narrowing, reduced (PD29); the sort, outermost, orders it (PD31)
-/// and stays through every key but a typed query.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Query {
     base: Set,
@@ -219,8 +167,6 @@ struct Query {
     sort: Option<query::Key>,
 }
 
-// The terms a set intersects: an intersect's own, none for `*` (intersect's
-// identity), else the set itself.
 fn terms(set: &Set) -> Vec<Set> {
     match set {
         Set::All => Vec::new(),
@@ -234,8 +180,6 @@ fn terms(set: &Set) -> Vec<Set> {
     }
 }
 
-// The intersection of `terms`, reduced: each term once and no `*`; `*` for
-// none, and a lone term for one.
 fn meet(terms: Vec<Set>) -> Set {
     let once = terms.into_iter().fold(Vec::new(), |kept: Vec<Set>, term| {
         if term == Set::All || kept.contains(&term) {
@@ -268,8 +212,6 @@ impl Query {
         )
     }
 
-    // The query without the terms `drop` picks, from the base's terms and
-    // the narrowing, and then narrowed by `add`.
     fn edited(&self, drop: impl Fn(&Set) -> bool, add: Option<Set>) -> Self {
         Self {
             base: if terms(&self.base).iter().any(&drop) {
@@ -309,7 +251,6 @@ enum Purpose {
     },
     Prove {
         claim: String,
-        /// The clock when `P` opened the prompt: the work's start (PD44).
         started: i64,
     },
 }
@@ -327,17 +268,12 @@ enum Mode {
     Prompt(Prompt),
 }
 
-/// Where the cursor keys move (PD56): the list's cursor, or a cursor over
-/// the detail pane's rows, on the row it was put on, counted from the first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pane {
     List,
     Detail(usize),
 }
 
-/// What the help pane lists (P57): every key until the terminal reports
-/// Shift or a release, which only the kitty keyboard protocol does; then
-/// the keys typed with Shift while it is held, and the rest while it is not.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Shift {
     Unreported,
@@ -348,17 +284,11 @@ enum Shift {
 #[derive(Clone, Debug)]
 pub struct State {
     read: Read,
-    /// The open store's folder as the bar shows it (PD53).
     store: String,
-    /// The name the focus set takes in the world.
     focus: Name,
-    /// The structure queries evaluate in: the graph's names and `focus`.
     world: Structure,
     query: Query,
-    /// The bases Esc returns to, last on top: each the base an Enter
-    /// replaced.
     crumbs: Vec<Set>,
-    /// The active relation, an index into `shapes(world)`.
     relation: usize,
     cursor: Option<String>,
     pane: Pane,
@@ -392,7 +322,6 @@ fn world(read: &Read, focus: &Name) -> Structure {
 }
 
 impl State {
-    /// Home: `*` in `part` (SPEC, TUI), live.
     pub fn new(read: Read, focus: Name, store: String, now: i64) -> Self {
         Self {
             world: world(&read, &focus),
@@ -432,7 +361,6 @@ impl State {
         (Self { query, ..self }, Vec::new())
     }
 
-    // `claims` onto the queue (PD58), then a read, which shows them queued.
     fn enqueued(self, claims: Vec<String>) -> (Self, Vec<Effect>) {
         (
             Self {
@@ -457,8 +385,6 @@ impl State {
         )
     }
 
-    // The detail pane's cursor moved to the row `pick` chooses among the rows
-    // it stops at (no gaps), from the one it stands on (P48).
     fn rowed(self, pick: fn(&[usize], usize) -> Option<usize>) -> (Self, Vec<Effect>) {
         let rows = screen(&self)
             .claim()
@@ -483,7 +409,6 @@ impl State {
         (Self { cursor, ..self }, Vec::new())
     }
 
-    // `then` on the cursor's claim, if one is on screen.
     fn on_claim(
         self,
         then: impl FnOnce(Self, String) -> (Self, Vec<Effect>),
@@ -494,7 +419,6 @@ impl State {
         }
     }
 
-    // `then`, unless the screen is in time mode, which is read-only.
     fn live(self, then: impl FnOnce(Self) -> (Self, Vec<Effect>)) -> (Self, Vec<Effect>) {
         match self.time {
             Time::Live => then(self),
@@ -502,8 +426,6 @@ impl State {
         }
     }
 
-    // The set `text` writes: on if the printed term lacks it, else off,
-    // wherever it stands; refused when the world lacks a name in it.
     fn toggled(self, text: &str) -> (Self, Vec<Effect>) {
         match text
             .parse::<Set>()
@@ -531,8 +453,6 @@ impl State {
         }
     }
 
-    // A new claim joined to the cursor's claim in the active relation; with
-    // no claim on screen, a claim on its own.
     fn created(self, hand: Hand) -> (Self, Vec<Effect>) {
         self.live(|state| match (screen(&state).claim(), active(&state)) {
             (None, _) => state.prompted(Purpose::Claim, String::new()),
@@ -561,23 +481,15 @@ enum Hand {
     Converse,
 }
 
-/// The query's sequence drawn in the active relation: a tree's rows, or
-/// layers; or why it could not be drawn, which the screen shows.
 enum Drawn {
     Rows(Vec<Row>),
     Layers(Layers),
     Failed(String),
 }
 
-/// The query's value laid out in the active relation, and where the cursor
-/// stands in it.
 struct Screen {
     drawn: Drawn,
-    /// Each claim on screen, top to bottom, with its index in the tree's
-    /// rows or among the layers' boxes.
     nodes: Vec<(usize, String)>,
-    /// The cursor's index in `nodes`: the cursor's claim if it is on
-    /// screen, else the first.
     selected: Option<usize>,
 }
 
@@ -588,8 +500,6 @@ impl Screen {
             .map(|(_, claim)| claim.clone())
     }
 
-    // The claim a motion reaches: in a tree, the next row down or up; in
-    // layers, a level or a slot away (`layer::step`).
     fn toward(&self, toward: Toward) -> Option<String> {
         match &self.drawn {
             Drawn::Layers(layers) => self
@@ -636,7 +546,6 @@ fn screen(state: &State) -> Screen {
                 })
         })
         .unwrap_or_else(Drawn::Failed);
-    // The nodes of what was drawn; a failed drawing has none.
     let nodes: Vec<(usize, String)> = match &drawn {
         Drawn::Rows(rows) => rows.iter().map(|row| row.claim.clone()).collect::<Vec<_>>(),
         Drawn::Layers(layers) => layers
@@ -672,9 +581,6 @@ struct Key {
     act: fn(State) -> (State, Vec<Effect>),
 }
 
-// The key table: what `update` dispatches on, and what the help pane lists.
-// Candidates, judged on screen (user, 2026-11-09: "we can work on the keys
-// later. I just need to see it first.").
 const KEYS: &[Key] = &[
     Key {
         codes: &[KeyCode::Char('j'), KeyCode::Down],
@@ -768,8 +674,6 @@ const KEYS: &[Key] = &[
             )
         },
     },
-    // Enter moves the cursor into the detail pane, onto its first row; Esc
-    // moves it back (PD56).
     Key {
         codes: &[KeyCode::Enter],
         control: false,
@@ -858,8 +762,6 @@ const KEYS: &[Key] = &[
             (Pane::List, None) => (state, Vec::new()),
         },
     },
-    // The focus file, not the log, so no capital (PD30); the selector of
-    // many claims, as `M` reads it (PD59).
     Key {
         codes: &[KeyCode::Char(' ')],
         control: false,
@@ -890,7 +792,6 @@ const KEYS: &[Key] = &[
         control: false,
         label: "/",
         help: "search: (match \"text\"); empty clears",
-        // The prompt opens on the search the term holds.
         act: |state| {
             let text = terms(&state.query.set())
                 .into_iter()
@@ -926,10 +827,6 @@ const KEYS: &[Key] = &[
         help: "only focused claims, or all",
         act: |state| state.toggled("focus"),
     },
-    // A read, so lowercase (PD30): the trace of the work row the detail
-    // pane's cursor stands on; else, for a claim in flight, its run's trace,
-    // followed as it arrives (P47); else the proof's, in time mode as of N,
-    // where no lease is live.
     Key {
         codes: &[KeyCode::Char('w')],
         control: false,
@@ -971,7 +868,6 @@ const KEYS: &[Key] = &[
             })
         },
     },
-    // The writes, each a capital (PD30).
     Key {
         codes: &[KeyCode::Char('C')],
         control: false,
@@ -1027,8 +923,6 @@ const KEYS: &[Key] = &[
             })
         },
     },
-    // The focus set, in creation order, when it holds a claim; else the
-    // cursor's claim. The focus stays (PD59).
     Key {
         codes: &[KeyCode::Char('M')],
         control: false,
@@ -1099,8 +993,6 @@ const KEYS: &[Key] = &[
         control: false,
         label: "[",
         help: "time: one event earlier",
-        // The log's seqs are the steps; 0 is the empty store before the
-        // first event.
         act: |state| {
             let before = |seq: i64| {
                 state
@@ -1222,7 +1114,6 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
             Vec::new(),
         ),
         Input::Failed(message) => state.told(message),
-        // The run wrote its work and, if it answered, its proof: read them.
         Input::Ran(message) => {
             let time = state.time;
             (
@@ -1251,7 +1142,6 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                 ..state
             };
             let control = key.modifiers.contains(KeyModifiers::CONTROL);
-            // A release moves Shift alone; a repeat acts as its press does.
             match (key.kind, state.mode.clone()) {
                 (KeyEventKind::Release, _) => (state, Vec::new()),
                 (KeyEventKind::Press | KeyEventKind::Repeat, Mode::Normal) => match KEYS
@@ -1264,7 +1154,6 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                     }),
                     None => (state, Vec::new()),
                 },
-                // A key while a prompt is open edits its line.
                 (KeyEventKind::Press | KeyEventKind::Repeat, Mode::Prompt(prompt)) => {
                     let edited = |state: State, text: String| {
                         (
@@ -1284,8 +1173,6 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                         ..state.clone()
                     };
                     let text = prompt.text.trim().to_owned();
-                    // A search replaces the term's last one; an empty one
-                    // only clears it.
                     let searched = |state: State, text: Option<String>| {
                         let query = state
                             .query
@@ -1305,8 +1192,6 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                         (KeyCode::Char(c), false, _, _) => {
                             edited(state, format!("{}{c}", prompt.text))
                         }
-                        // A typed query is the base, with no narrowing, and
-                        // its own sort or none.
                         (KeyCode::Enter, _, false, Purpose::Query) => match text
                             .parse::<Term>()
                             .map_err(|error| error.to_string())

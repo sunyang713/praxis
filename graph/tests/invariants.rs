@@ -1,6 +1,3 @@
-//! One test per invariant of complete-spec `:118-134` that the graph owns,
-//! each driving the violation and reading the refusal, plus replay and the
-//! claim mutex as a fenced lease (P13).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_graph::{Compose, End, Error, Ref, Work};
@@ -22,8 +19,6 @@ fn count(conn: &Connection, table: &str) -> i64 {
         .unwrap()
 }
 
-// A work whose four hashes all derive from its answer's, so each column
-// reads back as itself.
 fn work(answer: &str) -> Work {
     Work {
         machine: format!("{answer}'s machine"),
@@ -44,7 +39,6 @@ fn deps(claim: &str, on: &str) -> Compose {
     }
 }
 
-// A lease no test outlives, and one that lapses within a test's sleep.
 const LONG: Duration = Duration::from_secs(60);
 const SHORT: Duration = Duration::from_millis(50);
 
@@ -58,7 +52,6 @@ struct Tree {
     verify: String,
 }
 
-// A root with two new parts, verify depending on implement.
 fn tree(conn: &mut Connection) -> Tree {
     let root = praxis_graph::claim(conn, "ship X").unwrap();
     let [implement, verify]: [String; 2] = praxis_graph::compose(
@@ -163,7 +156,6 @@ fn every_event_but_claim_names_an_existing_claim() {
     .iter()
     .for_each(|e| assert_eq!(e, "no claim px-9"));
     let root = praxis_graph::claim(&mut conn, "r").unwrap();
-    // An edge's existing end, too, names the claim it lacks.
     assert_eq!(
         refused(praxis_graph::compose(
             &mut conn,
@@ -268,13 +260,10 @@ fn linear_version_chain_without_self_supersession() {
 fn dag_acyclicity_across_all_three_edge_types() {
     let mut conn = db();
     let t = tree(&mut conn);
-    // verify -> implement exists; implement -> verify closes a dependency cycle.
     assert!(matches!(
         praxis_graph::compose(&mut conn, &t.implement, &deps(&t.implement, &t.verify)),
         Err(Error::Cycle)
     ));
-    // implement is a part of root; root depending on implement closes a
-    // cycle through a part edge and a dependency edge.
     assert!(matches!(
         praxis_graph::compose(&mut conn, &t.root, &deps(&t.root, &t.implement)),
         Err(Error::Cycle)
@@ -310,8 +299,6 @@ fn active_token_blocks_accept() {
     praxis_graph::accept(&mut conn, &a).unwrap();
 }
 
-// A holder that stops renewing, by death or by sleep, loses the claim when
-// its lease runs out, and nothing it does afterwards counts.
 #[test]
 fn a_lapsed_lease_frees_the_claim_and_fences_its_holder() {
     let mut conn = db();
@@ -416,9 +403,6 @@ fn reject_clears_truth_up_parts_and_forward_dependencies() {
     assert_eq!(truth, [lone]);
 }
 
-// A reject takes the claim's own proof off (PD52): it is open again, a
-// claim proved against its answer is stale, and the log still holds the
-// prove. Others' proofs stay.
 #[test]
 fn reject_drops_the_claims_proof_and_leaves_its_dependents_stale() {
     let mut conn = db();
@@ -456,12 +440,9 @@ fn revise_sets_the_request_clears_truth_and_leaves_the_proof_stale() {
         "implement X in Rust"
     );
     let revised = praxis_graph::snapshot(&conn).unwrap();
-    // implement's truth goes, and with it verify's (it depends on implement)
-    // and root's (implement is a part of it).
     assert!(revised.truth.is_empty());
     assert_eq!(revised.proof.get(&t.implement), Some(&work("hash-a")));
     assert_eq!(revised.stale, [t.implement.clone()].into());
-    // A prove answers the request as it now reads.
     praxis_graph::prove(&mut conn, &t.implement, &work("hash-a2")).unwrap();
     assert!(praxis_graph::snapshot(&conn).unwrap().stale.is_empty());
     assert!(matches!(
@@ -504,8 +485,6 @@ fn prove_records_the_work_and_each_dependencys_answer() {
         )
         .unwrap();
     assert_eq!(proof, work("hash-a2"));
-    // verify was proved against implement's first answer: the Merkle record
-    // that the staleness predicate compares.
     let seen: String = conn
         .query_row(
             "SELECT answer FROM proof_dep WHERE claim = ?1 AND \"on\" = ?2",
@@ -539,8 +518,6 @@ fn rebuild_reproduces_every_projection() {
         },
     )
     .unwrap();
-    // A live lease on an accepted claim: replaying that claim's accept must
-    // not trip the trigger that refuses a new accept under a live lease.
     let held = praxis_graph::acquire(&conn, &t.implement, "runner", LONG).unwrap();
     praxis_graph::record(&conn, &t.implement, &work("hash-a2"), End::Answered, 0.0).unwrap();
     praxis_graph::prove_holding(&mut conn, &held, &work("hash-a2")).unwrap();
@@ -582,9 +559,6 @@ fn rebuild_reproduces_every_projection() {
     praxis_graph::release(&conn, held).unwrap();
 }
 
-// A work row records how its machine ended (PD44), however it ended, and
-// writes no event; `work` reads each back as recorded, in order. The checks
-// hold the columns to the ends `End` can name.
 #[test]
 fn a_work_records_how_its_machine_ended_and_writes_no_event() {
     let mut conn = db();
@@ -633,8 +607,6 @@ fn a_work_records_how_its_machine_ended_and_writes_no_event() {
             .map(|(end, id)| (id, a.clone(), work("w"), end, started.clone()))
             .collect::<Vec<_>>()
     );
-    // Each ended at the database's clock, after it started, in the order
-    // recorded.
     assert!(read.iter().all(|e| e.started < e.ended));
     assert!(
         read.iter()

@@ -1,12 +1,8 @@
-//! The view (PD57) as `w` runs it: a trace on stdin, text on stdout. The
-//! stream's lines are the ones `claude` 2.1.311 wrote for a run on an unknown
-//! model (P47 F3), cut to the fields the view reads.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
 
-// The view's stdout for `input`, and whether it exited 0.
 fn view(input: &[u8]) -> (Vec<u8>, bool) {
     let mut child = Command::new(env!("CARGO_BIN_EXE_praxis-view"))
         .stdin(Stdio::piped())
@@ -18,8 +14,6 @@ fn view(input: &[u8]) -> (Vec<u8>, bool) {
     (output.stdout, output.status.success())
 }
 
-// Bytes of any other format pass as they came: text, bytes that are no
-// UTF-8, JSON that is no event, and a last line with no newline.
 #[test]
 fn every_other_byte_passes_through_unchanged() {
     let input: &[u8] =
@@ -48,8 +42,6 @@ fn the_stream_renders_as_claude_codes_marks() {
     );
 }
 
-// A tool call shows what it acts on; its result sits under it, red when it
-// failed.
 #[test]
 fn a_tool_call_shows_what_it_acts_on_and_its_result_under_it() {
     let input = concat!(
@@ -71,8 +63,6 @@ fn a_tool_call_shows_what_it_acts_on_and_its_result_under_it() {
     );
 }
 
-// A line is out before the next comes in, so a trace being followed shows
-// as it arrives.
 #[test]
 fn each_line_is_written_as_it_is_read() {
     let mut child = Command::new(env!("CARGO_BIN_EXE_praxis-view"))

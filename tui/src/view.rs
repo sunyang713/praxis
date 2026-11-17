@@ -1,7 +1,3 @@
-//! Drawing a `State`: the query bar, the list drawn in the active relation,
-//! the detail pane on the cursor's claim, the status line, and the help pane.
-//! A pure function of the state; the shell hands it a frame's buffer.
-
 use crate::{Drawn, End, KEYS, Mode, Pane, Purpose, SHAPES, Shift, State, Time, screen, shapes};
 use praxis_core::query::{self, Name, Part, Structure};
 use praxis_core::store::{self, Event, Snapshot};
@@ -15,26 +11,16 @@ use ratatui::widgets::{
 };
 use std::collections::BTreeSet;
 
-// One glyph per dimension, candidates judged on screen (SPEC, TUI).
 const OPEN: &str = "○";
 const PROVED: &str = "◉";
 const TRUE: &str = "●";
 const SPINNER: [&str; 4] = ["◐", "◓", "◑", "◒"];
-// Queued and not yet leased (PD58): the circle the spinner turns in, empty.
 const QUEUED: &str = "◌";
 const STALE: &str = "↻";
 const SUPERSEDED: &str = "⊘";
 const FOCUS: &str = "◆";
-// The frame around the detail pane of a claim in flight, one color per tick:
-// it pulses at the tick's pace (PD20). A candidate, judged on screen.
 const FLIGHT: [Color; 2] = [Color::Cyan, Color::DarkGray];
 
-// The words that carry meaning, each in one color wherever the screen prints
-// it (P52): a state takes its glyph's color, and an event or a run's end
-// takes the color of the state it makes; red is loss, truth or a proof taken
-// away, a claim replaced, a run that failed. Every other word stays plain.
-// The terminal's own sixteen colors, so a theme sets them. Candidates, judged
-// on screen.
 const WORDS: [(&str, Color); 16] = [
     ("true", Color::Green),
     ("accept", Color::Green),
@@ -54,8 +40,6 @@ const WORDS: [(&str, Color); 16] = [
     ("timeout", Color::Red),
 ];
 
-// The text in its word's color, when the text is the word, padded or not, or
-// begins with it (`exit 1`); else in `otherwise`.
 fn word(text: String, otherwise: Style) -> Span<'static> {
     let style = WORDS
         .iter()
@@ -64,9 +48,6 @@ fn word(text: String, otherwise: Style) -> Span<'static> {
     Span::styled(text, style)
 }
 
-// A query's text as `parts` cuts it: a name the world knows in its word's
-// color (`WORDS`), one it lacks red, so a typo shows as it is typed; the rest
-// plain.
 fn colored(text: &str, world: &Structure) -> Vec<Span<'static>> {
     query::parts(text)
         .into_iter()
@@ -86,8 +67,6 @@ fn colored(text: &str, world: &Structure) -> Vec<Span<'static>> {
         .collect()
 }
 
-// A blank takes no color: the cursor row's highlight reverses each cell's
-// colors, and would paint a colored blank as a block.
 fn flag(on: bool, glyph: &'static str, color: Color) -> Span<'static> {
     if on {
         Span::styled(glyph, Style::new().fg(color))
@@ -96,7 +75,6 @@ fn flag(on: bool, glyph: &'static str, color: Color) -> Span<'static> {
     }
 }
 
-// A claim's truth glyph, in its color.
 fn truth(snapshot: &Snapshot, claim: &str) -> Span<'static> {
     match (
         snapshot.truth.contains(claim),
@@ -118,9 +96,6 @@ pub(crate) fn request<'s>(state: &'s State, claim: &str) -> &'s str {
         .map_or("", |c| c.request.as_str())
 }
 
-// How long ago a store timestamp, `YYYY-MM-DDTHH:MM:SS.sssZ` in UTC, was
-// at `now` (Unix seconds). Days since the epoch are Hinnant's
-// `days_from_civil` ("chrono-Compatible Low-Level Date Algorithms").
 fn age(now: i64, ts: &str) -> String {
     let field = |from: usize, to: usize| ts.get(from..to).and_then(|text| text.parse::<i64>().ok());
     let then = (|| {
@@ -148,23 +123,17 @@ fn age(now: i64, ts: &str) -> String {
     )
 }
 
-/// What a row of the detail pane is to its cursor (P48): a gap it passes
-/// over (a blank, a heading, a dash for nothing), text, or a run of a
-/// machine on the claim, with its trace's hash.
 pub(crate) enum Kind {
     Gap,
     Text,
     Work(String),
 }
 
-/// A row of the detail pane: what it draws, and what it is.
 pub(crate) struct Detail {
     pub(crate) line: Line<'static>,
     pub(crate) kind: Kind,
 }
 
-/// The detail pane's rows on `claim`, inbox style: its states, request,
-/// age, edges in each relation, history, work, and proof.
 pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
     let snapshot = &state.read.snapshot;
     let shapes = shapes(&state.world);
@@ -211,8 +180,6 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
         .iter()
         .find(|c| c.id == claim)
         .map_or_else(String::new, |c| age(state.now, &c.created));
-    // The labels' column fits the longest label and a space; the seq column,
-    // the log's last seq; the work's id column, the last id's.
     let gutter = shapes
         .iter()
         .map(|(name, _)| name.to_string().chars().count())
@@ -230,7 +197,6 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
         .work
         .last()
         .map_or(1, |execution| execution.id.to_string().len());
-    // The claim's states, each in its word's color, the rest dim.
     std::iter::once(text(Line::from(
         [Span::raw(claim.to_owned()).bold(), Span::raw("  ")]
             .into_iter()
@@ -293,17 +259,12 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
                     .unwrap_or_default();
                 text(Line::from(vec![
                     Span::raw(format!("#{:<digits$} ", entry.seq)).dark_gray(),
-                    // An age under 1000 days fits 4 characters.
                     Span::raw(format!("{:>4}  ", age(state.now, &entry.ts))).dark_gray(),
-                    // The longest event type, `compose`, and a space.
                     word(format!("{:<8}", entry.event.kind()), Style::new()),
                     Span::raw(format!("{on}{}", change(&entry.event))),
                 ]))
             }),
     )
-    // The claim's work, newest first, since the pane clips its foot: each
-    // execution's id, its machine's abbrev (PD47), how long ago it ended,
-    // and how. In time mode, what had ended by event N.
     .chain(heading("work"))
     .chain({
         let shown: Vec<Detail> = state
@@ -348,7 +309,6 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
             shown
         }
     })
-    // The proof last, whole.
     .chain(heading("proof"))
     .chain(state.read.proofs.get(claim).map_or_else(
         || vec![nothing()],
@@ -362,9 +322,6 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
     .collect()
 }
 
-/// The row the detail pane's cursor stands on, given the row it was put on:
-/// the last row at or before it that is no gap, else the first that is none;
-/// none for rows of gaps alone.
 pub(crate) fn stop(rows: &[Detail], row: usize) -> Option<usize> {
     let stops = || {
         rows.iter()
@@ -378,7 +335,6 @@ pub(crate) fn stop(rows: &[Detail], row: usize) -> Option<usize> {
         .or_else(|| stops().next())
 }
 
-// The claims in `set`, in creation order.
 fn ids(snapshot: &Snapshot, set: &BTreeSet<&str>) -> String {
     let listed: Vec<&str> = snapshot
         .claims
@@ -393,10 +349,6 @@ fn ids(snapshot: &Snapshot, set: &BTreeSet<&str>) -> String {
     }
 }
 
-// What an event changed, after its type and claim: a request's first line;
-// a compose's new claims, then its edges, each relation's grouped by the
-// claim they point at; a proof's answer's hash, abbreviated as git abbreviates one,
-// to 7 digits (`core.abbrev`'s default).
 fn change(event: &Event) -> String {
     match event {
         Event::Claim { request } | Event::Revise { request } => {
@@ -460,9 +412,6 @@ fn change(event: &Event) -> String {
 
 impl Widget for &State {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        // The help pane's keys in columns of one width, as many as the screen
-        // holds: a margin, the longest label and a space, the longest help
-        // text, and a gap of two.
         let label = KEYS
             .iter()
             .map(|key| key.label.chars().count())
@@ -483,7 +432,6 @@ impl Widget for &State {
         let [bar, body, help, status] = Layout::vertical([
             Constraint::Length(1),
             Constraint::Min(0),
-            // The pane's rows under its titled rule.
             Constraint::Length(if self.help {
                 u16::try_from(rows + 1).unwrap_or(u16::MAX)
             } else {
@@ -504,10 +452,6 @@ impl Widget for &State {
             .collect();
         let queued: BTreeSet<&str> = snapshot.queued.iter().map(String::as_str).collect();
 
-        // The query bar: the relations, the active one reversed, then the
-        // query; at the right, the store's folder when the bar has room for
-        // it (PD53), the store's time, and in time mode the event at N, what
-        // it changed.
         let current = self.relation.checked_rem(shapes.len());
         let query = Line::from(
             shapes
@@ -561,8 +505,6 @@ impl Widget for &State {
                 )
                 .collect::<Vec<_>>(),
         );
-        // The clock ends at the bar's right edge; a long one starts a space
-        // after the query and loses its end, though never its badge.
         let width = |line: &Line| u16::try_from(line.width()).unwrap_or(u16::MAX);
         let placed = Line::from(
             std::iter::once(Span::raw(format!("{}  ", self.store)).dark_gray())
@@ -593,8 +535,6 @@ impl Widget for &State {
             buf,
         );
 
-        // The list: a tree, one row per claim, the cursor's reversed; or
-        // layers, a window on them that keeps the cursor's box in view.
         let empty = Paragraph::new("No claims here. C makes one.").dark_gray();
         match &screen.drawn {
             Drawn::Failed(error) => Paragraph::new(error.as_str())
@@ -609,8 +549,6 @@ impl Widget for &State {
                     .placed
                     .iter()
                     .find(|placed| Some(&placed.claim) == cursor.as_ref());
-                // Where the layers outgrow the pane, the cursor's box sits
-                // at its middle.
                 let window = |extent: usize, size: u16, at: usize| {
                     at.saturating_sub(usize::from(size) / 2)
                         .min(extent.saturating_sub(usize::from(size)))
@@ -644,8 +582,6 @@ impl Widget for &State {
                             Style::new().dark_gray(),
                         );
                     });
-                // A box off the window's left edge is not drawn; its lines
-                // are.
                 layers
                     .placed
                     .iter()
@@ -679,7 +615,6 @@ impl Widget for &State {
                         Span::raw(row.before.clone()).dark_gray(),
                         truth(snapshot, claim),
                         Span::raw(" "),
-                        // A run on a queued claim is in flight: the spinner.
                         if snapshot.leased.contains(claim) {
                             flag(
                                 true,
@@ -717,11 +652,6 @@ impl Widget for &State {
             ),
         }
 
-        // The detail pane (`detail`). The text sits a cell inside the pane's
-        // rule on every side, always,
-        // so the frame a claim in flight draws in that margin moves nothing
-        // (P49): rounded, titled with the spinner, its color pulsing with the
-        // tick.
         let pane = Block::new()
             .borders(Borders::LEFT)
             .border_style(Style::new().dark_gray());
@@ -748,10 +678,6 @@ impl Widget for &State {
                 ))
                 .render(ring, buf);
         }
-        // The rows, from the first, or with the cursor in the pane (PD56), a
-        // window whose middle holds the cursor's row, by each row's height
-        // once wrapped, and that leaves no blank under the last row; the
-        // cursor's row reversed.
         let details = screen
             .claim()
             .map_or_else(Vec::new, |claim| detail(self, &claim));
@@ -803,7 +729,6 @@ impl Widget for &State {
         .wrap(Wrap { trim: false })
         .render(inside, buf);
 
-        // The status line: the open prompt, or the last message.
         match &self.mode {
             Mode::Prompt(prompt) => Line::from(
                 [Span::raw(format!(
@@ -829,7 +754,6 @@ impl Widget for &State {
                 ))
                 .bold()]
                 .into_iter()
-                // A query being typed is colored as the bar's is.
                 .chain(match prompt.purpose {
                     Purpose::Query => colored(&prompt.text, &self.world),
                     Purpose::Search
@@ -854,11 +778,6 @@ impl Widget for &State {
         }
         .render(status, buf);
 
-        // The help pane, under the list and the detail pane: the keys Shift
-        // picks (P57), down each column, then across, in the rows and columns
-        // the whole table takes, so Shift changes the keys and moves nothing.
-        // A key is typed with Shift when a code of it is a capital or
-        // Shift-Tab.
         if self.help {
             let listed: Vec<_> =
                 KEYS.iter()

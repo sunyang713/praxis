@@ -1,6 +1,3 @@
-//! A person's session, key by key, through the shell against a store: create
-//! in each relation, prove, accept, revise, search, focus, query, step back
-//! in time. The screen is read back as text from a drawn frame.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_core::query::Name;
@@ -24,7 +21,6 @@ const AREA: Rect = Rect {
     height: 30,
 };
 
-// Whether the drawn frame holds `text` on one line.
 fn shows(state: &State, text: &str) -> bool {
     let mut buf = Buffer::empty(AREA);
     state.render(AREA, &mut buf);
@@ -36,11 +32,8 @@ fn shows(state: &State, text: &str) -> bool {
     })
 }
 
-// The machine the shell records for a person's proof, as `main` would
-// build it for an executable whose abbrev is 3f9a2c.
 const MACHINE: &[u8] = b"interface 17\npraxis-tui 3f9a2c\n";
 
-// A shell over a store in memory: no machine runs there.
 fn shell(focus: &Path) -> Shell {
     Shell {
         praxis: focus.with_file_name("praxis"),
@@ -53,10 +46,6 @@ fn shell(focus: &Path) -> Shell {
     }
 }
 
-// A shell over the store in `dir/.praxis/`, with `dir` as HOME too, so a run
-// reads its machine from `dir/.praxis/machines/`, created here. `M` starts
-// the `praxis` beside `praxis-tui` in the build, as `main` finds it; make
-// builds it there before these tests (`bins/praxis-cli`).
 fn running(dir: &Path, ran: mpsc::Sender<Input>, page: mpsc::Sender<Page>) -> Shell {
     std::fs::create_dir_all(dir.join(".praxis").join("machines")).unwrap();
     std::fs::write(dir.join(".praxis").join("focus"), "").unwrap();
@@ -117,8 +106,6 @@ fn a_person_builds_a_graph_and_reads_it_back() {
             })
     };
 
-    // A claim on its own, then two parts of it: the cursor follows each new
-    // claim.
     let state = go(
         state,
         &[Text("C"), Text("Ship the TUI"), Code(KeyCode::Enter)],
@@ -141,9 +128,6 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     assert!(shows(&state, "├─ ○"));
     assert!(shows(&state, "px-3 Write the pane"));
 
-    // In `dep`, drawn in layers, a new claim the cursor's claim depends on.
-    // The three claims have no dep yet, so each is a component on its own
-    // shelf, and j reaches the next one down from the root.
     let state = go(
         state,
         &[
@@ -157,12 +141,10 @@ fn a_person_builds_a_graph_and_reads_it_back() {
         ],
     );
     assert!(shows(&state, "needed by px-3"));
-    // In `supersede` there is no converse create.
     let state = go(state, &[Code(KeyCode::Tab), Text("U")]);
     assert!(shows(&state, "supersede has no converse create"));
     let state = go(state, &[Code(KeyCode::BackTab)]);
 
-    // Prove px-4 with typed text, then accept it.
     let state = go(
         state,
         &[Text("P"), Text("a two-pane layout"), Code(KeyCode::Enter)],
@@ -172,7 +154,6 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     let state = go(state, &[Text("A")]);
     assert!(shows(&state, "● "));
 
-    // Revise it: its truth clears and its proof goes stale.
     let state = go(
         state,
         &[
@@ -182,21 +163,16 @@ fn a_person_builds_a_graph_and_reads_it_back() {
             Code(KeyCode::Enter),
         ],
     );
-    // In layers a box is the claim's glyph and id; the detail pane holds
-    // the request, a cell inside its rule (P49).
     assert!(shows(&state, "◉ px-4"));
     assert!(shows(&state, "│ Design the two panes"));
     assert!(shows(&state, "proved · stale"));
 
-    // Back in `part`, the root refuses accept: its parts are open.
     let state = go(
         state,
         &[Code(KeyCode::Tab), Code(KeyCode::Tab), Text("g"), Text("A")],
     );
     assert!(shows(&state, "unresolved parts block accept"));
 
-    // Search narrows the query; `/` opens on that search, and an empty one
-    // clears it.
     let state = go(state, &[Text("/"), Text("pane"), Code(KeyCode::Enter)]);
     assert!(shows(&state, "supersede   (match \"pane\")"));
     assert!(shows(&state, "px-3 Write the pane"));
@@ -207,7 +183,6 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     assert!(shows(&state, "supersede   * "));
     assert!(shows(&state, "Draw the list"));
 
-    // Space focuses the root; the focus toggle narrows to it.
     let state = go(state, &[Text(" "), Text("f")]);
     assert_eq!(std::fs::read_to_string(&focus).unwrap(), "px-1\n");
     assert!(shows(&state, "supersede   focus "));
@@ -215,7 +190,6 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     let state = go(state, &[Text("f")]);
     assert!(shows(&state, "Draw the list"));
 
-    // A typed query that does not parse stays open with its error.
     let state = go(
         state,
         &[
@@ -228,7 +202,6 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     assert!(shows(&state, "expected a set, found the end of the query"));
     let state = go(state, &[Code(KeyCode::Esc)]);
 
-    // One event back is the store before the revise, read-only.
     let state = go(state, &[Text("[")]);
     assert!(shows(&state, "at #6 of #7, read-only"));
     assert!(shows(&state, "px-4 Design the pane"));
@@ -237,7 +210,6 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     let state = go(state, &[Text("]")]);
     assert!(shows(&state, "live #7"));
 
-    // The converse create in `part`: a new whole for a claim that has none.
     let state = go(
         state,
         &[
@@ -250,7 +222,6 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     assert!(shows(&state, "└─ ◉"));
     assert!(shows(&state, "px-5 Ship the panes"));
 
-    // The help pane lists every key; q quits.
     let state = go(state, &[Text("?")]);
     assert!(shows(&state, " keys "));
     assert!(shows(&state, "Ctrl-C"));
@@ -259,9 +230,6 @@ fn a_person_builds_a_graph_and_reads_it_back() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-// `P` stamps the work's start when its prompt opens (PD44): a tick while
-// the person types moves the clock and not the start. The TUI names itself
-// as the machine, and the text is the trace and the answer.
 #[test]
 fn a_typed_prove_records_the_tui_and_when_its_prompt_opened() {
     let dir = std::env::temp_dir().join(format!("praxis-tui-work-{}", std::process::id()));
@@ -290,7 +258,6 @@ fn a_typed_prove_records_the_tui_and_when_its_prompt_opened() {
     .fold(state, |state, input| {
         perform(&mut conn, &shell(&focus), state, input).expect("no input here quits")
     });
-    // Each hash read back through the CAS's blobs.
     let row: (String, Vec<u8>, Vec<u8>, Vec<u8>, String, i64, String) = conn
         .query_row(
             "SELECT w.claim, m.content, t.content, a.content, w.\"end\", w.code, w.started
@@ -326,13 +293,6 @@ fn a_typed_prove_records_the_tui_and_when_its_prompt_opened() {
     );
 }
 
-// `M` queues the cursor's claim (PD58), and `W` starts `praxis work`, the
-// drain, a process of its own (PD51, PD60): what it printed comes back on
-// the channel as the drain's end, a folder with no machine refused, which
-// leaves the claim queued, and the answer of the folder's one machine is the
-// claim's proof, which the drain accepts. The machine answers with its
-// parent's pid and process group: `praxis work` leads a group of its own,
-// out of reach of what a terminal sends the TUI's.
 #[test]
 fn m_queues_the_claim_and_w_drains_it_in_the_background() {
     let dir = std::env::temp_dir().join(format!("praxis-tui-run-{}", std::process::id()));
@@ -375,8 +335,6 @@ fn m_queues_the_claim_and_w_drains_it_in_the_background() {
         &state,
         &format!("{claim}: answered, proved, accepted")
     ));
-    // The end re-reads the store: the row's glyph is the true one, and the
-    // run used the entry up.
     assert!(shows(&state, "● "));
     assert!(shows(&state, &format!("{claim}  true")));
     let answer = store::proofs(&conn, &store::snapshot(&conn).unwrap())
@@ -395,9 +353,6 @@ fn m_queues_the_claim_and_w_drains_it_in_the_background() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-// Space focuses claims, the selector of many (PD59); `M` queues the focus
-// set, in creation order, and the focus stays; one `W` drains both, the
-// claim that depends on the other after it, each proved and accepted.
 #[test]
 fn space_selects_m_queues_the_focus_set_and_one_w_drains_it() {
     let dir = std::env::temp_dir().join(format!("praxis-tui-drain-{}", std::process::id()));
@@ -456,10 +411,6 @@ fn space_selects_m_queues_the_focus_set_and_one_w_drains_it() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-// The detail pane lists the claim's work, newest first: each execution's id,
-// its machine's abbrev (PD47), how long ago it ended, and how. `w`, a read,
-// hands the proof's trace to `main` to page. In time mode, the work is what
-// had ended by event N, and the proof N's.
 #[test]
 fn the_detail_pane_lists_the_work_and_w_pages_the_proofs_trace() {
     let dir = std::env::temp_dir().join(format!("praxis-tui-page-{}", std::process::id()));
@@ -475,11 +426,8 @@ fn the_detail_pane_lists_the_work_and_w_pages_the_proofs_trace() {
         0,
     );
     let key = |c: char| Input::Key(KeyEvent::from(KeyCode::Char(c)));
-    // `w` before any proof.
     let state = perform(&mut conn, &shell, state, key('w')).expect("w does not quit");
     assert!(shows(&state, &format!("{claim} has no proof")));
-    // Two runs of the folder's one machine, each queued and drained: the
-    // first exits 1, the second answers, and the drain accepts it.
     let fails: &[u8] = b"#!/bin/sh\nprintf failed >&2\nexit 1\n";
     let answers: &[u8] = b"#!/bin/sh\nprintf done\nprintf traced >&2\n";
     let machine = dir.join(".praxis").join("machines").join("the-machine");
@@ -491,7 +439,6 @@ fn the_detail_pane_lists_the_work_and_w_pages_the_proofs_trace() {
         let end = ends.recv_timeout(Duration::from_secs(10)).unwrap();
         perform(&mut conn, &shell, state, end).expect("an end does not quit")
     });
-    // A tick 125 s on, by the database's clock.
     let now = store::now(&conn).unwrap() as i64 + 125;
     let state =
         perform(&mut conn, &shell, state, Input::Tick { now }).expect("a tick does not quit");
@@ -518,8 +465,6 @@ fn the_detail_pane_lists_the_work_and_w_pages_the_proofs_trace() {
     );
     let state = perform(&mut conn, &shell, state, key('w')).expect("w does not quit");
     assert_eq!(pages.try_recv().unwrap(), Page::Bytes(b"traced".to_vec()));
-    // Two events back, past the accept and the prove, is event 1, the claim:
-    // no work had ended and no proof stood.
     let state = perform(&mut conn, &shell, state, key('[')).expect("[ does not quit");
     let state = perform(&mut conn, &shell, state, key('[')).expect("[ does not quit");
     assert!(shows(&state, "at #1 of #3, read-only"));
@@ -530,10 +475,6 @@ fn the_detail_pane_lists_the_work_and_w_pages_the_proofs_trace() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-// A claim in flight frames the detail pane in its margin (P49): rounded,
-// titled with the spinner, its color alternating with the tick. The pane's
-// text stands where it stood before the run, during it, and after it. `w`
-// on it follows its live trace (P47); after the run, `w` pages the proof's.
 #[test]
 fn a_claim_in_flight_frames_the_detail_pane_and_moves_no_text() {
     let dir = std::env::temp_dir().join(format!("praxis-tui-flight-{}", std::process::id()));
@@ -546,8 +487,6 @@ fn a_claim_in_flight_frames_the_detail_pane_and_moves_no_text() {
     let machine = dir.join(".praxis").join("machines").join("slow");
     std::fs::write(&machine, "#!/bin/sh\nsleep 2\nprintf done\n").unwrap();
     std::fs::set_permissions(&machine, std::fs::Permissions::from_mode(0o755)).unwrap();
-    // Where `text` starts in the drawn frame, as a cell; and the detail
-    // pane's frame corner's color, if it has one (the pane starts at 60).
     let look = |state: &State, text: &str| {
         let mut buf = Buffer::empty(AREA);
         state.render(AREA, &mut buf);
@@ -577,7 +516,6 @@ fn a_claim_in_flight_frames_the_detail_pane_and_moves_no_text() {
     let key = |c: char| Input::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::SHIFT));
     let state = perform(&mut conn, &shell, state, key('M')).expect("M does not quit");
     let state = perform(&mut conn, &shell, state, key('W')).expect("W does not quit");
-    // Ticks re-read the store until the run's lease shows.
     let tick = |state: State, conn: &mut store::Connection| {
         std::thread::sleep(Duration::from_millis(50));
         perform(conn, &shell, state, Input::Tick { now: 0 }).expect("a tick does not quit")
@@ -614,10 +552,6 @@ fn a_claim_in_flight_frames_the_detail_pane_and_moves_no_text() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-// Enter moves a cursor into the detail pane (PD56): `j` and `k` step over its
-// rows and pass its gaps, `G` reaches the last row in a window that keeps it
-// in view, `w` on a work row pages that work's trace, and Esc gives the keys
-// back to the list, where `w` pages the proof's.
 #[test]
 fn enter_moves_a_cursor_over_the_detail_panes_rows() {
     let dir = std::env::temp_dir().join(format!("praxis-tui-rows-{}", std::process::id()));
@@ -634,7 +568,6 @@ fn enter_moves_a_cursor_over_the_detail_panes_rows() {
     );
     let key = |code: KeyCode| Input::Key(KeyEvent::from(code));
     let char = |c: char| key(KeyCode::Char(c));
-    // A run that fails, then one whose answer, the proof, is 60 lines long.
     let fails: &[u8] = b"#!/bin/sh\nprintf failed >&2\nexit 1\n";
     let answers: &[u8] = b"#!/bin/sh\nseq 1 60 | sed 's/^/line /'\nprintf traced >&2\n";
     let machine = dir.join(".praxis").join("machines").join("the-machine");
@@ -646,7 +579,6 @@ fn enter_moves_a_cursor_over_the_detail_panes_rows() {
         let end = ends.recv_timeout(Duration::from_secs(10)).unwrap();
         perform(&mut conn, &shell, state, end).expect("an end does not quit")
     });
-    // The text of the detail pane's row drawn reversed, if one is.
     let marked = |state: &State| {
         let mut buf = Buffer::empty(AREA);
         state.render(AREA, &mut buf);
@@ -671,7 +603,6 @@ fn enter_moves_a_cursor_over_the_detail_panes_rows() {
     assert_eq!(marked(&state), None);
     let state = press(state, key(KeyCode::Enter), &mut conn);
     assert!(marked(&state).is_some_and(|row| row.starts_with(&claim)));
-    // The blank under the claim's states is a gap; the request is next.
     let state = press(state, char('j'), &mut conn);
     assert_eq!(marked(&state).as_deref(), Some("say a lot"));
     let state = press(state, char('G'), &mut conn);
@@ -679,7 +610,6 @@ fn enter_moves_a_cursor_over_the_detail_panes_rows() {
     let state = press(state, char('g'), &mut conn);
     let state = press(state, char('k'), &mut conn);
     assert!(marked(&state).is_some_and(|row| row.starts_with(&claim)));
-    // Down to the failed run's row; its trace, then the answered run's.
     let state = (0..30).fold(state, |state, _| {
         if marked(&state).is_some_and(|row| row.ends_with("exit 1")) {
             state
@@ -692,7 +622,6 @@ fn enter_moves_a_cursor_over_the_detail_panes_rows() {
     assert_eq!(pages.try_recv().unwrap(), Page::Bytes(b"failed".to_vec()));
     let state = press(state, char('k'), &mut conn);
     assert!(marked(&state).is_some_and(|row| row.ends_with("answered")));
-    // Esc: the keys are the list's again, and `w` pages the proof's trace.
     let state = press(state, key(KeyCode::Esc), &mut conn);
     assert_eq!(marked(&state), None);
     press(state, char('w'), &mut conn);

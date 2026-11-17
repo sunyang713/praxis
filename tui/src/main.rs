@@ -1,15 +1,3 @@
-//! The TUI's boundary. It reads `HOME` and its arguments once and resolves
-//! the store and its focus file, `--store DIR`'s or the nearest from here up
-//! (PD53), and the `praxis` that drains the queue (PD60), then loops:
-//! one frame, then the inputs that arrived, a key's press, repeat, or release
-//! (PD62) or the tick (PD20), and the end of any drain, through
-//! `shell::perform`, then each trace to page, for which it hands the terminal
-//! to `less` and takes it back. The kitty keyboard protocol's flags are on
-//! while the TUI holds the alternate screen, and off while `less` does.
-//! Every error that
-//! ends the program reaches `main`, which restores the terminal and prints
-//! it.
-
 use praxis_core::query::Name;
 use praxis_core::store;
 use praxis_tui::shell::{Shell, perform, read};
@@ -32,13 +20,8 @@ use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use std::{env, fs};
 
-// PD20: one tick for everything periodic.
 const TICK: Duration = Duration::from_secs(1);
 
-// The kitty keyboard protocol's flags, so the help pane can follow Shift
-// (P57): all keys as escape codes reports Shift on its own, event types its
-// release, and alternate keys a shifted key as the character it types, so
-// `A` and `(` arrive as typed. A terminal without the protocol ignores them.
 const KEYBOARD: KeyboardEnhancementFlags =
     KeyboardEnhancementFlags::REPORT_ALL_KEYS_AS_ESCAPE_CODES
         .union(KeyboardEnhancementFlags::REPORT_EVENT_TYPES)
@@ -54,12 +37,6 @@ fn now() -> i64 {
 
 fn main() -> ExitCode {
     let ran = (|| -> Result<(), Box<dyn Error>> {
-        // While `less` holds the terminal, raw mode is off, and ^C sends
-        // SIGINT to the TUI's process group, `less` and the TUI alike; by
-        // default it ended the TUI (P47). A handler replaces that default.
-        // Unlike an ignored signal, a handler does not pass through exec, so
-        // `less` keeps ^C as the key that stops it following. No one reads
-        // the flag.
         signal_hook::flag::register(
             signal_hook::consts::SIGINT,
             Arc::new(AtomicBool::new(false)),
@@ -73,10 +50,8 @@ fn main() -> ExitCode {
         let dir = root.join(".praxis");
         fs::create_dir_all(&dir)?;
         let exe = env::current_exe()?;
-        // The view `w` pages a trace through, whatever store is open (PD57).
         let view = home.join(".praxis").join("view");
         let focus = dir.join("focus");
-        // The focus file exists from the start, so every read of it reads.
         fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -85,13 +60,7 @@ fn main() -> ExitCode {
         let (ran, ends) = mpsc::channel();
         let (page, pages) = mpsc::channel();
         let shell = Shell {
-            // The `praxis` of the TUI's own build: cargo builds both into one
-            // folder, and an install keeps them together, so it is the file
-            // beside this executable once its links are resolved. Praxis
-            // names no install of its own (PD17).
             praxis: exe.canonicalize()?.with_file_name("praxis"),
-            // The TUI as its proofs record it: its name and its executable's
-            // abbrev (PD47), read once.
             machine: store::interface(
                 &format!(
                     "{} {}",
@@ -109,8 +78,6 @@ fn main() -> ExitCode {
         let first = State::new(
             read(&conn, &shell.focus, Time::Live)?,
             "focus".parse::<Name>()?,
-            // `StripPrefixError` holds nothing but its variant, so `ok()`
-            // loses nothing.
             dir.strip_prefix(&home).ok().map_or_else(
                 || dir.display().to_string(),
                 |rest| format!("~/{}", rest.display()),
@@ -118,9 +85,6 @@ fn main() -> ExitCode {
             now(),
         );
         let mut terminal = ratatui::init();
-        // On the alternate screen, whose stack of flags is its own (kitty's
-        // keyboard protocol: "Terminals must maintain separate stacks for the
-        // main and alternate screens"), popped before it is left.
         let pushed = execute!(io::stdout(), PushKeyboardEnhancementFlags(KEYBOARD));
         let ran = match std::iter::repeat(()).try_fold(
             (first, Instant::now() + TICK),
@@ -150,20 +114,8 @@ fn main() -> ExitCode {
                         .try_fold(state, |state, input| {
                             perform(&mut conn, &shell, state, input)
                         })
-                        // Each trace to page: the terminal goes to `less`,
-                        // and comes back to be drawn whole, since `less` drew
-                        // over it. Bytes go on its stdin whole. A claim's
-                        // live trace goes on as it arrives, each tick (PD20),
-                        // from a thread on a connection of its own, and
-                        // `less` follows it until the run's end closes the
-                        // pipe (P47); a failure there comes back on `ran`.
-                        // macOS's `less` 668 does not notice the close, and
-                        // ^X or ^C ends its wait.
                         .and_then(|state| {
                             pages.try_iter().try_fold(state, |state, page: Page| {
-                                // The flags are the alternate screen's, popped
-                                // before it is left, so `less` reads keys as
-                                // it always has, and pushed again after.
                                 let paged = disable_raw_mode()
                                     .and_then(|()| {
                                         execute!(
@@ -172,9 +124,6 @@ fn main() -> ExitCode {
                                             LeaveAlternateScreen
                                         )
                                     })
-                                    // The view, when present, stands between
-                                    // the trace and `less`, which then passes
-                                    // its colors (PD57).
                                     .and_then(|()| {
                                         view.is_file()
                                             .then(|| {
@@ -205,9 +154,6 @@ fn main() -> ExitCode {
                                             Some(viewer) => viewer.stdin.take(),
                                             None => less.stdin.take(),
                                         };
-                                        // The view's end: a thread waits for
-                                        // it, and what it wrote on stderr comes
-                                        // back on `ran`.
                                         viewer.into_iter().for_each(|viewer| {
                                             let failed = shell.ran.clone();
                                             std::thread::spawn(move || {
@@ -256,10 +202,6 @@ fn main() -> ExitCode {
                                         less.wait().map(|status| (status, written))
                                     })
                                     .map_err(|e| format!("less: {e}"))
-                                    // `less` reads as the person pages and may
-                                    // quit before the end, which ends the
-                                    // write: its exit, not the write's, says
-                                    // whether it paged.
                                     .and_then(|(status, written)| {
                                         status.success().then_some(()).ok_or_else(|| {
                                             format!(
@@ -310,8 +252,6 @@ fn main() -> ExitCode {
         ratatui::restore();
         ran.and_then(|()| pushed.and(popped).map_err(Box::<dyn Error>::from))
     })();
-    // The handler returns the exit and its line, and the line is written
-    // after it (D55).
     let (code, line) = ran.map_or_else(
         |e| (ExitCode::FAILURE, format!("praxis-tui: {e}\n")),
         |()| (ExitCode::SUCCESS, String::new()),

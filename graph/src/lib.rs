@@ -1,15 +1,3 @@
-//! Truth: claims, the log, the three edge types, the projections and
-//! their snapshot, and the claim mutex (`token`, `receipt`). Holds hashes as
-//! values, never the CAS (`praxis-automata-spec.md:747`, `:761`).
-//!
-//! Every write is one of six events (complete-spec `:28-36`, and `revise` by
-//! PD23), appended to the log and projected in the same transaction.
-//! The log reads back as typed entries (`log`), and any prefix of it replays
-//! into a graph held in memory (`at`). The invariants are
-//! constraints and triggers in `schema.sql`, the claim mutex's included
-//! (P13). Two checks are here: that an event's claim exists, and acyclicity,
-//! which walks a closure.
-
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -25,7 +13,6 @@ pub enum Error {
     Lapsed(String),
     Cycle,
     UnknownEvent(String),
-    /// A work row's `end` and `code` that no `End` names.
     UnknownEnd(String, i32),
 }
 
@@ -67,15 +54,12 @@ impl std::error::Error for Error {
     }
 }
 
-/// An endpoint in a compose: a claim it creates, by index, or one that exists.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ref {
     New(usize),
     Existing(String),
 }
 
-/// A compose's new claims (requests) and its edges. Each edge reads
-/// `(claim, other)`: claim is a part of, depends on, or supersedes other.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Compose {
     pub claims: Vec<String>,
@@ -86,9 +70,6 @@ pub struct Compose {
 
 pub type Edges = Vec<(String, String)>;
 
-/// One event's typed detail, with every reference resolved to an id. A
-/// compose's `claims` pairs each new id with its request; each edge reads as
-/// in `Compose`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
     Claim {
@@ -103,16 +84,11 @@ pub enum Event {
     Revise {
         request: String,
     },
-    /// The work that answered (PD43).
     Prove(Work),
     Accept,
     Reject,
 }
 
-/// One execution of a machine on a claim, as the four CAS hashes it leaves
-/// (PD43), held as text: what ran, what it read on stdin, what it wrote on
-/// stderr, and what it wrote on stdout. A prove carries the work that
-/// answered, and it is the claim's proof.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Work {
     pub machine: String,
@@ -121,20 +97,15 @@ pub struct Work {
     pub answer: String,
 }
 
-/// How a work ended (PD44).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum End {
-    /// Exit 0: its stdout is its answer.
     Answered,
     Exit(NonZeroI32),
-    /// The signal's number.
     Signal(i32),
-    /// The limit; then the exit code or the signal's number that ended it.
     Timeout(i32),
 }
 
 impl End {
-    // The `end` and `code` columns of `work`.
     fn columns(self) -> (&'static str, i32) {
         match self {
             Self::Answered => ("answered", 0),
@@ -145,9 +116,6 @@ impl End {
     }
 }
 
-/// One row of `work`: an execution of a machine on a claim, as `record`
-/// wrote it. `id` numbers the rows in the order recorded; the times are UTC,
-/// ISO 8601, to the millisecond, as the log's are.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Execution {
     pub id: i64,
@@ -159,7 +127,6 @@ pub struct Execution {
 }
 
 impl Event {
-    /// The event's type as the log stores it.
     pub fn kind(&self) -> &'static str {
         match self {
             Self::Claim { .. } => "claim",
@@ -172,8 +139,6 @@ impl Event {
     }
 }
 
-/// One event of the log: its sequence number, the claim it is written on, and
-/// its time.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
     pub seq: i64,
@@ -183,9 +148,6 @@ pub struct Entry {
 }
 
 impl Entry {
-    /// Every claim the event names: the claim it is written on and, for a
-    /// compose, each claim it creates and both ends of each edge. A claim's
-    /// history is the entries that name it.
     pub fn names(&self) -> BTreeSet<&str> {
         let detail: Vec<&str> = match &self.event {
             Event::Compose {
@@ -213,9 +175,6 @@ impl Entry {
     }
 }
 
-/// A lease on a claim (PD10, P13): the claim and the epoch it was granted at.
-/// Made only by `acquire`, extended by `renew`, spent by `release`. The
-/// database, not this value, decides whether it is still live.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Token {
     claim: String,
@@ -252,8 +211,6 @@ pub fn claim(conn: &mut Connection, request: &str) -> Result<String> {
     })
 }
 
-/// Creates `plan.claims` and its edges under `parent` as one event; returns
-/// the new ids in plan order.
 pub fn compose(conn: &mut Connection, parent: &str, plan: &Compose) -> Result<Vec<String>> {
     append(conn, None, |tx| {
         let ids = fresh(tx, plan.claims.len())?;
@@ -283,9 +240,6 @@ pub fn compose(conn: &mut Connection, parent: &str, plan: &Compose) -> Result<Ve
     })
 }
 
-/// Sets a new request on the claim, keeping its id (PD23). Its truth clears
-/// as `reject` clears it; its proof stays, and is stale, since it answered
-/// the old request. Refused while a live lease holds the claim.
 pub fn revise(conn: &mut Connection, claim: &str, request: &str) -> Result<()> {
     append(conn, None, |_| {
         Ok((
@@ -298,26 +252,18 @@ pub fn revise(conn: &mut Connection, claim: &str, request: &str) -> Result<()> {
     })
 }
 
-/// Attaches `work`, which answered, as the claim's proof, outside any lease
-/// (the human path, complete-spec `:562`).
 pub fn prove(conn: &mut Connection, claim: &str, work: &Work) -> Result<()> {
     append(conn, None, |_| {
         Ok((claim.to_owned(), Event::Prove(work.clone()), ()))
     })
 }
 
-/// Proves as the lease holder: the event records the token's epoch, and the
-/// log refuses it unless that epoch is the claim's live one.
 pub fn prove_holding(conn: &mut Connection, token: &Token, work: &Work) -> Result<()> {
     append(conn, Some(token.epoch), |_| {
         Ok((token.claim.clone(), Event::Prove(work.clone()), ()))
     })
 }
 
-/// Records one execution of a machine on the claim, however it ended
-/// (PD39), begun at `started`, in Unix seconds, and ended now. No event: a
-/// work is live state, and a prove that follows is its own write, so the
-/// record stands even when that prove is refused.
 pub fn record(conn: &Connection, claim: &str, work: &Work, end: End, started: f64) -> Result<()> {
     let (end, code) = end.columns();
     conn.execute(
@@ -338,9 +284,6 @@ pub fn record(conn: &Connection, claim: &str, work: &Work, end: End, started: f6
     .map_err(Error::from)
 }
 
-/// Adds a piece of the trace the lease holder's machine is writing, as it
-/// arrives (PD55). Unfenced, as `record` is: the trace is live state, and
-/// the last pieces of a run that outlasted its lease still belong to it.
 pub fn stream(conn: &Connection, token: &Token, piece: &[u8]) -> Result<()> {
     conn.execute(
         "INSERT INTO trace (claim, epoch, bytes) VALUES (?1, ?2, ?3)",
@@ -350,8 +293,6 @@ pub fn stream(conn: &Connection, token: &Token, piece: &[u8]) -> Result<()> {
     .map_err(Error::from)
 }
 
-/// A run's trace as far as it has arrived (PD55): the epoch of the lease the
-/// run holds or held, whether that lease is live, and its pieces joined.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Trace {
     pub epoch: i64,
@@ -359,10 +300,6 @@ pub struct Trace {
     pub bytes: Vec<u8>,
 }
 
-/// The trace of the claim's last run under a lease, from the start, read in
-/// one statement. A run writes its pieces before it releases its lease, so a
-/// read that finds the lease no longer live finds every piece. `None` when
-/// no run has held the claim.
 pub fn trace(conn: &Connection, claim: &str) -> Result<Option<Trace>> {
     let rows: Vec<(i64, bool, Option<Vec<u8>>)> = conn
         .prepare(
@@ -383,8 +320,6 @@ pub fn trace(conn: &Connection, claim: &str) -> Result<Option<Trace>> {
     }))
 }
 
-/// Puts each of `claims` on the queue, in order (PD58). No event: the queue
-/// is live state. Refused whole when one names no claim.
 pub fn enqueue(conn: &mut Connection, claims: &[String]) -> Result<()> {
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     claims.iter().try_for_each(|claim| {
@@ -398,7 +333,6 @@ pub fn enqueue(conn: &mut Connection, claims: &[String]) -> Result<()> {
     tx.commit().map_err(Error::from)
 }
 
-/// The database's clock, in Unix seconds: the one clock every holder shares.
 pub fn now(conn: &Connection) -> Result<f64> {
     conn.query_row("SELECT unixepoch('subsec')", [], |r| r.get(0))
         .map_err(Error::from)
@@ -408,17 +342,10 @@ pub fn accept(conn: &mut Connection, claim: &str) -> Result<()> {
     append(conn, None, |_| Ok((claim.to_owned(), Event::Accept, ())))
 }
 
-/// Clears the claim's truth and, transitively, that of every claim it is a
-/// part of and every claim that depends on it (complete-spec `:381`), and
-/// takes the claim's own proof off, so it is open again (PD52). The log and
-/// the work keep the proof.
 pub fn reject(conn: &mut Connection, claim: &str) -> Result<()> {
     append(conn, None, |_| Ok((claim.to_owned(), Event::Reject, ())))
 }
 
-/// Grants a lease of `lease` on the claim at the next epoch, unless a live
-/// lease holds it (`Held`). One statement: the take-over condition is its
-/// `WHERE`.
 pub fn acquire(conn: &Connection, claim: &str, holder: &str, lease: Duration) -> Result<Token> {
     conn.query_row(
         "INSERT INTO token (claim, holder, epoch, expires, started)
@@ -439,8 +366,6 @@ pub fn acquire(conn: &Connection, claim: &str, holder: &str, lease: Duration) ->
     .ok_or_else(|| Error::Held(claim.to_owned()))
 }
 
-/// Extends a live lease to `lease` from now. A lapsed or superseded one is
-/// gone: the holder stops (`Lapsed`).
 pub fn renew(conn: &Connection, token: &Token, lease: Duration) -> Result<()> {
     conn.execute(
         "UPDATE token SET expires = unixepoch('subsec') + ?3
@@ -455,7 +380,6 @@ pub fn renew(conn: &Connection, token: &Token, lease: Duration) -> Result<()> {
     })
 }
 
-/// Ends a live lease now. The row stays, keeping its epoch.
 pub fn release(conn: &Connection, token: Token) -> Result<()> {
     conn.execute(
         "UPDATE token SET expires = unixepoch('subsec')
@@ -474,10 +398,6 @@ pub fn request(conn: &Connection, claim: &str) -> Result<String> {
     .ok_or_else(|| Error::NoClaim(claim.to_owned()))
 }
 
-/// A claim that another depends on, as a machine downstream will read it:
-/// its request, its proof's answer if it has been proven, and whether it is
-/// accepted (complete-spec `:155`, before PD37: "Their delegates receive
-/// this claim's material through dependency edges").
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Upstream {
     pub claim: String,
@@ -486,7 +406,6 @@ pub struct Upstream {
     pub accepted: bool,
 }
 
-/// What `claim` depends on, in id order.
 pub fn dependencies(conn: &Connection, claim: &str) -> Result<Vec<Upstream>> {
     conn.prepare(
         "SELECT d.\"on\", c.request, m.answer, t.claim IS NOT NULL
@@ -509,7 +428,6 @@ pub fn dependencies(conn: &Connection, claim: &str) -> Result<Vec<Upstream>> {
     .map_err(Error::from)
 }
 
-/// A claim as the `claim` projection holds it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Claim {
     pub id: String,
@@ -517,35 +435,17 @@ pub struct Claim {
     pub created: String,
 }
 
-/// Every projection, read in one transaction: the graph as of event `seq`
-/// (0 before the first), and the leases live at the moment of the read. Each
-/// edge reads `(claim, other)`, as in `Compose`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Snapshot {
     pub seq: i64,
-    /// In creation order: `project` inserts in log order, on append and on
-    /// replay alike, and a rowid table numbers each insert one past its
-    /// largest rowid.
     pub claims: Vec<Claim>,
     pub part: BTreeSet<(String, String)>,
     pub dependency: BTreeSet<(String, String)>,
     pub supersede: BTreeSet<(String, String)>,
     pub truth: BTreeSet<String>,
-    /// Each proven claim's proof: the work that answered it (PD37, PD43).
     pub proof: BTreeMap<String, Work>,
-    /// Proven claims whose request was revised since the prove (PD23), or a
-    /// dependency of which now holds an answer other than the one recorded
-    /// at prove time: one where none was, or none where one was, its proof
-    /// rejected (PD52) (complete-spec `:383`: "compare `dep_hashes` against
-    /// current dependency hashes").
     pub stale: BTreeSet<String>,
     pub leased: BTreeSet<String>,
-    /// The claims on the queue (PD58, PD64), live as `leased` is: each claim
-    /// in flight, by when its run started, then each claim with an entry
-    /// later than its latest run's start, the lease's or the work's, at the
-    /// place of its first entry since. A run uses up the entries before its
-    /// start; its claim stays queued while it is in flight, and a killed
-    /// run's claim does not come back.
     pub queued: Vec<String>,
 }
 
@@ -625,7 +525,6 @@ pub fn snapshot(conn: &Connection) -> Result<Snapshot> {
     Ok(snapshot)
 }
 
-/// The log in order, each event with its typed detail.
 pub fn log(conn: &Connection) -> Result<Vec<Entry>> {
     let rows: Vec<(i64, String, String, String)> = conn
         .prepare("SELECT seq, claim, type, ts FROM log ORDER BY seq")?
@@ -684,8 +583,6 @@ pub fn log(conn: &Connection) -> Result<Vec<Entry>> {
         .collect()
 }
 
-/// Every execution recorded, in the order recorded. The work is live state,
-/// not the log's, so no snapshot holds it.
 pub fn work(conn: &Connection) -> Result<Vec<Execution>> {
     type Row = (i64, String, Work, String, i32, String, String);
     let rows: Vec<Row> = conn
@@ -712,8 +609,6 @@ pub fn work(conn: &Connection) -> Result<Vec<Execution>> {
         .collect::<rusqlite::Result<_>>()?;
     rows.into_iter()
         .map(|(id, claim, work, end, code, started, ended)| {
-            // `End::columns` read back; the table's checks admit no other
-            // pair.
             let end = match (end.as_str(), NonZeroI32::new(code)) {
                 ("answered", None) => Ok(End::Answered),
                 ("exit", Some(code)) => Ok(End::Exit(code)),
@@ -733,9 +628,6 @@ pub fn work(conn: &Connection) -> Result<Vec<Execution>> {
         .collect()
 }
 
-/// The graph as it stood after event `seq`: the log's prefix replayed, by
-/// the projector every write uses, into a store held in memory. A lease is
-/// live state, not the log's, so none is live there.
 pub fn at(conn: &Connection, seq: i64) -> Result<Snapshot> {
     let past = Connection::open_in_memory()?;
     init(&past)?;
@@ -755,8 +647,6 @@ pub fn at(conn: &Connection, seq: i64) -> Result<Snapshot> {
     snapshot(&past)
 }
 
-/// Replays the log from the first event into empty projections. The
-/// token table is live state and keeps its rows.
 pub fn rebuild(conn: &mut Connection) -> Result<()> {
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     tx.execute_batch(
@@ -776,9 +666,6 @@ const COMPOSE_LOG: [&str; 4] = [
     "INSERT INTO log_compose_supersede (seq, claim, of) VALUES (?1, ?2, ?3)",
 ];
 
-// One command, one event: check, log, project, all in one write transaction.
-// `build` runs inside it, so the ids it allocates cannot race another writer.
-// `fence` is the epoch of the lease the event is written under, if any.
 fn append<T>(
     conn: &mut Connection,
     fence: Option<i64>,
@@ -786,8 +673,6 @@ fn append<T>(
 ) -> Result<T> {
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let (claim, event, out) = build(&tx)?;
-    // A claim event names a fresh id; every other event names a claim that
-    // exists.
     match &event {
         Event::Claim { .. } => Ok(()),
         Event::Compose { .. }
@@ -823,7 +708,6 @@ fn append<T>(
     Ok(out)
 }
 
-// The event's typed detail, into the log's detail tables.
 fn detail(tx: &Transaction, entry: &Entry) -> Result<()> {
     let seq = entry.seq;
     match &entry.event {
@@ -884,8 +768,6 @@ const COMPOSE_EDGES: [&str; 3] = [
     "INSERT INTO supersede (claim, of) VALUES (?1, ?2)",
 ];
 
-// A cycle through the combined graph must pass through an edge this compose
-// added, so the walk starts from those edges only (complete-spec `:132`).
 const CYCLE: &str = "
 WITH RECURSIVE
   edge(a, b) AS (
@@ -899,8 +781,6 @@ WITH RECURSIVE
     UNION SELECT reach.origin, edge.b FROM reach JOIN edge ON edge.a = reach.node)
 SELECT EXISTS (SELECT 1 FROM reach WHERE origin = node)";
 
-// The truth a reject or a revise clears: the claim's, and that of every claim
-// reached from it up a part edge or back along a dependency edge.
 const CLEAR_TRUTH: &str = "
 WITH RECURSIVE hit(id) AS (
   SELECT ?1
@@ -908,7 +788,6 @@ WITH RECURSIVE hit(id) AS (
   UNION SELECT dependency.claim FROM dependency JOIN hit ON dependency.\"on\" = hit.id)
 DELETE FROM truth WHERE claim IN (SELECT id FROM hit)";
 
-// The event's effect on the projections. Replay calls this alone.
 fn project(tx: &Transaction, entry: &Entry) -> Result<()> {
     let Entry {
         seq,

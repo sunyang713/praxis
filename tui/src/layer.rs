@@ -1,45 +1,23 @@
-//! The layered view of a relation (P36, PD33): its claims in levels, every
-//! claim above the claims below it, laid out in terminal cells. The phases
-//! are the published ones. Levels are longest paths from the roots, and a
-//! long edge takes a dummy vertex at each level it skips (Sugiyama, Tagawa,
-//! and Toda 1981). Barycenter sweeps order each level, kept while they remove
-//! crossings (Gansner et al. 1993). Each vertex joins the block of its median
-//! upper neighbor, and the blocks compact to the left (Brandes and Köpf 2001,
-//! one of its four passes), so a chain runs straight. Each weakly connected
-//! component lays out on its own, and the components pack into shelves. In
-//! the gap under a level, each claim whose lines bend takes a track row of
-//! its own unless the runs leave a column between them; a cell's glyph is the
-//! union of the directions through it, and where lines that share no claim
-//! cross, the vertical passes through.
-
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// A claim's place in the layout.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Placed {
     pub claim: String,
-    /// Its weakly connected component, named by its first claim's place in
-    /// the order; its level in that component; and its slot, its index among
-    /// the claims of that level, left to right.
     pub component: usize,
     pub level: usize,
     pub slot: usize,
-    /// Its box: one row, `width` columns from column `x`.
     pub row: usize,
     pub x: usize,
     pub width: usize,
 }
 
-/// Every claim's place, top to bottom and left to right, and the lines that
-/// join them, one string per row, blank under each box.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Layers {
     pub placed: Vec<Placed>,
     pub lines: Vec<String>,
 }
 
-/// Where a motion goes.
 #[derive(Clone, Copy, Debug)]
 pub enum Toward {
     Up,
@@ -48,26 +26,20 @@ pub enum Toward {
     Right,
 }
 
-/// A claim's box holds its glyph, a space, and its id.
 pub fn width(claim: &str) -> usize {
     claim.chars().count() + 2
 }
 
-// The least that keeps two boxes, two runs, or two shelves apart: one blank
-// column or row.
 const GAP: usize = 1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Vertex {
-    /// A claim, by its index in the order.
     Claim(usize),
-    /// The `step`th level a long edge, by its index, passes.
     Dummy(usize, usize),
 }
 
 type Levels = BTreeMap<usize, Vec<Vertex>>;
 
-// A mean of places, compared without division.
 #[derive(Clone, Copy, Debug)]
 struct Mean {
     sum: usize,
@@ -94,7 +66,6 @@ impl PartialEq for Mean {
 
 impl Eq for Mean {}
 
-// The directions a cell's lines leave it by.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 struct Dirs {
     up: bool,
@@ -103,8 +74,6 @@ struct Dirs {
     right: bool,
 }
 
-// One claim's line through a cell: the claim it leaves (`net`), the claim it
-// enters if it is that claim's drop (`into`), and its directions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Entry {
     net: Vertex,
@@ -112,8 +81,6 @@ struct Entry {
     dirs: Dirs,
 }
 
-// Kahn's algorithm: `items` with each after every item `before` puts ahead
-// of it, the earliest in `items` first; on a cycle, the earliest left.
 fn kahn<T: Copy + Ord>(items: &[T], before: &BTreeSet<(T, T)>) -> Vec<T> {
     let ahead: BTreeMap<T, Vec<T>> = before
         .iter()
@@ -158,7 +125,6 @@ fn kahn<T: Copy + Ord>(items: &[T], before: &BTreeSet<(T, T)>) -> Vec<T> {
         .0
 }
 
-// Each vertex's level and its place in it.
 fn positions(levels: &Levels) -> BTreeMap<Vertex, (usize, usize)> {
     levels
         .iter()
@@ -171,9 +137,6 @@ fn positions(levels: &Levels) -> BTreeMap<Vertex, (usize, usize)> {
         .collect()
 }
 
-// Level `at` ordered by each vertex's mean neighbor place, its component
-// first and its present place breaking ties; a vertex with no neighbor takes
-// its present place as its mean.
 fn reorder(
     levels: Levels,
     at: usize,
@@ -219,8 +182,6 @@ fn reorder(
         .collect()
 }
 
-// The pairs of segments from one level to the next whose ends lie in
-// opposite orders.
 fn crossings(levels: &Levels, segments: &[(Vertex, Vertex)]) -> usize {
     let place = positions(levels);
     let at = |v: &Vertex| place.get(v).copied().unwrap_or((0, 0));
@@ -241,9 +202,6 @@ fn crossings(levels: &Levels, segments: &[(Vertex, Vertex)]) -> usize {
         .sum()
 }
 
-/// Lays out the claims of `order`, the query's sequence, with `edges` from
-/// each claim to the claims drawn below it; an edge with an end outside
-/// `order` is not drawn, and a cycle's last edge is drawn turned around.
 pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
     let index: BTreeMap<&str, usize> = order
         .iter()
@@ -287,8 +245,6 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
                     .unwrap_or(0);
                 level.into_iter().chain([(claim, deepest)]).collect()
             });
-    // Each claim's component: the least index a path of edges reaches, by
-    // as many rounds as there are claims.
     let component: BTreeMap<usize, usize> = claims.iter().fold(
         claims.iter().map(|c| (*c, *c)).collect(),
         |labels: BTreeMap<usize, usize>, _| {
@@ -302,7 +258,6 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
         },
     );
 
-    // The segments: each edge, as a chain through a dummy per level skipped.
     let source = |v: Vertex| match v {
         Vertex::Claim(c) => c,
         Vertex::Dummy(edge, _) => forward.get(edge).map_or(0, |(a, _)| *a),
@@ -356,8 +311,6 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
         .collect();
     let deepest = vertices.iter().map(|v| level_of(*v)).max().unwrap_or(0);
 
-    // Ordering: each level by component and the order's places, then
-    // sweeps down and up while they remove crossings.
     let keyed: BTreeMap<(usize, usize, Vertex), Vertex> = vertices
         .iter()
         .map(|v| ((level_of(*v), group(*v), *v), *v))
@@ -392,7 +345,6 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
     let place = positions(&best);
     let slot_of = |v: &Vertex| place.get(v).map_or(0, |(_, p)| *p);
 
-    // Placement: blocks along median upper neighbors, compacted leftward.
     let wide = |v: Vertex| match v {
         Vertex::Claim(c) => order.get(c).map_or(0, |claim| width(claim)),
         Vertex::Dummy(..) => 1,
@@ -474,8 +426,6 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
     let mid = |v: Vertex| center.get(&block(v)).copied().unwrap_or(0);
     let left = |v: Vertex| mid(v) - wide(v) / 2;
 
-    // Tracks: in each gap, each vertex whose lines bend gets a row, shared
-    // by runs that leave a blank column between them.
     let groups: BTreeSet<usize> = vertices.iter().map(|v| group(*v)).collect();
     let track: BTreeMap<Vertex, usize> = groups
         .iter()
@@ -522,7 +472,6 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
                 .1
         })
         .collect();
-    // A gap's height: its tracks, and at least one row.
     let gap = |g: usize, l: usize| {
         track
             .iter()
@@ -533,9 +482,6 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
     };
     let row_in = |g: usize, l: usize| l + (0..l).map(|above| gap(g, above)).sum::<usize>();
 
-    // Shelves: the components in order, each shelf as wide as a square of
-    // their area on screen, where a cell is about twice as tall as wide
-    // (P35, tmmpr's cone).
     let extent: Vec<(usize, usize, usize)> = groups
         .iter()
         .map(|g| {
@@ -577,7 +523,6 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
     let row_of = |v: Vertex| dy(group(v)) + row_in(group(v), level_of(v));
     let col = |v: Vertex| dx(group(v)) + mid(v);
 
-    // The boxes, top to bottom and left to right.
     let placed: Vec<Placed> = claims
         .iter()
         .map(|c| Vertex::Claim(*c))
@@ -606,8 +551,6 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
         })
         .collect();
 
-    // The lines: each vertex's stub, run, and drops in the gap under it, and
-    // each dummy's vertical in its level's row.
     let vertical = Dirs {
         up: true,
         down: true,
@@ -691,7 +634,6 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
                 left: all.left || e.dirs.left,
                 right: all.right || e.dirs.right,
             });
-            // The lines join where they share a claim; else they cross.
             let keys =
                 |e: &Entry| -> BTreeSet<Vertex> { std::iter::once(e.net).chain(e.into).collect() };
             let reached = here.iter().fold(
@@ -746,9 +688,6 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
     }
 }
 
-/// The claim a motion from `from` reaches: down or up, the claim nearest it
-/// a level away in its component, else the nearest below or above; left or
-/// right, the next slot in its level, else the nearest to that side.
 pub fn step(layers: &Layers, from: &str, toward: Toward) -> Option<String> {
     layers
         .placed

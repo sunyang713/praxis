@@ -1,9 +1,3 @@
-//! Blobs by hash. Knows no claim and no machine: "The CAS serves all three
-//! scopes" (`praxis-automata-spec.md:769`).
-//!
-//! One table, one type (complete-spec `:84`): a blob is bytes named by
-//! `sha256(content)`.
-
 use rusqlite::{Connection, OptionalExtension, params};
 use sha2::{Digest, Sha256};
 use std::fmt;
@@ -43,7 +37,6 @@ impl std::error::Error for Error {
     }
 }
 
-/// A sha256 digest. Displayed and stored as 64 lowercase hex digits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Hash([u8; 32]);
 
@@ -97,7 +90,6 @@ pub fn init(conn: &Connection) -> Result<()> {
     .map_err(Error::from)
 }
 
-/// Stores `content` under its hash. Storing the same bytes again is a no-op.
 pub fn put(conn: &Connection, content: &[u8]) -> Result<Hash> {
     let hash = Hash::of(content);
     conn.execute(

@@ -1,6 +1,3 @@
-//! The spec's queries are sentences of the grammar the code parses: every row
-//! of `SPEC.md`'s derived vocabulary parses, and prints back as written; and
-//! every word the grammar quotes is a keyword to `parts`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_core::query::{Part, Set, parts};
@@ -21,7 +18,6 @@ fn every_word_the_specs_grammar_quotes_is_a_keyword() {
     words.iter().for_each(|word| {
         assert_eq!(parts(word), [(Part::Keyword, word.clone())], "{word}");
     });
-    // The graph's names are no keywords.
     ["true", "proved", "part", "dep"]
         .into_iter()
         .for_each(|name| {

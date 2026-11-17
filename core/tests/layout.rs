@@ -1,16 +1,9 @@
-//! The layout of `praxis/` as data. Which Praxis crate each crate may import
-//! (PD9), and that no manifest names a path outside `praxis/` (PD8), so the
-//! directory splits out of djs as its own workspace.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-// Leaves import nothing; `core` is the one composition; each interface
-// translates `core` and reaches past it to nothing. The view (PD57) is a
-// filter over a trace's bytes, as a machine is a command, and imports no
-// Praxis crate.
 const IMPORTS: [(&str, &[&str]); 7] = [
     ("cas", &[]),
     ("graph", &[]),
@@ -21,7 +14,6 @@ const IMPORTS: [(&str, &[&str]); 7] = [
     ("view", &[]),
 ];
 
-// Every crate directory under `praxis/`, with its manifest's text.
 fn manifests() -> (PathBuf, BTreeMap<String, String>) {
     let praxis = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")

@@ -1,7 +1,3 @@
-//! A session of JSON-RPC lines through `respond`, against a store in memory:
-//! the protocol's methods, then the graph built and worked through `mutate`
-//! and read back through `query`, then each refusal. Only `initialize`
-//! changes the session, so the other lines leave theirs.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_core::store::{self, Connection};
@@ -9,19 +5,16 @@ use praxis_mcp::{Session, respond};
 use serde_json::{Value, json};
 use std::path::Path;
 
-// The abbrev `main` would read off an executable (PD47).
 const ABBREV: &str = "3f9a2c";
 
 fn send(conn: &mut Connection, session: &Session, message: &Value) -> Option<Value> {
     respond(conn, session.clone(), &message.to_string()).1
 }
 
-// The value at a JSON pointer into a reply.
 fn at(reply: Option<Value>, pointer: &str) -> Option<Value> {
     reply.and_then(|reply| reply.pointer(pointer).cloned())
 }
 
-// A tool's reply text and whether it is an error.
 fn call(conn: &mut Connection, session: &Session, tool: &str, arguments: &Value) -> (String, bool) {
     let reply = send(
         conn,
@@ -57,8 +50,6 @@ fn the_protocol_answers_requests_and_not_notifications() {
     let mut conn = store::open(Path::new(":memory:")).unwrap();
     let c = &mut conn;
     let s = &Session::new(ABBREV.into());
-    // An `initialize` that names no client leaves the server alone in the
-    // session; one with no params at all is refused.
     let (named, init) = respond(
         c,
         Session::new(ABBREV.into()),
@@ -174,7 +165,6 @@ fn a_session_builds_and_works_the_graph() {
         ok(c, s, "mutate", &json!({"request": "ship praxis"})),
         "px-1 [open] ship praxis"
     );
-    // Nesting makes parts; a key names a new claim to its sibling's edge.
     assert_eq!(
         ok(
             c,
@@ -191,7 +181,6 @@ fn a_session_builds_and_works_the_graph() {
          px-3 [open] build the server — part of px-1; depends on px-2\n\
          px-4 [open] answer tools/list — part of px-3"
     );
-    // An edge between two claims that exist.
     assert_eq!(
         ok(
             c,
@@ -217,7 +206,6 @@ fn a_session_builds_and_works_the_graph() {
     );
     assert_eq!(ok(c, s, "query", &json!({"q": "true"})), "no claims");
 
-    // A request on an id is a revise.
     assert_eq!(
         ok(
             c,
@@ -236,7 +224,6 @@ fn a_session_builds_and_works_the_graph() {
         ),
         "px-2 [proved] design the tables — part of px-1"
     );
-    // The proof's work names the server and its client (PD44).
     assert_eq!(
         c.query_row(
             "SELECT m.content, a.content FROM work w
@@ -246,10 +233,7 @@ fn a_session_builds_and_works_the_graph() {
         )
         .unwrap(),
         (
-            store::interface(
-                "praxis-mcp 3f9a2c",
-                Some("a-test-client 1.0")
-            ),
+            store::interface("praxis-mcp 3f9a2c", Some("a-test-client 1.0")),
             b"claim, proof, part".to_vec()
         )
     );
@@ -261,8 +245,6 @@ fn a_session_builds_and_works_the_graph() {
         refused(c, s, "mutate", &json!({"id": "px-3", "action": "accept"}))
             .contains("unresolved parts block accept")
     );
-    // A reject drops the proof (PD52): px-2 is open again, and a new prove
-    // goes stale at the next revise.
     assert_eq!(
         ok(c, s, "mutate", &json!({"id": "px-2", "action": "reject"})),
         "px-2 [open] design the tables — part of px-1"
@@ -286,7 +268,6 @@ fn a_session_builds_and_works_the_graph() {
         "px-2 [proved, stale] design the schema — part of px-1"
     );
 
-    // One claim in full; times and the CAS hash vary, so they are cut.
     let shown: Vec<String> = ok(c, s, "query", &json!({"id": "px-2"}))
         .lines()
         .map(|line| {
@@ -408,6 +389,5 @@ fn each_refusal_names_the_fix() {
         let text = refused(c, s, tool, arguments);
         assert!(text.contains(says), "{tool} {arguments}: {text}");
     });
-    // Nothing a refusal sent was written.
     assert_eq!(ok(c, s, "query", &json!({"q": "*"})), "px-1 [open] root");
 }

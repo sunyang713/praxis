@@ -1,6 +1,3 @@
-//! `praxis run <id>` (PD51), as a script calls it: the store nearest its
-//! directory (PD53), the one machine in `$HOME/.praxis/machines/` (PD49),
-//! how the machine ended on stdout, and exit 0 only when it answered.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_core::store;
@@ -8,8 +5,6 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Command;
 
-// `praxis run` with `args`, started in `dir` with HOME `home`: its exit
-// code, stdout, and stderr.
 fn praxis(dir: &Path, home: &Path, args: &[&str]) -> (Option<i32>, String, String) {
     let output = Command::new(env!("CARGO_BIN_EXE_praxis"))
         .args(args)
@@ -77,11 +72,6 @@ fn a_run_finds_the_store_from_where_it_starts_and_says_how_the_machine_ended() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
-// `praxis work` (PD60) drains the queue: the claim queued first waits on the
-// other, which runs first and is accepted, then it runs; each line says how
-// a run ended. With nothing runnable it says so. While one drain runs, on a
-// machine that waits for a file the test makes, a second on the store is
-// refused, and the first goes on to the end.
 #[test]
 fn a_drain_runs_the_queue_and_a_second_drain_on_the_store_is_refused() {
     let root = std::env::temp_dir().join(format!("praxis-cli-work-{}", std::process::id()));
@@ -119,7 +109,6 @@ fn a_drain_runs_the_queue_and_a_second_drain_on_the_store_is_refused() {
         .stdout(std::process::Stdio::piped())
         .spawn()
         .unwrap();
-    // The first run's lease shows the drain under way.
     (0..200)
         .find(|_| {
             std::thread::sleep(std::time::Duration::from_millis(25));

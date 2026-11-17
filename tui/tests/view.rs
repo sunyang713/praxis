@@ -1,9 +1,3 @@
-//! What a frame shows: a blank flag takes no color, the detail pane lists
-//! ids in creation order, time mode prints the event at N, the help pane
-//! sits under the list, and the query bar's term is reduced, which Esc steps
-//! out of and the toggles edit (PD29); `t` keeps the claims not yet accepted
-//! and their roots (P56). No lowercase key writes (PD30). A sort orders the
-//! list (PD31).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_core::query::Name;
@@ -50,8 +44,6 @@ fn bar(state: &State, width: u16) -> String {
         .unwrap()
 }
 
-// A store holding px-1 and `parts` parts of it, px-2 onward, and an empty
-// focus file in a folder of its own.
 fn store(name: &str, parts: usize) -> (Connection, PathBuf) {
     let dir = std::env::temp_dir().join(format!("praxis-tui-view-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -83,7 +75,6 @@ fn home(conn: &Connection, focus: &Path) -> State {
     )
 }
 
-// Each character of `text` as a key, unmodified.
 fn plain(text: &str) -> Vec<KeyEvent> {
     text.chars()
         .map(|c| KeyEvent::from(KeyCode::Char(c)))
@@ -91,7 +82,6 @@ fn plain(text: &str) -> Vec<KeyEvent> {
 }
 
 fn press(conn: &mut Connection, focus: &Path, state: State, keys: &[KeyEvent]) -> State {
-    // No key here runs a machine, so no `praxis` is there to start.
     let shell = Shell {
         praxis: focus.with_file_name("praxis"),
         root: focus.with_file_name("root"),
@@ -110,8 +100,6 @@ fn press(conn: &mut Connection, focus: &Path, state: State, keys: &[KeyEvent]) -
 fn a_blank_flag_takes_no_color() {
     let (conn, focus) = store("flag", 0);
     let buf = frame(&home(&conn, &focus), area(120));
-    // The cursor's row, the first under the bar, reverses each cell's
-    // colors, so a blank with a color draws as a block of it.
     let colored: Vec<(usize, Color)> = (0..120)
         .filter_map(|x| buf.cell((x, 1)))
         .enumerate()
@@ -165,8 +153,6 @@ fn time_mode_prints_the_event_at_n_beside_the_query() {
         "{}",
         bar(&state, 200)
     );
-    // Too long for the bar, it starts a space after the query and loses its
-    // end.
     assert!(
         bar(&state, 80).starts_with(" part  dep  supersede   * at #2 of #5, read-only compose"),
         "{}",
@@ -196,10 +182,6 @@ fn the_help_pane_sits_under_the_list() {
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
 }
 
-// The help pane follows Shift once the terminal reports it, under the kitty
-// keyboard protocol (P57): until Shift or a release arrives, it lists every
-// key; Shift held, the keys typed with it; released, the rest, in the same
-// rows. A release acts on nothing else; a repeat acts as its press.
 #[test]
 fn the_help_pane_follows_shift_once_the_terminal_reports_it() {
     let (mut conn, focus) = store("shift", 0);
@@ -211,7 +193,6 @@ fn the_help_pane_follows_shift_once_the_terminal_reports_it() {
             kind,
         )
     };
-    // The help pane, its rule and its rows, to the foot of the screen.
     let pane = |state: &State| -> String {
         lines(&frame(state, area(120)))
             .into_iter()
@@ -224,8 +205,6 @@ fn the_help_pane_follows_shift_once_the_terminal_reports_it() {
     let all = pane(&state);
     assert!(all.starts_with(" keys ─"), "{all}");
     assert!(all.contains("next claim or row") && all.contains("new claim, on its own"));
-    // `?`'s release leaves the pane open, and shows the terminal reports
-    // releases: the keys typed without Shift.
     let state = press(
         &mut conn,
         &focus,
@@ -251,11 +230,9 @@ fn the_help_pane_follows_shift_once_the_terminal_reports_it() {
     .into_iter()
     .for_each(|help| assert!(held.contains(help), "{help}: {held}"));
     assert!(!held.contains("next claim or row"), "{held}");
-    // Shift's rows are the whole table's, so the list above keeps its height.
     assert_eq!(held.lines().count(), all.lines().count());
     let state = press(&mut conn, &focus, state, &[shift(KeyEventKind::Release)]);
     assert_eq!(pane(&state), released);
-    // A repeat of `?` acts as its press: the pane closes.
     let state = press(
         &mut conn,
         &focus,
@@ -268,7 +245,6 @@ fn the_help_pane_follows_shift_once_the_terminal_reports_it() {
 
 #[test]
 fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
-    // Neither claim accepted, so `t` keeps both, and Space has px-1 to focus.
     let (mut conn, focus) = store("narrow", 1);
     let term = |state: &State| {
         bar(state, 200)
@@ -277,15 +253,11 @@ fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
             .unwrap()
             .to_owned()
     };
-    // Each toggle joins one intersection, and `*` drops from it.
     let state = home(&conn, &focus);
     let state = press(&mut conn, &focus, state, &plain("t"));
     assert_eq!(term(&state), "(minus * true)");
     let state = press(&mut conn, &focus, state, &plain(" f"));
     assert_eq!(term(&state), "(intersect (minus * true) focus)");
-    // `>` replaces the base and keeps the narrowing (PD56); Esc steps out to
-    // the base before it and keeps the narrowing, and with no `>` left to
-    // step out of does nothing.
     let enter = KeyEvent::from(KeyCode::Char('>'));
     let esc = KeyEvent::from(KeyCode::Esc);
     let state = press(&mut conn, &focus, state, &[enter]);
@@ -299,7 +271,6 @@ fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
     assert_eq!(term(&state), "(intersect (minus * true) focus)");
     let state = press(&mut conn, &focus, state, &plain("t"));
     assert_eq!(term(&state), "focus");
-    // A toggle takes its term off a typed query too.
     let state = press(
         &mut conn,
         &focus,
@@ -319,15 +290,11 @@ fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
 }
 
-// `t` narrows to the claims not yet accepted (P56). A true claim's parts are
-// true (`accept_needs_true_parts`), so every claim left keeps its parent, and
-// `part`'s tree its roots.
 #[test]
 fn t_narrows_to_the_claims_not_yet_accepted_and_keeps_their_roots() {
     let (mut conn, focus) = store("unaccepted", 2);
     store::prove(&mut conn, "px-2", b"a test", b"done", 0.0).unwrap();
     store::accept(&mut conn, "px-2").unwrap();
-    // The list's line holding `row`, and the column it starts at.
     let row = |state: &State, row: &str| {
         lines(&frame(state, area(120)))
             .into_iter()
@@ -355,9 +322,6 @@ fn t_narrows_to_the_claims_not_yet_accepted_and_keeps_their_roots() {
 
 #[test]
 fn no_lowercase_key_writes_to_the_log() {
-    // px-1 alone and proved, so an accept or a reject under the cursor would
-    // land; each letter but `q` (quit), then Esc to close any prompt it
-    // opened.
     let (mut conn, focus) = store("lowercase", 0);
     store::prove(&mut conn, "px-1", b"a test", b"done", 0.0).unwrap();
     let before = store::log(&conn).unwrap();
@@ -373,8 +337,6 @@ fn no_lowercase_key_writes_to_the_log() {
         .collect();
     let state = press(&mut conn, &focus, state, &keys);
     assert_eq!(store::log(&conn).unwrap(), before);
-    // The capitals write: back on `*`, past the toggles' narrowing, `A`
-    // accepts.
     press(
         &mut conn,
         &focus,
@@ -402,7 +364,6 @@ fn no_lowercase_key_writes_to_the_log() {
 
 #[test]
 fn a_typed_sort_orders_the_list_and_outlasts_a_search() {
-    // px-1's parts px-2, px-3, px-4: px-2 depends on px-3, px-3 on px-4.
     let (mut conn, focus) = store("sort", 3);
     [("px-2", "px-3"), ("px-3", "px-4")]
         .into_iter()
@@ -429,7 +390,6 @@ fn a_typed_sort_orders_the_list_and_outlasts_a_search() {
         ]
         .concat()
     };
-    // Each part's row, top to bottom.
     let parts = |state: &State| -> Vec<usize> {
         let shown = lines(&frame(state, area(120)));
         ["px-2 part", "px-3 part", "px-4 part"]
@@ -440,7 +400,6 @@ fn a_typed_sort_orders_the_list_and_outlasts_a_search() {
     let state = home(&conn, &focus);
     let [two, three, four]: [usize; 3] = parts(&state).try_into().unwrap();
     assert!(two < three && three < four);
-    // What each depends on first.
     let state = press(
         &mut conn,
         &focus,
@@ -450,8 +409,6 @@ fn a_typed_sort_orders_the_list_and_outlasts_a_search() {
     assert!(bar(&state, 120).contains("supersede   (sort (topo (converse dep)) *) "));
     let [two, three, four]: [usize; 3] = parts(&state).try_into().unwrap();
     assert!(four < three && three < two);
-    // A search narrows the set; the sort stays outermost, and the parts,
-    // roots now, keep its order.
     let state = press(
         &mut conn,
         &focus,
@@ -461,17 +418,12 @@ fn a_typed_sort_orders_the_list_and_outlasts_a_search() {
     assert!(bar(&state, 120).contains("(sort (topo (converse dep)) (match \"part\")) "));
     let [two, three, four]: [usize; 3] = parts(&state).try_into().unwrap();
     assert!(four < three && three < two);
-    // A typed query with no sort has none.
     let state = press(&mut conn, &focus, state, &typed("*"));
     let [two, three, four]: [usize; 3] = parts(&state).try_into().unwrap();
     assert!(two < three && three < four);
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
 }
 
-// A word that names a state, or an event or an end that makes one, takes the
-// state's color wherever it is printed (P52): in the query, the `:` prompt,
-// the detail pane's states, history, and work. The rest is plain, and a name
-// the world lacks is red as it is typed.
 #[test]
 fn a_meaning_word_takes_its_states_color_and_the_rest_stays_plain() {
     let (mut conn, focus) = store("colors", 0);
@@ -487,14 +439,11 @@ fn a_meaning_word_takes_its_states_color_and_the_rest_stays_plain() {
         &[
             plain(":"),
             vec![clear],
-            // px-1 alone, so the detail pane is px-1's.
             plain(r#"(sort created (union "px-1" (minus focus (image part true))))"#),
             vec![KeyEvent::from(KeyCode::Enter)],
         ]
         .concat(),
     );
-    // The color of the cell `skip` characters into the first `needle` in the
-    // frame, read cell by cell, top to bottom.
     let color = |state: &State, needle: &str, skip: u16| {
         let buf = frame(state, area(200));
         (0..30)
@@ -516,7 +465,6 @@ fn a_meaning_word_takes_its_states_color_and_the_rest_stays_plain() {
         ("minus focus", 6, Color::Magenta),
         ("image part", 6, Color::Reset),
         ("part true", 5, Color::Green),
-        // The detail pane: the claim's state, then its history and work.
         ("open", 0, Color::DarkGray),
         ("claim   Ship", 0, Color::Reset),
         ("prove   ", 0, Color::Yellow),
@@ -541,8 +489,6 @@ fn a_meaning_word_takes_its_states_color_and_the_rest_stays_plain() {
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
 }
 
-// The bar names the open store before its clock (PD53), and drops the name,
-// never the badge, when the bar has no room for both.
 #[test]
 fn the_bar_names_the_open_store_when_it_fits() {
     let (conn, focus) = store("named", 0);

@@ -1,6 +1,3 @@
-//! The layouts: `part` as a forest; `dep` and `supersede` in layers, every
-//! claim above the claims below it, a fork and a merge joined by tees,
-//! components packed apart, and motion along the levels.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_tui::draw::{self, Row};
@@ -18,14 +15,12 @@ fn edges(pairs: &[(&str, &str)]) -> BTreeSet<(String, String)> {
         .collect()
 }
 
-// Each row as text: a node's glyph is `*`, then its claim.
 fn text(rows: &[Row]) -> Vec<String> {
     rows.iter()
         .map(|row| format!("{}* {}", row.before, row.claim))
         .collect()
 }
 
-// Each box as (claim, level, slot, row, x).
 fn boxes(layers: &Layers) -> Vec<(&str, usize, usize, usize, usize)> {
     layers
         .placed
@@ -41,7 +36,6 @@ fn a_forest_draws_each_root_then_its_parts() {
         text(&draw::rows(&claims(&["a", "b", "c", "d", "e"]), &below)),
         ["* a", "├─ * b", "└─ * c", "   └─ * d", "* e"]
     );
-    // A claim outside the set is not drawn, and its part becomes a root.
     assert_eq!(
         text(&draw::rows(&claims(&["b", "c", "d"]), &below)),
         ["* b", "* c", "└─ * d"]
@@ -60,7 +54,6 @@ fn a_chain_runs_straight_down_one_column() {
 
 #[test]
 fn a_fork_and_a_merge_join_with_tees() {
-    // a has b and c below it; both have d.
     let layers = layer::layout(
         &claims(&["a", "b", "c", "d"]),
         &edges(&[("a", "b"), ("a", "c"), ("b", "d"), ("c", "d")]),
@@ -79,7 +72,6 @@ fn a_fork_and_a_merge_join_with_tees() {
 
 #[test]
 fn a_claim_sits_under_its_median_upper_neighbor_and_a_long_edge_keeps_its_column() {
-    // a has d two levels down, through a dummy; b has c, and c has d.
     let layers = layer::layout(
         &claims(&["a", "b", "c", "d"]),
         &edges(&[("a", "d"), ("b", "c"), ("c", "d")]),
@@ -98,8 +90,6 @@ fn a_claim_sits_under_its_median_upper_neighbor_and_a_long_edge_keeps_its_column
 
 #[test]
 fn lines_that_share_a_claim_join_where_they_meet() {
-    // a and the wider bbbbbbb both have c and d below them: every line ends
-    // in c or d, so where they meet they join.
     let layers = layer::layout(
         &claims(&["a", "bbbbbbb", "c", "d"]),
         &edges(&[("a", "c"), ("a", "d"), ("bbbbbbb", "c"), ("bbbbbbb", "d")]),
@@ -109,8 +99,6 @@ fn lines_that_share_a_claim_join_where_they_meet() {
 
 #[test]
 fn where_lines_that_share_no_claim_cross_the_vertical_passes_through() {
-    // The harness store's largest dep component (P31's dry run, read by
-    // `drive-query`): px-7's line to px-6 crosses px-16's to px-3.
     let layers = layer::layout(
         &claims(&[
             "px-2", "px-3", "px-4", "px-6", "px-7", "px-8", "px-9", "px-12", "px-13", "px-14",
@@ -141,7 +129,6 @@ fn where_lines_that_share_no_claim_cross_the_vertical_passes_through() {
 
 #[test]
 fn components_lay_out_apart_and_pack_into_shelves() {
-    // Two chains and a claim on its own; none of their boxes overlap.
     let layers = layer::layout(
         &claims(&["a", "b", "c", "d", "e"]),
         &edges(&[("a", "b"), ("c", "d")]),
@@ -176,8 +163,6 @@ fn motion_follows_the_levels_then_the_nearest_claim() {
     assert_eq!(go("c", Toward::Left).as_deref(), Some("b"));
     assert_eq!(go("c", Toward::Down).as_deref(), Some("d"));
     assert_eq!(go("d", Toward::Up).as_deref(), Some("b"));
-    // With no slot or level that way, the nearest claim on that side: right
-    // of a, c a level down; below d, e, on its own on the next shelf.
     assert_eq!(go("a", Toward::Right).as_deref(), Some("c"));
     assert_eq!(go("d", Toward::Down).as_deref(), Some("e"));
     assert_eq!(go("e", Toward::Down), None);

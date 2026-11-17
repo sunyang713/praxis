@@ -1,8 +1,3 @@
-//! `praxis/machines/claude-once` against stand-in `claude`s on its PATH and
-//! a HOME of its own: what it hands `claude`, and what it hands on, when
-//! `claude` answers and when `claude` fails (P44). The stand-ins write
-//! stream-json as `claude` 2.1.311 did for a run on an unknown model: a
-//! `system` `init` line first, a `result` line last (PD54, P47).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_core::delegate::{self, Abort, End};
@@ -12,8 +7,6 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-// A folder of its own under cargo's scratch folder, holding `bin/claude`
-// with `body`, and an empty HOME.
 fn world(name: &str, body: &str) -> PathBuf {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     std::fs::create_dir_all(dir.join("bin")).unwrap();
@@ -24,7 +17,6 @@ fn world(name: &str, body: &str) -> PathBuf {
     dir
 }
 
-// `claude-once`, with the world's `bin` first on its PATH and its HOME.
 fn machine(dir: &Path) -> Command {
     let mut machine =
         Command::new(Path::new(env!("CARGO_MANIFEST_DIR")).join("../machines/claude-once"));
@@ -47,9 +39,6 @@ fn run(dir: &Path, context: &[u8]) -> delegate::Exit {
     .unwrap()
 }
 
-// The stand-in keeps its arguments and what it read, and answers under the
-// session id it was given: the trace is the stream, then its stderr; the
-// answer is the `result` line's text, its bytes as they are.
 #[test]
 fn an_answer_is_the_results_text_and_the_trace_the_stream_then_claudes_stderr() {
     let dir = world(
@@ -86,10 +75,6 @@ printf 'a warning' >&2"#,
     assert!(read.ends_with("Reply with the proof alone.\n\nrequest 2\nhi\n"));
 }
 
-// A `claude` that fails inside the run, as on an unknown model or at a
-// usage limit, still ends its stream on a `result`, `is_error` set: its text
-// is the answer, the stream and its stderr the trace, its status the
-// machine's.
 #[test]
 fn a_failing_claude_hands_on_its_results_text_its_stream_and_its_status() {
     let dir = world(
@@ -111,8 +96,6 @@ exit 1"#,
     );
 }
 
-// A `claude` that exits 0 with no `result` last has given no answer: the
-// machine exits with `jq -e`'s 4, "no valid result was ever produced".
 #[test]
 fn a_stream_that_ends_on_no_result_is_no_answer() {
     let dir = world(
@@ -128,13 +111,8 @@ printf '{"type":"system","subtype":"init"}\n'"#,
     assert_eq!(exit.stdout, b"");
 }
 
-// The events reach the trace as `claude` writes them (PD54): the `init` line
-// is there while `claude`, waiting on a file the test makes, has not yet
-// written its `result`. The wait gives up after 10 s, the run's limit.
 #[test]
 fn the_stream_reaches_the_trace_as_claude_writes_it() {
-    // A folder of this process's own: a concurrent run of the same test
-    // would make and take away the same `go`.
     let dir = world(
         &format!("claude-once-live-{}", std::process::id()),
         r#"cat > /dev/null

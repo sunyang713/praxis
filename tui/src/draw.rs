@@ -1,7 +1,3 @@
-//! How a relation is drawn: `part` as a forest, one row per claim (this
-//! module), or `dep` and `supersede` in layers (`layer`). A tree row's glyph
-//! belongs to the view, which draws it after `before`.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -10,7 +6,6 @@ pub enum Drawing {
     Layers,
 }
 
-/// A claim's row in the tree: the branch lines before it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Row {
     pub claim: String,
@@ -26,18 +21,12 @@ enum Branch {
     Last,
 }
 
-/// Lays out the claims of `order`, the query's sequence (PD31), as a forest:
-/// its roots and each claim's children in that order. `edges` runs from each
-/// claim to the claims drawn below it; an edge with an end outside `order`
-/// is not drawn.
 pub fn rows(order: &[String], edges: &BTreeSet<(String, String)>) -> Vec<Row> {
     let rank: BTreeMap<&str, usize> = order
         .iter()
         .enumerate()
         .map(|(index, claim)| (claim.as_str(), index))
         .collect();
-    // One step down from each claim, in `order`'s order: the edges from `x`
-    // are the pairs sorted from `(x, "")` while their first is `x`.
     let below: Below<'_> = order
         .iter()
         .map(|upper| {

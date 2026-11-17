@@ -1,7 +1,3 @@
-//! The query (PD19): printing and parsing are inverse, the grammar refuses
-//! what it does not derive, complete-spec's vocabulary (`:412-449`)
-//! evaluates as derived from the primitives, and any text cuts into typed
-//! pieces that rejoin it.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_core::query::{
@@ -12,8 +8,6 @@ use praxis_graph::{Compose, Ref};
 use rusqlite::Connection;
 use std::collections::{BTreeMap, BTreeSet};
 
-// `parts` reads a whole query, a partial one, a literal left open, and
-// characters no query holds; the pieces' texts rejoin each text exactly.
 #[test]
 fn any_text_cuts_into_typed_pieces_that_rejoin_it() {
     use Part::{All, Keyword, Literal, Name, Paren, Space};
@@ -118,7 +112,6 @@ fn print_and_parse_are_inverse() {
         "  ( union\n\ttrue   stale )".parse::<Set>(),
         "(union true stale)".parse::<Set>()
     );
-    // A sort is outermost (PD31).
     [
         "*",
         "(intersect true focus)",
@@ -234,7 +227,6 @@ fn the_graph_vocabulary_derives_from_the_primitives() {
     let structure = query::structure(&praxis_graph::snapshot(&conn).unwrap(), &BTreeMap::new());
     let ask = |text: &str| query::eval(&text.parse().unwrap(), &structure).unwrap();
 
-    // sub, sup, sub*
     assert_eq!(
         ask(&format!("(image (converse part) \"{ship}\")")),
         ids(&[&design, &build, &docs])
@@ -244,7 +236,6 @@ fn the_graph_vocabulary_derives_from_the_primitives() {
         ask(&format!("(image (closure (converse part)) \"{ship}\")")),
         ids(&[&design, &build, &docs, &unit])
     );
-    // pred, succ, pred*
     assert_eq!(ask(&format!("(image dep \"{docs}\")")), ids(&[&build]));
     assert_eq!(
         ask(&format!("(image (converse dep) \"{design}\")")),
@@ -254,20 +245,16 @@ fn the_graph_vocabulary_derives_from_the_primitives() {
         ask(&format!("(image (closure dep) \"{docs}\")")),
         ids(&[&build, &design])
     );
-    // (source sup *) and (source sub *): roots and leaves
     assert_eq!(ask("(minus * (image (converse part) *))"), ids(&[&ship]));
     assert_eq!(
         ask("(minus * (image part *))"),
         ids(&[&design, &docs, &unit])
     );
-    // Open leaves whose dependencies are all true: `docs` depends on an open
-    // claim, so `unit` alone.
     assert_eq!(
         ask("(minus (minus (minus * true) (image part *)) (image (converse dep) (minus * true)))"),
         ids(&[&unit])
     );
     assert_eq!(ask("(intersect true proved)"), ids(&[&design]));
-    // Any number of terms (PD29): none is every claim, one is itself.
     assert_eq!(ask("(intersect)"), ask("*"));
     assert_eq!(ask("(intersect proved)"), ids(&[&design]));
     assert_eq!(
@@ -281,10 +268,6 @@ fn the_graph_vocabulary_derives_from_the_primitives() {
         BTreeSet::new()
     );
 
-    // A set's sequence is creation order; a topological sort puts each claim
-    // before every claim the relation's closure reaches from it, and a claim
-    // the set leaves out still carries the order through (PD31). build
-    // depends on design, docs on build.
     let order = |text: &str| query::sequence(&text.parse().unwrap(), &structure).unwrap();
     let seq = |claims: &[&String]| -> Vec<String> {
         claims.iter().map(|claim| (*claim).clone()).collect()
@@ -304,7 +287,6 @@ fn the_graph_vocabulary_derives_from_the_primitives() {
         seq(&[&ship, &docs, &design, &unit])
     );
 
-    // A name the structure lacks is refused; an interface adds its own.
     let focus: Name = "focus".parse().unwrap();
     assert_eq!(
         query::eval(&"(minus focus true)".parse().unwrap(), &structure),
@@ -366,14 +348,12 @@ fn closure_follows_a_chain_to_its_end_and_reverses_with_converse() {
         ask("(image (converse (closure dep)) \"f\")")
     );
     assert_eq!(ask("(image (closure dep) \"f\")"), BTreeSet::new());
-    // Against the chain's creation order, its converse sorts newest first.
     let order = |text: &str| query::sequence(&text.parse().unwrap(), &structure).unwrap();
     assert_eq!(order("(sort (topo dep) *)"), chain);
     assert_eq!(
         order("(sort (topo (converse dep)) *)"),
         chain.iter().rev().cloned().collect::<Vec<_>>()
     );
-    // On a cycle, the oldest claim left goes first.
     let cycle = Structure {
         claims: chain.iter().take(3).cloned().collect(),
         relations: [(
@@ -392,8 +372,6 @@ fn closure_follows_a_chain_to_its_end_and_reverses_with_converse() {
     );
 }
 
-// PD24: the claims whose id, request, or proof contains the text, ignoring
-// case; a proof is read as UTF-8 with invalid bytes replaced.
 #[test]
 fn match_reads_each_claims_id_request_and_proof_ignoring_case() {
     let mut conn = store::open(std::path::Path::new(":memory:")).unwrap();

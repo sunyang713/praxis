@@ -1,37 +1,9 @@
-//! The query (PD19): a term whose value is a set of claims, written as an
-//! s-expression, and outermost, a sort of one (PD31), whose value is a
-//! sequence. Every view of every interface is one (P22).
-//!
-//! ```text
-//! query    = set | "(" "sort" key set ")"
-//! key      = "created" | "(" "topo" relation ")"
-//! set      = "*" | literal | name
-//!          | "(" "union" set set ")" | "(" "intersect" set* ")"
-//!          | "(" "minus" set set ")" | "(" "image" relation set ")"
-//!          | "(" "match" literal ")"
-//! relation = name | "(" "converse" relation ")" | "(" "closure" relation ")"
-//! literal  = '"' (any character but '"' or '\', or '\' then any character)* '"'
-//! name     = [a-z] [a-z0-9-]*
-//! ```
-//!
-//! A literal is a claim id, or in `match` a text; a name is a set or a
-//! relation that a `Structure` interprets. `intersect` takes any number of
-//! sets (PD29): `*` is its identity, so `(intersect)` is `*`. `(image R S)`
-//! is everything one step of R reaches from S; `(closure R)` is R followed
-//! one or more times; `(match "t")` is the claims whose text contains t
-//! (PD24). complete-spec's vocabulary
-//! (`:412-449`) derives from these: `sub` is `(image (converse part) _)`,
-//! `(source sup S)` is `(minus S (image (converse part) *))`. A set's
-//! sequence is creation order; `(sort (topo R) S)` puts each claim of S
-//! before every claim of S that `(closure R)` reaches from it.
-
 use praxis_graph::Snapshot;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::ops::ControlFlow;
 use std::str::FromStr;
 
-/// A term whose value is a set of claims.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Set {
     All,
@@ -44,22 +16,18 @@ pub enum Set {
     Match(String),
 }
 
-/// The outermost term (PD31): a set, or a set sorted by a key. Its value is
-/// a sequence of claims.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Term {
     Set(Set),
     Sort(Key, Set),
 }
 
-/// What a sort orders by: creation, or a relation's topology.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Key {
     Created,
     Topo(Rel),
 }
 
-/// A term whose value is a binary relation on claims.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Rel {
     Named(Name),
@@ -67,8 +35,6 @@ pub enum Rel {
     Closure(Box<Rel>),
 }
 
-/// A set's or a relation's name. Made only by `FromStr`, so it prints as
-/// itself and parses back as a name.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Name(String);
 
@@ -158,7 +124,6 @@ impl fmt::Display for Rel {
     }
 }
 
-/// Where the grammar stopped matching. `at` counts characters from 0.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Found {
     Token { at: usize, text: String },
@@ -180,8 +145,9 @@ pub enum Error {
         expected: &'static str,
         found: Found,
     },
-    /// A literal opened at `at` and never closed.
-    Unclosed { at: usize },
+    Unclosed {
+        at: usize,
+    },
 }
 
 impl fmt::Display for Error {
@@ -203,7 +169,6 @@ enum Kind {
     Literal(String),
 }
 
-// A token and the characters it spans, `at` up to `end`, counted from 0.
 #[derive(Debug)]
 struct Token {
     at: usize,
@@ -222,8 +187,6 @@ impl Token {
     }
 }
 
-// The lexer as a Mealy machine over characters: its state is what the
-// characters since the last token have begun.
 enum Lex {
     Between,
     Word {
@@ -241,7 +204,6 @@ fn push<T>(items: Vec<T>, item: T) -> Vec<T> {
     items.into_iter().chain(std::iter::once(item)).collect()
 }
 
-// The character `c` at `at`, read between tokens.
 fn begin(tokens: Vec<Token>, at: usize, c: char) -> (Vec<Token>, Lex) {
     match c {
         '(' => (
@@ -285,8 +247,6 @@ fn begin(tokens: Vec<Token>, at: usize, c: char) -> (Vec<Token>, Lex) {
     }
 }
 
-// The source's tokens, each with the characters it spans, and where a
-// literal the source leaves open begins.
 fn lex(source: &str) -> (Vec<Token>, Option<usize>) {
     {
         let (lexed, last) = source.chars().enumerate().fold(
@@ -377,7 +337,6 @@ fn lex(source: &str) -> (Vec<Token>, Option<usize>) {
     }
 }
 
-// The source's tokens, for a parser: a literal left open is an error.
 fn tokens(source: &str) -> Result<Vec<Token>, Error> {
     match lex(source) {
         (tokens, None) => Ok(tokens),
@@ -385,7 +344,6 @@ fn tokens(source: &str) -> Result<Vec<Token>, Error> {
     }
 }
 
-/// The words of the grammar: each form's head, and `created`.
 const KEYWORDS: [&str; 10] = [
     "sort",
     "created",
@@ -399,26 +357,16 @@ const KEYWORDS: [&str; 10] = [
     "closure",
 ];
 
-/// What a piece of a query's text is, for an interface that colors it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
     Space,
     Paren,
-    /// A word of the grammar (`KEYWORDS`): a form's head, or `created`.
     Keyword,
-    /// Any other word: a set's or a relation's name, which a `Structure`
-    /// knows or does not.
     Name,
-    /// `*`, every claim.
     All,
-    /// A quoted text, or one left open at the end.
     Literal,
 }
 
-/// The text cut into its pieces, each with what it is, as the parser's
-/// lexer reads it. Total: the pieces' texts, in order, are the text, a
-/// partial or malformed query's too, so a prompt can color what is being
-/// typed.
 pub fn parts(source: &str) -> Vec<(Part, String)> {
     let (tokens, unclosed) = lex(source);
     let text = |at: usize, end: usize| source.chars().skip(at).take(end - at).collect::<String>();
@@ -444,7 +392,6 @@ pub fn parts(source: &str) -> Vec<(Part, String)> {
                 token.end,
             )
         });
-    // What follows the last token: a literal left open, else spaces.
     let tail = unclosed.map_or_else(
         || vec![(Part::Space, text(end, length))],
         |at| {
@@ -461,7 +408,6 @@ pub fn parts(source: &str) -> Vec<(Part, String)> {
         .collect()
 }
 
-// A parse that took every token.
 fn whole<T>((term, rest): (T, &[Token])) -> Result<T, Error> {
     match rest {
         [] => Ok(term),
@@ -577,7 +523,6 @@ fn binary(tokens: &[Token], make: fn(Box<Set>, Box<Set>) -> Set) -> Parsed<'_, S
     Ok((make(Box::new(a), Box::new(b)), rest))
 }
 
-// Sets up to the form's `)`, which it takes.
 fn sets(tokens: &[Token]) -> Parsed<'_, Vec<Set>> {
     match tokens {
         [
@@ -703,12 +648,6 @@ fn relation(tokens: &[Token]) -> Parsed<'_, Rel> {
 
 pub type Relation = BTreeSet<(String, String)>;
 
-/// What a query's names denote: the claims, in creation order, which a
-/// sequence follows; each named set and relation (in model theory, a
-/// structure for the query's signature); and each claim's texts, which
-/// `match` reads. `structure` gives the graph's; an interface or a plugin
-/// adds its own names to it before `eval` (P22's plugin seam, PD21's
-/// `focus`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Structure {
     pub claims: Vec<String>,
@@ -717,11 +656,6 @@ pub struct Structure {
     pub texts: BTreeMap<String, Vec<String>>,
 }
 
-/// The graph's names: sets `true`, `proved`, `leased`, `stale`, `queued`
-/// (PD58); relations `part` (claim to its parent), `dep` (claim to what it
-/// depends on), `supersede` (claim to the claim it replaces). Each claim's
-/// texts are its id, its request, and its proof's bytes from `proofs` read as
-/// UTF-8, invalid bytes replaced (PD24).
 pub fn structure(snapshot: &Snapshot, proofs: &BTreeMap<String, Vec<u8>>) -> Structure {
     let name = |text: &str| Name(text.to_owned());
     Structure {
@@ -764,7 +698,6 @@ pub fn structure(snapshot: &Snapshot, proofs: &BTreeMap<String, Vec<u8>>) -> Str
     }
 }
 
-/// A name the structure does not interpret.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Unknown {
     Set(Name),
@@ -782,10 +715,6 @@ impl fmt::Display for Unknown {
 
 impl std::error::Error for Unknown {}
 
-/// The term's claims in sequence (PD31): a set's, and a sort by `created`,
-/// in creation order; a sort by `(topo R)`, each claim before every claim
-/// that `(closure R)` reaches from it, ties in creation order, and on a
-/// cycle the oldest claim left first.
 pub fn sequence(term: &Term, structure: &Structure) -> Result<Vec<String>, Unknown> {
     let created = |members: &BTreeSet<String>| -> Vec<String> {
         structure
@@ -803,8 +732,6 @@ pub fn sequence(term: &Term, structure: &Structure) -> Result<Vec<String>, Unkno
                 .into_iter()
                 .filter(|(x, y)| x != y && members.contains(x) && members.contains(y))
                 .collect();
-            // Kahn's algorithm: each step takes the oldest claim left that no
-            // claim left precedes.
             let left = created(&members);
             Ok(left
                 .iter()
@@ -832,7 +759,6 @@ pub fn sequence(term: &Term, structure: &Structure) -> Result<Vec<String>, Unkno
     }
 }
 
-/// The term's value. A literal naming no claim is the empty set.
 pub fn eval(term: &Set, structure: &Structure) -> Result<BTreeSet<String>, Unknown> {
     let all = || {
         structure
@@ -895,10 +821,6 @@ fn denote(term: &Rel, structure: &Structure) -> Result<Relation, Unknown> {
             .into_iter()
             .map(|(x, y)| (y, x))
             .collect()),
-        // R+, the least fixed point of S ↦ R ∪ (S ; R). One step of R from
-        // `b` is the pairs sorted from `(b, "")` while their first is `b`. A
-        // simple path uses each pair at most once, so `r.len()` rounds reach
-        // the fixed point.
         Rel::Closure(r) => denote(r, structure).map(|r| {
             match (0..=r.len()).try_fold(r.clone(), |s, _| {
                 let next: Relation = r

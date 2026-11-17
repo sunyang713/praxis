@@ -1,6 +1,3 @@
-//! The runner (PD40, PD41): a claim run through one command, from its
-//! dependencies' proofs to its own, through stand-in machines, each run
-//! recorded as work (PD39, PD43, PD44).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_cas::Hash;
@@ -15,7 +12,6 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-// An executable shell script named `name` under cargo's scratch folder.
 fn script(name: &str, body: &str) -> PathBuf {
     let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
@@ -32,8 +28,6 @@ fn runner(limit: Duration) -> Runner {
 
 const LIMIT: Duration = Duration::from_secs(10);
 
-// A claim "build X" that depends on "design X", which is proven with
-// "the design" and accepted.
 struct Graph {
     conn: Connection,
     design: String,
@@ -66,7 +60,6 @@ fn graph() -> Graph {
     }
 }
 
-// The claim's proof, if it has one: the work that answered it.
 fn proof(conn: &Connection, claim: &str) -> Option<Work> {
     conn.query_row(
         "SELECT machine, context, trace, answer FROM proof WHERE claim = ?1",
@@ -83,8 +76,6 @@ fn proof(conn: &Connection, claim: &str) -> Option<Work> {
     .ok()
 }
 
-// The claim's work rows, oldest first: the four hashes, the end, and the
-// code.
 fn work(conn: &Connection, claim: &str) -> Vec<(Work, String, i64)> {
     conn.prepare(
         "SELECT machine, context, trace, answer, \"end\", code FROM work
@@ -108,14 +99,10 @@ fn work(conn: &Connection, claim: &str) -> Vec<(Work, String, i64)> {
     .unwrap()
 }
 
-// The lease is free again: another holder can take the claim.
 fn released(g: &Graph) {
     praxis_graph::acquire(&g.conn, &g.build, "next", Duration::from_secs(1)).unwrap();
 }
 
-// The machine prints its argument count, then the context it read; its
-// trace goes to stderr. The work is recorded and is the proof, its machine
-// the script's bytes (PD42); the run leaves the accept to the person (PD34).
 #[test]
 fn an_answer_is_recorded_and_proves_the_claim_and_leaves_it_unaccepted() {
     let mut g = graph();
@@ -171,8 +158,6 @@ fn an_answer_is_recorded_and_proves_the_claim_and_leaves_it_unaccepted() {
     released(&g);
 }
 
-// Exit 1 is no verdict (PD41): the machine did not answer, and its work is
-// recorded all the same.
 #[test]
 fn an_exit_but_zero_is_recorded_and_proves_nothing() {
     let mut g = graph();
@@ -203,7 +188,6 @@ fn an_exit_but_zero_is_recorded_and_proves_nothing() {
     released(&g);
 }
 
-// The limit ends the machine; SIGTERM ends `sh`, so the code is 15.
 #[test]
 fn a_timeout_is_recorded_with_the_signal_that_ended_it() {
     let mut g = graph();
@@ -229,12 +213,6 @@ fn a_timeout_is_recorded_with_the_signal_that_ended_it() {
     released(&g);
 }
 
-// The trace goes into the store as it arrives (PD55): a second connection,
-// a viewer's, reads the first piece while the machine, waiting on a file the
-// test makes, has written no other and no work is recorded. Joined, the
-// pieces are the work's trace; the next run's trace is its own. The machine
-// waits at most 10 s, `LIMIT`: a test that fails leaves no machine behind,
-// since the delegate's thread ends with the test.
 #[test]
 fn the_trace_is_in_the_store_while_the_machine_runs() {
     let dir =
@@ -308,8 +286,6 @@ fn the_trace_is_in_the_store_while_the_machine_runs() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-// A writer that hands each write on as it comes, and one already closed,
-// as a pager's pipe is once it quits.
 struct Sent(std::sync::mpsc::Sender<Vec<u8>>);
 struct Closed;
 
@@ -334,11 +310,6 @@ impl std::io::Write for Closed {
     }
 }
 
-// `follow` writes a run's trace as it arrives (PD55): what the store held
-// when it began, then what came, until the run ends. A follower that came
-// while the machine waited, past its first piece, writes the first piece
-// before the machine writes its second, and the whole by the end. A writer
-// that closed, a pager that quit, ends it while the run goes on.
 #[test]
 fn follow_writes_the_trace_as_it_arrives_until_the_run_ends() {
     let dir =
@@ -423,8 +394,6 @@ fn a_held_claim_does_not_run() {
     assert!(work(&g.conn, &g.build).is_empty());
 }
 
-// A store in memory with claims `first`, `then` (which depends on `first`),
-// `fails`, `whole` (which has a part), and `idle`, each by its request.
 fn queue() -> (Connection, BTreeMap<&'static str, String>) {
     let mut conn = Connection::open_in_memory().unwrap();
     praxis_graph::init(&conn).unwrap();
@@ -472,11 +441,6 @@ fn queue() -> (Connection, BTreeMap<&'static str, String>) {
     (conn, ids)
 }
 
-// A drain (PD60) runs the runnable claims (PD58) one at a time, in the order
-// enqueued, and accepts each that answered. `then` comes first in the queue
-// but waits on `first`, which the drain accepts; `fails` runs, fails, and its
-// entry is used up; `whole` has a part, so it is no leaf and never runs; and
-// `idle` was never enqueued. A second drain finds nothing to run.
 #[test]
 fn a_drain_runs_the_runnable_claims_in_the_order_enqueued_and_accepts_each_answer() {
     let (mut conn, ids) = queue();
@@ -510,8 +474,6 @@ fn a_drain_runs_the_runnable_claims_in_the_order_enqueued_and_accepts_each_answe
     assert_eq!(praxis_graph::work(&conn).unwrap().len(), 3);
 }
 
-// A refused run ends the drain: `then`'s dependency is true with no proof to
-// hand on, so the run is blocked and leaves `then` queued, with no work.
 #[test]
 fn a_refused_run_ends_the_drain_and_leaves_its_claim_queued() {
     let (mut conn, ids) = queue();
@@ -524,7 +486,6 @@ fn a_refused_run_ends_the_drain_and_leaves_its_claim_queued() {
     assert!(praxis_graph::work(&conn).unwrap().is_empty());
 }
 
-// `RUNNABLE` is SPEC's row for it, word for word.
 #[test]
 fn runnable_is_the_specs_query() {
     let spec = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../SPEC.md")).unwrap();
@@ -536,10 +497,6 @@ fn runnable_is_the_specs_query() {
     );
 }
 
-// `praxis/machines/claude-once` through the `claude` that PATH finds, on a
-// claim of its own in a store in memory. It calls the model, so it runs only
-// by name, from the HOME the model's login lives in:
-// `cargo test --release -p praxis-core --test run -- --ignored --nocapture`.
 #[test]
 #[ignore = "calls the model"]
 fn claude_once_answers_through_a_real_claude() {
@@ -577,8 +534,6 @@ fn claude_once_answers_through_a_real_claude() {
             .collect::<String>()
     );
     assert_eq!(exit.end, End::Answered);
-    // The trace is the stream-json events (PD54): the session named, the
-    // `result` last.
     assert!(trace.contains("\"session_id\""));
     assert!(
         trace

@@ -1,18 +1,3 @@
-//! The view (PD57): a trace on stdin, text on stdout. It renders the lines
-//! of the one format it knows, Claude Code's events, which stream-json
-//! writes one to a line (PD54) and a session transcript shares, and passes
-//! every other byte through unchanged. Praxis knows no format (PD17): `w`
-//! pipes a trace through `~/.praxis/view`, when present, into `less -R`.
-//! Each line is written as it is read, so a trace being followed shows as
-//! it arrives.
-//!
-//! The look is a candidate, judged on screen (P29): Claude Code's marks, `⏺`
-//! before the assistant's text and each tool call and `⎿` before a tool's
-//! result, and the terminal's own colors. `less -R` keeps a color within one
-//! line only (`less` 668: "Color escape sequences are only supported when the
-//! color is changed within one line, not across lines"), so every line opens
-//! and closes its own.
-
 use serde_json::Value;
 use std::io::{self, BufRead, ErrorKind, Write};
 use std::process::ExitCode;
@@ -22,11 +7,6 @@ const DIM: &str = "\x1b[2m";
 const RED: &str = "\x1b[31m";
 const RESET: &str = "\x1b[0m";
 
-// A tool call shows the first of these its input holds as a string: what
-// the tool acts on, as Claude Code's tools name it (`Bash`'s `command`;
-// `Read`'s, `Edit`'s, and `Write`'s `file_path`; `Agent`'s `description`;
-// `Skill`'s `skill`; `WebSearch`'s and `ToolSearch`'s `query`; `WebFetch`'s
-// `url`; `Glob`'s and `Grep`'s `pattern`). Any other input shows whole.
 const ACTS_ON: [&str; 7] = [
     "command",
     "file_path",
@@ -37,13 +17,10 @@ const ACTS_ON: [&str; 7] = [
     "pattern",
 ];
 
-// One line in `color`, closed on the same line.
 fn paint(color: &str, text: &str) -> String {
     format!("{color}{text}{RESET}\n")
 }
 
-// `text` under `mark`: the mark before its first line, its width in spaces
-// before the rest, each line in `color`.
 fn marked(mark: &str, color: &str, text: &str) -> String {
     let indent = " ".repeat(mark.chars().count());
     text.split('\n')
@@ -69,9 +46,6 @@ fn main() -> ExitCode {
     })
     .try_for_each(|line| {
         line.and_then(|line| {
-            // A line that is no JSON object of a type the view knows is
-            // another format's: its bytes pass as they came. The parse's
-            // error says only that, so `ok()` loses nothing.
             let entry = serde_json::from_slice::<Value>(&line).ok();
             let field = |at: &str| {
                 entry
@@ -190,8 +164,6 @@ fn main() -> ExitCode {
             out.write_all(&rendered.map_or(line, String::into_bytes))
         })
     });
-    // A reader that left, a pager that quit, ends the view as the end of its
-    // input does.
     let (code, said) = match viewed {
         Err(e) if e.kind() == ErrorKind::BrokenPipe => (ExitCode::SUCCESS, String::new()),
         Err(e) => (ExitCode::FAILURE, format!("praxis-view: {e}\n")),

@@ -1,13 +1,9 @@
-//! The reads a runner makes before it runs a claim (the request, and each
-//! dependency's request, proof, and truth), and the reads an interface
-//! makes: the snapshot, the log, and the graph as of any event.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_graph::{Compose, Entry, Error, Event, Ref, Snapshot, Upstream, Work};
 use rusqlite::Connection;
 use std::collections::BTreeSet;
 
-// A work whose four hashes all derive from its answer's.
 fn work(answer: &str) -> Work {
     Work {
         machine: format!("{answer}'s machine"),
@@ -68,7 +64,6 @@ fn a_snapshot_holds_every_projection_and_survives_a_rebuild() {
     praxis_graph::init(&conn).unwrap();
     assert_eq!(praxis_graph::snapshot(&conn).unwrap().seq, 0);
     let root = praxis_graph::claim(&mut conn, "ship X").unwrap();
-    // Ten parts, so ids run past px-9: creation order is not text order.
     let [first, second, ..]: [String; 10] = praxis_graph::compose(
         &mut conn,
         &root,
@@ -108,7 +103,6 @@ fn a_snapshot_holds_every_projection_and_survives_a_rebuild() {
     assert!(fresh.stale.is_empty());
     assert!(fresh.leased.is_empty());
 
-    // Re-proving what `second` was proven against leaves `second` stale.
     praxis_graph::prove(&mut conn, &first, &work("first's new hash")).unwrap();
     let token = praxis_graph::acquire(&conn, &second, "a test", std::time::Duration::from_secs(60))
         .unwrap();
@@ -197,7 +191,6 @@ fn the_log_reads_back_each_event_with_the_claims_it_names() {
 fn a_prefix_of_the_log_replays_to_the_graph_as_it_stood() {
     let mut conn = Connection::open_in_memory().unwrap();
     praxis_graph::init(&conn).unwrap();
-    // The snapshot after each write; each holds the seq it stood at.
     let root = praxis_graph::claim(&mut conn, "ship X").unwrap();
     let after_claim = praxis_graph::snapshot(&conn).unwrap();
     let [design, build]: [String; 2] = praxis_graph::compose(
@@ -247,8 +240,6 @@ fn a_prefix_of_the_log_replays_to_the_graph_as_it_stood() {
     });
     let empty = praxis_graph::at(&conn, 0).unwrap();
     assert_eq!((empty.seq, empty.claims.len()), (0, 0));
-    // The revise leaves design's proof stale; design's new answer then
-    // leaves build's stale.
     let stale = |seq: i64| {
         stood
             .iter()
@@ -259,11 +250,6 @@ fn a_prefix_of_the_log_replays_to_the_graph_as_it_stood() {
     assert_eq!(stale(7), Some([build.clone()].into()));
 }
 
-// The queue (PD58): a claim is queued while its latest entry is later than
-// its latest work's start, or it has no work, each at the place of its first
-// entry since; a run that starts uses its entries up, a failed one too. The
-// table refuses an update and a delete; a rebuild leaves it, and no past
-// snapshot holds it.
 #[test]
 fn a_claim_is_queued_until_a_run_starts_after_its_entries() {
     let mut conn = Connection::open_in_memory().unwrap();
@@ -271,17 +257,13 @@ fn a_claim_is_queued_until_a_run_starts_after_its_entries() {
     let [a, b, c] = ["a", "b", "c"].map(|request| praxis_graph::claim(&mut conn, request).unwrap());
     let queued = |conn: &Connection| praxis_graph::snapshot(conn).unwrap().queued;
     assert!(queued(&conn).is_empty());
-    // b's second entry keeps its first one's place.
     praxis_graph::enqueue(&mut conn, &[b.clone(), a.clone()]).unwrap();
     praxis_graph::enqueue(&mut conn, &[c.clone(), b.clone()]).unwrap();
     assert_eq!(queued(&conn), [b.clone(), a.clone(), c.clone()]);
-    // A run on b starts after its entries and fails.
     let started = praxis_graph::now(&conn).unwrap();
     let failed = praxis_graph::End::Exit(std::num::NonZeroI32::new(1).unwrap());
     praxis_graph::record(&conn, &b, &work("b's"), failed, started).unwrap();
     assert_eq!(queued(&conn), [a.clone(), c.clone()]);
-    // Enqueued after that start, b is queued again, last; a work that began
-    // before the entry, a person's prove whose prompt opened then, leaves it.
     std::thread::sleep(std::time::Duration::from_millis(5));
     praxis_graph::enqueue(&mut conn, std::slice::from_ref(&b)).unwrap();
     praxis_graph::record(
@@ -293,7 +275,6 @@ fn a_claim_is_queued_until_a_run_starts_after_its_entries() {
     )
     .unwrap();
     assert_eq!(queued(&conn), [a.clone(), c.clone(), b.clone()]);
-    // A claim that does not exist refuses the whole enqueue.
     assert!(matches!(
         praxis_graph::enqueue(&mut conn, &[a.clone(), "px-9".into()]),
         Err(Error::NoClaim(id)) if id == "px-9"
@@ -310,11 +291,6 @@ fn a_claim_is_queued_until_a_run_starts_after_its_entries() {
     assert!(praxis_graph::at(&conn, 3).unwrap().queued.is_empty());
 }
 
-// A run uses up the entries before its start, its lease's start, and its
-// claim is queued while it is in flight, first, by when its run started
-// (PD64). A run killed before its end records nothing; once its lease lapses
-// its claim is not queued, and a later lease does not bring its entries
-// back. An entry made in flight outlasts the run.
 #[test]
 fn a_run_uses_up_the_entries_before_its_start_and_is_queued_in_flight() {
     let mut conn = Connection::open_in_memory().unwrap();
@@ -323,17 +299,12 @@ fn a_run_uses_up_the_entries_before_its_start_and_is_queued_in_flight() {
     let queued = |conn: &Connection| praxis_graph::snapshot(conn).unwrap().queued;
     let pause = || std::thread::sleep(std::time::Duration::from_millis(5));
     praxis_graph::enqueue(&mut conn, &[a.clone(), b.clone()]).unwrap();
-    // In flight: queued and leased.
     let killed =
         praxis_graph::acquire(&conn, &a, "run", std::time::Duration::from_millis(50)).unwrap();
     assert_eq!(queued(&conn), [a.clone(), b.clone()]);
     assert!(praxis_graph::snapshot(&conn).unwrap().leased.contains(&a));
-    // Killed: its lease lapses with nothing recorded, and a is used up.
     std::thread::sleep(std::time::Duration::from_millis(80));
     assert_eq!(queued(&conn), [b.clone()]);
-    // Queued again and taken again, at the next epoch: in flight, first; an
-    // entry made in flight leaves it there once, and queues a again after
-    // the run that answered.
     pause();
     praxis_graph::enqueue(&mut conn, std::slice::from_ref(&a)).unwrap();
     assert_eq!(queued(&conn), [b.clone(), a.clone()]);

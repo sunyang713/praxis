@@ -1,5 +1,3 @@
-//! PD14's context form: records of a header `<key…> <byte length>`, the bytes,
-//! and `\n`, in one fixed order, readable by a shell check.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_core::context::{self, Context, Dependency, Name, NotAName};
@@ -60,12 +58,6 @@ fn a_name_is_one_header_word() {
         .for_each(|text| assert_eq!(text.parse::<Name>(), Err(NotAName(text.to_owned()))));
 }
 
-// A machine splits the context with `read` and `dd bs=1 count=<length>`, and
-// prints each record back as `[key]value]`. Values that look like headers,
-// hold NUL, are only newlines, or end without a newline come through whole:
-// lengths, not lines, end them. `dd bs=1` reads one byte per read(2), so it
-// stops at the length; `head -c` buffers, and on a pipe it swallowed every
-// record after the first.
 #[test]
 fn a_shell_machine_reads_every_record_back() {
     let proof = b"request 3\nabc\n# heading\ndependency x proof 1\n\0\xff no newline".to_vec();

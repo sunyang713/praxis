@@ -1,8 +1,3 @@
-//! The effects `update` asks for, run against the store, the focus file, and
-//! `praxis work`: the imperative shell around the pure state machine. The
-//! terminal loop in `main.rs` drives it with keys, the tick, and the ends of
-//! drains; a test drives it with keys and the ends of drains.
-
 use crate::{Effect, Input, Page, Read, State, Time, Write, update};
 use praxis_core::store::{self, Connection};
 use std::error::Error;
@@ -12,13 +7,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::Sender;
 
-/// What the shell acts on besides the connection, resolved by `main` at the
-/// boundary (PD25): the `praxis` that drains the queue (PD60); the folder
-/// whose `.praxis/` is the open store, as `--store` names it, and the `HOME`
-/// whose `.praxis/machines/` a run reads, both handed to that `praxis`; the
-/// focus file; the TUI as a person's proof records it (PD44, PD47); where a
-/// drain reports its end; and where what to page goes, to `main`, which
-/// holds the terminal.
 pub struct Shell {
     pub praxis: PathBuf,
     pub root: PathBuf,
@@ -29,8 +17,6 @@ pub struct Shell {
     pub page: Sender<Page>,
 }
 
-/// The store as `time` shows it, its log, its work, its proofs, and the
-/// focus file's ids.
 pub fn read(conn: &Connection, focus: &Path, time: Time) -> Result<Read, Box<dyn Error>> {
     let snapshot = match time {
         Time::Live => store::snapshot(conn)?,
@@ -49,9 +35,6 @@ pub fn read(conn: &Connection, focus: &Path, time: Time) -> Result<Read, Box<dyn
     })
 }
 
-/// Feeds one input to `update` and runs the effects it returns, in order: a
-/// read, a write's new claim, and a failure are inputs in turn. `None` is a
-/// quit.
 pub fn perform(conn: &mut Connection, shell: &Shell, state: State, input: Input) -> Option<State> {
     let (state, effects) = update(state, input);
     effects
@@ -74,7 +57,6 @@ pub fn perform(conn: &mut Connection, shell: &Shell, state: State, input: Input)
                     Write::Revise { claim, request } => store::revise(conn, &claim, &request)
                         .map(|()| None)
                         .map_err(store::Error::from),
-                    // The TUI is the person's machine (PD32, PD44).
                     Write::Prove {
                         claim,
                         proof,
@@ -88,7 +70,6 @@ pub fn perform(conn: &mut Connection, shell: &Shell, state: State, input: Input)
                         .map(|()| None)
                         .map_err(store::Error::from),
                 };
-                // The new claim or the failure as an input, then its turn.
                 match wrote.map_or_else(
                     |e| Some(Input::Failed(e.to_string())),
                     |created| created.map(Input::Created),
@@ -127,13 +108,6 @@ pub fn perform(conn: &mut Connection, shell: &Shell, state: State, input: Input)
                 Some(e) => perform(conn, shell, state, Input::Failed(e.to_string())),
                 None => Some(state),
             },
-            // The drain is `praxis work`, a process of its own (PD51, PD60),
-            // in the directory the TUI started in (PD50). It leads its own
-            // process group, so what a terminal and its shell send the TUI's
-            // group, a hangup or a job's end, passes it by, and it outlives
-            // the TUI. Each run's lease is its row's spinner. A thread waits
-            // for it and sends what it printed on `ran`, a line for each run
-            // or why none ran, the lines joined.
             Effect::Drain => match Command::new(&shell.praxis)
                 .arg("work")
                 .arg("--store")

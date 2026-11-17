@@ -1,19 +1,9 @@
-//! A read and a write, each one object (PD27): the shapes an interface that
-//! speaks a wire protocol hands to `core` as they arrive. `Query` is a query
-//! or a claim's id; `Mutation` is exactly one of the six events, picked by
-//! which fields it carries, so `revise` is an edit of a claim's request and
-//! never a verb of its own. The MCP is one transport over them; a published
-//! API would be another (`on-llm-tool-ergonomics.md:43`: "The schema is the
-//! interface.").
-
 use crate::query::{self, Term};
 use crate::store::{self, Compose, Connection, Entry, Ref, Snapshot};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-/// A read: `q`, a query, lists the claims in its sequence; `id` is one claim
-/// in full. Exactly one of the two.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Query {
@@ -21,9 +11,6 @@ pub struct Query {
     id: Option<String>,
 }
 
-/// A write, one event. `request` alone is a `claim`; on `id`, `request` is a
-/// `revise`, `proof` a `prove`, `action` an `accept` or a `reject`, and
-/// any of `parts`, `part_of`, `depends_on`, `supersedes` one `compose`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Mutation {
@@ -46,9 +33,6 @@ pub enum Action {
     Reject,
 }
 
-/// A claim a compose creates: its request, the new claims that are its
-/// parts, and the edges it starts. A reference is a `key` of a new claim in
-/// the same mutation, or else the id of a claim that exists.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Node {
@@ -61,16 +45,12 @@ pub struct Node {
     supersedes: Option<String>,
 }
 
-/// Claims in sequence: a query's (PD31), or a write's in creation order;
-/// with the snapshot that describes them.
 #[derive(Debug)]
 pub struct Listing {
     pub snapshot: Snapshot,
     pub claims: Vec<store::Claim>,
 }
 
-/// One claim in full: the snapshot it stands in, the events that name it,
-/// and its proof's answer.
 #[derive(Debug)]
 pub struct Detail {
     pub snapshot: Snapshot,
@@ -90,11 +70,8 @@ pub enum Error {
     Store(store::Error),
     Parse(query::Error),
     Unknown(query::Unknown),
-    /// A read with both or neither of `q` and `id`.
     Read,
-    /// A write whose fields are no one event.
     Write,
-    /// A key given to two new claims.
     Key(String),
 }
 
@@ -160,7 +137,6 @@ impl std::error::Error for Error {
     }
 }
 
-// The claims `order` names, in its order, with the snapshot.
 fn listing(snapshot: Snapshot, order: &[String]) -> Listing {
     Listing {
         claims: order
@@ -206,8 +182,6 @@ pub fn read(conn: &Connection, query: Query) -> Result<Reply, Error> {
     }
 }
 
-// A compose's new claims in pre-order, each with the claim it is a part of:
-// `parent` for the top level, the enclosing new claim's index below it.
 fn flatten<'a>(
     nodes: &'a [Node],
     parent: &Ref,
@@ -223,10 +197,6 @@ fn flatten<'a>(
     })
 }
 
-/// Writes the one event the mutation is, and lists every claim it touched:
-/// the claim it is written on, then any it created. `machine` is the
-/// caller as a proof records it (PD44), and a prove's work starts at the
-/// call.
 pub fn mutate(conn: &mut Connection, mutation: Mutation, machine: &[u8]) -> Result<Listing, Error> {
     let Mutation {
         id,
@@ -269,7 +239,6 @@ pub fn mutate(conn: &mut Connection, mutation: Mutation, machine: &[u8]) -> Resu
                 .filter_map(|(index, (node, _))| node.key.as_deref().map(|key| (key, index)))
                 .collect();
             let keys: BTreeMap<&str, usize> = keyed.iter().copied().collect();
-            // A key given twice maps to its last claim, so its first differs.
             keyed
                 .iter()
                 .find(|(key, index)| keys.get(key) != Some(index))

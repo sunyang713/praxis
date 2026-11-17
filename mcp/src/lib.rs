@@ -1,11 +1,3 @@
-//! The MCP interface (PD27): JSON-RPC 2.0 over stdio, one message per line,
-//! carrying two tools over `core::api`, `query` and `mutate`
-//! (`on-llm-tool-ergonomics.md:13`: "The structural pattern is two tools per
-//! domain: `query` for all reads, `mutate` for all writes."). A tool's
-//! arguments are `api::Query` or `api::Mutation` as they arrive; this crate's
-//! own work is the protocol, the text a reply reads as, and the session: what
-//! `initialize` told it of its client.
-
 use praxis_core::api::{self, Detail, Listing, Reply};
 use praxis_core::store::{self, Connection, Event, Snapshot};
 use serde::Deserialize;
@@ -28,8 +20,6 @@ struct Call {
     arguments: Value,
 }
 
-// The part of `initialize`'s params the session keeps: the client's
-// `Implementation`, all the server learns of its caller.
 #[derive(Deserialize)]
 struct Initialize {
     #[serde(rename = "clientInfo")]
@@ -42,9 +32,6 @@ struct Client {
     version: String,
 }
 
-/// What the server knows of itself and its caller: its executable's abbrev
-/// (PD47), and the machine a proof through it records (PD44), the server's
-/// name and abbrev, then the client's once `initialize` names it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Session {
     abbrev: String,
@@ -52,8 +39,6 @@ pub struct Session {
 }
 
 impl Session {
-    /// A session before `initialize`, for a server whose executable's abbrev
-    /// is `abbrev`.
     pub fn new(abbrev: String) -> Self {
         Self {
             machine: store::interface(&server(&abbrev), None),
@@ -78,7 +63,6 @@ fn joined<S: Borrow<str>>(items: &[S]) -> String {
     }
 }
 
-// A text's first line, marked when more follow.
 fn first(text: &str) -> String {
     text.trim_end().split_once('\n').map_or_else(
         || text.trim_end().to_owned(),
@@ -86,8 +70,6 @@ fn first(text: &str) -> String {
     )
 }
 
-// The other ends of the edges of `relation` at `id`: of those that leave it,
-// then of those that arrive at it.
 fn ends<'a>(relation: &'a BTreeSet<(String, String)>, id: &str) -> (Vec<&'a str>, Vec<&'a str>) {
     (
         relation
@@ -103,8 +85,6 @@ fn ends<'a>(relation: &'a BTreeSet<(String, String)>, id: &str) -> (Vec<&'a str>
     )
 }
 
-// A claim's states in words: open, proved, or true, then whichever of
-// stale, leased, superseded hold.
 fn states(snapshot: &Snapshot, id: &str) -> String {
     std::iter::once(
         match (snapshot.truth.contains(id), snapshot.proof.contains_key(id)) {
@@ -130,8 +110,6 @@ fn states(snapshot: &Snapshot, id: &str) -> String {
     .join(", ")
 }
 
-// One line per claim: its id, its states, its request's first line, and the
-// edges it starts.
 fn list(listing: &Listing) -> String {
     let Listing { snapshot, claims } = listing;
     if claims.is_empty() {
@@ -167,10 +145,7 @@ fn list(listing: &Listing) -> String {
     }
 }
 
-/// The session after one line of input, and the reply to it, or none for a
-/// notification or a blank line.
 pub fn respond(conn: &mut Connection, session: Session, line: &str) -> (Session, Option<Value>) {
-    // A blank line is no message, so it is never parsed.
     match Some(line)
         .filter(|line| !line.trim().is_empty())
         .map(serde_json::from_str::<Request>)
@@ -206,8 +181,6 @@ pub fn respond(conn: &mut Connection, session: Session, line: &str) -> (Session,
                             abbrev: session.abbrev.clone(),
                         },
                         Ok(json!({
-                            // The MCP revision whose `initialize`, `tools/list`, and
-                            // `tools/call` this answers.
                             "protocolVersion": "2025-03-26",
                             "capabilities": {"tools": {}},
                             "serverInfo": {"name": "praxis", "version": session.abbrev},
