@@ -36,7 +36,7 @@ flowchart TB
 | Query | built | [`query.rs`](core/src/query.rs) |
 | Store: what every interface opens | built | [`store.rs`](core/src/store.rs) |
 | Many stores (PD65) | decided; one store built | — |
-| Arguments and revision (PD66, PD67) | decided; `part`, `dep`, `supersede`, and `revise` built | — |
+| Arguments and revision (PD66–PD68) | decided; `part`, `dep`, `supersede`, and `revise` built | — |
 | API: the read and the write a wire protocol carries | built | [`api.rs`](core/src/api.rs) |
 | TUI | built; keys and glyphs are candidates | [`tui/`](tui/src/lib.rs) |
 | MCP | built | [`mcp/`](mcp/src/lib.rs) |
@@ -94,7 +94,7 @@ Acyclicity holds across the union of all three, checked from the edges each `com
 
 ### Arguments
 
-Decided, not built (PD66, PD67): `part`, `dep`, `supersede`, and the `revise` event, above, are the build until arguments and `revision` replace them.
+Decided, not built (PD66–PD68): `part`, `dep`, `supersede`, and the `revise` event, above, are the build until arguments and `revision` replace them.
 
 A claim is a statement. An argument is a claim with a set of premises, each a claim, and at most one conclusion, a claim. A binary edge cannot carry AND or OR, since "x needs a and b" and "x needs a or b" are the same two edges; an argument groups them.
 
@@ -114,6 +114,8 @@ A claim is a statement. An argument is a claim with a set of premises, each a cl
 An accepted argument with no conclusion whose premises all hold is a contradiction, which the store reports and which takes nothing from what holds; no state is false.
 
 An argument is well formed when it has at least one premise and at most one conclusion, and its conclusion is not an argument: {} ⇒ c means c accepted, and {a} ⇒ ({b} ⇒ c) means {a, b} ⇒ c, so each meaning has one form. Two links store an argument, `premise (claim, argument)` and `conclusion (argument, claim)`, in place of `part` and `dependency`. They hold by construction and need no backing, so the edges end there. Acyclicity holds across both links and `revision`.
+
+An argument's premises and conclusion are fixed when it is created (PD68): a change makes a new argument, a `revision` of the old one, and the old one keeps its acceptance in the history. Knowledge grows over time by new arguments for a claim and by revisions, and nothing is changed in place. A claim that is some argument's conclusion may also be accepted on its own.
 
 `revision (claim, of)` reads "claim is a revision of `of`", after W3C PROV's `wasRevisionOf`, in place of `supersede` and the `revise` event: every edit is a new claim and a `revision` row. It orders claims in time and stays outside arguments.
 
@@ -525,3 +527,4 @@ This file holds what is decided and built. djs keeps the open questions and the 
 | PD65 | Praxis is many stores that sync, not one store with many workers (Many stores). One store is its case of one, and one source of truth remains possible. Under an authority, a worker is kept off a claim by never holding it. Trust resolution is open, and assumed to work. User, 2026-11-15: "I'm leaning toward the 'many stores' column." User, 2026-11-16: "\"many stores\" is, possibly, just a more generalized version of 'one store', right? you could still have *one source of truth*, under the 'many stores' implementation."; "we could design the 'log' such that, in a distributed case with an authority, \"leasing\" is achieved by *physically removing the node* from a worker's stored graph. a worker can't work on something it doesn't know about."; "this also seems to align with one of Praxis' major goals: scaling context beyond GPU capabilities."; "\"merging\" or maybe more formally \"Trust resolution\" \"consensus\" might be an open topic we could revisit; that's a crux that, for now, we might \"assume works\""; "yes. great stuff." | 2026-11-16 |
 | PD66 | Truth's structure is Horn clauses, and a rule is a claim (Rules): a rule claim's premises are its AND, two rules with one conclusion are an OR, and a rule with no conclusion is a NOT, the premises that cannot all hold. A claim is true when accepted, or when a true rule concludes it and its premises are true; the evaluator applies modus ponens. A rule has at least one premise, at most one conclusion, and a conclusion that is not a rule. `supersede` stays outside rules. Decided, not built. Asked whether a rule is a node of its own kind (a) or a claim (b), the user, 2026-11-16: "OK. this feels more like the right path."; "yes. b is the answer. we did it, good job." Since PD67, a rule is an argument, and true is holds (Arguments). | 2026-11-16 |
 | PD67 | PD66's words. A rule is an argument, with premises and at most one conclusion; a claim is accepted, stored, and holds, derived: accepted, or the conclusion of an accepted argument whose premises all hold. `premise (claim, argument)` and `conclusion (argument, claim)` replace `part` and `dependency`; `revision (claim, of)` replaces `supersede` and the `revise` event, so every edit is a new claim. Decided, not built. User, 2026-11-16, on `revise` and `supersede`: "yes, aren't they one and the same?"; on the argument's words: "yeah. let's go for it."; "1. accepted and holds is good. 2. revision is good." | 2026-11-16 |
+| PD68 | An argument's premises and conclusion are fixed when it is created; a change is a new argument that revises the old one. A claim that is some argument's conclusion may also be accepted on its own. Decided, not built. User, 2026-11-16: "things change, and our understanding of the world changes. that suggests that premises and conclusions may be drawn up 'over time', and are not perfectly computable "at ingestion" (though we should try our best)."; on a conclusion accepted on its own: "yes"; "yes, record the other things." | 2026-11-16 |
