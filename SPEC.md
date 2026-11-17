@@ -36,7 +36,7 @@ flowchart TB
 | Query | built | [`query.rs`](core/src/query.rs) |
 | Store: what every interface opens | built | [`store.rs`](core/src/store.rs) |
 | Many stores (PD65) | decided; one store built | — |
-| Arguments and revision (PD66–PD68) | decided; `part`, `dep`, `supersede`, and `revise` built | — |
+| Arguments, revision, and runs over them (PD66–PD68, PD70) | decided; `part`, `dep`, `supersede`, `revise`, and the runner's dependencies built | — |
 | Things (PD69) | decided; open on ids and relations | — |
 | API: the read and the write a wire protocol carries | built | [`api.rs`](core/src/api.rs) |
 | TUI | built; keys and glyphs are candidates | [`tui/`](tui/src/lib.rs) |
@@ -95,7 +95,7 @@ Acyclicity holds across the union of all three, checked from the edges each `com
 
 ### Arguments
 
-Decided, not built (PD66–PD68): `part`, `dep`, `supersede`, and the `revise` event, above, are the build until arguments and `revision` replace them.
+Decided, not built (PD66–PD68, PD70): `part`, `dep`, `supersede`, the `revise` event, and the runner's dependencies, above and below, are the build until arguments and `revision` replace them.
 
 A claim is a statement. An argument is a claim with a set of premises, each a claim, and at most one conclusion, a claim. A binary edge cannot carry AND or OR, since "x needs a and b" and "x needs a or b" are the same two edges; an argument groups them.
 
@@ -117,6 +117,8 @@ An accepted argument with no conclusion whose premises all hold is a contradicti
 An argument is well formed when it has at least one premise and at most one conclusion, and its conclusion is not an argument: {} ⇒ c means c accepted, and {a} ⇒ ({b} ⇒ c) means {a, b} ⇒ c, so each meaning has one form. Two links store an argument, `premise (claim, argument)` and `conclusion (argument, claim)`, in place of `part` and `dependency`. They hold by construction and need no backing, so the edges end there. Acyclicity holds across both links and `revision`.
 
 An argument's premises and conclusion are fixed when it is created (PD68): a change makes a new argument, a `revision` of the old one, and the old one keeps its acceptance in the history. Knowledge grows over time by new arguments for a claim and by revisions, and nothing is changed in place. A claim that is some argument's conclusion may also be accepted on its own.
+
+A run proves a claim, and an argument is a claim, so a machine proves a claim outright or proves an argument by showing that its premises suffice. A run reads statements only (PD70): the claim's, and each premise's, never a proof, since a claim is used through its statement, as a theorem in Lean is. A run does not wait for its premises to hold, since work is built on premises that may never hold, such as P ≠ NP; a conclusion holds only once they do. So a claim is runnable when it is queued, does not hold, and is not leased, and nothing in Praxis orders a plan's work by its premises. Stale goes: a statement never changes (PD67), and no run reads a proof.
 
 ### Things
 
@@ -534,3 +536,4 @@ This file holds what is decided and built. djs keeps the open questions and the 
 | PD67 | PD66's words. A rule is an argument, with premises and at most one conclusion; a claim is accepted, stored, and holds, derived: accepted, or the conclusion of an accepted argument whose premises all hold. `premise (claim, argument)` and `conclusion (argument, claim)` replace `part` and `dependency`; `revision (claim, of)` replaces `supersede` and the `revise` event, so every edit is a new claim. Decided, not built. User, 2026-11-16, on `revise` and `supersede`: "yes, aren't they one and the same?"; on the argument's words: "yeah. let's go for it."; "1. accepted and holds is good. 2. revision is good." | 2026-11-16 |
 | PD68 | An argument's premises and conclusion are fixed when it is created; a change is a new argument that revises the old one. A claim that is some argument's conclusion may also be accepted on its own. Decided, not built. User, 2026-11-16: "things change, and our understanding of the world changes. that suggests that premises and conclusions may be drawn up 'over time', and are not perfectly computable "at ingestion" (though we should try our best)."; on a conclusion accepted on its own: "yes"; "yes, record the other things." | 2026-11-16 |
 | PD69 | A claim's statement may be a relation over things, each with an id; a system design's arcs are such claims (Things). Decided, not built; the ids and the set of relations are open. User, 2026-11-16: "as a case study, those arcs are indeed something that Praxis must model. we are trying to break apart as much as possible from a single claim; otherwise, this goes back to a one-shot LLM prompt with no guarantees of anything."; on claims as relations over things: "yes. exactly. and all system designs work off of some 'initial seed/library' of claims, like "servers" and "hardware limitations" and "distributed messaging" and "speed of light" and so on ..." | 2026-11-16 |
+| PD70 | A run reads statements only, the claim's and each premise's, never a proof, and does not wait for its premises to hold. A claim is runnable when queued, not holding, and not leased; stale goes. Decided, not built. User, 2026-11-16: "I say it's possible; because, for example, we don't know if P!= NP yet. we have no way to make that premise hold as of yet. right? but we still do a lot of work on top of it."; "just the statement. that's the crucial context management, at scale. I don't care about the proof; I just care about the statement. Just like Lean." | 2026-11-16 |
