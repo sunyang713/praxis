@@ -36,8 +36,7 @@ flowchart TB
 | Query | built | [`query.rs`](core/src/query.rs) |
 | Store: what every interface opens | built | [`store.rs`](core/src/store.rs) |
 | Many stores (PD65) | decided; one store built | — |
-| Arguments, revision, and runs over them (PD66–PD68, PD70) | decided; `part`, `dep`, `supersede`, `revise`, and the runner's dependencies built | — |
-| Things (PD69) | decided; open on ids and relations | — |
+| Claims as entries: premises, conclusions, accepted, revision, ids by hash, and machines' work over them (PD66–PD72) | decided; `px-N`, `part`, `dep`, `supersede`, `truth`, `revise`, and the runner's dependencies built | — |
 | API: the read and the write a wire protocol carries | built | [`api.rs`](core/src/api.rs) |
 | TUI | built; keys and glyphs are candidates | [`tui/`](tui/src/lib.rs) |
 | MCP | built | [`mcp/`](mcp/src/lib.rs) |
@@ -60,7 +59,62 @@ flowchart TB
 
 ### Claims
 
-A claim has an id, a request (text), and a creation time. An id is `px-N`, with N one past the number of claims at creation. `revise` replaces the request and keeps the id. Nothing tells a typo from a change of meaning, so every revision is a new proposition: its old proof goes stale, and its truth, with every truth that rested on it, is cleared. Timestamps are UTC, ISO 8601, millisecond precision, from the database's clock.
+Decided, not built (PD66–PD72): the build, below this section, is `px-N` as a claim's only id, its request, `part`, `dep`, `supersede`, `truth`, the `revise` event, and the runner's dependencies, until the claims of this section replace them.
+
+A claim is an entry of three parts (PD72):
+
+| Part | Holds | Read by |
+|---|---|---|
+| statement | bytes | machines only |
+| premises | a set of claims, possibly empty | the graph |
+| conclusion | one claim, or none | the graph |
+
+The graph reads no statement: a language exists only once a machine reads a claim. A claim's id is the SHA-256 of its entry's encoding, which is, as a git object's is, its kind, its length, and its content. So one entry is one claim in every store, and two claims with one statement and different premises are two claims. A store also numbers its claims `px-N`, to find one by; only the hash crosses stores. A claim carries no time: time belongs to the acts on it.
+
+| Premises | Conclusion | The claim states |
+|---|---|---|
+| none | none | its statement |
+| one or more | one | that its premises, all accepted, suffice for its conclusion |
+| one or more | none | that its premises cannot all be accepted together |
+| none | one | nothing: it is refused, since it would mean only that its conclusion is accepted |
+
+A binary edge cannot carry AND or OR, since "x needs a and b" and "x needs a or b" are the same two edges; a claim's premises group them (PD66). A claim with premises is no proof: a proof is a machine's work, which shows that the premises suffice.
+
+| Word | Meaning | Kind |
+|---|---|---|
+| `accept` | a judge, a person or a machine, accepts a claim | an act, stored |
+| accepted | a judge accepted the claim, or it is the conclusion of an accepted claim whose premises are all accepted | derived |
+
+How a claim is accepted, by which judge or from which premises, is data that an interface shows. In this file "accepted" names the derived state, and the act is "an `accept`". A claim is accepted relative to the accepts read, never absolutely. Followed down through premises, a conclusion ends at the accepts it rests on, such as a hypothesis (P ≠ NP) or an LLM's judgment. The step from an accepted claim and its accepted premises to its conclusion, modus ponens, is the evaluator's, and modus ponens is no claim: a claim for it would need another claim to apply it, without end.
+
+| Connective | In Praxis | Example (`home-p55`) |
+|---|---|---|
+| AND | the premises of one claim | {px-136, px-137, px-138} ⇒ px-135 |
+| OR | two claims with one conclusion | {px-124 … px-128} ⇒ px-123, by parity; px-129, {px-120, px-124} ⇒ px-123, by factorization |
+| NOT | a claim with premises and no conclusion | {px-130, px-133} |
+
+An accepted claim with no conclusion whose premises are all accepted is a contradiction, which the store reports and which takes nothing from what is accepted; no state is false.
+
+A claim has at most one conclusion: "the premises give c₁ and c₂" is two claims, so each meaning keeps one form, and "the premises give c₁ or c₂" would make neither accepted and leave two least answers in place of one. A conclusion has no premises of its own: {a} ⇒ ({b} ⇒ c) is {a, b} ⇒ c.
+
+Two properties hold by construction, and nothing checks or refuses a cycle (PD72):
+
+| Property | Holds by |
+|---|---|
+| Shape: each claim with premises is a Horn clause, with one conclusion or none | the entry's three parts, and a conclusion's own premises, which must be none |
+| Well-foundedness: every accepted claim has a finite derivation that ends at accepts | accepted being the least fixpoint of the accepts under the rule above |
+
+A loop of claims, (1) ⇒ (2) ⇒ (3) ⇒ (1), states an equivalence: nothing on it is accepted unless a claim on it is accepted another way, and then each carries it to the next. Time's order belongs to the acts, since an act names only acts before it.
+
+`premise (claim, premise)` and `conclusion (claim, conclusion)`, in place of `part` and `dependency`, are read from each claim's entry, a row per premise and per conclusion. A claim's premises and conclusion are part of its hash, so they are fixed when it is made (PD68): a change makes a new claim, a revision of the old one, and the old one keeps its accepts in the history. A premise is pinned: a claim whose premise is revised still names the premise it was made with. Knowledge grows over time by new claims and by revisions, and nothing is changed in place. A claim that is some claim's conclusion may also be accepted on its own.
+
+`revision (claim, of)` reads "claim is a revision of `of`", after W3C PROV's `wasRevisionOf`, in place of `supersede` and the `revise` event: every edit is a new claim and a `revision` row. A revert is allowed: restating an earlier claim's entry gives that earlier claim, and the revision back to it is ordered after the one away from it by the acts (PD72). `revision` stays outside premises and conclusions.
+
+Each arc of a system design is a claim of its own (PD69), such as writes(runner, token) in px-135's lease, so each arc is accepted, revised, and a premise as any claim is, and a machine checks it apart from the design's other arcs. The words of a statement are read by machines only, so one set of bytes is one claim wherever it is written: a precise statement is its author's work, checked by machines, not reconciled after the fact (PD72). A system design rests on a library of claims made before it, about servers, hardware limits, distributed messaging, and the speed of light, which its claims reach as premises.
+
+A machine proves a claim: outright, or, for a claim with premises, by showing that its premises suffice. A machine's context holds statements only (PD70): the claim's, and each premise's, never a proof, since a claim is used through its statement, as a theorem in Lean is. A machine works on a claim before its premises are accepted, since work is built on premises that may never be, such as P ≠ NP; a conclusion is accepted only once they are. So a drain takes a claim that is queued, not accepted, and not leased, and nothing in Praxis orders a plan's work by its premises. Stale goes: an entry never changes, and no context holds a proof. "Run" and "runnable" are an interface's words for a machine's work and for the claims a drain may take, not the core's (PD71).
+
+In the build, a claim has an id, a request (text), and a creation time. An id is `px-N`, with N one past the number of claims at creation. `revise` replaces the request and keeps the id. Nothing tells a typo from a change of meaning, so every revision is a new proposition: its old proof goes stale, and its truth, with every truth that rested on it, is cleared. Timestamps are UTC, ISO 8601, millisecond precision, from the database's clock.
 
 ### Events
 
@@ -92,39 +146,6 @@ Each edge reads `(claim, other)`. The three relations lie over the same set of c
 | `supersede` | `supersede (claim, of)` | claim replaces `of` | chains | `claim` PRIMARY KEY; `of` UNIQUE; `CHECK (claim != of)` |
 
 Acyclicity holds across the union of all three, checked from the edges each `compose` adds.
-
-### Arguments
-
-Decided, not built (PD66–PD68, PD70): `part`, `dep`, `supersede`, the `revise` event, and the runner's dependencies, above and below, are the build until arguments and `revision` replace them.
-
-A claim is a statement. An argument is a claim with a set of premises, each a claim, and at most one conclusion, a claim. A binary edge cannot carry AND or OR, since "x needs a and b" and "x needs a or b" are the same two edges; an argument groups them.
-
-| Term | Meaning | Kind |
-|---|---|---|
-| accepted | a judge, a person or a machine, accepted the claim; an argument is accepted as any claim is | stored |
-| holds | accepted, or the conclusion of an accepted argument whose premises all hold | derived |
-
-"Holds" is model theory's word: a claim holds relative to what has been accepted, never absolutely. Followed down through premises, a conclusion's arguments end at the accepted claims it rests on, such as a hypothesis (P ≠ NP) or an LLM's judgment. The step from an accepted argument and its premises to its conclusion, modus ponens, is the evaluator's, and modus ponens is no claim: a claim for it would need an argument to apply it, without end.
-
-| Connective | In Praxis | Example (`home-p55`) |
-|---|---|---|
-| AND | the premises of one argument | {px-136, px-137, px-138} ⇒ px-135 |
-| OR | two arguments with one conclusion | {px-124 … px-128} ⇒ px-123, by parity; px-129, {px-120, px-124} ⇒ px-123, by factorization |
-| NOT | an argument with no conclusion: its premises are inconsistent | {px-130, px-133} |
-
-An accepted argument with no conclusion whose premises all hold is a contradiction, which the store reports and which takes nothing from what holds; no state is false.
-
-An argument is well formed when it has at least one premise and at most one conclusion, and its conclusion is not an argument: {} ⇒ c means c accepted, and {a} ⇒ ({b} ⇒ c) means {a, b} ⇒ c, so each meaning has one form. Two links store an argument, `premise (claim, argument)` and `conclusion (argument, claim)`, in place of `part` and `dependency`. They hold by construction and need no backing, so the edges end there. Acyclicity holds across both links and `revision`.
-
-An argument's premises and conclusion are fixed when it is created (PD68): a change makes a new argument, a `revision` of the old one, and the old one keeps its acceptance in the history. Knowledge grows over time by new arguments for a claim and by revisions, and nothing is changed in place. A claim that is some argument's conclusion may also be accepted on its own.
-
-A machine proves a claim, and an argument is a claim, so a machine proves a claim outright or proves an argument by showing that its premises suffice. A machine's context holds statements only (PD70): the claim's, and each premise's, never a proof, since a claim is used through its statement, as a theorem in Lean is. A machine works on a claim before its premises hold, since work is built on premises that may never hold, such as P ≠ NP; a conclusion holds only once they do. So a drain takes a claim that is queued, does not hold, and is not leased, and nothing in Praxis orders a plan's work by its premises. Stale goes: a statement never changes (PD67), and no context holds a proof. "Run" and "runnable" are an interface's words for a machine's work and for the claims a drain may take, not the core's (PD71).
-
-### Things
-
-A claim's statement may be a relation over things, each thing with an id of its own (PD69). Decided, not built; the ids, and whether the set of relations is fixed or declared, are open. Things are what claims are about, and claims stay the only nodes: an arc of a system design is a claim, such as writes(runner, token) in px-135's lease, so each arc is accepted, revised, and a premise as any claim is, and a machine checks it apart from the design's other arcs. A system design rests on a library of claims made before it, about servers, hardware limits, distributed messaging, and the speed of light, which its arguments reach as premises.
-
-`revision (claim, of)` reads "claim is a revision of `of`", after W3C PROV's `wasRevisionOf`, in place of `supersede` and the `revise` event: every edit is a new claim and a `revision` row. It orders claims in time and stays outside arguments.
 
 ### Derived states
 
@@ -532,9 +553,10 @@ This file holds what is decided and built. djs keeps the open questions and the 
 | PD63 | A run uses its queue entry up as it takes its lease, not at its end: `taken`, a row per lease taken, written by trigger. A person's prove, which takes no lease, at its work's start as before. Amends PD58. User, 2026-11-13: "a run consumes a queue entry *when it starts*, not when it ends." Since PD64, the start is the lease's column, and a claim in flight reads queued; `taken` goes. | 2026-11-13 |
 | PD64 | A claim in flight is queued: `queued` holds every leased claim, first, by its run's start. A run uses up the entries before its start, the lease's start, `token.started`, so a killed run's claim does not come back once its lease lapses. No table of starts: the latest start covers every earlier one. Amends PD63. User, 2026-11-14: "wait - a claim in flight should still be displayed as 'qeueud', because that can be derived from whether or not a lease exists, no?"; "I don't like the table \"taken\", at the very least for its name. again, do we need a new table ...?"; "a killed run's claim does not go back on the queue." | 2026-11-14 |
 | PD65 | Praxis is many stores that sync, not one store with many workers (Many stores). One store is its case of one, and one source of truth remains possible. Under an authority, a worker is kept off a claim by never holding it. Trust resolution is open, and assumed to work. User, 2026-11-15: "I'm leaning toward the 'many stores' column." User, 2026-11-16: "\"many stores\" is, possibly, just a more generalized version of 'one store', right? you could still have *one source of truth*, under the 'many stores' implementation."; "we could design the 'log' such that, in a distributed case with an authority, \"leasing\" is achieved by *physically removing the node* from a worker's stored graph. a worker can't work on something it doesn't know about."; "this also seems to align with one of Praxis' major goals: scaling context beyond GPU capabilities."; "\"merging\" or maybe more formally \"Trust resolution\" \"consensus\" might be an open topic we could revisit; that's a crux that, for now, we might \"assume works\""; "yes. great stuff." | 2026-11-16 |
-| PD66 | Truth's structure is Horn clauses, and a rule is a claim (Rules): a rule claim's premises are its AND, two rules with one conclusion are an OR, and a rule with no conclusion is a NOT, the premises that cannot all hold. A claim is true when accepted, or when a true rule concludes it and its premises are true; the evaluator applies modus ponens. A rule has at least one premise, at most one conclusion, and a conclusion that is not a rule. `supersede` stays outside rules. Decided, not built. Asked whether a rule is a node of its own kind (a) or a claim (b), the user, 2026-11-16: "OK. this feels more like the right path."; "yes. b is the answer. we did it, good job." Since PD67, a rule is an argument, and true is holds (Arguments). | 2026-11-16 |
-| PD67 | PD66's words. A rule is an argument, with premises and at most one conclusion; a claim is accepted, stored, and holds, derived: accepted, or the conclusion of an accepted argument whose premises all hold. `premise (claim, argument)` and `conclusion (argument, claim)` replace `part` and `dependency`; `revision (claim, of)` replaces `supersede` and the `revise` event, so every edit is a new claim. Decided, not built. User, 2026-11-16, on `revise` and `supersede`: "yes, aren't they one and the same?"; on the argument's words: "yeah. let's go for it."; "1. accepted and holds is good. 2. revision is good." | 2026-11-16 |
-| PD68 | An argument's premises and conclusion are fixed when it is created; a change is a new argument that revises the old one. A claim that is some argument's conclusion may also be accepted on its own. Decided, not built. User, 2026-11-16: "things change, and our understanding of the world changes. that suggests that premises and conclusions may be drawn up 'over time', and are not perfectly computable "at ingestion" (though we should try our best)."; on a conclusion accepted on its own: "yes"; "yes, record the other things." | 2026-11-16 |
-| PD69 | A claim's statement may be a relation over things, each with an id; a system design's arcs are such claims (Things). Decided, not built; the ids and the set of relations are open. User, 2026-11-16: "as a case study, those arcs are indeed something that Praxis must model. we are trying to break apart as much as possible from a single claim; otherwise, this goes back to a one-shot LLM prompt with no guarantees of anything."; on claims as relations over things: "yes. exactly. and all system designs work off of some 'initial seed/library' of claims, like "servers" and "hardware limitations" and "distributed messaging" and "speed of light" and so on ..." | 2026-11-16 |
-| PD70 | A run reads statements only, the claim's and each premise's, never a proof, and does not wait for its premises to hold. A claim is runnable when queued, not holding, and not leased; stale goes. Decided, not built. User, 2026-11-16: "I say it's possible; because, for example, we don't know if P!= NP yet. we have no way to make that premise hold as of yet. right? but we still do a lot of work on top of it."; "just the statement. that's the crucial context management, at scale. I don't care about the proof; I just care about the statement. Just like Lean." Since PD71, in the core's words: a machine's context holds statements only, and a drain takes a claim that is queued, does not hold, and is not leased. | 2026-11-16 |
+| PD66 | Truth's structure is Horn clauses, and a rule is a claim (Rules): a rule claim's premises are its AND, two rules with one conclusion are an OR, and a rule with no conclusion is a NOT, the premises that cannot all hold. A claim is true when accepted, or when a true rule concludes it and its premises are true; the evaluator applies modus ponens. A rule has at least one premise, at most one conclusion, and a conclusion that is not a rule. `supersede` stays outside rules. Decided, not built. Asked whether a rule is a node of its own kind (a) or a claim (b), the user, 2026-11-16: "OK. this feels more like the right path."; "yes. b is the answer. we did it, good job." Since PD67, a rule is an argument, and true is holds. Since PD72, a rule is a claim with premises, and the one state is accepted (Claims). | 2026-11-16 |
+| PD67 | PD66's words. A rule is an argument, with premises and at most one conclusion; a claim is accepted, stored, and holds, derived: accepted, or the conclusion of an accepted argument whose premises all hold. `premise (claim, argument)` and `conclusion (argument, claim)` replace `part` and `dependency`; `revision (claim, of)` replaces `supersede` and the `revise` event, so every edit is a new claim. Decided, not built. User, 2026-11-16, on `revise` and `supersede`: "yes, aren't they one and the same?"; on the argument's words: "yeah. let's go for it."; "1. accepted and holds is good. 2. revision is good." Since PD72, "argument" and "holds" go: a claim has premises and a conclusion, `accept` is the act and accepted the derived state, and the links are `premise (claim, premise)` and `conclusion (claim, conclusion)`. | 2026-11-16 |
+| PD68 | An argument's premises and conclusion are fixed when it is created; a change is a new argument that revises the old one. A claim that is some argument's conclusion may also be accepted on its own. Decided, not built. User, 2026-11-16: "things change, and our understanding of the world changes. that suggests that premises and conclusions may be drawn up 'over time', and are not perfectly computable "at ingestion" (though we should try our best)."; on a conclusion accepted on its own: "yes"; "yes, record the other things." Since PD72, a claim's premises and conclusion are part of its hash. | 2026-11-16 |
+| PD69 | A claim's statement may be a relation over things, each with an id; a system design's arcs are such claims (Things). Decided, not built; the ids and the set of relations are open. User, 2026-11-16: "as a case study, those arcs are indeed something that Praxis must model. we are trying to break apart as much as possible from a single claim; otherwise, this goes back to a one-shot LLM prompt with no guarantees of anything."; on claims as relations over things: "yes. exactly. and all system designs work off of some 'initial seed/library' of claims, like "servers" and "hardware limitations" and "distributed messaging" and "speed of light" and so on ..." Since PD72, things go: an arc is a claim, and its words are its statement's, read by machines only. | 2026-11-16 |
+| PD70 | A run reads statements only, the claim's and each premise's, never a proof, and does not wait for its premises to hold. A claim is runnable when queued, not holding, and not leased; stale goes. Decided, not built. User, 2026-11-16: "I say it's possible; because, for example, we don't know if P!= NP yet. we have no way to make that premise hold as of yet. right? but we still do a lot of work on top of it."; "just the statement. that's the crucial context management, at scale. I don't care about the proof; I just care about the statement. Just like Lean." Since PD71, in the core's words: a machine's context holds statements only, and a drain takes a claim that is queued, does not hold, and is not leased. Since PD72, "does not hold" is "is not accepted". | 2026-11-16 |
 | PD71 | "Run" and "runnable" are an interface's words, for a machine's work (PD43) and for the claims a drain may take; no type, keyword, or name in code carries them. Decided, not built. User, 2026-11-16: "I want to be clear, "run" and "runnable" are not types or keywords here; this is a more human-readable word once we incorporate *machines*. "run" should only appear on a UI, but not in code." | 2026-11-16 |
+| PD72 | A claim is an entry of three parts: a statement, its premises, and at most one conclusion. The graph reads no statement; a language exists only once a machine reads a claim. A claim's id is the SHA-256 of its entry, encoded as a git object is, so one entry is one claim in every store; `px-N` is a store's own number for a claim, to find one by. A claim carries no time; time belongs to the acts. "Argument" and "thing" go: a claim with premises is a claim, and the words of a statement are a machine's. One state, accepted, derived from the act `accept`, and "holds" goes; how a claim is accepted is data an interface shows. Nothing checks a cycle: each claim with premises is a Horn clause and accepted is the least fixpoint, so a loop states an equivalence, and a revert is allowed. One set of bytes is one claim, and a precise statement is its author's work. `premise (claim, premise)` and `conclusion (claim, conclusion)`, read from each entry. Decided, not built (Claims). User, 2026-11-16: "the core records no lanugage at all. ... without machines, there's no concept of a language, really. the graph itself does not "run" any kind of proof. it's structure."; "px-N is still a useful 'finder' though, no? ... maybe it's not 'canonical', but it's still useful, on a single machine? for indexing and searching and reference?"; "byte layout like git is fine."; "being able to revert seems like an important functionality. Interesting that a strict DAG actually makes this kind of functionality *worse*."; on structural acyclicity dropped for shape and well-foundedness: "I accept, yes."; "things with the same bytes should get one ID ... where do we want the reconciliation work to happen? in having a high bar for control of the language? or in semantic resolution? I argue the former"; on the entry's three parts: "yes. this is right."; "stop saying "arguments". you're using intermediate variables, but in concepts instead of code."; "fold both sections into Claims"; on accept and accepted: "the interface would have to show 'how' a claim was accepted anyway ... I say the second row."; "finally. this is clean. this is good." | 2026-11-16 |
