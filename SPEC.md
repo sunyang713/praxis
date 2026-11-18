@@ -36,7 +36,7 @@ flowchart TB
 | Query | built | [`query.rs`](core/src/query.rs) |
 | Store: what every interface opens | built | [`store.rs`](core/src/store.rs) |
 | Many stores (PD65) | decided; one store built | — |
-| Claims as entries: premises, conclusions, accepted, contested, contradiction, revision, the graph at a point, the diff, ids by hash, and machines' executions over them (PD66–PD77) | decided; `px-N`, `part`, `dep`, `supersede`, `truth`, the `revise`, `prove`, `accept`, and `reject` events, and the runner's dependencies built | — |
+| Claims as entries: premises, conclusions, accepted, contested, contradiction, revision, the graph at a point, the diff, reconciliation, the what-if machine, ids by hash, and machines' executions over them (PD66–PD80) | decided; `px-N`, `part`, `dep`, `supersede`, `truth`, the `revise`, `prove`, `accept`, and `reject` events, and the runner's dependencies built | — |
 | API: the read and the write a wire protocol carries | built | [`api.rs`](core/src/api.rs) |
 | TUI | built; keys and glyphs are candidates | [`tui/`](tui/src/lib.rs) |
 | MCP | built | [`mcp/`](mcp/src/lib.rs) |
@@ -59,7 +59,7 @@ flowchart TB
 
 ### Claims
 
-Decided, not built (PD66–PD77). The build that the claims and executions of this section replace is described under The build the claims replace. Four questions are open in the tracker: how a machine writes a claim, what records the writing of a claim and of a revision, how the executions on one claim are read together, and what makes two executions one machine's.
+Decided, not built (PD66–PD80). The build that the claims and executions of this section replace is described under The build the claims replace. Three questions are open in the tracker: what records the writing of a claim and of a revision, how the executions on one claim are read together, and what makes two executions one machine's.
 
 #### The words
 
@@ -87,6 +87,9 @@ Each word below names one thing, in this file and in every interface. A thing wi
 | diff | the claims whose standing differs between two points |
 | violation | a claim a person watches that the diff shows no longer accepted, or newly in a contradiction |
 | provenance | the claims a claim rests on, followed down its premises to the claims an execution accepted |
+| reconciliation | what decides which machine starts on which claim, by a person's hand or in a loop |
+| the what-if machine | a machine that does nothing and exits 0; its executions count only when a query counts them |
+| ingest | an interface that takes plain language and writes claims |
 
 There is one kind of claim. "A claim with premises" and "NOT" say which of a claim's parts are filled, and no part of a claim says which it is. A machine's trace is its stderr (Machines), and provenance is the word for the path from a claim to what it rests on. Truth maintenance systems hold the same structure under other names: [lecture notes on the field](https://cis.temple.edu/~giorgio/cis587/readings/tms.html), read 2026-11-18 by a web-fetch agent, say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." Praxis keeps its own words, and "a claim with premises" stands where that field says "justification" (PD76).
 
@@ -225,11 +228,19 @@ A claim reads one of three ways: not accepted; accepted; or accepted and resting
 
 A claim's statement, premises, and conclusion are part of its hash, so they are fixed when it is made (PD68), and a change is a new claim. `revision (claim, of)` reads "claim is a revision of `of`", after W3C PROV's `wasRevisionOf`: every edit is a new claim and a `revision` row, and the earlier claim keeps its accepts. A premise is pinned: a claim whose premise is revised still names the premise it was made with. A revert is allowed: restating an earlier claim's entry gives that earlier claim, and the revision back to it is ordered after the one away from it (PD72). `revision` stays outside premises and conclusions. Knowledge grows by new claims and by revisions, and nothing is changed in place.
 
-A point in time is one execution with every execution it names, directly or through others, as a commit in git is a point in a repository's history (PD77). The graph at a point is every claim written by then, each at its latest revision by then: a claim that has a revision gives its place to the revision. Accepted, contested, and contradiction are read on that graph from that point's executions, and the graph at an earlier point reads as it did. The diff of two points is the claims whose standing differs between their graphs: no longer accepted, newly accepted, or newly in a contradiction.
+A point in time is one execution with every execution it names, directly or through others, as a commit in git is a point in a repository's history (PD77). The graph at a point is every claim written by then, each at its latest revision by then: a claim that has a revision gives its place to the revision, except that an accepted claim keeps its place until a revision of it is accepted (PD80). Accepted, contested, and contradiction are read on that graph from that point's executions, and the graph at an earlier point reads as it did. The diff of two points is the claims whose standing differs between their graphs: no longer accepted, newly accepted, or newly in a contradiction.
 
-A revision starts work, and a change is one revision with the work it starts. Each claim that names the revised claim as a premise is built again: a new claim with the revision in that premise's place and the same conclusion. The claim so built is a revision of the one it was built from, and the graph puts it on the queue; a drain that a person starts hands it to a machine, as it hands any queued claim (The queue and the drain). A machine that runs on it accepts it, or does not, or writes a revision of its conclusion and accepts the claim that has that conclusion. A machine also writes the NOT of claims it finds not all true, and accepts it. A revision of a conclusion starts the same work one claim further on, and the change has ended when the queue holds none of its claims.
+A revision starts work, and a change is one revision with the work it starts. Each claim that names the revised claim as a premise is built again: a new claim with the revision in that premise's place and the same conclusion. The claim so built is a revision of the one it was built from, and the graph puts it on the queue; a drain that a person starts hands it to a machine, as it hands any queued claim (The queue and the drain). A machine that runs on it accepts it or does not, and a machine writes no claim (PD78). A claim that its answer calls for, such as a revision of the conclusion or a NOT, is written through an interface: by a person, or by the ingest from that answer. A revision of a conclusion starts the same work one claim further on, and the change has ended when the queue holds none of its claims.
 
-A what-if is the same work in a store of its own (Many stores): the revision is made there, the queue is drained there, and the diff is read against the store it was copied from. Nothing reaches that store until the two sync.
+#### Reconciliation and a what-if
+
+The graph starts nothing. Reconciliation decides which machine starts on which claim, from a person's hand at each step to a loop that runs until every claim is accepted or a contradiction is reported (PD79). It has two kinds. Realizing starts machines that act on the world, so that a claim that was written becomes accepted. A what-if starts no machine that acts.
+
+The what-if machine is a machine that does nothing and exits 0 (PD80). In a what-if, reconciliation starts it on the claim to be supposed, where realizing would start a machine that acts, and machines that only judge run as they always do. An execution of the what-if machine counts only when a query counts it, as with any machine, so the graph is read twice: as it stands, and with the what-if machine's executions counted. The diff of the two reads is the what-if's result. A contradiction in the second read is found by the one rule, and its provenance ends at the claim the what-if machine accepted. Every accept a what-if gains from a machine that judges is of a claim with premises or of a NOT, and it stands when the supposed claim is later realized, which is then one act.
+
+Where the world can be copied, as code can, a what-if may also be done in fact: in a copy of the world that holds a store of its own, such as a git worktree with its own `.praxis/`. A binary opens the store nearest the directory it starts in (PD53), and a machine runs in the directory it was started in (PD50), so the same machines act on the copy and accept in its store.
+
+The ingest is an interface, as the TUI is (PD78): plain language goes in, from a chat window or a stream, and claims are written. It reads nothing out of the graph on its own, and no change runs it; reconciliation may hand it a machine's answer.
 
 #### A change, point by point
 
@@ -281,14 +292,14 @@ flowchart LR
 
 Green is accepted, gray is not accepted, and yellow is on the queue.
 
-At t2, the calculator runs on the queued claim. 10 × 1,000 is not 100,000, so it revises the conclusion to "capacity is 10,000" and accepts the claim that has that conclusion. The next claim named the earlier capacity, so it is built again and queued.
+At t2, the calculator runs on the queued claim and does not accept it, since 10 × 1,000 is not 100,000. From its answer, "capacity is 10,000" is written through an interface as a revision of the conclusion, with the claim with premises that concludes it, and the calculator accepts that claim. The next claim named the earlier capacity, so it is built again and queued.
 
 ```mermaid
 flowchart LR
   N["The fleet has 10 nodes: the person's revision"]:::acc
   R["Each node serves 1,000 requests a second"]:::acc
   K1(["claim with premises: accepted by the calculator"]):::acc
-  C["Capacity is 10,000: the calculator's revision"]:::acc
+  C["Capacity is 10,000: a revision, from the calculator's answer"]:::acc
   P["Peak load is 60,000"]:::acc
   K2(["built again with 'capacity is 10,000': queued"]):::que
   H["The fleet serves peak load"]:::off
@@ -305,14 +316,14 @@ flowchart LR
 
 Green is accepted, gray is not accepted, and yellow is on the queue.
 
-At t3, the calculator runs on that claim. 10,000 is below 60,000, so it does not accept the claim. It writes the NOT of the capacity, the peak load, and "the fleet serves peak load", since the three are not all true, and accepts it. The queue is empty, and the change has ended. When "the fleet serves peak load" was only ever a conclusion, it is no longer accepted, so one premise of the NOT is not accepted and the graph reports nothing.
+At t3, the calculator runs on that claim. 10,000 is below 60,000, so it does not accept the claim. From its answer, the NOT of the capacity, the peak load, and "the fleet serves peak load" is written through an interface, since the three are not all true, and the calculator accepts it. The queue is empty, and the change has ended. When "the fleet serves peak load" was only ever a conclusion, it is no longer accepted, so one premise of the NOT is not accepted and the graph reports nothing.
 
 ```mermaid
 flowchart LR
   N["The fleet has 10 nodes: the person's revision"]:::acc
   R["Each node serves 1,000 requests a second"]:::acc
   K1(["claim with premises: accepted by the calculator"]):::acc
-  C["Capacity is 10,000: the calculator's revision"]:::acc
+  C["Capacity is 10,000: a revision, from the calculator's answer"]:::acc
   P["Peak load is 60,000"]:::acc
   K2(["built again: the calculator did not accept it"]):::off
   H["The fleet serves peak load"]:::off
@@ -332,14 +343,14 @@ flowchart LR
 
 Green is accepted and gray is not accepted. A dashed arrow is the conclusion of a claim that is not accepted.
 
-When the person has also accepted "the fleet serves peak load" by an execution of their own, it stays accepted from t0 to t3. The calculator writes the same NOT at t3, every premise of it is accepted, and the graph reports a contradiction.
+When the person has also accepted "the fleet serves peak load" by an execution of their own, it stays accepted from t0 to t3. The same NOT is written at t3, every premise of it is accepted, and the graph reports a contradiction.
 
 ```mermaid
 flowchart LR
   N["The fleet has 10 nodes: the person's revision"]:::acc
   R["Each node serves 1,000 requests a second"]:::acc
   K1(["claim with premises: accepted by the calculator"]):::acc
-  C["Capacity is 10,000: the calculator's revision"]:::acc
+  C["Capacity is 10,000: a revision, from the calculator's answer"]:::acc
   P["Peak load is 60,000"]:::acc
   K2(["built again: the calculator did not accept it"]):::off
   H["The fleet serves peak load: accepted by the person"]:::acc
@@ -372,7 +383,7 @@ Green is accepted, gray is not accepted, and red is the report of a contradictio
 
 A person chooses the claims to watch, and the choice is an interface's, as the TUI's focus is. A violation is a claim a person watches that the diff of two points shows no longer accepted, or newly in a contradiction (PD77). An interface prints it plainly, as `violation: The fleet serves peak load`, and shows its provenance.
 
-Provenance follows premises downward: from a contradiction to its NOT's premises, and from a claim to the accepted claim that concludes it and on to that claim's premises, until every branch ends at a claim an execution accepted. For a claim newly in a contradiction, the provenance is the contradiction's, read at the later point. For a claim no longer accepted, it is the claim's own, read at the earlier point, where the claim was accepted. The cause of a violation is the revision that started the change, as against the revisions machines wrote in its work; at the earlier point it shows as the claim that revision replaced. For the fleet, with the claim also accepted by the person, the provenance ends at four claims, and "the fleet has 10 nodes" is the revision the person made at t1.
+Provenance follows premises downward: from a contradiction to its NOT's premises, and from a claim to the accepted claim that concludes it and on to that claim's premises, until every branch ends at a claim an execution accepted. For a claim newly in a contradiction, the provenance is the contradiction's, read at the later point. For a claim no longer accepted, it is the claim's own, read at the earlier point, where the claim was accepted. The cause of a violation is the revision that started the change, as against the revisions written in its work; at the earlier point it shows as the claim that revision replaced. For the fleet, with the claim also accepted by the person, the provenance ends at four claims, and "the fleet has 10 nodes" is the revision the person made at t1.
 
 ```mermaid
 flowchart TB
@@ -862,4 +873,7 @@ This file holds what is decided and built. djs keeps the open questions and the 
 | PD74 | No entry marks a mistake, and Praxis ranks no machine by its kind. Every entry is a best attempt at truth, read as it stands: no entry withdraws, voids, or discounts an accept. Which executions count is the query's choice, and a rule that makes that choice for many queries is a separate axis, to come. Decided, not built (Claims). User, 2026-11-17: "encoding "mistakes" is a mistake."; "every commit to some kind of log should be a good faith "best attempt" at truth. we build our mechanics and semantics around the assumption that *this is true*."; "mistakes will occur, but we don't encode that into our Language."; "what we don't want is hard-coded semantics of ranking between different types of machines. a machine type is an end-user concern; *entirely semantic*. I think we have to be strict on this."; "we don't mechanize the choice: we expose the "machines"." | 2026-11-17 |
 | PD75 | Contested and contradiction are two readings. A claim is contested when the executions on it disagree, read from the executions alone. A contradiction is a report, made while a NOT is accepted and every premise of that NOT is accepted, and never an entry. A NOT is a claim as any other: premises, no conclusion, and an empty statement. A claim reads not accepted, accepted, or accepted and resting on a contested claim; resting on a contradiction is a second reading beside it. Decided, not built (Claims). User, 2026-11-17: "yes. that three way reading is what I was feeling."; "A contradiction is of a different plane or a different dimension."; "A contested claim and its acceptance has to do with the machines more so."; "The graph itself does not encode this." User, 2026-11-18: "a *NOT* is normal"; on one NOT drawn with a premise not accepted and again with every premise accepted: "*ah*. it clicks. it clicks. because it depends on whether all the premises are accepted or not. I finally get it." | 2026-11-18 |
 | PD76 | One kind of claim, in Praxis's own words. A claim with premises takes no noun: "a claim with premises" describes it. The Claims section's table fixes each word; a thing with no word there is described in those words, and another field's word for it is a reference, never a replacement. User, 2026-11-18: "WHY DOES THIS CLAIM HAVE A SPECIAL NOUN FOR IT? WHY IS IT DIFFERENT FROM OTHER CLAIMS?"; "I prefer our words so far. fewer vocabulary, derived or explicit description preferred over a new word (e.g. "a claim with premises" > justification)." | 2026-11-18 |
-| PD77 | Truth over time. A point in time is an execution with every execution it names. The graph at a point is every claim written by then, each at its latest revision. The diff of two points is the claims whose standing differs. A revision starts work: each claim that names the revised claim is built again with the revision in its place and queued, and a machine that runs on it may revise its conclusion, which starts the same work one claim further on. A what-if is that work in a store of its own. A violation is a claim a person watches that the diff shows no longer accepted or newly in a contradiction, and its cause is the revision that started the change, found in the violation's provenance: the claims it rests on, where "trace" stays a machine's stderr. Decided, not built; the fleet is its example (Claims). User, 2026-11-18: "before and after graphs are like git commits, which will have a diff. no?", an analogy the user called "not an exact analogy"; on the work a revision starts: "we can literally just code that in"; "they should see a plain and simple: "violation: The fleet serves peak load" in red, and they should be able to "trace" the provenance of this violation, in this candidate truth graph, to which 'claim' caused it."; "OK. if this works, then this works. this is exactly what I want."; on "provenance" for that path: "your recommendation works." | 2026-11-18 |
+| PD77 | Truth over time. A point in time is an execution with every execution it names. The graph at a point is every claim written by then, each at its latest revision. The diff of two points is the claims whose standing differs. A revision starts work: each claim that names the revised claim is built again with the revision in its place and queued, and a machine that runs on it may revise its conclusion, which starts the same work one claim further on. A what-if is that work in a store of its own. A violation is a claim a person watches that the diff shows no longer accepted or newly in a contradiction, and its cause is the revision that started the change, found in the violation's provenance: the claims it rests on, where "trace" stays a machine's stderr. Decided, not built; the fleet is its example (Claims). User, 2026-11-18: "before and after graphs are like git commits, which will have a diff. no?", an analogy the user called "not an exact analogy"; on the work a revision starts: "we can literally just code that in"; "they should see a plain and simple: "violation: The fleet serves peak load" in red, and they should be able to "trace" the provenance of this violation, in this candidate truth graph, to which 'claim' caused it."; "OK. if this works, then this works. this is exactly what I want."; on "provenance" for that path: "your recommendation works." Since PD78, a machine writes no claim, and a revision of a conclusion is written through an interface. Since PD80, a what-if is the what-if machine's, or a copy of the world with a store of its own. | 2026-11-18 |
+| PD78 | A machine writes no claim and has no notion of the graph. Claims are written through interfaces only. The ingest is an interface: plain language goes in, from a chat window or a stream, and claims are written; it reads nothing out of the graph on its own, and no change runs it. A person also writes and alters claims directly, through the TUI. Decided, not built (Claims). User, 2026-11-18: "I don't think a machine should have any concept of "proposing new claims". we stick to the concept: machines do not understand graphs."; "the same system that ingests 'generic inputs' and transforms them into 'valid claims with statement fidelity', we can reuse the "singular ingest" for emergent claims as well"; ""ingest" is purely ingest. it is a 'messy' interface into the purity of Praxis."; "I could attempt to add or alter claims on the graph *directly* from the TUI. that means altering the graph directly, bypassing ingest. I could *also* chat into a simple "chat window" for ingest." | 2026-11-18 |
+| PD79 | Reconciliation is what decides which machine starts on which claim, and the graph starts nothing. It runs from a person's hand at each step to a loop that goes until every claim is accepted or a contradiction is reported. It has two kinds: realizing, which starts machines that act, and a what-if, which starts none. Its settings are open. Decided, not built (Claims). User, 2026-11-18: "reconciliation, like k8s, seems right."; "there are two: one is "realize to truth" which means send the message and deploy, like a build system. the other is "what-if""; "auto resolve the graph, in a loop, until it's green, or there's a contradiction. this is the 'hands-free' attitude of AI usage, and in theory, is my "golden happy case scenario"." | 2026-11-18 |
+| PD80 | The what-if machine is a machine that does nothing and exits 0. In a what-if, reconciliation starts it on the claim to be supposed. Its executions count only when a query counts them, so no claim is typed and no read is new, and a contradiction under it shows the what-if machine at the foot of its provenance. So that the read as it stands is untouched, an accepted claim keeps its place until a revision of it is accepted: the agent's rule, which the walk-through of the two reads needs. Where the world can be copied, a what-if may be done in fact, in a copy that holds a store of its own. Decided, not built (Claims). User, 2026-11-18: "the secret here is that there is a "what-if" machine that *accepts* a supposed node with the guarantee that there are no side-effects. from the graph's perspective, there is no typed nodes."; "the user can see at the very bottom, the leaf node that was accepted under the "what-if" machine, not a "real" machine."; on a command that does nothing and exits 0, whose accepts count only when a query asks: "yes, the what-if machine is that. I think that's great."; on a what-if as a worktree with its own store: "yes it does; but that's for code and git." | 2026-11-18 |
