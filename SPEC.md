@@ -36,7 +36,7 @@ flowchart TB
 | Query | built | [`query.rs`](core/src/query.rs) |
 | Store: what every interface opens | built | [`store.rs`](core/src/store.rs) |
 | Many stores (PD65) | decided; one store built | — |
-| Claims as entries: premises, conclusions, accepted, revision, ids by hash, and machines' executions over them (PD66–PD73) | decided; `px-N`, `part`, `dep`, `supersede`, `truth`, the `revise`, `prove`, `accept`, and `reject` events, and the runner's dependencies built | — |
+| Claims as entries: premises, conclusions, accepted, contested, contradiction, revision, the graph at a point, the diff, ids by hash, and machines' executions over them (PD66–PD77) | decided; `px-N`, `part`, `dep`, `supersede`, `truth`, the `revise`, `prove`, `accept`, and `reject` events, and the runner's dependencies built | — |
 | API: the read and the write a wire protocol carries | built | [`api.rs`](core/src/api.rs) |
 | TUI | built; keys and glyphs are candidates | [`tui/`](tui/src/lib.rs) |
 | MCP | built | [`mcp/`](mcp/src/lib.rs) |
@@ -59,7 +59,34 @@ flowchart TB
 
 ### Claims
 
-Decided, not built (PD66–PD73): the build, below this section, is `px-N` as a claim's only id, its request, `part`, `dep`, `supersede`, `truth`, the `revise`, `prove`, `accept`, and `reject` events, the drain's accept, and the runner's dependencies, until the claims and executions of this section replace them.
+Decided, not built (PD66–PD77). The build is described at this section's end, until the claims and executions of this section replace it. Four questions are open in the tracker: how a machine writes a claim, what records the writing of a claim and of a revision, how the executions on one claim are read together, and what makes two executions one machine's.
+
+#### The words
+
+Each word below names one thing, in this file and in every interface. A thing with no word here is described in these words and takes no noun of its own (PD76).
+
+| Word | Meaning |
+|---|---|
+| claim | an entry of a statement, premises, and a conclusion: a thing that is true or false |
+| statement | a claim's bytes, which machines read and the graph does not |
+| premise | a claim that another claim names as an input |
+| conclusion | the claim that a claim with premises names as its output |
+| NOT | a claim with premises and no conclusion: its premises are not all true |
+| machine | a command that runs on one claim (Machines) |
+| execution | one run of a machine on one claim, recorded |
+| an accept | an execution that exits 0 |
+| accepted | accepted by an execution that counts, or the conclusion of an accepted claim whose premises are all accepted |
+| contested | the executions on the claim disagree: one exits 0 and another does not |
+| contradiction | an accepted NOT whose premises are all accepted: a report, never an entry |
+| revision | a claim that replaces an earlier claim |
+| the graph at a point | every claim written by the time of one execution, each at its latest revision |
+| diff | the claims whose standing differs between two points |
+| violation | a watched claim that the diff shows no longer accepted, or newly in a contradiction |
+| trace | the path from a claim down its premises to the accepts it rests on |
+
+There is one kind of claim. "A claim with premises" and "NOT" say which of a claim's parts are filled, and no part of an entry holds a kind. Truth maintenance systems hold the same structure under other names: [lecture notes on the field](https://cis.temple.edu/~giorgio/cis587/readings/tms.html), read 2026-11-18 by a web-fetch agent, say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." Praxis keeps its own words, and "a claim with premises" stands where that field says "justification" (PD76).
+
+#### A claim's parts
 
 A claim is an entry of three parts (PD72):
 
@@ -69,26 +96,44 @@ A claim is an entry of three parts (PD72):
 | premises | a set of claims, possibly empty | the graph |
 | conclusion | one claim, or none | the graph |
 
-The graph reads no statement: a language exists only once a machine reads a claim. A claim's id is the SHA-256 of its entry's encoding, which is, as a git object's is, its kind, its length, and its content. So one entry is one claim in every store, and two claims with one statement and different premises are two claims. A store also numbers its claims `px-N`, to find one by; only the hash crosses stores. A claim carries no time: time belongs to the acts on it.
+The graph reads no statement: a language exists only once a machine reads a claim. A claim's id is the SHA-256 of its entry's encoding, which is, as a git object's is, its kind, its length, and its content. So one entry is one claim in every store, and two claims with one statement and different premises are two claims. A store also numbers its claims `px-N`, to find one by; only the hash crosses stores. A claim carries no time: time belongs to the executions.
 
 | Premises | Conclusion | The claim states |
 |---|---|---|
 | none | none | its statement |
-| one or more | one | that its premises, all accepted, suffice for its conclusion |
-| one or more | none | that its premises cannot all be accepted together |
+| one or more | one | that its premises give its conclusion |
+| one or more | none | that its premises are not all true |
 | none | one | nothing: it is refused, since it would mean only that its conclusion is accepted |
 
-A claim with no premises has a statement, and an empty one is refused. A claim with premises has an empty statement (PD73): its premises and its conclusion, or the lack of one, are all it states, so words beside them would make one step two claims. One set of premises with one conclusion, or with none, is one claim in every store.
+A claim with no premises has a statement, and an empty one is refused. A claim with premises has an empty statement (PD73): its premises and its conclusion, or the lack of one, are all it states, so words beside them would make one claim two. One set of premises with one conclusion, or with none, is one claim in every store.
 
-A claim with premises is a step, and it does three things a binary edge cannot (PD73):
+#### Premises and a conclusion
+
+A claim with premises states that its premises give its conclusion. That statement is itself true or false, so it is a claim, and it does three things a binary edge cannot (PD73):
 
 | It | Example |
 |---|---|
 | groups its premises, so AND differs from OR: "c needs a and b" and "c needs a or b" are the same two edges (PD66) | AND is one claim, {a, b} ⇒ c; OR is two, {x = 2} ⇒ x² = 4 and {x = −2} ⇒ x² = 4 |
-| is accepted or not apart from its premises, since a step can be wrong when its premises are right | {12 is divisible by 3, 12 is divisible by 4} ⇒ 12 is divisible by 12 is accepted, since 3 and 4 share no factor; {12 is divisible by 2, 12 is divisible by 4} ⇒ 12 is divisible by 8 is not, and its premises stay accepted |
-| holds a NOT, which has no conclusion for an edge to reach | {x = 2, x = 3}: the two cannot both be accepted |
+| is accepted or not apart from its premises, since it can be untrue when its premises are true | {12 is divisible by 3, 12 is divisible by 4} ⇒ 12 is divisible by 12 is accepted, since 3 and 4 share no factor; {12 is divisible by 2, 12 is divisible by 4} ⇒ 12 is divisible by 8 is not, and its premises stay accepted |
+| holds a NOT, which has no conclusion for an edge to reach | {x = 2, x = 3}: the two are not both true |
 
-Read as a circuit, a claim with a conclusion is an AND gate, the claims with one conclusion are wires that meet for OR, and a claim with no conclusion is an alarm, which rings when its inputs are all on and switches nothing off. A circuit of AND and OR alone is monotone: turning an input on never turns an output off, so one least answer remains. Unlike a circuit's, each gate is a claim, which passes nothing until a machine accepts it. The shape is Horn clauses, as in Prolog and Datalog:
+```text
+AND    a ──┐
+           ├──► ({a, b}, c) ──► c
+       b ──┘
+
+OR     a ──► ({a}, c) ──┐
+                        ├──► c
+       b ──► ({b}, c) ──┘
+
+NOT    a ──┐
+           ├──► ({a, b}, none)
+       b ──┘
+```
+
+Each letter is a claim with a statement, and each pair in parentheses is a claim with premises, written as its premises and its conclusion. Under AND, c is accepted when ({a, b}, c), a, and b are. Under OR, c is accepted when ({a}, c) and a are, or when ({b}, c) and b are. Under NOT, nothing is concluded.
+
+Read as a circuit, a claim with premises and a conclusion is an AND gate, and the claims with one conclusion are wires that meet for OR. A circuit of AND and OR alone is monotone: turning an input on never turns an output off, so one least answer remains. Unlike a circuit's gate, each such claim passes nothing until a machine accepts it. The shape is Horn clauses, as in Prolog and Datalog:
 
 | Claim | Horn clause | Prolog |
 |---|---|---|
@@ -97,26 +142,15 @@ Read as a circuit, a claim with a conclusion is an AND gate, the claims with one
 | two claims with conclusion c | two clauses with head c | two rules for `c` |
 | {a, b}, no conclusion | a ∧ b → ⊥ | `:- a, b.` |
 
-Prolog takes a rule as given; Praxis takes a step as a claim a machine accepts. A claim with premises is no proof: a proof is a machine's work, which shows that the premises suffice.
+Prolog takes a rule as given; Praxis takes a claim with premises as a claim a machine accepts. A claim with premises is no proof: a proof is a machine's work, which shows that the premises give the conclusion.
 
-| Word | Meaning | Kind |
-|---|---|---|
-| execution | a machine run on a claim: its context on stdin, its answer on stdout, its trace on stderr; exit 0 accepts the claim | the one act, stored |
-| accepted | an execution accepted the claim, or it is the conclusion of an accepted claim whose premises are all accepted | derived |
-
-A machine is any oracle: a person, an LLM, a compiler, a proof checker (PD73). No judge stands apart from the machine, and no accept apart from the execution: a machine that answers accepts, and each accept carries its machine. A person is a machine (PD32), and an accept by hand is the person's execution, exiting 0. In this file "accepted" names the derived state, and "an accept" an execution that exited 0. How a claim is accepted, by which machines or from which premises, is data that an interface shows. Followed down through premises, a conclusion ends at the accepts it rests on, such as a person's for a hypothesis (P ≠ NP), a proof checker's, or an LLM's, and their machines say how strong it is. A claim is accepted relative to the executions read, never absolutely: which machines count is a query's choice, and the core derives accepted from the executions it is given.
-
-An execution is an entry too, and its id the SHA-256 of its encoding, as a claim's is: its machine, the claim's id, its exit code, its answer, its time, and the ids of the store's latest executions when it is written. Executions are ordered by the ones they name, never by the clock, whose time is data. Two stores sync by the union of their claims and executions.
-
-The step from an accepted claim and its accepted premises to its conclusion, modus ponens, is the evaluator's, and modus ponens is no claim: a claim for it would need another claim to apply it, without end.
+The move from an accepted claim and its accepted premises to its conclusion, modus ponens, is the evaluator's, and modus ponens is no claim: a claim for it would need another claim to apply it, without end.
 
 | Connective | In Praxis | Example (`home-p55`) |
 |---|---|---|
 | AND | the premises of one claim | {px-136, px-137, px-138} ⇒ px-135 |
 | OR | two claims with one conclusion | {px-124 … px-128} ⇒ px-123, by parity; px-129, {px-120, px-124} ⇒ px-123, by factorization |
 | NOT | a claim with premises and no conclusion | {px-130, px-133} |
-
-An accepted claim with no conclusion whose premises are all accepted is a contradiction, which the store reports and which takes nothing from what is accepted; no state is false. A machine that finds c false accepts the NOT of c, the claim {c} with no conclusion, so `reject` goes (PD73). An accept is never withdrawn: a mistaken one shows as a contradiction, and choosing which machines count resolves it.
 
 A claim has at most one conclusion: "the premises give c₁ and c₂" is two claims, so each meaning keeps one form, and "the premises give c₁ or c₂" would make neither accepted and leave two least answers in place of one. A conclusion has no premises of its own: {a} ⇒ ({b} ⇒ c) is {a, b} ⇒ c.
 
@@ -127,17 +161,238 @@ Two properties hold by construction, and nothing checks or refuses a cycle (PD72
 | Shape: each claim with premises is a Horn clause, with one conclusion or none | the entry's three parts, and a conclusion's own premises, which must be none |
 | Well-foundedness: every accepted claim has a finite derivation that ends at accepts | accepted being the least fixpoint of the accepts under the rule above |
 
-A loop of claims, (1) ⇒ (2) ⇒ (3) ⇒ (1), states an equivalence: nothing on it is accepted unless a claim on it is accepted another way, and then each carries it to the next. Time's order belongs to the acts, since an act names only acts before it.
+A loop of claims, (1) ⇒ (2) ⇒ (3) ⇒ (1), states an equivalence: nothing on it is accepted unless a claim on it is accepted another way, and then each carries it to the next.
 
-`premise (claim, premise)` and `conclusion (claim, conclusion)`, in place of `part` and `dependency`, are read from each claim's entry, a row per premise and per conclusion. A claim's premises and conclusion are part of its hash, so they are fixed when it is made (PD68): a change makes a new claim, a revision of the old one, and the old one keeps its accepts in the history. A premise is pinned: a claim whose premise is revised still names the premise it was made with. Knowledge grows over time by new claims and by revisions, and nothing is changed in place. A claim that is some claim's conclusion may also be accepted on its own.
-
-`revision (claim, of)` reads "claim is a revision of `of`", after W3C PROV's `wasRevisionOf`, in place of `supersede` and the `revise` event: every edit is a new claim and a `revision` row. A revert is allowed: restating an earlier claim's entry gives that earlier claim, and the revision back to it is ordered after the one away from it by the acts (PD72). `revision` stays outside premises and conclusions.
+`premise (claim, premise)` and `conclusion (claim, conclusion)` are read from each claim's entry, a row per premise and per conclusion. A claim that is some claim's conclusion may also be accepted by an execution on it.
 
 Each arc of a system design is a claim of its own (PD69), such as writes(runner, token) in px-135's lease, so each arc is accepted, revised, and a premise as any claim is, and a machine checks it apart from the design's other arcs. The words of a statement are read by machines only, so one set of bytes is one claim wherever it is written: a precise statement is its author's work, checked by machines, not reconciled after the fact (PD72). A system design rests on a library of claims made before it, about servers, hardware limits, distributed messaging, and the speed of light, which its claims reach as premises.
 
-A machine proves a claim: outright, or, for a claim with premises, by showing that its premises suffice. A machine's context holds statements only (PD70): those of the claim, its premises, and its conclusion, since a claim with premises has none of its own (PD73), never a proof, since a claim is used through its statement, as a theorem in Lean is. A machine works on a claim before its premises are accepted, since work is built on premises that may never be, such as P ≠ NP; a conclusion is accepted only once they are. So a drain takes a claim that is queued, not accepted, and not leased, and nothing in Praxis orders a plan's work by its premises. A drain accepts nothing of its own: each execution that exits 0 is an accept (PD73). Stale goes: an entry never changes, and no context holds a proof. "Run" and "runnable" are an interface's words for a machine's work and for the claims a drain may take, not the core's (PD71).
+#### A NOT and a contradiction
 
-In the build, a claim has an id, a request (text), and a creation time. An id is `px-N`, with N one past the number of claims at creation. `revise` replaces the request and keeps the id. Nothing tells a typo from a change of meaning, so every revision is a new proposition: its old proof goes stale, and its truth, with every truth that rested on it, is cleared. Timestamps are UTC, ISO 8601, millisecond precision, from the database's clock.
+A NOT is a claim with premises and no conclusion, and it states that its premises are not all true. Nothing else sets it apart: its statement is empty, as every claim with premises has it, and a machine accepts it as it accepts any claim. A contradiction is a report: the store reports one while a NOT is accepted and every premise of that NOT is accepted (PD75). A contradiction is never an entry and has no structure of its own. One NOT stands in both graphs below, and only what is accepted differs.
+
+```mermaid
+flowchart LR
+  A["The mutex is a file lock on one kernel"]:::off
+  B["Praxis may manage a fleet of machines"]:::acc
+  N(["{A, B}, no conclusion"]):::acc
+  A --> N
+  B --> N
+  classDef acc fill:#d4edda
+  classDef off fill:#e2e3e5
+```
+
+Green is accepted and gray is not accepted. The NOT is accepted, one premise is not, and the store reports nothing: the NOT records why the file lock was not taken up (`home-p55`, px-130 and px-133).
+
+```mermaid
+flowchart LR
+  A["The mutex is a file lock on one kernel"]:::acc
+  B["Praxis may manage a fleet of machines"]:::acc
+  N(["{A, B}, no conclusion"]):::acc
+  R["contradiction: reported, not stored"]:::bad
+  A --> N
+  B --> N
+  N -.-> R
+  classDef acc fill:#d4edda
+  classDef bad fill:#f8d7da
+```
+
+Green is accepted and red is the report, which the dashed arrow marks as computed. Every premise is now accepted, so the store reports a contradiction.
+
+A contradiction takes nothing from what is accepted, and no state is false. No entry withdraws, voids, or discounts an accept: every entry is a best attempt at truth, and Praxis reads each as it stands (PD74). A machine that holds a claim c untrue accepts the NOT of c, the claim with the one premise c and no conclusion, so `reject` goes (PD73). A person answers a contradiction by adding entries: a revision of a premise, or an execution on the NOT that does not accept it.
+
+#### Executions and accepted
+
+An execution is one run of a machine on one claim: the claim's context on stdin, the machine's answer on stdout, its trace on stderr, and its exit code (Machines). An execution that exits 0 is an accept, and there is no other act (PD73). A machine is any oracle: a person, an LLM, a compiler, a proof checker. No judge stands apart from the machine, and each accept carries its machine. A person is a machine (PD32), and an accept by hand is the person's execution, exiting 0.
+
+A claim is accepted when an execution that counts accepted it, or when it is the conclusion of an accepted claim whose premises are all accepted. Which executions count is the reader's choice: the core derives accepted from the executions it is given, so a claim is accepted relative to those executions, never absolutely. Praxis ranks no machine above another by its kind, since a machine's kind is its user's meaning (PD74). How a claim is accepted, by which machines or from which premises, is data that an interface shows. Followed down through premises, a conclusion ends at the accepts it rests on, such as a person's for a hypothesis (P ≠ NP), a proof checker's, or an LLM's.
+
+An execution is an entry, and its id the SHA-256 of its encoding, as a claim's is: its machine, the claim's id, its exit code, its answer, its time, and the ids of the store's latest executions when it is written. Executions are ordered by the ones they name, never by the clock, whose time is data. Two stores sync by the union of their claims and executions.
+
+A machine's context holds statements only (PD70): those of the claim, its premises, and its conclusion, never a proof, since a claim is used through its statement, as a theorem in Lean is. A machine works on a claim before its premises are accepted, since work is built on premises that may never be, such as P ≠ NP; a conclusion is accepted only once they are. So a drain takes a claim that is queued, not accepted, and not leased. A drain accepts nothing of its own: each execution that exits 0 is an accept (PD73). Stale goes: an entry never changes, and no context holds a proof. "Run" and "runnable" are an interface's words for a machine's work and for the claims a drain may take, not the core's (PD71).
+
+#### Contested
+
+A claim is contested when the executions on it disagree: one exits 0 and another does not (PD75). Contested is read from the executions alone, and no claim records it. A contradiction is a separate reading, from an accepted NOT and its premises: a claim may be contested with no NOT that names it, and a contradiction may stand among claims on which every execution exited 0. An execution that does not exit 0 states only that its machine did not accept the claim, which is less than a NOT.
+
+A claim reads one of three ways: not accepted; accepted; or accepted and resting on a contested claim, when it would not be accepted if the contested claims were not. Resting on a contradiction is read the same way from the premises of each contradiction, and is a second reading beside the first. An interface shows, from any claim, the contested claims and the contradictions it rests on, with the machine of each execution, so that a person judges at the exact place. Praxis makes no such judgment.
+
+#### Truth over time
+
+A claim's statement, premises, and conclusion are part of its hash, so they are fixed when it is made (PD68), and a change is a new claim. `revision (claim, of)` reads "claim is a revision of `of`", after W3C PROV's `wasRevisionOf`: every edit is a new claim and a `revision` row, and the earlier claim keeps its accepts. A premise is pinned: a claim whose premise is revised still names the premise it was made with. A revert is allowed: restating an earlier claim's entry gives that earlier claim, and the revision back to it is ordered after the one away from it (PD72). `revision` stays outside premises and conclusions. Knowledge grows by new claims and by revisions, and nothing is changed in place.
+
+A point in time is one execution with every execution it names, directly or through others, as a commit in git is a point in a repository's history (PD77). The graph at a point is every claim written by then, each at its latest revision by then: a claim that has a revision gives its place to the revision. Accepted, contested, and contradiction are read on that graph from that point's executions, and the graph at an earlier point reads as it did. The diff of two points is the claims whose standing differs between their graphs: no longer accepted, newly accepted, or newly in a contradiction.
+
+A revision starts work. Each claim that names the revised claim as a premise is built again with the revision in that premise's place; the claim so built is a revision of the one it was built from, and it goes on the queue (The queue and the drain). A machine that runs on it accepts it, or does not, or writes a revision of its conclusion and accepts the claim that has that conclusion. A revision of a conclusion starts the same work one claim further on, and the change has ended when the queue holds none of its claims.
+
+A what-if is the same work in a store of its own (Many stores): the revision is made there, the queue is drained there, and the diff is read against the store it was copied from. Nothing reaches that store until the two sync.
+
+#### A change, phase by phase
+
+The example is a fleet whose size a person revises from 100 nodes to 10. In its graphs a rounded box is a claim with premises, and the calculator is the machine.
+
+At t0, before the change, every claim is accepted.
+
+```mermaid
+flowchart LR
+  N["The fleet has 100 nodes"]:::acc
+  R["Each node serves 1,000 requests a second"]:::acc
+  K1(["claim with premises: accepted by the calculator"]):::acc
+  C["Capacity is 100,000"]:::acc
+  P["Peak load is 60,000"]:::acc
+  K2(["claim with premises: accepted by the calculator"]):::acc
+  H["The fleet serves peak load"]:::acc
+  N --> K1
+  R --> K1
+  K1 --> C
+  C --> K2
+  P --> K2
+  K2 --> H
+  classDef acc fill:#d4edda
+```
+
+Green is accepted.
+
+At t1, the person revises "the fleet has 100 nodes" to "the fleet has 10 nodes" and accepts the revision. The claim that named the earlier claim is built again with the revision and queued, and every claim beyond it loses its support.
+
+```mermaid
+flowchart LR
+  N["The fleet has 10 nodes: the person's revision"]:::acc
+  R["Each node serves 1,000 requests a second"]:::acc
+  K1(["built again with '10 nodes': queued"]):::que
+  C["Capacity is 100,000"]:::off
+  P["Peak load is 60,000"]:::acc
+  K2(["claim with premises: accepted by the calculator"]):::acc
+  H["The fleet serves peak load"]:::off
+  N --> K1
+  R --> K1
+  K1 --> C
+  C --> K2
+  P --> K2
+  K2 --> H
+  classDef acc fill:#d4edda
+  classDef off fill:#e2e3e5
+  classDef que fill:#fff3cd
+```
+
+Green is accepted, gray is not accepted, and yellow is on the queue.
+
+At t2, the calculator runs on the queued claim. 10 × 1,000 is not 100,000, so it revises the conclusion to "capacity is 10,000" and accepts the claim that has that conclusion. The next claim named the earlier capacity, so it is built again and queued.
+
+```mermaid
+flowchart LR
+  N["The fleet has 10 nodes: the person's revision"]:::acc
+  R["Each node serves 1,000 requests a second"]:::acc
+  K1(["claim with premises: accepted by the calculator"]):::acc
+  C["Capacity is 10,000: the calculator's revision"]:::acc
+  P["Peak load is 60,000"]:::acc
+  K2(["built again with 'capacity is 10,000': queued"]):::que
+  H["The fleet serves peak load"]:::off
+  N --> K1
+  R --> K1
+  K1 --> C
+  C --> K2
+  P --> K2
+  K2 --> H
+  classDef acc fill:#d4edda
+  classDef off fill:#e2e3e5
+  classDef que fill:#fff3cd
+```
+
+Green is accepted, gray is not accepted, and yellow is on the queue.
+
+At t3, the calculator runs on that claim. 10,000 is below 60,000, so it does not accept, the queue is empty, and the change has ended. When "the fleet serves peak load" was only ever a conclusion, it is no longer accepted.
+
+```mermaid
+flowchart LR
+  N["The fleet has 10 nodes: the person's revision"]:::acc
+  R["Each node serves 1,000 requests a second"]:::acc
+  K1(["claim with premises: accepted by the calculator"]):::acc
+  C["Capacity is 10,000: the calculator's revision"]:::acc
+  P["Peak load is 60,000"]:::acc
+  K2(["built again: the calculator did not accept it"]):::off
+  H["The fleet serves peak load"]:::off
+  N --> K1
+  R --> K1
+  K1 --> C
+  C --> K2
+  P --> K2
+  K2 -.-> H
+  classDef acc fill:#d4edda
+  classDef off fill:#e2e3e5
+```
+
+Green is accepted and gray is not accepted. A dashed arrow is the conclusion of a claim that is not accepted.
+
+When the person holds "the fleet serves peak load" by an accept of their own, it stays accepted from t0 to t3. At t3 the calculator also writes the NOT of that claim, the capacity, and the peak load, and accepts it, so the store reports a contradiction.
+
+```mermaid
+flowchart LR
+  N["The fleet has 10 nodes: the person's revision"]:::acc
+  R["Each node serves 1,000 requests a second"]:::acc
+  K1(["claim with premises: accepted by the calculator"]):::acc
+  C["Capacity is 10,000: the calculator's revision"]:::acc
+  P["Peak load is 60,000"]:::acc
+  K2(["built again: the calculator did not accept it"]):::off
+  H["The fleet serves peak load: accepted by the person"]:::acc
+  X(["the NOT of the three: accepted by the calculator"]):::acc
+  Z["contradiction: reported, not stored"]:::bad
+  N --> K1
+  R --> K1
+  K1 --> C
+  C --> K2
+  P --> K2
+  K2 -.-> H
+  C --> X
+  P --> X
+  H --> X
+  X -.-> Z
+  classDef acc fill:#d4edda
+  classDef off fill:#e2e3e5
+  classDef bad fill:#f8d7da
+```
+
+Green is accepted, gray is not accepted, and red is the report of a contradiction.
+
+| Claim | t0 | t3, a conclusion only | t3, held by the person |
+|---|---|---|---|
+| The fleet has 100 nodes | accepted | its revision in its place | its revision in its place |
+| Capacity is 100,000 | accepted | its revision in its place | its revision in its place |
+| The fleet serves peak load | accepted | not accepted | accepted, in a contradiction |
+
+#### A violation and its trace
+
+A person chooses the claims to watch, and the choice is an interface's, as the TUI's focus is. A violation is a watched claim that the diff of two points shows no longer accepted, or newly in a contradiction (PD77). An interface prints it plainly, as `violation: The fleet serves peak load`, and shows its trace.
+
+The trace follows premises downward: from a contradiction to its NOT's premises, and from a claim to the accepted claim that concludes it and on to that claim's premises, until every branch ends at a claim an execution accepted. The cause of a violation is the claim on its trace that the diff shows revised. For the fleet the trace ends at four claims, and "the fleet has 10 nodes" is the one revised between t0 and t3.
+
+```mermaid
+flowchart TB
+  Z["violation: The fleet serves peak load"]:::bad
+  X(["the NOT of the three: accepted by the calculator"]):::acc
+  H["The fleet serves peak load: accepted by the person"]:::acc
+  P["Peak load is 60,000"]:::acc
+  C["Capacity is 10,000: a conclusion"]:::acc
+  K1(["claim with premises: accepted by the calculator"]):::acc
+  R["Each node serves 1,000 requests a second"]:::acc
+  N["The fleet has 10 nodes: revised at t1"]:::chg
+  Z --> X
+  X --> H
+  X --> P
+  X --> C
+  C --> K1
+  K1 --> R
+  K1 --> N
+  classDef acc fill:#d4edda
+  classDef chg fill:#fff3cd
+  classDef bad fill:#f8d7da
+```
+
+Red is the violation, green is accepted, and yellow is the cause; each arrow runs from a claim to what it rests on. A contradiction singles out none of its NOT's premises, so the watched claims are what name "the fleet serves peak load" as the violation. When that claim was only ever a conclusion, its trace runs through the claim the calculator did not accept and ends at the same cause.
+
+#### The build
+
+The build is `px-N` as a claim's only id, its request, `part`, `dep`, `supersede`, `truth`, the `revise`, `prove`, `accept`, and `reject` events, the drain's accept, and the runner's dependencies. In the build, a claim has an id, a request (text), and a creation time. An id is `px-N`, with N one past the number of claims at creation. `revise` replaces the request and keeps the id. Nothing tells a typo from a change of meaning, so every revision is a new proposition: its old proof goes stale, and its truth, with every truth that rested on it, is cleared. Timestamps are UTC, ISO 8601, millisecond precision, from the database's clock.
 
 ### Events
 
@@ -583,4 +838,8 @@ This file holds what is decided and built. djs keeps the open questions and the 
 | PD70 | A run reads statements only, the claim's and each premise's, never a proof, and does not wait for its premises to hold. A claim is runnable when queued, not holding, and not leased; stale goes. Decided, not built. User, 2026-11-16: "I say it's possible; because, for example, we don't know if P!= NP yet. we have no way to make that premise hold as of yet. right? but we still do a lot of work on top of it."; "just the statement. that's the crucial context management, at scale. I don't care about the proof; I just care about the statement. Just like Lean." Since PD71, in the core's words: a machine's context holds statements only, and a drain takes a claim that is queued, does not hold, and is not leased. Since PD72, "does not hold" is "is not accepted". | 2026-11-16 |
 | PD71 | "Run" and "runnable" are an interface's words, for a machine's work (PD43) and for the claims a drain may take; no type, keyword, or name in code carries them. Decided, not built. User, 2026-11-16: "I want to be clear, "run" and "runnable" are not types or keywords here; this is a more human-readable word once we incorporate *machines*. "run" should only appear on a UI, but not in code." | 2026-11-16 |
 | PD72 | A claim is an entry of three parts: a statement, its premises, and at most one conclusion. The graph reads no statement; a language exists only once a machine reads a claim. A claim's id is the SHA-256 of its entry, encoded as a git object is, so one entry is one claim in every store; `px-N` is a store's own number for a claim, to find one by. A claim carries no time; time belongs to the acts. "Argument" and "thing" go: a claim with premises is a claim, and the words of a statement are a machine's. One state, accepted, derived from the act `accept`, and "holds" goes; how a claim is accepted is data an interface shows. Nothing checks a cycle: each claim with premises is a Horn clause and accepted is the least fixpoint, so a loop states an equivalence, and a revert is allowed. One set of bytes is one claim, and a precise statement is its author's work. `premise (claim, premise)` and `conclusion (claim, conclusion)`, read from each entry. Decided, not built (Claims). User, 2026-11-16: "the core records no lanugage at all. ... without machines, there's no concept of a language, really. the graph itself does not "run" any kind of proof. it's structure."; "px-N is still a useful 'finder' though, no? ... maybe it's not 'canonical', but it's still useful, on a single machine? for indexing and searching and reference?"; "byte layout like git is fine."; "being able to revert seems like an important functionality. Interesting that a strict DAG actually makes this kind of functionality *worse*."; on structural acyclicity dropped for shape and well-foundedness: "I accept, yes."; "things with the same bytes should get one ID ... where do we want the reconciliation work to happen? in having a high bar for control of the language? or in semantic resolution? I argue the former"; on the entry's three parts: "yes. this is right."; "stop saying "arguments". you're using intermediate variables, but in concepts instead of code."; "fold both sections into Claims"; on accept and accepted: "the interface would have to show 'how' a claim was accepted anyway ... I say the second row."; "finally. this is clean. this is good." Since PD73, the act is an execution, and a judge is a machine. | 2026-11-16 |
-| PD73 | A machine is a judge: any oracle, a person, an LLM, a compiler, a proof checker. The one act is an execution of a machine on a claim, and exit 0 accepts the claim; each accept carries its machine. `prove`, `accept`, and `reject` go as events, a drain accepts nothing of its own, and PD41's exit code says whether the machine accepts. No worker stands apart from an acceptor. Which machines count is a query's choice. A machine that finds c false accepts the NOT of c; an accept is never withdrawn, and a mistaken one shows as a contradiction. An execution is an entry hashed as a claim is, ordered by the executions it names. A claim with premises has an empty statement, and one without has a statement that is not empty. A claim with premises groups them, is accepted apart from them, and holds a NOT (Claims). Decided, not built. User, 2026-11-17: "a machine is a judge, now. a machine could be a person, an LLM, a compiler, or any kind of oracle."; "I think a machine that "successfully runs" on a claim successfully accepts it. we already disambiguated this with UNIX exits, no?"; "previously, I tried to differentiate between the "acceptor" and the "worker". I think this is, definitionally, wrong now. ... it feels like a false or muddy differentiation, and clearly it doesn't work. a machine either works or it doesn't. what matters is statement fidelity."; "each 'accept' carries a machine. plain and simple."; "an 'act' is really just an execution of a machine on a claim. not a specific 'reject' or 'accept'. I wonder if 'reject' can be turned into something more fundamental, then ...?"; on a mistaken accept: "that makes sense. seems like a clean way to do it."; on a NOT's statement: "empty statement seems fine."; on an execution's id and order: "there's no question there."; on a step as a claim: "is this just logic gating, basically?"; "great. this was great."; on an empty statement for a claim with a conclusion: "I think so, yes. that's what it's for, right? otherwise, what would we put in it?"; on of-code's separation of proof and authority: "yes, that's a deprecated ideology. that's more of an LLM issue, and now that we understand 'logic' and 'oracles' better, I think we can change it or get rid of it. the more formal model says otherwise." | 2026-11-17 |
+| PD73 | A machine is a judge: any oracle, a person, an LLM, a compiler, a proof checker. The one act is an execution of a machine on a claim, and exit 0 accepts the claim; each accept carries its machine. `prove`, `accept`, and `reject` go as events, a drain accepts nothing of its own, and PD41's exit code says whether the machine accepts. No worker stands apart from an acceptor. Which machines count is a query's choice. A machine that finds c false accepts the NOT of c; an accept is never withdrawn, and a mistaken one shows as a contradiction. An execution is an entry hashed as a claim is, ordered by the executions it names. A claim with premises has an empty statement, and one without has a statement that is not empty. A claim with premises groups them, is accepted apart from them, and holds a NOT (Claims). Decided, not built. User, 2026-11-17: "a machine is a judge, now. a machine could be a person, an LLM, a compiler, or any kind of oracle."; "I think a machine that "successfully runs" on a claim successfully accepts it. we already disambiguated this with UNIX exits, no?"; "previously, I tried to differentiate between the "acceptor" and the "worker". I think this is, definitionally, wrong now. ... it feels like a false or muddy differentiation, and clearly it doesn't work. a machine either works or it doesn't. what matters is statement fidelity."; "each 'accept' carries a machine. plain and simple."; "an 'act' is really just an execution of a machine on a claim. not a specific 'reject' or 'accept'. I wonder if 'reject' can be turned into something more fundamental, then ...?"; on a mistaken accept: "that makes sense. seems like a clean way to do it."; on a NOT's statement: "empty statement seems fine."; on an execution's id and order: "there's no question there."; on a step as a claim: "is this just logic gating, basically?"; "great. this was great."; on an empty statement for a claim with a conclusion: "I think so, yes. that's what it's for, right? otherwise, what would we put in it?"; on of-code's separation of proof and authority: "yes, that's a deprecated ideology. that's more of an LLM issue, and now that we understand 'logic' and 'oracles' better, I think we can change it or get rid of it. the more formal model says otherwise." Since PD74, no accept is called mistaken. Since PD76, "step", this decision's word for a claim with premises, goes. | 2026-11-17 |
+| PD74 | No entry marks a mistake, and Praxis ranks no machine by its kind. Every entry is a best attempt at truth, read as it stands: no entry withdraws, voids, or discounts an accept. Which executions count is the reader's choice, and a rule that makes that choice for many readers is a separate axis, to come. Decided, not built (Claims). User, 2026-11-17: "encoding "mistakes" is a mistake."; "every commit to some kind of log should be a good faith "best attempt" at truth. we build our mechanics and semantics around the assumption that *this is true*."; "mistakes will occur, but we don't encode that into our Language."; "what we don't want is hard-coded semantics of ranking between different types of machines. a machine type is an end-user concern; *entirely semantic*. I think we have to be strict on this."; "we don't mechanize the choice: we expose the "machines"." | 2026-11-17 |
+| PD75 | Contested and contradiction are two readings. A claim is contested when the executions on it disagree, read from the executions alone. A contradiction is a report, made while a NOT is accepted and every premise of that NOT is accepted, and never an entry. A NOT is a claim as any other: premises, no conclusion, and an empty statement. A claim reads not accepted, accepted, or accepted and resting on a contested claim; resting on a contradiction is a second reading beside it. Decided, not built (Claims). User, 2026-11-17: "yes. that three way reading is what I was feeling."; "A contradiction is of a different plane or a different dimension."; "A contested claim and its acceptance has to do with the machines more so."; "The graph itself does not encode this." User, 2026-11-18: "a *NOT* is normal"; on one NOT drawn with a premise not accepted and again with every premise accepted: "*ah*. it clicks. it clicks. because it depends on whether all the premises are accepted or not. I finally get it." | 2026-11-18 |
+| PD76 | One kind of claim, in Praxis's own words. A claim with premises takes no noun: "a claim with premises" describes it. The Claims section's table fixes each word; a thing with no word there is described in those words, and another field's word for it is a reference, never a replacement. User, 2026-11-18: "WHY DOES THIS CLAIM HAVE A SPECIAL NOUN FOR IT? WHY IS IT DIFFERENT FROM OTHER CLAIMS?"; "I prefer our words so far. fewer vocabulary, derived or explicit description preferred over a new word (e.g. "a claim with premises" > justification)." | 2026-11-18 |
+| PD77 | Truth over time. A point in time is an execution with every execution it names. The graph at a point is every claim written by then, each at its latest revision. The diff of two points is the claims whose standing differs. A revision starts work: each claim that names the revised claim is built again with the revision in its place and queued, and a machine that runs on it may revise its conclusion, which starts the same work one claim further on. A what-if is that work in a store of its own. A violation is a watched claim that the diff shows no longer accepted or newly in a contradiction, and its cause is the revised claim on its trace. Decided, not built; the fleet is its example (Claims). User, 2026-11-18: "before and after graphs are like git commits, which will have a diff. no?", an analogy the user called "not an exact analogy"; on the work a revision starts: "we can literally just code that in"; "they should see a plain and simple: "violation: The fleet serves peak load" in red, and they should be able to "trace" the provenance of this violation, in this candidate truth graph, to which 'claim' caused it."; "OK. if this works, then this works. this is exactly what I want." | 2026-11-18 |
