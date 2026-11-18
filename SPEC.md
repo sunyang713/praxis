@@ -1,8 +1,8 @@
 # Praxis
 
-Praxis is a proof-management calculus over a graph of claims. A claim is a proposition and a task at once. Six events — `claim`, `compose`, `revise`, `prove`, `accept`, `reject` — are the only writes, and an append-only log of them is the sole source of truth; every other table is a projection of the log. A machine is one command: it reads a claim's context on stdin, writes its answer on stdout and its trace on stderr, and its exit code says whether it answered. Every execution is recorded as work, and the work that answered is the claim's proof. A person queues claims, and a drain runs the queue's runnable claims one at a time. Truth is a judgment separate from proof, and the person makes it: by hand, or by starting a drain, which accepts each answer it gets (PD60). Every read is a query, an s-expression whose value is a set of claims. Three interfaces — a TUI for a person, an MCP server for an LLM session, a CLI for scripts — translate their protocols into the same core functions. One SQLite file under `~/.praxis/`, Rust, local, bytes only.
+Praxis is the language of knowledge and work. Its graph is made of claims. A claim is a proposition and a task at once: an entry of a statement, premises, and at most one conclusion, named by the hash of that entry. The graph reads no statement, so a statement's language is its machine's, and the language that is Praxis's own is the structure of claims and what is derived from the executions on them. A machine is one command: it reads a claim's context on stdin, writes its answer on stdout and its trace on stderr, and exits 0 to accept the claim. An execution of a machine on a claim is the one act, and every execution is recorded. A claim is accepted when an execution accepted it, or when it is the conclusion of an accepted claim whose premises are all accepted. A claim is contested when the executions on it disagree, and the store reports a contradiction while a claim with premises and no conclusion is accepted together with every one of its premises. No entry changes: a change is a revision, the graph at any execution can be read again, and the diff of two such graphs shows what a change left no longer accepted. A person queues claims, and a drain hands the queue's claims to a machine one at a time. Every read is a query, an s-expression whose value is a set of claims. Three interfaces, a TUI for a person, an MCP server for an LLM session, and a CLI for scripts, translate their protocols into the same core functions. A store is one SQLite file in a `.praxis/` folder, the code is Rust, and Praxis stores bytes only.
 
-This file is the design. It overrides the `praxis-*` documents in djs's `artifacts/`, which are history. A decision lands as an edit to this file, in the same commit as any code it changes; the decisions are listed at the end.
+This file is the design. It overrides the `praxis-*` documents in djs's `artifacts/`, which are history. A decision lands as an edit to this file, in the same commit as any code it changes; the decisions are listed at the end. The claims and executions of the first paragraph are decided and not built (Claims). The build they replace is under The build the claims replace, and the sections from Machines to Interfaces describe that build in its words until the claims are built.
 
 ```mermaid
 flowchart TB
@@ -59,7 +59,7 @@ flowchart TB
 
 ### Claims
 
-Decided, not built (PD66–PD77). The build is described at this section's end, until the claims and executions of this section replace it. Four questions are open in the tracker: how a machine writes a claim, what records the writing of a claim and of a revision, how the executions on one claim are read together, and what makes two executions one machine's.
+Decided, not built (PD66–PD77). The build that the claims and executions of this section replace is described under The build the claims replace. Four questions are open in the tracker: how a machine writes a claim, what records the writing of a claim and of a revision, how the executions on one claim are read together, and what makes two executions one machine's.
 
 #### The words
 
@@ -390,53 +390,6 @@ flowchart TB
 
 Red is the violation, green is accepted, and yellow is the cause; each arrow runs from a claim to what it rests on. A contradiction singles out none of its NOT's premises, so the watched claims are what name "the fleet serves peak load" as the violation. When that claim was only ever a conclusion, its trace runs through the claim the calculator did not accept and ends at the same cause.
 
-#### The build
-
-The build is `px-N` as a claim's only id, its request, `part`, `dep`, `supersede`, `truth`, the `revise`, `prove`, `accept`, and `reject` events, the drain's accept, and the runner's dependencies. In the build, a claim has an id, a request (text), and a creation time. An id is `px-N`, with N one past the number of claims at creation. `revise` replaces the request and keeps the id. Nothing tells a typo from a change of meaning, so every revision is a new proposition: its old proof goes stale, and its truth, with every truth that rested on it, is cleared. Timestamps are UTC, ISO 8601, millisecond precision, from the database's clock.
-
-### Events
-
-| Event | Detail tables | Effect on the projections | Refused when |
-|---|---|---|---|
-| `claim` | `log_claim (request)` | a `claim` row with a fresh id | — |
-| `compose` | `log_compose_claim (claim, request)`, `log_compose_part`, `log_compose_dep`, `log_compose_supersede` | the new claims, and exactly the edges given; a new claim is a part of nothing unless an edge says so | an edge's existing end names no claim; an edge closes a cycle through `part ∪ dep ∪ supersede`, or breaks a relation's shape |
-| `revise` (PD23) | `log_revise (request)` | `claim.request` set to the new request; `truth` removed as `reject` removes it; the proof stays, and is stale | a live lease holds the claim: a run reads the request once, at its start, so its prove would record a request its proof never answered |
-| `prove` | `log_prove (machine, context, trace, answer)`, the work that answered (PD43); `log_fence (epoch)` when written under a lease | `proof` set to the work's four hashes and to the claim's request at that moment; `proof_dep` re-recorded as each dependency's current answer | under a lease, the epoch is not the claim's live one |
-| `accept` | — | a `truth` row | a part or a dependency is not true; a live lease holds the claim |
-| `reject` | — | `truth` removed from the claim and from every claim reached from it by steps, in any order, up a part edge (to the claim it is a part of) or back along a dependency edge (to a claim that depends on it); the claim's own `proof` and `proof_dep` rows removed, so it is open again (PD52), others' proofs staying | — |
-
-Every event but `claim` names a claim that exists. `compose` names the claim it is written on; its edges join any claims, new ones by index and existing ones by id. A work's four hashes are CAS hashes held as text: the graph stores them and never reads the CAS. `prove` has two paths: unfenced, for a person, and `prove_holding`, under a lease. One command writes one event, its detail, and its projection in one transaction.
-
-### The log
-
-`log (seq, claim, type, ts)` with one typed detail table per event type that carries detail, each `log_<type>` (PD37). Every log table refuses UPDATE and DELETE by trigger. The projections — `claim`, `truth`, `part`, `dependency`, `supersede`, `proof`, `proof_dep` — are a function of the log: `rebuild` empties them and replays every event through the same projector. Preconditions on the lease, which is live state, are triggers on the log, so replay re-projects without judging an event against a lease that is gone.
-
-`log` reads the events back in order, each with its typed detail. A claim's history is the events that name it: the claim an event is written on, and a compose's new claims and both ends of its edges. `at (seq)` replays the first events through `seq`, by the same projector, into a store held in memory, and reads its snapshot: the graph as it stood after event `seq`. No lease is live there; a lease is not the log's.
-
-### Relations
-
-Each edge reads `(claim, other)`. The three relations lie over the same set of claims and carry different kinds of structure.
-
-| Relation | Stored | Reads | Shape | Enforced by |
-|---|---|---|---|---|
-| `part` | `part (claim, of)` | claim is a part of `of` | forest | `claim` PRIMARY KEY; `CHECK (claim != of)` |
-| `dep` | `dependency (claim, "on")` | claim depends on `on` | DAG | PRIMARY KEY `(claim, "on")`; `CHECK (claim != "on")` |
-| `supersede` | `supersede (claim, of)` | claim replaces `of` | chains | `claim` PRIMARY KEY; `of` UNIQUE; `CHECK (claim != of)` |
-
-Acyclicity holds across the union of all three, checked from the edges each `compose` adds.
-
-### Derived states
-
-| State | Holds when |
-|---|---|
-| true | the claim has a `truth` row |
-| proved | the claim has a `proof` row |
-| open | neither |
-| stale | proved, and an input changed since the prove: the request differs from the one recorded at prove time (PD23), or some dependency now holds a proof whose answer differs from the one recorded at prove time: one where none was recorded, or none, its proof rejected, where one was |
-| leased | a `token` row with `expires` ahead of the database's clock |
-| queued | leased, or a `queue` entry later than the start of the claim's latest run, its lease's or its work's, or an entry and no run (PD58, PD64) |
-| superseded | another claim replaces it |
-
 ### The lease
 
 A lease is the claim mutex and nothing more: one holder per claim, no roles, no tiers (PD10).
@@ -448,10 +401,6 @@ A lease is the claim mutex and nothing more: one holder per claim, no roles, no 
 | `release (token)` | the live lease ends now | as `renew` |
 
 A `token` row is never deleted and its epoch only grows, both by trigger, so a holder whose lease lapsed can never write as its successor. The database's clock is the one clock every holder shares. An event written under a lease records its epoch, and the log refuses it unless that epoch is the claim's live one.
-
-### Snapshot
-
-`snapshot` reads, in one transaction, the last `seq` (0 before the first event), every claim in creation order, the three relations, `truth`, `proof` (each proved claim's work), the derived `stale` and `leased` sets, and the queued claims, those in flight first (PD64), then the rest in the order enqueued. It does not read the work, which is no projection. `at` holds no queued claim, as it holds no lease.
 
 ## The CAS
 
@@ -757,6 +706,57 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | Capability tokens and roles | PD10 |
 | A state machine over steps: the automaton, its notation, bindings of two kinds | PD40, PD41 |
 | A drain that starts on its own | PD60 |
+
+## The build the claims replace
+
+This section is the build that the claims and executions of Claims replace (PD66–PD77), kept until they are built. The build is `px-N` as a claim's only id, its request, `part`, `dep`, `supersede`, `truth`, the `revise`, `prove`, `accept`, and `reject` events, the drain's accept, and the runner's dependencies. In the build, a claim has an id, a request (text), and a creation time. An id is `px-N`, with N one past the number of claims at creation. `revise` replaces the request and keeps the id. Nothing tells a typo from a change of meaning, so every revision is a new proposition: its old proof goes stale, and its truth, with every truth that rested on it, is cleared. Timestamps are UTC, ISO 8601, millisecond precision, from the database's clock. Of the derived states, leased and queued stay (The lease; The queue and the drain). The sections from Machines to Interfaces describe this build too, in its words: request, proof, true, `part`, `dep`, and `supersede`.
+
+### Events
+
+| Event | Detail tables | Effect on the projections | Refused when |
+|---|---|---|---|
+| `claim` | `log_claim (request)` | a `claim` row with a fresh id | — |
+| `compose` | `log_compose_claim (claim, request)`, `log_compose_part`, `log_compose_dep`, `log_compose_supersede` | the new claims, and exactly the edges given; a new claim is a part of nothing unless an edge says so | an edge's existing end names no claim; an edge closes a cycle through `part ∪ dep ∪ supersede`, or breaks a relation's shape |
+| `revise` (PD23) | `log_revise (request)` | `claim.request` set to the new request; `truth` removed as `reject` removes it; the proof stays, and is stale | a live lease holds the claim: a run reads the request once, at its start, so its prove would record a request its proof never answered |
+| `prove` | `log_prove (machine, context, trace, answer)`, the work that answered (PD43); `log_fence (epoch)` when written under a lease | `proof` set to the work's four hashes and to the claim's request at that moment; `proof_dep` re-recorded as each dependency's current answer | under a lease, the epoch is not the claim's live one |
+| `accept` | — | a `truth` row | a part or a dependency is not true; a live lease holds the claim |
+| `reject` | — | `truth` removed from the claim and from every claim reached from it by steps, in any order, up a part edge (to the claim it is a part of) or back along a dependency edge (to a claim that depends on it); the claim's own `proof` and `proof_dep` rows removed, so it is open again (PD52), others' proofs staying | — |
+
+Every event but `claim` names a claim that exists. `compose` names the claim it is written on; its edges join any claims, new ones by index and existing ones by id. A work's four hashes are CAS hashes held as text: the graph stores them and never reads the CAS. `prove` has two paths: unfenced, for a person, and `prove_holding`, under a lease. One command writes one event, its detail, and its projection in one transaction.
+
+### The log
+
+`log (seq, claim, type, ts)` with one typed detail table per event type that carries detail, each `log_<type>` (PD37). Every log table refuses UPDATE and DELETE by trigger. The projections — `claim`, `truth`, `part`, `dependency`, `supersede`, `proof`, `proof_dep` — are a function of the log: `rebuild` empties them and replays every event through the same projector. Preconditions on the lease, which is live state, are triggers on the log, so replay re-projects without judging an event against a lease that is gone.
+
+`log` reads the events back in order, each with its typed detail. A claim's history is the events that name it: the claim an event is written on, and a compose's new claims and both ends of its edges. `at (seq)` replays the first events through `seq`, by the same projector, into a store held in memory, and reads its snapshot: the graph as it stood after event `seq`. No lease is live there; a lease is not the log's.
+
+### Relations
+
+Each edge reads `(claim, other)`. The three relations lie over the same set of claims and carry different kinds of structure.
+
+| Relation | Stored | Reads | Shape | Enforced by |
+|---|---|---|---|---|
+| `part` | `part (claim, of)` | claim is a part of `of` | forest | `claim` PRIMARY KEY; `CHECK (claim != of)` |
+| `dep` | `dependency (claim, "on")` | claim depends on `on` | DAG | PRIMARY KEY `(claim, "on")`; `CHECK (claim != "on")` |
+| `supersede` | `supersede (claim, of)` | claim replaces `of` | chains | `claim` PRIMARY KEY; `of` UNIQUE; `CHECK (claim != of)` |
+
+Acyclicity holds across the union of all three, checked from the edges each `compose` adds.
+
+### Derived states
+
+| State | Holds when |
+|---|---|
+| true | the claim has a `truth` row |
+| proved | the claim has a `proof` row |
+| open | neither |
+| stale | proved, and an input changed since the prove: the request differs from the one recorded at prove time (PD23), or some dependency now holds a proof whose answer differs from the one recorded at prove time: one where none was recorded, or none, its proof rejected, where one was |
+| leased | a `token` row with `expires` ahead of the database's clock |
+| queued | leased, or a `queue` entry later than the start of the claim's latest run, its lease's or its work's, or an entry and no run (PD58, PD64) |
+| superseded | another claim replaces it |
+
+### Snapshot
+
+`snapshot` reads, in one transaction, the last `seq` (0 before the first event), every claim in creation order, the three relations, `truth`, `proof` (each proved claim's work), the derived `stale` and `leased` sets, and the queued claims, those in flight first (PD64), then the rest in the order enqueued. It does not read the work, which is no projection. `at` holds no queued claim, as it holds no lease.
 
 ## Open
 
