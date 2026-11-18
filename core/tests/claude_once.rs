@@ -134,12 +134,15 @@ printf '{"type":"result","subtype":"success","is_error":false,"result":"done"}\n
     let init = b"{\"type\":\"system\",\"subtype\":\"init\"}\n";
     let first = pieces
         .iter()
-        .scan(Vec::new(), |seen, bytes| {
-            seen.extend(bytes);
-            Some(seen.clone())
+        .try_fold(Vec::new(), |seen: Vec<u8>, bytes| {
+            let seen = [seen, bytes].concat();
+            if seen.len() >= init.len() {
+                Err(seen)
+            } else {
+                Ok(seen)
+            }
         })
-        .find(|seen| seen.len() >= init.len())
-        .unwrap();
+        .unwrap_err();
     assert_eq!(first, init);
     assert!(!running.is_finished());
     std::fs::write(dir.join("home/go"), b"").unwrap();

@@ -75,12 +75,15 @@ fn the_trace_arrives_while_the_delegate_runs() {
     });
     let first = pieces
         .iter()
-        .scan(Vec::new(), |seen, bytes| {
-            seen.extend(bytes);
-            Some(seen.clone())
+        .try_fold(Vec::new(), |seen: Vec<u8>, bytes| {
+            let seen = [seen, bytes].concat();
+            if seen.len() >= b"first".len() {
+                Err(seen)
+            } else {
+                Ok(seen)
+            }
         })
-        .find(|seen| seen.len() >= b"first".len())
-        .unwrap();
+        .unwrap_err();
     assert_eq!(first, b"first");
     assert!(!running.is_finished());
     std::fs::write(&go, b"").unwrap();

@@ -222,7 +222,7 @@ fn main() -> ExitCode {
                                             PushKeyboardEnhancementFlags(KEYBOARD)
                                         )
                                     })
-                                    .and_then(|()| terminal.clear())
+                                    .and_then(|()| ratatui::Terminal::clear(&mut terminal))
                                     .map_err(|e| format!("the terminal: {e}"));
                                 let failed: Vec<String> =
                                     [paged, back].into_iter().filter_map(Result::err).collect();
