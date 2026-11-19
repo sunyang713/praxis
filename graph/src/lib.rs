@@ -322,14 +322,17 @@ pub fn trace(conn: &Connection, claim: &str) -> Result<Option<Trace>> {
 
 pub fn enqueue(conn: &mut Connection, claims: &[String]) -> Result<()> {
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    claims.iter().try_for_each(|claim| {
-        exists(&tx, claim)?
-            .then_some(())
-            .ok_or_else(|| Error::NoClaim(claim.clone()))?;
-        tx.execute("INSERT INTO queue (claim) VALUES (?1)", [claim])
-            .map(drop)
-            .map_err(Error::from)
-    })?;
+    claims
+        .iter()
+        .map(|claim| {
+            exists(&tx, claim)?
+                .then_some(())
+                .ok_or_else(|| Error::NoClaim(claim.clone()))?;
+            tx.execute("INSERT INTO queue (claim) VALUES (?1)", [claim])
+                .map(drop)
+                .map_err(Error::from)
+        })
+        .collect::<std::result::Result<Vec<()>, _>>()?;
     tx.commit().map_err(Error::from)
 }
 
@@ -635,14 +638,15 @@ pub fn at(conn: &Connection, seq: i64) -> Result<Snapshot> {
     log(conn)?
         .iter()
         .take_while(|entry| entry.seq <= seq)
-        .try_for_each(|entry| {
+        .map(|entry| {
             tx.execute(
                 "INSERT INTO log (seq, claim, type, ts) VALUES (?1, ?2, ?3, ?4)",
                 params![entry.seq, entry.claim, entry.event.kind(), entry.ts],
             )?;
             detail(&tx, entry)?;
             project(&tx, entry)
-        })?;
+        })
+        .collect::<std::result::Result<Vec<()>, _>>()?;
     tx.commit()?;
     snapshot(&past)
 }
@@ -655,7 +659,10 @@ pub fn rebuild(conn: &mut Connection) -> Result<()> {
          DELETE FROM supersede; DELETE FROM dependency; DELETE FROM part;
          DELETE FROM claim;",
     )?;
-    log(&tx)?.iter().try_for_each(|entry| project(&tx, entry))?;
+    log(&tx)?
+        .iter()
+        .map(|entry| project(&tx, entry))
+        .collect::<std::result::Result<Vec<()>, _>>()?;
     tx.commit().map_err(Error::from)
 }
 
@@ -725,10 +732,14 @@ fn detail(tx: &Transaction, entry: &Entry) -> Result<()> {
         } => COMPOSE_LOG
             .iter()
             .zip([claims, parts, deps, supersedes])
-            .try_for_each(|(sql, rows)| {
+            .map(|(sql, rows)| {
                 rows.iter()
-                    .try_for_each(|(a, b)| tx.execute(sql, params![seq, a, b]).map(drop))
-            }),
+                    .map(|(a, b)| tx.execute(sql, params![seq, a, b]).map(drop))
+                    .collect::<std::result::Result<Vec<()>, _>>()
+                    .map(drop)
+            })
+            .collect::<std::result::Result<Vec<()>, _>>()
+            .map(drop),
         Event::Revise { request } => tx
             .execute(
                 "INSERT INTO log_revise (seq, request) VALUES (?1, ?2)",
@@ -820,14 +831,18 @@ fn project(tx: &Transaction, entry: &Entry) -> Result<()> {
         } => {
             claims
                 .iter()
-                .try_for_each(|(id, request)| insert_claim(id, request))?;
+                .map(|(id, request)| insert_claim(id, request))
+                .collect::<std::result::Result<Vec<()>, _>>()?;
             COMPOSE_EDGES
                 .iter()
                 .zip([parts, deps, supersedes])
-                .try_for_each(|(sql, rows)| {
+                .map(|(sql, rows)| {
                     rows.iter()
-                        .try_for_each(|(a, b)| tx.execute(sql, params![a, b]).map(drop))
-                })?;
+                        .map(|(a, b)| tx.execute(sql, params![a, b]).map(drop))
+                        .collect::<std::result::Result<Vec<()>, _>>()
+                        .map(drop)
+                })
+                .collect::<std::result::Result<Vec<()>, _>>()?;
             (!tx.query_row(CYCLE, [seq], |r| r.get::<_, bool>(0))?)
                 .then_some(())
                 .ok_or(Error::Cycle)

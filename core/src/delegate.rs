@@ -136,10 +136,13 @@ pub fn run(
             "leader {group} left no status"
         ))),
     };
-    arrivals.iter().try_for_each(|arrival| match arrival {
-        Arrival::Trace(piece) => trace(&piece),
-        Arrival::Exited(_) => Ok(()),
-    })?;
+    arrivals
+        .iter()
+        .map(|arrival| match arrival {
+            Arrival::Trace(piece) => trace(&piece),
+            Arrival::Exited(_) => Ok(()),
+        })
+        .collect::<Result<Vec<()>, _>>()?;
     let [stdout, stderr] = readers.map(|reader| {
         reader
             .join()
