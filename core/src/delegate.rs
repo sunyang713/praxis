@@ -49,6 +49,7 @@ pub fn run(
     mut command: Command,
     input: Vec<u8>,
     limit: Duration,
+    now: impl Fn() -> Instant,
     mut trace: impl FnMut(&[u8]) -> std::io::Result<()>,
 ) -> std::io::Result<Exit> {
     let mut child = command
@@ -108,12 +109,12 @@ pub fn run(
     ];
     std::thread::spawn(move || arrive.send(Arrival::Exited(child.wait())));
     let ended =
-        wait(&arrivals, Some(Instant::now() + limit), &mut trace).and_then(|waited| match waited {
+        wait(&arrivals, Some(now() + limit), &now, &mut trace).and_then(|waited| match waited {
             Waited::Deadline => signal(group, libc::SIGTERM)
-                .and_then(|()| wait(&arrivals, Some(Instant::now() + GRACE), &mut trace))
+                .and_then(|()| wait(&arrivals, Some(now() + GRACE), &now, &mut trace))
                 .and_then(|waited| match waited {
                     Waited::Deadline => signal(group, libc::SIGKILL)
-                        .and_then(|()| wait(&arrivals, None, &mut trace)),
+                        .and_then(|()| wait(&arrivals, None, &now, &mut trace)),
                     Waited::Exited(_) | Waited::Refused(_) => Ok(waited),
                 })
                 .map(|waited| (waited, true)),
@@ -124,7 +125,7 @@ pub fn run(
     let exited = match waited {
         Waited::Exited(status) => status,
         Waited::Refused(refused) => Err(
-            match wait(&arrivals, None, &mut |_: &[u8]| Ok(()))
+            match wait(&arrivals, None, &now, &mut |_: &[u8]| Ok(()))
                 .and_then(|_| signal(group, libc::SIGKILL))
             {
                 Ok(()) => refused,
@@ -170,13 +171,14 @@ pub fn run(
 fn wait(
     arrivals: &Receiver<Arrival>,
     deadline: Option<Instant>,
+    now: &impl Fn() -> Instant,
     trace: &mut impl FnMut(&[u8]) -> std::io::Result<()>,
 ) -> std::io::Result<Waited> {
     let left = || std::io::Error::other("the delegate's leader left no status");
     match std::iter::repeat(()).try_for_each(|()| {
         match deadline.map_or_else(
             || arrivals.recv().map_err(RecvTimeoutError::from),
-            |deadline| arrivals.recv_timeout(deadline.saturating_duration_since(Instant::now())),
+            |deadline| arrivals.recv_timeout(deadline.saturating_duration_since(now())),
         ) {
             Ok(Arrival::Trace(piece)) => trace(&piece).map_or_else(
                 |e| ControlFlow::Break(Ok(Waited::Refused(e))),

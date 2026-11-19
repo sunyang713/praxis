@@ -9,12 +9,13 @@ use std::fmt;
 use std::ops::ControlFlow;
 use std::path::Path;
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[derive(Clone, Debug)]
 pub struct Runner {
     pub holder: String,
     pub limit: Duration,
+    pub now: fn() -> Instant,
 }
 
 #[derive(Debug)]
@@ -149,9 +150,13 @@ pub fn run(
     let ran = praxis_graph::now(conn)
         .map_err(Error::from)
         .and_then(|started| {
-            delegate::run(Command::new(machine), context, runner.limit, |piece| {
-                praxis_graph::stream(conn, &token, piece).map_err(std::io::Error::other)
-            })
+            delegate::run(
+                Command::new(machine),
+                context,
+                runner.limit,
+                runner.now,
+                |piece| praxis_graph::stream(conn, &token, piece).map_err(std::io::Error::other),
+            )
             .map_err(Error::from)
             .map(|exit| (started, exit))
         })

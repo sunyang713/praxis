@@ -15,8 +15,8 @@ fn sh(script: &str) -> Command {
     command
 }
 
-fn end(script: &str) -> End {
-    delegate::run(sh(script), Vec::new(), Duration::from_secs(10), whole)
+fn end(script: &str, now: fn() -> Instant) -> End {
+    delegate::run(sh(script), Vec::new(), Duration::from_secs(10), now, whole)
         .unwrap()
         .end
 }
@@ -40,10 +40,13 @@ fn gone(stdout: &[u8]) -> bool {
 
 #[test]
 fn only_exit_zero_answers() {
-    assert_eq!(end("exit 0"), End::Answered);
-    assert_eq!(end("exit 1"), exit(1));
-    assert_eq!(end("exit 3"), exit(3));
-    assert_eq!(end("kill -9 $$"), End::Unanswered(Abort::Signal(9)));
+    assert_eq!(end("exit 0", Instant::now), End::Answered);
+    assert_eq!(end("exit 1", Instant::now), exit(1));
+    assert_eq!(end("exit 3", Instant::now), exit(3));
+    assert_eq!(
+        end("kill -9 $$", Instant::now),
+        End::Unanswered(Abort::Signal(9))
+    );
 }
 
 #[test]
@@ -52,6 +55,7 @@ fn stdout_is_the_answer_and_stderr_the_trace() {
         sh("printf 'the answer'; printf 'the trace' >&2"),
         Vec::new(),
         Duration::from_secs(10),
+        Instant::now,
         whole,
     )
     .unwrap();
@@ -69,9 +73,13 @@ fn the_trace_arrives_while_the_delegate_runs() {
     );
     let (piece, pieces) = std::sync::mpsc::channel();
     let running = std::thread::spawn(move || {
-        delegate::run(sh(&script), Vec::new(), Duration::from_secs(10), |bytes| {
-            piece.send(bytes.to_vec()).map_err(std::io::Error::other)
-        })
+        delegate::run(
+            sh(&script),
+            Vec::new(),
+            Duration::from_secs(10),
+            Instant::now,
+            |bytes| piece.send(bytes.to_vec()).map_err(std::io::Error::other),
+        )
     });
     let first = pieces
         .iter()
@@ -106,6 +114,7 @@ fn a_piece_the_sink_refuses_ends_the_delegate() {
         )),
         Vec::new(),
         Duration::from_secs(10),
+        Instant::now,
         |_| Err(std::io::Error::other("the store is full")),
     );
     assert!(
@@ -136,6 +145,7 @@ fn the_input_arrives_on_stdin_and_ends() {
         sh("cat; echo end"),
         b"the context\n".to_vec(),
         Duration::from_secs(10),
+        Instant::now,
         whole,
     )
     .unwrap();
@@ -150,6 +160,7 @@ fn a_large_input_passes_through_whole() {
         sh("tee /dev/stderr"),
         input.clone(),
         Duration::from_secs(10),
+        Instant::now,
         whole,
     )
     .unwrap();
@@ -164,6 +175,7 @@ fn a_delegate_may_exit_without_reading_its_input() {
         sh("exit 1"),
         vec![0; 1 << 20],
         Duration::from_secs(10),
+        Instant::now,
         whole,
     )
     .unwrap();
@@ -175,7 +187,14 @@ const LIMIT: Duration = Duration::from_secs(1);
 #[test]
 fn the_limit_ends_the_run_unanswered() {
     let started = Instant::now();
-    let ran = delegate::run(sh("echo started; sleep 30"), Vec::new(), LIMIT, whole).unwrap();
+    let ran = delegate::run(
+        sh("echo started; sleep 30"),
+        Vec::new(),
+        LIMIT,
+        Instant::now,
+        whole,
+    )
+    .unwrap();
     assert_eq!(ran.end, End::Unanswered(Abort::Timeout(Status::Signal(15))));
     assert_eq!(ran.stdout, b"started\n");
     let took = started.elapsed();
@@ -192,6 +211,7 @@ fn a_delegate_that_ignores_sigterm_gets_sigkill_after_the_grace() {
         sh("trap '' TERM; while :; do sleep 1; done"),
         Vec::new(),
         LIMIT,
+        Instant::now,
         whole,
     )
     .unwrap();
@@ -205,7 +225,14 @@ fn a_delegate_that_ignores_sigterm_gets_sigkill_after_the_grace() {
 
 #[test]
 fn the_timeout_reaches_the_whole_group() {
-    let ran = delegate::run(sh("sleep 30 & echo $!; wait"), Vec::new(), LIMIT, whole).unwrap();
+    let ran = delegate::run(
+        sh("sleep 30 & echo $!; wait"),
+        Vec::new(),
+        LIMIT,
+        Instant::now,
+        whole,
+    )
+    .unwrap();
     assert_eq!(ran.end, End::Unanswered(Abort::Timeout(Status::Signal(15))));
     assert!(gone(&ran.stdout));
 }
@@ -217,6 +244,7 @@ fn what_the_delegate_leaves_running_dies_with_it() {
         sh("sleep 30 & echo $!"),
         Vec::new(),
         Duration::from_secs(10),
+        Instant::now,
         whole,
     )
     .unwrap();

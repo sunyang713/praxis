@@ -45,7 +45,7 @@ fn bar(state: &State, width: u16) -> String {
 }
 
 fn store(name: &str, parts: usize) -> (Connection, PathBuf) {
-    let dir = std::env::temp_dir().join(format!("praxis-tui-view-{name}-{}", std::process::id()));
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("praxis-tui-view-{name}"));
     std::fs::create_dir_all(&dir).unwrap();
     let focus = dir.join("focus");
     std::fs::write(&focus, "").unwrap();

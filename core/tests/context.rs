@@ -94,6 +94,7 @@ fn a_shell_machine_reads_every_record_back() {
         machine,
         context::encode(&context),
         Duration::from_secs(10),
+        std::time::Instant::now,
         |_| Ok(()),
     )
     .unwrap();

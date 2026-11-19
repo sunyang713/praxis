@@ -27,12 +27,10 @@ const KEYBOARD: KeyboardEnhancementFlags =
         .union(KeyboardEnhancementFlags::REPORT_EVENT_TYPES)
         .union(KeyboardEnhancementFlags::REPORT_ALTERNATE_KEYS);
 
-fn now() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| {
-            i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
-        })
+fn unix(at: SystemTime) -> i64 {
+    at.duration_since(UNIX_EPOCH).map_or(0, |since| {
+        i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
+    })
 }
 
 fn main() -> ExitCode {
@@ -82,7 +80,7 @@ fn main() -> ExitCode {
                 || dir.display().to_string(),
                 |rest| format!("~/{}", rest.display()),
             ),
-            now(),
+            unix(SystemTime::now()),
         );
         let mut terminal = ratatui::init();
         let pushed = execute!(io::stdout(), PushKeyboardEnhancementFlags(KEYBOARD));
@@ -103,7 +101,12 @@ fn main() -> ExitCode {
                                 | Event::Resize(..) => (None, deadline),
                             })
                         } else {
-                            Ok((Some(Input::Tick { now: now() }), deadline + TICK))
+                            Ok((
+                                Some(Input::Tick {
+                                    now: unix(SystemTime::now()),
+                                }),
+                                deadline + TICK,
+                            ))
                         }
                     });
                 match polled {

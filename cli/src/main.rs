@@ -6,7 +6,7 @@ use std::fs::{File, TryLockError};
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use std::{env, fs};
 
 const LIMIT: Duration = Duration::from_secs(90 * 60);
@@ -64,6 +64,7 @@ fn main() -> ExitCode {
         let runner = Runner {
             holder: env!("CARGO_PKG_NAME").to_owned(),
             limit: LIMIT,
+            now: Instant::now,
         };
         match command {
             Command::Run(claim) => {

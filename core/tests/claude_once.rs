@@ -5,7 +5,7 @@ use std::num::NonZeroI32;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 fn world(name: &str, body: &str) -> PathBuf {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
@@ -29,11 +29,12 @@ fn machine(dir: &Path) -> Command {
     machine
 }
 
-fn run(dir: &Path, context: &[u8]) -> delegate::Exit {
+fn run(dir: &Path, context: &[u8], now: fn() -> Instant) -> delegate::Exit {
     delegate::run(
         machine(dir),
         context.to_vec(),
         Duration::from_secs(10),
+        now,
         |_| Ok(()),
     )
     .unwrap()
@@ -50,7 +51,7 @@ printf '{"type":"system","subtype":"init","session_id":"%s"}\n' "$2"
 printf '{"type":"result","subtype":"success","is_error":false,"result":"the answer\\n","session_id":"%s"}\n' "$2"
 printf 'a warning' >&2"#,
     );
-    let exit = run(&dir, b"request 2\nhi\n");
+    let exit = run(&dir, b"request 2\nhi\n", Instant::now);
     assert_eq!(exit.end, End::Answered);
     assert_eq!(exit.stdout, b"the answer\n");
     let trace = String::from_utf8(exit.stderr).unwrap();
@@ -84,7 +85,7 @@ printf '{"type":"result","subtype":"success","is_error":true,"result":"a session
 printf 'why it stopped' >&2
 exit 1"#,
     );
-    let exit = run(&dir, b"request 2\nhi\n");
+    let exit = run(&dir, b"request 2\nhi\n", Instant::now);
     assert_eq!(
         exit.end,
         End::Unanswered(Abort::Exit(NonZeroI32::new(1).unwrap()))
@@ -103,7 +104,7 @@ fn a_stream_that_ends_on_no_result_is_no_answer() {
         r#"cat > /dev/null
 printf '{"type":"system","subtype":"init"}\n'"#,
     );
-    let exit = run(&dir, b"request 2\nhi\n");
+    let exit = run(&dir, b"request 2\nhi\n", Instant::now);
     assert_eq!(
         exit.end,
         End::Unanswered(Abort::Exit(NonZeroI32::new(4).unwrap()))
@@ -128,6 +129,7 @@ printf '{"type":"result","subtype":"success","is_error":false,"result":"done"}\n
             machine,
             b"request 2\nhi\n".to_vec(),
             Duration::from_secs(10),
+            Instant::now,
             |bytes| piece.send(bytes.to_vec()).map_err(std::io::Error::other),
         )
     });
