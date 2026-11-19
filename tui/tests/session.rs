@@ -21,15 +21,17 @@ const AREA: Rect = Rect {
     height: 30,
 };
 
-fn shows(state: &State, text: &str) -> bool {
+fn screen(state: &State) -> String {
     let mut buf = Buffer::empty(AREA);
     state.render(AREA, &mut buf);
-    (0..AREA.height).any(|y| {
-        (0..AREA.width)
-            .filter_map(|x| buf.cell((x, y)).map(|cell| cell.symbol().to_owned()))
-            .collect::<String>()
-            .contains(text)
-    })
+    (0..AREA.height)
+        .map(|y| {
+            (0..AREA.width)
+                .filter_map(|x| buf.cell((x, y)).map(|cell| cell.symbol().to_owned()))
+                .chain(["\n".to_owned()])
+                .collect::<String>()
+        })
+        .collect()
 }
 
 const MACHINE: &[u8] = b"interface 17\npraxis-tui 3f9a2c\n";
@@ -80,7 +82,7 @@ fn a_person_builds_a_graph_and_reads_it_back() {
         "~/a-test/.praxis".to_owned(),
         0,
     );
-    assert!(shows(&state, "No claims here. C makes one."));
+    assert!(screen(&state).contains("No claims here. C makes one."));
     let mut go = |state: State, keys: &[K]| {
         keys.iter()
             .flat_map(|key| match key {
@@ -110,12 +112,12 @@ fn a_person_builds_a_graph_and_reads_it_back() {
         state,
         &[Text("C"), Text("Ship the TUI"), Code(KeyCode::Enter)],
     );
-    assert!(shows(&state, "px-1 Ship the TUI"));
+    assert!(screen(&state).contains("px-1 Ship the TUI"));
     let state = go(
         state,
         &[Text("N"), Text("Draw the list"), Code(KeyCode::Enter)],
     );
-    assert!(shows(&state, "└─ ○"));
+    assert!(screen(&state).contains("└─ ○"));
     let state = go(
         state,
         &[
@@ -125,8 +127,8 @@ fn a_person_builds_a_graph_and_reads_it_back() {
             Code(KeyCode::Enter),
         ],
     );
-    assert!(shows(&state, "├─ ○"));
-    assert!(shows(&state, "px-3 Write the pane"));
+    assert!(screen(&state).contains("├─ ○"));
+    assert!(screen(&state).contains("px-3 Write the pane"));
 
     let state = go(
         state,
@@ -140,19 +142,19 @@ fn a_person_builds_a_graph_and_reads_it_back() {
             Code(KeyCode::Enter),
         ],
     );
-    assert!(shows(&state, "needed by px-3"));
+    assert!(screen(&state).contains("needed by px-3"));
     let state = go(state, &[Code(KeyCode::Tab), Text("U")]);
-    assert!(shows(&state, "supersede has no converse create"));
+    assert!(screen(&state).contains("supersede has no converse create"));
     let state = go(state, &[Code(KeyCode::BackTab)]);
 
     let state = go(
         state,
         &[Text("P"), Text("a two-pane layout"), Code(KeyCode::Enter)],
     );
-    assert!(shows(&state, "◉"));
-    assert!(shows(&state, "a two-pane layout"));
+    assert!(screen(&state).contains("◉"));
+    assert!(screen(&state).contains("a two-pane layout"));
     let state = go(state, &[Text("A")]);
-    assert!(shows(&state, "● "));
+    assert!(screen(&state).contains("● "));
 
     let state = go(
         state,
@@ -163,32 +165,32 @@ fn a_person_builds_a_graph_and_reads_it_back() {
             Code(KeyCode::Enter),
         ],
     );
-    assert!(shows(&state, "◉ px-4"));
-    assert!(shows(&state, "│ Design the two panes"));
-    assert!(shows(&state, "proved · stale"));
+    assert!(screen(&state).contains("◉ px-4"));
+    assert!(screen(&state).contains("│ Design the two panes"));
+    assert!(screen(&state).contains("proved · stale"));
 
     let state = go(
         state,
         &[Code(KeyCode::Tab), Code(KeyCode::Tab), Text("g"), Text("A")],
     );
-    assert!(shows(&state, "unresolved parts block accept"));
+    assert!(screen(&state).contains("unresolved parts block accept"));
 
     let state = go(state, &[Text("/"), Text("pane"), Code(KeyCode::Enter)]);
-    assert!(shows(&state, "supersede   (match \"pane\")"));
-    assert!(shows(&state, "px-3 Write the pane"));
-    assert!(!shows(&state, "Draw the list"));
+    assert!(screen(&state).contains("supersede   (match \"pane\")"));
+    assert!(screen(&state).contains("px-3 Write the pane"));
+    assert!(!screen(&state).contains("Draw the list"));
     let state = go(state, &[Text("/")]);
-    assert!(shows(&state, "search: pane"));
+    assert!(screen(&state).contains("search: pane"));
     let state = go(state, &[Control('u'), Code(KeyCode::Enter)]);
-    assert!(shows(&state, "supersede   * "));
-    assert!(shows(&state, "Draw the list"));
+    assert!(screen(&state).contains("supersede   * "));
+    assert!(screen(&state).contains("Draw the list"));
 
     let state = go(state, &[Text(" "), Text("f")]);
     assert_eq!(std::fs::read_to_string(&focus).unwrap(), "px-1\n");
-    assert!(shows(&state, "supersede   focus "));
-    assert!(!shows(&state, "Draw the list"));
+    assert!(screen(&state).contains("supersede   focus "));
+    assert!(!screen(&state).contains("Draw the list"));
     let state = go(state, &[Text("f")]);
-    assert!(shows(&state, "Draw the list"));
+    assert!(screen(&state).contains("Draw the list"));
 
     let state = go(
         state,
@@ -199,16 +201,16 @@ fn a_person_builds_a_graph_and_reads_it_back() {
             Code(KeyCode::Enter),
         ],
     );
-    assert!(shows(&state, "expected a set, found the end of the query"));
+    assert!(screen(&state).contains("expected a set, found the end of the query"));
     let state = go(state, &[Code(KeyCode::Esc)]);
 
     let state = go(state, &[Text("[")]);
-    assert!(shows(&state, "at #6 of #7, read-only"));
-    assert!(shows(&state, "px-4 Design the pane"));
+    assert!(screen(&state).contains("at #6 of #7, read-only"));
+    assert!(screen(&state).contains("px-4 Design the pane"));
     let state = go(state, &[Text("A")]);
-    assert!(shows(&state, "time mode is read-only"));
+    assert!(screen(&state).contains("time mode is read-only"));
     let state = go(state, &[Text("]")]);
-    assert!(shows(&state, "live #7"));
+    assert!(screen(&state).contains("live #7"));
 
     let state = go(
         state,
@@ -219,12 +221,12 @@ fn a_person_builds_a_graph_and_reads_it_back() {
             Code(KeyCode::Enter),
         ],
     );
-    assert!(shows(&state, "└─ ◉"));
-    assert!(shows(&state, "px-5 Ship the panes"));
+    assert!(screen(&state).contains("└─ ◉"));
+    assert!(screen(&state).contains("px-5 Ship the panes"));
 
     let state = go(state, &[Text("?")]);
-    assert!(shows(&state, " keys "));
-    assert!(shows(&state, "Ctrl-C"));
+    assert!(screen(&state).contains(" keys "));
+    assert!(screen(&state).contains("Ctrl-C"));
     let quit = KeyEvent::new(KeyCode::Char('q'), KeyModifiers::NONE);
     assert!(perform(&mut conn, &shell(&focus), state, Input::Key(quit)).is_none());
     std::fs::remove_dir_all(&dir).unwrap();
@@ -308,20 +310,17 @@ fn m_queues_the_claim_and_w_drains_it_in_the_background() {
     );
     let key = |c: char| Input::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::SHIFT));
     let state = perform(&mut conn, &shell, state, key('M')).expect("M does not quit");
-    assert!(shows(&state, &format!("queued {claim}")));
-    assert!(shows(&state, &format!("{claim}  open · queued")));
-    assert!(shows(&state, "○ ◌"));
+    assert!(screen(&state).contains(&format!("queued {claim}")));
+    assert!(screen(&state).contains(&format!("{claim}  open · queued")));
+    assert!(screen(&state).contains("○ ◌"));
     let end = |state: State, conn: &mut store::Connection| {
         let state = perform(conn, &shell, state, key('W')).expect("W does not quit");
-        assert!(shows(&state, "draining the queue"));
+        assert!(screen(&state).contains("draining the queue"));
         let end = ends.recv_timeout(Duration::from_secs(10)).unwrap();
         perform(conn, &shell, state, end).expect("an end does not quit")
     };
     let state = end(state, &mut conn);
-    assert!(shows(
-        &state,
-        &format!("praxis: 0 machines in {}", dir.display())
-    ));
+    assert!(screen(&state).contains(&format!("praxis: 0 machines in {}", dir.display())));
     assert_eq!(store::snapshot(&conn).unwrap().queued, [claim.clone()]);
     let machine = dir.join(".praxis").join("machines").join("says-who");
     std::fs::write(
@@ -331,12 +330,9 @@ fn m_queues_the_claim_and_w_drains_it_in_the_background() {
     .unwrap();
     std::fs::set_permissions(&machine, std::fs::Permissions::from_mode(0o755)).unwrap();
     let state = end(state, &mut conn);
-    assert!(shows(
-        &state,
-        &format!("{claim}: answered, proved, accepted")
-    ));
-    assert!(shows(&state, "● "));
-    assert!(shows(&state, &format!("{claim}  true")));
+    assert!(screen(&state).contains(&format!("{claim}: answered, proved, accepted")));
+    assert!(screen(&state).contains("● "));
+    assert!(screen(&state).contains(&format!("{claim}  true")));
     let answer = store::proofs(&conn, &store::snapshot(&conn).unwrap())
         .unwrap()
         .get(&claim)
@@ -397,10 +393,9 @@ fn space_selects_m_queues_the_focus_set_and_one_w_drains_it() {
     );
     let end = ends.recv_timeout(Duration::from_secs(10)).unwrap();
     let state = perform(&mut conn, &shell, state, end).expect("an end does not quit");
-    assert!(shows(
-        &state,
-        &format!("{first}: answered, proved, accepted; {then}: answered, proved, accepted")
-    ));
+    assert!(screen(&state).contains(&format!(
+        "{first}: answered, proved, accepted; {then}: answered, proved, accepted"
+    )));
     let snapshot = store::snapshot(&conn).unwrap();
     assert_eq!(snapshot.truth, [first.clone(), then.clone()].into());
     assert_eq!(snapshot.proof.len(), 2);
@@ -427,7 +422,7 @@ fn the_detail_pane_lists_the_work_and_w_pages_the_proofs_trace() {
     );
     let key = |c: char| Input::Key(KeyEvent::from(KeyCode::Char(c)));
     let state = perform(&mut conn, &shell, state, key('w')).expect("w does not quit");
-    assert!(shows(&state, &format!("{claim} has no proof")));
+    assert!(screen(&state).contains(&format!("{claim} has no proof")));
     let fails: &[u8] = b"#!/bin/sh\nprintf failed >&2\nexit 1\n";
     let answers: &[u8] = b"#!/bin/sh\nprintf done\nprintf traced >&2\n";
     let machine = dir.join(".praxis").join("machines").join("the-machine");
@@ -467,10 +462,10 @@ fn the_detail_pane_lists_the_work_and_w_pages_the_proofs_trace() {
     assert_eq!(pages.try_recv().unwrap(), Page::Bytes(b"traced".to_vec()));
     let state = perform(&mut conn, &shell, state, key('[')).expect("[ does not quit");
     let state = perform(&mut conn, &shell, state, key('[')).expect("[ does not quit");
-    assert!(shows(&state, "at #1 of #3, read-only"));
-    assert!(rows.iter().all(|row| !shows(&state, row)));
+    assert!(screen(&state).contains("at #1 of #3, read-only"));
+    assert!(rows.iter().all(|row| !screen(&state).contains(row)));
     let state = perform(&mut conn, &shell, state, key('w')).expect("w does not quit");
-    assert!(shows(&state, &format!("{claim} has no proof")));
+    assert!(screen(&state).contains(&format!("{claim} has no proof")));
     assert!(pages.try_recv().is_err());
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -529,7 +524,7 @@ fn a_claim_in_flight_frames_the_detail_pane_and_moves_no_text() {
     });
     let (during, first) = look(&state, &heading);
     assert_eq!(during, before);
-    assert!(shows(&state, "in flight ─"));
+    assert!(screen(&state).contains("in flight ─"));
     let state = tick(state, &mut conn);
     let (_, second) = look(&state, &heading);
     assert!(

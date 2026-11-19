@@ -25,9 +25,9 @@ fn exit(code: i32) -> End {
     End::Unanswered(Abort::Exit(NonZeroI32::new(code).unwrap()))
 }
 
-fn gone(stdout: &[u8]) -> bool {
+fn probes_until_gone(stdout: &[u8]) -> Option<u32> {
     let pid = String::from_utf8_lossy(stdout).trim().to_owned();
-    (0..50).any(|_| {
+    (1..=50).find(|_| {
         std::thread::sleep(Duration::from_millis(20));
         !Command::new("/bin/kill")
             .args(["-0", &pid])
@@ -234,7 +234,7 @@ fn the_timeout_reaches_the_whole_group() {
     )
     .unwrap();
     assert_eq!(ran.end, End::Unanswered(Abort::Timeout(Status::Signal(15))));
-    assert!(gone(&ran.stdout));
+    assert!(probes_until_gone(&ran.stdout).is_some());
 }
 
 #[test]
@@ -249,6 +249,6 @@ fn what_the_delegate_leaves_running_dies_with_it() {
     )
     .unwrap();
     assert_eq!(ran.end, End::Answered);
-    assert!(gone(&ran.stdout));
+    assert!(probes_until_gone(&ran.stdout).is_some());
     assert!(started.elapsed() < Duration::from_secs(2));
 }

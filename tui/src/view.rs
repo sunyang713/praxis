@@ -67,12 +67,11 @@ fn colored(text: &str, world: &Structure) -> Vec<Span<'static>> {
         .collect()
 }
 
-fn flag(on: bool, glyph: &'static str, color: Color) -> Span<'static> {
-    if on {
-        Span::styled(glyph, Style::new().fg(color))
-    } else {
-        Span::raw(" ")
-    }
+fn flag(glyph: Option<&'static str>, color: Color) -> Span<'static> {
+    glyph.map_or_else(
+        || Span::raw(" "),
+        |glyph| Span::styled(glyph, Style::new().fg(color)),
+    )
 }
 
 fn truth(snapshot: &Snapshot, claim: &str) -> Span<'static> {
@@ -616,20 +615,25 @@ impl Widget for &State {
                         truth(snapshot, claim),
                         Span::raw(" "),
                         if snapshot.leased.contains(claim) {
-                            flag(
-                                true,
-                                SPINNER
-                                    .get(self.tick % SPINNER.len())
-                                    .copied()
-                                    .unwrap_or(" "),
-                                Color::Cyan,
-                            )
+                            flag(SPINNER.get(self.tick % SPINNER.len()).copied(), Color::Cyan)
                         } else {
-                            flag(queued.contains(claim.as_str()), QUEUED, Color::Blue)
+                            flag(
+                                queued.contains(claim.as_str()).then_some(QUEUED),
+                                Color::Blue,
+                            )
                         },
-                        flag(snapshot.stale.contains(claim), STALE, Color::Yellow),
-                        flag(replaced.contains(claim.as_str()), SUPERSEDED, Color::Red),
-                        flag(self.read.focus.contains(claim), FOCUS, Color::Magenta),
+                        flag(
+                            snapshot.stale.contains(claim).then_some(STALE),
+                            Color::Yellow,
+                        ),
+                        flag(
+                            replaced.contains(claim.as_str()).then_some(SUPERSEDED),
+                            Color::Red,
+                        ),
+                        flag(
+                            self.read.focus.contains(claim).then_some(FOCUS),
+                            Color::Magenta,
+                        ),
                         Span::raw(format!(" {claim} ")).dark_gray(),
                         Span::raw(
                             request(self, claim)
