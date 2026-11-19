@@ -418,7 +418,58 @@ flowchart TB
   classDef bad fill:#f8d7da
 ```
 
-Red is the violation, green is accepted, and yellow is the cause; each arrow runs from a claim to what it rests on. A contradiction singles out none of its NOT's premises, so each premise that was accepted before the change is a violation, here "the fleet serves peak load" and "peak load is 60,000", and a person's narrowing is what shows one of them alone. When that claim was only ever a conclusion, its provenance at t0 runs through the capacity to "the fleet has 100 nodes", the claim the person's revision replaced, so the cause is the same.
+Red is the violation, green is accepted, and yellow is the cause; each arrow runs from a claim to what it rests on. A contradiction singles out none of its NOT's premises, so an interface prints the contradiction once, under one premise that was accepted before the change, with the others on its line of reason; which premise heads it is the interface's choice, and a person's narrowing sets it. When that claim was only ever a conclusion, its provenance at t0 runs through the capacity to "the fleet has 100 nodes", the claim the person's revision replaced, so the cause is the same.
+
+#### What a person sees
+
+The graph before a change is taken as it reads, so an interface shows nothing that is accepted and unchanged. A person speaks in plain language through the ingest and sees what a change disturbs, and never a premise, a conclusion, or a NOT. The three screens below are illustrations, and none is built (PD79).
+
+A what-if:
+
+```text
+> what if we cut the fleet to 10 nodes?
+
+1 violation
+  The fleet serves peak load
+    cannot stand with: Capacity is 10,000 · Peak load is 60,000
+    cause: The fleet has 10 nodes   (your what-if)
+
+1 claim would change
+  Capacity is 100,000  ->  Capacity is 10,000
+```
+
+The what-if, changed until no violation is left:
+
+```text
+> and if each node also served 8,000?
+
+no violations
+
+2 claims would change
+  Capacity is 100,000  ->  Capacity is 80,000
+  Each node serves 1,000  ->  Each node serves 8,000
+
+1 claim not yet accepted in the world
+  Each node serves 8,000   (your what-if)
+```
+
+The what-if made real:
+
+```text
+> do it
+
+The fleet has 10 nodes        accepted by: the scaling machine, 14:02
+Each node serves 8,000        not accepted: the load test exited 1
+```
+
+| Shown | Meaning |
+|---|---|
+| violations | what a change makes worse, each with its cause |
+| claims that would change | what a change replaces by a revision |
+| claims not yet accepted | the work still to do |
+| contested claims | where machines disagree, each machine named |
+
+Each line opens into its provenance, down to the machines, and under a what-if the what-if machine is among them.
 
 ### The lease
 
@@ -886,5 +937,5 @@ This file holds what is decided and built. djs keeps the open questions and the 
 | PD76 | One kind of claim, in Praxis's own words. A claim with premises takes no noun: "a claim with premises" describes it. The Claims section's table fixes each word; a thing with no word there is described in those words, and another field's word for it is a reference, never a replacement. User, 2026-11-18: "WHY DOES THIS CLAIM HAVE A SPECIAL NOUN FOR IT? WHY IS IT DIFFERENT FROM OTHER CLAIMS?"; "I prefer our words so far. fewer vocabulary, derived or explicit description preferred over a new word (e.g. "a claim with premises" > justification)." | 2026-11-18 |
 | PD77 | Truth over time. A point in time is an execution with every execution it names. The graph at a point is every claim written by then, each at its latest revision. The diff of two points is the claims whose standing differs. A revision starts work: each claim that names the revised claim is built again with the revision in its place and queued, and a machine that runs on it may revise its conclusion, which starts the same work one claim further on. A what-if is that work in a store of its own. A violation is a claim that the diff shows no longer accepted or newly in a contradiction, and its cause is the revision that started the change, found in the violation's provenance: the claims it rests on, where "trace" stays a machine's stderr. Decided, not built; the fleet is its example (Claims). User, 2026-11-18: "before and after graphs are like git commits, which will have a diff. no?", an analogy the user called "not an exact analogy"; on the work a revision starts: "we can literally just code that in"; "they should see a plain and simple: "violation: The fleet serves peak load" in red, and they should be able to "trace" the provenance of this violation, in this candidate truth graph, to which 'claim' caused it."; "OK. if this works, then this works. this is exactly what I want."; on "provenance" for that path: "your recommendation works." Since PD78, a machine writes no claim, and a revision of a conclusion is written through an interface. Since PD80, a what-if is the what-if machine's, or a copy of the world with a store of its own. | 2026-11-18 |
 | PD78 | A machine writes no claim and has no notion of the graph. Claims are written through interfaces only. The ingest is an interface: plain language goes in, from a chat window or a stream, and claims are written; it reads nothing out of the graph on its own, and no change runs it. A person also writes and alters claims directly, through the TUI. Decided, not built (Claims). User, 2026-11-18: "I don't think a machine should have any concept of "proposing new claims". we stick to the concept: machines do not understand graphs."; "the same system that ingests 'generic inputs' and transforms them into 'valid claims with statement fidelity', we can reuse the "singular ingest" for emergent claims as well"; ""ingest" is purely ingest. it is a 'messy' interface into the purity of Praxis."; "I could attempt to add or alter claims on the graph *directly* from the TUI. that means altering the graph directly, bypassing ingest. I could *also* chat into a simple "chat window" for ingest." | 2026-11-18 |
-| PD79 | Reconciliation is the run of the queue, the build's drain under its new name, and no layer stands beside it; the graph starts nothing. A queue entry names a claim and a machine. A claim built again is queued for the machines that accepted the claim it revises. Realizing and a what-if are one reconciliation, and differ in the machine an entry names. An environment is a set of executions that count, named by its user. A violation is a claim whose standing a change made worse, with every accepted claim watched, since the graph before a change is taken as it reads. The entry's two names, the rule for a claim built again, the environment, and the violation's wording are the agent's, put to the user and met with no objection. Decided, not built (Claims). User, 2026-11-18: "reconciliation, like k8s, seems right."; "is "reconciliation" still a real layer? at this point, it feels like the "reconciliation" strategy is mostly just "the adjacent mirroring graph of machines per claim""; "let's rename the drain 'reconciliation'."; "like an implicit math function, a graph is "assumed true""; "an environment is *defined* by its variables"; on a claim that stops following and a claim in a contradiction read as one violation: "if they read the same to the end-user, I don't see how or why we differentiate their 'implementation' under the hood."; on the two reasons a claim is accepted: "OK, that helped. I suspect I will ask about this again, but for now, I think it actually does stay consistent."; "there are two: one is "realize to truth" which means send the message and deploy, like a build system. the other is "what-if""; "auto resolve the graph, in a loop, until it's green, or there's a contradiction. this is the 'hands-free' attitude of AI usage, and in theory, is my "golden happy case scenario"." | 2026-11-18 |
+| PD79 | Reconciliation is the run of the queue, the build's drain under its new name, and no layer stands beside it; the graph starts nothing. A queue entry names a claim and a machine. A claim built again is queued for the machines that accepted the claim it revises. Realizing and a what-if are one reconciliation, and differ in the machine an entry names. An environment is a set of executions that count, named by its user. A violation is a claim whose standing a change made worse, with every accepted claim watched, since the graph before a change is taken as it reads. The entry's two names, the rule for a claim built again, the environment, and the violation's wording are the agent's, put to the user and met with no objection. Decided, not built (Claims). User, 2026-11-18: "reconciliation, like k8s, seems right."; "is "reconciliation" still a real layer? at this point, it feels like the "reconciliation" strategy is mostly just "the adjacent mirroring graph of machines per claim""; "let's rename the drain 'reconciliation'."; "like an implicit math function, a graph is "assumed true""; "an environment is *defined* by its variables"; on a claim that stops following and a claim in a contradiction read as one violation: "if they read the same to the end-user, I don't see how or why we differentiate their 'implementation' under the hood."; on the two reasons a claim is accepted: "OK, that helped. I suspect I will ask about this again, but for now, I think it actually does stay consistent."; "there are two: one is "realize to truth" which means send the message and deploy, like a build system. the other is "what-if""; "auto resolve the graph, in a loop, until it's green, or there's a contradiction. this is the 'hands-free' attitude of AI usage, and in theory, is my "golden happy case scenario"."; on the three screens under What a person sees: "the three illustrations of what the end user sees is great, actually. I did like that." | 2026-11-18 |
 | PD80 | The what-if machine is a machine that does nothing and exits 0. In a what-if, reconciliation starts it on the claim to be supposed. Its executions count only when a query counts them, so no claim is typed and no read is new, and a contradiction under it shows the what-if machine at the foot of its provenance. So that the read as it stands is untouched, an accepted claim keeps its place until a revision of it is accepted: the agent's rule, which the walk-through of the two reads needs. Where the world can be copied, a what-if may be done in fact, in a copy that holds a store of its own. Decided, not built (Claims). User, 2026-11-18: "the secret here is that there is a "what-if" machine that *accepts* a supposed node with the guarantee that there are no side-effects. from the graph's perspective, there is no typed nodes."; "the user can see at the very bottom, the leaf node that was accepted under the "what-if" machine, not a "real" machine."; on a command that does nothing and exits 0, whose accepts count only when a query asks: "yes, the what-if machine is that. I think that's great."; on a what-if as a worktree with its own store: "yes it does; but that's for code and git." | 2026-11-18 |
