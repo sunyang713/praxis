@@ -325,7 +325,7 @@ fn m_queues_the_claim_and_w_drains_it_in_the_background() {
     let machine = dir.join(".praxis").join("machines").join("says-who");
     std::fs::write(
         &machine,
-        "#!/bin/sh\nprintf '%s %s' \"$PPID\" \"$(ps -o pgid= -p \"$PPID\" | tr -d ' ')\"\n",
+        "#!/bin/sh\nprintf '%s %s' \"$PPID\" \"$(/usr/bin/python3 -c 'import os, sys; print(os.getpgid(int(sys.argv[1])))' \"$PPID\")\"\n",
     )
     .unwrap();
     std::fs::set_permissions(&machine, std::fs::Permissions::from_mode(0o755)).unwrap();
