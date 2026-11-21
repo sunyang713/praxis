@@ -11,7 +11,10 @@ trap 'rm -f "$said" "$stream" "$code" "$answer"' EXIT
 	{
 		printf '%s\n\n' "You are a machine in Praxis, judging one claim. After this paragraph comes the claim's context as records, each a header line \`<key> <byte length>\`, then exactly that many bytes, then a newline. \`statement\` is what the claim states. When \`premise\` records follow it, the statement is empty, and the claim states that its premises give its \`conclusion\`, or, with no \`conclusion\`, that its premises are not all true. Judge whether the claim is true, and do the work that takes. Reply with your reasons, then a last line that is exactly \`accepted\` when the claim is true and \`not accepted\` otherwise."
 		cat
-	} | claude -p --session-id "$session" --output-format stream-json --verbose 2>"$said" || status=$?
+	} | claude -p --session-id "$session" \
+		--model 'opus[1m]' --permission-mode auto \
+		--safe-mode --setting-sources '' --strict-mcp-config \
+		--output-format stream-json --verbose 2>"$said" || status=$?
 	printf '%s\n' "$status" >"$code"
 } | tee "$stream" >&2
 cat "$said" >&2
