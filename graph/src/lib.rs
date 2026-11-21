@@ -1,19 +1,27 @@
-use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
-use std::collections::{BTreeMap, BTreeSet};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeSet;
 use std::fmt;
-use std::num::NonZeroI32;
+use std::ops::ControlFlow;
 use std::time::Duration;
 
 #[derive(Debug)]
 pub enum Error {
     Sql(rusqlite::Error),
     NoClaim(String),
-    NoNewClaim(usize),
+    Refused(Refusal),
     Held(String),
     Lapsed(String),
-    Cycle,
     UnknownEvent(String),
-    UnknownEnd(String, i32),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    NoStatement,
+    StatementBesidePremises,
+    ConclusionAlone,
+    ConclusionWithPremises(String),
+    RevisionOfItself,
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -24,17 +32,31 @@ impl From<rusqlite::Error> for Error {
     }
 }
 
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoStatement => f.write_str("a claim with no premises has a statement"),
+            Self::StatementBesidePremises => {
+                f.write_str("a claim with premises has an empty statement")
+            }
+            Self::ConclusionAlone => f.write_str("a claim with a conclusion has premises"),
+            Self::ConclusionWithPremises(id) => {
+                write!(f, "the conclusion {id} has premises of its own")
+            }
+            Self::RevisionOfItself => f.write_str("a claim is no revision of itself"),
+        }
+    }
+}
+
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Sql(e) => write!(f, "{e}"),
             Self::NoClaim(id) => write!(f, "no claim {id}"),
-            Self::NoNewClaim(i) => write!(f, "compose has no new claim {i}"),
+            Self::Refused(why) => write!(f, "{why}"),
             Self::Held(id) => write!(f, "a live lease holds {id}"),
             Self::Lapsed(id) => write!(f, "the lease on {id} lapsed or was superseded"),
-            Self::Cycle => write!(f, "compose would close a cycle"),
             Self::UnknownEvent(kind) => write!(f, "unknown event type {kind}"),
-            Self::UnknownEnd(end, code) => write!(f, "no end is {end} with code {code}"),
         }
     }
 }
@@ -44,49 +66,49 @@ impl std::error::Error for Error {
         match self {
             Self::Sql(e) => Some(e),
             Self::NoClaim(_)
-            | Self::NoNewClaim(_)
+            | Self::Refused(_)
             | Self::Held(_)
             | Self::Lapsed(_)
-            | Self::Cycle
-            | Self::UnknownEvent(_)
-            | Self::UnknownEnd(..) => None,
+            | Self::UnknownEvent(_) => None,
         }
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Ref {
-    New(usize),
-    Existing(String),
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Compose {
-    pub claims: Vec<String>,
-    pub parts: Vec<(Ref, Ref)>,
-    pub deps: Vec<(Ref, Ref)>,
-    pub supersedes: Vec<(Ref, Ref)>,
+pub struct Parts {
+    pub statement: Vec<u8>,
+    pub premises: BTreeSet<String>,
+    pub conclusion: Option<String>,
 }
 
-pub type Edges = Vec<(String, String)>;
+impl Parts {
+    pub fn id(&self) -> String {
+        entry_id(
+            "claim",
+            &[
+                self.premises
+                    .iter()
+                    .map(|premise| format!("premise {premise}\n"))
+                    .chain(
+                        self.conclusion
+                            .iter()
+                            .map(|conclusion| format!("conclusion {conclusion}\n")),
+                    )
+                    .chain([String::from("\n")])
+                    .collect::<String>()
+                    .as_bytes(),
+                self.statement.as_slice(),
+            ]
+            .concat(),
+        )
+    }
+}
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Event {
-    Claim {
-        request: String,
-    },
-    Compose {
-        claims: Edges,
-        parts: Edges,
-        deps: Edges,
-        supersedes: Edges,
-    },
-    Revise {
-        request: String,
-    },
-    Prove(Work),
-    Accept,
-    Reject,
+fn entry_id(word: &str, content: &[u8]) -> String {
+    Sha256::digest([format!("{word} {}\0", content.len()).as_bytes(), content].concat())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -97,93 +119,53 @@ pub struct Work {
     pub answer: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum End {
-    Answered,
-    Exit(NonZeroI32),
-    Signal(i32),
-    Timeout(i32),
-}
-
-impl End {
-    fn columns(self) -> (&'static str, i32) {
-        match self {
-            Self::Answered => ("answered", 0),
-            Self::Exit(code) => ("exit", code.get()),
-            Self::Signal(signal) => ("signal", signal),
-            Self::Timeout(code) => ("timeout", code),
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Execution {
-    pub id: i64,
-    pub claim: String,
+    pub id: String,
     pub work: Work,
-    pub end: End,
-    pub started: String,
-    pub ended: String,
+    pub code: i32,
+    pub time: String,
 }
 
-impl Event {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Detail {
+    Claim(Parts),
+    Revise { of: String },
+    Execute(Execution),
+}
+
+impl Detail {
     pub fn kind(&self) -> &'static str {
         match self {
-            Self::Claim { .. } => "claim",
-            Self::Compose { .. } => "compose",
+            Self::Claim(_) => "claim",
             Self::Revise { .. } => "revise",
-            Self::Prove(_) => "prove",
-            Self::Accept => "accept",
-            Self::Reject => "reject",
+            Self::Execute(_) => "execute",
         }
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Entry {
+pub struct Event {
     pub seq: i64,
     pub claim: String,
     pub ts: String,
-    pub event: Event,
-}
-
-impl Entry {
-    pub fn names(&self) -> BTreeSet<&str> {
-        let detail: Vec<&str> = match &self.event {
-            Event::Compose {
-                claims,
-                parts,
-                deps,
-                supersedes,
-            } => claims
-                .iter()
-                .map(|(id, _)| id.as_str())
-                .chain(
-                    [parts, deps, supersedes]
-                        .into_iter()
-                        .flatten()
-                        .flat_map(|(a, b)| [a.as_str(), b.as_str()]),
-                )
-                .collect(),
-            Event::Claim { .. }
-            | Event::Revise { .. }
-            | Event::Prove(_)
-            | Event::Accept
-            | Event::Reject => Vec::new(),
-        };
-        std::iter::once(self.claim.as_str()).chain(detail).collect()
-    }
+    pub detail: Detail,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Token {
     claim: String,
+    machine: String,
     epoch: i64,
 }
 
 impl Token {
     pub fn claim(&self) -> &str {
         &self.claim
+    }
+
+    pub fn machine(&self) -> &str {
+        &self.machine
     }
 
     pub fn epoch(&self) -> i64 {
@@ -196,98 +178,301 @@ pub fn init(conn: &Connection) -> Result<()> {
         .map_err(Error::from)
 }
 
-pub fn claim(conn: &mut Connection, request: &str) -> Result<String> {
-    append(conn, None, |tx| {
-        fresh(tx, 1).map(|ids| {
-            let id = ids.concat();
-            (
-                id.clone(),
-                Event::Claim {
-                    request: request.to_owned(),
-                },
-                id,
+pub fn claim(conn: &mut Connection, parts: &Parts) -> Result<String> {
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let id = put(&tx, parts)?;
+    tx.commit()?;
+    Ok(id)
+}
+
+const BUILT_FROM: &str = "
+SELECT p.claim FROM premise p
+WHERE p.premise = ?1
+  AND NOT EXISTS (
+    SELECT 1 FROM revision r WHERE r.of = p.claim
+      AND r.seq > coalesce((SELECT max(i.seq) FROM revision i WHERE i.claim = p.claim), 0))
+ORDER BY p.claim";
+
+const QUEUE_FOR_ITS_ACCEPTS: &str = "
+INSERT INTO queue (claim, machine)
+SELECT DISTINCT ?1, e.machine FROM log_execute e JOIN log l ON l.seq = e.seq
+WHERE l.claim = ?2 AND e.code = 0
+ORDER BY e.machine";
+
+pub fn revise(conn: &mut Connection, parts: &Parts, of: &str) -> Result<String> {
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    known(&tx, of)?;
+    let id = put(&tx, parts)?;
+    (id != of)
+        .then_some(())
+        .ok_or(Error::Refused(Refusal::RevisionOfItself))?;
+    match std::iter::repeat(()).try_fold(vec![(id.clone(), of.to_owned())], |revisions, ()| {
+        match revisions
+            .iter()
+            .map(|(revision, of)| {
+                append(&tx, None, revision, &Detail::Revise { of: of.clone() })?;
+                tx.prepare_cached(BUILT_FROM)?
+                    .query_map([of], |r| r.get::<_, String>(0))?
+                    .collect::<rusqlite::Result<Vec<String>>>()?
+                    .into_iter()
+                    .map(|from| {
+                        let named = self::parts(&tx, &from)?;
+                        let again = put(
+                            &tx,
+                            &Parts {
+                                premises: named
+                                    .premises
+                                    .iter()
+                                    .map(|premise| {
+                                        if premise == of {
+                                            revision.clone()
+                                        } else {
+                                            premise.clone()
+                                        }
+                                    })
+                                    .collect(),
+                                ..named
+                            },
+                        )?;
+                        tx.execute(QUEUE_FOR_ITS_ACCEPTS, params![again, from])?;
+                        Ok((again, from))
+                    })
+                    .collect::<Result<Vec<_>>>()
+            })
+            .collect::<Result<Vec<_>>>()
+        {
+            Err(e) => ControlFlow::Break(Err(e)),
+            Ok(built) if built.iter().all(Vec::is_empty) => ControlFlow::Break(Ok(())),
+            Ok(built) => ControlFlow::Continue(built.concat()),
+        }
+    }) {
+        ControlFlow::Break(ended) => ended,
+        ControlFlow::Continue(_) => Ok(()),
+    }?;
+    tx.commit()?;
+    Ok(id)
+}
+
+pub fn execute(
+    conn: &mut Connection,
+    fence: Option<&Token>,
+    claim: &str,
+    work: &Work,
+    code: i32,
+) -> Result<String> {
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    known(&tx, claim)?;
+    let time: String = tx.query_row("SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", [], |r| {
+        r.get(0)
+    })?;
+    let id = entry_id(
+        "execution",
+        format!(
+            "machine {}\nclaim {claim}\nexit {code}\nanswer {}\ntime {time}\n",
+            work.machine, work.answer
+        )
+        .as_bytes(),
+    );
+    append(
+        &tx,
+        fence,
+        claim,
+        &Detail::Execute(Execution {
+            id: id.clone(),
+            work: work.clone(),
+            code,
+            time,
+        }),
+    )?;
+    tx.commit()?;
+    Ok(id)
+}
+
+fn known(conn: &Connection, id: &str) -> Result<i64> {
+    conn.query_row(
+        "SELECT seq FROM log WHERE claim = ?1 AND type = 'claim'",
+        [id],
+        |r| r.get(0),
+    )
+    .optional()?
+    .ok_or_else(|| Error::NoClaim(id.to_owned()))
+}
+
+fn put(conn: &Connection, parts: &Parts) -> Result<String> {
+    match (
+        parts.statement.is_empty(),
+        parts.premises.is_empty(),
+        &parts.conclusion,
+    ) {
+        (true, true, None) => Err(Refusal::NoStatement),
+        (_, true, Some(_)) => Err(Refusal::ConclusionAlone),
+        (false, false, _) => Err(Refusal::StatementBesidePremises),
+        (false, true, None) | (true, false, _) => Ok(()),
+    }
+    .map_err(Error::Refused)?;
+    parts
+        .premises
+        .iter()
+        .map(|premise| known(conn, premise))
+        .collect::<Result<Vec<i64>>>()?;
+    parts
+        .conclusion
+        .iter()
+        .map(|conclusion| match self::parts(conn, conclusion) {
+            Ok(named) if named.premises.is_empty() => Ok(()),
+            Ok(_) => Err(Error::Refused(Refusal::ConclusionWithPremises(
+                conclusion.clone(),
+            ))),
+            Err(e) => Err(e),
+        })
+        .collect::<Result<Vec<()>>>()?;
+    let id = parts.id();
+    match known(conn, &id) {
+        Ok(_) => Ok(id),
+        Err(Error::NoClaim(_)) => {
+            append(conn, None, &id, &Detail::Claim(parts.clone())).map(|()| id)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+fn append(conn: &Connection, fence: Option<&Token>, claim: &str, detail: &Detail) -> Result<()> {
+    let seq: i64 = conn.query_row(
+        "INSERT INTO log (claim, type) VALUES (?1, ?2) RETURNING seq",
+        params![claim, detail.kind()],
+        |r| r.get(0),
+    )?;
+    fence
+        .map(|token| {
+            conn.execute(
+                "INSERT INTO log_fence (seq, machine, epoch) VALUES (?1, ?2, ?3)",
+                params![seq, token.machine, token.epoch],
             )
         })
-    })
-}
-
-pub fn compose(conn: &mut Connection, parent: &str, plan: &Compose) -> Result<Vec<String>> {
-    append(conn, None, |tx| {
-        let ids = fresh(tx, plan.claims.len())?;
-        let at = |r: &Ref| match r {
-            Ref::New(i) => ids.get(*i).cloned().ok_or(Error::NoNewClaim(*i)),
-            Ref::Existing(id) => exists(tx, id)?
-                .then(|| id.clone())
-                .ok_or_else(|| Error::NoClaim(id.clone())),
-        };
-        let resolve = |edges: &[(Ref, Ref)]| {
-            edges
+        .transpose()?;
+    match detail {
+        Detail::Claim(parts) => {
+            conn.execute(
+                "INSERT INTO log_claim (seq, statement) VALUES (?1, ?2)",
+                params![seq, parts.statement],
+            )?;
+            parts
+                .premises
                 .iter()
-                .map(|(a, b)| Ok((at(a)?, at(b)?)))
-                .collect::<Result<Edges>>()
-        };
-        let event = Event::Compose {
-            claims: ids
+                .map(|premise| {
+                    conn.execute(
+                        "INSERT INTO log_claim_premise (seq, premise) VALUES (?1, ?2)",
+                        params![seq, premise],
+                    )
+                })
+                .collect::<rusqlite::Result<Vec<usize>>>()?;
+            parts
+                .conclusion
                 .iter()
-                .cloned()
-                .zip(plan.claims.iter().cloned())
-                .collect(),
-            parts: resolve(&plan.parts)?,
-            deps: resolve(&plan.deps)?,
-            supersedes: resolve(&plan.supersedes)?,
-        };
-        Ok((parent.to_owned(), event, ids))
-    })
-}
-
-pub fn revise(conn: &mut Connection, claim: &str, request: &str) -> Result<()> {
-    append(conn, None, |_| {
-        Ok((
-            claim.to_owned(),
-            Event::Revise {
-                request: request.to_owned(),
-            },
-            (),
-        ))
-    })
-}
-
-pub fn prove(conn: &mut Connection, claim: &str, work: &Work) -> Result<()> {
-    append(conn, None, |_| {
-        Ok((claim.to_owned(), Event::Prove(work.clone()), ()))
-    })
-}
-
-pub fn prove_holding(conn: &mut Connection, token: &Token, work: &Work) -> Result<()> {
-    append(conn, Some(token.epoch), |_| {
-        Ok((token.claim.clone(), Event::Prove(work.clone()), ()))
-    })
-}
-
-pub fn record(conn: &Connection, claim: &str, work: &Work, end: End, started: f64) -> Result<()> {
-    let (end, code) = end.columns();
-    conn.execute(
-        "INSERT INTO work (claim, machine, context, trace, answer, \"end\", code, started)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, strftime('%Y-%m-%dT%H:%M:%fZ', ?8, 'unixepoch'))",
-        params![
-            claim,
-            work.machine,
-            work.context,
-            work.trace,
-            work.answer,
-            end,
-            code,
-            started
-        ],
-    )
-    .map(drop)
+                .map(|conclusion| {
+                    conn.execute(
+                        "INSERT INTO log_claim_conclusion (seq, conclusion) VALUES (?1, ?2)",
+                        params![seq, conclusion],
+                    )
+                })
+                .collect::<rusqlite::Result<Vec<usize>>>()
+                .map(drop)
+        }
+        Detail::Revise { of } => conn
+            .execute(
+                "INSERT INTO log_revise (seq, of) VALUES (?1, ?2)",
+                params![seq, of],
+            )
+            .map(drop),
+        Detail::Execute(execution) => conn
+            .execute(
+                "INSERT INTO log_execute (seq, id, machine, code, answer, time, context, trace)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![
+                    seq,
+                    execution.id,
+                    execution.work.machine,
+                    execution.code,
+                    execution.work.answer,
+                    execution.time,
+                    execution.work.context,
+                    execution.work.trace
+                ],
+            )
+            .map(drop),
+    }
     .map_err(Error::from)
+}
+
+fn entry(conn: &Connection, seq: i64) -> rusqlite::Result<Parts> {
+    Ok(Parts {
+        statement: conn
+            .prepare_cached("SELECT statement FROM log_claim WHERE seq = ?1")?
+            .query_row([seq], |r| r.get(0))?,
+        premises: conn
+            .prepare_cached("SELECT premise FROM log_claim_premise WHERE seq = ?1")?
+            .query_map([seq], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?,
+        conclusion: conn
+            .prepare_cached("SELECT conclusion FROM log_claim_conclusion WHERE seq = ?1")?
+            .query_row([seq], |r| r.get(0))
+            .optional()?,
+    })
+}
+
+pub fn parts(conn: &Connection, claim: &str) -> Result<Parts> {
+    entry(conn, known(conn, claim)?).map_err(Error::from)
+}
+
+pub fn log(conn: &Connection) -> Result<Vec<Event>> {
+    let rows: Vec<(i64, String, String, String)> = conn
+        .prepare("SELECT seq, claim, type, ts FROM log ORDER BY seq")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    rows.into_iter()
+        .map(|(seq, claim, kind, ts)| {
+            let detail = match kind.as_str() {
+                "claim" => Ok(Detail::Claim(entry(conn, seq)?)),
+                "revise" => Ok(Detail::Revise {
+                    of: conn
+                        .prepare_cached("SELECT of FROM log_revise WHERE seq = ?1")?
+                        .query_row([seq], |r| r.get(0))?,
+                }),
+                "execute" => Ok(Detail::Execute(
+                    conn.prepare_cached(
+                        "SELECT id, machine, context, trace, answer, code, time
+                         FROM log_execute WHERE seq = ?1",
+                    )?
+                    .query_row([seq], |r| {
+                        Ok(Execution {
+                            id: r.get(0)?,
+                            work: Work {
+                                machine: r.get(1)?,
+                                context: r.get(2)?,
+                                trace: r.get(3)?,
+                                answer: r.get(4)?,
+                            },
+                            code: r.get(5)?,
+                            time: r.get(6)?,
+                        })
+                    })?,
+                )),
+                other => Err(Error::UnknownEvent(other.to_owned())),
+            }?;
+            Ok(Event {
+                seq,
+                claim,
+                ts,
+                detail,
+            })
+        })
+        .collect()
 }
 
 pub fn stream(conn: &Connection, token: &Token, piece: &[u8]) -> Result<()> {
     conn.execute(
-        "INSERT INTO trace (claim, epoch, bytes) VALUES (?1, ?2, ?3)",
-        params![token.claim, token.epoch, piece],
+        "INSERT INTO trace (claim, machine, epoch, bytes) VALUES (?1, ?2, ?3, ?4)",
+        params![token.claim, token.machine, token.epoch, piece],
     )
     .map(drop)
     .map_err(Error::from)
@@ -295,75 +480,106 @@ pub fn stream(conn: &Connection, token: &Token, piece: &[u8]) -> Result<()> {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Trace {
+    pub machine: String,
     pub epoch: i64,
     pub live: bool,
     pub bytes: Vec<u8>,
 }
 
 pub fn trace(conn: &Connection, claim: &str) -> Result<Option<Trace>> {
-    let rows: Vec<(i64, bool, Option<Vec<u8>>)> = conn
+    let rows: Vec<(String, i64, bool, Option<Vec<u8>>)> = conn
         .prepare(
-            "SELECT k.epoch, k.expires > unixepoch('subsec'), t.bytes
-             FROM token k LEFT JOIN trace t ON t.claim = k.claim AND t.epoch = k.epoch
-             WHERE k.claim = ?1 ORDER BY t.id",
+            "SELECT k.machine, k.epoch, k.expires > unixepoch('subsec'), t.bytes
+             FROM (SELECT * FROM token WHERE claim = ?1
+                   ORDER BY started DESC, machine LIMIT 1) k
+             LEFT JOIN trace t
+               ON t.claim = k.claim AND t.machine = k.machine AND t.epoch = k.epoch
+             ORDER BY t.id",
         )?
-        .query_map([claim], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .query_map([claim], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })?
         .collect::<rusqlite::Result<_>>()?;
-    Ok(rows.first().map(|&(epoch, live, _)| Trace {
-        epoch,
-        live,
+    Ok(rows.first().map(|(machine, epoch, live, _)| Trace {
+        machine: machine.clone(),
+        epoch: *epoch,
+        live: *live,
         bytes: rows
             .iter()
-            .filter_map(|(_, _, piece)| piece.as_deref())
+            .filter_map(|(_, _, _, piece)| piece.as_deref())
             .collect::<Vec<&[u8]>>()
             .concat(),
     }))
 }
 
-pub fn enqueue(conn: &mut Connection, claims: &[String]) -> Result<()> {
+pub fn enqueue(conn: &mut Connection, entries: &[(String, String)]) -> Result<()> {
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    claims
+    entries
         .iter()
-        .map(|claim| {
-            exists(&tx, claim)?
-                .then_some(())
-                .ok_or_else(|| Error::NoClaim(claim.clone()))?;
-            tx.execute("INSERT INTO queue (claim) VALUES (?1)", [claim])
-                .map(drop)
-                .map_err(Error::from)
+        .map(|(claim, machine)| {
+            known(&tx, claim)?;
+            tx.execute(
+                "INSERT INTO queue (claim, machine) VALUES (?1, ?2)",
+                [claim, machine],
+            )
+            .map_err(Error::from)
         })
-        .collect::<std::result::Result<Vec<()>, _>>()?;
+        .collect::<Result<Vec<usize>>>()?;
     tx.commit().map_err(Error::from)
 }
 
-pub fn now(conn: &Connection) -> Result<f64> {
-    conn.query_row("SELECT unixepoch('subsec')", [], |r| r.get(0))
-        .map_err(Error::from)
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Live {
+    pub leased: BTreeSet<(String, String)>,
+    pub queued: Vec<(String, String)>,
 }
 
-pub fn accept(conn: &mut Connection, claim: &str) -> Result<()> {
-    append(conn, None, |_| Ok((claim.to_owned(), Event::Accept, ())))
+const QUEUED: &str = "
+SELECT q.claim, q.machine FROM queue q
+WHERE q.id > coalesce((
+  SELECT t.entry FROM token t WHERE t.claim = q.claim AND t.machine = q.machine), 0)
+GROUP BY q.claim, q.machine
+ORDER BY min(q.id)";
+
+pub fn live(conn: &Connection) -> Result<Live> {
+    let tx = conn.unchecked_transaction()?;
+    let live = Live {
+        leased: tx
+            .prepare("SELECT claim, machine FROM token WHERE expires > unixepoch('subsec')")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?,
+        queued: tx
+            .prepare(QUEUED)?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?,
+    };
+    tx.commit()?;
+    Ok(live)
 }
 
-pub fn reject(conn: &mut Connection, claim: &str) -> Result<()> {
-    append(conn, None, |_| Ok((claim.to_owned(), Event::Reject, ())))
-}
-
-pub fn acquire(conn: &Connection, claim: &str, holder: &str, lease: Duration) -> Result<Token> {
+pub fn acquire(
+    conn: &Connection,
+    claim: &str,
+    machine: &str,
+    holder: &str,
+    lease: Duration,
+) -> Result<Token> {
     conn.query_row(
-        "INSERT INTO token (claim, holder, epoch, expires, started)
-         VALUES (?1, ?2, 1, unixepoch('subsec') + ?3, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-         ON CONFLICT (claim) DO UPDATE
+        "INSERT INTO token (claim, machine, holder, epoch, expires, started, entry)
+         SELECT ?1, ?2, ?3, 1, unixepoch('subsec') + ?4, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+                coalesce(max(id), 0) FROM queue WHERE true
+         ON CONFLICT (claim, machine) DO UPDATE
            SET holder = excluded.holder, epoch = token.epoch + 1, expires = excluded.expires,
-               started = excluded.started
+               started = excluded.started, entry = excluded.entry
            WHERE token.expires <= unixepoch('subsec')
          RETURNING epoch",
-        params![claim, holder, lease.as_secs_f64()],
+        params![claim, machine, holder, lease.as_secs_f64()],
         |r| r.get(0),
     )
     .optional()?
     .map(|epoch| Token {
         claim: claim.to_owned(),
+        machine: machine.to_owned(),
         epoch,
     })
     .ok_or_else(|| Error::Held(claim.to_owned()))
@@ -371,9 +587,9 @@ pub fn acquire(conn: &Connection, claim: &str, holder: &str, lease: Duration) ->
 
 pub fn renew(conn: &Connection, token: &Token, lease: Duration) -> Result<()> {
     conn.execute(
-        "UPDATE token SET expires = unixepoch('subsec') + ?3
-         WHERE claim = ?1 AND epoch = ?2 AND expires > unixepoch('subsec')",
-        params![token.claim, token.epoch, lease.as_secs_f64()],
+        "UPDATE token SET expires = unixepoch('subsec') + ?4
+         WHERE claim = ?1 AND machine = ?2 AND epoch = ?3 AND expires > unixepoch('subsec')",
+        params![token.claim, token.machine, token.epoch, lease.as_secs_f64()],
     )
     .map_err(Error::from)
     .and_then(|n| {
@@ -386,500 +602,9 @@ pub fn renew(conn: &Connection, token: &Token, lease: Duration) -> Result<()> {
 pub fn release(conn: &Connection, token: Token) -> Result<()> {
     conn.execute(
         "UPDATE token SET expires = unixepoch('subsec')
-         WHERE claim = ?1 AND epoch = ?2 AND expires > unixepoch('subsec')",
-        params![token.claim, token.epoch],
+         WHERE claim = ?1 AND machine = ?2 AND epoch = ?3 AND expires > unixepoch('subsec')",
+        params![token.claim, token.machine, token.epoch],
     )
     .map_err(Error::from)
     .and_then(|n| (n == 1).then_some(()).ok_or(Error::Lapsed(token.claim)))
-}
-
-pub fn request(conn: &Connection, claim: &str) -> Result<String> {
-    conn.query_row("SELECT request FROM claim WHERE id = ?1", [claim], |r| {
-        r.get(0)
-    })
-    .optional()?
-    .ok_or_else(|| Error::NoClaim(claim.to_owned()))
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Upstream {
-    pub claim: String,
-    pub request: String,
-    pub answer: Option<String>,
-    pub accepted: bool,
-}
-
-pub fn dependencies(conn: &Connection, claim: &str) -> Result<Vec<Upstream>> {
-    conn.prepare(
-        "SELECT d.\"on\", c.request, m.answer, t.claim IS NOT NULL
-         FROM dependency d
-         JOIN claim c ON c.id = d.\"on\"
-         LEFT JOIN proof m ON m.claim = d.\"on\"
-         LEFT JOIN truth t ON t.claim = d.\"on\"
-         WHERE d.claim = ?1
-         ORDER BY d.\"on\"",
-    )?
-    .query_map([claim], |r| {
-        Ok(Upstream {
-            claim: r.get(0)?,
-            request: r.get(1)?,
-            answer: r.get(2)?,
-            accepted: r.get(3)?,
-        })
-    })?
-    .collect::<rusqlite::Result<Vec<_>>>()
-    .map_err(Error::from)
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Claim {
-    pub id: String,
-    pub request: String,
-    pub created: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Snapshot {
-    pub seq: i64,
-    pub claims: Vec<Claim>,
-    pub part: BTreeSet<(String, String)>,
-    pub dependency: BTreeSet<(String, String)>,
-    pub supersede: BTreeSet<(String, String)>,
-    pub truth: BTreeSet<String>,
-    pub proof: BTreeMap<String, Work>,
-    pub stale: BTreeSet<String>,
-    pub leased: BTreeSet<String>,
-    pub queued: Vec<String>,
-}
-
-const QUEUED: &str = "
-SELECT claim FROM (
-  SELECT claim, 0 AS rank, started AS place FROM token WHERE expires > unixepoch('subsec')
-  UNION ALL
-  SELECT q.claim, 1, min(q.id) FROM queue q
-  WHERE q.claim NOT IN (SELECT claim FROM token WHERE expires > unixepoch('subsec'))
-    AND q.ts > coalesce((
-      SELECT max(started) FROM (
-        SELECT w.started FROM work w WHERE w.claim = q.claim
-        UNION ALL SELECT t.started FROM token t WHERE t.claim = q.claim)), '')
-  GROUP BY q.claim)
-ORDER BY rank, place";
-
-const STALE: &str = "
-SELECT d.claim FROM dependency d
-JOIN proof mine ON mine.claim = d.claim
-LEFT JOIN proof theirs ON theirs.claim = d.\"on\"
-LEFT JOIN proof_dep recorded ON recorded.claim = d.claim AND recorded.\"on\" = d.\"on\"
-WHERE recorded.answer IS NOT theirs.answer
-UNION
-SELECT m.claim FROM proof m JOIN claim c ON c.id = m.claim
-WHERE m.request IS NOT c.request";
-
-pub fn snapshot(conn: &Connection) -> Result<Snapshot> {
-    let tx = conn.unchecked_transaction()?;
-    let pairs = |sql: &str| {
-        tx.prepare(sql)?
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-            .collect::<rusqlite::Result<BTreeSet<(String, String)>>>()
-    };
-    let ids = |sql: &str| {
-        tx.prepare(sql)?
-            .query_map([], |r| r.get(0))?
-            .collect::<rusqlite::Result<BTreeSet<String>>>()
-    };
-    let snapshot = Snapshot {
-        seq: tx.query_row("SELECT coalesce(max(seq), 0) FROM log", [], |r| r.get(0))?,
-        claims: tx
-            .prepare("SELECT id, request, created FROM claim ORDER BY rowid")?
-            .query_map([], |r| {
-                Ok(Claim {
-                    id: r.get(0)?,
-                    request: r.get(1)?,
-                    created: r.get(2)?,
-                })
-            })?
-            .collect::<rusqlite::Result<_>>()?,
-        part: pairs("SELECT claim, of FROM part")?,
-        dependency: pairs("SELECT claim, \"on\" FROM dependency")?,
-        supersede: pairs("SELECT claim, of FROM supersede")?,
-        truth: ids("SELECT claim FROM truth")?,
-        proof: tx
-            .prepare("SELECT claim, machine, context, trace, answer FROM proof")?
-            .query_map([], |r| {
-                Ok((
-                    r.get(0)?,
-                    Work {
-                        machine: r.get(1)?,
-                        context: r.get(2)?,
-                        trace: r.get(3)?,
-                        answer: r.get(4)?,
-                    },
-                ))
-            })?
-            .collect::<rusqlite::Result<_>>()?,
-        stale: ids(STALE)?,
-        leased: ids("SELECT claim FROM token WHERE expires > unixepoch('subsec')")?,
-        queued: tx
-            .prepare(QUEUED)?
-            .query_map([], |r| r.get(0))?
-            .collect::<rusqlite::Result<_>>()?,
-    };
-    tx.commit()?;
-    Ok(snapshot)
-}
-
-pub fn log(conn: &Connection) -> Result<Vec<Entry>> {
-    let rows: Vec<(i64, String, String, String)> = conn
-        .prepare("SELECT seq, claim, type, ts FROM log ORDER BY seq")?
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
-        .collect::<rusqlite::Result<_>>()?;
-    rows.into_iter()
-        .map(|(seq, claim, kind, ts)| {
-            let edges = |table: &str, other: &str| {
-                conn.prepare_cached(&format!(
-                    "SELECT claim, {other} FROM {table} WHERE seq = ?1 ORDER BY rowid"
-                ))?
-                .query_map([seq], |r| Ok((r.get(0)?, r.get(1)?)))?
-                .collect::<rusqlite::Result<Edges>>()
-            };
-            let one = |sql: &str| {
-                conn.prepare_cached(sql)?
-                    .query_row([seq], |r| r.get::<_, String>(0))
-            };
-            let event = match kind.as_str() {
-                "claim" => Ok(Event::Claim {
-                    request: one("SELECT request FROM log_claim WHERE seq = ?1")?,
-                }),
-                "compose" => Ok(Event::Compose {
-                    claims: edges("log_compose_claim", "request")?,
-                    parts: edges("log_compose_part", "of")?,
-                    deps: edges("log_compose_dep", "\"on\"")?,
-                    supersedes: edges("log_compose_supersede", "of")?,
-                }),
-                "revise" => Ok(Event::Revise {
-                    request: one("SELECT request FROM log_revise WHERE seq = ?1")?,
-                }),
-                "prove" => Ok(Event::Prove(
-                    conn.prepare_cached(
-                        "SELECT machine, context, trace, answer FROM log_prove WHERE seq = ?1",
-                    )?
-                    .query_row([seq], |r| {
-                        Ok(Work {
-                            machine: r.get(0)?,
-                            context: r.get(1)?,
-                            trace: r.get(2)?,
-                            answer: r.get(3)?,
-                        })
-                    })?,
-                )),
-                "accept" => Ok(Event::Accept),
-                "reject" => Ok(Event::Reject),
-                other => Err(Error::UnknownEvent(other.to_owned())),
-            }?;
-            Ok(Entry {
-                seq,
-                claim,
-                ts,
-                event,
-            })
-        })
-        .collect()
-}
-
-pub fn work(conn: &Connection) -> Result<Vec<Execution>> {
-    type Row = (i64, String, Work, String, i32, String, String);
-    let rows: Vec<Row> = conn
-        .prepare(
-            "SELECT id, claim, machine, context, trace, answer, \"end\", code, started, ended
-             FROM work ORDER BY id",
-        )?
-        .query_map([], |r| {
-            Ok((
-                r.get(0)?,
-                r.get(1)?,
-                Work {
-                    machine: r.get(2)?,
-                    context: r.get(3)?,
-                    trace: r.get(4)?,
-                    answer: r.get(5)?,
-                },
-                r.get(6)?,
-                r.get(7)?,
-                r.get(8)?,
-                r.get(9)?,
-            ))
-        })?
-        .collect::<rusqlite::Result<_>>()?;
-    rows.into_iter()
-        .map(|(id, claim, work, end, code, started, ended)| {
-            let end = match (end.as_str(), NonZeroI32::new(code)) {
-                ("answered", None) => Ok(End::Answered),
-                ("exit", Some(code)) => Ok(End::Exit(code)),
-                ("signal", _) => Ok(End::Signal(code)),
-                ("timeout", _) => Ok(End::Timeout(code)),
-                (other, _) => Err(Error::UnknownEnd(other.to_owned(), code)),
-            }?;
-            Ok(Execution {
-                id,
-                claim,
-                work,
-                end,
-                started,
-                ended,
-            })
-        })
-        .collect()
-}
-
-pub fn at(conn: &Connection, seq: i64) -> Result<Snapshot> {
-    let past = Connection::open_in_memory()?;
-    init(&past)?;
-    let tx = past.unchecked_transaction()?;
-    log(conn)?
-        .iter()
-        .take_while(|entry| entry.seq <= seq)
-        .map(|entry| {
-            tx.execute(
-                "INSERT INTO log (seq, claim, type, ts) VALUES (?1, ?2, ?3, ?4)",
-                params![entry.seq, entry.claim, entry.event.kind(), entry.ts],
-            )?;
-            detail(&tx, entry)?;
-            project(&tx, entry)
-        })
-        .collect::<std::result::Result<Vec<()>, _>>()?;
-    tx.commit()?;
-    snapshot(&past)
-}
-
-pub fn rebuild(conn: &mut Connection) -> Result<()> {
-    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    tx.execute_batch(
-        "PRAGMA defer_foreign_keys = ON;
-         DELETE FROM proof_dep; DELETE FROM proof; DELETE FROM truth;
-         DELETE FROM supersede; DELETE FROM dependency; DELETE FROM part;
-         DELETE FROM claim;",
-    )?;
-    log(&tx)?
-        .iter()
-        .map(|entry| project(&tx, entry))
-        .collect::<std::result::Result<Vec<()>, _>>()?;
-    tx.commit().map_err(Error::from)
-}
-
-const COMPOSE_LOG: [&str; 4] = [
-    "INSERT INTO log_compose_claim (seq, claim, request) VALUES (?1, ?2, ?3)",
-    "INSERT INTO log_compose_part (seq, claim, of) VALUES (?1, ?2, ?3)",
-    "INSERT INTO log_compose_dep (seq, claim, \"on\") VALUES (?1, ?2, ?3)",
-    "INSERT INTO log_compose_supersede (seq, claim, of) VALUES (?1, ?2, ?3)",
-];
-
-fn append<T>(
-    conn: &mut Connection,
-    fence: Option<i64>,
-    build: impl FnOnce(&Transaction) -> Result<(String, Event, T)>,
-) -> Result<T> {
-    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let (claim, event, out) = build(&tx)?;
-    match &event {
-        Event::Claim { .. } => Ok(()),
-        Event::Compose { .. }
-        | Event::Revise { .. }
-        | Event::Prove(_)
-        | Event::Accept
-        | Event::Reject => exists(&tx, &claim)?
-            .then_some(())
-            .ok_or_else(|| Error::NoClaim(claim.clone())),
-    }?;
-    let (seq, ts): (i64, String) = tx.query_row(
-        "INSERT INTO log (claim, type) VALUES (?1, ?2) RETURNING seq, ts",
-        params![claim, event.kind()],
-        |r| Ok((r.get(0)?, r.get(1)?)),
-    )?;
-    fence
-        .map(|epoch| {
-            tx.execute(
-                "INSERT INTO log_fence (seq, epoch) VALUES (?1, ?2)",
-                params![seq, epoch],
-            )
-        })
-        .transpose()?;
-    let entry = Entry {
-        seq,
-        claim,
-        ts,
-        event,
-    };
-    detail(&tx, &entry)?;
-    project(&tx, &entry)?;
-    tx.commit()?;
-    Ok(out)
-}
-
-fn detail(tx: &Transaction, entry: &Entry) -> Result<()> {
-    let seq = entry.seq;
-    match &entry.event {
-        Event::Claim { request } => tx
-            .execute(
-                "INSERT INTO log_claim (seq, request) VALUES (?1, ?2)",
-                params![seq, request],
-            )
-            .map(drop),
-        Event::Compose {
-            claims,
-            parts,
-            deps,
-            supersedes,
-        } => COMPOSE_LOG
-            .iter()
-            .zip([claims, parts, deps, supersedes])
-            .map(|(sql, rows)| {
-                rows.iter()
-                    .map(|(a, b)| tx.execute(sql, params![seq, a, b]).map(drop))
-                    .collect::<std::result::Result<Vec<()>, _>>()
-                    .map(drop)
-            })
-            .collect::<std::result::Result<Vec<()>, _>>()
-            .map(drop),
-        Event::Revise { request } => tx
-            .execute(
-                "INSERT INTO log_revise (seq, request) VALUES (?1, ?2)",
-                params![seq, request],
-            )
-            .map(drop),
-        Event::Prove(work) => tx
-            .execute(
-                "INSERT INTO log_prove (seq, machine, context, trace, answer)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![seq, work.machine, work.context, work.trace, work.answer],
-            )
-            .map(drop),
-        Event::Accept | Event::Reject => Ok(()),
-    }
-    .map_err(Error::from)
-}
-
-fn exists(tx: &Transaction, id: &str) -> Result<bool> {
-    tx.query_row(
-        "SELECT EXISTS (SELECT 1 FROM claim WHERE id = ?1)",
-        [id],
-        |r| r.get(0),
-    )
-    .map_err(Error::from)
-}
-
-fn fresh(tx: &Transaction, n: usize) -> Result<Vec<String>> {
-    tx.query_row("SELECT count(*) FROM claim", [], |r| r.get::<_, i64>(0))
-        .map(|count| (count + 1..).take(n).map(|k| format!("px-{k}")).collect())
-        .map_err(Error::from)
-}
-
-const COMPOSE_EDGES: [&str; 3] = [
-    "INSERT INTO part (claim, of) VALUES (?1, ?2)",
-    "INSERT INTO dependency (claim, \"on\") VALUES (?1, ?2)",
-    "INSERT INTO supersede (claim, of) VALUES (?1, ?2)",
-];
-
-const CYCLE: &str = "
-WITH RECURSIVE
-  edge(a, b) AS (
-    SELECT claim, of FROM part
-    UNION ALL SELECT claim, \"on\" FROM dependency
-    UNION ALL SELECT claim, of FROM supersede),
-  reach(origin, node) AS (
-    SELECT claim, of FROM log_compose_part WHERE seq = ?1
-    UNION ALL SELECT claim, \"on\" FROM log_compose_dep WHERE seq = ?1
-    UNION ALL SELECT claim, of FROM log_compose_supersede WHERE seq = ?1
-    UNION SELECT reach.origin, edge.b FROM reach JOIN edge ON edge.a = reach.node)
-SELECT EXISTS (SELECT 1 FROM reach WHERE origin = node)";
-
-const CLEAR_TRUTH: &str = "
-WITH RECURSIVE hit(id) AS (
-  SELECT ?1
-  UNION SELECT part.of FROM part JOIN hit ON part.claim = hit.id
-  UNION SELECT dependency.claim FROM dependency JOIN hit ON dependency.\"on\" = hit.id)
-DELETE FROM truth WHERE claim IN (SELECT id FROM hit)";
-
-fn project(tx: &Transaction, entry: &Entry) -> Result<()> {
-    let Entry {
-        seq,
-        claim,
-        ts,
-        event,
-    } = entry;
-    let insert_claim = |id: &str, request: &str| {
-        tx.execute(
-            "INSERT INTO claim (id, request, created) VALUES (?1, ?2, ?3)",
-            params![id, request, ts],
-        )
-        .map(drop)
-    };
-    match event {
-        Event::Claim { request } => insert_claim(claim, request).map_err(Error::from),
-        Event::Revise { request } => tx
-            .execute(
-                "UPDATE claim SET request = ?2 WHERE id = ?1",
-                params![claim, request],
-            )
-            .and_then(|_| tx.execute(CLEAR_TRUTH, [claim]))
-            .map(drop)
-            .map_err(Error::from),
-        Event::Compose {
-            claims,
-            parts,
-            deps,
-            supersedes,
-        } => {
-            claims
-                .iter()
-                .map(|(id, request)| insert_claim(id, request))
-                .collect::<std::result::Result<Vec<()>, _>>()?;
-            COMPOSE_EDGES
-                .iter()
-                .zip([parts, deps, supersedes])
-                .map(|(sql, rows)| {
-                    rows.iter()
-                        .map(|(a, b)| tx.execute(sql, params![a, b]).map(drop))
-                        .collect::<std::result::Result<Vec<()>, _>>()
-                        .map(drop)
-                })
-                .collect::<std::result::Result<Vec<()>, _>>()?;
-            (!tx.query_row(CYCLE, [seq], |r| r.get::<_, bool>(0))?)
-                .then_some(())
-                .ok_or(Error::Cycle)
-        }
-        Event::Prove(work) => tx
-            .execute(
-                "INSERT INTO proof (claim, machine, context, trace, answer, request)
-                 SELECT id, ?2, ?3, ?4, ?5, request FROM claim WHERE id = ?1
-                 ON CONFLICT (claim) DO UPDATE
-                   SET machine = excluded.machine, context = excluded.context,
-                       trace = excluded.trace, answer = excluded.answer,
-                       request = excluded.request",
-                params![claim, work.machine, work.context, work.trace, work.answer],
-            )
-            .and_then(|_| tx.execute("DELETE FROM proof_dep WHERE claim = ?1", [claim]))
-            .and_then(|_| {
-                tx.execute(
-                    "INSERT INTO proof_dep (claim, \"on\", answer)
-                     SELECT d.claim, d.\"on\", m.answer FROM dependency d
-                     JOIN proof m ON m.claim = d.\"on\" WHERE d.claim = ?1",
-                    [claim],
-                )
-            })
-            .map(drop)
-            .map_err(Error::from),
-        Event::Accept => tx
-            .execute(
-                "INSERT INTO truth (claim, ts) VALUES (?1, ?2)",
-                params![claim, ts],
-            )
-            .map(drop)
-            .map_err(Error::from),
-        Event::Reject => tx
-            .execute(CLEAR_TRUTH, [claim])
-            .and_then(|_| tx.execute("DELETE FROM proof_dep WHERE claim = ?1", [claim]))
-            .and_then(|_| tx.execute("DELETE FROM proof WHERE claim = ?1", [claim]))
-            .map(drop)
-            .map_err(Error::from),
-    }
 }

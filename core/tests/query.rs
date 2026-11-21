@@ -3,10 +3,9 @@
 use praxis_core::query::{
     self, Error, Found, Name, NotAName, Part, Set, Structure, Term, Unknown, parts,
 };
-use praxis_core::store;
-use praxis_graph::{Compose, Ref};
-use rusqlite::Connection;
-use std::collections::{BTreeMap, BTreeSet};
+use praxis_core::standing;
+use praxis_core::store::{self, Parts};
+use std::collections::BTreeSet;
 
 #[test]
 fn any_text_cuts_into_typed_pieces_that_rejoin_it() {
@@ -180,91 +179,83 @@ fn ids(claims: &[&String]) -> BTreeSet<String> {
     claims.iter().map(|claim| (*claim).clone()).collect()
 }
 
+fn stated(statement: &[u8]) -> Parts {
+    Parts {
+        statement: statement.to_vec(),
+        ..Parts::default()
+    }
+}
+
+fn gives(premises: &[&String], conclusion: Option<&String>) -> Parts {
+    Parts {
+        statement: Vec::new(),
+        premises: ids(premises),
+        conclusion: conclusion.cloned(),
+    }
+}
+
 #[test]
 fn the_graph_vocabulary_derives_from_the_primitives() {
-    let mut conn = Connection::open_in_memory().unwrap();
-    praxis_graph::init(&conn).unwrap();
-    let ship = praxis_graph::claim(&mut conn, "ship X").unwrap();
-    let [design, build, docs]: [String; 3] = praxis_graph::compose(
-        &mut conn,
-        &ship,
-        &Compose {
-            claims: vec!["design X".into(), "build X".into(), "document X".into()],
-            parts: (0..3)
-                .map(|i| (Ref::New(i), Ref::Existing(ship.clone())))
-                .collect(),
-            deps: vec![(Ref::New(1), Ref::New(0)), (Ref::New(2), Ref::New(1))],
-            ..Compose::default()
-        },
-    )
-    .unwrap()
-    .try_into()
-    .unwrap();
-    let [unit]: [String; 1] = praxis_graph::compose(
-        &mut conn,
-        &build,
-        &Compose {
-            claims: vec!["build X's unit".into()],
-            parts: vec![(Ref::New(0), Ref::Existing(build.clone()))],
-            ..Compose::default()
-        },
-    )
-    .unwrap()
-    .try_into()
-    .unwrap();
-    praxis_graph::prove(
-        &mut conn,
-        &design,
-        &praxis_graph::Work {
-            machine: "a person's".into(),
-            context: "the design's context".into(),
-            trace: "the design's hash".into(),
-            answer: "the design's hash".into(),
-        },
-    )
-    .unwrap();
-    praxis_graph::accept(&mut conn, &design).unwrap();
-    let structure = query::structure(&praxis_graph::snapshot(&conn).unwrap(), &BTreeMap::new());
+    let mut conn = store::open(std::path::Path::new(":memory:")).unwrap();
+    let [nodes, rate, capacity, peak, serves] = [
+        "The fleet has 100 nodes",
+        "Each node serves 1,000",
+        "Capacity is 100,000",
+        "Peak load is 60,000",
+        "The fleet serves peak load",
+    ]
+    .map(|statement| store::claim(&mut conn, &stated(statement.as_bytes())).unwrap());
+    let product = store::claim(&mut conn, &gives(&[&nodes, &rate], Some(&capacity))).unwrap();
+    let margin = store::claim(&mut conn, &gives(&[&capacity, &peak], Some(&serves))).unwrap();
+    let not = store::claim(&mut conn, &gives(&[&capacity, &peak], None)).unwrap();
+    [&nodes, &rate, &peak].into_iter().for_each(|claim| {
+        store::execute(&mut conn, claim, b"a person", 0, b"").unwrap();
+    });
+    [&product, &margin, &not].into_iter().for_each(|claim| {
+        store::execute(&mut conn, claim, b"a calculator", 0, b"").unwrap();
+    });
+    store::execute(&mut conn, &margin, b"an abacus", 1, b"").unwrap();
+    let ten = store::revise(&mut conn, &stated(b"The fleet has 10 nodes"), &nodes).unwrap();
+    let again = gives(&[&ten, &rate], Some(&capacity)).id();
+    let graph = standing::at(&store::log(&conn).unwrap(), i64::MAX, &|_| true);
+    let structure = query::structure(&graph, &store::live(&conn).unwrap());
     let ask = |text: &str| query::eval(&text.parse().unwrap(), &structure).unwrap();
 
     assert_eq!(
-        ask(&format!("(image (converse part) \"{ship}\")")),
-        ids(&[&design, &build, &docs])
-    );
-    assert_eq!(ask(&format!("(image part \"{unit}\")")), ids(&[&build]));
-    assert_eq!(
-        ask(&format!("(image (closure (converse part)) \"{ship}\")")),
-        ids(&[&design, &build, &docs, &unit])
-    );
-    assert_eq!(ask(&format!("(image dep \"{docs}\")")), ids(&[&build]));
-    assert_eq!(
-        ask(&format!("(image (converse dep) \"{design}\")")),
-        ids(&[&build])
+        ask(&format!("(image premise \"{product}\")")),
+        ids(&[&nodes, &rate])
     );
     assert_eq!(
-        ask(&format!("(image (closure dep) \"{docs}\")")),
-        ids(&[&build, &design])
-    );
-    assert_eq!(ask("(minus * (image (converse part) *))"), ids(&[&ship]));
-    assert_eq!(
-        ask("(minus * (image part *))"),
-        ids(&[&design, &docs, &unit])
+        ask(&format!("(image conclusion \"{product}\")")),
+        ids(&[&capacity])
     );
     assert_eq!(
-        ask("(minus (minus (minus * true) (image part *)) (image (converse dep) (minus * true)))"),
-        ids(&[&unit])
+        ask(&format!("(image (converse conclusion) \"{capacity}\")")),
+        ids(&[&product, &again])
     );
-    assert_eq!(ask("(intersect true proved)"), ids(&[&design]));
+    assert_eq!(
+        ask(&format!("(image (converse premise) \"{capacity}\")")),
+        ids(&[&margin, &not])
+    );
+    assert_eq!(
+        ask(&format!("(image (converse revision) \"{nodes}\")")),
+        ids(&[&ten])
+    );
+    assert_eq!(
+        ask(&format!("(image revision \"{again}\")")),
+        ids(&[&product])
+    );
+    assert_eq!(ask("(minus * accepted)"), ids(&[&ten, &again]));
+    assert_eq!(ask("contested"), ids(&[&margin]));
+    assert_eq!(ask("contradiction"), ids(&[&capacity, &peak]));
+    assert_eq!(ask("queued"), ids(&[&again]));
     assert_eq!(ask("(intersect)"), ask("*"));
-    assert_eq!(ask("(intersect proved)"), ids(&[&design]));
     assert_eq!(
-        ask(&format!(
-            "(intersect (minus * true) (image (converse part) \"{ship}\") (minus * (image part *)))"
-        )),
-        ids(&[&docs])
+        ask("(intersect accepted (image (converse conclusion) *) (minus * contested))"),
+        ids(&[&product])
     );
     assert_eq!(
-        ask("(union \"px-none\" (intersect stale leased))"),
+        ask("(union \"px-none\" (intersect queued leased))"),
         BTreeSet::new()
     );
 
@@ -272,24 +263,26 @@ fn the_graph_vocabulary_derives_from_the_primitives() {
     let seq = |claims: &[&String]| -> Vec<String> {
         claims.iter().map(|claim| (*claim).clone()).collect()
     };
-    assert_eq!(order("*"), seq(&[&ship, &design, &build, &docs, &unit]));
+    assert_eq!(
+        order("*"),
+        seq(&[
+            &nodes, &rate, &capacity, &peak, &serves, &product, &margin, &not, &ten, &again
+        ])
+    );
     assert_eq!(order("(sort created *)"), order("*"));
+    let three = format!("(union \"{product}\" (union \"{nodes}\" \"{rate}\"))");
     assert_eq!(
-        order("(sort (topo dep) *)"),
-        seq(&[&ship, &docs, &build, &design, &unit])
+        order(&format!("(sort (topo premise) {three})")),
+        seq(&[&product, &nodes, &rate])
     );
     assert_eq!(
-        order("(sort (topo (converse dep)) *)"),
-        seq(&[&ship, &design, &build, &docs, &unit])
-    );
-    assert_eq!(
-        order(&format!("(sort (topo dep) (minus * \"{build}\"))")),
-        seq(&[&ship, &docs, &design, &unit])
+        order(&format!("(sort (topo (converse premise)) {three})")),
+        seq(&[&nodes, &rate, &product])
     );
 
     let focus: Name = "focus".parse().unwrap();
     assert_eq!(
-        query::eval(&"(minus focus true)".parse().unwrap(), &structure),
+        query::eval(&"(minus focus accepted)".parse().unwrap(), &structure),
         Err(Unknown::Set(focus.clone()))
     );
     assert_eq!(
@@ -301,13 +294,13 @@ fn the_graph_vocabulary_derives_from_the_primitives() {
             .sets
             .clone()
             .into_iter()
-            .chain([(focus, ids(&[&docs, &design]))])
+            .chain([(focus, ids(&[&ten, &nodes]))])
             .collect(),
         ..structure.clone()
     };
     assert_eq!(
-        query::eval(&"(minus focus true)".parse().unwrap(), &focused),
-        Ok(ids(&[&docs]))
+        query::eval(&"(minus focus accepted)".parse().unwrap(), &focused),
+        Ok(ids(&[&ten]))
     );
 }
 
@@ -373,31 +366,23 @@ fn closure_follows_a_chain_to_its_end_and_reverses_with_converse() {
 }
 
 #[test]
-fn match_reads_each_claims_id_request_and_proof_ignoring_case() {
+fn match_reads_each_claims_id_number_and_statement_ignoring_case() {
     let mut conn = store::open(std::path::Path::new(":memory:")).unwrap();
-    let ship = store::claim(&mut conn, "Ship the TUI").unwrap();
-    let docs = store::claim(&mut conn, "write the docs").unwrap();
-    let blob = store::claim(&mut conn, "a binary material").unwrap();
-    store::prove(&mut conn, &docs, b"a test", b"see the TUI section", 0.0).unwrap();
-    store::prove(&mut conn, &blob, b"a test", b"\xff\xfeTUI\xff", 0.0).unwrap();
-    let snapshot = store::snapshot(&conn).unwrap();
-    let proofs = store::proofs(&conn, &snapshot).unwrap();
-    assert_eq!(
-        proofs.get(&docs).map(Vec::as_slice),
-        Some(&b"see the TUI section"[..])
-    );
-    let structure = query::structure(&snapshot, &proofs);
+    let ship = store::claim(&mut conn, &stated(b"Ship the TUI")).unwrap();
+    let docs = store::claim(&mut conn, &stated(b"write the docs")).unwrap();
+    let blob = store::claim(&mut conn, &stated(b"\xff\xfeTUI\xff")).unwrap();
+    store::execute(&mut conn, &docs, b"a test", 0, b"").unwrap();
+    let graph = standing::at(&store::log(&conn).unwrap(), i64::MAX, &|_| true);
+    let structure = query::structure(&graph, &store::live(&conn).unwrap());
     let ask = |text: &str| query::eval(&text.parse().unwrap(), &structure).unwrap();
-    let ids = |claims: &[&String]| -> BTreeSet<String> {
-        claims.iter().map(|claim| (*claim).clone()).collect()
-    };
-    assert_eq!(ask("(match \"tui\")"), ids(&[&ship, &docs, &blob]));
+    assert_eq!(ask("(match \"tui\")"), ids(&[&ship, &blob]));
     assert_eq!(ask("(match \"SHIP\")"), ids(&[&ship]));
     assert_eq!(ask(&format!("(match \"{docs}\")")), ids(&[&docs]));
+    assert_eq!(ask("(match \"px-2\")"), ids(&[&docs]));
     assert_eq!(ask("(match \"\u{fffd}\u{fffd}tui\")"), ids(&[&blob]));
     assert_eq!(ask("(match \"nothing has this\")"), BTreeSet::new());
     assert_eq!(
-        ask("(intersect (match \"the\") (minus * proved))"),
+        ask("(intersect (match \"the\") (minus * accepted))"),
         ids(&[&ship])
     );
 }

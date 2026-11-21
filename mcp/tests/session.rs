@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use praxis_core::store::{self, Connection};
+use praxis_core::store::{self, Connection, Detail};
 use praxis_mcp::{Session, respond};
 use serde_json::{Value, json};
 use std::path::Path;
@@ -36,12 +36,6 @@ fn call(conn: &mut Connection, session: &Session, tool: &str, arguments: &Value)
 fn ok(conn: &mut Connection, session: &Session, tool: &str, arguments: &Value) -> String {
     let (text, failed) = call(conn, session, tool, arguments);
     assert!(!failed, "{tool} {arguments} failed: {text}");
-    text
-}
-
-fn refused(conn: &mut Connection, session: &Session, tool: &str, arguments: &Value) -> String {
-    let (text, failed) = call(conn, session, tool, arguments);
-    assert!(failed, "{tool} {arguments} was not refused: {text}");
     text
 }
 
@@ -149,7 +143,7 @@ fn the_protocol_answers_requests_and_not_notifications() {
 }
 
 #[test]
-fn a_session_builds_and_works_the_graph() {
+fn a_session_claims_executes_and_revises() {
     let mut conn = store::open(Path::new(":memory:")).unwrap();
     let c = &mut conn;
     let (session, _) = respond(
@@ -162,113 +156,107 @@ fn a_session_builds_and_works_the_graph() {
     let s = &session;
 
     assert_eq!(
-        ok(c, s, "mutate", &json!({"request": "ship praxis"})),
-        "px-1 [open] ship praxis"
+        ok(
+            c,
+            s,
+            "mutate",
+            &json!({"statement": "The fleet has 100 nodes"})
+        ),
+        "px-1 [not accepted] The fleet has 100 nodes"
     );
+    ok(
+        c,
+        s,
+        "mutate",
+        &json!({"statement": "Each node serves 1,000"}),
+    );
+    ok(c, s, "mutate", &json!({"statement": "Capacity is 100,000"}));
     assert_eq!(
         ok(
             c,
             s,
             "mutate",
-            &json!({"id": "px-1", "parts": [
-                {"request": "design the store", "key": "design"},
-                {"request": "build the server", "depends_on": ["design"],
-                 "parts": [{"request": "answer tools/list"}]},
-            ]})
+            &json!({"premises": ["px-2", "px-1"], "conclusion": "px-3"})
         ),
-        "px-1 [open] ship praxis\n\
-         px-2 [open] design the store — part of px-1\n\
-         px-3 [open] build the server — part of px-1; depends on px-2\n\
-         px-4 [open] answer tools/list — part of px-3"
+        "px-4 [not accepted] {px-1, px-2} ⇒ px-3"
     );
+    assert_eq!(
+        ok(c, s, "mutate", &json!({"id": "px-1", "exit": 0})),
+        "px-1 [accepted] The fleet has 100 nodes"
+    );
+    ok(c, s, "mutate", &json!({"id": "px-2", "exit": 0}));
     assert_eq!(
         ok(
             c,
             s,
             "mutate",
-            &json!({"id": "px-4", "depends_on": ["px-2"]})
+            &json!({"id": "px-4", "exit": 0, "answer": "100 × 1,000"})
         ),
-        "px-4 [open] answer tools/list — part of px-3; depends on px-2"
+        "px-4 [accepted] {px-1, px-2} ⇒ px-3"
+    );
+    assert_eq!(
+        ok(c, s, "query", &json!({"q": "(minus accepted \"px-4\")"})),
+        "px-1 [accepted] The fleet has 100 nodes\n\
+         px-2 [accepted] Each node serves 1,000\n\
+         px-3 [accepted] Capacity is 100,000"
+    );
+    let machine = store::interface("praxis-mcp 3f9a2c", Some("a-test-client 1.0"));
+    let last = store::log(c)
+        .unwrap()
+        .into_iter()
+        .filter_map(|event| match event.detail {
+            Detail::Execute(execution) => Some(execution.work),
+            Detail::Claim(_) | Detail::Revise { .. } => None,
+        })
+        .next_back()
+        .unwrap();
+    assert_eq!(
+        (
+            store::blob(c, &last.machine).unwrap(),
+            store::blob(c, &last.answer).unwrap()
+        ),
+        (machine.clone(), "100 × 1,000".as_bytes().to_vec())
+    );
+
+    assert_eq!(
+        ok(
+            c,
+            s,
+            "mutate",
+            &json!({"statement": "The fleet has 10 nodes", "of": "px-1"})
+        ),
+        "px-5 [not accepted] The fleet has 10 nodes\n\
+         px-6 [not accepted, queued] {px-2, px-5} ⇒ px-3"
+    );
+    ok(c, s, "mutate", &json!({"id": "px-5", "exit": 0}));
+    assert_eq!(
+        ok(c, s, "mutate", &json!({"premises": ["px-3"]})),
+        "px-7 [not accepted] {px-3}, no conclusion"
+    );
+    assert_eq!(
+        ok(c, s, "mutate", &json!({"id": "px-6", "exit": 1})),
+        "px-6 [not accepted, queued] {px-2, px-5} ⇒ px-3"
+    );
+    assert_eq!(
+        ok(c, s, "query", &json!({"q": "*"})),
+        "px-2 [accepted] Each node serves 1,000\n\
+         px-3 [not accepted] Capacity is 100,000\n\
+         px-4 [accepted] {px-1, px-2} ⇒ px-3\n\
+         px-5 [accepted] The fleet has 10 nodes\n\
+         px-6 [not accepted, queued] {px-2, px-5} ⇒ px-3\n\
+         px-7 [not accepted] {px-3}, no conclusion"
     );
     assert_eq!(
         ok(
             c,
             s,
             "query",
-            &json!({"q": "(image (converse part) \"px-1\")"})
+            &json!({"q": "(union \"px-1\" (image revision \"px-5\"))"})
         ),
-        "px-2 [open] design the store — part of px-1\n\
-         px-3 [open] build the server — part of px-1; depends on px-2"
-    );
-    assert_eq!(
-        ok(c, s, "query", &json!({"q": "(match \"TOOLS/LIST\")"})),
-        "px-4 [open] answer tools/list — part of px-3; depends on px-2"
-    );
-    assert_eq!(ok(c, s, "query", &json!({"q": "true"})), "no claims");
-
-    assert_eq!(
-        ok(
-            c,
-            s,
-            "mutate",
-            &json!({"id": "px-2", "request": "design the tables"})
-        ),
-        "px-2 [open] design the tables — part of px-1"
-    );
-    assert_eq!(
-        ok(
-            c,
-            s,
-            "mutate",
-            &json!({"id": "px-2", "proof": "claim, proof, part"})
-        ),
-        "px-2 [proved] design the tables — part of px-1"
-    );
-    assert_eq!(
-        c.query_row(
-            "SELECT m.content, a.content FROM work w
-             JOIN blobs m ON m.hash = w.machine JOIN blobs a ON a.hash = w.answer",
-            [],
-            |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, Vec<u8>>(1)?)),
-        )
-        .unwrap(),
-        (
-            store::interface("praxis-mcp 3f9a2c", Some("a-test-client 1.0")),
-            b"claim, proof, part".to_vec()
-        )
-    );
-    assert_eq!(
-        ok(c, s, "mutate", &json!({"id": "px-2", "action": "accept"})),
-        "px-2 [true] design the tables — part of px-1"
-    );
-    assert!(
-        refused(c, s, "mutate", &json!({"id": "px-3", "action": "accept"}))
-            .contains("unresolved parts block accept")
-    );
-    assert_eq!(
-        ok(c, s, "mutate", &json!({"id": "px-2", "action": "reject"})),
-        "px-2 [open] design the tables — part of px-1"
-    );
-    assert_eq!(
-        ok(
-            c,
-            s,
-            "mutate",
-            &json!({"id": "px-2", "proof": "claim, proof, part"})
-        ),
-        "px-2 [proved] design the tables — part of px-1"
-    );
-    assert_eq!(
-        ok(
-            c,
-            s,
-            "mutate",
-            &json!({"id": "px-2", "request": "design the schema"})
-        ),
-        "px-2 [proved, stale] design the schema — part of px-1"
+        "no claims"
     );
 
-    let shown: Vec<String> = ok(c, s, "query", &json!({"id": "px-2"}))
+    let shown: Vec<String> = ok(c, s, "query", &json!({"id": "px-1"}))
         .lines()
         .map(|line| {
             match line
@@ -276,11 +264,8 @@ fn a_session_builds_and_works_the_graph() {
                 .map(|rest| rest.splitn(3, ' ').collect::<Vec<_>>())
                 .as_deref()
             {
-                Some([seq, _, tail]) if tail.starts_with("on px-2: prove ") => {
-                    format!("#{seq} on px-2: prove")
-                }
                 Some([seq, _, tail]) => format!("#{seq} {tail}"),
-                _ if line.starts_with("created: ") => "created:".to_owned(),
+                _ if line.starts_with("id: ") => "id:".to_owned(),
                 _ => line.to_owned(),
             }
         })
@@ -288,27 +273,24 @@ fn a_session_builds_and_works_the_graph() {
     assert_eq!(
         shown,
         [
-            "px-2 [proved, stale]",
-            "created:",
-            "part of: px-1",
-            "parts: —",
-            "depends on: —",
-            "depended on by: px-3, px-4",
-            "supersedes: —",
-            "superseded by: —",
-            "request:",
-            "design the schema",
-            "history:",
-            "#2 on px-1: compose; new px-2, px-3, px-4; part px-2→px-1, px-3→px-1, px-4→px-3; dep px-3→px-2; supersede —",
-            "#3 on px-4: compose; new —; part —; dep px-4→px-2; supersede —",
-            "#4 on px-2: revise to design the tables",
-            "#5 on px-2: prove",
-            "#6 on px-2: accept",
-            "#7 on px-2: reject",
-            "#8 on px-2: prove",
-            "#9 on px-2: revise to design the schema",
-            "proof:",
-            "claim, proof, part",
+            "px-1 [replaced by px-5]".to_owned(),
+            "id:".to_owned(),
+            "premises: —".to_owned(),
+            "conclusion: —".to_owned(),
+            "premise of: px-4".to_owned(),
+            "concluded by: —".to_owned(),
+            "revision of: —".to_owned(),
+            "revised by: px-5".to_owned(),
+            "statement:".to_owned(),
+            "The fleet has 100 nodes".to_owned(),
+            "history:".to_owned(),
+            "#1 on px-1: claim".to_owned(),
+            "#4 on px-4: claim".to_owned(),
+            format!(
+                "#5 on px-1: execute, machine {}, exit 0",
+                store::abbrev(&machine)
+            ),
+            "#9 on px-5: revise, of px-1".to_owned(),
         ]
     );
 }
@@ -318,43 +300,29 @@ fn each_refusal_names_the_fix() {
     let mut conn = store::open(Path::new(":memory:")).unwrap();
     let c = &mut conn;
     let s = &Session::new(ABBREV.into());
-    ok(c, s, "mutate", &json!({"request": "root"}));
-    let write = "a mutation is exactly one event";
+    ok(c, s, "mutate", &json!({"statement": "root"}));
+    let write = "a mutation is exactly one act";
     let read = "a query takes exactly one of `q`";
     [
         ("mutate", json!({}), write),
+        ("mutate", json!({"statement": "a", "id": "px-1"}), write),
+        ("mutate", json!({"id": "px-1"}), write),
         (
             "mutate",
-            json!({"request": "a", "parts": [{"request": "b"}]}),
-            write,
-        ),
-        (
-            "mutate",
-            json!({"id": "px-1", "request": "a", "proof": "b"}),
-            write,
-        ),
-        (
-            "mutate",
-            json!({"id": "px-1", "proof": "b", "depends_on": ["px-1"]}),
+            json!({"id": "px-1", "exit": 0, "of": "px-1"}),
             write,
         ),
         ("query", json!({}), read),
         ("query", json!({"q": "*", "id": "px-1"}), read),
         (
             "mutate",
-            json!({"id": "px-1", "parts": [
-                {"request": "a", "key": "k"}, {"request": "b", "key": "k"}]}),
-            "the key k names two new claims",
+            json!({"statement": "a", "premise": ["px-1"]}),
+            "unknown field `premise`",
         ),
         (
             "mutate",
-            json!({"id": "px-1", "parts": [{"request": "a", "depends": ["px-1"]}]}),
-            "unknown field `depends`",
-        ),
-        (
-            "mutate",
-            json!({"id": "px-1", "action": "approve"}),
-            "unknown variant `approve`",
+            json!({"id": "px-1", "exit": "zero"}),
+            "invalid type",
         ),
         (
             "query",
@@ -363,20 +331,31 @@ fn each_refusal_names_the_fix() {
         ),
         ("query", json!({"q": "nope"}), "no set is named nope"),
         ("query", json!({"id": "px-9"}), "no claim px-9"),
+        ("mutate", json!({"id": "px-9", "exit": 0}), "no claim px-9"),
         (
             "mutate",
-            json!({"id": "px-9", "action": "accept"}),
+            json!({"premises": ["px-9"], "conclusion": "px-1"}),
             "no claim px-9",
         ),
         (
             "mutate",
-            json!({"id": "px-1", "parts": [{"request": "a", "depends_on": ["dsign"]}]}),
-            "no claim dsign",
+            json!({"statement": ""}),
+            "a claim with no premises has a statement",
         ),
         (
             "mutate",
-            json!({"id": "px-1", "parts": [{"request": "a", "key": "a"}], "depends_on": ["a"]}),
-            "compose would close a cycle",
+            json!({"statement": "words", "premises": ["px-1"]}),
+            "a claim with premises has an empty statement",
+        ),
+        (
+            "mutate",
+            json!({"conclusion": "px-1"}),
+            "a claim with a conclusion has premises",
+        ),
+        (
+            "mutate",
+            json!({"statement": "root", "of": "px-1"}),
+            "a claim is no revision of itself",
         ),
         (
             "revise",
@@ -386,8 +365,11 @@ fn each_refusal_names_the_fix() {
     ]
     .iter()
     .for_each(|(tool, arguments, says)| {
-        let text = refused(c, s, tool, arguments);
-        assert!(text.contains(says), "{tool} {arguments}: {text}");
+        let (text, failed) = call(c, s, tool, arguments);
+        assert!(failed && text.contains(says), "{tool} {arguments}: {text}");
     });
-    assert_eq!(ok(c, s, "query", &json!({"q": "*"})), "px-1 [open] root");
+    assert_eq!(
+        ok(c, s, "query", &json!({"q": "*"})),
+        "px-1 [not accepted] root"
+    );
 }

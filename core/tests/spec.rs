@@ -18,7 +18,7 @@ fn every_word_the_specs_grammar_quotes_is_a_keyword() {
     words.iter().for_each(|word| {
         assert_eq!(parts(word), [(Part::Keyword, word.clone())], "{word}");
     });
-    ["true", "proved", "part", "dep"]
+    ["accepted", "contested", "premise", "revision"]
         .into_iter()
         .for_each(|name| {
             assert_eq!(parts(name), [(Part::Name, name.to_owned())]);
@@ -36,7 +36,7 @@ fn every_query_in_the_specs_vocabulary_parses_as_written() {
         .take_while(|line| line.starts_with('|'))
         .filter_map(|row| row.rsplit('`').nth(1))
         .collect();
-    assert_eq!(queries.len(), 10);
+    assert_eq!(queries.len(), 8);
     queries.into_iter().for_each(|text| {
         assert_eq!(
             text.parse::<Set>().map(|query| query.to_string()),

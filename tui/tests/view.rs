@@ -1,7 +1,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_core::query::Name;
-use praxis_core::store::{self, Compose, Connection, Ref};
+use praxis_core::standing;
+use praxis_core::store::{self, Connection, Parts};
 use praxis_tui::shell::{Shell, perform, read};
 use praxis_tui::{Input, State, Time};
 use ratatui::buffer::Buffer;
@@ -11,6 +12,8 @@ use ratatui::style::Color;
 use ratatui::widgets::Widget;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
+
+const TABS: &str = " conclusion  premise   ";
 
 fn area(width: u16) -> Rect {
     Rect {
@@ -44,26 +47,47 @@ fn bar(state: &State, width: u16) -> String {
         .unwrap()
 }
 
+fn stated(text: &str) -> Parts {
+    Parts {
+        statement: text.as_bytes().to_vec(),
+        ..Parts::default()
+    }
+}
+
 fn store(name: &str, parts: usize) -> (Connection, PathBuf) {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("praxis-tui-view-{name}"));
     std::fs::create_dir_all(&dir).unwrap();
     let focus = dir.join("focus");
     std::fs::write(&focus, "").unwrap();
     let mut conn = store::open(Path::new(":memory:")).unwrap();
-    let root = store::claim(&mut conn, "Ship the TUI").unwrap();
-    store::compose(
-        &mut conn,
-        &root,
-        &Compose {
-            claims: (0..parts).map(|n| format!("part {n}")).collect(),
-            parts: (0..parts)
-                .map(|n| (Ref::New(n), Ref::Existing(root.clone())))
-                .collect(),
-            ..Compose::default()
-        },
-    )
-    .unwrap();
+    let root = store::claim(&mut conn, &stated("Ship the TUI")).unwrap();
+    let made: Vec<String> = (0..parts)
+        .map(|n| store::claim(&mut conn, &stated(&format!("part {n}"))).unwrap())
+        .collect();
+    let concluding: Vec<String> = made
+        .into_iter()
+        .map(|part| {
+            store::claim(
+                &mut conn,
+                &Parts {
+                    statement: Vec::new(),
+                    premises: [part].into(),
+                    conclusion: Some(root.clone()),
+                },
+            )
+            .unwrap()
+        })
+        .collect();
+    assert_eq!(concluding.len(), parts);
     (conn, focus)
+}
+
+fn id(conn: &Connection, name: &str) -> String {
+    standing::named(
+        &standing::at(&store::log(conn).unwrap(), i64::MAX, &|_| true),
+        name,
+    )
+    .unwrap()
 }
 
 fn home(conn: &Connection, focus: &Path) -> State {
@@ -79,6 +103,16 @@ fn plain(text: &str) -> Vec<KeyEvent> {
     text.chars()
         .map(|c| KeyEvent::from(KeyCode::Char(c)))
         .collect()
+}
+
+fn typed(text: &str) -> Vec<KeyEvent> {
+    [
+        plain(":"),
+        vec![KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL)],
+        plain(text),
+        vec![KeyEvent::from(KeyCode::Enter)],
+    ]
+    .concat()
 }
 
 fn press(conn: &mut Connection, focus: &Path, state: State, keys: &[KeyEvent]) -> State {
@@ -97,35 +131,41 @@ fn press(conn: &mut Connection, focus: &Path, state: State, keys: &[KeyEvent]) -
 }
 
 #[test]
-fn a_blank_flag_takes_no_color() {
-    let (conn, focus) = store("flag", 0);
+fn a_claim_not_accepted_takes_no_color() {
+    let (conn, focus) = store("plain", 0);
     let buf = frame(&home(&conn, &focus), area(120));
     let colored: Vec<(usize, Color)> = (0..120)
         .filter_map(|x| buf.cell((x, 1)))
         .enumerate()
         .filter(|(_, cell)| {
-            cell.symbol() == " "
-                && [Color::Cyan, Color::Yellow, Color::Red, Color::Magenta].contains(&cell.fg)
+            [
+                Color::Green,
+                Color::Blue,
+                Color::Cyan,
+                Color::Yellow,
+                Color::Red,
+                Color::Magenta,
+            ]
+            .contains(&cell.fg)
         })
         .map(|(x, cell)| (x, cell.fg))
         .collect();
     assert!(
         lines(&buf)
             .get(1)
-            .is_some_and(|row| row.contains("px-1 Ship the TUI"))
+            .is_some_and(|row| row.starts_with("not accepted px-1 Ship the TUI"))
     );
     assert_eq!(colored, []);
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
 }
 
 #[test]
-fn the_detail_pane_lists_ids_in_creation_order() {
+fn the_detail_pane_lists_claims_in_creation_order() {
     let (conn, focus) = store("ids", 9);
     let shown = lines(&frame(&home(&conn, &focus), area(200)));
     assert!(
-        shown
-            .iter()
-            .any(|line| line.contains("has part px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10")),
+        shown.iter().any(|line| line
+            .contains("concluded by px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19")),
         "{shown:#?}"
     );
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
@@ -133,33 +173,40 @@ fn the_detail_pane_lists_ids_in_creation_order() {
 
 #[test]
 fn time_mode_prints_the_event_at_n_beside_the_query() {
-    let (mut conn, focus) = store("time", 9);
-    store::prove(&mut conn, "px-2", b"a test", b"drawn", 0.0).unwrap();
-    store::accept(&mut conn, "px-2").unwrap();
-    store::prove(&mut conn, "px-3", b"a test", b"drawn", 0.0).unwrap();
+    let (mut conn, focus) = store("time", 2);
+    let part = id(&conn, "px-2");
+    store::execute(&mut conn, &part, b"a test", 0, b"drawn").unwrap();
+    let root = id(&conn, "px-1");
+    store::revise(&mut conn, &stated("Ship the TUI soon"), &root).unwrap();
     let state = home(&conn, &focus);
     let state = press(&mut conn, &focus, state, &plain("["));
     assert!(
-        bar(&state, 200).ends_with("at #4 of #5, read-only accept px-2"),
+        bar(&state, 200).ends_with("at #7 of #8, read-only claim px-6 Ship the TUI soon"),
+        "{}",
+        bar(&state, 200)
+    );
+    let state = press(&mut conn, &focus, state, &plain("["));
+    assert!(
+        bar(&state, 200).ends_with(&format!(
+            "at #6 of #8, read-only execute px-2 {} accepted",
+            store::abbrev(b"a test")
+        )),
         "{}",
         bar(&state, 200)
     );
     let state = press(&mut conn, &focus, state, &plain("[["));
     assert!(
-        bar(&state, 200).ends_with(
-            "at #2 of #5, read-only compose px-1 + px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 \
-             px-10 · px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 part of px-1"
-        ),
+        bar(&state, 200).ends_with("at #4 of #8, read-only claim px-4 {px-2} ⇒ px-1"),
         "{}",
         bar(&state, 200)
     );
     assert!(
-        bar(&state, 80).starts_with(" part  dep  supersede   * at #2 of #5, read-only compose"),
+        bar(&state, 60).starts_with(&format!("{TABS}* at #4 of #8, read-only claim")),
         "{}",
-        bar(&state, 80)
+        bar(&state, 60)
     );
-    let state = press(&mut conn, &focus, state, &plain("["));
-    assert!(bar(&state, 200).ends_with("at #1 of #5, read-only claim px-1 Ship the TUI"));
+    let state = press(&mut conn, &focus, state, &plain("[[["));
+    assert!(bar(&state, 200).ends_with("at #1 of #8, read-only claim px-1 Ship the TUI"));
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
 }
 
@@ -248,41 +295,34 @@ fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
     let (mut conn, focus) = store("narrow", 1);
     let term = |state: &State| {
         bar(state, 200)
-            .strip_prefix(" part  dep  supersede   ")
+            .strip_prefix(TABS)
             .and_then(|rest| rest.split("  ").next())
             .unwrap()
             .to_owned()
     };
     let state = home(&conn, &focus);
     let state = press(&mut conn, &focus, state, &plain("t"));
-    assert_eq!(term(&state), "(minus * true)");
+    assert_eq!(term(&state), "(minus * accepted)");
     let state = press(&mut conn, &focus, state, &plain(" f"));
-    assert_eq!(term(&state), "(intersect (minus * true) focus)");
+    assert_eq!(term(&state), "(intersect (minus * accepted) focus)");
     let enter = KeyEvent::from(KeyCode::Char('>'));
     let esc = KeyEvent::from(KeyCode::Esc);
     let state = press(&mut conn, &focus, state, &[enter]);
     assert_eq!(
         term(&state),
-        "(intersect (union \"px-1\" (image (closure (converse part)) \"px-1\")) (minus * true) focus)"
+        "(intersect (union \"px-1\" (image (closure (converse conclusion)) \"px-1\")) (minus * accepted) focus)"
     );
     let state = press(&mut conn, &focus, state, &[esc]);
-    assert_eq!(term(&state), "(intersect (minus * true) focus)");
+    assert_eq!(term(&state), "(intersect (minus * accepted) focus)");
     let state = press(&mut conn, &focus, state, &[esc]);
-    assert_eq!(term(&state), "(intersect (minus * true) focus)");
+    assert_eq!(term(&state), "(intersect (minus * accepted) focus)");
     let state = press(&mut conn, &focus, state, &plain("t"));
     assert_eq!(term(&state), "focus");
     let state = press(
         &mut conn,
         &focus,
         state,
-        &[
-            plain(":"),
-            vec![KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL)],
-            plain("(intersect (minus * true) focus)"),
-            vec![KeyEvent::from(KeyCode::Enter)],
-            plain("t"),
-        ]
-        .concat(),
+        &[typed("(intersect (minus * accepted) focus)"), plain("t")].concat(),
     );
     assert_eq!(term(&state), "focus");
     let state = press(&mut conn, &focus, state, &plain("f"));
@@ -291,39 +331,28 @@ fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
 }
 
 #[test]
-fn t_narrows_to_the_claims_not_yet_accepted_and_keeps_their_roots() {
+fn t_narrows_to_the_claims_not_yet_accepted() {
     let (mut conn, focus) = store("unaccepted", 2);
-    store::prove(&mut conn, "px-2", b"a test", b"done", 0.0).unwrap();
-    store::accept(&mut conn, "px-2").unwrap();
-    let row = |state: &State, row: &str| {
+    let part = id(&conn, "px-2");
+    store::execute(&mut conn, &part, b"a test", 0, b"done").unwrap();
+    let shows = |state: &State, row: &str| {
         lines(&frame(state, area(120)))
-            .into_iter()
-            .enumerate()
-            .find_map(|(y, line)| {
-                let list: String = line.chars().take(60).collect();
-                list.find(row).map(|x| (y, list[..x].chars().count()))
-            })
+            .iter()
+            .any(|line| line.chars().take(60).collect::<String>().contains(row))
     };
     let state = home(&conn, &focus);
-    assert!(row(&state, "px-2 part 0").is_some());
+    assert!(shows(&state, "accepted     px-2 part 0"));
     let state = press(&mut conn, &focus, state, &plain("t"));
-    assert_eq!(row(&state, "px-2 part 0"), None);
-    let (root, under) = row(&state, "px-1 Ship").unwrap();
-    let (part, inset) = row(&state, "px-3 part 1").unwrap();
-    assert!(
-        root < part && under < inset,
-        "{:#?}",
-        lines(&frame(&state, area(120)))
-    );
+    assert!(!shows(&state, "px-2 part 0"));
+    assert!(shows(&state, "not accepted px-1 Ship") && shows(&state, "px-3 part 1"));
     let state = press(&mut conn, &focus, state, &plain("t"));
-    assert!(row(&state, "px-2 part 0").is_some());
+    assert!(shows(&state, "px-2 part 0"));
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
 }
 
 #[test]
 fn no_lowercase_key_writes_to_the_log() {
     let (mut conn, focus) = store("lowercase", 0);
-    store::prove(&mut conn, "px-1", b"a test", b"done", 0.0).unwrap();
     let before = store::log(&conn).unwrap();
     let state = home(&conn, &focus);
     let keys: Vec<KeyEvent> = ('a'..='z')
@@ -341,23 +370,14 @@ fn no_lowercase_key_writes_to_the_log() {
         &mut conn,
         &focus,
         state,
-        &[
-            plain(":"),
-            vec![KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL)],
-            plain("*"),
-            vec![
-                KeyEvent::from(KeyCode::Enter),
-                KeyEvent::from(KeyCode::Char('A')),
-            ],
-        ]
-        .concat(),
+        &[typed("*"), vec![KeyEvent::from(KeyCode::Char('A'))]].concat(),
     );
     assert_eq!(
         store::log(&conn)
             .unwrap()
             .last()
-            .map(|entry| (entry.claim.as_str(), entry.event.kind())),
-        Some(("px-1", "accept"))
+            .map(|event| (event.claim.clone(), event.detail.kind())),
+        Some((id(&conn, "px-1"), "execute"))
     );
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
 }
@@ -365,84 +385,52 @@ fn no_lowercase_key_writes_to_the_log() {
 #[test]
 fn a_typed_sort_orders_the_list_and_outlasts_a_search() {
     let (mut conn, focus) = store("sort", 3);
-    [("px-2", "px-3"), ("px-3", "px-4")]
-        .into_iter()
-        .for_each(|(claim, on)| {
-            store::compose(
-                &mut conn,
-                claim,
-                &Compose {
-                    deps: vec![(
-                        Ref::Existing(claim.to_owned()),
-                        Ref::Existing(on.to_owned()),
-                    )],
-                    ..Compose::default()
-                },
-            )
-            .unwrap();
-        });
-    let typed = |text: &str| {
-        [
-            plain(":"),
-            vec![KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL)],
-            plain(text),
-            vec![KeyEvent::from(KeyCode::Enter)],
-        ]
-        .concat()
-    };
-    let parts = |state: &State| -> Vec<usize> {
+    let rows = |state: &State| -> Vec<usize> {
         let shown = lines(&frame(state, area(120)));
-        ["px-2 part", "px-3 part", "px-4 part"]
+        ["px-1 Ship the TUI", "px-4 part 2"]
             .into_iter()
             .map(|row| shown.iter().position(|line| line.contains(row)).unwrap())
             .collect()
     };
     let state = home(&conn, &focus);
-    let [two, three, four]: [usize; 3] = parts(&state).try_into().unwrap();
-    assert!(two < three && three < four);
+    let [earlier, later]: [usize; 2] = rows(&state).try_into().unwrap();
+    assert!(earlier < later);
     let state = press(
         &mut conn,
         &focus,
         state,
-        &typed("(sort (topo (converse dep)) *)"),
+        &typed("(sort (topo conclusion) *)"),
     );
-    assert!(bar(&state, 120).contains("supersede   (sort (topo (converse dep)) *) "));
-    let [two, three, four]: [usize; 3] = parts(&state).try_into().unwrap();
-    assert!(four < three && three < two);
+    assert!(bar(&state, 120).contains("premise   (sort (topo conclusion) *) "));
+    let [earlier, later]: [usize; 2] = rows(&state).try_into().unwrap();
+    assert!(later < earlier);
     let state = press(
         &mut conn,
         &focus,
         state,
-        &[plain("/part"), vec![KeyEvent::from(KeyCode::Enter)]].concat(),
+        &[plain("/p"), vec![KeyEvent::from(KeyCode::Enter)]].concat(),
     );
-    assert!(bar(&state, 120).contains("(sort (topo (converse dep)) (match \"part\")) "));
-    let [two, three, four]: [usize; 3] = parts(&state).try_into().unwrap();
-    assert!(four < three && three < two);
+    assert!(bar(&state, 120).contains("(sort (topo conclusion) (match \"p\")) "));
+    let [earlier, later]: [usize; 2] = rows(&state).try_into().unwrap();
+    assert!(later < earlier);
     let state = press(&mut conn, &focus, state, &typed("*"));
-    let [two, three, four]: [usize; 3] = parts(&state).try_into().unwrap();
-    assert!(two < three && three < four);
+    let [earlier, later]: [usize; 2] = rows(&state).try_into().unwrap();
+    assert!(earlier < later);
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
 }
 
 #[test]
 fn a_meaning_word_takes_its_states_color_and_the_rest_stays_plain() {
     let (mut conn, focus) = store("colors", 0);
-    store::prove(&mut conn, "px-1", b"a test", b"done", 0.0).unwrap();
-    store::accept(&mut conn, "px-1").unwrap();
-    store::reject(&mut conn, "px-1").unwrap();
-    let clear = KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL);
+    let claim = id(&conn, "px-1");
+    store::execute(&mut conn, &claim, b"a test", 0, b"done").unwrap();
+    store::execute(&mut conn, &claim, b"another test", 1, b"no").unwrap();
     let state = home(&conn, &focus);
     let state = press(
         &mut conn,
         &focus,
         state,
-        &[
-            plain(":"),
-            vec![clear],
-            plain(r#"(sort created (union "px-1" (minus focus (image part true))))"#),
-            vec![KeyEvent::from(KeyCode::Enter)],
-        ]
-        .concat(),
+        &typed(r#"(sort created (union "px-1" (minus focus (image premise accepted))))"#),
     );
     let color = |state: &State, needle: &str, skip: u16| {
         let buf = frame(state, area(200));
@@ -463,29 +451,32 @@ fn a_meaning_word_takes_its_states_color_and_the_rest_stays_plain() {
         ("created", 0, Color::Reset),
         ("union \"px-1\"", 6, Color::Reset),
         ("minus focus", 6, Color::Magenta),
-        ("image part", 6, Color::Reset),
-        ("part true", 5, Color::Green),
-        ("open", 0, Color::DarkGray),
+        ("image premise", 6, Color::Reset),
+        ("premise accepted", 8, Color::Green),
+        ("accepted     contested px-1", 0, Color::Green),
+        ("accepted     contested px-1", 13, Color::Yellow),
+        ("accepted · contested", 0, Color::Green),
+        ("accepted · contested", 11, Color::Yellow),
         ("claim   Ship", 0, Color::Reset),
-        ("prove   ", 0, Color::Yellow),
-        ("accept  ", 0, Color::Green),
-        ("reject  ", 0, Color::Red),
-        ("answered", 0, Color::Yellow),
+        ("execute ", 0, Color::Reset),
+        ("0s  accepted", 4, Color::Green),
+        ("0s  exit 1", 4, Color::Red),
     ]
     .into_iter()
     .for_each(|(needle, skip, expected)| {
         assert_eq!(color(&state, needle, skip), expected, "{needle} +{skip}");
     });
+    let clear = KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL);
     let state = press(
         &mut conn,
         &focus,
         state,
-        &[plain(":"), vec![clear], plain("(union tr")].concat(),
+        &[plain(":"), vec![clear], plain("(union acc")].concat(),
     );
-    assert_eq!(color(&state, "(union tr▏", 1), Color::Reset);
-    assert_eq!(color(&state, "(union tr▏", 7), Color::Red);
-    let state = press(&mut conn, &focus, state, &plain("ue"));
-    assert_eq!(color(&state, "(union true▏", 7), Color::Green);
+    assert_eq!(color(&state, "(union acc▏", 1), Color::Reset);
+    assert_eq!(color(&state, "(union acc▏", 7), Color::Red);
+    let state = press(&mut conn, &focus, state, &plain("epted"));
+    assert_eq!(color(&state, "(union accepted▏", 7), Color::Green);
     std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
 }
 
@@ -494,11 +485,11 @@ fn the_bar_names_the_open_store_when_it_fits() {
     let (conn, focus) = store("named", 0);
     let state = home(&conn, &focus);
     assert!(
-        bar(&state, 120).ends_with("~/a-test/.praxis  live #2"),
+        bar(&state, 120).ends_with("~/a-test/.praxis  live #1"),
         "{}",
         bar(&state, 120)
     );
     let narrow = bar(&state, 40);
     assert!(!narrow.contains("~/a-test"), "{narrow}");
-    assert!(narrow.ends_with("live #2"), "{narrow}");
+    assert!(narrow.ends_with("live #1"), "{narrow}");
 }

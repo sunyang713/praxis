@@ -2,7 +2,7 @@
 
 Praxis is the language of knowledge and work. Its graph is made of claims. A claim is a proposition and a task at once: an entry of a statement, premises, and at most one conclusion, named by the hash of that entry. The graph reads no statement, so a statement's language is its machine's, and the language that is Praxis's own is the structure of claims and what is derived from the executions on them. A machine is one command: it reads a claim's context on stdin, writes its answer on stdout and its trace on stderr, and exits 0 to accept the claim. An execution of a machine on a claim is the one act, and every execution is recorded. A claim is accepted when an execution accepted it, or when it is the conclusion of an accepted claim whose premises are all accepted. A claim is contested when the executions on it disagree, and the graph reports a contradiction while a claim with premises and no conclusion is accepted together with every one of its premises. No entry changes: a change is a revision, the log orders every event, the graph at any event can be read again, and the diff of two such graphs shows what a change left no longer accepted. A person queues claims, and reconciliation hands each queued claim to a machine, one at a time. Every read is a query, an s-expression whose value is a set of claims. Three interfaces, a TUI for a person, an MCP server for an LLM session, and a CLI for scripts, translate their protocols into the same core functions. A store is one SQLite file in a `.praxis/` folder, the code is Rust, and Praxis stores bytes only.
 
-This file is the design. It overrides the `praxis-*` documents in djs's `artifacts/`, which are history. A decision lands as an edit to this file, in the same commit as any code it changes; the decisions are listed at the end. The claims and executions of the first paragraph are decided and not built (Claims). The build they replace is under The build the claims replace, and the sections from Machines to Interfaces describe that build in its words until the claims are built.
+This file is the design. It overrides the `praxis-*` documents in djs's `artifacts/`, which are history. A decision lands as an edit to this file, in the same commit as any code it changes; the decisions are listed at the end. The claims and executions of the first paragraph are built (PD90), and every section describes the code as it stands. A thing decided and not built is marked so where it is described.
 
 ```mermaid
 flowchart TB
@@ -11,9 +11,9 @@ flowchart TB
     mcpC["mcp: an LLM session"]
     cliC["cli: scripts"]
   end
-  coreC["core: runner, delegates, context, query, store, api"]
+  coreC["core: standing, reconciliation, delegates, context, query, store, api"]
   subgraph leaves["leaves: import nothing"]
-    graphC["graph: log, projections, lease"]
+    graphC["graph: log, lease, queue"]
     casC["cas: blobs by hash"]
   end
   db[("one SQLite file")]
@@ -30,28 +30,30 @@ flowchart TB
 
 | Area | Status | Code |
 |---|---|---|
-| Graph: log, projections, invariants, lease, queue, snapshot, the log read back and replayed to a prefix, a run's trace as it arrives | built | [`graph/`](graph/src/lib.rs), [`schema.sql`](graph/src/schema.sql) |
+| Graph: the log of `claim`, `revise`, and `execute`, a claim's id by hash, the claims built again on a revision, the lease, the queue, a machine's trace as it arrives | built | [`graph/`](graph/src/lib.rs), [`schema.sql`](graph/src/schema.sql) |
 | CAS | built | [`cas/`](cas/src/lib.rs) |
-| Machines: delegates, context, runner, work, drain | built | [`core/`](core/src/lib.rs) |
+| Standing: the graph at a point, accepted, contested, contradiction, the diff, a violation, its provenance and its cause | built | [`standing.rs`](core/src/standing.rs) |
+| Machines: delegates, context, an execution, reconciliation | built | [`core/`](core/src/lib.rs) |
 | Query | built | [`query.rs`](core/src/query.rs) |
 | Store: what every interface opens | built | [`store.rs`](core/src/store.rs) |
 | Many stores (PD65) | decided; one store built | — |
-| Claims as entries: premises, conclusions, accepted, contested, contradiction, revision, the graph at a point, the diff, reconciliation, the what-if machine, ids by hash, and machines' executions over them (PD66–PD83) | decided; `px-N`, `part`, `dep`, `supersede`, `truth`, the `revise`, `prove`, `accept`, and `reject` events, and the runner's dependencies built | — |
+| The what-if machine's script, an environment, the reading "rests on a contested claim", the ingest (PD75, PD78–PD80) | decided, not built | — |
+| The two declared `claude` machine scripts (PD88); a lease the runner renews (PD89) | decided, not built | — |
 | API: the read and the write a wire protocol carries | built | [`api.rs`](core/src/api.rs) |
-| TUI | built; keys and glyphs are candidates | [`tui/`](tui/src/lib.rs) |
+| TUI | built; its keys, words, and layouts are candidates | [`tui/`](tui/src/lib.rs) |
 | MCP | built | [`mcp/`](mcp/src/lib.rs) |
-| CLI | `praxis run`, `praxis work` | [`cli/`](cli/src/main.rs) |
+| CLI | `praxis run`, `praxis work`, `praxis diff` | [`cli/`](cli/src/main.rs) |
 | View: a trace's text for a person, outside Praxis's reads | built; its look is a candidate | [`view/`](view/src/main.rs) |
 
 ## Principles
 
 | Principle | Rule | Decision |
 |---|---|---|
-| Bytes only | Praxis stores, hashes, proves, and hands on the bytes a machine prints. Files, repositories, and version control belong to the machines. Praxis is publishable without djs. | PD17 |
-| No approval gates | No human gate stands between a proof and its acceptance. | PD2 |
+| Bytes only | Praxis stores, hashes, and hands on the bytes a machine prints. Files, repositories, and version control belong to the machines. Praxis is publishable without djs. | PD17 |
+| No approval gates | No human gate stands between an execution and its accept. | PD2 |
 | A machine is a judge | A machine is any oracle: a person, an LLM, a compiler, a proof checker. Its execution on a claim accepts the claim when it exits 0. | PD32, PD73 |
 | The promise | Praxis represents what machines judged, never the world itself. A claim is accepted only because an execution accepted that exact claim, or because it follows from accepted claims. Every execution is kept forever, and the graph says nothing beyond that. | PD84 |
-| Each object in its own shape | Proof detail is typed tables; configuration is arguments; a machine's context is length-prefixed records; a machine is a command; a query is an s-expression. | PD4, PD14, PD19, PD41 |
+| Each object in its own shape | An event's detail is typed tables; configuration is arguments; a machine's context is length-prefixed records; a machine is a command; a query is an s-expression. | PD4, PD14, PD19, PD41 |
 | Extractable, layered | No path leaves `praxis/`. Leaves import nothing, `core` composes them, interfaces import `core` only. | PD8, PD9 |
 | Fix forward | The log only grows. A correction is a new event beside the old one. | — |
 | Derived or asked | A choice is derived from a source or a need, or asked. No constant without a derivation; no code without a caller. | — |
@@ -60,7 +62,7 @@ flowchart TB
 
 ### Claims
 
-Decided, not built (PD66–PD83). The build that the claims and executions of this section replace is described under The build the claims replace. No question is open before the build.
+Built (PD66–PD85, PD90), but for the what-if machine's script, an environment, the reading "rests on a contested claim", the ingest, and sync, each marked where it is described.
 
 #### The words
 
@@ -85,6 +87,8 @@ Each word below names one thing, in this file and in every interface. A thing wi
 | log | the ordered record of every event, in which nothing changes |
 | event | one row of the log, named in the imperative present: `claim`, `revise`, or `execute` |
 | revision | a claim that replaces an earlier claim |
+| replaced | a claim is replaced by its revision: at once when the claim is not accepted, and otherwise when a revision of it is accepted |
+| current | a claim that is not replaced |
 | change | one revision and the work it starts |
 | the graph at a point | every claim in the log up to one event, each at its latest revision |
 | standing | what a claim reads at a point: accepted or not, contested or not, in a contradiction or not |
@@ -108,7 +112,7 @@ A claim is an entry of three parts (PD72):
 | premises | a set of claims, possibly empty | the graph |
 | conclusion | one claim, or none | the graph |
 
-The graph reads no statement: a language exists only once a machine reads a claim. A claim's id is the SHA-256 of its entry's encoding, which is, as a git object's is, a word that says the entry is a claim, its length, and its content. So one entry is one claim in every store, and two claims with one statement and different premises are two claims. A store also numbers its claims `px-N`, to find one by; only the hash crosses stores. A claim carries no time: time belongs to the executions.
+The graph reads no statement: a language exists only once a machine reads a claim. A claim's id is the SHA-256 of its entry's encoding, which is, as a git object's is, a word that says the entry is a claim, its length, and its content: `claim <length>\0`, then a line `premise <id>` for each premise in the order of the ids, a line `conclusion <id>` when the claim has one, a blank line, and the statement (PD90). So one entry is one claim in every store, and two claims with one statement and different premises are two claims. A store also numbers its claims `px-N`, to find one by; only the hash crosses stores. A claim carries no time: time belongs to the executions.
 
 | Premises | Conclusion | The claim states |
 |---|---|---|
@@ -175,7 +179,7 @@ Two properties hold by construction, and nothing checks or refuses a cycle (PD72
 
 A loop of claims, (1) ⇒ (2) ⇒ (3) ⇒ (1), states an equivalence: nothing on it is accepted unless a claim on it is accepted another way, and then each carries it to the next.
 
-`premise (claim, premise)` and `conclusion (claim, conclusion)` are read from each claim's entry, a row per premise and per conclusion. A claim that is some claim's conclusion may also be accepted by an execution on it.
+`premise (claim, premise)` and `conclusion (claim, conclusion)` are read from each claim's entry, a row per premise and per conclusion: each is a view over the log's detail tables, as `revision` is, so no table is rebuilt from the log (PD90). A claim that is some claim's conclusion may also be accepted by an execution on it.
 
 Each arc of a system design is a claim of its own (PD69), such as writes(runner, token) in px-135's lease, so each arc is accepted, revised, and a premise as any claim is, and a machine checks it apart from the design's other arcs. The words of a statement are read by machines only, so one set of bytes is one claim whichever interface writes it: a precise statement is its author's work, checked by machines, not reconciled after the fact (PD72). A system design rests on a library of claims made before it, about servers, hardware limits, distributed messaging, and the speed of light, which its claims reach as premises.
 
@@ -224,37 +228,37 @@ A claim is accepted for one of two reasons, and only the second can stop:
 | Reason | Stops when |
 |---|---|
 | a machine ran on the claim and exited 0 | never: no entry withdraws an accept |
-| the claim follows | one of the premises gives its place to a revision, so no accepted premise is under the conclusion |
+| the claim follows | one of the premises is replaced by a revision, so the claim that concludes it no longer has all its premises accepted |
 
-No machine inspects a claim that only follows, and no machine withdraws anything when it stops following: the accept of the claim with premises stands, and the premise under it has given its place. Not accepted means that no machine accepted the claim and that it does not follow; it never means false. Premise and conclusion are what a claim is to another claim, and one claim is both: the conclusion of one claim and a premise of the next, or of a NOT. A claim that names another changes nothing in it.
+No machine inspects a claim that only follows, and no machine withdraws anything when it stops following: the accept of the claim with premises stands, and the premise under it is replaced. Not accepted means that no machine accepted the claim and that it does not follow; it never means false. Premise and conclusion are what a claim is to another claim, and one claim is both: the conclusion of one claim and a premise of the next, or of a NOT. A claim that names another changes nothing in it.
 
-An execution is an entry, and its id the SHA-256 of its encoding, as a claim's is: its machine, the claim's id, its exit code, its answer, and its time. The log holds three events, each named in the imperative present (PD81, PD82): `claim` records a claim's entry, `revise` records a claim and the claim it is a revision of, and `execute` records an execution. The log is the build's `log (seq, claim, type, ts)`, kept: it refuses UPDATE and DELETE, and every reading of the graph is a replay of it. Events are ordered by the log, never by the clock, whose time is data. The queue and the lease are live state outside the log. Two stores sync by the union of their events; for that, each event names the event before it, as a commit in git names its parent, and `seq` is one store's reading of that order. Sync is not built.
+An execution is an entry, and its id the SHA-256 of its encoding, as a claim's is: `execution <length>\0`, then the lines `machine`, `claim`, `exit`, `answer`, and `time`, each with its value, the machine and the answer by their hashes (PD90). The log holds three events, each named in the imperative present (PD81, PD82): `claim` records a claim's entry, `revise` records a claim and the claim it is a revision of, and `execute` records an execution (The log). The log refuses UPDATE and DELETE, and every reading of the graph is a replay of it. Events are ordered by the log, never by the clock, whose time is data. The queue and the lease are live state outside the log. Two stores sync by the union of their events; for that, each event names the event before it, as a commit in git names its parent, and `seq` is one store's reading of that order. Sync is not built.
 
-A machine's context holds statements only (PD70): those of the claim, its premises, and its conclusion, never a proof, since a claim is used through its statement, as a theorem in Lean is. A machine works on a claim before its premises are accepted, since work is built on premises that may never be, such as P ≠ NP; a conclusion is accepted only once they are. So reconciliation takes a claim that is queued, not accepted, and not leased. Reconciliation accepts nothing of its own: each execution that exits 0 is an accept (PD73). Stale goes: an entry never changes, and no context holds a proof. "Run" and "runnable" are an interface's words for a machine's work and for the claims a drain may take, not the core's (PD71).
+A machine's context holds statements only (PD70): those of the claim, its premises, and its conclusion, never a proof, since a claim is used through its statement, as a theorem in Lean is. A machine works on a claim before its premises are accepted, since work is built on premises that may never be, such as P ≠ NP; a conclusion is accepted only once they are. Reconciliation starts every queued entry whose claim and machine have no live lease. It does this even when the claim is already accepted, because every machine queued on a claim should run (PD90). Reconciliation accepts nothing of its own: each execution that exits 0 is an accept (PD73). A context never holds a proof, and an entry never changes. "Run" is a word the interfaces use for a machine's work on a claim; the core does not use it (PD71).
 
 #### Contested
 
-A claim is contested when the executions on it disagree: one exits 0 and another does not (PD75). Contested is read from the executions alone, and no claim records it. Executions on a claim and on its revision are executions on two claims. A contradiction is a separate reading, from an accepted NOT and its premises: a claim may be contested with no NOT that names it, and a contradiction may stand among claims on which every execution exited 0. An execution that does not exit 0 states only that its machine did not accept the claim, which is less than a NOT. Every execution stands forever, on the exact claim it names, and no reading picks a latest one (PD83). What a truth depends on is a premise: "the tests pass" is the conclusion of a claim whose premise is "the code is at commit A", and the test machine exits 0 on that claim. When the code changes, the premise gives its place to a revision and the conclusion no longer follows, while the execution stays true of commit A. A claim with no premises that a machine accepts stays accepted, so a statement that does not pin itself is its author's work to make precise. No reading compares machines, so a machine's name is data on the event, for the queue and for a query that chooses which executions count.
+A claim is contested when the executions on it disagree: one exits 0 and another does not (PD75). Contested is read from the executions alone, and no claim records it. Executions on a claim and on its revision are executions on two claims. A contradiction is a separate reading, from an accepted NOT and its premises: a claim may be contested with no NOT that names it, and a contradiction may stand among claims on which every execution exited 0. An execution that does not exit 0 states only that its machine did not accept the claim, which is less than a NOT. Every execution stands forever, on the exact claim it names, and no reading picks a latest one (PD83). What a truth depends on is a premise: "the tests pass" is the conclusion of a claim whose premise is "the code is at commit A", and the test machine exits 0 on that claim. When the code changes, the premise is replaced by a revision and the conclusion no longer follows, while the execution stays true of commit A. A claim with no premises that a machine accepts stays accepted, so a statement that does not pin itself is its author's work to make precise. No reading compares machines, so a machine's name is data on the event, for the queue and for a query that chooses which executions count.
 
 A claim reads one of three ways: not accepted; accepted; or accepted and resting on a contested claim, when it would not be accepted if the contested claims were not. Resting on a contradiction is read the same way from the premises of each contradiction, and is a second reading beside the first. An interface shows, from any claim, the contested claims and the contradictions it rests on, with the machine of each execution, so that a person judges at the exact place. Praxis makes no such judgment.
 
 #### Truth over time
 
-A claim's statement, premises, and conclusion are part of its hash, so they are fixed when it is made (PD68), and a change is a new claim. `revision (claim, of)` reads "claim is a revision of `of`", after W3C PROV's `wasRevisionOf`: every edit is a `claim` event and a `revise` event, whose projection is the `revision` row, and the earlier claim keeps its accepts. A premise is pinned: a claim whose premise is revised still names the premise it was made with. A revert is allowed: restating an earlier claim's entry gives that earlier claim, and the revision back to it is ordered after the one away from it (PD72). `revision` stays outside premises and conclusions. Knowledge grows by new claims and by revisions, and nothing is changed in place.
+A claim's statement, premises, and conclusion are part of its hash, so they are fixed when it is made (PD68), and a change is a new claim. `revision (claim, of)` reads "claim is a revision of `of`", after W3C PROV's `wasRevisionOf`: every edit is a `claim` event and a `revise` event, which the `revision` view reads, and the earlier claim keeps its accepts. A premise is pinned: a claim whose premise is revised still names the premise it was made with. A revert is allowed: restating an earlier claim's entry gives that earlier claim, and the revision back to it is ordered after the one away from it (PD72). `revision` stays outside premises and conclusions. Knowledge grows by new claims and by revisions, and nothing is changed in place.
 
-A point in time is one event of the log with every event before it, as a commit in git is a point in a repository's history (PD77, PD81). The graph at a point is the replay of the log through that event, as the build's `at (seq)` is: every claim in it, each at its latest revision by then: a claim that has a revision gives its place to the revision, except that an accepted claim keeps its place until a revision of it is accepted (PD80). Accepted, contested, and contradiction are read on that graph from that point's executions, so a claim with premises concludes nothing once one of its premises has given its place, and the graph at an earlier point reads as it did. The diff of two points is the claims whose standing differs between their graphs: no longer accepted, newly accepted, or newly in a contradiction.
+A point in time is one event of the log with every event before it, as a commit in git is a point in a repository's history (PD77, PD81). The graph at a point is the replay of the log through that event, `at (events, seq)`, a fold over the log: the current claims as of that event. A claim that is not accepted is replaced as soon as it has a revision. An accepted claim is not replaced until a revision of it is accepted (PD80). A revert makes the earlier claim current again (PD90). A claim that is not accepted is current too, a new revision included, so the graph holds candidate claims beside accepted ones. Accepted, contested, and contradiction are read on that graph from that point's executions, so a claim with premises concludes nothing once one of its premises is replaced, and the graph at an earlier point reads as it did. The diff of two points is the claims whose standing differs between their graphs: no longer accepted, newly accepted, or newly in a contradiction.
 
-A revision starts work, and a change is one revision with the work it starts. Each claim that names the revised claim as a premise is built again: a new claim with the revision in that premise's place and the same conclusion. The claim so built is a revision of the one it was built from, and the graph puts it on the queue; reconciliation, which a person starts, hands it to a machine, as it hands any queued claim (The queue and the drain, the build's name for it). A machine that runs on it accepts it or does not, and a machine writes no claim (PD78). A claim that its answer calls for, such as a revision of the conclusion or a NOT, comes through an interface: a person writes it, or the ingest does from that answer. A revision of a conclusion starts the same work one claim further on, and the change has ended when the queue holds none of its claims.
+A revision starts work, and a change is one revision with the work it starts. Each claim that names the revised claim as a premise, and has no later revision of its own, is built again: a new claim with the revision in that premise's place and the same conclusion (PD90). The claim so built is a revision of the one it was built from, and the graph puts it on the queue; reconciliation, which a person starts, hands it to a machine, as it hands any queued claim (The queue and reconciliation). A machine that runs on it accepts it or does not, and a machine writes no claim (PD78). A claim that its answer calls for, such as a revision of the conclusion or a NOT, comes through an interface: a person writes it, or the ingest does from that answer. A revision of a conclusion starts the same work one claim further on, and the change has ended when the queue holds none of its claims.
 
 #### Reconciliation and a what-if
 
-The graph starts nothing. Reconciliation is the run of the queue, which the build calls the drain (PD79): each queue entry names a claim and a machine, and reconciliation starts that machine on that claim, entry after entry, until the queue is empty. A person puts an entry on the queue, and a claim built again is queued for the machines that accepted the claim it revises. So the machines on each claim are read from the queue and the executions, and nothing else stores them; several machines on one claim are several entries, and their executions may leave the claim contested. Realizing and a what-if are one reconciliation, and they differ in the machine an entry names: a machine that acts on the world, so that a claim not yet accepted becomes accepted, or the what-if machine. An environment, such as staging or production, is a set of executions that count, named by its user, and Praxis holds none of its own; two environments differ by the accepts one counts and the other does not.
+The graph starts nothing. Reconciliation is the run of the queue (PD79): each queue entry names a claim and a machine, and reconciliation starts that machine on that claim, entry after entry, until the queue is empty. A person puts an entry on the queue, and a claim built again is queued for the machines that accepted the claim it revises. So the machines on each claim are read from the queue and the executions, and nothing else stores them; several machines on one claim are several entries, and their executions may leave the claim contested. Realizing and a what-if are one reconciliation, and they differ in the machine an entry names: a machine that acts on the world, so that a claim not yet accepted becomes accepted, or the what-if machine. An environment, such as staging or production, is a set of executions that count, named by its user, and Praxis holds none of its own; two environments differ by the accepts one counts and the other does not. `at` takes the choice of the executions that count as an argument, and every interface built counts them all.
 
-The what-if machine is a machine that does nothing and exits 0 (PD80). In a what-if, reconciliation starts it on the claim to be supposed, where realizing would start a machine that acts, and machines that only judge run as they always do. An execution of the what-if machine counts only when a query counts it, as with any machine, so the graph is read twice: as it stands, and with the what-if machine's executions counted. The diff of the two reads is the what-if's result. A contradiction in the second read is found by the one rule, and its provenance ends at the claim the what-if machine accepted. Every accept a what-if gains from a machine that judges is of a claim with premises or of a NOT, and it stands when the supposed claim is later realized, which is then one act.
+The what-if machine is a machine that does nothing and exits 0 (PD80); its script is not built. In a what-if, reconciliation starts it on the claim to be supposed, where realizing would start a machine that acts, and machines that only judge run as they always do. An execution of the what-if machine counts only when a query counts it, as with any machine, so the graph is read twice: as it stands, and with the what-if machine's executions counted. The diff of the two reads is the what-if's result. A contradiction in the second read is found by the one rule, and its provenance ends at the claim the what-if machine accepted. Every accept a what-if gains from a machine that judges is of a claim with premises or of a NOT, and it stands when the supposed claim is later realized, which is then one act.
 
 Where the world can be copied, as code can, a what-if may also be done in fact: in a copy of the world that holds a store of its own, such as a git worktree with its own `.praxis/`. A binary opens the store nearest the directory it starts in (PD53), and a machine runs in the directory it was started in (PD50), so the same machines act on the copy and accept in its store.
 
-An act that cannot be repeated, such as a sent message or a deploy, is kept to once by the queue and by the machine (PD85). The queue's part is Praxis's: the graph queues only a claim built again, which is a new claim, so no accepted claim comes back to the queue on its own, and a claim whose run was killed stays off the queue until a person queues it (The queue and the drain). The machine's part is its author's: a claim states what is so and never an instruction, so a machine that acts looks first and acts only when the claim is not yet true. Praxis cannot hold a machine to that, since the graph reads no statement and types no machine. A claim built again is queued for a machine that acts only when that machine accepted the claim it revises, and there the machine's part is the only guard.
+An act that cannot be repeated, such as a sent message or a deploy, is kept to once by the queue and by the machine (PD85). The queue's part is Praxis's: the graph queues only a claim built again, which is a new claim, so no accepted claim comes back to the queue on its own, and a claim whose run was killed stays off the queue until a person queues it (The queue and reconciliation). The machine's part is its author's: a claim states what is so and never an instruction, so a machine that acts looks first and acts only when the claim is not yet true. Praxis cannot hold a machine to that, since the graph reads no statement and types no machine. A claim built again is queued for a machine that acts only when that machine accepted the claim it revises, and there the machine's part is the only guard.
 
 The ingest is an interface, as the TUI is (PD78): plain language goes in, from a chat window or a stream, and it writes claims. It reads nothing out of the graph on its own, and no change runs it; reconciliation may hand it a machine's answer.
 
@@ -284,7 +288,7 @@ flowchart LR
 
 Green is accepted.
 
-At t1, the person revises "the fleet has 100 nodes" to "the fleet has 10 nodes" and accepts the revision. The claim that named the earlier claim is built again with the revision and queued. The claim it was built from keeps its place, since no revision of it is accepted yet (PD80), and concludes nothing, since its premise "the fleet has 100 nodes" has given its place. No claim beyond it is accepted any longer.
+At t1, the person revises "the fleet has 100 nodes" to "the fleet has 10 nodes" and accepts the revision. The claim that named the earlier claim is built again with the revision and queued. The claim it was built from is still current, since no revision of it is accepted yet (PD80), and concludes nothing, since its premise "the fleet has 100 nodes" is replaced. No claim beyond it is accepted any longer.
 
 ```mermaid
 flowchart LR
@@ -311,7 +315,7 @@ flowchart LR
 
 Green is accepted, gray is not accepted, and yellow is on the queue. A dashed arrow is the conclusion of a claim that is not accepted.
 
-At t2, the calculator runs on the queued claim and does not accept it, since 10 × 1,000 is not 100,000. From its answer, an interface writes "capacity is 10,000" as a revision of the conclusion, with the claim with premises that concludes it, a revision of the queued claim, and the calculator accepts that claim. The claim accepted at t0 now has an accepted revision and gives its place to it. The next claim named the earlier capacity, so it is built again and queued.
+At t2, the calculator runs on the queued claim and does not accept it, since 10 × 1,000 is not 100,000. From its answer, an interface writes "capacity is 10,000" as a revision of the conclusion, with the claim with premises that concludes it, a revision of the queued claim, and the calculator accepts that claim. The claim accepted at t0 now has an accepted revision, which replaces it. The next claim named the earlier capacity, so it is built again and queued.
 
 ```mermaid
 flowchart LR
@@ -394,15 +398,15 @@ Green is accepted, gray is not accepted, and red is the report of a contradictio
 
 | Claim | t0 | t3, a conclusion only | t3, also accepted by the person |
 |---|---|---|---|
-| The fleet has 100 nodes | accepted | its revision in its place | its revision in its place |
-| Capacity is 100,000 | accepted | its revision in its place | its revision in its place |
+| The fleet has 100 nodes | accepted | replaced by its revision | replaced by its revision |
+| Capacity is 100,000 | accepted | replaced by its revision | replaced by its revision |
 | The fleet serves peak load | accepted | not accepted | accepted, in a contradiction |
 
 #### A violation and its provenance
 
-The graph before a change is taken as it reads, so every accepted claim is watched. A violation is a claim whose standing the change made worse: it was accepted, and now neither it nor a revision of it is accepted, or it is newly in a contradiction (PD77, PD79). A claim that gave its place to an accepted revision has changed and is no violation. One comparison of each claim's standing at the two points finds both. An interface prints a violation plainly, as `violation: The fleet serves peak load`, with a line of reason, that the claim no longer follows or that it cannot stand with the claims named, and shows its provenance. A person may narrow what is shown to chosen claims, as the TUI's focus does.
+The graph before a change is taken as it reads, so every accepted claim is watched. A violation is a claim whose standing the change made worse: it was accepted, and now neither it nor a revision of it is accepted, or it is newly in a contradiction (PD77, PD79). A claim replaced by an accepted revision has changed and is no violation. One comparison of each claim's standing at the two points finds both. An interface prints a violation plainly, as `violation: The fleet serves peak load`, with a line of reason, that the claim no longer follows or that it cannot stand with the claims named, and shows its provenance. A person may narrow what is shown to chosen claims, as the TUI's focus does.
 
-Provenance follows premises downward: from a contradiction to its NOT's premises, and from a claim to the accepted claim that concludes it and on to that claim's premises, until every branch ends at a claim an execution accepted. For a claim newly in a contradiction, the provenance is the contradiction's, read at the later point. For a claim no longer accepted, it is the claim's own, read at the earlier point, where the claim was accepted. The cause of a violation is the revision that started the change, as against the revisions its work brings; at the earlier point it shows as the claim that revision replaced. For the fleet, with the claim also accepted by the person, the provenance ends at four claims, and "the fleet has 10 nodes" is the revision the person made at t1.
+Provenance follows premises downward: from a contradiction to its NOT's premises, and from a claim to the accepted claim that concludes it and on to that claim's premises, until every branch ends at a claim an execution accepted. For a claim newly in a contradiction, the provenance is the contradiction's, read at the later point. For a claim no longer accepted, it is the claim's own, read at the earlier point, where the claim was accepted. The cause of a violation is the revision that started the change, as against the revisions its work brings; at the earlier point it shows as the claim that revision replaced. The core finds the cause at the ends of the provenance. If a `revise` event between the two points made one of those claims, that claim is the cause. If such an event replaced one of those claims, its revision is the cause (PD90). The provenance also lists each claim with each machine that accepted it, so a person can follow a violation down to a claim and a machine. For the fleet, with the claim also accepted by the person, the provenance ends at four claims, and "the fleet has 10 nodes" is the revision the person made at t1.
 
 ```mermaid
 flowchart TB
@@ -426,7 +430,7 @@ flowchart TB
   classDef bad fill:#f8d7da
 ```
 
-Red is the violation, green is accepted, and yellow is the cause; each arrow runs from a claim to what it rests on. A contradiction singles out none of its NOT's premises, so an interface prints the contradiction once, under one premise that was accepted before the change, with the others on its line of reason; which premise heads it is the interface's choice, and a person's narrowing sets it. When that claim was only ever a conclusion, its provenance at t0 runs through the capacity to "the fleet has 100 nodes", the claim the person's revision replaced, so the cause is the same.
+Red is the violation, green is accepted, and yellow is the cause; each arrow runs from a claim to what it rests on. A contradiction does not single out any premise of its NOT. So the core returns one violation for each premise that was accepted at the earlier point (PD90). An interface prints the contradiction once, under one of those premises, and lists the others on its line of reason. The interface chooses which premise to print it under, and a person's narrowing can set that. `praxis diff` prints it under the premise made last. When that claim was only ever a conclusion, its provenance at t0 runs through the capacity to "the fleet has 100 nodes", the claim the person's revision replaced, so the cause is the same.
 
 #### What a person sees
 
@@ -479,21 +483,31 @@ Each node serves 8,000        not accepted: the load test exited 1
 
 Each line opens into its provenance, down to the machines, and under a what-if the what-if machine is among them.
 
+### The log
+
+`log (seq, claim, type, ts)` holds every event, with one typed detail table for each (PD37, PD81):
+
+| Event | Detail tables | Effect | Refused when |
+|---|---|---|---|
+| `claim` | `log_claim (statement)`, `log_claim_premise (premise)`, `log_claim_conclusion (conclusion)` | the claim's entry, once: an entry already in the log gives its id and writes nothing | no statement and no premises; a conclusion and no premises; a statement beside premises; a premise or a conclusion that is no claim; a conclusion that has premises |
+| `revise` | `log_revise (of)` | the claim is a revision of `of`; each claim built again is a `claim` event and a `revise` event of its own, in the same transaction, and is queued for the machines that accepted the claim it revises | `of` is no claim; the claim is `of` itself |
+| `execute` | `log_execute (id, machine, code, answer, time, context, trace)`; `log_fence (machine, epoch)` when written under a lease | the execution | the claim is no claim; under a lease, the epoch is not the live one of the claim and machine |
+
+Every log table refuses UPDATE and DELETE by trigger. `premise`, `conclusion`, and `revision` are views over the detail tables. One command writes its events and their detail in one transaction. An execution's machine, context, trace, and answer are CAS hashes held as text: the graph stores them and never reads the CAS. `log` reads the events back in order, each with its detail, and the core reads everything else from that sequence (Truth over time). Timestamps are UTC, ISO 8601, millisecond precision, from the database's clock.
+
 ### The lease
 
-The lease is built, and it stays once the claims are built.
-
-A lease is the claim mutex and nothing more: one holder per claim, no roles, no tiers (PD10).
+A lease is a mutex on one claim and one machine. It has one holder, and there are no roles or tiers (PD10, PD90). Two different machines can run on the same claim at the same time, each under its own lease.
 
 | Operation | Effect | Refused |
 |---|---|---|
-| `acquire (claim, holder, lease)` | a lease at the next epoch, ending `lease` from now | a live lease holds the claim (`Held`) |
+| `acquire (claim, machine, holder, lease)` | a lease at the next epoch, ending `lease` from now, its row holding the last queue entry by then | a live lease holds the claim and machine (`Held`) |
 | `renew (token, lease)` | the live lease ends `lease` from now | the token's lease lapsed or was superseded (`Lapsed`) |
 | `release (token)` | the live lease ends now | as `renew` |
 
-A `token` row is never deleted and its epoch only grows, both by trigger, so a holder whose lease lapsed can never write as its successor. The database's clock is the one clock every holder shares. An event written under a lease records its epoch, and the log refuses it unless that epoch is the claim's live one.
+A `token` row, keyed by claim and machine, is never deleted and its epoch only grows, both by trigger, so a holder whose lease lapsed can never write as its successor. The database's clock is the one clock every holder shares. An event written under a lease records its machine and epoch, and the log refuses it unless that epoch is the live one of its claim and machine.
 
-Decided, not built (PD89): a run takes a short lease and renews it while its machine runs, where the build takes one lease for the run's whole limit. A runner that dies stops renewing, so its lease lapses within one renewal period, on the database's clock and on any host. A run that is killed is no execution, since it has no exit code: nothing records it, no state names it, and its claim reads as a claim nobody ran. The lease serves planning and not truth. Executions only accumulate, so any number of workers may run on one claim with no lease: every execution stands (PD83), a disagreement reads as contested (PD75), and a reader chooses which executions count (PD79). A lease, or an authority that assigns claims (Many stores), keeps the cost of the same work from being paid twice, and whoever runs reconciliation chooses to hold one or not. Without one, an act may be done twice, and that is accepted.
+Decided, not built (PD89): a run takes a short lease and renews it while its machine runs, where the code takes one lease for the run's whole limit. A runner that dies stops renewing, so its lease lapses within one renewal period, on the database's clock and on any host. A run that is killed is no execution, since it has no exit code: nothing records it, no state names it, and its claim reads as a claim nobody ran. The lease serves planning and not truth. Executions only accumulate, so any number of workers may run on one claim with no lease: every execution stands (PD83), a disagreement reads as contested (PD75), and a reader chooses which executions count (PD79). A lease, or an authority that assigns claims (Many stores), keeps the cost of the same work from being paid twice, and whoever runs reconciliation chooses to hold one or not. Without one, an act may be done twice, and that is accepted.
 
 ## The CAS
 
@@ -503,8 +517,6 @@ The CAS is built, and it stays as it is.
 
 ## Machines
 
-This section describes the build, in the build's words (The build the claims replace): there a machine's exit code says whether it answered, and a person accepts. Under Claims, exit 0 is an accept (PD73).
-
 A machine is one command (PD40, PD41). Praxis runs every machine the same way: the executable, with no arguments, as a delegate.
 
 | Channel | Carries |
@@ -512,9 +524,9 @@ A machine is one command (PD40, PD41). Praxis runs every machine the same way: t
 | stdin | the claim's context |
 | stdout | the answer |
 | stderr | the trace |
-| exit code | whether it answered: 0 answered; any other code did not |
+| exit code | 0 accepts the claim; any other code does not |
 
-A machine is no judge. An answer proves the claim, and the person accepts it or not (PD34); a run never accepts, and a drain the person starts accepts each run that answered (PD60). An LLM wrapped in a script, a compiler, a proof checker: each is a machine, and what it calls and how is the script's (PD35). A person who types a proof is one more machine (PD32). The first is `praxis/machines/claude-once`: the wrapper (PD35) and the context to `claude -p --output-format stream-json --verbose` under a session id it picks (PD45). Each event, one JSON object a line, goes to stderr as it arrives, and what `claude` wrote on its own stderr follows it (PD54); the stream's last line is a `result`, and its `result` text, read by `jq`, is the answer on stdout. Its exit is `claude`'s.
+A machine is a judge (PD73). An LLM wrapped in a script, a compiler, a proof checker: each is a machine, and what it calls and how is the script's (PD35). A person is one more machine (PD32). The first script is `praxis/machines/claude-once`: its prompt (PD35) and the context to `claude -p --output-format stream-json --verbose` under a session id it picks (PD45). The prompt asks for reasons and then a last line that is exactly `accepted` or `not accepted`. Each event, one JSON object a line, goes to stderr as it arrives, and what `claude` wrote on its own stderr follows it (PD54); the stream's last line is a `result`, and its `result` text, read by `jq`, is the answer on stdout. Its exit is `claude`'s when that is not 0; else 0 when the answer's last line is `accepted`, and 1 on any other last line.
 
 ### Delegates
 
@@ -522,29 +534,30 @@ A delegate leads its own process group, reads its whole input on stdin, and prin
 
 | Outcome | End |
 |---|---|
-| exit 0 | answered |
-| any other exit, or a signal | unanswered |
-| the time limit | SIGTERM to the group, then SIGKILL after `GRACE`; unanswered |
+| exit 0 | an execution that accepts |
+| any other exit | an execution that does not accept |
+| a signal | no execution (PD89) |
+| the time limit | SIGTERM to the group, then SIGKILL after `GRACE`; no execution |
 
 When the leader exits, whatever it left in its group is killed: a delegate has no side channels. A delegate has no Praxis access and makes no graph write.
 
-### Work
+### An execution's record
 
-Each execution of a machine on a claim is a row of `work`, however it ended (PD39, PD43): live state, like a lease, that no event writes and a rebuild leaves, so it can be pruned without touching truth.
+An execution is an `execute` event (PD39, PD73, PD81), and it holds:
 
-| Column | Holds |
+| Part | Holds |
 |---|---|
-| `claim` | the claim it ran on |
-| `machine` | the hash of the script's bytes (PD42), or of an interface's name (below) |
+| `id` | the hash of the execution's encoding (Executions and accepted) |
+| `machine` | the hash of the script's bytes (PD42), or of an interface's records (below) |
 | `context`, `trace`, `answer` | the hashes of what it read on stdin, wrote on stderr, and wrote on stdout |
-| `end`, `code` | `answered` and 0; `exit` and the code; `signal` and its number; `timeout` and the exit code or signal number that ended the process after the limit (PD44) |
-| `started`, `ended` | UTC, ISO 8601, millisecond precision |
+| `code` | its exit code |
+| `time` | UTC, ISO 8601, millisecond precision |
 
-The prove of a work that answered carries its four hashes into the log, so the log alone restores a proof whose work was pruned. A work is recorded before its prove, so it stands when the prove is refused. `work` reads every execution back in the order recorded, each with its `id`, the row's number in that order.
+A run that ends by a signal or by the time limit has no exit code. It is not an execution, and the log does not record it (PD89, PD90).
 
-While a machine runs, each piece of its stderr is a row of `trace (id, claim, epoch, bytes)` as it arrives, under the epoch of the lease the run holds (PD55): live state like `work`, which no event writes and a rebuild leaves, and unfenced as `record` is, so the last pieces of a run that outlasted its lease are kept. `trace` reads the claim's last run under a lease from its start, in one statement: its lease's epoch, whether that lease is live, and its pieces joined in order. A run writes its pieces before it releases its lease, so a read that finds the lease no longer live finds every piece. `follow` writes that trace to a writer, what has arrived and then each tick what arrives, until the run ends, another run takes the claim, or the writer closes, so a viewer that comes late reads from the start and then follows (P47). Joined, a run's pieces are its work's trace; they stay beside the whole in the CAS, and nothing prunes either.
+While a machine runs, each piece of its stderr is a row of `trace (id, claim, machine, epoch, bytes)` as it arrives, under the epoch of the lease the run holds (PD55): live state, which no event writes, and unfenced, so the last pieces of a run that outlasted its lease are kept. `trace` reads the claim's last run under a lease from its start, in one statement: its machine, its lease's epoch, whether that lease is live, and its pieces joined in order. A run writes its pieces before it releases its lease, so a read that finds the lease no longer live finds every piece. `follow` writes that trace to a writer, what has arrived and then each tick what arrives, until the run ends, another run takes the claim, or the writer closes, so a viewer that comes late reads from the start and then follows (P47). Joined, a run's pieces are its execution's trace; they stay beside the whole in the CAS, and nothing prunes either.
 
-A person's proof is work too (PD32, PD44). Its machine is the interface, PD14 records `interface <name> <abbrev>` and, for the MCP, `client <name> <version>` from `initialize`'s `clientInfo`; an interface's abbrev is the first six hex digits of the SHA-256 of its executable, read once at its boundary (PD47), the rule a script's identity follows; its context is the claim's as it reads at that moment; its trace and its answer are the text; it starts when the TUI's prompt opens, or at the MCP's call.
+A person's execution is an execution too (PD32, PD44). Its machine is the interface, PD14 records `interface <name> <abbrev>` and, for the MCP, `client <name> <version>` from `initialize`'s `clientInfo`; an interface's abbrev is the first six hex digits of the SHA-256 of its executable, read once at its boundary (PD47), the rule a script's identity follows; its context is the claim's; its trace and its answer are the text it gives, which may be empty; it takes no lease.
 
 ### The view
 
@@ -563,39 +576,38 @@ Each line opens and closes its own color, since `less -R` keeps one within a lin
 ### Context
 
 ```text
-context = record("request", request)
-          for each dependency, by id:  record("dependency <id> request", …) record("dependency <id> proof", …)
+context = record("statement", the claim's statement)
+          for each premise, in the order of the ids:  record("premise", its statement)
+          with a conclusion:  record("conclusion", its statement)
 record(key, value) = key " " byte-length(value) "\n" value "\n"
 ```
 
-A length, not a delimiter, ends each value, so the form is total over any bytes. The claim id is absent: a delegate has no Praxis access, so the id would be inert. A run's dependencies are all true and proved; a person's proof records each dependency that has a proof (PD44).
+A length, not a delimiter, ends each value, so the form is total over any bytes. The records do not include any id, because a delegate cannot reach Praxis and could do nothing with one (PD90). The context contains statements only, and a machine runs whether or not the premises are accepted (PD70).
 
 ## The runner
 
-This section describes the build, in the build's words (The build the claims replace).
-
 `run (runner, machine, claim)`:
 
-1. Read the request and each dependency. Every dependency must be true and proved, or the run is refused (`Blocked`).
+1. Read the claim's context.
 2. Store the script's bytes and the context in the CAS.
-3. Acquire a lease of `limit + GRACE`.
+3. Acquire the lease of the claim and the machine, the script's hash, for `limit + GRACE`.
 4. Run the machine on the context, each piece of its trace into `trace` as it arrives (PD55).
-5. Store the trace and the answer in the CAS, and record the work, however it ended.
-6. Answered: renew, `prove_holding` with the work as the proof, release. Unanswered: release; nothing is proven.
+5. On an exit code: store the trace and the answer in the CAS, renew, and write the `execute` event under the lease. On a signal or the time limit: write nothing.
+6. Release.
 
-Prove precedes release: the fence refuses a prove without the live lease. The run returns how the machine ended, its answer, and its trace; a run leaves its work, its blobs, and, if it answered, its prove.
+The event precedes the release: the fence refuses an event without the live lease. The run returns how the machine ended, its answer, and its trace.
 
-### The queue and the drain
+### The queue and reconciliation
 
-The queue is live state, like a lease (PD58): `queue (id, claim, ts)`, a row each time a person puts a claim on it, insert only by trigger, which no event writes and a rebuild leaves. A run uses up the entries before its start (PD64), and its start is its lease's: `token.started`, set in the statement that takes the lease. Starts only grow, so the latest lease's start covers every run before it, and the column alone holds what the queue needs. A claim is queued while it is in flight, its lease live, and while its latest entry is later than the start of its latest run, its lease's or its work's, or it has an entry and no run. The claims in flight come first, by when their runs started; then the rest, each at its first entry since, `id` ordering the entries one enqueue writes. So a run that fails, or whose process is killed before its end, leaves its claim used up: a killed run's claim reads queued and in flight until its lease lapses, and then not queued, and it does not come back (user, 2026-11-14: "a killed run's claim does not go back on the queue."). An entry made during a run queues the claim again once the run is over. A person's prove, which takes no lease, uses up the entries before its prompt opened, through its work's start. A run the runner refuses before its lease (a dependency not ready) uses nothing. A claim is runnable when it is queued, ready, and not leased: the derived vocabulary's `runnable`.
+The queue is live state, like a lease (PD58): `queue (id, claim, machine, ts)`, a row for each entry, insert only by trigger, which no event writes. Each entry names a claim and a machine (PD79). A person adds entries. A `revise` also adds an entry for each claim it builds again, one for each machine that accepted the claim being revised. Taking a lease uses up the entries for that claim and machine that were made before it: the lease's `token` row records `entry`, the id of the last queue entry at that moment (PD63, PD90). A claim and machine are queued when they have an entry later than that one, or an entry and no lease yet. Queued entries are read in the order they were first added. If a run does not accept, or its process is killed, its entries stay used up and do not come back (user, 2026-11-14: "a killed run's claim does not go back on the queue."). An entry added during a run queues the claim and machine again after the run ends. A person's execution takes no lease, so it uses up no entry.
 
-`drain (runner, machine)` (PD60):
+`reconcile (runner, machines)` (PD60, PD79):
 
-1. Read the store. Take the first queued claim, in the order enqueued, that is runnable; with none, end.
-2. Run it (`run`). Answered: `accept` it.
+1. Read the queue and the leases. Take the first queued entry whose machine is a script in the machines folder and whose claim and machine have no live lease. If there is none, stop.
+2. Run that machine on that claim (`run`).
 3. Go to 1.
 
-A run that did not answer goes on to the next; a refused run or accept ends the drain. Each pass reads the store again, so a claim enqueued meanwhile, or made ready by an accept, runs too. The drain returns each claim it ran and how its machine ended. Nothing starts a drain on its own (user, 2026-11-13: "we won't have 'automatic processing' just yet").
+Reconciliation runs an entry even when its claim is already accepted (PD90). After a run that does not accept, it continues with the next entry. A refused run stops it. Each pass reads the store again, so an entry added during reconciliation also runs. Reconciliation returns each claim and machine it ran, with how the machine ended. Reconciliation never starts by itself (user, 2026-11-13: "we won't have 'automatic processing' just yet").
 
 ## Many stores
 
@@ -608,8 +620,6 @@ Praxis is many stores that sync, not one store with many workers (PD65). The bui
 | Trust resolution is open, and assumed to work | "\"merging\" or maybe more formally \"Trust resolution\" \"consensus\" might be an open topic we could revisit; that's a crux that, for now, we might \"assume works\"" |
 
 ## The query
-
-This section describes the build, in the build's words (The build the claims replace): its named sets and relations are the build's, and `match` reads a request.
 
 ### Grammar
 
@@ -632,14 +642,14 @@ Printing a term and parsing the text give back the term. A parse error names wha
 | Term | Value |
 |---|---|
 | `*` | every claim |
-| `"px-17"` | the claim with that id; ∅ if none has it |
+| `"px-17"` | the claim with that number in this store, or with that id; ∅ if none has it |
 | a name | the set the structure names |
 | `(union A B)`, `(minus A B)` | A ∪ B, A ∖ B |
 | `(intersect A B …)` | A ∩ B ∩ …, any number of terms (PD29); `*` is its identity, so `(intersect)` is every claim |
 | `(image R S)` | everything one step of R reaches from S: `{y : x ∈ S, (x, y) ∈ R}` |
 | `(converse R)` | R reversed: `{(y, x) : (x, y) ∈ R}` |
 | `(closure R)` | R followed one or more times: the least transitive relation containing R |
-| `(match "text")` | the claims whose id, request, or proof contains the text, ignoring case; a proof is read as UTF-8, with invalid bytes replaced |
+| `(match "text")` | the claims whose id, `px-N`, or statement contains the text, ignoring case; a statement is read as UTF-8, with invalid bytes replaced |
 
 A query's value is a sequence (PD31). A set's is its claims in creation order. A sort is outermost and takes one set:
 
@@ -648,104 +658,91 @@ A query's value is a sequence (PD31). A set's is its claims in creation order. A
 | a set, `(sort created S)` | S in creation order |
 | `(sort (topo R) S)` | S with each claim before every claim of S that `(closure R)` reaches from it, so a claim S leaves out still carries the order; ties in creation order; on a cycle, the oldest claim left first |
 
-A structure interprets the names: the claims, and each named set and relation. The graph's are the sets `true`, `proved`, `leased`, `stale`, `queued` and the relations `part`, `dep`, `supersede`, as stored. An interface or a plugin adds its own names before evaluation; that argument is the plugin seam. A name the structure lacks is an error.
+A structure interprets the names: the claims, and each named set and relation. The graph's are read at one point, with every execution counted: the claims are the current claims, so `*` and every query leave out a replaced claim, which is read in time mode, in a claim's history, or by its id; the sets are `accepted`, `contested`, `contradiction` (each premise of an accepted NOT whose premises are all accepted), `leased`, and `queued`; the relations are `premise`, `conclusion`, and `revision`, each read claim to other. An interface or a plugin adds its own names before evaluation; that argument is the plugin seam. A name the structure lacks is an error.
 
 ### Derived vocabulary
 
 | Reading | Query |
 |---|---|
-| children of x | `(image (converse part) "x")` |
-| parent of x | `(image part "x")` |
-| descendants of x | `(image (closure (converse part)) "x")` |
-| what x depends on, transitively | `(image (closure dep) "x")` |
-| what depends on x | `(image (converse dep) "x")` |
-| versions after x | `(image (closure (converse supersede)) "x")` |
-| roots | `(minus * (image (converse part) *))` |
-| leaves | `(minus * (image part *))` |
-| open leaves whose dependencies are all true | `(minus (minus (minus * true) (image part *)) (image (converse dep) (minus * true)))` |
-| runnable: queued, an open leaf whose dependencies are all true, and not leased (PD58) | `(minus (intersect queued (minus (minus (minus * true) (image part *)) (image (converse dep) (minus * true)))) leased)` |
+| premises of x | `(image premise "x")` |
+| the claims that name x as a premise | `(image (converse premise) "x")` |
+| the conclusion of x | `(image conclusion "x")` |
+| the claims that conclude x | `(image (converse conclusion) "x")` |
+| not accepted | `(minus * accepted)` |
+| claims with premises | `(image (converse premise) *)` |
+| NOTs | `(minus (image (converse premise) *) (image (converse conclusion) *))` |
+| queued and not in flight | `(minus queued leased)` |
 
 Aliases come after the primitives, as ergonomics.
 
 ## Interfaces
 
-This section describes the build, in the build's words (The build the claims replace).
+Each interface translates its protocol into `core` functions and reaches nothing past `core`. Every write is one of the three events, so the log's refusals hold for every interface. A claim is named by its `px-N` or by its id in each of them.
 
-Each interface translates its protocol into `core` functions and reaches nothing past `core`. Every write is one of the six events, so the store's invariants hold for every interface.
-
-A store is a `.praxis/` folder: `praxis.db`, the graph and the CAS in one file, opened through `core::store`; `focus`; and `drain`, the file a drain holds locked (PD60). A binary opens the store nearest the directory it starts in, as git finds `.git`: that directory or the first ancestor whose `.praxis/` holds `praxis.db`; with none, `~/.praxis/`, the default (PD53). The TUI's and `praxis`'s `--store DIR` opens `DIR/.praxis/` instead, created if absent; the MCP finds its store from the directory Claude Code starts it in, a session's own. The TUI's bar names the open store. It carries the graph's events and reads and adds the person's prove: its work's bytes into the CAS, their hashes into the graph (Work). The TUI's focus set is the store's `focus`, one claim id per line, and a run's machines, whatever store is open, are the executables in `~/.praxis/machines/` (PD49). Each binary reads `HOME`, its directory, and its arguments once, at its boundary, creates the store's folder if it is absent, and hands the paths down; every function below the boundary takes its paths as arguments (PD4, PD25). No one names a path. The TUI and the MCP serve a person who is present and driving: they take no lease, and `prove` goes through its unfenced path.
+A store is a `.praxis/` folder: `praxis.db`, the graph and the CAS in one file, opened through `core::store`; `focus`; and `drain`, the file `praxis work` holds locked (PD60). A binary opens the store nearest the directory it starts in, as git finds `.git`: that directory or the first ancestor whose `.praxis/` holds `praxis.db`; with none, `~/.praxis/`, the default (PD53). The TUI's and `praxis`'s `--store DIR` opens `DIR/.praxis/` instead, created if absent; the MCP finds its store from the directory Claude Code starts it in, a session's own. The TUI's bar names the open store. `core::store` carries the graph's events and reads and adds a person's execution: its bytes into the CAS, their hashes into the graph (An execution's record). The TUI's focus set is the store's `focus`, one claim id per line, and the machines, whatever store is open, are the executables in `~/.praxis/machines/`, each named in a queue entry by the hash of its bytes (PD42, PD49). Each binary reads `HOME`, its directory, and its arguments once, at its boundary, creates the store's folder if it is absent, and hands the paths down; every function below the boundary takes its paths as arguments (PD4, PD25). No one names a path. The TUI and the MCP serve a person who is present and driving: they take no lease, and their `execute` is unfenced.
 
 ### TUI
 
 | Element | Design |
 |---|---|
 | Files | the store found from the starting directory, or `--store DIR`'s (PD53), with its `focus`; the `praxis` beside its own executable (CLI); and the view, `~/.praxis/view` (PD57); resolved at startup; `praxis-tui [--store DIR]`. The binary is `praxis-tui` |
-| Model | a Mealy machine. `update: (State, Input) → (State, [Effect])` is pure; an input is a key's press, repeat, or release (PD62), the tick, a read of the store, a write's new claim, or a failure. Drawing a `State` is pure. The state holds the last read (snapshot, proofs, log, work, focus), the query, the bases Esc returns to, the active relation, the cursor's claim, the pane the cursor keys move in and the detail cursor's row, the help pane, the time, an open prompt, and the last message. The shell (`tui/src/shell.rs`) runs the effects: a read, one of the six writes, the focus file, claims onto the queue, a drain's start, and a page, bytes or a claim to follow, which it hands to `main`, which hands the terminal to `less` and takes it back. While `less` holds it, raw mode is off and ^C reaches the TUI's process group; the TUI handles SIGINT, so ^C stops `less` and leaves the TUI running |
+| Model | a Mealy machine. `update: (State, Input) → (State, [Effect])` is pure; an input is a key's press, repeat, or release (PD62), the tick, a read of the store, a write's new claim, or a failure. Drawing a `State` is pure. The state holds the last read (the graph at its point, the queue and the leases, the log, focus), the query, the bases Esc returns to, the active relation, the cursor's claim, the pane the cursor keys move in and the detail cursor's row, the help pane, the time, an open prompt, and the last message. The shell (`tui/src/shell.rs`) runs the effects: a read, one of the three writes (Writes), the focus file, claims onto the queue, reconciliation's start, and a page, bytes or a claim to follow, which it hands to `main`, which hands the terminal to `less` and takes it back. While `less` holds it, raw mode is off and ^C reaches the TUI's process group; the TUI handles SIGINT, so ^C stops `less` and leaves the TUI running |
 | Views | every view is a query; the screen is its value drawn in the active relation |
 | Query | a base term, the terms that narrow it, and a sort; its set is one intersection of the base and the narrowing, reduced: each term once, `*` dropped, a lone term bare (PD29). The sort is outermost (PD31): it comes with a typed query and stays through Enter, Esc, the toggles, and search |
 | Query bar | prints the current term after every key; `:` takes a typed term as the base, with no narrowing, and keeps the prompt open on a parse error or an unknown name. In the term, and in `:`'s text as it is typed (cut by `parts`), a word of meaning takes its color (Colors, below), a name the world lacks is red, and the rest is plain |
-| Relations | Tab cycles the active relation through `part`, `dep`, `supersede`, then any an interface adds; Shift-Tab reverses |
+| Relations | Tab cycles the active relation through `conclusion` and `premise`; Shift-Tab reverses. `revision` is not a view: a replaced claim is history, read in time mode and in a claim's history (PD90). The order and each relation's layout are candidates |
 | Shift | reverses every navigation: it is `converse`; on a letter, it makes the key a write (Keys); held, it turns the help pane to the keys typed with it (Panes, PD62) |
 | Keyboard | the kitty keyboard protocol, pushed on the alternate screen and popped before it is left, for `less` and at the end: all keys as escape codes, so Shift alone is reported; event types, so its release is; alternate keys, so a shifted key arrives as the character it types, `A` and `(` as typed. A release acts on nothing but Shift; a repeat acts as its press. A terminal without the protocol ignores the push, and its keys arrive as before (PD62) |
-| In, back | Enter moves the cursor into the detail pane, onto its first row; Esc moves it back to the list (PD56). `>` sets the base to the cursor's claim and everything below it in the active relation, `(union "x" (image (closure D) "x"))`, where D runs down the screen: `(converse part)`, `dep`, `supersede`; in the list, Esc is its inverse only: it returns to the base before the last `>` and keeps the narrowing (PD29). No key undoes |
-| Detail cursor | in the detail pane, `j` and `k` move a cursor to the next and previous row, passing gaps (a blank, a heading, a dash for nothing); `g` and `G` to the first and last; the cursor's row is reversed, and the pane is a window that holds it at its middle, by each row's height once wrapped, and leaves no blank under the last row. `w` on a work row pages that work's trace (PD56) |
-| Modifiers | a toggle takes its term off when the printed term holds it, from the narrowing or a typed base, and else narrows by it: `i` `leased`, in flight; `t` `(minus * true)`, not yet accepted (PD61); `f` `focus`. A true claim's parts are true, so under `t` every claim left keeps its parent, and `part`'s tree its roots |
-| Drawing | in the query's sequence: `part` as a tree, its roots and each claim's parts in that order, with no folds (PD59); `dep` and `supersede` in layers (PD33, `tui/src/layer.rs`), every claim above the claims below it: levels by longest path, a dummy per level a long edge skips, barycenter sweeps kept while they remove crossings, blocks on the median upper neighbor compacted left (one of Brandes-Köpf's four passes), each weakly connected component apart, packed into shelves as wide as a square of their area on screen. A box is the claim's truth glyph and id; the request is in the detail pane. Lines leave and enter a box at its middle; under each level, each claim whose lines bend takes a track row unless the runs leave a column between them. A join takes `├ ┤ ┬ ┴ ┼`; where lines that share no claim cross, the vertical passes through, `─│─`. The pane is a window on the layers with the cursor's box at its middle. Motion: `j`/`k` a level down or up to the nearest claim in the component, `h`/`l` the next slot in the level, else the nearest claim that way |
-| Panes | the list; the detail pane on the cursor's claim, inbox style (state, request, age, edges in each relation in creation order, history, the work, then the proof, whole); under both, the help pane, toggled by `?`, listing every key until the terminal reports Shift or a release; then, while Shift is held, the keys typed with it (a capital, Shift-Tab), and while it is not, the rest, in the rows and columns the whole table takes, so Shift moves nothing (PD62). The work is newest first, since the pane clips its foot: each execution's id, its machine's abbrev (PD47), how long ago it ended, and how, `#2 a31cdf   2m  answered`. The detail pane's text sits a cell inside its rule on every side, always; a claim in flight draws a rounded frame in that margin, titled with the spinner and `in flight`, its color alternating cyan and dark gray with the tick, so the signal moves no text (a candidate, judged on screen) |
+| In, back | Enter moves the cursor into the detail pane, onto its first row; Esc moves it back to the list (PD56). `>` sets the base to the cursor's claim and everything below it in the active relation, `(union "x" (image (closure D) "x"))`, where x is the claim's `px-N` and D runs down the screen: `(converse conclusion)` or `premise`; in the list, Esc is its inverse only: it returns to the base before the last `>` and keeps the narrowing (PD29). No key undoes |
+| Detail cursor | in the detail pane, `j` and `k` move a cursor to the next and previous row, passing gaps (a blank, a heading, a dash for nothing); `g` and `G` to the first and last; the cursor's row is reversed, and the pane is a window that holds it at its middle, by each row's height once wrapped, and leaves no blank under the last row. `w` on an execution's row pages that execution's trace (PD56) |
+| Modifiers | a toggle takes its term off when the printed term holds it, from the narrowing or a typed base, and else narrows by it: `i` `leased`, in flight; `t` `(minus * accepted)`, not accepted (PD61); `f` `focus` |
+| Drawing | in the query's sequence: `conclusion` as a tree, each claim and under it the claims that conclude it, in that order, with no folds (PD59); `premise` in layers (PD33, `tui/src/layer.rs`), a claim above its premises: levels by longest path, a dummy per level a long edge skips, barycenter sweeps kept while they remove crossings, blocks on the median upper neighbor compacted left (one of Brandes-Köpf's four passes), each weakly connected component apart, packed into shelves as wide as a square of their area on screen. A box shows the claim's `px-N`, colored by its standing; the statement is in the detail pane. A tree's row is the claim's words (Words, below), its `px-N`, and its statement's first line, or for a claim with premises `{px-1, px-2} ⇒ px-3` or `{px-1, px-2}, no conclusion`. Lines leave and enter a box at its middle; under each level, each claim whose lines bend takes a track row unless the runs leave a column between them. A join takes `├ ┤ ┬ ┴ ┼`; where lines that share no claim cross, the vertical passes through, `─│─`. The pane is a window on the layers with the cursor's box at its middle. Motion: `j`/`k` a level down or up to the nearest claim in the component, `h`/`l` the next slot in the level, else the nearest claim that way |
+| Panes | the list; the detail pane on the cursor's claim, inbox style (its `px-N` and words, its statement, its id, both ends of each relation in creation order, its history, then its executions); under both, the help pane, toggled by `?`, listing every key until the terminal reports Shift or a release; then, while Shift is held, the keys typed with it (a capital, Shift-Tab), and while it is not, the rest, in the rows and columns the whole table takes, so Shift moves nothing (PD62). The executions are newest first, since the pane clips its foot: each one's event, its machine's abbrev (PD47), how long ago it ended, and `accepted` or its exit code, `#2 a31cdf   2m  accepted`. The detail pane's text sits a cell inside its rule on every side, always; a claim in flight draws a rounded frame in that margin, titled with the spinner and `in flight`, its color alternating cyan and dark gray with the tick, so the signal moves no text (a candidate, judged on screen) |
 | Tick | one, 1 s (PD20): re-reads the store, which other processes write; advances the spinner; ages |
-| Time mode | the store as of event N (`at`), read-only, stepped one event at a time: `[` earlier, to the empty store at 0; `]` later; the last event is live. The query bar prints event N and what it changed; history shows the events through N, and the work what had ended by event N's time. What an event changed: a request's first line, a compose's new claims and its edges, a proof's answer's hash |
+| Time mode | the graph at event N (`at`), read-only, stepped one event at a time: `[` earlier, to the empty store at 0; `]` later; the last event is live. No lease and no queue entry is read there. The query bar prints event N and what it wrote; history and the executions show the events through N. What an event wrote: for `claim`, the statement's first line or the premises and conclusion; for `revise`, the claim it is a revision of; for `execute`, its machine's abbrev and `accepted` or its exit code |
 | Search | `/` opens on the term's search, and its text replaces it: the query narrows by `(match "text")`, or with no text loses its search |
 | Focus | a set of claim ids in its own file, outside the database (PD21), named `focus` in the structure; Space puts the cursor's claim in it or takes it out, the selector of many claims that `M` reads (PD59) |
-| Home | `*` in `part` |
-| Writes | create on the cursor's claim by the active relation (below), or a claim on its own; revise; prove with typed text; accept; reject; all refused in time mode. `M` puts the focus set on the queue, in creation order, when it holds a claim, else the cursor's claim, and the focus stays (PD59). `W` starts `praxis work --store DIR` (PD60), `DIR` the folder whose `.praxis/` is open and `HOME` the TUI's, in the directory the TUI started in (PD50), its stdin empty. It leads a process group of its own (PD51), so the signals a terminal and its shell send the TUI's group, a hangup or a job's end, pass it by, and it outlives the TUI. Each run's lease is its row's spinner; what the drain prints, a line for each run or why none ran, comes back as a message, the lines joined, then a read |
-| Keys | one table in `tui/src/lib.rs` (`KEYS`): `update` dispatches on it, and `?` lists it. A key that writes to the log is a capital, so Shift is the command mode and a lowercase key never writes (PD30): `C` a claim on its own, `N` create, `U` the converse create, `E` revise, `P` prove, `M` queue, `W` drain, `A` accept, `R` reject. Space writes the focus file, not the log, in `m`'s place (PD59); `w` pages a trace in `less`, through the view into `less -R` when the view is there (PD57): the detail cursor's work row's; else, for a claim in flight, its run's trace, followed as it arrives (`less +F --exit-follow-on-close`, fed each tick by `follow` from a thread with its own connection), until the run's end closes the pipe; `less` 668, macOS's, does not notice the close and keeps "Waiting for data... (^X or interrupt to abort)", so ^X or ^C ends its wait; else the proof's, in time mode the proof as of N, where no lease is live; `G` is a capital that moves. Beyond these, Tab, Shift-Tab, `?`, `:`, `/`, Enter, `>`, Esc, its keys are candidates judged on screen |
+| Home | `*` in `conclusion` |
+| Writes | The TUI has three writes, and time mode refuses all of them. `C` writes a claim with the typed statement. `E` writes a revision of the cursor's claim with the typed statement; it is refused on a claim with premises. `A` writes the person's execution on the cursor's claim, with exit 0, an empty answer, and the TUI as its machine. The TUI cannot write a claim with premises, a NOT, or an execution that does not accept (PD90). `M` queues the focus set in creation order, or the cursor's claim when the focus set is empty, with one entry for each script in the machines folder; the focus stays (PD59). When the folder has no script, `M` queues nothing and says so. `W` starts `praxis work --store DIR` (PD60), `DIR` the folder whose `.praxis/` is open and `HOME` the TUI's, in the directory the TUI started in (PD50), its stdin empty. It leads a process group of its own (PD51), so the signals a terminal and its shell send the TUI's group, a hangup or a job's end, pass it by, and it outlives the TUI. Each run's lease is its row's spinner; what reconciliation prints, a line for each run or `nothing queued`, comes back as a message, the lines joined, then a read |
+| Keys | one table in `tui/src/lib.rs` (`KEYS`): `update` dispatches on it, and `?` lists it. A key that writes to the log is a capital, so Shift is the command mode and a lowercase key never writes (PD30): `C` a claim, `E` revise, `M` queue, `W` reconcile, `A` accept. Space writes the focus file, not the log, in `m`'s place (PD59); `w` pages a trace in `less`, through the view into `less -R` when the view is there (PD57): the detail cursor's execution's; else, for a claim in flight, its run's trace, followed as it arrives (`less +F --exit-follow-on-close`, fed each tick by `follow` from a thread with its own connection), until the run's end closes the pipe; `less` 668, macOS's, does not notice the close and keeps "Waiting for data... (^X or interrupt to abort)", so ^X or ^C ends its wait; else the claim's last execution's, in time mode the last through N, where no lease is live; `G` is a capital that moves. Beyond these, Tab, Shift-Tab, `?`, `:`, `/`, Enter, `>`, Esc, its keys are candidates judged on screen |
 
-Create, on the cursor's claim x. Each is one `compose`. With no claim on screen, create makes a claim on its own (`claim`).
+The TUI prints words where it used to print glyphs. The spinner and the help pane's arrows are the only glyphs left (user, 2026-11-13: "can we stick with words for now, until I figure out which things I want to be glyphs? I *do* want to keep colors though"). Each tree row and the detail pane's first row print these words for a claim. They are candidates until judged on screen (PD90):
 
-| Active relation | Create (`N`) | Converse create (`U`) |
-|---|---|---|
-| `part` | a new part of x | a new parent of x, if x has none |
-| `dep` | a new claim x depends on | a new claim that depends on x |
-| `supersede` | a new version of x | — |
-
-Glyphs, one per dimension; candidates until judged on screen:
-
-| Dimension | Values | Candidate |
-|---|---|---|
-| truth | open, proved, true | `○` `◉` `●` |
-| queue, lease | neither, queued, live | blank, `◌`, `◐ ◓ ◑ ◒` one frame per tick; a live lease draws its spinner, queued or not |
-| stale | no, yes | blank, `↻` |
-| superseded | no, yes | blank, `⊘` |
-| focus | no, yes | blank, `◆` |
+| Dimension | Words |
+|---|---|
+| standing | `accepted` or `not accepted`, printed first in a column twelve characters wide |
+| contested | `contested` |
+| contradiction | `in a contradiction` |
+| queue, lease | `queued`. While a lease is live, a row shows the spinner `◐ ◓ ◑ ◒`, one frame per tick, and the detail pane shows `in flight`; neither shows `queued` |
+| focus | `focus` |
 
 Only the runner takes a lease, so a live lease is a running machine.
 
-Colors mark meaning, not syntax (P52): a word that names a state takes its glyph's color, and an event or a run's end takes the color of the state it makes, wherever the screen prints it (the query, the detail pane's states, history, and work, time mode's bar); every other word is plain. They are the terminal's sixteen colors, so a theme sets them; candidates until judged on screen:
+Colors mark meaning, not syntax (P52). A word that names a state is printed in that state's color everywhere on screen: the query, a row, the detail pane, history, executions, and time mode's bar. Every other word is plain. A box in the layers view is colored by its claim's standing: red for a contradiction, yellow for contested, green for accepted, and plain for not accepted. The colors are the terminal's sixteen, so a theme sets them. They are candidates until judged on screen:
 
 | Color | Meaning | Words |
 |---|---|---|
-| green | true | `true`, `accept` |
-| yellow | proved, stale | `proved`, `prove`, `answered`, `stale`, `revise` |
+| green | accepted | `accepted` |
+| yellow | contested; a revision | `contested`, `revise` |
 | blue | queued | `queued` |
 | cyan | in flight | `leased`, `in flight` |
 | magenta | focus | `focus` |
-| red | loss: truth or a proof taken away, a claim replaced, a run that failed | `reject`, `superseded`, `exit`, `signal`, `timeout` |
+| red | a contradiction; an execution that does not accept | `contradiction`, `in a contradiction`, `exit` |
 
 ### API
 
-`core::api` holds the two objects an interface over a wire protocol carries, and their meaning (PD27). `Query` is a read; `Mutation` is a write of exactly one event, picked by the fields it carries, so no interface names `revise`: an edit of a claim's request is one. An interface hands them to `core` as they arrive; the MCP is one transport, and a published API would be another.
+`core::api` holds the two objects an interface over a wire protocol carries, and their meaning (PD27). `Query` is a read; `Mutation` is a write of exactly one act, picked by the fields it carries. An interface hands them to `core` as they arrive; the MCP is one transport, and a published API would be another.
 
 | Object | Fields | Effect | Reply |
 |---|---|---|---|
-| `Query` | `q` | the query's value | its claims in its sequence, each with the snapshot |
-| `Query` | `id` | — | the claim, the snapshot, the events that name it, its proof |
-| `Mutation` | `request` | `claim` | every claim the event touched, in creation order |
-| `Mutation` | `id`, `request` | `revise` | as above |
-| `Mutation` | `id`, `proof` | `prove`, the person's path, the caller as its machine (PD44) | as above |
-| `Mutation` | `id`, `action` (`accept`, `reject`) | `accept` or `reject` | as above |
-| `Mutation` | `id`, any of `parts`, `part_of`, `depends_on`, `supersedes` | one `compose` on `id` | as above |
+| `Query` | `q` | the query's value | its claims in its sequence, with the graph, the queue, and the leases |
+| `Query` | `id` | — | the claim, with the graph, the queue, the leases, and the events that name it |
+| `Mutation` | `statement` | `claim`: a claim that states those words | the claim the act names and every claim it made, in creation order, with the graph, the queue, and the leases |
+| `Mutation` | `premises`, and at most one `conclusion` | `claim`: a claim with premises, a NOT when it has no conclusion | as above |
+| `Mutation` | either of those, with `of` | `revise`: a revision of the claim `of` | as above |
+| `Mutation` | `id`, `exit`, and at most an `answer` | `execute`: the caller's execution on the claim, the caller as its machine (PD44); exit 0 accepts | as above |
 
-Any other set of fields is refused, as is a read with both or neither of `q` and `id`, or a field neither object has. `parts` are new claims, each a part of the claim it is nested in, at any depth; each carries a `request` and may carry a `key`, its own `parts`, `depends_on`, and `supersedes`. `part_of`, `depends_on`, and `supersedes` are edges the claim starts. A reference is the `key` of a new claim in the same mutation, or else the id of a claim that exists; a key given twice is refused.
+Any other set of fields is refused, as is a read with both or neither of `q` and `id`, or a field neither object has. A reference to a claim is its `px-N` or its id.
 
 ### MCP
 
@@ -753,11 +750,11 @@ JSON-RPC 2.0 over stdio, one message per line; the binary is `praxis-mcp`. It an
 
 | Reply | Text |
 |---|---|
-| A list | one line per claim: id, `[states]` (open, proved, or true, then any of stale, leased, superseded), the request's first line, and the edges it starts; `no claims` for ∅ |
-| One claim | its states, creation time, both ends of each relation, the request, its history (`#seq ts on claim: event`), and its proof |
+| A list | one line per claim: `px-N`, `[its standing]` (accepted or not accepted, then any of contested, in a contradiction, queued, leased; `replaced by px-N` for a replaced claim, which only a mutation's reply or a read by `id` lists), and the statement's first line, or for a claim with premises `{px-1, px-2} ⇒ px-3` or `{px-3}, no conclusion`; `no claims` for ∅ |
+| One claim | its standing, its id, its premises and conclusion, the claims that name it, the claims it is a revision of and its revisions, its statement, and its history (`#seq ts on claim: event`), each execution with its machine's abbrev and its exit |
 | A refusal | `isError`, and the refusal's text |
 
-A session keeps what `initialize`'s `clientInfo` names, so a proof through it records the server and its client as its machine (PD44). The MCP may `accept` (PD27); who accepts is open (PD6).
+A session keeps what `initialize`'s `clientInfo` names, so an execution through it records the server and its client as its machine (PD44).
 
 ### CLI
 
@@ -765,10 +762,11 @@ Imports `core` only; the binary is `praxis`. Arguments in, stdout and an exit co
 
 | Command | Effect | Stdout | Exit |
 |---|---|---|---|
-| `praxis run [--store DIR] <id>` (PD51) | the runner on the claim, its machine the one executable in `~/.praxis/machines/` (none or several refused), under the 90-minute limit (PD46), its lease's holder `praxis-cli`; the store is the nearest, or `--store DIR`'s (PD53) | how the machine ended: `answered, proved`, `exit N, unproved`, `signal N, unproved`, `timed out, unproved` | 0 when it answered; 1 otherwise, a refusal with `praxis: <why>` on stderr |
-| `praxis work [--store DIR]` (PD60) | the drain, with the machine, limit, holder, and store as `run`'s, holding the store's `drain` file locked (`flock`), so a second drain on the store is refused; the lock is the kernel's, and ends with the process however it ends | a line for each run, in the order run: `<id>: ` and how its machine ended, `, accepted` after an answer; `nothing runnable` when none ran | 0 when every run answered; 1 otherwise, a refusal with `praxis: <why>` on stderr |
+| `praxis run [--store DIR] <claim>` (PD51) | the runner on the claim, its machine the one executable in `~/.praxis/machines/` (none or several refused), under the 90-minute limit (PD46), its lease's holder `praxis-cli`; the store is the nearest, or `--store DIR`'s (PD53) | how the machine ended: `accepted`, `exit N, not accepted`, `signal N, no execution`, `timed out, no execution` | 0 when it accepted; 1 otherwise, a refusal with `praxis: <why>` on stderr |
+| `praxis work [--store DIR]` (PD60) | reconciliation over the executables in `~/.praxis/machines/`, with the limit, holder, and store as `run`'s, holding the store's `drain` file locked (`flock`), so a second one on the store is refused; the lock is the kernel's, and ends with the process however it ends | a line for each run, in the order run: `px-N <the machine's file name>: ` and how the machine ended; `nothing queued` when none ran | 0 when every run accepted; 1 otherwise, a refusal with `praxis: <why>` on stderr |
+| `praxis diff [--store DIR] <earlier seq> <later seq>` (PD77) | the violations between the graphs at the two events | for each violation: `violation: <its statement>`, a line of reason, `no longer follows` or `cannot stand with: <the other premises' statements>`, and `cause: <the cause's statement>`; a contradiction once, under the premise made last; `no violations` with none | 0 with no violation; 1 otherwise |
 
-A run, and a drain, is a process of its own, so it outlives whatever started it. Its lines go to whoever started it; one that left (a TUI that quit) took the pipes' read ends with it, and the exit says the lines went unread, the work recorded all the same. The TUI finds `praxis` beside its own executable, its links resolved: cargo builds both into one folder and an install keeps them together, and Praxis names no install of its own (PD17).
+A run, and reconciliation, is a process of its own, so it outlives whatever started it. Its lines go to whoever started it; one that left (a TUI that quit) took the pipes' read ends with it, and the exit says the lines went unread, the work recorded all the same. The TUI finds `praxis` beside its own executable, its links resolved: cargo builds both into one folder and an install keeps them together, and Praxis names no install of its own (PD17).
 
 ## Constants
 
@@ -778,7 +776,7 @@ A run, and a drain, is a process of its own, so it outlives whatever started it.
 | A run's limit, in `praxis run` and `praxis work` | 90 min | the user's choice (PD46) |
 | A run's lease | `limit + GRACE` | a delegate returns within `limit + GRACE`; the fence, not the length, keeps a run correct |
 | Tick | 1 s | the user's choice (PD20) |
-| Claim id | `px-N` | the user's choice |
+| Claim id | the SHA-256 of the entry; `px-N` a store's number for it, N its place in the order the store's claims were made | the user's choice (PD72) |
 | The store | the nearest `.praxis/` up from the starting directory, else `~/.praxis/`; machines in `~/.praxis/machines/` | the user's choice (PD25, PD53): a dotfolder, found as git finds `.git`, with a default in the home directory |
 
 ## Deployment in djs
@@ -808,59 +806,9 @@ These are djs's rules for its deployment of Praxis, not rules of Praxis (PD17). 
 | CAS manifests and file trees | PD17 |
 | Capability tokens and roles | PD10 |
 | A state machine over steps: the automaton, its notation, bindings of two kinds | PD40, PD41 |
-| A drain that starts on its own | PD60 |
+| Reconciliation that starts on its own | PD60 |
+| `part`, `dependency`, `supersede`, a claim's request and proof, the `compose`, `prove`, `accept`, and `reject` events, `stale`, and the `work` table | PD90 |
 | A claim's material, or its projections: a rendering of claims is no part of the graph | PD86 |
-
-## The build the claims replace
-
-This section is the build that the claims and executions of Claims replace (PD66–PD77), kept until they are built. The build is `px-N` as a claim's only id, its request, `part`, `dep`, `supersede`, `truth`, the `revise`, `prove`, `accept`, and `reject` events, the drain's accept, and the runner's dependencies. In the build, a claim has an id, a request (text), and a creation time. An id is `px-N`, with N one past the number of claims at creation. `revise` replaces the request and keeps the id. Nothing tells a typo from a change of meaning, so every revision is a new proposition: its old proof goes stale, and its truth, with every truth that rested on it, is cleared. Timestamps are UTC, ISO 8601, millisecond precision, from the database's clock. Of the derived states, leased and queued stay (The lease; The queue and the drain). The sections from Machines to Interfaces describe this build too, in its words: request, proof, true, `part`, `dep`, and `supersede`.
-
-### Events
-
-| Event | Detail tables | Effect on the projections | Refused when |
-|---|---|---|---|
-| `claim` | `log_claim (request)` | a `claim` row with a fresh id | — |
-| `compose` | `log_compose_claim (claim, request)`, `log_compose_part`, `log_compose_dep`, `log_compose_supersede` | the new claims, and exactly the edges given; a new claim is a part of nothing unless an edge says so | an edge's existing end names no claim; an edge closes a cycle through `part ∪ dep ∪ supersede`, or breaks a relation's shape |
-| `revise` (PD23) | `log_revise (request)` | `claim.request` set to the new request; `truth` removed as `reject` removes it; the proof stays, and is stale | a live lease holds the claim: a run reads the request once, at its start, so its prove would record a request its proof never answered |
-| `prove` | `log_prove (machine, context, trace, answer)`, the work that answered (PD43); `log_fence (epoch)` when written under a lease | `proof` set to the work's four hashes and to the claim's request at that moment; `proof_dep` re-recorded as each dependency's current answer | under a lease, the epoch is not the claim's live one |
-| `accept` | — | a `truth` row | a part or a dependency is not true; a live lease holds the claim |
-| `reject` | — | `truth` removed from the claim and from every claim reached from it by steps, in any order, up a part edge (to the claim it is a part of) or back along a dependency edge (to a claim that depends on it); the claim's own `proof` and `proof_dep` rows removed, so it is open again (PD52), others' proofs staying | — |
-
-Every event but `claim` names a claim that exists. `compose` names the claim it is written on; its edges join any claims, new ones by index and existing ones by id. A work's four hashes are CAS hashes held as text: the graph stores them and never reads the CAS. `prove` has two paths: unfenced, for a person, and `prove_holding`, under a lease. One command writes one event, its detail, and its projection in one transaction.
-
-### The log
-
-`log (seq, claim, type, ts)` with one typed detail table per event type that carries detail, each `log_<type>` (PD37). Every log table refuses UPDATE and DELETE by trigger. The projections — `claim`, `truth`, `part`, `dependency`, `supersede`, `proof`, `proof_dep` — are a function of the log: `rebuild` empties them and replays every event through the same projector. Preconditions on the lease, which is live state, are triggers on the log, so replay re-projects without judging an event against a lease that is gone.
-
-`log` reads the events back in order, each with its typed detail. A claim's history is the events that name it: the claim an event is written on, and a compose's new claims and both ends of its edges. `at (seq)` replays the first events through `seq`, by the same projector, into a store held in memory, and reads its snapshot: the graph as it stood after event `seq`. No lease is live there; a lease is not the log's.
-
-### Relations
-
-Each edge reads `(claim, other)`. The three relations lie over the same set of claims and carry different kinds of structure.
-
-| Relation | Stored | Reads | Shape | Enforced by |
-|---|---|---|---|---|
-| `part` | `part (claim, of)` | claim is a part of `of` | forest | `claim` PRIMARY KEY; `CHECK (claim != of)` |
-| `dep` | `dependency (claim, "on")` | claim depends on `on` | DAG | PRIMARY KEY `(claim, "on")`; `CHECK (claim != "on")` |
-| `supersede` | `supersede (claim, of)` | claim replaces `of` | chains | `claim` PRIMARY KEY; `of` UNIQUE; `CHECK (claim != of)` |
-
-Acyclicity holds across the union of all three, checked from the edges each `compose` adds.
-
-### Derived states
-
-| State | Holds when |
-|---|---|
-| true | the claim has a `truth` row |
-| proved | the claim has a `proof` row |
-| open | neither |
-| stale | proved, and an input changed since the prove: the request differs from the one recorded at prove time (PD23), or some dependency now holds a proof whose answer differs from the one recorded at prove time: one where none was recorded, or none, its proof rejected, where one was |
-| leased | a `token` row with `expires` ahead of the database's clock |
-| queued | leased, or a `queue` entry later than the start of the claim's latest run, its lease's or its work's, or an entry and no run (PD58, PD64) |
-| superseded | another claim replaces it |
-
-### Snapshot
-
-`snapshot` reads, in one transaction, the last `seq` (0 before the first event), every claim in creation order, the three relations, `truth`, `proof` (each proved claim's work), the derived `stale` and `leased` sets, and the queued claims, those in flight first (PD64), then the rest in the order enqueued. It does not read the work, which is no projection. `at` holds no queued claim, as it holds no lease.
 
 ## Open
 
@@ -879,7 +827,7 @@ This file holds what is decided and built. djs keeps the open questions and the 
 | PD7 | The March benchmarks, `praxis-bench-analysis.md` and `praxis-adversarial-bench.md`, are not evidence: no design choice cites them. | 2026-11-06 |
 | PD8 | Praxis lives in djs as `praxis/`, extractable: no path leaves it. | 2026-11-06 |
 | PD9 | Leaves `cas`, `graph`, `machine` import nothing; `core` composes them; `cli`, `mcp`, `tui` import `core` only. Since PD40 the leaves are `cas` and `graph`. | 2026-11-06 |
-| PD10 | Tokens are the claim mutex and nothing more: one universal role, not a crate. | 2026-11-06 |
+| PD10 | Tokens are the claim mutex and nothing more: one universal role, not a crate. Since PD90, the mutex is of a claim and a machine, one holder for each pair, so two machines run on one claim at once. | 2026-11-06 |
 | PD11 | `claude` runs from `~/workspace`. A rule of djs's deployment since PD17. Since PD50, for a machine, when the TUI starts there. | 2026-11-06 |
 | PD12 | A delegate's context is on its stdin; its result is its stdout. No files, no folder. | 2026-11-06 |
 | PD13 | An LLM is never an oracle: a prompt's event is always `done`; `fail` comes only from a check's exit code. Since PD41 the exit code says whether the machine answered, and the judge is the person (PD34). Since PD73, an LLM is an oracle as any machine is, and its machine says how strong its accepts are. | 2026-11-06 |
@@ -933,13 +881,13 @@ This file holds what is decided and built. djs keeps the open questions and the 
 | PD61 | `t` narrows to the claims not yet accepted, `(minus * true)`, in place of `true`. User, 2026-11-13: "it would probably be useful to see claims that are *not* accepted yet, rather than claims that are true." | 2026-11-13 |
 | PD62 | The help pane follows Shift, under the kitty keyboard protocol: held, the keys typed with it; released, the rest; until the terminal reports Shift or a release, every key. User, 2026-11-13: "is it possible to have the hint panel be 'reactive' to whether or not I hold the shift key? i.e., when I hold the shift key, the panel changes to reflect my actions 'while holding shift', rather than a static pane of 'all possible keys'." | 2026-11-13 |
 | PD63 | A run uses its queue entry up as it takes its lease, not at its end: `taken`, a row per lease taken, written by trigger. A person's prove, which takes no lease, at its work's start as before. Amends PD58. User, 2026-11-13: "a run consumes a queue entry *when it starts*, not when it ends." Since PD64, the start is the lease's column, and a claim in flight reads queued; `taken` goes. | 2026-11-13 |
-| PD64 | A claim in flight is queued: `queued` holds every leased claim, first, by its run's start. A run uses up the entries before its start, the lease's start, `token.started`, so a killed run's claim does not come back once its lease lapses. No table of starts: the latest start covers every earlier one. Amends PD63. User, 2026-11-14: "wait - a claim in flight should still be displayed as 'qeueud', because that can be derived from whether or not a lease exists, no?"; "I don't like the table \"taken\", at the very least for its name. again, do we need a new table ...?"; "a killed run's claim does not go back on the queue." | 2026-11-14 |
+| PD64 | A claim in flight is queued: `queued` holds every leased claim, first, by its run's start. A run uses up the entries before its start, the lease's start, `token.started`, so a killed run's claim does not come back once its lease lapses. No table of starts: the latest start covers every earlier one. Amends PD63. User, 2026-11-14: "wait - a claim in flight should still be displayed as 'qeueud', because that can be derived from whether or not a lease exists, no?"; "I don't like the table \"taken\", at the very least for its name. again, do we need a new table ...?"; "a killed run's claim does not go back on the queue." Since PD90, a lease's row holds the last queue entry it took, in place of a comparison of times, and a claim in flight reads leased, and queued only by a later entry. | 2026-11-14 |
 | PD65 | Praxis is many stores that sync, not one store with many workers (Many stores). One store is its case of one, and one source of truth remains possible. Under an authority, a worker is kept off a claim by never holding it. Trust resolution is open, and assumed to work. User, 2026-11-15: "I'm leaning toward the 'many stores' column." User, 2026-11-16: "\"many stores\" is, possibly, just a more generalized version of 'one store', right? you could still have *one source of truth*, under the 'many stores' implementation."; "we could design the 'log' such that, in a distributed case with an authority, \"leasing\" is achieved by *physically removing the node* from a worker's stored graph. a worker can't work on something it doesn't know about."; "this also seems to align with one of Praxis' major goals: scaling context beyond GPU capabilities."; "\"merging\" or maybe more formally \"Trust resolution\" \"consensus\" might be an open topic we could revisit; that's a crux that, for now, we might \"assume works\""; "yes. great stuff." | 2026-11-16 |
 | PD66 | Truth's structure is Horn clauses, and a rule is a claim (Rules): a rule claim's premises are its AND, two rules with one conclusion are an OR, and a rule with no conclusion is a NOT, the premises that cannot all hold. A claim is true when accepted, or when a true rule concludes it and its premises are true; the evaluator applies modus ponens. A rule has at least one premise, at most one conclusion, and a conclusion that is not a rule. `supersede` stays outside rules. Decided, not built. Asked whether a rule is a node of its own kind (a) or a claim (b), the user, 2026-11-16: "OK. this feels more like the right path."; "yes. b is the answer. we did it, good job." Since PD67, a rule is an argument, and true is holds. Since PD72, a rule is a claim with premises, and the one state is accepted (Claims). | 2026-11-16 |
 | PD67 | PD66's words. A rule is an argument, with premises and at most one conclusion; a claim is accepted, stored, and holds, derived: accepted, or the conclusion of an accepted argument whose premises all hold. `premise (claim, argument)` and `conclusion (argument, claim)` replace `part` and `dependency`; `revision (claim, of)` replaces `supersede` and the `revise` event, so every edit is a new claim. Decided, not built. User, 2026-11-16, on `revise` and `supersede`: "yes, aren't they one and the same?"; on the argument's words: "yeah. let's go for it."; "1. accepted and holds is good. 2. revision is good." Since PD72, "argument" and "holds" go: a claim has premises and a conclusion, `accept` is the act and accepted the derived state, and the links are `premise (claim, premise)` and `conclusion (claim, conclusion)`. | 2026-11-16 |
 | PD68 | An argument's premises and conclusion are fixed when it is created; a change is a new argument that revises the old one. A claim that is some argument's conclusion may also be accepted on its own. Decided, not built. User, 2026-11-16: "things change, and our understanding of the world changes. that suggests that premises and conclusions may be drawn up 'over time', and are not perfectly computable "at ingestion" (though we should try our best)."; on a conclusion accepted on its own: "yes"; "yes, record the other things." Since PD72, a claim's premises and conclusion are part of its hash. | 2026-11-16 |
 | PD69 | A claim's statement may be a relation over things, each with an id; a system design's arcs are such claims (Things). Decided, not built; the ids and the set of relations are open. User, 2026-11-16: "as a case study, those arcs are indeed something that Praxis must model. we are trying to break apart as much as possible from a single claim; otherwise, this goes back to a one-shot LLM prompt with no guarantees of anything."; on claims as relations over things: "yes. exactly. and all system designs work off of some 'initial seed/library' of claims, like "servers" and "hardware limitations" and "distributed messaging" and "speed of light" and so on ..." Since PD72, things go: an arc is a claim, and its words are its statement's, read by machines only. | 2026-11-16 |
-| PD70 | A run reads statements only, the claim's and each premise's, never a proof, and does not wait for its premises to hold. A claim is runnable when queued, not holding, and not leased; stale goes. Decided, not built. User, 2026-11-16: "I say it's possible; because, for example, we don't know if P!= NP yet. we have no way to make that premise hold as of yet. right? but we still do a lot of work on top of it."; "just the statement. that's the crucial context management, at scale. I don't care about the proof; I just care about the statement. Just like Lean." Since PD71, in the core's words: a machine's context holds statements only, and a drain takes a claim that is queued, does not hold, and is not leased. Since PD72, "does not hold" is "is not accepted". | 2026-11-16 |
+| PD70 | A run reads statements only, the claim's and each premise's, never a proof, and does not wait for its premises to hold. A claim is runnable when queued, not holding, and not leased; stale goes. Decided, not built. User, 2026-11-16: "I say it's possible; because, for example, we don't know if P!= NP yet. we have no way to make that premise hold as of yet. right? but we still do a lot of work on top of it."; "just the statement. that's the crucial context management, at scale. I don't care about the proof; I just care about the statement. Just like Lean." Since PD71, in the core's words: a machine's context holds statements only, and a drain takes a claim that is queued, does not hold, and is not leased. Since PD72, "does not hold" is "is not accepted". Since PD90, reconciliation takes every queued entry whose claim and machine hold no live lease, an accepted claim's too. | 2026-11-16 |
 | PD71 | "Run" and "runnable" are an interface's words, for a machine's work (PD43) and for the claims a drain may take; no type, keyword, or name in code carries them. Decided, not built. User, 2026-11-16: "I want to be clear, "run" and "runnable" are not types or keywords here; this is a more human-readable word once we incorporate *machines*. "run" should only appear on a UI, but not in code." | 2026-11-16 |
 | PD72 | A claim is an entry of three parts: a statement, its premises, and at most one conclusion. The graph reads no statement; a language exists only once a machine reads a claim. A claim's id is the SHA-256 of its entry, encoded as a git object is, so one entry is one claim in every store; `px-N` is a store's own number for a claim, to find one by. A claim carries no time; time belongs to the acts. "Argument" and "thing" go: a claim with premises is a claim, and the words of a statement are a machine's. One state, accepted, derived from the act `accept`, and "holds" goes; how a claim is accepted is data an interface shows. Nothing checks a cycle: each claim with premises is a Horn clause and accepted is the least fixpoint, so a loop states an equivalence, and a revert is allowed. One set of bytes is one claim, and a precise statement is its author's work. `premise (claim, premise)` and `conclusion (claim, conclusion)`, read from each entry. Decided, not built (Claims). User, 2026-11-16: "the core records no lanugage at all. ... without machines, there's no concept of a language, really. the graph itself does not "run" any kind of proof. it's structure."; "px-N is still a useful 'finder' though, no? ... maybe it's not 'canonical', but it's still useful, on a single machine? for indexing and searching and reference?"; "byte layout like git is fine."; "being able to revert seems like an important functionality. Interesting that a strict DAG actually makes this kind of functionality *worse*."; on structural acyclicity dropped for shape and well-foundedness: "I accept, yes."; "things with the same bytes should get one ID ... where do we want the reconciliation work to happen? in having a high bar for control of the language? or in semantic resolution? I argue the former"; on the entry's three parts: "yes. this is right."; "stop saying "arguments". you're using intermediate variables, but in concepts instead of code."; "fold both sections into Claims"; on accept and accepted: "the interface would have to show 'how' a claim was accepted anyway ... I say the second row."; "finally. this is clean. this is good." Since PD73, the act is an execution, and a judge is a machine. | 2026-11-16 |
 | PD73 | A machine is a judge: any oracle, a person, an LLM, a compiler, a proof checker. The one act is an execution of a machine on a claim, and exit 0 accepts the claim; each accept carries its machine. `prove`, `accept`, and `reject` go as events, a drain accepts nothing of its own, and PD41's exit code says whether the machine accepts. No worker stands apart from an acceptor. Which machines count is a query's choice. A machine that finds c false accepts the NOT of c; an accept is never withdrawn, and a mistaken one shows as a contradiction. An execution is an entry hashed as a claim is, ordered by the executions it names. A claim with premises has an empty statement, and one without has a statement that is not empty. A claim with premises groups them, is accepted apart from them, and holds a NOT (Claims). Decided, not built. User, 2026-11-17: "a machine is a judge, now. a machine could be a person, an LLM, a compiler, or any kind of oracle."; "I think a machine that "successfully runs" on a claim successfully accepts it. we already disambiguated this with UNIX exits, no?"; "previously, I tried to differentiate between the "acceptor" and the "worker". I think this is, definitionally, wrong now. ... it feels like a false or muddy differentiation, and clearly it doesn't work. a machine either works or it doesn't. what matters is statement fidelity."; "each 'accept' carries a machine. plain and simple."; "an 'act' is really just an execution of a machine on a claim. not a specific 'reject' or 'accept'. I wonder if 'reject' can be turned into something more fundamental, then ...?"; on a mistaken accept: "that makes sense. seems like a clean way to do it."; on a NOT's statement: "empty statement seems fine."; on an execution's id and order: "there's no question there."; on a step as a claim: "is this just logic gating, basically?"; "great. this was great."; on an empty statement for a claim with a conclusion: "I think so, yes. that's what it's for, right? otherwise, what would we put in it?"; on of-code's separation of proof and authority: "yes, that's a deprecated ideology. that's more of an LLM issue, and now that we understand 'logic' and 'oracles' better, I think we can change it or get rid of it. the more formal model says otherwise." Since PD74, no accept is called mistaken. Since PD76, "step", this decision's word for a claim with premises, goes. | 2026-11-17 |
@@ -949,7 +897,7 @@ This file holds what is decided and built. djs keeps the open questions and the 
 | PD77 | Truth over time. A point in time is an execution with every execution it names. The graph at a point is every claim written by then, each at its latest revision. The diff of two points is the claims whose standing differs. A revision starts work: each claim that names the revised claim is built again with the revision in its place and queued, and a machine that runs on it may revise its conclusion, which starts the same work one claim further on. A what-if is that work in a store of its own. A violation is a claim that the diff shows no longer accepted or newly in a contradiction, and its cause is the revision that started the change, found in the violation's provenance: the claims it rests on, where "trace" stays a machine's stderr. Decided, not built; the fleet is its example (Claims). User, 2026-11-18: "before and after graphs are like git commits, which will have a diff. no?", an analogy the user called "not an exact analogy"; on the work a revision starts: "we can literally just code that in"; "they should see a plain and simple: "violation: The fleet serves peak load" in red, and they should be able to "trace" the provenance of this violation, in this candidate truth graph, to which 'claim' caused it."; "OK. if this works, then this works. this is exactly what I want."; on "provenance" for that path: "your recommendation works." Since PD78, a machine writes no claim, and a revision of a conclusion is written through an interface. Since PD80, a what-if is the what-if machine's, or a copy of the world with a store of its own. | 2026-11-18 |
 | PD78 | A machine writes no claim and has no notion of the graph. Claims are written through interfaces only. The ingest is an interface: plain language goes in, from a chat window or a stream, and claims are written; it reads nothing out of the graph on its own, and no change runs it. A person also writes and alters claims directly, through the TUI. Decided, not built (Claims). User, 2026-11-18: "I don't think a machine should have any concept of "proposing new claims". we stick to the concept: machines do not understand graphs."; "the same system that ingests 'generic inputs' and transforms them into 'valid claims with statement fidelity', we can reuse the "singular ingest" for emergent claims as well"; ""ingest" is purely ingest. it is a 'messy' interface into the purity of Praxis."; "I could attempt to add or alter claims on the graph *directly* from the TUI. that means altering the graph directly, bypassing ingest. I could *also* chat into a simple "chat window" for ingest." | 2026-11-18 |
 | PD79 | Reconciliation is the run of the queue, the build's drain under its new name, and no layer stands beside it; the graph starts nothing. A queue entry names a claim and a machine. A claim built again is queued for the machines that accepted the claim it revises. Realizing and a what-if are one reconciliation, and differ in the machine an entry names. An environment is a set of executions that count, named by its user. A violation is a claim whose standing a change made worse, with every accepted claim watched, since the graph before a change is taken as it reads. The entry's two names, the rule for a claim built again, the environment, and the violation's wording are the agent's, which the user confirmed, 2026-11-20: "yes, all four is what I had in mind too." Decided, not built (Claims). User, 2026-11-18: "reconciliation, like k8s, seems right."; "is "reconciliation" still a real layer? at this point, it feels like the "reconciliation" strategy is mostly just "the adjacent mirroring graph of machines per claim""; "let's rename the drain 'reconciliation'."; "like an implicit math function, a graph is "assumed true""; "an environment is *defined* by its variables"; on a claim that stops following and a claim in a contradiction read as one violation: "if they read the same to the end-user, I don't see how or why we differentiate their 'implementation' under the hood."; on the two reasons a claim is accepted: "OK, that helped. I suspect I will ask about this again, but for now, I think it actually does stay consistent."; "there are two: one is "realize to truth" which means send the message and deploy, like a build system. the other is "what-if""; "auto resolve the graph, in a loop, until it's green, or there's a contradiction. this is the 'hands-free' attitude of AI usage, and in theory, is my "golden happy case scenario"."; on the three screens under What a person sees: "the three illustrations of what the end user sees is great, actually. I did like that." | 2026-11-18 |
-| PD80 | The what-if machine is a machine that does nothing and exits 0. In a what-if, reconciliation starts it on the claim to be supposed. Its executions count only when a query counts them, so no claim is typed and no read is new, and a contradiction under it shows the what-if machine at the foot of its provenance. So that the read as it stands is untouched, an accepted claim keeps its place until a revision of it is accepted: the agent's rule, which the walk-through of the two reads needs and the user confirmed. Where the world can be copied, a what-if may be done in fact, in a copy that holds a store of its own. Decided, not built (Claims). User, 2026-11-18: "the secret here is that there is a "what-if" machine that *accepts* a supposed node with the guarantee that there are no side-effects. from the graph's perspective, there is no typed nodes."; "the user can see at the very bottom, the leaf node that was accepted under the "what-if" machine, not a "real" machine."; on a command that does nothing and exits 0, whose accepts count only when a query asks: "yes, the what-if machine is that. I think that's great."; on a what-if as a worktree with its own store: "yes it does; but that's for code and git."; on the rule that an accepted claim keeps its place, 2026-11-20: "OK, yes I confirm the rule." | 2026-11-18 |
+| PD80 | The what-if machine is a machine that does nothing and exits 0. In a what-if, reconciliation starts it on the claim to be supposed. Its executions count only when a query counts them, so no claim is typed and no read is new, and a contradiction under it shows the what-if machine at the foot of its provenance. So that the read as it stands is untouched, an accepted claim is not replaced until a revision of it is accepted: the agent's rule, which the walk-through of the two reads needs and the user confirmed. Where the world can be copied, a what-if may be done in fact, in a copy that holds a store of its own. Decided, not built (Claims). User, 2026-11-18: "the secret here is that there is a "what-if" machine that *accepts* a supposed node with the guarantee that there are no side-effects. from the graph's perspective, there is no typed nodes."; "the user can see at the very bottom, the leaf node that was accepted under the "what-if" machine, not a "real" machine."; on a command that does nothing and exits 0, whose accepts count only when a query asks: "yes, the what-if machine is that. I think that's great."; on a what-if as a worktree with its own store: "yes it does; but that's for code and git."; on the rule that an accepted claim is not replaced until a revision of it is accepted, 2026-11-20: "OK, yes I confirm the rule." | 2026-11-18 |
 | PD81 | The log records every event, and it is the build's log, kept. It holds three events: `claim`, a claim's entry; `revise`, a claim and the claim it is a revision of; `execute`, an execution. A point in time is an event of the log, and the graph at a point is the replay of the log through it, as `at (seq)` is. The queue and the lease stay live state outside the log. For sync, each event names the event before it, and `seq` is one store's reading of that order; sync is not built. Amends PD73 and PD77, where a point in time was an execution with the executions it names. Decided, not built (Claims). User, 2026-11-18: "isn't there a 'log' table that acts as the 'universal log'? is it not just basically a WAL or a 'git log' essentially?"; "this is good clean design." | 2026-11-18 |
 | PD82 | Every event and every act is named in the imperative present: `claim`, `revise`, `execute`. Past forms name only states read from the log, such as accepted and contested. User, 2026-11-18: "I really don't like this proliferation of 'past tense' markers: "x was done" or "written"."; "*imperative present tense.*" | 2026-11-18 |
 | PD83 | Every execution stands forever, on the exact claim it names; no reading picks a latest execution. What a truth depends on is a premise, and a change to that thing is a revision of that premise, so the conclusion no longer follows while the execution stays. Contested stays as PD75 has it. A naming rule for statements (P71's candidate) and a definition of "the same machine" are not needed: the premise names the thing, and no reading compares machines. This closes the questions of how the executions on one claim are read together and what makes two executions one machine's. User, 2026-11-18: "a claim has a hash ID, no? the execution is tied to that version of the claim. the latest execution can, and should, stay valid forever, no?"; "if and when the code changes, the 'tests pass' does not stay accepted because it passes on the premise that the code was at commit A, not B." | 2026-11-18 |
@@ -959,3 +907,4 @@ This file holds what is decided and built. djs keeps the open questions and the 
 | PD87 | The design is SPEC's prose and the code is Rust. No formal model, in Lean or another prover, is written: Praxis is a product first, and its design restates known literature. User, 2026-11-15: "I'm still not entirely clear on why Praxis needs to be in a Lean spec now, and why we can't write it in Rust."; 2026-11-21: "I think rust now is the way to go. this needs to be an app/product first, not a mathematical proof. the "proof" is in the design, which is just a copy of old literature; not unsolved theorems." | 2026-11-21 |
 | PD88 | A `claude` machine is declared: its script names every setting its run takes, as flags, so a setting is part of the script's hash and a change to one makes another machine (PD42). A machine has no Praxis access and no MCP server its script does not name; Praxis builds the claim's context and the machine reads it on stdin (PD78). Two scripts: a vanilla one in `praxis/machines/`, which names nothing of djs (PD49), and djs's own, in djs's deployment, which names the djs harness, its CLAUDE.md, hooks, and settings, by path. So a machine's session is declared and is no copy of the main session's environment, which amends D33. Decided, not built: `claude-once` still takes PATH's `claude` and the settings of the directory it starts in. A run on an unknown model, 2026-11-21, with `--strict-mcp-config --permission-mode default --model no-such-model`, read back `"mcp_servers":[]`, `"permissionMode":"default"`, `"model":"no-such-model"`, and `"total_cost_usd":0`. User, 2026-11-13: "let's make the claude machine declarative and "not based on implicit settings from my environment". we should be able to explicitly set the harness path as well as the model settings"; "we need to *restrict* the MCP access on an individual machine."; 2026-11-16: "for others, they might use a vanilla claude."; 2026-11-21, to no Praxis access, settings as flags in the script, and two scripts: "1. yes 2. yes 3. yes". | 2026-11-21 |
 | PD89 | A live run is told from a dead one by the lease: a run takes a short lease and renews it, and a dead runner's lease lapses within one renewal period. No OS file lock tells it, since a lock holds on one host. A killed run is no execution and nothing records or names it. The lease serves planning, the avoiding of work done twice, and truth needs none: under competition any number of workers run on one claim, their executions all stand, and an act done twice is accepted. Praxis supports both central planning and decentralized competition under the same rules of the graph. The renewal period is not chosen, and the rules of the competition are not designed. Decided, not built (The lease). User, 2026-11-21: "an OS file lock won't work"; "didn't we already work on/solve this in the past, with leasing? why do we keep reaching for the OS file lock? this feels like leaky implementation."; "a "killed" run is exceptional, and I'm not sure we want to "control and show it" ... this feels like defensive coding."; "I don't like "special cases"."; "the point of praxis coordination and orchestration is that it supports *both* "central planning" *and* "decentralized competition""; "under competition, a duplicated is acceptable. I think that's the free market working as intended. we'd have to encode "the game" later, right? but I think it "works"."; "1 and 2, as stated, feels right." | 2026-11-21 |
+| PD90 | P77 built the claims. PD66 to PD85 say "decided, not built" in their rows, and they are now built. The code they replaced is deleted: `part`, `dependency`, `supersede`, a claim's request and proof, the `compose`, `prove`, `accept`, and `reject` events, `stale`, and the `work` table. Still not built: the what-if machine's script, an environment, the reading "rests on a contested claim", the ingest, sync, PD88, and PD89. The user ruled on six choices. (1) The graph at a point is a fold over the log. A claim that is not accepted is replaced as soon as it has a revision, and an accepted claim is replaced when a revision of it is accepted, so the graph holds candidate claims beside accepted ones. (2) The lease is keyed by claim and machine, and its row records the last queue entry it took. This removes the table of starts and the comparison of times, and amends PD10 and PD64. (3) Reconciliation runs every queued entry whose machine is a script and whose claim and machine have no live lease, even when the claim is already accepted. This amends PD70. A violation's provenance lists each claim with each machine that accepted it. (4) When a premise is revised, each claim that names it and has no later revision of its own is built again. (5) The word for a claim that a revision took over from is "replaced", and a claim that is not replaced is "current". (6) Queries and lists show current claims only. `revision` is not a view in the TUI; replaced claims are read in time mode, in a claim's history, or by id. The agent made six more choices in the build, and the user has not ruled on them: `premise`, `conclusion`, and `revision` are views over the log's detail tables; a run ended by a signal or the time limit records no execution (from PD89); the byte encodings of a claim and of an execution; the context's records are `statement`, one `premise` per premise in id order, and `conclusion`, and none of them holds an id; the cause is read at the ends of the provenance; a new contradiction gives one violation for each of its premises that was accepted at the earlier point. The agent also ported the TUI, with the user's permission, and all of it is a candidate: `conclusion` drawn as a tree and shown first, `premise` drawn in layers, words where the glyphs were, and three writes (a claim, a revision, an accept). User, 2026-11-21, on "gave its place": "can we phrase that better?", and to "replaced" and "current": "yes, that's what I want."; on revisions on screen: "revisions are specifically time-travel surfacing, not something we always look at. why would it be useful to see every revision? e.g. that's like showing a git history for every \"code\" claim."; on candidates in the graph: "otherwise, I think this seems principled and \"correct\"."; on a table of starts: "comparing timesstamps does not seem right. wait. why is there a new table? I thought we have a 'log' table?"; on the lease keyed by claim and machine: "your recommendation sounds great. continue."; on reconciliation: "we want both machines to run. a claim can have multiple machines assigned to it, and the full gamut of machine runs is important for \"reconciling\" a candidate graph and seeing if there are any contradictions or violations, which can be traced to the associated claim x machine tuple."; on a claim built again: "this seems fine."; on the TUI: "I think you can make your own calls on P60 and P61 for now, then just raise it with me afterward and we can always change it." | 2026-11-21 |

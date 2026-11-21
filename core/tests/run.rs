@@ -1,10 +1,10 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_cas::Hash;
-use praxis_core::context::{self, Context, Dependency, Name};
 use praxis_core::delegate::{Abort, End, Status};
 use praxis_core::run::{self, Error, Runner};
-use praxis_graph::{Compose, Ref, Work};
+use praxis_core::standing;
+use praxis_core::store::{self, Detail, Parts, Work};
 use rusqlite::Connection;
 use std::collections::BTreeMap;
 use std::num::NonZeroI32;
@@ -19,6 +19,10 @@ fn script(name: &str, body: &str) -> PathBuf {
     path
 }
 
+fn hash(machine: &Path) -> String {
+    Hash::of(&std::fs::read(machine).unwrap()).to_string()
+}
+
 fn runner(limit: Duration, now: fn() -> Instant) -> Runner {
     Runner {
         holder: "test".into(),
@@ -29,201 +33,134 @@ fn runner(limit: Duration, now: fn() -> Instant) -> Runner {
 
 const LIMIT: Duration = Duration::from_secs(10);
 
-struct Graph {
-    conn: Connection,
-    design: String,
-    build: String,
-}
-
-fn graph() -> Graph {
-    let mut conn = Connection::open_in_memory().unwrap();
-    praxis_graph::init(&conn).unwrap();
-    praxis_cas::init(&conn).unwrap();
-    let root = praxis_graph::claim(&mut conn, "ship X").unwrap();
-    let [design, build]: [String; 2] = praxis_graph::compose(
-        &mut conn,
-        &root,
-        &Compose {
-            claims: vec!["design X".into(), "build X".into()],
-            deps: vec![(Ref::New(1), Ref::New(0))],
-            ..Compose::default()
-        },
-    )
-    .unwrap()
-    .try_into()
-    .unwrap();
-    praxis_core::store::prove(&mut conn, &design, b"a test", b"the design", 0.0).unwrap();
-    praxis_graph::accept(&mut conn, &design).unwrap();
-    Graph {
-        conn,
-        design,
-        build,
+fn stated(statement: &str) -> Parts {
+    Parts {
+        statement: statement.as_bytes().to_vec(),
+        ..Parts::default()
     }
 }
 
-fn proof(conn: &Connection, claim: &str) -> Option<Work> {
-    conn.query_row(
-        "SELECT machine, context, trace, answer FROM proof WHERE claim = ?1",
-        [claim],
-        |r| {
-            Ok(Work {
-                machine: r.get(0)?,
-                context: r.get(1)?,
-                trace: r.get(2)?,
-                answer: r.get(3)?,
-            })
-        },
-    )
-    .ok()
+fn graph() -> (Connection, String) {
+    let mut conn = Connection::open_in_memory().unwrap();
+    praxis_graph::init(&conn).unwrap();
+    praxis_cas::init(&conn).unwrap();
+    let claim = store::claim(&mut conn, &stated("Peak load is 60,000")).unwrap();
+    (conn, claim)
 }
 
-fn work(conn: &Connection, claim: &str) -> Vec<(Work, String, i64)> {
-    conn.prepare(
-        "SELECT machine, context, trace, answer, \"end\", code FROM work
-         WHERE claim = ?1 ORDER BY id",
-    )
-    .unwrap()
-    .query_map([claim], |r| {
-        Ok((
-            Work {
-                machine: r.get(0)?,
-                context: r.get(1)?,
-                trace: r.get(2)?,
-                answer: r.get(3)?,
-            },
-            r.get(4)?,
-            r.get(5)?,
-        ))
-    })
-    .unwrap()
-    .collect::<Result<_, _>>()
-    .unwrap()
+fn executions(conn: &Connection, claim: &str) -> Vec<(Work, i32)> {
+    store::log(conn)
+        .unwrap()
+        .into_iter()
+        .filter(|event| event.claim == claim)
+        .filter_map(|event| match event.detail {
+            Detail::Execute(execution) => Some((execution.work, execution.code)),
+            Detail::Claim(_) | Detail::Revise { .. } => None,
+        })
+        .collect()
 }
 
-fn released(g: &Graph) {
-    praxis_graph::acquire(&g.conn, &g.build, "next", Duration::from_secs(1)).unwrap();
+fn accepted(conn: &Connection) -> Vec<String> {
+    standing::at(&store::log(conn).unwrap(), i64::MAX, &|_| true)
+        .accepted
+        .into_iter()
+        .collect()
 }
+
+fn released(conn: &Connection, claim: &str, machine: &Path) {
+    praxis_graph::acquire(conn, claim, &hash(machine), "next", Duration::from_secs(1)).unwrap();
+}
+
+const CONTEXT: &[u8] = b"statement 19\nPeak load is 60,000\n";
 
 #[test]
-fn an_answer_is_recorded_and_proves_the_claim_and_leaves_it_unaccepted() {
-    let mut g = graph();
+fn an_exit_of_zero_is_an_execution_that_accepts_the_claim() {
+    let (mut conn, claim) = graph();
     let machine = script(
-        "run-answers",
+        "run-accepts",
         r#"printf '%s|' "$#"; cat; printf 'the trace' >&2"#,
     );
-    let exit = run::run(
-        &mut g.conn,
-        &runner(LIMIT, Instant::now),
-        &machine,
-        &g.build,
-    )
-    .unwrap();
-    let context = context::encode(&Context {
-        request: b"build X".to_vec(),
-        dependencies: BTreeMap::from([(
-            g.design.parse::<Name>().unwrap(),
-            Dependency {
-                request: b"design X".to_vec(),
-                proof: b"the design".to_vec(),
-            },
-        )]),
-    });
-    let answer = [b"0|".as_slice(), &context].concat();
-    let script = std::fs::read(&machine).unwrap();
+    let exit = run::run(&mut conn, &runner(LIMIT, Instant::now), &machine, &claim).unwrap();
+    let answer = [b"0|".as_slice(), CONTEXT].concat();
+    let bytes = std::fs::read(&machine).unwrap();
     assert_eq!(exit.end, End::Answered);
     assert_eq!(exit.stdout, answer);
     assert_eq!(exit.stderr, b"the trace");
-    let done = Work {
-        machine: Hash::of(&script).to_string(),
-        context: Hash::of(&context).to_string(),
-        trace: Hash::of(b"the trace").to_string(),
-        answer: Hash::of(&answer).to_string(),
-    };
     assert_eq!(
-        work(&g.conn, &g.build),
-        [(done.clone(), "answered".into(), 0)]
+        executions(&conn, &claim),
+        [(
+            Work {
+                machine: Hash::of(&bytes).to_string(),
+                context: Hash::of(CONTEXT).to_string(),
+                trace: Hash::of(b"the trace").to_string(),
+                answer: Hash::of(&answer).to_string(),
+            },
+            0
+        )]
     );
-    assert_eq!(proof(&g.conn, &g.build), Some(done));
-    [context.as_slice(), b"the trace", &answer, &script]
+    [CONTEXT, b"the trace", &answer, &bytes]
         .iter()
-        .for_each(|bytes| {
+        .for_each(|blob| {
             assert_eq!(
-                praxis_cas::get(&g.conn, &Hash::of(bytes)).unwrap(),
-                bytes.to_vec()
+                praxis_cas::get(&conn, &Hash::of(blob)).unwrap(),
+                blob.to_vec()
             );
         });
-    assert_eq!(
-        g.conn
-            .query_row(
-                "SELECT count(*) FROM truth WHERE claim = ?1",
-                [&g.build],
-                |r| r.get::<_, i64>(0),
-            )
-            .unwrap(),
-        0
-    );
-    released(&g);
+    assert_eq!(accepted(&conn), [claim.clone()]);
+    released(&conn, &claim, &machine);
 }
 
 #[test]
-fn an_exit_but_zero_is_recorded_and_proves_nothing() {
-    let mut g = graph();
-    let machine = script(
-        "run-unanswered",
-        "printf 'partial'; printf 'why' >&2; exit 1",
-    );
-    let exit = run::run(
-        &mut g.conn,
-        &runner(LIMIT, Instant::now),
-        &machine,
-        &g.build,
-    )
-    .unwrap();
+fn an_exit_but_zero_is_an_execution_that_accepts_nothing() {
+    let (mut conn, claim) = graph();
+    let machine = script("run-declines", "printf 'partial'; printf 'why' >&2; exit 3");
+    let exit = run::run(&mut conn, &runner(LIMIT, Instant::now), &machine, &claim).unwrap();
     assert_eq!(
         exit.end,
-        End::Unanswered(Abort::Exit(NonZeroI32::new(1).unwrap()))
+        End::Unanswered(Abort::Exit(NonZeroI32::new(3).unwrap()))
     );
-    assert_eq!(exit.stdout, b"partial");
-    assert_eq!(exit.stderr, b"why");
     assert_eq!(
-        work(&g.conn, &g.build)
+        executions(&conn, &claim)
             .into_iter()
-            .map(|(work, end, code)| (work.trace, work.answer, end, code))
+            .map(|(work, code)| (work.trace, work.answer, code))
             .collect::<Vec<_>>(),
         [(
             Hash::of(b"why").to_string(),
             Hash::of(b"partial").to_string(),
-            "exit".into(),
-            1
+            3
         )]
     );
-    assert_eq!(proof(&g.conn, &g.build), None);
-    released(&g);
+    assert!(accepted(&conn).is_empty());
+    released(&conn, &claim, &machine);
 }
 
 #[test]
-fn a_timeout_is_recorded_with_the_signal_that_ended_it() {
-    let mut g = graph();
+fn a_run_the_limit_ends_is_no_execution() {
+    let (mut conn, claim) = graph();
+    let machine = script("run-hangs", "sleep 30");
     let exit = run::run(
-        &mut g.conn,
+        &mut conn,
         &runner(Duration::from_secs(1), Instant::now),
-        &script("run-hangs", "printf 'begun' >&2; sleep 30"),
-        &g.build,
+        &machine,
+        &claim,
     )
     .unwrap();
     assert_eq!(
         exit.end,
         End::Unanswered(Abort::Timeout(Status::Signal(15)))
     );
-    assert_eq!(
-        work(&g.conn, &g.build)
-            .into_iter()
-            .map(|(work, end, code)| (work.trace, end, code))
-            .collect::<Vec<_>>(),
-        [(Hash::of(b"begun").to_string(), "timeout".into(), 15)]
-    );
-    assert_eq!(proof(&g.conn, &g.build), None);
-    released(&g);
+    assert!(executions(&conn, &claim).is_empty());
+    released(&conn, &claim, &machine);
+}
+
+fn waits(name: &str, go: &Path) -> PathBuf {
+    script(
+        name,
+        &format!(
+            "printf first >&2; i=0; while [ ! -e '{}' ] && [ $i -lt 200 ]; do i=$((i+1)); sleep 0.05; done; printf second >&2",
+            go.display()
+        ),
+    )
 }
 
 #[test]
@@ -232,17 +169,11 @@ fn the_trace_is_in_the_store_while_the_machine_runs() {
         Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("run-live-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("praxis.db");
-    let mut conn = praxis_core::store::open(&path).unwrap();
-    let claim = praxis_graph::claim(&mut conn, "say first, then second").unwrap();
+    let mut conn = store::open(&path).unwrap();
+    let claim = store::claim(&mut conn, &stated("say first, then second")).unwrap();
     let go = dir.join("go");
-    let machine = script(
-        "run-live",
-        &format!(
-            "printf first >&2; i=0; while [ ! -e '{}' ] && [ $i -lt 200 ]; do i=$((i+1)); sleep 0.05; done; printf second >&2",
-            go.display()
-        ),
-    );
-    let viewer = praxis_core::store::open(&path).unwrap();
+    let machine = waits("run-live", &go);
+    let viewer = store::open(&path).unwrap();
     let running = {
         let (machine, claim) = (machine.clone(), claim.clone());
         std::thread::spawn(move || {
@@ -260,43 +191,44 @@ fn the_trace_is_in_the_store_while_the_machine_runs() {
     assert_eq!(
         seen,
         praxis_graph::Trace {
+            machine: hash(&machine),
             epoch: 1,
             live: true,
             bytes: b"first".to_vec()
         }
     );
-    assert!(work(&viewer, &claim).is_empty());
+    assert!(executions(&viewer, &claim).is_empty());
     std::fs::write(&go, b"").unwrap();
     let exit = running.join().unwrap().unwrap();
     assert_eq!(exit.stderr, b"firstsecond");
     assert_eq!(
         praxis_graph::trace(&viewer, &claim).unwrap(),
         Some(praxis_graph::Trace {
+            machine: hash(&machine),
             epoch: 1,
             live: false,
             bytes: b"firstsecond".to_vec()
         })
     );
     assert_eq!(
-        work(&viewer, &claim)
+        executions(&viewer, &claim)
             .into_iter()
-            .map(|(work, _, _)| work.trace)
+            .map(|(work, _)| work.trace)
             .collect::<Vec<_>>(),
         [Hash::of(b"firstsecond").to_string()]
     );
-    let mut conn = praxis_core::store::open(&path).unwrap();
-    run::run(
-        &mut conn,
-        &runner(LIMIT, Instant::now),
-        &script("run-again", "printf again >&2"),
-        &claim,
-    )
-    .unwrap();
+    std::thread::sleep(Duration::from_millis(5));
+    let mut conn = store::open(&path).unwrap();
+    let again = script("run-again", "printf again >&2");
+    run::run(&mut conn, &runner(LIMIT, Instant::now), &again, &claim).unwrap();
     assert_eq!(
-        praxis_graph::trace(&viewer, &claim)
-            .unwrap()
-            .map(|again| (again.epoch, again.bytes)),
-        Some((2, b"again".to_vec()))
+        praxis_graph::trace(&viewer, &claim).unwrap().map(|read| (
+            read.machine,
+            read.epoch,
+            read.bytes
+        )),
+        Some((hash(&again), 1, b"again".to_vec())),
+        "the claim's latest run, which is another machine's first"
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -331,23 +263,17 @@ fn follow_writes_the_trace_as_it_arrives_until_the_run_ends() {
         Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("run-follow-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("praxis.db");
-    let mut conn = praxis_core::store::open(&path).unwrap();
-    let claim = praxis_graph::claim(&mut conn, "say first, then second").unwrap();
+    let mut conn = store::open(&path).unwrap();
+    let claim = store::claim(&mut conn, &stated("say first, then second")).unwrap();
     let go = dir.join("go");
-    let machine = script(
-        "run-follow",
-        &format!(
-            "printf first >&2; i=0; while [ ! -e '{}' ] && [ $i -lt 200 ]; do i=$((i+1)); sleep 0.05; done; printf second >&2",
-            go.display()
-        ),
-    );
+    let machine = waits("run-follow", &go);
     let running = {
         let claim = claim.clone();
         std::thread::spawn(move || {
             run::run(&mut conn, &runner(LIMIT, Instant::now), &machine, &claim)
         })
     };
-    let viewer = praxis_core::store::open(&path).unwrap();
+    let viewer = store::open(&path).unwrap();
     (0..200)
         .find(|_| {
             std::thread::sleep(Duration::from_millis(25));
@@ -357,14 +283,14 @@ fn follow_writes_the_trace_as_it_arrives_until_the_run_ends() {
         })
         .unwrap();
     let tick = Duration::from_millis(50);
-    assert!(praxis_core::store::follow(&viewer, &claim, tick, Closed).is_ok());
+    assert!(store::follow(&viewer, &claim, tick, Closed).is_ok());
     assert!(!running.is_finished());
     let (piece, pieces) = std::sync::mpsc::channel();
     let following = {
         let (path, claim) = (path.clone(), claim.clone());
         std::thread::spawn(move || {
-            let conn = praxis_core::store::open(&path).unwrap();
-            praxis_core::store::follow(&conn, &claim, tick, Sent(piece))
+            let conn = store::open(&path).unwrap();
+            store::follow(&conn, &claim, tick, Sent(piece))
         })
     };
     assert_eq!(
@@ -380,155 +306,43 @@ fn follow_writes_the_trace_as_it_arrives_until_the_run_ends() {
 }
 
 #[test]
-fn an_unaccepted_dependency_blocks_the_run() {
-    let mut g = graph();
-    praxis_graph::reject(&mut g.conn, &g.design).unwrap();
-    let refused = run::run(
-        &mut g.conn,
-        &runner(LIMIT, Instant::now),
-        &script("run-blocked", "cat"),
-        &g.build,
-    );
-    assert!(matches!(refused, Err(Error::Blocked(claim)) if claim == g.design));
-    assert!(work(&g.conn, &g.build).is_empty());
-    released(&g);
-}
-
-#[test]
-fn a_held_claim_does_not_run() {
-    let mut g = graph();
-    praxis_graph::acquire(&g.conn, &g.build, "other", Duration::from_secs(60)).unwrap();
-    let refused = run::run(
-        &mut g.conn,
-        &runner(LIMIT, Instant::now),
-        &script("run-held", "cat"),
-        &g.build,
-    );
+fn a_machine_whose_lease_on_the_claim_is_held_does_not_run() {
+    let (mut conn, claim) = graph();
+    let machine = script("run-held", "cat");
+    praxis_graph::acquire(
+        &conn,
+        &claim,
+        &hash(&machine),
+        "other",
+        Duration::from_secs(60),
+    )
+    .unwrap();
+    let refused = run::run(&mut conn, &runner(LIMIT, Instant::now), &machine, &claim);
     assert!(matches!(
         refused,
-        Err(Error::Graph(praxis_graph::Error::Held(claim))) if claim == g.build
+        Err(Error::Graph(praxis_graph::Error::Held(held))) if held == claim
     ));
-    assert!(work(&g.conn, &g.build).is_empty());
-}
-
-fn queue() -> (Connection, BTreeMap<&'static str, String>) {
-    let mut conn = Connection::open_in_memory().unwrap();
-    praxis_graph::init(&conn).unwrap();
-    praxis_cas::init(&conn).unwrap();
-    let mut claim = |request| praxis_graph::claim(&mut conn, request).unwrap();
-    let [first, fails, whole, idle] = ["first", "fails", "whole", "idle"].map(&mut claim);
-    let new = |conn: &mut Connection, on: &str, request: &str, plan: Compose| {
-        praxis_graph::compose(
-            conn,
-            on,
-            &Compose {
-                claims: vec![request.into()],
-                ..plan
-            },
-        )
-        .unwrap()
-        .concat()
-    };
-    let then = new(
-        &mut conn,
-        &first,
-        "then",
-        Compose {
-            deps: vec![(Ref::New(0), Ref::Existing(first.clone()))],
-            ..Compose::default()
-        },
-    );
-    let part = new(
-        &mut conn,
-        &whole,
-        "a part",
-        Compose {
-            parts: vec![(Ref::New(0), Ref::Existing(whole.clone()))],
-            ..Compose::default()
-        },
-    );
-    let ids = BTreeMap::from([
-        ("first", first),
-        ("then", then),
-        ("fails", fails),
-        ("whole", whole),
-        ("part", part),
-        ("idle", idle),
-    ]);
-    (conn, ids)
+    assert!(executions(&conn, &claim).is_empty());
 }
 
 #[test]
-fn a_drain_runs_the_runnable_claims_in_the_order_enqueued_and_accepts_each_answer() {
-    let (mut conn, ids) = queue();
-    let id = |name: &str| ids.get(name).cloned().unwrap();
-    let machine = script(
-        "drain-answers",
-        "if grep -q fails; then exit 1; fi; printf done",
-    );
-    praxis_graph::enqueue(&mut conn, &["then", "fails", "first", "whole"].map(id)).unwrap();
-    let ran = run::drain(&mut conn, &runner(LIMIT, Instant::now), &machine).unwrap();
-    assert_eq!(
-        ran,
-        [
-            (
-                id("fails"),
-                End::Unanswered(Abort::Exit(NonZeroI32::new(1).unwrap()))
-            ),
-            (id("first"), End::Answered),
-            (id("then"), End::Answered),
-        ]
-    );
-    let snapshot = praxis_graph::snapshot(&conn).unwrap();
-    assert_eq!(snapshot.truth, [id("first"), id("then")].into());
-    assert_eq!(snapshot.proof.len(), 2);
-    assert_eq!(snapshot.queued, [id("whole")]);
+fn reconciliation_passes_over_an_entry_whose_machine_is_no_script() {
+    let (mut conn, claim) = graph();
+    let person = Hash::of(&store::interface("test", None)).to_string();
+    store::enqueue(&mut conn, &[(claim.clone(), person.clone())]).unwrap();
     assert!(
-        run::drain(&mut conn, &runner(LIMIT, Instant::now), &machine)
+        run::reconcile(&mut conn, &runner(LIMIT, Instant::now), &BTreeMap::new())
             .unwrap()
             .is_empty()
     );
-    assert_eq!(praxis_graph::work(&conn).unwrap().len(), 3);
-}
-
-#[test]
-fn a_refused_run_ends_the_drain_and_leaves_its_claim_queued() {
-    let (mut conn, ids) = queue();
-    let id = |name: &str| ids.get(name).cloned().unwrap();
-    praxis_graph::accept(&mut conn, &id("first")).unwrap();
-    praxis_graph::enqueue(&mut conn, &[id("then")]).unwrap();
-    let refused = run::drain(
-        &mut conn,
-        &runner(LIMIT, Instant::now),
-        &script("drain-blocked", "cat"),
-    );
-    assert!(matches!(refused, Err(Error::Blocked(claim)) if claim == id("first")));
-    assert_eq!(praxis_graph::snapshot(&conn).unwrap().queued, [id("then")]);
-    assert!(praxis_graph::work(&conn).unwrap().is_empty());
-}
-
-#[test]
-fn runnable_is_the_specs_query() {
-    let spec = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../SPEC.md")).unwrap();
-    assert!(
-        spec.lines().any(|line| line.starts_with("| runnable")
-            && line.ends_with(&format!("`{}` |", run::RUNNABLE))),
-        "{}",
-        run::RUNNABLE
-    );
+    assert_eq!(store::live(&conn).unwrap().queued, [(claim, person)]);
 }
 
 #[test]
 #[ignore = "calls the model"]
-fn claude_once_answers_through_a_real_claude() {
-    let mut conn = Connection::open_in_memory().unwrap();
-    praxis_graph::init(&conn).unwrap();
-    praxis_cas::init(&conn).unwrap();
-    let claim = praxis_graph::claim(
-        &mut conn,
-        "Reply with the single word `done` and nothing else. Read no file and call no tool.",
-    )
-    .unwrap();
+fn claude_once_accepts_through_a_real_claude() {
+    let (mut conn, _) = graph();
+    let claim = store::claim(&mut conn, &stated("Two is an even number.")).unwrap();
     let exit = run::run(
         &mut conn,
         &runner(Duration::from_secs(600), Instant::now),
@@ -539,21 +353,6 @@ fn claude_once_answers_through_a_real_claude() {
     println!("answer: {}", String::from_utf8_lossy(&exit.stdout));
     println!("trace: {} bytes", exit.stderr.len());
     let trace = String::from_utf8_lossy(&exit.stderr);
-    println!(
-        "trace begins: {}",
-        trace.chars().take(600).collect::<String>()
-    );
-    println!(
-        "trace ends: {}",
-        trace
-            .chars()
-            .rev()
-            .take(600)
-            .collect::<Vec<_>>()
-            .into_iter()
-            .rev()
-            .collect::<String>()
-    );
     assert_eq!(exit.end, End::Answered);
     assert!(trace.contains("\"session_id\""));
     assert!(
@@ -565,7 +364,10 @@ fn claude_once_answers_through_a_real_claude() {
         "{trace}"
     );
     assert_eq!(
-        proof(&conn, &claim).map(|work| work.answer),
-        Some(Hash::of(&exit.stdout).to_string())
+        executions(&conn, &claim)
+            .into_iter()
+            .map(|(work, code)| (work.answer, code))
+            .collect::<Vec<_>>(),
+        [(Hash::of(&exit.stdout).to_string(), 0)]
     );
 }

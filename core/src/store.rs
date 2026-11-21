@@ -1,8 +1,7 @@
-use crate::context::{self, Context, Dependency, Name, NotAName};
+use crate::context::{self, Context};
 pub use praxis_cas::Hash;
 pub use praxis_graph::{
-    Claim, Compose, End, Entry, Event, Execution, Ref, Snapshot, Work, accept, at, claim, compose,
-    enqueue, log, now, reject, revise, snapshot, work,
+    Detail, Event, Execution, Live, Parts, Work, claim, enqueue, live, log, parts, revise,
 };
 pub use rusqlite::Connection;
 use std::collections::BTreeMap;
@@ -17,7 +16,6 @@ pub enum Error {
     Sql(rusqlite::Error),
     Graph(praxis_graph::Error),
     Cas(praxis_cas::Error),
-    Name(NotAName),
     Io(std::io::Error),
 }
 
@@ -39,9 +37,9 @@ impl From<praxis_cas::Error> for Error {
     }
 }
 
-impl From<NotAName> for Error {
-    fn from(e: NotAName) -> Self {
-        Self::Name(e)
+impl From<std::io::Error> for Error {
+    fn from(e: std::io::Error) -> Self {
+        Self::Io(e)
     }
 }
 
@@ -51,7 +49,6 @@ impl fmt::Display for Error {
             Self::Sql(e) => write!(f, "{e}"),
             Self::Graph(e) => write!(f, "{e}"),
             Self::Cas(e) => write!(f, "{e}"),
-            Self::Name(e) => write!(f, "{e}"),
             Self::Io(e) => write!(f, "{e}"),
         }
     }
@@ -63,7 +60,6 @@ impl std::error::Error for Error {
             Self::Sql(e) => Some(e),
             Self::Graph(e) => Some(e),
             Self::Cas(e) => Some(e),
-            Self::Name(e) => Some(e),
             Self::Io(e) => Some(e),
         }
     }
@@ -84,32 +80,39 @@ pub fn open(path: &Path) -> Result<Connection, Error> {
     Ok(conn)
 }
 
+pub fn machines(dir: &Path) -> Result<BTreeMap<String, PathBuf>, Error> {
+    std::fs::read_dir(dir)?
+        .map(|file| {
+            let path = file?.path();
+            Ok((Hash::of(&std::fs::read(&path)?).to_string(), path))
+        })
+        .collect()
+}
+
 pub fn context(conn: &Connection, claim: &str) -> Result<Context, Error> {
+    let named = parts(conn, claim)?;
     Ok(Context {
-        request: praxis_graph::request(conn, claim)?.into_bytes(),
-        dependencies: praxis_graph::dependencies(conn, claim)?
-            .into_iter()
-            .filter_map(|up| up.answer.map(|answer| (up.claim, up.request, answer)))
-            .map(|(id, request, answer)| {
-                Ok((
-                    id.parse::<Name>()?,
-                    Dependency {
-                        request: request.into_bytes(),
-                        proof: blob(conn, &answer)?,
-                    },
-                ))
-            })
-            .collect::<Result<_, Error>>()?,
+        premises: named
+            .premises
+            .iter()
+            .map(|premise| parts(conn, premise).map(|parts| parts.statement))
+            .collect::<Result<_, _>>()?,
+        conclusion: named
+            .conclusion
+            .as_deref()
+            .map(|conclusion| parts(conn, conclusion).map(|parts| parts.statement))
+            .transpose()?,
+        statement: named.statement,
     })
 }
 
-pub fn prove(
+pub fn execute(
     conn: &mut Connection,
     claim: &str,
     machine: &[u8],
+    code: i32,
     text: &[u8],
-    started: f64,
-) -> Result<(), Error> {
+) -> Result<String, Error> {
     let encoded = context::encode(&context(conn, claim)?);
     let answer = praxis_cas::put(conn, text)?.to_string();
     let work = Work {
@@ -118,27 +121,18 @@ pub fn prove(
         trace: answer.clone(),
         answer,
     };
-    praxis_graph::record(conn, claim, &work, End::Answered, started)?;
-    praxis_graph::prove(conn, claim, &work).map_err(Error::from)
+    praxis_graph::execute(conn, None, claim, &work, code).map_err(Error::from)
 }
 
 pub fn interface(name: &str, client: Option<&str>) -> Vec<u8> {
     context::records(
-        std::iter::once(("interface".to_owned(), name.as_bytes()))
-            .chain(client.map(|client| ("client".to_owned(), client.as_bytes()))),
+        std::iter::once(("interface", name.as_bytes()))
+            .chain(client.map(|client| ("client", client.as_bytes()))),
     )
 }
 
 pub fn abbrev(bytes: &[u8]) -> String {
     Hash::of(bytes).to_string().chars().take(6).collect()
-}
-
-pub fn proofs(conn: &Connection, snapshot: &Snapshot) -> Result<BTreeMap<String, Vec<u8>>, Error> {
-    snapshot
-        .proof
-        .iter()
-        .map(|(claim, work)| Ok((claim.clone(), blob(conn, &work.answer)?)))
-        .collect()
 }
 
 pub fn blob(conn: &Connection, hash: &str) -> Result<Vec<u8>, Error> {
@@ -151,11 +145,14 @@ pub fn follow(
     tick: Duration,
     mut out: impl Write,
 ) -> Result<(), Error> {
-    match std::iter::repeat(()).try_fold((None, 0), |(began, written): (Option<i64>, usize), ()| {
+    type Began = Option<(String, i64)>;
+    match std::iter::repeat(()).try_fold((None, 0), |(began, written): (Began, usize), ()| {
         match praxis_graph::trace(conn, claim) {
             Err(e) => ControlFlow::Break(Err(Error::Graph(e))),
             Ok(None) => ControlFlow::Break(Ok(())),
-            Ok(Some(read)) if began.is_some_and(|epoch| epoch != read.epoch) => {
+            Ok(Some(read))
+                if began.is_some_and(|run| run != (read.machine.clone(), read.epoch)) =>
+            {
                 ControlFlow::Break(Ok(()))
             }
             Ok(Some(read)) => match out
@@ -167,7 +164,7 @@ pub fn follow(
                 Ok(()) if !read.live => ControlFlow::Break(Ok(())),
                 Ok(()) => {
                     std::thread::sleep(tick);
-                    ControlFlow::Continue((Some(read.epoch), read.bytes.len()))
+                    ControlFlow::Continue((Some((read.machine, read.epoch)), read.bytes.len()))
                 }
             },
         }

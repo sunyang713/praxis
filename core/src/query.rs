@@ -1,4 +1,5 @@
-use praxis_graph::Snapshot;
+use crate::standing::{self, Graph};
+use praxis_graph::Live;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::ops::ControlFlow;
@@ -656,41 +657,85 @@ pub struct Structure {
     pub texts: BTreeMap<String, Vec<String>>,
 }
 
-pub fn structure(snapshot: &Snapshot, proofs: &BTreeMap<String, Vec<u8>>) -> Structure {
+pub fn structure(graph: &Graph, live: &Live) -> Structure {
     let name = |text: &str| Name(text.to_owned());
     Structure {
-        texts: snapshot
-            .claims
+        texts: graph
+            .order
             .iter()
-            .map(|c| {
+            .zip(1..)
+            .filter(|(id, _)| graph.current.contains(*id))
+            .map(|(id, n): (_, usize)| {
                 (
-                    c.id.clone(),
-                    [c.id.clone(), c.request.clone()]
+                    id.clone(),
+                    [id.clone(), format!("px-{n}")]
                         .into_iter()
                         .chain(
-                            proofs
-                                .get(&c.id)
-                                .map(|bytes| String::from_utf8_lossy(bytes).into_owned()),
+                            graph.claims.get(id).map(|parts| {
+                                String::from_utf8_lossy(&parts.statement).into_owned()
+                            }),
                         )
                         .collect(),
                 )
             })
             .collect(),
-        claims: snapshot.claims.iter().map(|c| c.id.clone()).collect(),
+        claims: graph
+            .order
+            .iter()
+            .filter(|id| graph.current.contains(*id))
+            .cloned()
+            .collect(),
         sets: [
-            ("true", snapshot.truth.clone()),
-            ("proved", snapshot.proof.keys().cloned().collect()),
-            ("leased", snapshot.leased.clone()),
-            ("stale", snapshot.stale.clone()),
-            ("queued", snapshot.queued.iter().cloned().collect()),
+            ("accepted", graph.accepted.clone()),
+            ("contested", standing::contested(graph)),
+            (
+                "contradiction",
+                standing::contradictions(graph)
+                    .iter()
+                    .filter_map(|not| graph.claims.get(not))
+                    .flat_map(|parts| parts.premises.iter().cloned())
+                    .collect(),
+            ),
+            (
+                "leased",
+                live.leased.iter().map(|(claim, _)| claim.clone()).collect(),
+            ),
+            (
+                "queued",
+                live.queued.iter().map(|(claim, _)| claim.clone()).collect(),
+            ),
         ]
         .into_iter()
         .map(|(text, members)| (name(text), members))
         .collect(),
         relations: [
-            ("part", snapshot.part.clone()),
-            ("dep", snapshot.dependency.clone()),
-            ("supersede", snapshot.supersede.clone()),
+            (
+                "premise",
+                graph
+                    .claims
+                    .iter()
+                    .flat_map(|(id, parts)| {
+                        parts
+                            .premises
+                            .iter()
+                            .map(move |premise| (id.clone(), premise.clone()))
+                    })
+                    .collect(),
+            ),
+            (
+                "conclusion",
+                graph
+                    .claims
+                    .iter()
+                    .filter_map(|(id, parts)| {
+                        parts
+                            .conclusion
+                            .as_ref()
+                            .map(|conclusion| (id.clone(), conclusion.clone()))
+                    })
+                    .collect(),
+            ),
+            ("revision", graph.revisions.iter().cloned().collect()),
         ]
         .into_iter()
         .map(|(text, pairs)| (name(text), pairs))
@@ -772,7 +817,13 @@ pub fn eval(term: &Set, structure: &Structure) -> Result<BTreeSet<String>, Unkno
         Set::Claim(id) => Ok(structure
             .claims
             .iter()
-            .filter(|claim| *claim == id)
+            .filter(|claim| {
+                *claim == id
+                    || structure
+                        .texts
+                        .get(*claim)
+                        .is_some_and(|texts| texts.iter().take(2).any(|name| name == id))
+            })
             .cloned()
             .collect()),
         Set::Named(name) => structure

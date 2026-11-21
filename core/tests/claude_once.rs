@@ -48,12 +48,12 @@ fn an_answer_is_the_results_text_and_the_trace_the_stream_then_claudes_stderr() 
 while [ "$1" != --session-id ]; do shift; done
 cat > "$HOME/read"
 printf '{"type":"system","subtype":"init","session_id":"%s"}\n' "$2"
-printf '{"type":"result","subtype":"success","is_error":false,"result":"the answer\\n","session_id":"%s"}\n' "$2"
+printf '{"type":"result","subtype":"success","is_error":false,"result":"the reasons\\naccepted\\n","session_id":"%s"}\n' "$2"
 printf 'a warning' >&2"#,
     );
-    let exit = run(&dir, b"request 2\nhi\n", Instant::now);
+    let exit = run(&dir, b"statement 2\nhi\n", Instant::now);
     assert_eq!(exit.end, End::Answered);
-    assert_eq!(exit.stdout, b"the answer\n");
+    assert_eq!(exit.stdout, b"the reasons\naccepted\n");
     let trace = String::from_utf8(exit.stderr).unwrap();
     let lines: Vec<&str> = trace.lines().collect();
     assert!(
@@ -72,8 +72,23 @@ printf 'a warning' >&2"#,
         "{args}"
     );
     let read = std::fs::read_to_string(dir.join("home/read")).unwrap();
-    assert!(read.starts_with("You are a machine in Praxis, proving one claim."));
-    assert!(read.ends_with("Reply with the proof alone.\n\nrequest 2\nhi\n"));
+    assert!(read.starts_with("You are a machine in Praxis, judging one claim."));
+    assert!(read.ends_with("and `not accepted` otherwise.\n\nstatement 2\nhi\n"));
+}
+
+#[test]
+fn a_reply_whose_last_line_is_not_accepted_exits_one_with_the_reply() {
+    let dir = world(
+        "claude-once-declines",
+        r#"cat > /dev/null
+printf '{"type":"result","subtype":"success","is_error":false,"result":"10 times 1,000 is 10,000\\nnot accepted"}\n'"#,
+    );
+    let exit = run(&dir, b"statement 2\nhi\n", Instant::now);
+    assert_eq!(
+        exit.end,
+        End::Unanswered(Abort::Exit(NonZeroI32::new(1).unwrap()))
+    );
+    assert_eq!(exit.stdout, b"10 times 1,000 is 10,000\nnot accepted");
 }
 
 #[test]
@@ -120,7 +135,7 @@ fn the_stream_reaches_the_trace_as_claude_writes_it() {
 printf '{"type":"system","subtype":"init"}\n'
 i=0
 while [ ! -e "$HOME/go" ] && [ $i -lt 200 ]; do i=$((i+1)); sleep 0.05; done
-printf '{"type":"result","subtype":"success","is_error":false,"result":"done"}\n'"#,
+printf '{"type":"result","subtype":"success","is_error":false,"result":"accepted"}\n'"#,
     );
     let machine = machine(&dir);
     let (piece, pieces) = std::sync::mpsc::channel();
@@ -150,6 +165,6 @@ printf '{"type":"result","subtype":"success","is_error":false,"result":"done"}\n
     std::fs::write(dir.join("home/go"), b"").unwrap();
     let exit = running.join().unwrap().unwrap();
     assert_eq!(exit.end, End::Answered);
-    assert_eq!(exit.stdout, b"done");
+    assert_eq!(exit.stdout, b"accepted");
     std::fs::remove_dir_all(&dir).unwrap();
 }

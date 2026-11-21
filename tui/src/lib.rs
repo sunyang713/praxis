@@ -6,17 +6,40 @@ mod view;
 use draw::{Drawing, Row};
 use layer::{Layers, Toward};
 use praxis_core::query::{self, Name, Rel, Set, Structure, Term};
-use praxis_core::store::{Compose, Entry, Execution, Ref, Snapshot};
+use praxis_core::standing::{self, Graph};
+use praxis_core::store::{Event, Live};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ModifierKeyCode};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 #[derive(Clone, Debug)]
 pub struct Read {
-    pub snapshot: Snapshot,
-    pub proofs: BTreeMap<String, Vec<u8>>,
-    pub log: Vec<Entry>,
-    pub work: Vec<Execution>,
+    pub graph: Graph,
+    pub live: Live,
+    pub log: Vec<Event>,
     pub focus: BTreeSet<String>,
+}
+
+fn label(graph: &Graph, claim: &str) -> String {
+    standing::number(graph, claim).map_or_else(|| claim.to_owned(), |n| format!("px-{n}"))
+}
+
+fn stated(graph: &Graph, claim: &str) -> String {
+    graph.claims.get(claim).map_or_else(String::new, |parts| {
+        let premises = graph
+            .order
+            .iter()
+            .filter(|id| parts.premises.contains(*id))
+            .map(|id| label(graph, id))
+            .collect::<Vec<_>>()
+            .join(", ");
+        match (parts.premises.is_empty(), &parts.conclusion) {
+            (true, _) => String::from_utf8_lossy(&parts.statement).into_owned(),
+            (false, Some(conclusion)) => {
+                format!("{{{premises}}} ⇒ {}", label(graph, conclusion))
+            }
+            (false, None) => format!("{{{premises}}}, no conclusion"),
+        }
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,7 +63,7 @@ pub enum Effect {
     Read(Time),
     Write(Write),
     Enqueue(Vec<String>),
-    Drain,
+    Reconcile,
     Page(String),
     Follow(String),
     Focus(BTreeSet<String>),
@@ -56,21 +79,8 @@ pub enum Page {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Write {
     Claim(String),
-    Compose {
-        on: String,
-        plan: Compose,
-    },
-    Revise {
-        claim: String,
-        request: String,
-    },
-    Prove {
-        claim: String,
-        proof: Vec<u8>,
-        started: i64,
-    },
+    Revise { of: String, statement: String },
     Accept(String),
-    Reject(String),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -79,62 +89,28 @@ enum Way {
     Up,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum End {
-    Claim,
-    Other,
-}
-
 struct Shape {
     name: &'static str,
     way: Way,
     drawing: Drawing,
     forward: &'static str,
     backward: &'static str,
-    create: Option<End>,
-    converse: Option<End>,
-    plan: fn(Vec<(Ref, Ref)>) -> Compose,
 }
 
-const SHAPES: [Shape; 3] = [
+const SHAPES: [Shape; 2] = [
     Shape {
-        name: "part",
+        name: "conclusion",
         way: Way::Up,
         drawing: Drawing::Tree,
-        forward: "part of",
-        backward: "has part",
-        create: Some(End::Claim),
-        converse: Some(End::Other),
-        plan: |parts| Compose {
-            parts,
-            ..Compose::default()
-        },
+        forward: "conclusion",
+        backward: "concluded by",
     },
     Shape {
-        name: "dep",
+        name: "premise",
         way: Way::Down,
         drawing: Drawing::Layers,
-        forward: "depends on",
-        backward: "needed by",
-        create: Some(End::Other),
-        converse: Some(End::Claim),
-        plan: |deps| Compose {
-            deps,
-            ..Compose::default()
-        },
-    },
-    Shape {
-        name: "supersede",
-        way: Way::Down,
-        drawing: Drawing::Layers,
-        forward: "replaces",
-        backward: "replaced by",
-        create: Some(End::Claim),
-        converse: None,
-        plan: |supersedes| Compose {
-            supersedes,
-            ..Compose::default()
-        },
+        forward: "premises",
+        backward: "premise of",
     },
 ];
 
@@ -241,18 +217,7 @@ enum Purpose {
     Query,
     Search,
     Claim,
-    Create {
-        on: String,
-        relation: usize,
-        end: End,
-    },
-    Revise {
-        claim: String,
-    },
-    Prove {
-        claim: String,
-        started: i64,
-    },
+    Revise { claim: String },
 }
 
 #[derive(Clone, Debug)]
@@ -302,7 +267,7 @@ pub struct State {
 }
 
 fn world(read: &Read, focus: &Name) -> Structure {
-    let graph = query::structure(&read.snapshot, &read.proofs);
+    let graph = query::structure(&read.graph, &read.live);
     Structure {
         sets: graph
             .sets
@@ -364,7 +329,14 @@ impl State {
     fn enqueued(self, claims: Vec<String>) -> (Self, Vec<Effect>) {
         (
             Self {
-                message: Some(format!("queued {}", claims.join(" "))),
+                message: Some(format!(
+                    "queued {}",
+                    claims
+                        .iter()
+                        .map(|claim| label(&self.read.graph, claim))
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                )),
                 ..self
             },
             vec![Effect::Enqueue(claims), Effect::Read(Time::Live)],
@@ -452,33 +424,6 @@ impl State {
             ),
         }
     }
-
-    fn created(self, hand: Hand) -> (Self, Vec<Effect>) {
-        self.live(|state| match (screen(&state).claim(), active(&state)) {
-            (None, _) => state.prompted(Purpose::Claim, String::new()),
-            (Some(_), None) => state.told("no relation to create in"),
-            (Some(x), Some((relation, _, shape))) => match match hand {
-                Hand::Create => shape.create,
-                Hand::Converse => shape.converse,
-            } {
-                Some(end) => state.prompted(
-                    Purpose::Create {
-                        on: x,
-                        relation,
-                        end,
-                    },
-                    String::new(),
-                ),
-                None => state.told(format!("{} has no converse create", shape.name)),
-            },
-        })
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-enum Hand {
-    Create,
-    Converse,
 }
 
 enum Drawn {
@@ -541,7 +486,30 @@ fn screen(state: &State) -> Screen {
                     };
                     match shape.drawing {
                         Drawing::Tree => Drawn::Rows(draw::rows(&order, &edges)),
-                        Drawing::Layers => Drawn::Layers(layer::layout(&order, &edges)),
+                        Drawing::Layers => {
+                            let graph = &state.read.graph;
+                            let labels: Vec<String> =
+                                order.iter().map(|claim| label(graph, claim)).collect();
+                            let layers = layer::layout(
+                                &labels,
+                                &edges
+                                    .iter()
+                                    .map(|(a, b)| (label(graph, a), label(graph, b)))
+                                    .collect(),
+                            );
+                            Drawn::Layers(Layers {
+                                placed: layers
+                                    .placed
+                                    .into_iter()
+                                    .map(|placed| layer::Placed {
+                                        claim: standing::named(graph, &placed.claim)
+                                            .unwrap_or_else(|| placed.claim.clone()),
+                                        ..placed
+                                    })
+                                    .collect(),
+                                lines: layers.lines,
+                            })
+                        }
                     }
                 })
         })
@@ -707,6 +675,7 @@ const KEYS: &[Key] = &[
                         Way::Down => named,
                         Way::Up => Rel::Converse(Box::new(named)),
                     };
+                    let x = label(&state.read.graph, &x);
                     let base = Set::Union(
                         Box::new(Set::Claim(x.clone())),
                         Box::new(Set::Image(
@@ -811,7 +780,7 @@ const KEYS: &[Key] = &[
         control: false,
         label: "t",
         help: "only claims not yet accepted, or all",
-        act: |state| state.toggled("(minus * true)"),
+        act: |state| state.toggled("(minus * accepted)"),
     },
     Key {
         codes: &[KeyCode::Char('i')],
@@ -835,6 +804,7 @@ const KEYS: &[Key] = &[
         act: |state| {
             state.on_claim(|state, x| {
                 let rows = view::detail(&state, &x);
+                let named = label(&state.read.graph, &x);
                 let run = match state.pane {
                     Pane::Detail(row) => view::stop(&rows, row)
                         .and_then(|at| rows.get(at))
@@ -844,26 +814,31 @@ const KEYS: &[Key] = &[
                         }),
                     Pane::List => None,
                 };
-                match run
+                let page = run
                     .map(Effect::Page)
                     .or_else(|| {
                         state
                             .read
-                            .snapshot
+                            .live
                             .leased
-                            .contains(&x)
+                            .iter()
+                            .any(|(claim, _)| *claim == x)
                             .then(|| Effect::Follow(x.clone()))
                     })
                     .or_else(|| {
                         state
                             .read
-                            .snapshot
-                            .proof
-                            .get(&x)
-                            .map(|work| Effect::Page(work.trace.clone()))
-                    }) {
-                    Some(page) => (state, vec![page]),
-                    None => state.told(format!("{x} has no proof")),
+                            .graph
+                            .executions
+                            .iter()
+                            .rev()
+                            .find(|(claim, _)| *claim == x)
+                            .map(|(_, execution)| Effect::Page(execution.work.trace.clone()))
+                    });
+                if let Some(page) = page {
+                    (state, vec![page])
+                } else {
+                    state.told(format!("{named} has no execution"))
                 }
             })
         },
@@ -876,49 +851,25 @@ const KEYS: &[Key] = &[
         act: |state| state.live(|state| state.prompted(Purpose::Claim, String::new())),
     },
     Key {
-        codes: &[KeyCode::Char('N')],
-        control: false,
-        label: "N",
-        help: "new claim below this one, in the relation",
-        act: |state| state.created(Hand::Create),
-    },
-    Key {
-        codes: &[KeyCode::Char('U')],
-        control: false,
-        label: "U",
-        help: "new claim above this one, in the relation",
-        act: |state| state.created(Hand::Converse),
-    },
-    Key {
         codes: &[KeyCode::Char('E')],
         control: false,
         label: "E",
-        help: "revise the request",
+        help: "revise the statement",
         act: |state| {
             state.live(|state| {
                 state.on_claim(|state, x| {
-                    let text = view::request(&state, &x).to_owned();
-                    state.prompted(Purpose::Revise { claim: x }, text)
-                })
-            })
-        },
-    },
-    Key {
-        codes: &[KeyCode::Char('P')],
-        control: false,
-        label: "P",
-        help: "prove with typed text",
-        act: |state| {
-            state.live(|state| {
-                state.on_claim(|state, x| {
-                    let text = state
+                    let premised = state
                         .read
-                        .proofs
+                        .graph
+                        .claims
                         .get(&x)
-                        .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
-                        .unwrap_or_default();
-                    let started = state.now;
-                    state.prompted(Purpose::Prove { claim: x, started }, text)
+                        .is_some_and(|parts| !parts.premises.is_empty());
+                    if premised {
+                        state.told("a claim with premises has no statement to revise")
+                    } else {
+                        let text = stated(&state.read.graph, &x);
+                        state.prompted(Purpose::Revise { claim: x }, text)
+                    }
                 })
             })
         },
@@ -938,11 +889,11 @@ const KEYS: &[Key] = &[
                         .map_or_else(Vec::new, |focus| {
                             state
                                 .read
-                                .snapshot
-                                .claims
+                                .graph
+                                .order
                                 .iter()
-                                .map(|claim| claim.id.clone())
-                                .filter(|id| focus.contains(id))
+                                .filter(|id| focus.contains(*id))
+                                .cloned()
                                 .collect()
                         });
                 if focused.is_empty() {
@@ -957,15 +908,15 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Char('W')],
         control: false,
         label: "W",
-        help: "drain the queue, accepting each answer",
+        help: "reconcile: start each queued machine",
         act: |state| {
             state.live(|state| {
                 (
                     State {
-                        message: Some("draining the queue".to_owned()),
+                        message: Some("reconciling".to_owned()),
                         ..state
                     },
-                    vec![Effect::Drain],
+                    vec![Effect::Reconcile],
                 )
             })
         },
@@ -974,18 +925,9 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Char('A')],
         control: false,
         label: "A",
-        help: "accept",
+        help: "accept: your execution, exit 0",
         act: |state| {
             state.live(|state| state.on_claim(|state, x| (state, write(Write::Accept(x)))))
-        },
-    },
-    Key {
-        codes: &[KeyCode::Char('R')],
-        control: false,
-        label: "R",
-        help: "reject",
-        act: |state| {
-            state.live(|state| state.on_claim(|state, x| (state, write(Write::Reject(x)))))
         },
     },
     Key {
@@ -1226,35 +1168,11 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                         (KeyCode::Enter, _, false, Purpose::Claim) => {
                             (normal, write(Write::Claim(text)))
                         }
-                        (KeyCode::Enter, _, false, Purpose::Create { on, relation, end }) => {
-                            match shapes(&normal.world).get(relation) {
-                                Some((_, shape)) => {
-                                    let edge = match end {
-                                        End::Claim => (Ref::New(0), Ref::Existing(on.clone())),
-                                        End::Other => (Ref::Existing(on.clone()), Ref::New(0)),
-                                    };
-                                    let plan = Compose {
-                                        claims: vec![text],
-                                        ..(shape.plan)(vec![edge])
-                                    };
-                                    (normal, write(Write::Compose { on, plan }))
-                                }
-                                None => normal.told("the relation is gone"),
-                            }
-                        }
                         (KeyCode::Enter, _, false, Purpose::Revise { claim }) => (
                             normal,
                             write(Write::Revise {
-                                claim,
-                                request: text,
-                            }),
-                        ),
-                        (KeyCode::Enter, _, false, Purpose::Prove { claim, started }) => (
-                            normal,
-                            write(Write::Prove {
-                                claim,
-                                proof: text.into_bytes(),
-                                started,
+                                of: claim,
+                                statement: text,
                             }),
                         ),
                         (_other, _, _, _) => (state, Vec::new()),

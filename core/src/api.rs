@@ -1,7 +1,7 @@
 use crate::query::{self, Term};
-use crate::store::{self, Compose, Connection, Entry, Ref, Snapshot};
+use crate::standing::{self, Graph};
+use crate::store::{self, Connection, Detail, Event, Live, Parts};
 use serde::Deserialize;
-use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 #[derive(Debug, Deserialize)]
@@ -14,55 +14,35 @@ pub struct Query {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Mutation {
+    statement: Option<String>,
+    #[serde(default)]
+    premises: Vec<String>,
+    conclusion: Option<String>,
+    of: Option<String>,
     id: Option<String>,
-    request: Option<String>,
-    proof: Option<String>,
-    action: Option<Action>,
-    #[serde(default)]
-    parts: Vec<Node>,
-    part_of: Option<String>,
-    #[serde(default)]
-    depends_on: Vec<String>,
-    supersedes: Option<String>,
-}
-
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Action {
-    Accept,
-    Reject,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Node {
-    request: String,
-    key: Option<String>,
-    #[serde(default)]
-    parts: Vec<Node>,
-    #[serde(default)]
-    depends_on: Vec<String>,
-    supersedes: Option<String>,
+    exit: Option<i32>,
+    answer: Option<String>,
 }
 
 #[derive(Debug)]
 pub struct Listing {
-    pub snapshot: Snapshot,
-    pub claims: Vec<store::Claim>,
+    pub graph: Graph,
+    pub live: Live,
+    pub claims: Vec<String>,
 }
 
 #[derive(Debug)]
-pub struct Detail {
-    pub snapshot: Snapshot,
-    pub claim: store::Claim,
-    pub history: Vec<Entry>,
-    pub proof: Option<Vec<u8>>,
+pub struct Show {
+    pub graph: Graph,
+    pub live: Live,
+    pub claim: String,
+    pub history: Vec<Event>,
 }
 
 #[derive(Debug)]
 pub enum Reply {
     List(Listing),
-    Show(Detail),
+    Show(Show),
 }
 
 #[derive(Debug)]
@@ -72,7 +52,6 @@ pub enum Error {
     Unknown(query::Unknown),
     Read,
     Write,
-    Key(String),
 }
 
 impl From<store::Error> for Error {
@@ -84,12 +63,6 @@ impl From<store::Error> for Error {
 impl From<praxis_graph::Error> for Error {
     fn from(e: praxis_graph::Error) -> Self {
         Self::Store(store::Error::Graph(e))
-    }
-}
-
-impl From<praxis_cas::Error> for Error {
-    fn from(e: praxis_cas::Error) -> Self {
-        Self::Store(store::Error::Cas(e))
     }
 }
 
@@ -116,12 +89,11 @@ impl fmt::Display for Error {
                  or `id` (one claim, in full)",
             ),
             Self::Write => f.write_str(
-                "a mutation is exactly one event: `request` (a new claim); or `id` with \
-                 one of `request` (a new request), `proof` (prove), `action` (accept \
-                 or reject), or any of `parts`, `part_of`, `depends_on`, `supersedes` \
-                 (compose)",
+                "a mutation is exactly one act: `statement`, or `premises` with at most \
+                 one `conclusion` (claim); the same with `of` (revise: a revision of that \
+                 claim); or `id` with `exit` and at most an `answer` (execute: this \
+                 interface's execution on that claim, which accepts it when `exit` is 0)",
             ),
-            Self::Key(key) => write!(f, "the key {key} names two new claims"),
         }
     }
 }
@@ -132,159 +104,91 @@ impl std::error::Error for Error {
             Self::Store(e) => Some(e),
             Self::Parse(e) => Some(e),
             Self::Unknown(e) => Some(e),
-            Self::Read | Self::Write | Self::Key(_) => None,
+            Self::Read | Self::Write => None,
         }
-    }
-}
-
-fn listing(snapshot: Snapshot, order: &[String]) -> Listing {
-    Listing {
-        claims: order
-            .iter()
-            .filter_map(|id| snapshot.claims.iter().find(|c| c.id == *id).cloned())
-            .collect(),
-        snapshot,
     }
 }
 
 pub fn read(conn: &Connection, query: Query) -> Result<Reply, Error> {
-    let snapshot = store::snapshot(conn)?;
+    let log = store::log(conn)?;
+    let graph = standing::at(&log, i64::MAX, &|_| true);
+    let live = store::live(conn)?;
     match (query.q, query.id) {
-        (Some(q), None) => {
-            let order = query::sequence(
-                &q.parse::<Term>()?,
-                &query::structure(&snapshot, &store::proofs(conn, &snapshot)?),
-            )?;
-            Ok(Reply::List(listing(snapshot, &order)))
-        }
-        (None, Some(id)) => {
-            let claim = snapshot
-                .claims
-                .iter()
-                .find(|c| c.id == id)
-                .cloned()
-                .ok_or_else(|| praxis_graph::Error::NoClaim(id.clone()))?;
-            Ok(Reply::Show(Detail {
-                history: store::log(conn)?
+        (Some(q), None) => Ok(Reply::List(Listing {
+            claims: query::sequence(&q.parse::<Term>()?, &query::structure(&graph, &live))?,
+            graph,
+            live,
+        })),
+        (None, Some(name)) => {
+            let id = standing::named(&graph, &name)
+                .ok_or_else(|| praxis_graph::Error::NoClaim(name.clone()))?;
+            Ok(Reply::Show(Show {
+                history: log
                     .into_iter()
-                    .filter(|entry| entry.names().contains(id.as_str()))
+                    .filter(|event| {
+                        event.claim == id
+                            || match &event.detail {
+                                Detail::Claim(parts) => {
+                                    parts.premises.contains(&id)
+                                        || parts.conclusion.as_ref() == Some(&id)
+                                }
+                                Detail::Revise { of } => *of == id,
+                                Detail::Execute(_) => false,
+                            }
+                    })
                     .collect(),
-                proof: snapshot
-                    .proof
-                    .get(&id)
-                    .map(|work| Ok::<_, Error>(praxis_cas::get(conn, &work.answer.parse()?)?))
-                    .transpose()?,
-                claim,
-                snapshot,
+                claim: id,
+                graph,
+                live,
             }))
         }
         (Some(_), Some(_)) | (None, None) => Err(Error::Read),
     }
 }
 
-fn flatten<'a>(
-    nodes: &'a [Node],
-    parent: &Ref,
-    flat: Vec<(&'a Node, Ref)>,
-) -> Vec<(&'a Node, Ref)> {
-    nodes.iter().fold(flat, |flat, node| {
-        let index = flat.len();
-        flatten(
-            &node.parts,
-            &Ref::New(index),
-            flat.into_iter().chain([(node, parent.clone())]).collect(),
-        )
-    })
-}
-
 pub fn mutate(conn: &mut Connection, mutation: Mutation, machine: &[u8]) -> Result<Listing, Error> {
     let Mutation {
+        statement,
+        premises,
+        conclusion,
+        of,
         id,
-        request,
-        proof,
-        action,
-        parts,
-        part_of,
-        depends_on,
-        supersedes,
+        exit,
+        answer,
     } = mutation;
-    let edges =
-        !parts.is_empty() || part_of.is_some() || !depends_on.is_empty() || supersedes.is_some();
-    let touched: BTreeSet<String> = match (id, request, proof, action, edges) {
-        (None, Some(request), None, None, false) => {
-            Ok(BTreeSet::from([store::claim(conn, &request)?]))
-        }
-        (Some(id), Some(request), None, None, false) => {
-            store::revise(conn, &id, &request)?;
-            Ok(BTreeSet::from([id]))
-        }
-        (Some(id), None, Some(proof), None, false) => {
-            let started = store::now(conn)?;
-            store::prove(conn, &id, machine, proof.as_bytes(), started)?;
-            Ok(BTreeSet::from([id]))
-        }
-        (Some(id), None, None, Some(action), false) => {
-            match action {
-                Action::Accept => store::accept(conn, &id),
-                Action::Reject => store::reject(conn, &id),
-            }?;
-            Ok(BTreeSet::from([id]))
-        }
-        (Some(id), None, None, None, true) => {
-            let anchor = Ref::Existing(id.clone());
-            let flat = flatten(&parts, &anchor, Vec::new());
-            let keyed: Vec<(&str, usize)> = flat
-                .iter()
-                .enumerate()
-                .filter_map(|(index, (node, _))| node.key.as_deref().map(|key| (key, index)))
-                .collect();
-            let keys: BTreeMap<&str, usize> = keyed.iter().copied().collect();
-            keyed
-                .iter()
-                .find(|(key, index)| keys.get(key) != Some(index))
-                .map_or(Ok(()), |(key, _)| Err(Error::Key((*key).to_owned())))?;
-            let to = |name: &String| {
-                keys.get(name.as_str())
-                    .map_or_else(|| Ref::Existing(name.clone()), |index| Ref::New(*index))
-            };
-            let plan = Compose {
-                claims: flat.iter().map(|(node, _)| node.request.clone()).collect(),
-                parts: flat
-                    .iter()
-                    .enumerate()
-                    .map(|(index, (_, parent))| (Ref::New(index), parent.clone()))
-                    .chain(part_of.iter().map(|of| (anchor.clone(), to(of))))
-                    .collect(),
-                deps: flat
-                    .iter()
-                    .enumerate()
-                    .flat_map(|(index, (node, _))| {
-                        node.depends_on
-                            .iter()
-                            .map(move |on| (Ref::New(index), to(on)))
-                    })
-                    .chain(depends_on.iter().map(|on| (anchor.clone(), to(on))))
-                    .collect(),
-                supersedes: flat
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(index, (node, _))| {
-                        node.supersedes.as_ref().map(|of| (Ref::New(index), to(of)))
-                    })
-                    .chain(supersedes.iter().map(|of| (anchor.clone(), to(of))))
-                    .collect(),
-            };
-            let created = store::compose(conn, &id, &plan)?;
-            Ok(std::iter::once(id).chain(created).collect())
-        }
+    let before = standing::at(&store::log(conn)?, i64::MAX, &|_| true);
+    let named =
+        |name: String| standing::named(&before, &name).ok_or(praxis_graph::Error::NoClaim(name));
+    let stated = statement.is_some() || !premises.is_empty() || conclusion.is_some();
+    let parts = Parts {
+        statement: statement.unwrap_or_default().into_bytes(),
+        premises: premises.into_iter().map(named).collect::<Result<_, _>>()?,
+        conclusion: conclusion.map(named).transpose()?,
+    };
+    let (of, id) = (of.map(named).transpose()?, id.map(named).transpose()?);
+    let touched = match (stated, of, id, exit, answer) {
+        (true, None, None, None, None) => store::claim(conn, &parts).map_err(Error::from),
+        (true, Some(of), None, None, None) => store::revise(conn, &parts, &of).map_err(Error::from),
+        (false, None, Some(id), Some(code), answer) => store::execute(
+            conn,
+            &id,
+            machine,
+            code,
+            answer.unwrap_or_default().as_bytes(),
+        )
+        .map(|_| id)
+        .map_err(Error::from),
         _ => Err(Error::Write),
     }?;
-    let snapshot = store::snapshot(conn)?;
-    let order: Vec<String> = snapshot
-        .claims
-        .iter()
-        .map(|c| c.id.clone())
-        .filter(|id| touched.contains(id))
-        .collect();
-    Ok(listing(snapshot, &order))
+    let graph = standing::at(&store::log(conn)?, i64::MAX, &|_| true);
+    Ok(Listing {
+        claims: graph
+            .order
+            .iter()
+            .filter(|id| **id == touched || !before.claims.contains_key(*id))
+            .cloned()
+            .collect(),
+        live: store::live(conn)?,
+        graph,
+    })
 }

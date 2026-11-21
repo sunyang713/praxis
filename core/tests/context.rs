@@ -1,84 +1,46 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use praxis_core::context::{self, Context, Dependency, Name, NotAName};
+use praxis_core::context::{self, Context};
 use praxis_core::delegate::{self, End};
-use std::collections::BTreeMap;
 use std::process::Command;
 use std::time::Duration;
 
-fn name(text: &str) -> Name {
-    text.parse().unwrap()
-}
-
 #[test]
-fn records_are_the_request_then_dependencies_by_id() {
+fn records_are_the_statement_then_each_premise_then_the_conclusion() {
     let context = Context {
-        request: b"implement the auth handler".to_vec(),
-        dependencies: BTreeMap::from([
-            (
-                name("px-b2"),
-                Dependency {
-                    request: b"b".to_vec(),
-                    proof: b"B".to_vec(),
-                },
-            ),
-            (
-                name("px-a1"),
-                Dependency {
-                    request: b"design".to_vec(),
-                    proof: b"spec".to_vec(),
-                },
-            ),
-        ]),
+        statement: Vec::new(),
+        premises: vec![b"The fleet has 100 nodes".to_vec(), b"b".to_vec()],
+        conclusion: Some(b"Capacity is 100,000".to_vec()),
     };
     assert_eq!(
         String::from_utf8(context::encode(&context)).unwrap(),
-        "request 26\nimplement the auth handler\n\
-         dependency px-a1 request 6\ndesign\n\
-         dependency px-a1 proof 4\nspec\n\
-         dependency px-b2 request 1\nb\n\
-         dependency px-b2 proof 1\nB\n"
+        "statement 0\n\n\
+         premise 23\nThe fleet has 100 nodes\n\
+         premise 1\nb\n\
+         conclusion 19\nCapacity is 100,000\n"
     );
 }
 
 #[test]
-fn an_empty_value_is_a_zero_length_record() {
+fn a_claim_with_no_premises_is_one_record() {
     let context = Context {
-        request: Vec::new(),
-        dependencies: BTreeMap::new(),
+        statement: b"Peak load is 60,000".to_vec(),
+        premises: Vec::new(),
+        conclusion: None,
     };
-    assert_eq!(context::encode(&context), b"request 0\n\n");
-}
-
-#[test]
-fn a_name_is_one_header_word() {
-    assert_eq!(name("px-1vc5"), name("px-1vc5"));
-    ["", "a b", "a\nb", "a\tb", "a\u{7f}"]
-        .into_iter()
-        .for_each(|text| assert_eq!(text.parse::<Name>(), Err(NotAName(text.to_owned()))));
+    assert_eq!(
+        context::encode(&context),
+        b"statement 19\nPeak load is 60,000\n"
+    );
 }
 
 #[test]
 fn a_shell_machine_reads_every_record_back() {
-    let proof = b"request 3\nabc\n# heading\ndependency x proof 1\n\0\xff no newline".to_vec();
+    let bytes = b"statement 3\nabc\n# heading\npremise 1\n\0\xff no newline".to_vec();
     let context = Context {
-        request: b"dependency forged request 5\n".to_vec(),
-        dependencies: BTreeMap::from([
-            (
-                name("px-a1"),
-                Dependency {
-                    request: Vec::new(),
-                    proof: proof.clone(),
-                },
-            ),
-            (
-                name("px-a2"),
-                Dependency {
-                    request: b"\n\n".to_vec(),
-                    proof: Vec::new(),
-                },
-            ),
-        ]),
+        statement: b"premise 5\n".to_vec(),
+        premises: vec![bytes.clone(), Vec::new(), b"\n\n".to_vec()],
+        conclusion: Some(Vec::new()),
     };
     let mut machine = Command::new("/bin/sh");
     machine.args([
@@ -102,12 +64,11 @@ fn a_shell_machine_reads_every_record_back() {
     assert_eq!(
         ran.stdout,
         [
-            &b"[request]dependency forged request 5\n]"[..],
-            b"[dependency px-a1 request]]",
-            b"[dependency px-a1 proof]",
-            &proof,
-            b"][dependency px-a2 request]\n\n]",
-            b"[dependency px-a2 proof]]",
+            &b"[statement]premise 5\n]"[..],
+            b"[premise]",
+            &bytes,
+            b"][premise]][premise]\n\n]",
+            b"[conclusion]]",
         ]
         .concat()
     );

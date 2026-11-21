@@ -1,89 +1,97 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis_cas::Hash;
-use praxis_core::context::{self, Context, Dependency, Name};
-use praxis_core::store::{self, Compose, Ref, Work};
+use praxis_core::context::{self, Context};
+use praxis_core::store::{self, Detail, Parts, Work};
 use rusqlite::Connection;
-use std::collections::BTreeMap;
+
+fn stated(statement: &str) -> Parts {
+    Parts {
+        statement: statement.as_bytes().to_vec(),
+        ..Parts::default()
+    }
+}
 
 #[test]
-fn a_persons_prove_records_the_interface_the_context_and_the_text() {
+fn a_persons_execution_records_the_interface_the_context_and_the_text() {
     let mut conn = Connection::open_in_memory().unwrap();
     praxis_graph::init(&conn).unwrap();
     praxis_cas::init(&conn).unwrap();
-    let root = store::claim(&mut conn, "ship X").unwrap();
-    let [design, _, build]: [String; 3] = store::compose(
+    let nodes = store::claim(&mut conn, &stated("The fleet has 100 nodes")).unwrap();
+    let rate = store::claim(&mut conn, &stated("Each node serves 1,000")).unwrap();
+    let capacity = store::claim(&mut conn, &stated("Capacity is 100,000")).unwrap();
+    let product = store::claim(
         &mut conn,
-        &root,
-        &Compose {
-            claims: vec!["design X".into(), "document X".into(), "build X".into()],
-            deps: vec![(Ref::New(2), Ref::New(0)), (Ref::New(2), Ref::New(1))],
-            ..Compose::default()
+        &Parts {
+            statement: Vec::new(),
+            premises: [nodes.clone(), rate.clone()].into_iter().collect(),
+            conclusion: Some(capacity),
         },
     )
-    .unwrap()
-    .try_into()
     .unwrap();
     let tui = store::interface("praxis-tui 3f9a2c", None);
     assert_eq!(tui, b"interface 17\npraxis-tui 3f9a2c\n");
-    store::prove(&mut conn, &design, &tui, b"the design", 1_700_000_000.0).unwrap();
     let mcp = store::interface("praxis-mcp 3f9a2c", Some("claude-code 2.1.37"));
     assert_eq!(
         mcp,
         b"interface 17\npraxis-mcp 3f9a2c\nclient 18\nclaude-code 2.1.37\n"
     );
-    store::prove(&mut conn, &build, &mcp, b"built", 1_700_000_001.5).unwrap();
+    let first = store::execute(&mut conn, &nodes, &tui, 0, b"counted").unwrap();
+    let second = store::execute(&mut conn, &product, &mcp, 3, b"wrong").unwrap();
     let context = context::encode(&Context {
-        request: b"build X".to_vec(),
-        dependencies: BTreeMap::from([(
-            design.parse::<Name>().unwrap(),
-            Dependency {
-                request: b"design X".to_vec(),
-                proof: b"the design".to_vec(),
-            },
-        )]),
+        statement: Vec::new(),
+        premises: [
+            (&nodes, "The fleet has 100 nodes"),
+            (&rate, "Each node serves 1,000"),
+        ]
+        .into_iter()
+        .collect::<std::collections::BTreeMap<_, _>>()
+        .into_values()
+        .map(|statement| statement.as_bytes().to_vec())
+        .collect(),
+        conclusion: Some(b"Capacity is 100,000".to_vec()),
     });
-    let built = Work {
-        machine: Hash::of(&mcp).to_string(),
-        context: Hash::of(&context).to_string(),
-        trace: Hash::of(b"built").to_string(),
-        answer: Hash::of(b"built").to_string(),
-    };
-    assert_eq!(
-        store::snapshot(&conn).unwrap().proof.get(&build),
-        Some(&built)
-    );
-    let rows: Vec<(String, String, String, i64, String)> = conn
-        .prepare("SELECT claim, machine, \"end\", code, started FROM work ORDER BY id")
+    let read: Vec<(String, String, Work, i32)> = store::log(&conn)
         .unwrap()
-        .query_map([], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+        .into_iter()
+        .filter_map(|event| match event.detail {
+            Detail::Execute(execution) => {
+                Some((event.claim, execution.id, execution.work, execution.code))
+            }
+            Detail::Claim(_) | Detail::Revise { .. } => None,
         })
-        .unwrap()
-        .collect::<Result<_, _>>()
-        .unwrap();
+        .collect();
     assert_eq!(
-        rows,
+        read,
         [
             (
-                design,
-                Hash::of(&tui).to_string(),
-                "answered".into(),
-                0,
-                "2023-11-14T22:13:20.000Z".into()
+                nodes,
+                first,
+                Work {
+                    machine: Hash::of(&tui).to_string(),
+                    context: Hash::of(b"statement 23\nThe fleet has 100 nodes\n").to_string(),
+                    trace: Hash::of(b"counted").to_string(),
+                    answer: Hash::of(b"counted").to_string(),
+                },
+                0
             ),
             (
-                build,
-                built.machine,
-                "answered".into(),
-                0,
-                "2023-11-14T22:13:21.500Z".into()
+                product,
+                second,
+                Work {
+                    machine: Hash::of(&mcp).to_string(),
+                    context: Hash::of(&context).to_string(),
+                    trace: Hash::of(b"wrong").to_string(),
+                    answer: Hash::of(b"wrong").to_string(),
+                },
+                3
             ),
         ]
     );
     assert_eq!(
         praxis_cas::get(&conn, &Hash::of(&context)).unwrap(),
-        context
+        context,
+        "the premises' statements, in the order of their ids"
     );
 }
 
