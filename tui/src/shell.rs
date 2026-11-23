@@ -107,7 +107,7 @@ pub fn perform(conn: &mut Connection, shell: &Shell, state: State, input: Input)
                 None => Some(state),
             },
             Effect::Enqueue(claims) => {
-                let folder = shell.home.join(".praxis").join("machines");
+                let folder = shell.root.join(".praxis").join("machines");
                 match store::machines(&folder)
                     .map_err(|e| format!("{}: {e}", folder.display()))
                     .and_then(|machines| {

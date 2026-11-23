@@ -39,7 +39,7 @@ fn main() -> ExitCode {
         let dir = root.join(".praxis");
         fs::create_dir_all(&dir)?;
         let mut conn = store::open(&dir.join("praxis.db"))?;
-        let folder = home.join(".praxis").join("machines");
+        let folder = dir.join("machines");
         let machines =
             || store::machines(&folder).map_err(|e| format!("{}: {e}", folder.display()));
         let runner = Runner {

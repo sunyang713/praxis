@@ -41,11 +41,11 @@ fn a_run_finds_the_store_from_where_it_starts_and_says_how_the_machine_ended() {
     let root = std::env::temp_dir().join(format!("praxis-cli-run-{}", std::process::id()));
     let (deep, home) = (root.join("project/src"), root.join("home"));
     std::fs::create_dir_all(&deep).unwrap();
-    std::fs::create_dir_all(home.join(".praxis/machines")).unwrap();
-    std::fs::create_dir_all(root.join("project/.praxis")).unwrap();
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(root.join("project/.praxis/machines")).unwrap();
     let mut conn = store::open(&root.join("project/.praxis/praxis.db")).unwrap();
     let claim = store::claim(&mut conn, &stated("Peak load is 60,000")).unwrap();
-    let machine = home.join(".praxis/machines/the-machine");
+    let machine = root.join("project/.praxis/machines/the-machine");
     let install = |script: &str| {
         std::fs::write(&machine, script).unwrap();
         std::fs::set_permissions(&machine, std::fs::Permissions::from_mode(0o755)).unwrap();
