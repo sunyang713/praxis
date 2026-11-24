@@ -19,7 +19,7 @@ fn world(name: &str, body: &str) -> PathBuf {
 
 fn machine(dir: &Path) -> Command {
     let mut machine =
-        Command::new(Path::new(env!("CARGO_MANIFEST_DIR")).join("../machines/claude-once"));
+        Command::new(Path::new(env!("CARGO_MANIFEST_DIR")).join("../machines/claude-vanilla"));
     machine
         .env(
             "PATH",
@@ -43,7 +43,7 @@ fn run(dir: &Path, context: &[u8], now: fn() -> Instant) -> delegate::Exit {
 #[test]
 fn an_answer_is_the_results_text_and_the_trace_the_stream_then_claudes_stderr() {
     let dir = world(
-        "claude-once-answers",
+        "claude-vanilla-answers",
         r#"printf '%s\n' "$@" > "$HOME/args"
 while [ "$1" != --session-id ]; do shift; done
 cat > "$HOME/read"
@@ -79,7 +79,7 @@ printf 'a warning' >&2"#,
 #[test]
 fn a_reply_whose_last_line_is_not_accepted_exits_one_with_the_reply() {
     let dir = world(
-        "claude-once-declines",
+        "claude-vanilla-declines",
         r#"cat > /dev/null
 printf '{"type":"result","subtype":"success","is_error":false,"result":"10 times 1,000 is 10,000\\nnot accepted"}\n'"#,
     );
@@ -94,7 +94,7 @@ printf '{"type":"result","subtype":"success","is_error":false,"result":"10 times
 #[test]
 fn a_failing_claude_hands_on_its_results_text_its_stream_and_its_status() {
     let dir = world(
-        "claude-once-fails",
+        "claude-vanilla-fails",
         r#"cat > /dev/null
 printf '{"type":"result","subtype":"success","is_error":true,"result":"a session limit"}\n'
 printf 'why it stopped' >&2
@@ -115,7 +115,7 @@ exit 1"#,
 #[test]
 fn a_stream_that_ends_on_no_result_is_no_answer() {
     let dir = world(
-        "claude-once-no-result",
+        "claude-vanilla-no-result",
         r#"cat > /dev/null
 printf '{"type":"system","subtype":"init"}\n'"#,
     );
@@ -130,7 +130,7 @@ printf '{"type":"system","subtype":"init"}\n'"#,
 #[test]
 fn the_stream_reaches_the_trace_as_claude_writes_it() {
     let dir = world(
-        &format!("claude-once-live-{}", std::process::id()),
+        &format!("claude-vanilla-live-{}", std::process::id()),
         r#"cat > /dev/null
 printf '{"type":"system","subtype":"init"}\n'
 i=0

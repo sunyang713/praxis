@@ -340,13 +340,13 @@ fn reconciliation_passes_over_an_entry_whose_machine_is_no_script() {
 
 #[test]
 #[ignore = "calls the model"]
-fn claude_once_accepts_through_a_real_claude() {
+fn claude_vanilla_accepts_through_a_real_claude() {
     let (mut conn, _) = graph();
     let claim = store::claim(&mut conn, &stated("Two is an even number.")).unwrap();
     let exit = run::run(
         &mut conn,
         &runner(Duration::from_secs(600), Instant::now),
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../machines/claude-once"),
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../machines/claude-vanilla"),
         &claim,
     )
     .unwrap();
