@@ -48,7 +48,7 @@ fn main() -> ExitCode {
         let dir = root.join(".praxis");
         fs::create_dir_all(&dir)?;
         let exe = env::current_exe()?;
-        let view = home.join(".praxis").join("view");
+        let view = exe.canonicalize()?.with_file_name("praxis-view");
         let focus = dir.join("focus");
         fs::OpenOptions::new()
             .create(true)
