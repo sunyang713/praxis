@@ -14,13 +14,6 @@ pub struct Row {
 
 type Below<'a> = BTreeMap<&'a str, Vec<&'a str>>;
 
-#[derive(Clone, Copy)]
-enum Branch {
-    Root,
-    Middle,
-    Last,
-}
-
 pub fn rows(order: &[String], edges: &BTreeSet<(String, String)>) -> Vec<Row> {
     let rank: BTreeMap<&str, usize> = order
         .iter()
@@ -42,34 +35,47 @@ pub fn rows(order: &[String], edges: &BTreeSet<(String, String)>) -> Vec<Row> {
         })
         .collect();
     let lower: BTreeSet<&str> = below.values().flatten().copied().collect();
-    order
-        .iter()
-        .map(String::as_str)
-        .filter(|claim| !lower.contains(claim))
-        .flat_map(|root| walk(root, "", Branch::Root, &below))
-        .collect()
-}
-
-fn walk(claim: &str, lead: &str, branch: Branch, below: &Below<'_>) -> Vec<Row> {
-    let (mark, carry) = match branch {
-        Branch::Root => ("", ""),
-        Branch::Middle => ("├─ ", "│  "),
-        Branch::Last => ("└─ ", "   "),
-    };
-    let under = below.get(claim).map_or(&[][..], Vec::as_slice);
-    let node = Row {
-        claim: claim.to_owned(),
-        before: format!("{lead}{mark}"),
-    };
-    let lead = format!("{lead}{carry}");
-    std::iter::once(node)
-        .chain(under.iter().enumerate().flat_map(|(index, child)| {
-            let branch = if index + 1 == under.len() {
-                Branch::Last
-            } else {
-                Branch::Middle
-            };
-            walk(child, &lead, branch, below)
-        }))
-        .collect()
+    std::iter::successors(
+        Some(
+            order
+                .iter()
+                .filter(|claim| !lower.contains(claim.as_str()))
+                .map(|root| {
+                    (
+                        Row {
+                            claim: root.clone(),
+                            before: String::new(),
+                        },
+                        String::new(),
+                    )
+                })
+                .collect::<Vec<_>>(),
+        ),
+        |pending| {
+            pending.split_first().map(|((row, lead), rest)| {
+                let under = below.get(row.claim.as_str()).map_or(&[][..], Vec::as_slice);
+                under
+                    .iter()
+                    .enumerate()
+                    .map(|(index, child)| {
+                        let (mark, carry) = if index + 1 == under.len() {
+                            ("└─ ", "   ")
+                        } else {
+                            ("├─ ", "│  ")
+                        };
+                        (
+                            Row {
+                                claim: (*child).to_owned(),
+                                before: format!("{lead}{mark}"),
+                            },
+                            format!("{lead}{carry}"),
+                        )
+                    })
+                    .chain(rest.iter().cloned())
+                    .collect()
+            })
+        },
+    )
+    .filter_map(|pending| pending.first().map(|(row, _)| row.clone()))
+    .collect()
 }

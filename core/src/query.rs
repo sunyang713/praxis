@@ -177,17 +177,6 @@ struct Token {
     kind: Kind,
 }
 
-impl Token {
-    fn text(&self) -> String {
-        match &self.kind {
-            Kind::Open => "(".to_owned(),
-            Kind::Close => ")".to_owned(),
-            Kind::Word(text) => text.clone(),
-            Kind::Literal(text) => quoted(text),
-        }
-    }
-}
-
 enum Lex {
     Between,
     Word {
@@ -409,18 +398,15 @@ pub fn parts(source: &str) -> Vec<(Part, String)> {
         .collect()
 }
 
-fn whole<T>((term, rest): (T, &[Token])) -> Result<T, Error> {
-    match rest {
-        [] => Ok(term),
-        _ => syntax("the end of the query", rest),
-    }
-}
-
 impl FromStr for Set {
     type Err = Error;
 
     fn from_str(source: &str) -> Result<Self, Error> {
-        whole(set(&tokens(source)?)?)
+        let lexed = tokens(source)?;
+        let (top, stray) = forms(&lexed);
+        top.first()
+            .map_or_else(|| unexpected("a set", None, stray), set)
+            .and_then(|set| finished(set, top.get(1), stray))
     }
 }
 
@@ -429,221 +415,244 @@ impl FromStr for Term {
 
     fn from_str(source: &str) -> Result<Self, Error> {
         let lexed = tokens(source)?;
-        whole(match lexed.as_slice() {
-            [
-                Token {
-                    kind: Kind::Open, ..
-                },
-                Token {
-                    kind: Kind::Word(head),
-                    ..
-                },
-                rest @ ..,
-            ] if head == "sort" => {
-                let (key, rest) = match rest {
+        let (top, stray) = forms(&lexed);
+        match top.first() {
+            Some(Form::List { items, close, .. })
+                if matches!(items.first(), Some(Form::Word { text: "sort", .. })) =>
+            {
+                let args = items.get(1..).unwrap_or_default();
+                match args {
                     [
-                        Token {
-                            kind: Kind::Word(word),
+                        Form::Word {
+                            text: "created", ..
+                        },
+                        rest @ ..,
+                    ] => Ok((Key::Created, rest)),
+                    [
+                        Form::List {
+                            items: key,
+                            close: key_close,
                             ..
                         },
                         rest @ ..,
-                    ] if word == "created" => Ok((Key::Created, rest)),
-                    [
-                        Token {
-                            kind: Kind::Open, ..
-                        },
-                        Token {
-                            kind: Kind::Word(head),
-                            ..
-                        },
-                        rest @ ..,
-                    ] if head == "topo" => {
-                        let (r, rest) = relation(rest)?;
-                        let ((), rest) = close(rest)?;
-                        Ok((Key::Topo(r), rest))
+                    ] if matches!(key.first(), Some(Form::Word { text: "topo", .. })) => {
+                        match key.get(1..).unwrap_or_default() {
+                            [r, extra @ ..] => relation(r).and_then(|relation| {
+                                closed(extra, *key_close).map(|()| (Key::Topo(relation), rest))
+                            }),
+                            [] => unexpected("a relation", None, *key_close),
+                        }
                     }
-                    _ => syntax("created or (topo R)", rest),
-                }?;
-                let (s, rest) = set(rest)?;
-                let ((), rest) = close(rest)?;
-                Ok((Self::Sort(key, s), rest))
+                    _ => unexpected("created or (topo R)", args.first(), *close),
+                }
+                .and_then(|(key, rest)| match rest {
+                    [s, extra @ ..] => {
+                        set(s).and_then(|set| closed(extra, *close).map(|()| Self::Sort(key, set)))
+                    }
+                    [] => unexpected("a set", None, *close),
+                })
             }
-            all => set(all).map(|(s, rest)| (Self::Set(s), rest)),
-        }?)
-    }
-}
-
-type Parsed<'t, T> = Result<(T, &'t [Token]), Error>;
-
-fn syntax<T>(expected: &'static str, tokens: &[Token]) -> Result<T, Error> {
-    Err(Error::Syntax {
-        expected,
-        found: tokens.first().map_or(Found::End, |token| Found::Token {
-            at: token.at,
-            text: token.text(),
-        }),
-    })
-}
-
-fn close(tokens: &[Token]) -> Parsed<'_, ()> {
-    match tokens {
-        [
-            Token {
-                kind: Kind::Close, ..
-            },
-            rest @ ..,
-        ] => Ok(((), rest)),
-        _ => syntax(")", tokens),
-    }
-}
-
-fn name<'t>(tokens: &'t [Token], expected: &'static str) -> Parsed<'t, Name> {
-    match tokens {
-        [
-            Token {
-                at,
-                kind: Kind::Word(text),
-                ..
-            },
-            rest @ ..,
-        ] => text
-            .parse::<Name>()
-            .map(|name| (name, rest))
-            .map_err(|e| Error::Syntax {
-                expected,
-                found: Found::Token { at: *at, text: e.0 },
-            }),
-        _ => syntax(expected, tokens),
-    }
-}
-
-fn binary(tokens: &[Token], make: fn(Box<Set>, Box<Set>) -> Set) -> Parsed<'_, Set> {
-    let (a, rest) = set(tokens)?;
-    let (b, rest) = set(rest)?;
-    let ((), rest) = close(rest)?;
-    Ok((make(Box::new(a), Box::new(b)), rest))
-}
-
-fn sets(tokens: &[Token]) -> Parsed<'_, Vec<Set>> {
-    match tokens {
-        [
-            Token {
-                kind: Kind::Close, ..
-            },
-            rest @ ..,
-        ] => Ok((Vec::new(), rest)),
-        [] => syntax("a set or )", tokens),
-        _ => {
-            let (first, rest) = set(tokens)?;
-            let (others, rest) = sets(rest)?;
-            Ok((std::iter::once(first).chain(others).collect(), rest))
+            Some(form) => set(form).map(Self::Set),
+            None => unexpected("a set", None, stray),
         }
+        .and_then(|term| finished(term, top.get(1), stray))
     }
-}
-
-fn unary(tokens: &[Token], make: fn(Box<Rel>) -> Rel) -> Parsed<'_, Rel> {
-    let (r, rest) = relation(tokens)?;
-    let ((), rest) = close(rest)?;
-    Ok((make(Box::new(r)), rest))
 }
 
 const HEADS: &str = "union, intersect, minus, image, or match";
 
-fn set(tokens: &[Token]) -> Parsed<'_, Set> {
-    match tokens {
-        [
-            Token {
-                kind: Kind::Word(text),
-                ..
-            },
-            rest @ ..,
-        ] if text == "*" => Ok((Set::All, rest)),
-        [
-            Token {
-                kind: Kind::Literal(id),
-                ..
-            },
-            rest @ ..,
-        ] => Ok((Set::Claim(id.clone()), rest)),
-        [
-            Token {
-                kind: Kind::Word(_),
-                ..
-            },
-            ..,
-        ] => name(tokens, "a set").map(|(name, rest)| (Set::Named(name), rest)),
-        [
-            Token {
-                kind: Kind::Open, ..
-            },
-            form @ ..,
-        ] => match form {
-            [
-                Token {
-                    kind: Kind::Word(head),
-                    ..
-                },
-                rest @ ..,
-            ] => match head.as_str() {
-                "union" => binary(rest, Set::Union),
-                "intersect" => sets(rest).map(|(terms, rest)| (Set::Intersect(terms), rest)),
-                "minus" => binary(rest, Set::Minus),
-                "image" => {
-                    let (r, rest) = relation(rest)?;
-                    let (s, rest) = set(rest)?;
-                    let ((), rest) = close(rest)?;
-                    Ok((Set::Image(r, Box::new(s)), rest))
-                }
-                "match" => match rest {
-                    [
-                        Token {
-                            kind: Kind::Literal(text),
-                            ..
-                        },
-                        rest @ ..,
-                    ] => {
-                        let ((), rest) = close(rest)?;
-                        Ok((Set::Match(text.clone()), rest))
-                    }
-                    _ => syntax("a literal", rest),
-                },
-                _ => syntax(HEADS, form),
-            },
-            _ => syntax(HEADS, form),
-        },
-        _ => syntax("a set", tokens),
+#[derive(Clone, Debug)]
+enum Form<'t> {
+    Word {
+        at: usize,
+        text: &'t str,
+    },
+    Literal {
+        at: usize,
+        text: &'t str,
+    },
+    List {
+        at: usize,
+        items: Vec<Form<'t>>,
+        close: Option<usize>,
+    },
+}
+
+type Opened<'t> = (Vec<(usize, Vec<Form<'t>>)>, Vec<Form<'t>>);
+
+fn place<'t>((open, top): Opened<'t>, form: Form<'t>) -> Opened<'t> {
+    match open.split_last() {
+        None => (Vec::new(), push(top, form)),
+        Some(((at, items), outer)) => (push(outer.to_vec(), (*at, push(items.clone(), form))), top),
     }
 }
 
-fn relation(tokens: &[Token]) -> Parsed<'_, Rel> {
-    match tokens {
-        [
-            Token {
-                kind: Kind::Word(_),
-                ..
+fn forms(tokens: &[Token]) -> (Vec<Form<'_>>, Option<usize>) {
+    let ((open, top), stray) = match tokens.iter().try_fold(
+        (Vec::new(), Vec::new()),
+        |(open, top): Opened<'_>, token| match &token.kind {
+            Kind::Open => ControlFlow::Continue((push(open, (token.at, Vec::new())), top)),
+            Kind::Word(text) => {
+                ControlFlow::Continue(place((open, top), Form::Word { at: token.at, text }))
+            }
+            Kind::Literal(text) => {
+                ControlFlow::Continue(place((open, top), Form::Literal { at: token.at, text }))
+            }
+            Kind::Close => match open.split_last() {
+                None => ControlFlow::Break((top, token.at)),
+                Some(((at, items), outer)) => ControlFlow::Continue(place(
+                    (outer.to_vec(), top),
+                    Form::List {
+                        at: *at,
+                        items: items.clone(),
+                        close: Some(token.at),
+                    },
+                )),
             },
-            ..,
-        ] => name(tokens, "a relation").map(|(name, rest)| (Rel::Named(name), rest)),
-        [
-            Token {
-                kind: Kind::Open, ..
-            },
-            form @ ..,
-        ] => match form {
-            [
-                Token {
-                    kind: Kind::Word(head),
-                    ..
-                },
-                rest @ ..,
-            ] => match head.as_str() {
-                "converse" => unary(rest, Rel::Converse),
-                "closure" => unary(rest, Rel::Closure),
-                _ => syntax("converse or closure", form),
-            },
-            _ => syntax("converse or closure", form),
         },
-        _ => syntax("a relation", tokens),
+    ) {
+        ControlFlow::Continue(opened) => (opened, None),
+        ControlFlow::Break((top, at)) => ((Vec::new(), top), Some(at)),
+    };
+    (
+        open.into_iter()
+            .rfold(None, |inner: Option<Form<'_>>, (at, items)| {
+                Some(Form::List {
+                    at,
+                    items: items.into_iter().chain(inner).collect(),
+                    close: None,
+                })
+            })
+            .into_iter()
+            .fold(top, push),
+        stray,
+    )
+}
+
+fn unexpected<T>(
+    expected: &'static str,
+    next: Option<&Form>,
+    close: Option<usize>,
+) -> Result<T, Error> {
+    Err(Error::Syntax {
+        expected,
+        found: match (next, close) {
+            (Some(Form::Word { at, text }), _) => Found::Token {
+                at: *at,
+                text: (*text).to_owned(),
+            },
+            (Some(Form::Literal { at, text }), _) => Found::Token {
+                at: *at,
+                text: quoted(text),
+            },
+            (Some(Form::List { at, .. }), _) => Found::Token {
+                at: *at,
+                text: "(".to_owned(),
+            },
+            (None, Some(at)) => Found::Token {
+                at,
+                text: ")".to_owned(),
+            },
+            (None, None) => Found::End,
+        },
+    })
+}
+
+fn closed(extra: &[Form], close: Option<usize>) -> Result<(), Error> {
+    match (extra, close) {
+        ([], Some(_)) => Ok(()),
+        _ => unexpected(")", extra.first(), None),
+    }
+}
+
+fn named(text: &str, at: usize, expected: &'static str) -> Result<Name, Error> {
+    text.parse::<Name>().map_err(|e| Error::Syntax {
+        expected,
+        found: Found::Token { at, text: e.0 },
+    })
+}
+
+fn set(form: &Form) -> Result<Set, Error> {
+    match form {
+        Form::Word { text: "*", .. } => Ok(Set::All),
+        Form::Literal { text, .. } => Ok(Set::Claim((*text).to_owned())),
+        Form::Word { at, text } => named(text, *at, "a set").map(Set::Named),
+        Form::List { items, close, .. } => match items.as_slice() {
+            [Form::Word { text, .. }, args @ ..] => match *text {
+                "union" | "minus" => match args {
+                    [a, b, extra @ ..] => {
+                        let left = Box::new(set(a)?);
+                        let right = Box::new(set(b)?);
+                        closed(extra, *close).map(|()| {
+                            if *text == "union" {
+                                Set::Union(left, right)
+                            } else {
+                                Set::Minus(left, right)
+                            }
+                        })
+                    }
+                    [a] => set(a).and_then(|_| unexpected("a set", None, *close)),
+                    [] => unexpected("a set", None, *close),
+                },
+                "intersect" => args
+                    .iter()
+                    .map(set)
+                    .collect::<Result<Vec<_>, _>>()
+                    .and_then(|terms| match close {
+                        Some(_) => Ok(Set::Intersect(terms)),
+                        None => unexpected("a set or )", None, None),
+                    }),
+                "image" => match args {
+                    [r, s, extra @ ..] => {
+                        let relation = relation(r)?;
+                        let from = Box::new(set(s)?);
+                        closed(extra, *close).map(|()| Set::Image(relation, from))
+                    }
+                    [r] => relation(r).and_then(|_| unexpected("a set", None, *close)),
+                    [] => unexpected("a relation", None, *close),
+                },
+                "match" => match args {
+                    [Form::Literal { text, .. }, extra @ ..] => {
+                        closed(extra, *close).map(|()| Set::Match((*text).to_owned()))
+                    }
+                    _ => unexpected("a literal", args.first(), *close),
+                },
+                _ => unexpected(HEADS, items.first(), *close),
+            },
+            _ => unexpected(HEADS, items.first(), *close),
+        },
+    }
+}
+
+fn relation(form: &Form) -> Result<Rel, Error> {
+    match form {
+        Form::Word { at, text } => named(text, *at, "a relation").map(Rel::Named),
+        Form::Literal { .. } => unexpected("a relation", Some(form), None),
+        Form::List { items, close, .. } => match items.as_slice() {
+            [Form::Word { text, .. }, args @ ..] if matches!(*text, "converse" | "closure") => {
+                match args {
+                    [r, extra @ ..] => {
+                        let inner = Box::new(relation(r)?);
+                        closed(extra, *close).map(|()| {
+                            if *text == "converse" {
+                                Rel::Converse(inner)
+                            } else {
+                                Rel::Closure(inner)
+                            }
+                        })
+                    }
+                    [] => unexpected("a relation", None, *close),
+                }
+            }
+            _ => unexpected("converse or closure", items.first(), *close),
+        },
+    }
+}
+
+fn finished<T>(term: T, next: Option<&Form>, stray: Option<usize>) -> Result<T, Error> {
+    match (next, stray) {
+        (None, None) => Ok(term),
+        _ => unexpected("the end of the query", next, stray),
     }
 }
 

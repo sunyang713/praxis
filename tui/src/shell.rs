@@ -3,6 +3,7 @@ use praxis_core::standing;
 use praxis_core::store::{self, Connection, Live, Parts};
 use std::error::Error;
 use std::fs;
+use std::ops::ControlFlow;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -37,50 +38,44 @@ pub fn read(conn: &Connection, focus: &Path, time: Time) -> Result<Read, Box<dyn
 }
 
 pub fn perform(conn: &mut Connection, shell: &Shell, state: State, input: Input) -> Option<State> {
-    let (state, effects) = update(state, input);
-    effects
-        .into_iter()
-        .try_fold(state, |state, effect| match effect {
-            Effect::Quit => None,
-            Effect::Read(time) => {
-                let input = read(conn, &shell.focus, time)
-                    .map_or_else(|e| Input::Failed(e.to_string()), Input::Read);
-                perform(conn, shell, state, input)
-            }
-            Effect::Write(write) => {
-                let wrote = match write {
-                    Write::Claim(statement) => store::claim(
-                        conn,
-                        &Parts {
-                            statement: statement.into_bytes(),
-                            ..Parts::default()
-                        },
-                    )
-                    .map(Some)
-                    .map_err(store::Error::from),
-                    Write::Revise { of, statement } => store::revise(
-                        conn,
-                        &Parts {
-                            statement: statement.into_bytes(),
-                            ..Parts::default()
-                        },
-                        &of,
-                    )
-                    .map(Some)
-                    .map_err(store::Error::from),
-                    Write::Accept(claim) => {
-                        store::execute(conn, &claim, &shell.machine, 0, &[]).map(|_| None)
-                    }
-                };
-                match wrote.map_or_else(
-                    |e| Some(Input::Failed(e.to_string())),
-                    |created| created.map(Input::Created),
-                ) {
-                    Some(input) => perform(conn, shell, state, input),
-                    None => Some(state),
+    match std::iter::repeat(()).try_fold(update(state, input), |(state, effects), ()| {
+        let mut pending = effects.into_iter();
+        let answer = match pending.next() {
+            None => return ControlFlow::Break(Some(state)),
+            Some(Effect::Quit) => return ControlFlow::Break(None),
+            Some(Effect::Read(time)) => Some(
+                read(conn, &shell.focus, time)
+                    .map_or_else(|e| Input::Failed(e.to_string()), Input::Read),
+            ),
+            Some(Effect::Write(write)) => match write {
+                Write::Claim(statement) => store::claim(
+                    conn,
+                    &Parts {
+                        statement: statement.into_bytes(),
+                        ..Parts::default()
+                    },
+                )
+                .map(Some)
+                .map_err(store::Error::from),
+                Write::Revise { of, statement } => store::revise(
+                    conn,
+                    &Parts {
+                        statement: statement.into_bytes(),
+                        ..Parts::default()
+                    },
+                    &of,
+                )
+                .map(Some)
+                .map_err(store::Error::from),
+                Write::Accept(claim) => {
+                    store::execute(conn, &claim, &shell.machine, 0, &[]).map(|_| None)
                 }
             }
-            Effect::Page(hash) => match store::blob(conn, &hash)
+            .map_or_else(
+                |e| Some(Input::Failed(e.to_string())),
+                |created| created.map(Input::Created),
+            ),
+            Some(Effect::Page(hash)) => store::blob(conn, &hash)
                 .map_err(|e| e.to_string())
                 .and_then(|bytes| {
                     shell
@@ -89,26 +84,21 @@ pub fn perform(conn: &mut Connection, shell: &Shell, state: State, input: Input)
                         .map_err(|e| e.to_string())
                 })
                 .err()
-            {
-                Some(message) => perform(conn, shell, state, Input::Failed(message)),
-                None => Some(state),
-            },
-            Effect::Follow(claim) => match shell.page.send(Page::Follow(claim)).err() {
-                Some(e) => perform(conn, shell, state, Input::Failed(e.to_string())),
-                None => Some(state),
-            },
-            Effect::Focus(ids) => match fs::write(
+                .map(Input::Failed),
+            Some(Effect::Follow(claim)) => shell
+                .page
+                .send(Page::Follow(claim))
+                .err()
+                .map(|e| Input::Failed(e.to_string())),
+            Some(Effect::Focus(ids)) => fs::write(
                 &shell.focus,
                 ids.iter().map(|id| format!("{id}\n")).collect::<String>(),
             )
             .err()
-            {
-                Some(e) => perform(conn, shell, state, Input::Failed(e.to_string())),
-                None => Some(state),
-            },
-            Effect::Enqueue(claims) => {
+            .map(|e| Input::Failed(e.to_string())),
+            Some(Effect::Enqueue(claims)) => {
                 let folder = shell.root.join(".praxis").join("machines");
-                match store::machines(&folder)
+                store::machines(&folder)
                     .map_err(|e| format!("{}: {e}", folder.display()))
                     .and_then(|machines| {
                         let entries: Vec<(String, String)> = claims
@@ -126,12 +116,9 @@ pub fn perform(conn: &mut Connection, shell: &Shell, state: State, input: Input)
                         }
                     })
                     .err()
-                {
-                    Some(message) => perform(conn, shell, state, Input::Failed(message)),
-                    None => Some(state),
-                }
+                    .map(Input::Failed)
             }
-            Effect::Reconcile => match Command::new(&shell.praxis)
+            Some(Effect::Reconcile) => Command::new(&shell.praxis)
                 .arg("work")
                 .arg("--store")
                 .arg(&shell.root)
@@ -170,9 +157,17 @@ pub fn perform(conn: &mut Connection, shell: &Shell, state: State, input: Input)
                 })
                 .map_err(|e| format!("{}: {e}", shell.praxis.display()))
                 .err()
-            {
-                Some(message) => perform(conn, shell, state, Input::Failed(message)),
-                None => Some(state),
-            },
+                .map(Input::Failed),
+        };
+        ControlFlow::Continue(match answer {
+            Some(input) => {
+                let (state, effects) = update(state, input);
+                (state, effects.into_iter().chain(pending).collect())
+            }
+            None => (state, pending.collect()),
         })
+    }) {
+        ControlFlow::Break(ended) => ended,
+        ControlFlow::Continue((state, _)) => Some(state),
+    }
 }
