@@ -204,21 +204,26 @@ fn the_limit_ends_the_machine_and_leaves_no_execution() {
 }
 
 #[test]
-fn a_machine_that_ignores_sigterm_gets_sigkill_after_the_grace_and_outlives_its_lease() {
+fn a_machine_that_ignores_sigterm_gets_sigkill_after_the_grace_as_its_lease_ends() {
     let (mut store, claim, machine) = one(
         "grace",
         std::process::id(),
         "trap '' TERM; while :; do sleep 1; done",
     );
     crate::enqueue(&mut store, &[(claim.clone(), machine)]).unwrap();
+    let limit = SHORT * 3;
     let started = Instant::now();
-    assert!(matches!(
-        crate::reconcile(&mut store, "test", SHORT, Instant::now),
-        Err(crate::Error::Lapsed(lapsed)) if lapsed == claim
-    ));
+    let reconciled = crate::reconcile(&mut store, "test", limit, Instant::now);
+    assert!(
+        matches!(
+            reconciled.as_deref(),
+            Ok([(_, _, End::Unanswered(Abort::Timeout(Status::Signal(9))))])
+        ) || matches!(&reconciled, Err(crate::Error::Lapsed(lapsed)) if *lapsed == claim),
+        "the release races the lease's end at limit + GRACE until the lease renews (P65): {reconciled:?}"
+    );
     let took = started.elapsed();
     assert!(
-        took >= SHORT + Duration::from_secs(2) && took < SHORT + Duration::from_secs(5),
+        took >= limit + Duration::from_secs(2) && took < limit + Duration::from_secs(5),
         "{took:?}"
     );
     assert!(executions(&store, &claim).is_empty());

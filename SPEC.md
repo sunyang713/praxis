@@ -507,7 +507,7 @@ A lease is a mutex on one claim and one machine. It has one holder, and there ar
 | renew, before the `execute` event | the live lease ends `limit + GRACE` from now | the lease lapsed or was superseded (`Lapsed`) |
 | release | the live lease ends now | as renew |
 
-A machine that ignores SIGTERM is killed at `limit + GRACE`, the moment its lease ends, so its release is refused and reconciliation stops with `Lapsed`; the renewing lease of PD89 removes the case.
+A machine that ignores SIGTERM is killed at `limit + GRACE`, the moment its lease ends, so its release races the lease's end: when the release comes first, the machine ends timed out with no execution, and when the lease's end comes first, the release is refused and reconciliation stops with `Lapsed`. The renewing lease of PD89 removes the race.
 
 A `token` row, keyed by claim and machine, is never deleted and its epoch only grows, both by trigger, so a holder whose lease lapsed can never write as its successor. The database's clock is the one clock every holder shares. An event written under a lease records its machine and epoch, and the log refuses it unless that epoch is the live one of its claim and machine.
 
