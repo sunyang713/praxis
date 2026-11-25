@@ -1,5 +1,4 @@
-use crate::standing::{self, Graph};
-use praxis_graph::Live;
+use crate::standing::{Graph, Relation};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::ops::ControlFlow;
@@ -656,100 +655,11 @@ fn finished<T>(term: T, next: Option<&Form>, stray: Option<usize>) -> Result<T, 
     }
 }
 
-pub type Relation = BTreeSet<(String, String)>;
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Structure {
-    pub claims: Vec<String>,
-    pub sets: BTreeMap<Name, BTreeSet<String>>,
-    pub relations: BTreeMap<Name, Relation>,
-    pub texts: BTreeMap<String, Vec<String>>,
-}
-
-pub fn structure(graph: &Graph, live: &Live) -> Structure {
-    let name = |text: &str| Name(text.to_owned());
-    Structure {
-        texts: graph
-            .order
-            .iter()
-            .zip(1..)
-            .filter(|(id, _)| graph.current.contains(*id))
-            .map(|(id, n): (_, usize)| {
-                (
-                    id.clone(),
-                    [id.clone(), format!("px-{n}")]
-                        .into_iter()
-                        .chain(
-                            graph.claims.get(id).map(|parts| {
-                                String::from_utf8_lossy(&parts.statement).into_owned()
-                            }),
-                        )
-                        .collect(),
-                )
-            })
-            .collect(),
-        claims: graph
-            .order
-            .iter()
-            .filter(|id| graph.current.contains(*id))
-            .cloned()
-            .collect(),
-        sets: [
-            ("accepted", graph.accepted.clone()),
-            ("contested", standing::contested(graph)),
-            (
-                "contradiction",
-                standing::contradictions(graph)
-                    .iter()
-                    .filter_map(|not| graph.claims.get(not))
-                    .flat_map(|parts| parts.premises.iter().cloned())
-                    .collect(),
-            ),
-            (
-                "leased",
-                live.leased.iter().map(|(claim, _)| claim.clone()).collect(),
-            ),
-            (
-                "queued",
-                live.queued.iter().map(|(claim, _)| claim.clone()).collect(),
-            ),
-        ]
-        .into_iter()
-        .map(|(text, members)| (name(text), members))
-        .collect(),
-        relations: [
-            (
-                "premise",
-                graph
-                    .claims
-                    .iter()
-                    .flat_map(|(id, parts)| {
-                        parts
-                            .premises
-                            .iter()
-                            .map(move |premise| (id.clone(), premise.clone()))
-                    })
-                    .collect(),
-            ),
-            (
-                "conclusion",
-                graph
-                    .claims
-                    .iter()
-                    .filter_map(|(id, parts)| {
-                        parts
-                            .conclusion
-                            .as_ref()
-                            .map(|conclusion| (id.clone(), conclusion.clone()))
-                    })
-                    .collect(),
-            ),
-            ("revision", graph.revisions.iter().cloned().collect()),
-        ]
-        .into_iter()
-        .map(|(text, pairs)| (name(text), pairs))
-        .collect(),
-    }
+struct Structure<'g> {
+    claims: Vec<String>,
+    texts: BTreeMap<String, Vec<String>>,
+    sets: &'g BTreeMap<String, BTreeSet<String>>,
+    relations: &'g BTreeMap<String, Relation>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -769,7 +679,35 @@ impl fmt::Display for Unknown {
 
 impl std::error::Error for Unknown {}
 
-pub fn sequence(term: &Term, structure: &Structure) -> Result<Vec<String>, Unknown> {
+pub fn query(graph: &Graph, term: &Term) -> Result<Vec<String>, Unknown> {
+    let structure =
+        &Structure {
+            texts: graph
+                .order
+                .iter()
+                .zip(1..)
+                .filter(|(id, _)| graph.current.contains(*id))
+                .map(|(id, n): (_, usize)| {
+                    (
+                        id.clone(),
+                        [id.clone(), format!("px-{n}")]
+                            .into_iter()
+                            .chain(graph.claims.get(id).map(|parts| {
+                                String::from_utf8_lossy(&parts.statement).into_owned()
+                            }))
+                            .collect(),
+                    )
+                })
+                .collect(),
+            claims: graph
+                .order
+                .iter()
+                .filter(|id| graph.current.contains(*id))
+                .cloned()
+                .collect(),
+            sets: &graph.sets,
+            relations: &graph.relations,
+        };
     let created = |members: &BTreeSet<String>| -> Vec<String> {
         structure
             .claims
@@ -813,7 +751,7 @@ pub fn sequence(term: &Term, structure: &Structure) -> Result<Vec<String>, Unkno
     }
 }
 
-pub fn eval(term: &Set, structure: &Structure) -> Result<BTreeSet<String>, Unknown> {
+fn eval(term: &Set, structure: &Structure<'_>) -> Result<BTreeSet<String>, Unknown> {
     let all = || {
         structure
             .claims
@@ -837,7 +775,7 @@ pub fn eval(term: &Set, structure: &Structure) -> Result<BTreeSet<String>, Unkno
             .collect()),
         Set::Named(name) => structure
             .sets
-            .get(name)
+            .get(&name.0)
             .cloned()
             .ok_or_else(|| Unknown::Set(name.clone())),
         Set::Union(a, b) => Ok(&eval(a, structure)? | &eval(b, structure)?),
@@ -870,11 +808,11 @@ pub fn eval(term: &Set, structure: &Structure) -> Result<BTreeSet<String>, Unkno
     }
 }
 
-fn denote(term: &Rel, structure: &Structure) -> Result<Relation, Unknown> {
+fn denote(term: &Rel, structure: &Structure<'_>) -> Result<Relation, Unknown> {
     match term {
         Rel::Named(name) => structure
             .relations
-            .get(name)
+            .get(&name.0)
             .cloned()
             .ok_or_else(|| Unknown::Relation(name.clone())),
         Rel::Converse(r) => Ok(denote(r, structure)?

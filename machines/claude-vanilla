@@ -6,6 +6,55 @@ stream=$(mktemp)
 code=$(mktemp)
 answer=$(mktemp)
 trap 'rm -f "$said" "$stream" "$code" "$answer"' EXIT
+readable=$(
+	cat <<'JQ'
+def bold: "\u001b[1m";
+def dim: "\u001b[2m";
+def red: "\u001b[31m";
+def paint($color; $text): "\($color)\($text)\u001b[0m\n";
+def marked($mark; $color; $text):
+	($mark | length) as $width
+	| [$text | if . == "" then [""] else split("\n") end | to_entries[]
+		| paint($color; (if .key == 0 then $mark else " " * $width end) + .value)]
+	| add;
+def said($key): (.[$key] | strings) // "";
+def fixed($digits):
+	pow(10; $digits) as $scale
+	| (. * $scale | round) as $whole
+	| "\($whole / $scale | floor).\($whole % $scale | tostring | ("0" * ($digits - length)) + .)";
+def acts_on:
+	[("command", "file_path", "description", "skill", "query", "url", "pattern") as $key
+		| objects | .[$key] | strings] | first
+	// (if . == null then "" else tojson end);
+def told:
+	if type == "string" then .
+	elif type == "array" then map(if type == "object" and (.text | type) == "string" then .text else tojson end) | join("\n")
+	else tojson end;
+def assistant:
+	if type != "object" then paint(dim; tojson)
+	elif .type == "text" then marked("⏺ "; ""; said("text"))
+	elif .type == "thinking" then marked("✻ "; dim; said("thinking"))
+	elif .type == "tool_use" then marked("⏺ "; ""; "\(bold)\((.name | strings) // "?")\u001b[0m(\(.input | acts_on))")
+	else paint(dim; tojson) end;
+def user:
+	if type != "object" then paint(dim; tojson)
+	elif .type == "tool_result" then marked("  ⎿  "; (if .is_error == true then red else "" end); (if has("content") then .content | told else "" end))
+	elif .type == "text" then marked("> "; ""; said("text"))
+	else paint(dim; tojson) end;
+def content: .message | if type == "object" then .content else null end;
+def event:
+	if type != "object" then null
+	elif .type == "system" then paint(dim; reduce (.subtype, .session_id, .model, .cwd | strings) as $part ("system"; "\(.) · \($part)"))
+	elif .type == "assistant" then content | if type == "array" then map(assistant) | add // "" else null end
+	elif .type == "user" then content | if type == "string" then marked("> "; ""; .) elif type == "array" then map(user) | add // "" else null end
+	elif .type == "result" then
+		(.is_error == true) as $failed
+		| paint(if $failed then red else dim end;
+			reduce ((.subtype | strings), (if $failed then "error" else empty end), (.num_turns | numbers | "turns \(.)"), (.total_cost_usd | numbers | "$\(fixed(4))"), (.duration_ms | numbers | "\(. / 1000 | fixed(1)) s")) as $part ("──"; "\(.) \($part)"))
+	else null end;
+. as $line | (try fromjson catch null | event) // "\($line)\n"
+JQ
+)
 {
 	status=0
 	{
@@ -16,7 +65,7 @@ trap 'rm -f "$said" "$stream" "$code" "$answer"' EXIT
 		--safe-mode --setting-sources '' --strict-mcp-config \
 		--output-format stream-json --verbose 2>"$said" || status=$?
 	printf '%s\n' "$status" >"$code"
-} | tee "$stream" >&2
+} | tee "$stream" | jq --unbuffered -Rj "$readable" >&2
 cat "$said" >&2
 read_status=0
 tail -n 1 "$stream" | jq -e -j 'select(.type == "result") | .result // (.errors // [] | join("\n"))' >"$answer" || read_status=$?

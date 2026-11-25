@@ -6,46 +6,46 @@ This file is the design. It overrides the `praxis-*` documents in djs's `artifac
 
 ```mermaid
 flowchart TB
-  subgraph interfaces["interfaces: import core only"]
-    tuiC["tui: a person"]
-    mcpC["mcp: an LLM session"]
-    cliC["cli: scripts"]
+  subgraph binary["the binary praxis"]
+    tuiC["praxis tui: a person"]
+    mcpC["praxis mcp: an LLM session"]
+    cliC["praxis enqueue, diff: scripts"]
+    workC["praxis work: reconciliation's process, no interface"]
   end
-  coreC["core: standing, reconciliation, delegates, context, query, store, api"]
-  subgraph leaves["leaves: import nothing"]
-    graphC["graph: log, lease, queue"]
-    casC["cas: blobs by hash"]
-  end
-  db[("one SQLite file")]
+  surface["core's ten functions: open, claim, revise, execute, enqueue, reconcile, at, query, diff, trace"]
+  db[("one SQLite file: the log, the queue, the lease, the CAS")]
   proc["machine: one command, a subprocess"]
-  tuiC --> coreC
-  mcpC --> coreC
-  cliC --> coreC
-  coreC --> graphC
-  coreC --> casC
-  graphC --> db
-  casC --> db
-  coreC -- "stdin: context; stdout: answer; stderr: trace; exit code" --> proc
+  tuiC --> surface
+  mcpC --> surface
+  cliC --> surface
+  workC --> surface
+  tuiC -. "W starts" .-> workC
+  surface --> db
+  surface -- "stdin: context; stdout: answer; stderr: trace; exit code" --> proc
 ```
+
+Each solid arrow is a call; the dashed arrow starts a process, which the TUI reads nothing back from.
 
 | Area | Status | Code |
 |---|---|---|
-| Graph: the log of `claim`, `revise`, and `execute`, a claim's id by hash, the claims built again on a revision, the lease, the queue, a machine's trace as it arrives | built | [`graph/`](graph/src/lib.rs), [`schema.sql`](graph/src/schema.sql) |
-| CAS | built | [`cas/`](cas/src/lib.rs) |
-| Standing: the graph at a point, accepted, contested, contradiction, the diff, a violation, its provenance and its cause | built | [`standing.rs`](core/src/standing.rs) |
-| Machines: delegates, context, an execution, reconciliation | built | [`core/`](core/src/lib.rs) |
+| Core's surface: ten functions, the query's lexer, and the one error | built | [`lib.rs`](core/src/lib.rs) |
+| The store: `open` and its machines folder | built | [`store.rs`](core/src/store.rs) |
+| Graph: the log of `claim`, `revise`, and `execute`, a claim's id by hash, a claim named by its `px-N` or its id, the claims built again on a revision, the queue | built | [`graph.rs`](core/src/graph.rs), [`schema.sql`](core/src/schema.sql) |
+| CAS | built | [`cas.rs`](core/src/cas.rs) |
+| Standing: `at`, the graph at a point, read in one transaction, with accepted, contested, contradiction, the queue, the leases, and the machines; `diff`, the violations, their provenance and their cause | built | [`standing.rs`](core/src/standing.rs) |
+| Executions: a person's `execute`; `reconcile`, which takes the lease, starts the machine, writes its trace as it arrives, and records its execution; `trace` | built | [`execution.rs`](core/src/execution.rs), [`context.rs`](core/src/context.rs) |
 | Query | built | [`query.rs`](core/src/query.rs) |
-| Store: what every interface opens | built | [`store.rs`](core/src/store.rs) |
 | Many stores (PD65) | decided; one store built | — |
 | The what-if machine's script (PD80, PD93) | built | [`what-if`](machines/what-if) |
 | An environment, the reading "rests on a contested claim", the ingest (PD75, PD78–PD80) | decided, not built | — |
 | The declared `claude` machine script (PD88, PD91) | built | [`claude-vanilla`](machines/claude-vanilla) |
-| A lease the runner renews (PD89) | decided, not built | — |
-| API: the read and the write a wire protocol carries | built | [`api.rs`](core/src/api.rs) |
-| TUI | built; its keys, words, and layouts are candidates | [`tui/`](tui/src/lib.rs) |
-| MCP | built | [`mcp/`](mcp/src/lib.rs) |
-| CLI | `praxis run`, `praxis work`, `praxis diff` | [`cli/`](cli/src/main.rs) |
-| View: a trace's text for a person, outside Praxis's reads | built; its look is a candidate | [`view/`](view/src/main.rs) |
+| A lease that reconciliation renews (PD89) | decided, not built | — |
+| The binary `praxis`: five commands, one table | built | [`main.rs`](src/main.rs) |
+| TUI, `praxis tui` | built; its keys, words, and layouts are candidates | [`tui.rs`](src/tui.rs) |
+| MCP, `praxis mcp`, with its protocol, `Query` and `Mutation` | built | [`mcp.rs`](src/mcp.rs) |
+| CLI: `praxis enqueue`, `praxis diff` | built | [`cli.rs`](src/cli.rs) |
+| Reconciliation's process: `praxis work` | built | [`work.rs`](src/work.rs) |
+| A trace a person reads: `claude-vanilla` renders its own events | built; its look is a candidate | [`claude-vanilla`](machines/claude-vanilla) |
 
 ## Principles
 
@@ -56,7 +56,7 @@ flowchart TB
 | A machine is a judge | A machine is any oracle: a person, an LLM, a compiler, a proof checker. Its execution on a claim accepts the claim when it exits 0. | PD32, PD73 |
 | The promise | Praxis represents what machines judged, never the world itself. A claim is accepted only because an execution accepted that exact claim, or because it follows from accepted claims. Every execution is kept forever, and the graph says nothing beyond that. | PD84 |
 | Each object in its own shape | An event's detail is typed tables; configuration is arguments; a machine's context is length-prefixed records; a machine is a command; a query is an s-expression. | PD4, PD14, PD19, PD41 |
-| Extractable, layered | No path leaves `praxis/`. Leaves import nothing, `core` composes them, interfaces import `core` only. | PD8, PD9 |
+| Extractable, flat | No path leaves `praxis/`. Praxis is two crates: `core`, whose modules are private behind its ten functions, and the binary `praxis`, whose interfaces import `core` only and name no other interface. In `core`, the CAS names nothing of `core` but its error, and the graph never names the CAS. | PD8, PD9, PD94, PD96 |
 | Fix forward | The log only grows. A correction is a new event beside the old one. | — |
 | Derived or asked | A choice is derived from a source or a need, or asked. No constant without a derivation; no code without a caller. | — |
 
@@ -250,7 +250,7 @@ A claim's statement, premises, and conclusion are part of its hash, so they are 
 
 A point in time is one event of the log with every event before it, as a commit in git is a point in a repository's history (PD77, PD81). The graph at a point is the replay of the log through that event, `at (events, seq)`, a fold over the log: the current claims as of that event. A claim that is not accepted is replaced as soon as it has a revision. An accepted claim is not replaced until a revision of it is accepted (PD80). A revert makes the earlier claim current again (PD90). A claim that is not accepted is current too, a new revision included, so the graph holds candidate claims beside accepted ones. Accepted, contested, and contradiction are read on that graph from that point's executions, so a claim with premises concludes nothing once one of its premises is replaced, and the graph at an earlier point reads as it did. The diff of two points is the claims whose standing differs between their graphs: no longer accepted, newly accepted, or newly in a contradiction.
 
-A revision starts work, and a change is one revision with the work it starts. Each claim that names the revised claim as a premise, and has no later revision of its own, is built again: a new claim with the revision in that premise's place and the same conclusion (PD90). The claim so built is a revision of the one it was built from, and the graph puts it on the queue; reconciliation, which a person starts, hands it to a machine, as it hands any queued claim (The queue and reconciliation). A machine that runs on it accepts it or does not, and a machine writes no claim (PD78). A claim that its answer calls for, such as a revision of the conclusion or a NOT, comes through an interface: a person writes it, or the ingest does from that answer. A revision of a conclusion starts the same work one claim further on, and the change has ended when the queue holds none of its claims.
+A revision starts work, and a change is one revision with the work it starts. Each claim that names the revised claim as a premise, and has no later revision of its own, is built again: a new claim with the revision in that premise's place and the same conclusion (PD90). The claim so built is a revision of the one it was built from, and the graph puts it on the queue; reconciliation, which a person starts, hands it to a machine, as it hands any queued claim (Reconciliation). A machine that runs on it accepts it or does not, and a machine writes no claim (PD78). A claim that its answer calls for, such as a revision of the conclusion or a NOT, comes through an interface: a person writes it, or the ingest does from that answer. A revision of a conclusion starts the same work one claim further on, and the change has ended when the queue holds none of its claims.
 
 #### Reconciliation and a what-if
 
@@ -260,7 +260,7 @@ The what-if machine is a machine that does nothing and exits 0 (PD80). Its scrip
 
 Where the world can be copied, as code can, a what-if may also be done in fact: in a copy of the world that holds a store of its own, such as a git worktree with its own `.praxis/`. A binary opens the store nearest the directory it starts in (PD53), and a machine runs in the directory it was started in (PD50), so the same machines act on the copy and accept in its store.
 
-An act that cannot be repeated, such as a sent message or a deploy, is kept to once by the queue and by the machine (PD85). The queue's part is Praxis's: the graph queues only a claim built again, which is a new claim, so no accepted claim comes back to the queue on its own, and a claim whose run was killed stays off the queue until a person queues it (The queue and reconciliation). The machine's part is its author's: a claim states what is so and never an instruction, so a machine that acts looks first and acts only when the claim is not yet true. Praxis cannot hold a machine to that, since the graph reads no statement and types no machine. A claim built again is queued for a machine that acts only when that machine accepted the claim it revises, and there the machine's part is the only guard.
+An act that cannot be repeated, such as a sent message or a deploy, is kept to once by the queue and by the machine (PD85). The queue's part is Praxis's: the graph queues only a claim built again, which is a new claim, so no accepted claim comes back to the queue on its own, and a claim whose run was killed stays off the queue until a person queues it (Reconciliation). The machine's part is its author's: a claim states what is so and never an instruction, so a machine that acts looks first and acts only when the claim is not yet true. Praxis cannot hold a machine to that, since the graph reads no statement and types no machine. A claim built again is queued for a machine that acts only when that machine accepted the claim it revises, and there the machine's part is the only guard.
 
 The ingest is an interface, as the TUI is (PD78): plain language goes in, from a chat window or a stream, and it writes claims. It reads nothing out of the graph on its own, and no change runs it; reconciliation may hand it a machine's answer.
 
@@ -495,17 +495,19 @@ Each line opens into its provenance, down to the machines, and under a what-if t
 | `revise` | `log_revise (of)` | the claim is a revision of `of`; each claim built again is a `claim` event and a `revise` event of its own, in the same transaction, and is queued for the machines that accepted the claim it revises | `of` is no claim; the claim is `of` itself |
 | `execute` | `log_execute (id, machine, code, answer, time, context, trace)`; `log_fence (machine, epoch)` when written under a lease | the execution | the claim is no claim; under a lease, the epoch is not the live one of the claim and machine |
 
-Every log table refuses UPDATE and DELETE by trigger. `premise`, `conclusion`, and `revision` are views over the detail tables. One command writes its events and their detail in one transaction. An execution's machine, context, trace, and answer are CAS hashes held as text: the graph stores them and never reads the CAS. `log` reads the events back in order, each with its detail, and the core reads everything else from that sequence (Truth over time). Timestamps are UTC, ISO 8601, millisecond precision, from the database's clock.
+Every log table refuses UPDATE and DELETE by trigger. `premise`, `conclusion`, and `revision` are views over the detail tables. One command writes its events and their detail in one transaction. An execution's machine, context, trace, and answer are CAS hashes held as text: the graph stores them and never reads the CAS. `at` reads the events back in order, each with its detail, and the core reads everything else from that sequence (Truth over time). Timestamps are UTC, ISO 8601, millisecond precision, from the database's clock.
 
 ### The lease
 
-A lease is a mutex on one claim and one machine. It has one holder, and there are no roles or tiers (PD10, PD90). Two different machines can run on the same claim at the same time, each under its own lease.
+A lease is a mutex on one claim and one machine. It has one holder, and there are no roles or tiers (PD10, PD90). Two different machines can run on the same claim at the same time, each under its own lease. Reconciliation alone takes, renews, and releases a lease, as three steps of each entry it starts (Reconciliation, below), and no function of `core` offers them apart (PD96).
 
-| Operation | Effect | Refused |
+| Step | Effect | Refused |
 |---|---|---|
-| `acquire (claim, machine, holder, lease)` | a lease at the next epoch, ending `lease` from now, its row holding the last queue entry by then | a live lease holds the claim and machine (`Held`) |
-| `renew (token, lease)` | the live lease ends `lease` from now | the token's lease lapsed or was superseded (`Lapsed`) |
-| `release (token)` | the live lease ends now | as `renew` |
+| take | a lease at the next epoch, ending `limit + GRACE` from now, its row holding the last queue entry by then | a live lease holds the claim and machine (`Held`) |
+| renew, before the `execute` event | the live lease ends `limit + GRACE` from now | the lease lapsed or was superseded (`Lapsed`) |
+| release | the live lease ends now | as renew |
+
+A machine that ignores SIGTERM is killed at `limit + GRACE`, the moment its lease ends, so its release is refused and reconciliation stops with `Lapsed`; the renewing lease of PD89 removes the case.
 
 A `token` row, keyed by claim and machine, is never deleted and its epoch only grows, both by trigger, so a holder whose lease lapsed can never write as its successor. The database's clock is the one clock every holder shares. An event written under a lease records its machine and epoch, and the log refuses it unless that epoch is the live one of its claim and machine.
 
@@ -515,7 +517,7 @@ Decided, not built (PD89): a run takes a short lease and renews it while its mac
 
 The CAS is built, and it stays as it is.
 
-`blobs (hash, content)`: bytes named by their SHA-256, written as 64 lowercase hex digits. Blobs refuse UPDATE and DELETE by trigger. `put` of bytes already stored changes nothing; `get` of an absent hash is an error. The CAS knows no claim and no machine. A blob is bytes: there is no manifest and no tree format.
+`blobs (hash, content)`: bytes named by their SHA-256, written as 64 lowercase hex digits. Blobs refuse UPDATE and DELETE by trigger. `put` of bytes already stored changes nothing. `trace` reads an execution's trace from the CAS by the execution's id, and an id with no execution is an error. The CAS knows no claim and no machine. A blob is bytes: there is no manifest and no tree format.
 
 ## Machines
 
@@ -538,11 +540,11 @@ A machine is a judge (PD73). An LLM wrapped in a script, a compiler, a proof che
 | `--setting-sources ''` | no settings file of the user or of the directory the run starts in |
 | `--strict-mcp-config` | no MCP server, so the machine has no Praxis access |
 
-The `claude` it runs is the first that `PATH` finds, since the script names no path of any one deployment. The prompt asks for reasons and then a last line that is exactly `accepted` or `not accepted`. Each event, one JSON object a line, goes to stderr as it arrives, and what `claude` wrote on its own stderr follows it (PD54); the stream's last line is a `result`, and its `result` text, read by `jq`, is the answer on stdout. Its exit is `claude`'s when that is not 0; else 0 when the answer's last line is `accepted`, and 1 on any other last line.
+The `claude` it runs is the first that `PATH` finds, since the script names no path of any one deployment. The prompt asks for reasons and then a last line that is exactly `accepted` or `not accepted`. Each event, one JSON object a line, goes to stderr as it arrives, rendered as text a person reads (A trace a person reads, below), and what `claude` wrote on its own stderr follows it (PD54); the stream's last line is a `result`, and its `result` text, read by `jq`, is the answer on stdout. Its exit is `claude`'s when that is not 0; else 0 when the answer's last line is `accepted`, and 1 on any other last line.
 
 ### Delegates
 
-A delegate leads its own process group, reads its whole input on stdin, and prints its answer on stdout and its trace on stderr. Each piece of the trace goes to the caller as it arrives, on the caller's thread, and the whole comes back at the end (PD55); a piece the caller refuses ends the group, and the run is that refusal.
+A delegate leads its own process group, reads its whole input on stdin, and prints its answer on stdout and its trace on stderr. Reconciliation starts it, and each piece of the trace goes into the store as it arrives, and the whole comes back at the end (PD55); a piece the store refuses ends the group, and that refusal ends reconciliation.
 
 | Outcome | End |
 |---|---|
@@ -567,13 +569,13 @@ An execution is an `execute` event (PD39, PD73, PD81), and it holds:
 
 A run that ends by a signal or by the time limit has no exit code. It is not an execution, and the log does not record it (PD89, PD90).
 
-While a machine runs, each piece of its stderr is a row of `trace (id, claim, machine, epoch, bytes)` as it arrives, under the epoch of the lease the run holds (PD55): live state, which no event writes, and unfenced, so the last pieces of a run that outlasted its lease are kept. `trace` reads the claim's last run under a lease from its start, in one statement: its machine, its lease's epoch, whether that lease is live, and its pieces joined in order. A run writes its pieces before it releases its lease, so a read that finds the lease no longer live finds every piece. `follow` writes that trace to a writer, what has arrived and then each tick what arrives, until the run ends, another run takes the claim, or the writer closes, so a viewer that comes late reads from the start and then follows (P47). Joined, a run's pieces are its execution's trace; they stay beside the whole in the CAS, and nothing prunes either.
+While a machine runs, each piece of its stderr is a row of `trace (id, claim, machine, epoch, bytes)` as it arrives, under the epoch of the lease the run holds (PD55): live state, which no event writes, and unfenced, so the last pieces of a run that outlasted its lease are kept. `trace` writes a trace to a writer, and it takes one of two things (PD96). Given an execution, by its id, it writes that execution's trace, whole, from the CAS. Given a claim, it reads the claim's last lease from its start, in one statement: its machine, its epoch, whether it is live, and its pieces joined in order. It writes what has arrived and then each tick what arrives, until the lease ends, another lease takes the claim, or the writer closes, so a viewer that comes late reads from the start and then follows (P47). Reconciliation writes the pieces before it releases the lease, so a read that finds the lease no longer live finds every piece. Joined, the pieces are the execution's trace; they stay beside the whole in the CAS, and nothing prunes either.
 
-A person's execution is an execution too (PD32, PD44). Its machine is the interface, PD14 records `interface <name> <abbrev>` and, for the MCP, `client <name> <version>` from `initialize`'s `clientInfo`; an interface's abbrev is the first six hex digits of the SHA-256 of its executable, read once at its boundary (PD47), the rule a script's identity follows; its context is the claim's; its trace and its answer are the text it gives, which may be empty; it takes no lease.
+A person's execution is an execution too (PD32, PD44). Its machine is the interface, PD14 records `interface <name> <abbrev>`, the name `tui` or `mcp`, and, for the MCP, `client <name> <version>` from `initialize`'s `clientInfo`; an interface's abbrev is the first six hex digits of the SHA-256 of its executable, read once at its boundary (PD47), the rule a script's identity follows; its context is the claim's; its trace and its answer are the text it gives, which may be empty; it takes no lease.
 
-### The view
+### A trace a person reads
 
-A trace's format is its machine's, and Praxis reads none (PD17). A person reads a trace through the view (PD57, PD93): one filter, the `praxis-view` beside the TUI's executable, a trace on stdin and text on stdout, which renders the formats it knows and passes every other byte through unchanged, a line out as soon as it is in. It belongs to the format, not to a machine, since every machine that runs `claude -p` writes the same stream, and not to an interface, since an interface that read a format would be Praxis reading one. Its first format is Claude Code's events, which stream-json writes one to a line and a session transcript shares, rendered by our own code (`praxis/view`, a Rust binary that imports no Praxis crate):
+A trace's format is its machine's, and Praxis reads none (PD17, PD95). A machine whose command writes a format renders it in its own script, so its trace is text a person reads, and an interface pages a trace's bytes as the machine wrote them. `claude-vanilla` renders Claude Code's events, which stream-json writes one to a line, with a `jq` program in the script, each line as it arrives, and keeps the raw events only to read the answer:
 
 | Line | Text |
 |---|---|
@@ -581,7 +583,7 @@ A trace's format is its machine's, and Praxis reads none (PD17). A person reads 
 | `assistant` | `⏺ ` before its text; `⏺ ` and the tool's name in bold before what it acts on (`command`, `file_path`, `description`, `skill`, `query`, `url`, `pattern`, the first its input holds), else its whole input; `✻ ` and dim before thinking |
 | `user` | `> ` before a prompt; `  ⎿  ` before a tool's result, red when it failed |
 | `result` | dim, red on an error: `──`, its subtype, `turns`, cost, seconds |
-| any other line | its bytes, as they came |
+| any other line | as it came |
 
 Each line opens and closes its own color, since `less -R` keeps one within a line only. The look is a candidate, judged on screen.
 
@@ -596,30 +598,26 @@ record(key, value) = key " " byte-length(value) "\n" value "\n"
 
 A length, not a delimiter, ends each value, so the form is total over any bytes. The records do not include any id, because a delegate cannot reach Praxis and could do nothing with one (PD90). The context contains statements only, and a machine runs whether or not the premises are accepted (PD70).
 
-## The runner
+## Reconciliation
 
-`run (runner, machine, claim)`:
-
-1. Read the claim's context.
-2. Store the script's bytes and the context in the CAS.
-3. Acquire the lease of the claim and the machine, the script's hash, for `limit + GRACE`.
-4. Run the machine on the context, each piece of its trace into `trace` as it arrives (PD55).
-5. On an exit code: store the trace and the answer in the CAS, renew, and write the `execute` event under the lease. On a signal or the time limit: write nothing.
-6. Release.
-
-The event precedes the release: the fence refuses an event without the live lease. The run returns how the machine ended, its answer, and its trace.
-
-### The queue and reconciliation
+### The queue
 
 The queue is live state, like a lease (PD58): `queue (id, claim, machine, ts)`, a row for each entry, insert only by trigger, which no event writes. Each entry names a claim and a machine (PD79). A person adds entries. A `revise` also adds an entry for each claim it builds again, one for each machine that accepted the claim being revised. Taking a lease uses up the entries for that claim and machine that were made before it: the lease's `token` row records `entry`, the id of the last queue entry at that moment (PD63, PD90). A claim and machine are queued when they have an entry later than that one, or an entry and no lease yet. Queued entries are read in the order they were first added. If a run does not accept, or its process is killed, its entries stay used up and do not come back (user, 2026-11-14: "a killed run's claim does not go back on the queue."). An entry added during a run queues the claim and machine again after the run ends. A person's execution takes no lease, so it uses up no entry.
 
-`reconcile (runner, machines)` (PD60, PD79):
+### Its steps
 
-1. Read the queue and the leases. Take the first queued entry whose machine is a script in the machines folder and whose claim and machine have no live lease. If there is none, stop.
-2. Run that machine on that claim (`run`).
-3. Go to 1.
+`reconcile (store, holder, limit, now)` (PD60, PD79, PD96) is the only path that starts a machine:
 
-Reconciliation runs an entry even when its claim is already accepted (PD90). After a run that does not accept, it continues with the next entry. A refused run stops it. Each pass reads the store again, so an entry added during reconciliation also runs. Reconciliation returns each claim and machine it ran, with how the machine ended. Reconciliation never starts by itself (user, 2026-11-13: "we won't have 'automatic processing' just yet").
+1. Read the queue and the leases in one transaction. Take the first queued entry whose machine is a script in the store's machines folder and whose claim and machine have no live lease. If there is none, stop.
+2. Read the claim's context, and store the script's bytes and the context in the CAS.
+3. Take the lease of the claim and the machine, the script's hash, for `limit + GRACE`.
+4. Start the machine on the context, each piece of its trace into `trace` as it arrives (PD55).
+5. On an exit code: store the trace and the answer in the CAS, renew the lease, and write the `execute` event under it. On a signal or the time limit: write nothing.
+6. Release the lease, and go to 1.
+
+The event precedes the release: the fence refuses an event without the live lease.
+
+Reconciliation starts an entry even when its claim is already accepted (PD90). After a run that does not accept, it continues with the next entry. A refused run stops it. Each pass reads the store again, so an entry added during reconciliation also runs. Reconciliation returns each claim and machine it ran, with how the machine ended. Reconciliation never starts by itself (user, 2026-11-13: "we won't have 'automatic processing' just yet").
 
 ## Many stores
 
@@ -670,7 +668,7 @@ A query's value is a sequence (PD31). A set's is its claims in creation order. A
 | a set, `(sort created S)` | S in creation order |
 | `(sort (topo R) S)` | S with each claim before every claim of S that `(closure R)` reaches from it, so a claim S leaves out still carries the order; ties in creation order; on a cycle, the oldest claim left first |
 
-A structure interprets the names: the claims, and each named set and relation. The graph's are read at one point, with every execution counted: the claims are the current claims, so `*` and every query leave out a replaced claim, which is read in time mode, in a claim's history, or by its id; the sets are `accepted`, `contested`, `contradiction` (each premise of an accepted NOT whose premises are all accepted), `leased`, and `queued`; the relations are `premise`, `conclusion`, and `revision`, each read claim to other. An interface or a plugin adds its own names before evaluation; that argument is the plugin seam. A name the structure lacks is an error.
+The graph that `at` returns interprets the names: the claims, and each named set and relation. They are read at one point, with every execution counted: the claims are the current claims, so `*` and every query leave out a replaced claim, which is read in time mode, in a claim's history, or by its id; the sets are `accepted`, `contested`, `contradiction` (each premise of an accepted NOT whose premises are all accepted), `leased`, and `queued`; the relations are `premise`, `conclusion`, and `revision`, each read claim to other. An interface or a plugin adds named sets of its own to the graph before it queries it; the graph's named sets are data, and that is the plugin seam. A name the graph lacks is an error.
 
 ### Derived vocabulary
 
@@ -689,16 +687,37 @@ Aliases come after the primitives, as ergonomics.
 
 ## Interfaces
 
-Each interface translates its protocol into `core` functions and reaches nothing past `core`. Every write is one of the three events, so the log's refusals hold for every interface. A claim is named by its `px-N` or by its id in each of them.
+Each interface translates its protocol into `core` functions and reaches nothing past `core`: the TUI its keys, the MCP its two objects, and the CLI its arguments. Every write is one of the three events, so the log's refusals hold for every interface. A claim is named by its `px-N` or by its id in each of them.
 
-A store is a `.praxis/` folder: `praxis.db`, the graph and the CAS in one file, opened through `core::store`; `focus`; and `drain`, the file `praxis work` holds locked (PD60). A binary opens the store nearest the directory it starts in, as git finds `.git`: that directory or the first ancestor whose `.praxis/` holds `praxis.db`; with none, `~/.praxis/`, the default (PD53). The TUI's and `praxis`'s `--store DIR` opens `DIR/.praxis/` instead, created if absent; the MCP finds its store from the directory Claude Code starts it in, a session's own. The TUI's bar names the open store. `core::store` carries the graph's events and reads and adds a person's execution: its bytes into the CAS, their hashes into the graph (An execution's record). The TUI's focus set is the store's `focus`, one claim id per line, and the machines are the executables in the open store's `.praxis/machines/`, each named in a queue entry by the hash of its bytes (PD42, PD92). A store carries its machines as a folder carries its `.git`, and a person puts a script there as a file. Each binary reads `HOME`, its directory, and its arguments once, at its boundary, creates the store's folder if it is absent, and hands the paths down; every function below the boundary takes its paths as arguments (PD4, PD25). No one names a path. The TUI and the MCP serve a person who is present and driving: they take no lease, and their `execute` is unfenced.
+The three interfaces and reconciliation's process are modules of one binary, `praxis`, whose first argument names the command, `praxis tui`, `praxis mcp`, `praxis work`, `praxis enqueue`, or `praxis diff`, from one table in `main` (PD95, PD96). No interface names another, `work` names no interface, and none imports more than `core`; a test reads both from each module's `crate::` paths.
+
+`core` shows ten functions, in this file's words, and every module of it is private (PD94, PD96). Each can be called alone: `query` and `diff` take the graph that `at` returns, and nothing else depends on another's call. Every function that takes a claim takes its `px-N` or its id, so no interface resolves a name before a write. A test fails when `core` exports a function the list lacks (`praxis/tests/layout.rs`). One error, `Error`, carries every failure of the store, the graph, the CAS, and reconciliation.
+
+| Function | Takes | Gives |
+|---|---|---|
+| `open` | where the store is: nearest a directory, else the home's, or exactly at one | the store |
+| `claim` | a statement, or premises and a conclusion | the claim |
+| `revise` | a claim's parts and the claim it revises | the claim |
+| `execute` | a claim, the interface, an exit code, and an answer: a person's execution | the execution |
+| `enqueue` | entries, each a claim and a machine | — |
+| `reconcile` | the store, the lease's holder, the limit, and a clock | each entry it started, with how the machine ended |
+| `at` | the store, a point, and which executions count | the graph at that point: each claim's parts, `px-N`, and standing, the revisions and executions, the queue, the leases, the machines, and the named sets and relations a query reads, all read in one transaction, beside the whole log |
+| `query` | a graph and a term | a sequence of claims |
+| `diff` | two graphs | the violations, each with its provenance and its cause |
+| `trace` | an execution, or a claim, and a writer | the trace's bytes, followed while the claim's lease is live |
+
+One function more, `parts`, cuts a query's text into its pieces by the query's own lexer, so the TUI can color a query as it is typed; it reads no store, and it waits on the user's ruling (PD96).
+
+An interface adds a named set of its own to a graph before it queries it, as the TUI adds `focus`; the graph's named sets are data, and that is the plugin seam.
+
+A store is a `.praxis/` folder: `praxis.db`, the graph and the CAS in one file, opened through `open`; `focus`; `machines/`; and `drain`, the file `praxis work` holds locked (PD60). A command opens the store nearest the directory it starts in, as git finds `.git`: that directory or the first ancestor whose `.praxis/` holds `praxis.db`; with none, `~/.praxis/`, the default (PD53). The `--store DIR` of `praxis tui`, `work`, `enqueue`, and `diff` opens `DIR/.praxis/` instead, created if absent; the MCP finds its store from the directory Claude Code starts it in, a session's own. The TUI's bar names the open store. `execute` adds a person's execution: its bytes into the CAS, their hashes into the graph (An execution's record). The TUI's focus set is the store's `focus`, one claim id per line, and the machines are the executables in the open store's `.praxis/machines/`, each named in a queue entry by the hash of its bytes (PD42, PD92). A store carries its machines as a folder carries its `.git`, and a person puts a script there as a file. Each command reads `HOME`, its directory, and its arguments once, at its boundary, creates the store's folder if it is absent, and hands the paths down; every function below the boundary takes its paths as arguments (PD4, PD25). No one names a path. The TUI and the MCP serve a person who is present and driving: they take no lease, and their `execute` is unfenced.
 
 ### TUI
 
 | Element | Design |
 |---|---|
-| Files | the store found from the starting directory, or `--store DIR`'s (PD53), with its `focus`; the `praxis` beside its own executable (CLI); and the view, the `praxis-view` beside its own executable (PD57, PD93); resolved at startup; `praxis-tui [--store DIR]`. The binary is `praxis-tui` |
-| Model | a Mealy machine. `update: (State, Input) → (State, [Effect])` is pure; an input is a key's press, repeat, or release (PD62), the tick, a read of the store, a write's new claim, or a failure. Drawing a `State` is pure. The state holds the last read (the graph at its point, the queue and the leases, the log, focus), the query, the bases Esc returns to, the active relation, the cursor's claim, the pane the cursor keys move in and the detail cursor's row, the help pane, the time, an open prompt, and the last message. The shell (`tui/src/shell.rs`) runs the effects: a read, one of the three writes (Writes), the focus file, claims onto the queue, reconciliation's start, and a page, bytes or a claim to follow, which it hands to `main`, which hands the terminal to `less` and takes it back. While `less` holds it, raw mode is off and ^C reaches the TUI's process group; the TUI handles SIGINT, so ^C stops `less` and leaves the TUI running |
+| Files | the store found from the starting directory, or `--store DIR`'s (PD53), with its `focus`; and its own executable, links resolved, which `W` starts as `praxis work` (PD95); resolved at startup; `praxis tui [--store DIR]` |
+| Model | a Mealy machine. `update: (State, Input) → (State, [Effect])` is pure; an input is a key's press, repeat, or release (PD62), the tick, a read of the store, a write's new claim, or a failure. Drawing a `State` is pure. The state holds the last read (the graph at its point, which holds the queue, the leases, and the log, and focus), the query, the bases Esc returns to, the active relation, the cursor's claim, the pane the cursor keys move in and the detail cursor's row, the help pane, the time, an open prompt, and the last message. The shell (`src/tui/shell.rs`) runs the effects: a read, one of the three writes (Writes), the focus file, claims onto the queue, reconciliation's start, and a page, an execution's trace or a claim's to follow, which it hands to `main`, which hands the terminal to `less` and takes it back. While `less` holds it, raw mode is off and ^C reaches the TUI's process group; the TUI handles SIGINT, so ^C stops `less` and leaves the TUI running |
 | Views | every view is a query; the screen is its value drawn in the active relation |
 | Query | a base term, the terms that narrow it, and a sort; its set is one intersection of the base and the narrowing, reduced: each term once, `*` dropped, a lone term bare (PD29). The sort is outermost (PD31): it comes with a typed query and stays through Enter, Esc, the toggles, and search |
 | Query bar | prints the current term after every key; `:` takes a typed term as the base, with no narrowing, and keeps the prompt open on a parse error or an unknown name. In the term, and in `:`'s text as it is typed (cut by `parts`), a word of meaning takes its color (Colors, below), a name the world lacks is red, and the rest is plain |
@@ -708,15 +727,15 @@ A store is a `.praxis/` folder: `praxis.db`, the graph and the CAS in one file, 
 | In, back | Enter moves the cursor into the detail pane, onto its first row; Esc moves it back to the list (PD56). `>` sets the base to the cursor's claim and everything below it in the active relation, `(union "x" (image (closure D) "x"))`, where x is the claim's `px-N` and D runs down the screen: `(converse conclusion)` or `premise`; in the list, Esc is its inverse only: it returns to the base before the last `>` and keeps the narrowing (PD29). No key undoes |
 | Detail cursor | in the detail pane, `j` and `k` move a cursor to the next and previous row, passing gaps (a blank, a heading, a dash for nothing); `g` and `G` to the first and last; the cursor's row is reversed, and the pane is a window that holds it at its middle, by each row's height once wrapped, and leaves no blank under the last row. `w` on an execution's row pages that execution's trace (PD56) |
 | Modifiers | a toggle takes its term off when the printed term holds it, from the narrowing or a typed base, and else narrows by it: `i` `leased`, in flight; `t` `(minus * accepted)`, not accepted (PD61); `f` `focus` |
-| Drawing | in the query's sequence: `conclusion` as a tree, each claim and under it the claims that conclude it, in that order, with no folds (PD59); `premise` in layers (PD33, `tui/src/layer.rs`), a claim above its premises: levels by longest path, a dummy per level a long edge skips, barycenter sweeps kept while they remove crossings, blocks on the median upper neighbor compacted left (one of Brandes-Köpf's four passes), each weakly connected component apart, packed into shelves as wide as a square of their area on screen. A box shows the claim's `px-N`, colored by its standing; the statement is in the detail pane. A tree's row is the claim's words (Words, below), its `px-N`, and its statement's first line, or for a claim with premises `{px-1, px-2} ⇒ px-3` or `{px-1, px-2}, no conclusion`. Lines leave and enter a box at its middle; under each level, each claim whose lines bend takes a track row unless the runs leave a column between them. A join takes `├ ┤ ┬ ┴ ┼`; where lines that share no claim cross, the vertical passes through, `─│─`. The pane is a window on the layers with the cursor's box at its middle. Motion: `j`/`k` a level down or up to the nearest claim in the component, `h`/`l` the next slot in the level, else the nearest claim that way |
+| Drawing | in the query's sequence: `conclusion` as a tree, each claim and under it the claims that conclude it, in that order, with no folds (PD59); `premise` in layers (PD33, `src/tui/layer.rs`), a claim above its premises: levels by longest path, a dummy per level a long edge skips, barycenter sweeps kept while they remove crossings, blocks on the median upper neighbor compacted left (one of Brandes-Köpf's four passes), each weakly connected component apart, packed into shelves as wide as a square of their area on screen. A box shows the claim's `px-N`, colored by its standing; the statement is in the detail pane. A tree's row is the claim's words (Words, below), its `px-N`, and its statement's first line, or for a claim with premises `{px-1, px-2} ⇒ px-3` or `{px-1, px-2}, no conclusion`. Lines leave and enter a box at its middle; under each level, each claim whose lines bend takes a track row unless the runs leave a column between them. A join takes `├ ┤ ┬ ┴ ┼`; where lines that share no claim cross, the vertical passes through, `─│─`. The pane is a window on the layers with the cursor's box at its middle. Motion: `j`/`k` a level down or up to the nearest claim in the component, `h`/`l` the next slot in the level, else the nearest claim that way |
 | Panes | the list; the detail pane on the cursor's claim, inbox style (its `px-N` and words, its statement, its id, both ends of each relation in creation order, its history, then its executions); under both, the help pane, toggled by `?`, listing every key until the terminal reports Shift or a release; then, while Shift is held, the keys typed with it (a capital, Shift-Tab), and while it is not, the rest, in the rows and columns the whole table takes, so Shift moves nothing (PD62). The executions are newest first, since the pane clips its foot: each one's event, its machine's abbrev (PD47), how long ago it ended, and `accepted` or its exit code, `#2 a31cdf   2m  accepted`. The detail pane's text sits a cell inside its rule on every side, always; a claim in flight draws a rounded frame in that margin, titled with the spinner and `in flight`, its color alternating cyan and dark gray with the tick, so the signal moves no text (a candidate, judged on screen) |
 | Tick | one, 1 s (PD20): re-reads the store, which other processes write; advances the spinner; ages |
 | Time mode | the graph at event N (`at`), read-only, stepped one event at a time: `[` earlier, to the empty store at 0; `]` later; the last event is live. No lease and no queue entry is read there. The query bar prints event N and what it wrote; history and the executions show the events through N. What an event wrote: for `claim`, the statement's first line or the premises and conclusion; for `revise`, the claim it is a revision of; for `execute`, its machine's abbrev and `accepted` or its exit code |
 | Search | `/` opens on the term's search, and its text replaces it: the query narrows by `(match "text")`, or with no text loses its search |
 | Focus | a set of claim ids in its own file, outside the database (PD21), named `focus` in the structure; Space puts the cursor's claim in it or takes it out, the selector of many claims that `M` reads (PD59) |
 | Home | `*` in `conclusion` |
-| Writes | The TUI has three writes, and time mode refuses all of them. `C` writes a claim with the typed statement. `E` writes a revision of the cursor's claim with the typed statement; it is refused on a claim with premises. `A` writes the person's execution on the cursor's claim, with exit 0, an empty answer, and the TUI as its machine. The TUI cannot write a claim with premises, a NOT, or an execution that does not accept (PD90). `M` queues the focus set in creation order, or the cursor's claim when the focus set is empty, with one entry for each script in the machines folder; the focus stays (PD59). When the folder has no script, `M` queues nothing and says so. `W` starts `praxis work --store DIR` (PD60), `DIR` the folder whose `.praxis/` is open and `HOME` the TUI's, in the directory the TUI started in (PD50), its stdin empty. It leads a process group of its own (PD51), so the signals a terminal and its shell send the TUI's group, a hangup or a job's end, pass it by, and it outlives the TUI. Each run's lease is its row's spinner; what reconciliation prints, a line for each run or `nothing queued`, comes back as a message, the lines joined, then a read |
-| Keys | one table in `tui/src/lib.rs` (`KEYS`): `update` dispatches on it, and `?` lists it. A key that writes to the log is a capital, so Shift is the command mode and a lowercase key never writes (PD30): `C` a claim, `E` revise, `M` queue, `W` reconcile, `A` accept. Space writes the focus file, not the log, in `m`'s place (PD59); `w` pages a trace in `less`, through the view into `less -R` when the view is there (PD57): the detail cursor's execution's; else, for a claim in flight, its run's trace, followed as it arrives (`less +F --exit-follow-on-close`, fed each tick by `follow` from a thread with its own connection), until the run's end closes the pipe; `less` 668, macOS's, does not notice the close and keeps "Waiting for data... (^X or interrupt to abort)", so ^X or ^C ends its wait; else the claim's last execution's, in time mode the last through N, where no lease is live; `G` is a capital that moves. Beyond these, Tab, Shift-Tab, `?`, `:`, `/`, Enter, `>`, Esc, its keys are candidates judged on screen |
+| Writes | The TUI has three writes, and time mode refuses all of them. `C` writes a claim with the typed statement. `E` writes a revision of the cursor's claim with the typed statement; it is refused on a claim with premises. `A` writes the person's execution on the cursor's claim, with exit 0, an empty answer, and the TUI as its machine. The TUI cannot write a claim with premises, a NOT, or an execution that does not accept (PD90). `M` queues the focus set in creation order, or the cursor's claim when the focus set is empty, with one entry for each script in the machines folder; the focus stays (PD59). When the folder has no script, `M` queues nothing and says so. `W` starts its own executable as `praxis work --store DIR` (PD60, PD95), `DIR` the folder whose `.praxis/` is open and `HOME` the TUI's, in the directory the TUI started in (PD50), its stdin empty. It leads a process group of its own (PD51), so the signals a terminal and its shell send the TUI's group, a hangup or a job's end, pass it by, and it outlives the TUI. Its stdout and stderr go nowhere: the TUI reads nothing back from reconciliation and sees its work through the store, as it sees everything else, each lease as its row's spinner and each execution in the log (PD96) |
+| Keys | one table in `src/tui.rs` (`KEYS`): `update` dispatches on it, and `?` lists it. A key that writes to the log is a capital, so Shift is the command mode and a lowercase key never writes (PD30): `C` a claim, `E` revise, `M` queue, `W` reconcile, `A` accept. Space writes the focus file, not the log, in `m`'s place (PD59); `w` pages a trace in `less -R`, its bytes as the machine wrote them (PD95): the detail cursor's execution's; else, for a claim in flight, its run's trace, followed as it arrives (`less +F --exit-follow-on-close`, fed each tick by `trace` from a thread with a store of its own), until the run's end closes the pipe; `less` 668, macOS's, does not notice the close and keeps "Waiting for data... (^X or interrupt to abort)", so ^X or ^C ends its wait; else the claim's last execution's, in time mode the last through N, where no lease is live; `G` is a capital that moves. Beyond these, Tab, Shift-Tab, `?`, `:`, `/`, Enter, `>`, Esc, its keys are candidates judged on screen |
 
 The TUI prints words where it used to print glyphs. The spinner and the help pane's arrows are the only glyphs left (user, 2026-11-13: "can we stick with words for now, until I figure out which things I want to be glyphs? I *do* want to keep colors though"). Each tree row and the detail pane's first row print these words for a claim. They are candidates until judged on screen (PD90):
 
@@ -728,7 +747,7 @@ The TUI prints words where it used to print glyphs. The spinner and the help pan
 | queue, lease | `queued`. While a lease is live, a row shows the spinner `◐ ◓ ◑ ◒`, one frame per tick, and the detail pane shows `in flight`; neither shows `queued` |
 | focus | `focus` |
 
-Only the runner takes a lease, so a live lease is a running machine.
+Only reconciliation takes a lease, so a live lease is a machine at work.
 
 Colors mark meaning, not syntax (P52). A word that names a state is printed in that state's color everywhere on screen: the query, a row, the detail pane, history, executions, and time mode's bar. Every other word is plain. A box in the layers view is colored by its claim's standing: red for a contradiction, yellow for contested, green for accepted, and plain for not accepted. The colors are the terminal's sixteen, so a theme sets them. They are candidates until judged on screen:
 
@@ -741,9 +760,11 @@ Colors mark meaning, not syntax (P52). A word that names a state is printed in t
 | magenta | focus | `focus` |
 | red | a contradiction; an execution that does not accept | `contradiction`, `in a contradiction`, `exit` |
 
-### API
+### MCP
 
-`core::api` holds the two objects an interface over a wire protocol carries, and their meaning (PD27). `Query` is a read; `Mutation` is a write of exactly one act, picked by the fields it carries. An interface hands them to `core` as they arrive; the MCP is one transport, and a published API would be another.
+JSON-RPC 2.0 over stdio, one message per line; the command is `praxis mcp`. It answers `initialize` (protocol `2025-03-26`, server `praxis`, version its abbrev), `ping`, `tools/list`, and `tools/call`, and nothing to a notification. Two tools, after `on-llm-tool-ergonomics.md:13` ("The structural pattern is two tools per domain: `query` for all reads, `mutate` for all writes."): `query` takes a `Query` and `mutate` a `Mutation`, as they arrive.
+
+`Query` and `Mutation` are the MCP's protocol, the form an LLM writes, and the MCP holds them (PD27, PD94). `Query` is a read; `Mutation` is a write of exactly one act, picked by the fields it carries. The MCP translates each into `core`'s functions, as the TUI translates a key.
 
 | Object | Fields | Effect | Reply |
 |---|---|---|---|
@@ -754,11 +775,7 @@ Colors mark meaning, not syntax (P52). A word that names a state is printed in t
 | `Mutation` | either of those, with `of` | `revise`: a revision of the claim `of` | as above |
 | `Mutation` | `id`, `exit`, and at most an `answer` | `execute`: the caller's execution on the claim, the caller as its machine (PD44); exit 0 accepts | as above |
 
-Any other set of fields is refused, as is a read with both or neither of `q` and `id`, or a field neither object has. A reference to a claim is its `px-N` or its id.
-
-### MCP
-
-JSON-RPC 2.0 over stdio, one message per line; the binary is `praxis-mcp`. It answers `initialize` (protocol `2025-03-26`, server `praxis`, version its abbrev), `ping`, `tools/list`, and `tools/call`, and nothing to a notification. Two tools, after `on-llm-tool-ergonomics.md:13` ("The structural pattern is two tools per domain: `query` for all reads, `mutate` for all writes."): `query` takes a `Query` and `mutate` a `Mutation`, as they arrive. A reply is text for an LLM to read:
+Any other set of fields is refused, as is a read with both or neither of `q` and `id`, or a field neither object has. A reference to a claim is its `px-N` or its id. A reply is text for an LLM to read:
 
 | Reply | Text |
 |---|---|
@@ -770,23 +787,26 @@ A session keeps what `initialize`'s `clientInfo` names, so an execution through 
 
 ### CLI
 
-Imports `core` only; the binary is `praxis`. Arguments in, stdout and an exit code out.
+The commands `enqueue` and `diff` of the binary `praxis`, each one function of `core`. Arguments in, stdout and an exit code out. The store is the nearest, or `--store DIR`'s (PD53).
 
 | Command | Effect | Stdout | Exit |
 |---|---|---|---|
-| `praxis run [--store DIR] <claim>` (PD51) | the runner on the claim, its machine the one executable in the store's `.praxis/machines/` (none or several refused), under the 90-minute limit (PD46), its lease's holder `praxis-cli`; the store is the nearest, or `--store DIR`'s (PD53) | how the machine ended: `accepted`, `exit N, not accepted`, `signal N, no execution`, `timed out, no execution` | 0 when it accepted; 1 otherwise, a refusal with `praxis: <why>` on stderr |
-| `praxis work [--store DIR]` (PD60) | reconciliation over the executables in the store's `.praxis/machines/`, with the limit, holder, and store as `run`'s, holding the store's `drain` file locked (`flock`), so a second one on the store is refused; the lock is the kernel's, and ends with the process however it ends | a line for each run, in the order run: `px-N <the machine's file name>: ` and how the machine ended; `nothing queued` when none ran | 0 when every run accepted; 1 otherwise, a refusal with `praxis: <why>` on stderr |
+| `praxis enqueue [--store DIR] <claim>` (PD96) | `enqueue`: the claim, by its `px-N` or its id, for each script in the store's `.praxis/machines/`; refused when the folder has none | nothing | 0 when the entries are written; 1 otherwise, a refusal with `praxis: <why>` on stderr |
 | `praxis diff [--store DIR] <earlier seq> <later seq>` (PD77) | the violations between the graphs at the two events | for each violation: `violation: <its statement>`, a line of reason, `no longer follows` or `cannot stand with: <the other premises' statements>`, and `cause: <the cause's statement>`; a contradiction once, under the premise made last; `no violations` with none | 0 with no violation; 1 otherwise |
 
-A run, and reconciliation, is a process of its own, so it outlives whatever started it. Its lines go to whoever started it; one that left (a TUI that quit) took the pipes' read ends with it, and the exit says the lines went unread, the work recorded all the same. The TUI finds `praxis` beside its own executable, its links resolved: cargo builds both into one folder and an install keeps them together, and Praxis names no install of its own (PD17).
+### Reconciliation's process
+
+`praxis work [--store DIR]` (PD60, PD96) is reconciliation in a process of its own, and it is no interface: it calls `reconcile` over the executables in the store's `.praxis/machines/`, under the 90-minute limit (PD46), its leases' holder `work`, holding the store's `drain` file locked (`flock`), so a second one on the store is refused; the lock is the kernel's, and ends with the process however it ends. It prints a line for each entry it started, in that order, `px-N <the machine's file name>: ` and how the machine ended (`accepted`, `exit N, not accepted`, `signal N, no execution`, `timed out, no execution`), or `nothing queued` when it started none, and exits 0 when every machine accepted and 1 otherwise, a refusal with `praxis: <why>` on stderr.
+
+It outlives whatever started it. A person in a shell starts it, or the TUI's `W` does, and the TUI reads nothing back from it. The TUI starts its own executable, its links resolved, so the reconciliation it starts is the same build as the TUI, and Praxis names no install of its own (PD17, PD95). A machine runs only under reconciliation: `praxis run`, a second path that started one machine on one claim beside the queue, is gone (PD96).
 
 ## Constants
 
 | Constant | Value | Derivation |
 |---|---|---|
 | `GRACE` | 2 s | the SIGTERM grace of the original design |
-| A run's limit, in `praxis run` and `praxis work` | 90 min | the user's choice (PD46) |
-| A run's lease | `limit + GRACE` | a delegate returns within `limit + GRACE`; the fence, not the length, keeps a run correct |
+| A machine's limit, in `praxis work` | 90 min | the user's choice (PD46) |
+| A machine's lease | `limit + GRACE` | a delegate returns within `limit + GRACE` unless it ignores SIGTERM (The lease); the fence, not the length, keeps an execution correct |
 | Tick | 1 s | the user's choice (PD20) |
 | Claim id | the SHA-256 of the entry; `px-N` a store's number for it, N its place in the order the store's claims were made | the user's choice (PD72) |
 | The store | the nearest `.praxis/` up from the starting directory, else `~/.praxis/`; machines in the store's `.praxis/machines/` | the user's choice (PD25, PD53, PD92): a dotfolder, found as git finds `.git`, with a default in the home directory |
@@ -806,6 +826,11 @@ A run, and reconciliation, is a process of its own, so it outlives whatever star
 | Reconciliation that starts on its own | PD60 |
 | `part`, `dependency`, `supersede`, a claim's request and proof, the `compose`, `prove`, `accept`, and `reject` events, `stale`, and the `work` table | PD90 |
 | A claim's material, or its projections: a rendering of claims is no part of the graph | PD86 |
+| A trace's format read by Praxis, or a program of Praxis that renders one: a machine's script renders its own trace | PD17, PD95 |
+| A second door into `core` beside its functions, such as `core::api` | PD94 |
+| A function of `core` that is a step of another, such as taking a lease, or reading the log apart from the graph at a point | PD96 |
+| A second path that starts a machine beside the queue, such as `praxis run` | PD96 |
+| An interface that reaches another, such as the TUI reading what `praxis work` prints | PD96 |
 
 ## Open
 
@@ -823,7 +848,7 @@ This file holds what is decided and built. The open questions and the work are k
 | PD6 | Who accepts stays open; `auto-accept` on a final is the only accept path until a machine needs an acceptor. Since PD34 and PD40 there is no `auto-accept`: the person accepts. Since PD60, a drain the person starts accepts each run that answered. Since PD73, every machine is a judge, and an execution that exits 0 accepts. | deferred |
 | PD7 | The March benchmarks, `praxis-bench-analysis.md` and `praxis-adversarial-bench.md`, are not evidence: no design choice cites them. | 2026-11-06 |
 | PD8 | Praxis lives in djs as `praxis/`, extractable: no path leaves it. | 2026-11-06 |
-| PD9 | Leaves `cas`, `graph`, `machine` import nothing; `core` composes them; `cli`, `mcp`, `tui` import `core` only. Since PD40 the leaves are `cas` and `graph`. | 2026-11-06 |
+| PD9 | Leaves `cas`, `graph`, `machine` import nothing; `core` composes them; `cli`, `mcp`, `tui` import `core` only. Since PD40 the leaves are `cas` and `graph`. Since PD94, `cas` and `graph` are private modules of `core` that name nothing of it but its error, and since PD95 `cli`, `mcp`, and `tui` are modules of one binary that name no other interface. | 2026-11-06 |
 | PD10 | Tokens are the claim mutex and nothing more: one universal role, not a crate. Since PD90, the mutex is of a claim and a machine, one holder for each pair, so two machines run on one claim at once. | 2026-11-06 |
 | PD11 | `claude` runs from `~/workspace`. A rule of djs's deployment since PD17. Since PD50, for a machine, when the TUI starts there. | 2026-11-06 |
 | PD12 | A delegate's context is on its stdin; its result is its stdout. No files, no folder. | 2026-11-06 |
@@ -840,9 +865,9 @@ This file holds what is decided and built. The open questions and the work are k
 | PD23 | Editing a claim is a sixth event, `revise`: a new request on the same id; truth clears as `reject` clears it; the proof stays and is stale. | 2026-11-10 |
 | PD24 | The query gains a ninth form, `(match "text")`: the claims whose id, request, or proof contains the text, ignoring case. | 2026-11-10 |
 | PD25 | The store lives in `~/.praxis/`: `praxis.db` and `focus`. Each binary resolves the paths once, at its boundary; amends PD21's "named by argument". Since PD53, `~/.praxis/` is the default, and the nearest store wins. | 2026-11-10 |
-| PD26 | djs installs the TUI as `djs-praxis-tui`, run by the alias `pxt`. A rule of djs's deployment. | 2026-11-10 |
-| PD27 | The MCP is two tools, `query` and `mutate`, over `core::api`'s `Query` and `Mutation`, which a published API would share. A mutation is exactly one event, picked by its fields, so `revise` is no verb of its own. The MCP may `accept`, for now; edges join claims that exist. | 2026-11-11 |
-| PD28 | djs installs the MCP as `djs-praxis-mcp`, the server `praxis` in `claude/mcp.json`. A rule of djs's deployment. | 2026-11-11 |
+| PD26 | djs installs the TUI as `djs-praxis-tui`, run by the alias `pxt`. A rule of djs's deployment. Since PD95, the TUI is the command `tui` of one binary. | 2026-11-10 |
+| PD27 | The MCP is two tools, `query` and `mutate`, over `core::api`'s `Query` and `Mutation`, which a published API would share. A mutation is exactly one event, picked by its fields, so `revise` is no verb of its own. The MCP may `accept`, for now; edges join claims that exist. Since PD94, `Query` and `Mutation` are the MCP's own, and no published API shares them until one exists. | 2026-11-11 |
+| PD28 | djs installs the MCP as `djs-praxis-mcp`, the server `praxis` in `claude/mcp.json`. A rule of djs's deployment. Since PD95, the MCP is the command `mcp` of one binary. | 2026-11-11 |
 | PD29 | Esc is Enter's inverse only: it returns to the base before the last Enter and keeps the narrowing; a filter comes off by its toggle; no key undoes. The printed term is reduced: `intersect` takes any number of terms, and `*`, its identity, drops. Since PD56, going in is `>`. | 2026-11-11 |
 | PD30 | A key that writes to the log is a capital: `C`, `N`, `U`, `E`, `P`, `A`, `R`. A lowercase key never writes to the log; `m`, which writes the focus file, stays lowercase. Since PD59, Space writes the focus file in `m`'s place, and `M` and `W` are capitals. | 2026-11-11 |
 | PD31 | A sort is one outer form over a query, `(sort KEY Q)`, whose value is a sequence; the keys are `created` and `(topo R)`. | 2026-11-11 |
@@ -865,13 +890,13 @@ This file holds what is decided and built. The open questions and the work are k
 | PD48 | A run whose prove the fence refuses keeps its work: the record and its prove are two writes, the record first. | 2026-11-11 |
 | PD49 | Machines live in git, in `praxis/machines/`, one executable each, its file name its name, and name nothing of djs; Praxis reads them from `~/.praxis/machines/`. | 2026-11-11 |
 | PD50 | No `cd`: a machine runs in the directory the TUI was started in. | 2026-11-11 |
-| PD51 | A run lives in a process of its own, `praxis run <id>`, which the TUI's `M` starts detached. Since PD60, `W` starts `praxis work`, the drain, detached the same way, and `M` queues (PD59). | 2026-11-12 |
+| PD51 | A run lives in a process of its own, `praxis run <id>`, which the TUI's `M` starts detached. Since PD60, `W` starts `praxis work`, the drain, detached the same way, and `M` queues (PD59). Since PD96, `praxis run` is gone, and reconciliation alone starts a machine. | 2026-11-12 |
 | PD52 | Reject drops the claim's own proof, as well as truth; the log and the work keep it. Since PD73, `reject` goes: a machine accepts the NOT of the claim. | 2026-11-12 |
 | PD53 | A binary opens the store nearest the directory it starts in, as git finds `.git`, else `~/.praxis/`; `pxt --store DIR` opens `DIR/.praxis/`; the TUI's bar names the open store. | 2026-11-12 |
 | PD54 | `claude-once`'s trace is `claude -p --output-format stream-json`'s events, as they arrive, and its answer the stream's final text. | 2026-11-12 |
 | PD55 | A run's stderr goes into the store as it arrives, live state beside `work`, so a viewer reads it from the start and then follows it. | 2026-11-12 |
 | PD56 | Enter moves the cursor into the detail pane, a cursor over its rows; Esc moves it back. Going in to a claim and what lies below it is `>`. | 2026-11-12 |
-| PD57 | A trace's view belongs to its format, not to the machine and not to pxt: one filter, `~/.praxis/view`, a trace on stdin and text on stdout, rendering the formats it knows and passing other bytes through; `w` pipes a trace through it, when present, into `less -R`. It lives in git as `praxis/view`, linked by `make activate` as machines are (PD49); its first format, stream-json, is rendered by our own code. | 2026-11-12 |
+| PD57 | A trace's view belongs to its format, not to the machine and not to pxt: one filter, `~/.praxis/view`, a trace on stdin and text on stdout, rendering the formats it knows and passing other bytes through; `w` pipes a trace through it, when present, into `less -R`. It lives in git as `praxis/view`, linked by `make activate` as machines are (PD49); its first format, stream-json, is rendered by our own code. Since PD95, a machine's script renders its own trace, and the view goes. | 2026-11-12 |
 | PD58 | The queue is live state, like the lease: `queue (claim, ts)`, insert only. A claim is queued while its latest entry is later than its latest work's start, or it has no work; a claim is runnable when it is queued, ready ("open leaves whose dependencies are all true"), and not leased. A run that starts uses the entry up, a failed run too. User, 2026-11-13: "the queue is state, yes." Since PD63, a run uses it up as it takes its lease. | 2026-11-13 |
 | PD59 | `M` puts the focus set on the queue when it is not empty, else the cursor's claim, and the focus stays. Space toggles focus, the selector of many claims, in `m`'s place; folding goes: Space's fold, the fold glyphs, the folds in the state. User, 2026-11-13: "'focus' is basically the 'multi select'. (in which case, we should probably use 'space' as the selector key?)"; "let's just remove 'folding' entirely for now."; "focus should not clear, no. it should stay." | 2026-11-13 |
 | PD60 | `W` starts `praxis work [--store DIR]`, the drain, detached in its own process group as PD51's run is: it runs the runnable claims one at a time, in the order enqueued, accepts each run that answered, and exits when none is runnable. A second drain on a store is refused, by a lock on the store's `drain` file. Nothing starts a drain on its own. Amends PD34, and drops auto-accept from Not in Praxis (PD40). User, 2026-11-13: "W as the drain key is good."; "we won't have 'automatic processing' just yet"; "W auto-accepts"; a second W: "Refused". Since PD73, a drain accepts nothing of its own: each execution that exits 0 accepts. | 2026-11-13 |
@@ -907,4 +932,7 @@ This file holds what is decided and built. The open questions and the work are k
 | PD90 | P77 built the claims. PD66 to PD85 say "decided, not built" in their rows, and they are now built. The code they replaced is deleted: `part`, `dependency`, `supersede`, a claim's request and proof, the `compose`, `prove`, `accept`, and `reject` events, `stale`, and the `work` table. Still not built: the what-if machine's script, an environment, the reading "rests on a contested claim", the ingest, sync, PD88, and PD89. The user ruled on six choices. (1) The graph at a point is a fold over the log. A claim that is not accepted is replaced as soon as it has a revision, and an accepted claim is replaced when a revision of it is accepted, so the graph holds candidate claims beside accepted ones. (2) The lease is keyed by claim and machine, and its row records the last queue entry it took. This removes the table of starts and the comparison of times, and amends PD10 and PD64. (3) Reconciliation runs every queued entry whose machine is a script and whose claim and machine have no live lease, even when the claim is already accepted. This amends PD70. A violation's provenance lists each claim with each machine that accepted it. (4) When a premise is revised, each claim that names it and has no later revision of its own is built again. (5) The word for a claim that a revision took over from is "replaced", and a claim that is not replaced is "current". (6) Queries and lists show current claims only. `revision` is not a view in the TUI; replaced claims are read in time mode, in a claim's history, or by id. The agent made six more choices in the build, and the user has not ruled on them: `premise`, `conclusion`, and `revision` are views over the log's detail tables; a run ended by a signal or the time limit records no execution (from PD89); the byte encodings of a claim and of an execution; the context's records are `statement`, one `premise` per premise in id order, and `conclusion`, and none of them holds an id; the cause is read at the ends of the provenance; a new contradiction gives one violation for each of its premises that was accepted at the earlier point. The agent also ported the TUI, with the user's permission, and all of it is a candidate: `conclusion` drawn as a tree and shown first, `premise` drawn in layers, words where the glyphs were, and three writes (a claim, a revision, an accept). User, 2026-11-21, on "gave its place": "can we phrase that better?", and to "replaced" and "current": "yes, that's what I want."; on revisions on screen: "revisions are specifically time-travel surfacing, not something we always look at. why would it be useful to see every revision? e.g. that's like showing a git history for every \"code\" claim."; on candidates in the graph: "otherwise, I think this seems principled and \"correct\"."; on a table of starts: "comparing timesstamps does not seem right. wait. why is there a new table? I thought we have a 'log' table?"; on the lease keyed by claim and machine: "your recommendation sounds great. continue."; on reconciliation: "we want both machines to run. a claim can have multiple machines assigned to it, and the full gamut of machine runs is important for \"reconciling\" a candidate graph and seeing if there are any contradictions or violations, which can be traced to the associated claim x machine tuple."; on a claim built again: "this seems fine."; on the TUI: "I think you can make your own calls on P60 and P61 for now, then just raise it with me afterward and we can always change it." | 2026-11-21 |
 | PD91 | P62 built PD88's two scripts. `praxis/machines/claude-once` is the vanilla one: `--model 'opus[1m]' --permission-mode auto --safe-mode --setting-sources '' --strict-mcp-config`. djs's is `claude/machines/claude-djs`, outside `praxis/`: it runs djs's wrapper by path with `--model 'opus[1m]' --tools default --permission-mode auto --setting-sources '' --settings <the harness's settings.json> --strict-mcp-config --system-prompt-file /dev/null --append-system-prompt-file <CLAUDE.md joined with the files it imports>`. No flag of `claude` loads a CLAUDE.md by path with its imports: under `--append-system-prompt-file` a run on `haiku` read the line `@~/workspace/share/of-code.md` and not the document, so the script joins the text itself. In the same run, under `--settings <path>` with `--setting-sources ''`, the harness's `PreToolUse:Bash` hook answered `allow`. `make activate` links `~/.praxis/machines` to `claude/machines/`, which amends PD49's link, so djs's deployment has one machine. A run of each script on "Two is an even number." read back `"mcp_servers":[]`, `"model":"claude-opus-5-5"`, and `"permissionMode":"auto"` from its init event, no tool of either run names `praxis`, and each answer ends in `accepted`. The agent's choices, which the user has not ruled on: the model and the permission mode, which are the values run 13 took before the scripts were declared; `--safe-mode` for the vanilla script; the name `claude-djs`; and the link. The two scripts repeat the prompt and the channel handling, since djs's lives outside `praxis/`. User, 2026-11-21, on joining CLAUDE.md's text: "we can't cat and inject the text directly?"; on where djs's script lives: "praxis is not and should not coupled with djs. eventually we want to distribute this, and eventually it should probably be in its own git repo." | 2026-11-21 |
 | PD92 | A store's machines are the executables in that store's `.praxis/machines/`, and in no other folder: no folder in the home directory is read beside it, unless `~/.praxis/` is the open store. A store carries its machines as a folder carries its `.git` or its `.claude`. This amends PD49, where every store's machines were read from `~/.praxis/machines/`. Praxis and djs are separate: djs is the user's monorepo and one user of Praxis, so the section "Deployment in djs" leaves this file for a file of djs's own, and this file names no path of djs's outside its decisions' history. djs's Makefile no longer links `~/.praxis/machines`. Not designed: how a store gets `claude-once`, since nothing installs a machine. User, 2026-11-23: "the \"machines\" registry for a person should be akin to their 'skills' folder for claude. I don't understand why this is so convoluted, and where there's \"linking\". it's associated with the 'praxis workspace', like git or .claude of a folder. no?"; "djs and praxis should be considered completely decoupled and orthogonal 'domains'."; to machines read from the open store, and from the store alone: "1. yes, I think so."; to the section leaving SPEC: "2. yes. a different spec/tracker probably, in .tmp." | 2026-11-23 |
-| PD93 | The view is the `praxis-view` beside the TUI's executable, found as the TUI finds `praxis`, and no file in the home directory names it. This amends PD57's `~/.praxis/view`, which was one path for every store and a link that an install had to make. The what-if machine's script is `praxis/machines/what-if`: it reads its context and exits 0. No environment is built, so its executions count in every read until one is. Where the view is found is the agent's choice, from the rule the TUI already follows for `praxis`. The vanilla script, `claude-once` in every decision before this one, is `praxis/machines/claude-vanilla`, beside the user's own `claude-djs`. Decided, not built: Praxis is one binary, `praxis`, whose commands are its interfaces, `praxis tui`, `praxis mcp`, and `praxis cli`, and the view is a part of the TUI and no program of its own; until then the four binaries stand. User, 2026-11-24, on the link `~/.praxis/view`: "let's clean this up too."; on the script: "let's also make the \"what-if\" machine? or an \"auto-accept\" machine basically ... ?"; on the names: "can we say \"claude-vanilla\" and \"claude-djs\"?"; on the view: "this feels like an inner program, specific to praxis-tui. praxis (the cli) should be praxis-cli."; on one binary: "one praxis binary with the sub-commands works as well. but with the same symmetry. a mono binary is good." | 2026-11-24 |
+| PD93 | The view is the `praxis-view` beside the TUI's executable, found as the TUI finds `praxis`, and no file in the home directory names it. This amends PD57's `~/.praxis/view`, which was one path for every store and a link that an install had to make. The what-if machine's script is `praxis/machines/what-if`: it reads its context and exits 0. No environment is built, so its executions count in every read until one is. Where the view is found is the agent's choice, from the rule the TUI already follows for `praxis`. The vanilla script, `claude-once` in every decision before this one, is `praxis/machines/claude-vanilla`, beside the user's own `claude-djs`. Decided, not built: Praxis is one binary, `praxis`, whose commands are its interfaces, `praxis tui`, `praxis mcp`, and `praxis cli`, and the view is a part of the TUI and no program of its own; until then the four binaries stand. Since PD95, built with flat commands, and the view is no part of Praxis. User, 2026-11-24, on the link `~/.praxis/view`: "let's clean this up too."; on the script: "let's also make the \"what-if\" machine? or an \"auto-accept\" machine basically ... ?"; on the names: "can we say \"claude-vanilla\" and \"claude-djs\"?"; on the view: "this feels like an inner program, specific to praxis-tui. praxis (the cli) should be praxis-cli."; on one binary: "one praxis binary with the sub-commands works as well. but with the same symmetry. a mono binary is good." | 2026-11-24 |
+| PD94 | `core` is one crate with one flat list of functions in this file's words, and every module of it is private; `cas` and `graph` are modules of it, which name nothing of `core` but its error, so "The CAS knows no claim and no machine" stays a fact a test checks. Its errors are one `Error`, since one crate needs no error that wraps another. `Query` and `Mutation` are the MCP's protocol, the form an LLM writes, and move from `core::api` to the MCP, so `core` has one door, its functions; when the ingest (PD78) is built, the two objects gain a second user and move where both reach them. The read's chain, the log, then the graph at a point, then a query on it, is ordered by its types, since each step takes the output of the one before. Amends PD9 and PD27. Since PD96, the list is ten functions, the read's chain is `at` and then `query`, and the graph names the store and never the CAS. User, 2026-11-24: "why are the three crates 'core' 'graph' and 'cas'? feels like this might not be right either."; "'cas and graph' seem like modules of core, yes."; "'mutation' and 'query' are still useful as "pure interfacing abstractions" especially to support "dynamic LLM generated functions". the problem with exposing the primitive APIs, sometimes, is that the 'problem' that arises when trying to use the APIs becomes a semantic one, rather than a structural one."; "I just know I don't want "multiple layers". perhaps 'mutate' and 'query' are mcp specific, and that's good enough ..."; to the agent's restatement: "your orgnization and restatement works great for me. I'm satisfied. go ahead." | 2026-11-24 |
+| PD95 | Praxis is one binary, `praxis`, one crate above `core` whose modules are its interfaces, and its `main` is one table of five flat commands: `tui`, `mcp`, `run`, `work`, `diff`. No interface names another, which a test reads from each module's `crate::` paths. `W` starts the TUI's own executable as `praxis work`. An interface records itself as `tui`, `mcp`, or `cli`. A trace's format is its machine's, so `claude-vanilla` renders Claude Code's events in its script, the TUI pages a trace's bytes in `less -R`, and the view and `praxis-view` go; this amends PD57 and PD93. The crate sits at `praxis/` itself, with `core/` in it, and the TUI's loop is the module `main` of `tui`: the agent's choices, from the folder having no other word. User, 2026-11-24: "'run' and 'diff' should also be flattened ... I don't like this idea of nested execs"; on the composing crate: "what is the flattest "composing" organization of things, here?", then "yes. the flattest."; on the view: "I still have no idea what "view" is, or why it was created. why is TUI using a 'view'?"; "any chance 'trace' is off, and we have the 'concept' off?"; to the machine printing its own readable trace: "your 3rd option, feels the most correct. I think this is what I wanted in my mind as well. let's do it."; on `W`: "your recommendation seems the most correct"; on the labels: "tui mcp and cli seem fine". Since PD96, the commands are `tui`, `mcp`, `work`, `enqueue`, and `diff`; `work` is no interface, and the TUI reads nothing back from it. | 2026-11-24 |
+| PD96 | `core` shows ten functions, each callable alone: `open`, `claim`, `revise`, `execute`, `enqueue`, `reconcile`, `at`, `query`, `diff`, `trace`. `query` and `diff` take the graph that `at` returns. A function that takes a claim takes its `px-N` or its id. The lease, the CAS, the context, and a machine's process are steps inside `execute` and `reconcile`, and `at` reads the log and the live state in one transaction. A test fails when `core` exports another function, when a name in `core` carries "run" (PD71), or when an interface reaches another. Reconciliation is the only path that starts a machine, so `praxis run` goes, and the CLI gains `enqueue`. Reconciliation is a process of Praxis that belongs to no interface: `praxis work` starts it, the TUI's `W` starts the same process and reads nothing back from it, and the TUI sees its work through the store. Amends PD51, PD94, and PD95. The agent's choices, which the user has not ruled on: `parts`, the query's lexer, kept beside the ten so the TUI can color a typed query; the leases' holder `work`; `enqueue` in the CLI writing one entry for each machine in the store, as `M` does; the module `execution`, which holds `execute`, `reconcile`, and `trace` in place of `run` and `delegate`; and the module name `standing`, raised with the user and kept. User, 2026-11-25: "27 "functions" is bizarre and diarrhea. what happened to orthogonal composable primitives?"; to the list of ten: "yes. I don't know why it wasn't."; on `praxis run`: "we want correctness first before ergonomic conveniences. "ergonomic conveniences" is how we get a shitty CLI that relies on semantics and man pages instead of structure and math."; on the TUI and reconciliation: "I don't like that 'tui' interfaces with cli. that's wrong."; "praxis is "working under the hood", and the TUI should just be a convenient viewer/controller into it, for a human. no?"; to both answers: "yes." | 2026-11-25 |

@@ -1,8 +1,29 @@
+use crate::Result;
+use crate::graph::parts;
+use rusqlite::Connection;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Context {
     pub statement: Vec<u8>,
     pub premises: Vec<Vec<u8>>,
     pub conclusion: Option<Vec<u8>>,
+}
+
+pub fn context(conn: &Connection, claim: &str) -> Result<Context> {
+    let named = parts(conn, claim)?;
+    Ok(Context {
+        premises: named
+            .premises
+            .iter()
+            .map(|premise| parts(conn, premise).map(|parts| parts.statement))
+            .collect::<Result<_>>()?,
+        conclusion: named
+            .conclusion
+            .as_deref()
+            .map(|conclusion| parts(conn, conclusion).map(|parts| parts.statement))
+            .transpose()?,
+        statement: named.statement,
+    })
 }
 
 pub fn encode(context: &Context) -> Vec<u8> {
