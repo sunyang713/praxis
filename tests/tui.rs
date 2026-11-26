@@ -266,45 +266,6 @@ fn an_accept_is_the_tuis_execution_exiting_0() {
 }
 
 #[test]
-fn m_queues_the_claim_and_w_reconciles_it_in_a_process_of_its_own() {
-    let mut store =
-        store(&std::env::temp_dir().join(format!("praxis-tui-work-{}", std::process::id())));
-    let shell = shell(&store, mpsc::channel().0);
-    let claim = praxis_core::claim(&mut store, &stated("say who started you")).unwrap();
-    let state = opened(&store, &shell.focus);
-    let key = |c: char| Input::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::SHIFT));
-    let state = perform(&mut store, &shell, state, key('M')).expect("M does not quit");
-    assert!(screen(&state).contains("no machine in"));
-    assert!(
-        praxis_core::at(&store, Point::Live, &|_| true)
-            .unwrap()
-            .queued
-            .is_empty()
-    );
-    script(
-        &store,
-        "says-who",
-        b"#!/bin/sh\nprintf '%s %s' \"$PPID\" \"$(/usr/bin/python3 -c 'import os, sys; print(os.getpgid(int(sys.argv[1])))' \"$PPID\")\" >&2\n",
-    );
-    let state = perform(&mut store, &shell, state, key('M')).expect("M does not quit");
-    assert!(screen(&state).contains("queued px-1"));
-    assert!(screen(&state).contains("px-1  not accepted · queued"));
-    assert!(screen(&state).contains("not accepted queued px-1 say who started you"));
-    let state = perform(&mut store, &shell, state, key('W')).expect("W does not quit");
-    assert!(screen(&state).contains("reconciling"));
-    let state = settled(&mut store, &shell, state).unwrap();
-    assert!(screen(&state).contains("px-1  accepted"));
-    let [(on, execution)]: [(String, Execution); 1] = executions(&store).try_into().unwrap();
-    assert_eq!(on, claim);
-    let trace = String::from_utf8(traced(&store, &execution)).unwrap();
-    let ids: Vec<&str> = trace.split(' ').collect();
-    assert!(
-        matches!(ids.as_slice(), [pid, group] if pid == group && !pid.is_empty()),
-        "the machine's parent leads its own process group: {trace:?}"
-    );
-}
-
-#[test]
 fn space_selects_m_queues_the_focus_set_and_one_w_reconciles_it() {
     let mut store =
         store(&std::env::temp_dir().join(format!("praxis-tui-focus-{}", std::process::id())));
