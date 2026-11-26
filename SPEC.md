@@ -44,6 +44,7 @@ The interfaces and reconciliation write events to the log, and the graph, the pa
 | Each object in its own shape | A machine's context is length-prefixed records, a machine is a command, a query is an s-expression, and configuration is arguments. |
 | Extractable and flat | No path leaves Praxis. An interface reaches `core` only and names no other interface. `core` shows its acts and reads, each whole and callable alone, and each of the log, the live state, the CAS, and a machine's process is reached by one module of `core` alone. |
 | Fix forward | The log only grows. A correction is a new event beside the old one. |
+| Structure, not checks | A structural property is held by the code's structure, such as a module's privacy or a type, and nothing reads the source's text to check a rule. A test runs the real program against a real boundary: a process, a signal, the clock. |
 | Derived or asked | A choice is derived from a source or a need, or asked. No constant without a derivation; no code without a caller. |
 | Prose, not a formal model | The design is this file's prose, and it restates known literature. No formal model is written. |
 
@@ -57,7 +58,7 @@ Each word below names one thing, in this file and in every interface. A thing wi
 
 | Word | Meaning |
 |---|---|
-| entry | a claim, an execution, or an environment, named by the hash of its bytes |
+| entry | a claim, an execution, an environment, or an event, named by the hash of its bytes |
 | claim | an entry of a statement, premises, and a conclusion: a thing that is true or false |
 | statement | a claim's bytes, which machines read and the graph does not |
 | premise | a claim that another claim names as an input |
@@ -77,7 +78,7 @@ Each word below names one thing, in this file and in every interface. A thing wi
 | reconciliation | the run of an environment's pending pairs at an event, for the claims a query names, until none of those is pending |
 | worker | a process that runs reconciliation and holds its leases |
 | log | the ordered record of every event, in which nothing changes |
-| event | one row of the log, named in the imperative present: `claim`, `revise`, `execute`, `assign`, `unassign`, or `declare` |
+| event | one entry of the log, which names the events it follows; its act is named in the imperative present: `claim`, `revise`, `execute`, `assign`, `unassign`, or `declare` |
 | branch | a line of the log: two events that name one parent start two branches |
 | revision | an entry that replaces an earlier entry of its kind: a claim, a machine, or an environment |
 | replaced | a claim is replaced by its revision: at once when the claim is not accepted, and otherwise when a revision of it is accepted |
@@ -238,7 +239,7 @@ A claim's statement, premises, and conclusion are part of its hash, so they are 
 
 A machine and an environment are revised the same way. An edit to a machine's bytes makes another machine with another hash, and a `revise` event relates the new machine to the one it replaces; an execution names the exact machine that ran, so a revision of a machine leaves every execution as it stands. An edit to an environment is a new environment entry and a `revise` event. A pair is no entry and has no revision: an `assign` puts it in force and an `unassign` removes it.
 
-Each event names the event it follows, as a commit in git names its parent. Two events may name one parent, so the log is a graph of events and a branch is one line of it, and an event may name several parents, as a merge commit does. The graph at an event is the replay of that event and every event it descends from, `at (event, environment)`, a fold over the log: the current claims as of that event, read in that environment. A claim that is not accepted is replaced as soon as it has a revision. An accepted claim is not replaced until a revision of it is accepted. A revert makes the earlier claim current again. A claim that is not accepted is current too, a new revision included, so the graph holds candidate claims beside accepted ones. Accepted, contested, and contradiction are read on that graph from the executions up to that event, so a claim with premises concludes nothing once one of its premises is replaced, and the graph at an earlier event reads as it did. The diff of two events is the claims that read differently in their graphs: no longer accepted, newly accepted, or newly in a contradiction. A revision written to try something goes on a branch, so that reconciliation at another event does not see it; a branch serves any such work, and a what-if is one use of it.
+Each event names the event it follows, as a commit in git names its parent: every write names, as its parent, the event its caller last read, as a commit names the HEAD its author had. The interface keeps that event as its own state, so the store holds no branch head and no name for a line of the log. Two events may name one parent, so the log is a graph of events and a branch is one line of it, and an event may name several parents, as a merge commit does. The graph at an event is the replay of that event and every event it descends from, `at (event, environment)`, a fold over the log: the current claims as of that event, read in that environment. A claim that is not accepted is replaced as soon as it has a revision. An accepted claim is not replaced until a revision of it is accepted. A revert makes the earlier claim current again. A claim that is not accepted is current too, a new revision included, so the graph holds candidate claims beside accepted ones. Accepted, contested, and contradiction are read on that graph from the executions up to that event, so a claim with premises concludes nothing once one of its premises is replaced, and the graph at an earlier event reads as it did. The diff of two events is the claims that read differently in their graphs: no longer accepted, newly accepted, or newly in a contradiction. A revision written to try something goes on a branch, so that reconciliation at another event does not see it; a branch serves any such work, and a what-if is one use of it.
 
 A revision starts work, and a change is one revision with the work it starts. Each claim that names the revised claim as a premise, and has no later revision of its own, is built again: a new claim with the revision in that premise's place and the same conclusion. The claim so built is a revision of the one it was built from, so every pair of the claim it was built from applies to it (Environments), and it has no execution yet, so each of those pairs is pending once its premises are accepted. A machine that runs on it accepts it or does not, and a machine writes no claim. A claim that its answer calls for, such as a revision of the conclusion or a NOT, comes through an interface: a person writes it, or the ingest does from that answer. A revision of a conclusion starts the same work one claim further on, and the change has ended when no claim of it is pending.
 
@@ -504,6 +505,52 @@ Each node serves 8,000        not accepted: the load test exited 1
 
 Each line opens into its provenance, down to the machines, and under a what-if the what-if machine is among them.
 
+#### Case studies
+
+The same structure holds work in code and outside it. Each case below uses only the words above.
+
+A NOT is written where an incompatibility is known before the work that would meet it:
+
+| Field | NOT | Its machine | The contradiction arrives when |
+|---|---|---|---|
+| Law | {the firm represents A, the firm represents B}, A suing B | the conflict-of-interest check | intake accepts the second client |
+| Medicine | {the patient takes warfarin, the patient takes high-dose aspirin} | the pharmacy's interaction table | the second prescription is accepted |
+| Accounting | {Bob requested payment P, Bob approved payment P} | the separation-of-duties rule | Bob's approval is accepted |
+| Calendars | {Alice is in New York at 3pm, Alice is in London at 3pm} | a calendar | the second booking is accepted |
+| Capacity | {capacity is 10,000, peak load is 60,000, the fleet serves peak load} | a calculator | all three are accepted, as in the fleet |
+
+Approvals are claims and people are machines, so the controls that matter need no gate, and the one that does not has no place:
+
+| Practice | In Praxis |
+|---|---|
+| Separation of duties: the person who requests is not the one who approves | the NOT {Bob requested P, Bob approved P} |
+| Dual control: two people both accept | two people paired with one claim, both held, both accepting |
+| The same approval again in each environment | none: a person's accept counts in every environment that holds the person |
+
+Shipping code is the same act in every environment. "Commit A runs" is one claim, paired with beta's deploy machine and with prod's, each held by its own environment, and with a health check held by both. In prod, the deploy machine accepts "commit A runs" when it has made it so, and the health check accepts it when it finds it so. When the two disagree, the claim is contested, and that is a broken release read directly, with no state of its own. The way back is a new claim that pins the release, such as "release 8 runs commit Z", and not a restatement of the earlier claim: restating "commit Z runs" gives that earlier claim, on which prod's deploy machine already has an execution, so its pair is not pending and nothing runs. A claim about the world that can become untrue again pins itself, as a premise pins the code at a commit.
+
+A difference between two environments is always a difference in the machines they hold:
+
+| Wanted | In Praxis |
+|---|---|
+| A load test in staging and not in prod | prod does not hold the load tester |
+| A deploy to us-west and to us-east | two deploy machines, the region in each one's bytes |
+| A deploy in two waves | one call of `reconcile` with a query for the first wave, and a later call for the second |
+| A scanner that runs on a claim in beta and not in prod, while prod holds the scanner for other claims | a second scanner, whose bytes skip that check, held by prod |
+
+Work across a company is the same graph, with people among its machines:
+
+| A tracker's notion | In Praxis |
+|---|---|
+| A ticket | a claim |
+| Blocked by | a premise |
+| Assignee | a pair of the claim and the person |
+| To do, in progress, done | pending, leased, accepted: read, never set |
+| Assigned to me | the pending pairs whose machine is my key |
+| A board | a query, read in an environment |
+
+Dispatch by hand and dispatch without end are one call. A person reads `at (event, environment)`, the pending pairs and a what-if's diff, as a plan is read before it is applied, and then reconciles at that event with a query of one claim or a selection. A process that works without end calls `reconcile` with the query `*` each time events arrive, as a controller reconciles in a loop. Neither puts a schedule in the log.
+
 ### The log
 
 The log holds every event, each naming the event or events it follows, and nothing in it changes. Its events are a closed set, each one act named in the imperative present:
@@ -517,7 +564,9 @@ The log holds every event, each naming the event or events it follows, and nothi
 | `unassign` | the `assign` events whose pairs it removes |
 | `declare` | an environment's entry, once, as `claim` writes a claim's |
 
-The log refuses a claim whose parts break a claim's shape (A claim's parts), a premise or a conclusion that is no claim, a pair whose claim is no claim, an `unassign` that names an event that is no `assign`, a revision of an entry by itself, and a revision across kinds. A hash's kind is read from the events: a claim is a hash that a `claim` event made, an environment one that a `declare` event made, and a machine one that a pair, an environment, an execution, or a revision of a machine names. A machine's bytes enter the CAS in the act that first names the machine. One act writes its events in one transaction. The log holds the CAS's hashes and never reads the CAS. `at` reads an event and every event it descends from, in order, and the core reads everything else from that sequence and the live state.
+The log refuses a claim whose parts break a claim's shape (A claim's parts), a premise or a conclusion that is no claim, a pair whose claim is no claim, an `unassign` that names an event that is no `assign`, a revision of an entry by itself, and a revision across kinds. A hash's kind is read from the events: a claim is a hash that a `claim` event made, an environment one that a `declare` event made, and a machine one that a pair, an environment, an execution, or a revision of a machine names. A machine's bytes enter the CAS in the act that first names the machine. One act writes its events in one transaction, and an act that writes several events chains them, each naming the one before.
+
+An event is an entry, in the one form every entry takes (A claim's parts): `event <length>\0`, then a line `parent <event id>` for each event it follows in the order of the ids, a line `act <word>` that names its kind, `claim`, `revise`, `execute`, `assign`, `unassign`, or `declare`, and one line for each hash the act records, in an order the act fixes. Its id is the SHA-256 of that form, so one event is one event in every store, and an `unassign` names the `assign` events it removes by their ids. The log holds the CAS's hashes and never reads the CAS. `at` reads an event and every event it descends from, in order, and the core reads everything else from that sequence and the live state.
 
 ### The lease
 
@@ -565,7 +614,7 @@ An execution is an `execute` event, and it holds:
 
 While a machine works, each piece of its stderr enters the store as it arrives, live state under its lease, so a reader that comes late reads from the start and then follows. Joined, the pieces are the execution's trace, which the CAS holds whole once the machine ends.
 
-A person's execution is an execution too. Its machine is the person, named by the hash of the person's public key, so a person keeps one identity across every interface and every build of Praxis; the interface the execution came through is no part of its machine. Its context is the claim's; its trace and its answer are the text it gives, which may be empty; it takes no lease.
+A person's execution is an execution too. Its machine is the person, named by the hash of the person's public key, so a person keeps one identity across every interface and every build of Praxis. The key is one the person already holds: an interface reads it once, at its boundary, from the person's SSH agent or SSH files, as git reads a signing key, and the store keeps the hash alone; the interface the execution came through is no part of its machine. Its context is the claim's; its trace and its answer are the text it gives, which may be empty; it takes no lease.
 
 A trace's format is its machine's, and Praxis reads none. A machine whose command writes a format renders it in its own script, so its trace is text a person reads, and an interface shows a trace's bytes as the machine wrote them.
 
@@ -667,7 +716,7 @@ Aliases come after the primitives, as ergonomics.
 
 ## Interfaces
 
-Each interface translates its own protocol into `core`'s functions and reaches nothing past `core`: a person's keys, an LLM session's tool calls, a script's arguments. Every write is one of the log's events, so the log's refusals hold for every interface. A claim is named by its `px-N` or by its id in each of them, and every function of `core` that takes a claim takes either. An interface's own state, such as a person's selection of claims or its tags for environments, belongs to the interface and enters no store. The interfaces that serve a person who is present take no lease.
+Each interface translates its own protocol into `core`'s functions and reaches nothing past `core`: a person's keys, an LLM session's tool calls, a script's arguments. Every write is one of the log's events, so the log's refusals hold for every interface. A claim is named by its `px-N` or by its id in each of them, and every function of `core` that takes a claim takes either. An interface's own state, such as a person's selection of claims, its tags for environments, and the event it last read, belongs to the interface and enters no store; every write an interface makes names that event as its parent. The interfaces that serve a person who is present take no lease. A store with no environment reads no claim as accepted and has no pending pair, and nothing in `core` declares one: an interface offers to declare a first environment from the machines the person picks, the person among them.
 
 `core`'s functions are the acts and reads this file names, each whole and callable alone:
 
@@ -704,6 +753,8 @@ A store is found as git finds `.git`: a command opens the nearest store up from 
 | A mode on a machine: a mark that it acts, or that it only checks |
 | An environment named in a claim, or claims that belong to one environment |
 | A pair that names an environment, or a machine that does different work in two environments that hold it |
+| A condition on a pair: a pair is a claim and a machine and nothing more |
+| A branch head, or any name for a line of the log, held by the store |
 | A worker, or a schedule of who runs what, held in the log |
 | An order of environments, such as beta before prod, held by Praxis |
 | An event added for one reading |
