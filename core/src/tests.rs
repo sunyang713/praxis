@@ -1,18 +1,13 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod cas;
-mod context;
-mod execution;
-mod fleet;
-mod invariants;
+mod environments;
+mod log;
 mod query;
-mod spec;
+mod reconcile;
 mod store;
 
-use crate::cas::Hash;
-use crate::{Graph, Interface, Parts, Place, Point, Store};
+use crate::{Graph, Machine, Parts, Place, Revision, Store};
 use std::collections::BTreeSet;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 const TMP: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/tmp/praxis-core");
@@ -23,12 +18,56 @@ fn store(name: &str, pid: u32) -> Store {
     crate::open(Place::At(&dir)).unwrap()
 }
 
-fn machine(store: &Store, name: &str, script: &str) -> String {
-    let folder = store.dir.join("machines");
-    std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(folder.join(name), script).unwrap();
-    std::fs::set_permissions(folder.join(name), std::fs::Permissions::from_mode(0o755)).unwrap();
-    Hash::of(script.as_bytes()).to_string()
+fn head(store: &Store) -> Vec<String> {
+    crate::at(store, None, None)
+        .unwrap()
+        .ahead
+        .last()
+        .cloned()
+        .into_iter()
+        .collect()
+}
+
+fn now(store: &Store, environment: &str) -> Graph {
+    let head = head(store);
+    crate::at(store, head.first().map(String::as_str), Some(environment)).unwrap()
+}
+
+fn claim(store: &mut Store, parts: &Parts) -> String {
+    let parents = head(store);
+    crate::claim(store, &parents, parts).unwrap().id
+}
+
+fn revise(store: &mut Store, parts: &Parts, of: &str) -> String {
+    let parents = head(store);
+    crate::revise(store, &parents, &Revision::Claim(parts.clone()), of)
+        .unwrap()
+        .id
+}
+
+fn execute(store: &mut Store, claim: &str, by: &str, code: i32) -> String {
+    let parents = head(store);
+    crate::execute(store, &parents, claim, by, code, b"")
+        .unwrap()
+        .id
+}
+
+fn assign(store: &mut Store, claim: &str, machine: &Machine) -> String {
+    let parents = head(store);
+    crate::assign(store, &parents, claim, machine).unwrap().id
+}
+
+fn declare(store: &mut Store, machines: &[Machine]) -> String {
+    let parents = head(store);
+    crate::declare(store, &parents, machines).unwrap().id
+}
+
+fn person(name: &str) -> String {
+    crate::hash(name.as_bytes())
+}
+
+fn by(hash: &str) -> Machine {
+    Machine::Hash(hash.to_owned())
 }
 
 fn stated(statement: &str) -> Parts {
@@ -48,16 +87,4 @@ fn gives(premises: &[&String], conclusion: Option<&String>) -> Parts {
 
 fn set(claims: &[&String]) -> BTreeSet<String> {
     claims.iter().map(|id| (*id).clone()).collect()
-}
-
-fn now(store: &Store) -> Graph {
-    crate::at(store, Point::Live, &|_| true).unwrap()
-}
-
-fn person(name: &str) -> Interface {
-    Interface {
-        name: name.to_owned(),
-        abbrev: "3f9a2c".to_owned(),
-        client: None,
-    }
 }

@@ -1,99 +1,107 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use praxis::mcp::{Session, respond};
-use praxis_core::{Detail, Of, Place, Point, Store};
+use praxis_core::{Place, Store};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const ABBREV: &str = "3f9a2c";
 
-fn store(dir: &Path) -> Store {
-    dir.exists().then(|| std::fs::remove_dir_all(dir).unwrap());
-    praxis_core::open(Place::At(dir)).unwrap()
+fn store(name: &str) -> (Store, PathBuf) {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("praxis-mcp-{name}"));
+    dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
+    (praxis_core::open(Place::At(&dir)).unwrap(), dir)
 }
 
-fn send(conn: &mut Store, session: &Session, message: &Value) -> Option<Value> {
-    respond(conn, session.clone(), &message.to_string()).1
+fn session(dir: &Path) -> Session {
+    Session::new(
+        ABBREV.to_owned(),
+        Ok(praxis_core::hash(b"tester")),
+        dir.to_owned(),
+    )
 }
 
-fn at(reply: Option<Value>, pointer: &str) -> Option<Value> {
+fn at(reply: Option<&Value>, pointer: &str) -> Option<Value> {
     reply.and_then(|reply| reply.pointer(pointer).cloned())
 }
 
-fn call(conn: &mut Store, session: &Session, tool: &str, arguments: &Value) -> (String, bool) {
-    let reply = send(
-        conn,
+fn call(
+    store: &mut Store,
+    session: Session,
+    tool: &str,
+    arguments: &Value,
+) -> (Session, String, bool) {
+    let (session, reply) = respond(
+        store,
         session,
         &json!({"jsonrpc": "2.0", "id": 7, "method": "tools/call",
-                "params": {"name": tool, "arguments": arguments}}),
+                "params": {"name": tool, "arguments": arguments}})
+        .to_string(),
     );
-    assert_eq!(at(reply.clone(), "/id"), Some(json!(7)));
+    assert_eq!(at(reply.as_ref(), "/id"), Some(json!(7)));
     (
-        at(reply.clone(), "/result/content/0/text")
+        session,
+        at(reply.as_ref(), "/result/content/0/text")
             .and_then(|text| text.as_str().map(str::to_owned))
             .unwrap(),
-        at(reply, "/result/isError")
+        at(reply.as_ref(), "/result/isError")
             .and_then(|failed| failed.as_bool())
             .unwrap(),
     )
 }
 
-fn ok(conn: &mut Store, session: &Session, tool: &str, arguments: &Value) -> String {
-    let (text, failed) = call(conn, session, tool, arguments);
-    assert!(!failed, "{tool} {arguments} failed: {text}");
-    text
+fn ok(store: &mut Store, session: Session, tool: &str, arguments: &Value) -> (Session, String) {
+    let (session, text, failed) = call(store, session, tool, arguments);
+    assert_eq!(failed, false, "{tool} {arguments} failed: {text}");
+    (session, text)
+}
+
+fn body(text: &str) -> Vec<&str> {
+    text.lines()
+        .skip_while(|line| !line.starts_with("at "))
+        .skip(1)
+        .collect()
 }
 
 #[test]
 fn the_protocol_answers_requests_and_not_notifications() {
-    let mut conn =
-        store(&std::env::temp_dir().join(format!("praxis-mcp-protocol-{}", std::process::id())));
-    let c = &mut conn;
-    let s = &Session::new(ABBREV.into());
-    let (named, init) = respond(
-        c,
-        Session::new(ABBREV.into()),
-        &json!({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {}}).to_string(),
+    let (mut store, dir) = store("protocol");
+    let s = session(&dir);
+    let send =
+        |store: &mut Store, message: &Value| respond(store, s.clone(), &message.to_string()).1;
+    let init = send(
+        &mut store,
+        &json!({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {}}),
     );
-    assert_eq!(&named, s);
     assert_eq!(
-        at(
-            send(
-                c,
-                s,
-                &json!({"jsonrpc": "2.0", "id": 9, "method": "initialize"})
-            ),
-            "/error/code"
+        (
+            at(init.as_ref(), "/id"),
+            at(init.as_ref(), "/result/protocolVersion"),
+            at(init.as_ref(), "/result/serverInfo/name"),
+            at(init.as_ref(), "/result/serverInfo/version"),
         ),
-        Some(json!(-32602))
+        (
+            Some(json!(0)),
+            Some(json!("2025-03-26")),
+            Some(json!("praxis")),
+            Some(json!(ABBREV))
+        )
     );
-    assert_eq!(at(init.clone(), "/id"), Some(json!(0)));
-    assert_eq!(
-        at(init.clone(), "/result/protocolVersion"),
-        Some(json!("2025-03-26"))
-    );
-    assert_eq!(
-        at(init.clone(), "/result/serverInfo/name"),
-        Some(json!("praxis"))
-    );
-    assert_eq!(at(init, "/result/serverInfo/version"), Some(json!(ABBREV)));
     assert_eq!(
         send(
-            c,
-            s,
+            &mut store,
             &json!({"jsonrpc": "2.0", "method": "notifications/initialized"})
         ),
         None
     );
-    assert_eq!(respond(c, s.clone(), "  ").1, None);
+    assert_eq!(respond(&mut store, s.clone(), "  ").1, None);
     assert_eq!(
         at(
             send(
-                c,
-                s,
+                &mut store,
                 &json!({"jsonrpc": "2.0", "id": "p", "method": "ping"})
-            ),
+            )
+            .as_ref(),
             "/result"
         ),
         Some(json!({}))
@@ -101,10 +109,10 @@ fn the_protocol_answers_requests_and_not_notifications() {
     assert_eq!(
         at(
             send(
-                c,
-                s,
+                &mut store,
                 &json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
-            ),
+            )
+            .as_ref(),
             "/result/tools"
         )
         .and_then(|tools| {
@@ -117,279 +125,205 @@ fn the_protocol_answers_requests_and_not_notifications() {
         }),
         Some(vec![json!("query"), json!("mutate")])
     );
-    assert_eq!(
+    let codes: Vec<Option<Value>> = [
+        json!({"jsonrpc": "2.0", "id": 2, "method": "resources/list"}).to_string(),
+        "{".to_owned(),
+        "{\"id\": 3}".to_owned(),
+        json!({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {}}).to_string(),
+    ]
+    .iter()
+    .map(|line| {
         at(
-            send(
-                c,
-                s,
-                &json!({"jsonrpc": "2.0", "id": 2, "method": "resources/list"})
-            ),
-            "/error/code"
-        ),
-        Some(json!(-32601))
-    );
+            respond(&mut store, s.clone(), line).1.as_ref(),
+            "/error/code",
+        )
+    })
+    .collect();
     assert_eq!(
-        at(respond(c, s.clone(), "{").1, "/error/code"),
-        Some(json!(-32700))
-    );
-    assert_eq!(
-        at(respond(c, s.clone(), "{\"id\": 3}").1, "/error/code"),
-        Some(json!(-32600))
-    );
-    assert_eq!(
-        at(
-            send(
-                c,
-                s,
-                &json!({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {}})
-            ),
-            "/error/code"
-        ),
-        Some(json!(-32602))
-    );
-}
-
-#[test]
-fn a_session_claims_executes_and_revises() {
-    let mut conn =
-        store(&std::env::temp_dir().join(format!("praxis-mcp-session-{}", std::process::id())));
-    let c = &mut conn;
-    let (session, _) = respond(
-        c,
-        Session::new(ABBREV.into()),
-        &json!({"jsonrpc": "2.0", "id": 0, "method": "initialize",
-                "params": {"clientInfo": {"name": "a-test-client", "version": "1.0"}}})
-        .to_string(),
-    );
-    let s = &session;
-
-    assert_eq!(
-        ok(
-            c,
-            s,
-            "mutate",
-            &json!({"statement": "The fleet has 100 nodes"})
-        ),
-        "px-1 [not accepted] The fleet has 100 nodes"
-    );
-    ok(
-        c,
-        s,
-        "mutate",
-        &json!({"statement": "Each node serves 1,000"}),
-    );
-    ok(c, s, "mutate", &json!({"statement": "Capacity is 100,000"}));
-    assert_eq!(
-        ok(
-            c,
-            s,
-            "mutate",
-            &json!({"premises": ["px-2", "px-1"], "conclusion": "px-3"})
-        ),
-        "px-4 [not accepted] {px-1, px-2} ⇒ px-3"
-    );
-    assert_eq!(
-        ok(c, s, "mutate", &json!({"id": "px-1", "exit": 0})),
-        "px-1 [accepted] The fleet has 100 nodes"
-    );
-    ok(c, s, "mutate", &json!({"id": "px-2", "exit": 0}));
-    assert_eq!(
-        ok(
-            c,
-            s,
-            "mutate",
-            &json!({"id": "px-4", "exit": 0, "answer": "100 × 1,000"})
-        ),
-        "px-4 [accepted] {px-1, px-2} ⇒ px-3"
-    );
-    assert_eq!(
-        ok(c, s, "query", &json!({"q": "(minus accepted \"px-4\")"})),
-        "px-1 [accepted] The fleet has 100 nodes\n\
-         px-2 [accepted] Each node serves 1,000\n\
-         px-3 [accepted] Capacity is 100,000"
-    );
-    let machine: String =
-        Sha256::digest(b"interface 10\nmcp 3f9a2c\nclient 17\na-test-client 1.0\n")
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect();
-    let last = praxis_core::at(c, Point::Live, &|_| true)
-        .unwrap()
-        .events
-        .into_iter()
-        .filter_map(|event| match event.detail {
-            Detail::Execute(execution) => Some(execution),
-            Detail::Claim(_) | Detail::Revise { .. } => None,
-        })
-        .next_back()
-        .unwrap();
-    let mut answer = Vec::new();
-    praxis_core::trace(
-        c,
-        &Of::Execution(last.id.clone()),
-        std::time::Duration::from_millis(50),
-        &mut answer,
-    )
-    .unwrap();
-    assert_eq!(
-        (last.work.machine, answer),
-        (machine.clone(), "100 × 1,000".as_bytes().to_vec()),
-        "a person's execution keeps its text as its trace and its answer"
-    );
-
-    assert_eq!(
-        ok(
-            c,
-            s,
-            "mutate",
-            &json!({"statement": "The fleet has 10 nodes", "of": "px-1"})
-        ),
-        "px-5 [not accepted] The fleet has 10 nodes\n\
-         px-6 [not accepted, queued] {px-2, px-5} ⇒ px-3"
-    );
-    ok(c, s, "mutate", &json!({"id": "px-5", "exit": 0}));
-    assert_eq!(
-        ok(c, s, "mutate", &json!({"premises": ["px-3"]})),
-        "px-7 [not accepted] {px-3}, no conclusion"
-    );
-    assert_eq!(
-        ok(c, s, "mutate", &json!({"id": "px-6", "exit": 1})),
-        "px-6 [not accepted, queued] {px-2, px-5} ⇒ px-3"
-    );
-    assert_eq!(
-        ok(c, s, "query", &json!({"q": "*"})),
-        "px-2 [accepted] Each node serves 1,000\n\
-         px-3 [not accepted] Capacity is 100,000\n\
-         px-4 [accepted] {px-1, px-2} ⇒ px-3\n\
-         px-5 [accepted] The fleet has 10 nodes\n\
-         px-6 [not accepted, queued] {px-2, px-5} ⇒ px-3\n\
-         px-7 [not accepted] {px-3}, no conclusion"
-    );
-    assert_eq!(
-        ok(
-            c,
-            s,
-            "query",
-            &json!({"q": "(union \"px-1\" (image revision \"px-5\"))"})
-        ),
-        "no claims"
-    );
-
-    let shown: Vec<String> = ok(c, s, "query", &json!({"id": "px-1"}))
-        .lines()
-        .map(|line| {
-            match line
-                .strip_prefix('#')
-                .map(|rest| rest.splitn(3, ' ').collect::<Vec<_>>())
-                .as_deref()
-            {
-                Some([seq, _, tail]) => format!("#{seq} {tail}"),
-                _ if line.starts_with("id: ") => "id:".to_owned(),
-                _ => line.to_owned(),
-            }
-        })
-        .collect();
-    assert_eq!(
-        shown,
+        codes,
         [
-            "px-1 [replaced by px-5]".to_owned(),
-            "id:".to_owned(),
-            "premises: —".to_owned(),
-            "conclusion: —".to_owned(),
-            "premise of: px-4".to_owned(),
-            "concluded by: —".to_owned(),
-            "revision of: —".to_owned(),
-            "revised by: px-5".to_owned(),
-            "statement:".to_owned(),
-            "The fleet has 100 nodes".to_owned(),
-            "history:".to_owned(),
-            "#1 on px-1: claim".to_owned(),
-            "#4 on px-4: claim".to_owned(),
-            format!(
-                "#5 on px-1: execute, machine {}, exit 0",
-                machine.chars().take(6).collect::<String>()
-            ),
-            "#9 on px-5: revise, of px-1".to_owned(),
+            Some(json!(-32601)),
+            Some(json!(-32700)),
+            Some(json!(-32600)),
+            Some(json!(-32602))
         ]
     );
 }
 
 #[test]
-fn each_refusal_names_the_fix() {
-    let mut conn =
-        store(&std::env::temp_dir().join(format!("praxis-mcp-refusals-{}", std::process::id())));
-    let c = &mut conn;
-    let s = &Session::new(ABBREV.into());
-    ok(c, s, "mutate", &json!({"statement": "root"}));
-    let write = "a mutation is exactly one act";
-    let read = "a query takes exactly one of `q`";
-    [
-        ("mutate", json!({}), write),
-        ("mutate", json!({"statement": "a", "id": "px-1"}), write),
-        ("mutate", json!({"id": "px-1"}), write),
-        (
-            "mutate",
-            json!({"id": "px-1", "exit": 0, "of": "px-1"}),
-            write,
-        ),
-        ("query", json!({}), read),
-        ("query", json!({"q": "*", "id": "px-1"}), read),
-        (
-            "mutate",
-            json!({"statement": "a", "premise": ["px-1"]}),
-            "unknown field `premise`",
-        ),
-        (
-            "mutate",
-            json!({"id": "px-1", "exit": "zero"}),
-            "invalid type",
-        ),
-        (
-            "query",
-            json!({"q": "(union *"}),
-            "expected a set, found the end",
-        ),
-        ("query", json!({"q": "nope"}), "no set is named nope"),
-        ("query", json!({"id": "px-9"}), "no claim px-9"),
-        ("mutate", json!({"id": "px-9", "exit": 0}), "no claim px-9"),
-        (
-            "mutate",
-            json!({"premises": ["px-9"], "conclusion": "px-1"}),
-            "no claim px-9",
-        ),
-        (
-            "mutate",
-            json!({"statement": ""}),
-            "a claim with no premises has a statement",
-        ),
-        (
-            "mutate",
-            json!({"statement": "words", "premises": ["px-1"]}),
-            "a claim with premises has an empty statement",
-        ),
-        (
-            "mutate",
-            json!({"conclusion": "px-1"}),
-            "a claim with a conclusion has premises",
-        ),
-        (
-            "mutate",
-            json!({"statement": "root", "of": "px-1"}),
-            "a claim is no revision of itself",
-        ),
-        (
-            "revise",
-            json!({}),
-            "no tool revise: the tools are query and mutate",
-        ),
-    ]
-    .iter()
-    .for_each(|(tool, arguments, says)| {
-        let (text, failed) = call(c, s, tool, arguments);
-        assert!(failed && text.contains(says), "{tool} {arguments}: {text}");
-    });
+fn a_session_declares_claims_executes_assigns_and_revises() {
+    let (mut store, dir) = store("session");
+    std::fs::write(dir.join("accepts"), "#!/bin/sh\nexit 0\n").unwrap();
+    let machine = praxis_core::hash(b"#!/bin/sh\nexit 0\n");
+    let (s, empty) = ok(&mut store, session(&dir), "query", &json!({"q": "*"}));
     assert_eq!(
-        ok(c, s, "query", &json!({"q": "*"})),
-        "px-1 [not accepted] root"
+        empty.lines().collect::<Vec<_>>(),
+        [
+            "at the empty log in no environment (a mutation with `machines` declares one)",
+            "no claims"
+        ]
+    );
+    let (s, declared) = ok(
+        &mut store,
+        s,
+        "mutate",
+        &json!({"machines": [], "person": true}),
+    );
+    let first = declared
+        .lines()
+        .next()
+        .and_then(|line| line.strip_prefix("environment "))
+        .unwrap()
+        .to_owned();
+    assert_eq!(s.environment.as_deref(), Some(first.as_str()));
+    let (s, a) = ok(&mut store, s, "mutate", &json!({"statement": "a"}));
+    assert_eq!(body(&a), ["px-1 [not accepted] a"]);
+    let (s, accepted) = ok(
+        &mut store,
+        s,
+        "mutate",
+        &json!({"id": "px-1", "exit": 0, "answer": "seen"}),
+    );
+    assert_eq!(body(&accepted), ["px-1 [accepted] a"]);
+    let (s, _) = ok(&mut store, s, "mutate", &json!({"statement": "b"}));
+    let (s, k) = ok(
+        &mut store,
+        s,
+        "mutate",
+        &json!({"premises": ["px-1"], "conclusion": "px-2"}),
+    );
+    assert_eq!(body(&k), ["px-3 [not accepted] {px-1} ⇒ px-2"]);
+    let (s, assigned) = ok(
+        &mut store,
+        s,
+        "mutate",
+        &json!({"id": "px-3", "machine": "accepts"}),
+    );
+    let assign = assigned
+        .lines()
+        .next()
+        .and_then(|line| line.strip_prefix("event "))
+        .unwrap()
+        .to_owned();
+    let (s, none) = ok(&mut store, s, "query", &json!({"q": "pending"}));
+    assert_eq!(
+        body(&none),
+        ["no claims"],
+        "the environment does not hold the machine"
+    );
+    let (s, revised) = ok(
+        &mut store,
+        s,
+        "mutate",
+        &json!({"machines": ["accepts"], "person": true, "of": first}),
+    );
+    assert_ne!(s.environment.as_deref(), Some(first.as_str()), "{revised}");
+    let (s, pending) = ok(&mut store, s, "query", &json!({"q": "pending"}));
+    assert_eq!(
+        body(&pending),
+        ["px-3 [not accepted, pending] {px-1} ⇒ px-2"]
+    );
+    let (s, shown) = ok(&mut store, s, "query", &json!({"id": "px-3"}));
+    assert_eq!(
+        (
+            shown.lines().find(|line| line.starts_with("pairs: ")),
+            shown
+                .lines()
+                .any(|line| line.ends_with(&format!("assign, machine {}", &machine[..8])))
+        ),
+        (
+            Some(format!("pairs: {} (assign {})", &machine[..8], &assign[..8]).as_str()),
+            true
+        ),
+        "{shown}"
+    );
+    let (s, rebuilt) = ok(
+        &mut store,
+        s,
+        "mutate",
+        &json!({"statement": "a, revised", "of": "px-1"}),
+    );
+    assert_eq!(
+        body(&rebuilt),
+        [
+            "px-4 [not accepted] a, revised",
+            "px-5 [not accepted] {px-4} ⇒ px-2"
+        ]
+    );
+    let (s, _) = ok(&mut store, s, "mutate", &json!({"unassign": [assign]}));
+    let (s, after) = ok(&mut store, s, "query", &json!({"q": "pending"}));
+    assert_eq!(body(&after), ["no claims"]);
+    let (_, fresh) = ok(&mut store, session(&dir), "query", &json!({"q": "*"}));
+    assert_eq!(
+        fresh.lines().next(),
+        after.lines().next(),
+        "a new session reads from the store's newest event"
+    );
+    drop(s);
+}
+
+#[test]
+fn each_refusal_names_the_fix() {
+    let (mut store, dir) = store("refusals");
+    let refused = |store: &mut Store, session: Session, tool: &str, arguments: Value| {
+        let (_, text, failed) = call(store, session, tool, &arguments);
+        assert_eq!(failed, true, "{tool} {arguments}: {text}");
+        text
+    };
+    let write = refused(&mut store, session(&dir), "mutate", json!({}));
+    assert!(
+        write.starts_with("a mutation is exactly one act"),
+        "{write}"
+    );
+    assert_eq!(
+        refused(
+            &mut store,
+            session(&dir),
+            "mutate",
+            json!({"statement": "x", "exit": 0})
+        ),
+        write
+    );
+    let read = refused(&mut store, session(&dir), "query", json!({}));
+    assert!(read.starts_with("a query takes exactly one of"), "{read}");
+    assert_eq!(
+        refused(&mut store, session(&dir), "query", json!({"q": "(foo *)"})),
+        "expected union, intersect, minus, image, or match, found `foo` at 1"
+    );
+    assert_eq!(
+        refused(&mut store, session(&dir), "query", json!({"q": "focus"})),
+        "no set is named focus"
+    );
+    let (s, _) = ok(
+        &mut store,
+        session(&dir),
+        "mutate",
+        &json!({"statement": "a"}),
+    );
+    let keyless = Session {
+        person: Err("no SSH public key".to_owned()),
+        ..s
+    };
+    assert_eq!(
+        refused(
+            &mut store,
+            keyless,
+            "mutate",
+            json!({"id": "px-1", "exit": 0})
+        ),
+        "no SSH public key"
+    );
+    assert_eq!(
+        refused(
+            &mut store,
+            session(&dir),
+            "mutate",
+            json!({"premises": ["px-1"], "conclusion": "px-1", "statement": "x"})
+        ),
+        "a claim with premises has an empty statement"
+    );
+    assert_eq!(
+        refused(&mut store, session(&dir), "other", json!({})),
+        "no tool other: the tools are query and mutate"
     );
 }

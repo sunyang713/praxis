@@ -1,35 +1,55 @@
 use std::fmt;
+use std::path::PathBuf;
 
-mod cas;
+mod act;
 mod context;
-mod execution;
+mod entry;
 mod graph;
 mod query;
-mod standing;
 mod store;
 #[cfg(test)]
 mod tests;
 
-pub use execution::{Abort, End, Interface, Of, Status, execute, reconcile, trace};
-pub use graph::{Detail, Event, Execution, Parts, Refusal, Work, claim, enqueue, revise};
-pub use query::{Key, Name, Part, Rel, Set, Term, Unknown, parts, query};
-pub use standing::{Graph, Point, Provenance, Reason, Relation, Standing, Violation, at, diff};
+pub use act::{Machine, Revision, Wrote, assign, claim, declare, execute, revise, unassign};
+pub use context::context;
+pub use entry::{Act, Event, Execution, Parts, environment};
+pub use graph::{Graph, Pair, Provenance, Reading, Reason, Relation, Violation, diff};
+pub use query::{Key, Name, Rel, Set, Term, Unknown, query};
+pub use store::cas::hash;
+pub use store::run::{
+    Abort, End, Ended, GRACE, Of, Reconciled, Status, Worker, at, reconcile, trace,
+};
 pub use store::{Place, Store, open};
 
 #[derive(Debug)]
 pub enum Error {
     Sql(rusqlite::Error),
     Io(std::io::Error),
+    OtherSchema(PathBuf),
+    Malformed(String),
     NoClaim(String),
+    NoEvent(String),
+    NoEnvironment(String),
+    NoExecution(String),
     Refused(Refusal),
-    Held(String),
-    Lapsed(String),
-    UnknownEvent(String),
-    Missing(String),
+    Query(String),
     Unreleased {
         first: Box<Self>,
         release: Box<Self>,
     },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    NoStatement,
+    StatementBesidePremises,
+    ConclusionAlone,
+    ConclusionWithPremises(String),
+    RevisionOfItself,
+    RevisionAcrossKinds(String),
+    NoEntry(String),
+    NotAnAssign(String),
+    NotAHash(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -46,17 +66,47 @@ impl From<std::io::Error> for Error {
     }
 }
 
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoStatement => f.write_str("a claim with no premises has a statement"),
+            Self::StatementBesidePremises => {
+                f.write_str("a claim with premises has an empty statement")
+            }
+            Self::ConclusionAlone => f.write_str("a claim with a conclusion has premises"),
+            Self::ConclusionWithPremises(id) => {
+                write!(f, "the conclusion {id} has premises of its own")
+            }
+            Self::RevisionOfItself => f.write_str("an entry is no revision of itself"),
+            Self::RevisionAcrossKinds(of) => {
+                write!(f, "{of} is of another kind than its revision")
+            }
+            Self::NoEntry(id) => write!(f, "no claim, machine, or environment {id}"),
+            Self::NotAnAssign(id) => write!(f, "{id} is no assign event"),
+            Self::NotAHash(text) => {
+                write!(f, "{text:?} is no hash: 64 lowercase hex digits")
+            }
+        }
+    }
+}
+
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Sql(e) => write!(f, "{e}"),
             Self::Io(e) => write!(f, "{e}"),
+            Self::OtherSchema(dir) => write!(
+                f,
+                "{} holds a store of an earlier schema, which this build neither reads nor migrates",
+                dir.display()
+            ),
+            Self::Malformed(id) => write!(f, "the store's record of {id} is malformed"),
             Self::NoClaim(id) => write!(f, "no claim {id}"),
+            Self::NoEvent(id) => write!(f, "no event {id}"),
+            Self::NoEnvironment(id) => write!(f, "no environment {id}"),
+            Self::NoExecution(id) => write!(f, "no execution {id}"),
             Self::Refused(why) => write!(f, "{why}"),
-            Self::Held(id) => write!(f, "a live lease holds {id}"),
-            Self::Lapsed(id) => write!(f, "the lease on {id} lapsed or was superseded"),
-            Self::UnknownEvent(kind) => write!(f, "unknown event type {kind}"),
-            Self::Missing(id) => write!(f, "no execution {id}"),
+            Self::Query(why) => write!(f, "{why}"),
             Self::Unreleased { first, release } => {
                 write!(f, "{first}; releasing the lease failed too: {release}")
             }
@@ -70,12 +120,14 @@ impl std::error::Error for Error {
             Self::Sql(e) => Some(e),
             Self::Io(e) => Some(e),
             Self::Unreleased { release, .. } => Some(release.as_ref()),
-            Self::NoClaim(_)
+            Self::OtherSchema(_)
+            | Self::Malformed(_)
+            | Self::NoClaim(_)
+            | Self::NoEvent(_)
+            | Self::NoEnvironment(_)
+            | Self::NoExecution(_)
             | Self::Refused(_)
-            | Self::Held(_)
-            | Self::Lapsed(_)
-            | Self::UnknownEvent(_)
-            | Self::Missing(_) => None,
+            | Self::Query(_) => None,
         }
     }
 }

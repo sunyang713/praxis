@@ -1,5 +1,5 @@
 use super::{Drawn, KEYS, Mode, Pane, Purpose, Shift, State, Time, screen, shapes};
-use praxis_core::{Detail as Act, Event, Graph, Name, Part, Standing, parts};
+use praxis_core::{Act, Event, Graph};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Constraint, Layout, Margin, Rect};
@@ -8,7 +8,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{
     Block, BorderType, Borders, List, ListItem, ListState, Paragraph, StatefulWidget, Widget, Wrap,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 const SPINNER: [&str; 4] = ["◐", "◓", "◑", "◒"];
 const FLIGHT: [Color; 2] = [Color::Cyan, Color::DarkGray];
@@ -17,7 +17,7 @@ const WORDS: [(&str, Color); 10] = [
     ("accepted", Color::Green),
     ("contested", Color::Yellow),
     ("revise", Color::Yellow),
-    ("queued", Color::Blue),
+    ("pending", Color::Blue),
     ("leased", Color::Cyan),
     ("in flight", Color::Cyan),
     ("focus", Color::Magenta),
@@ -26,15 +26,21 @@ const WORDS: [(&str, Color); 10] = [
     ("exit", Color::Red),
 ];
 
-fn words(state: &State, standings: &BTreeMap<String, Standing>, claim: &str) -> Vec<&'static str> {
-    let standing = standings.get(claim);
-    let live = &state.read.graph;
-    let leased = live.leased.iter().any(|(leased, _)| leased == claim);
+fn words(state: &State, claim: &str) -> Vec<&'static str> {
+    let graph = &state.read.graph;
+    let reading = graph.reading.get(claim);
+    let member = |set: &str| {
+        graph
+            .sets
+            .get(set)
+            .is_some_and(|members| members.contains(claim))
+    };
+    let leased = member("leased");
     [
         (
             true,
-            standing.map_or("replaced", |standing| {
-                if standing.accepted {
+            reading.map_or("replaced", |reading| {
+                if reading.accepted {
                     "accepted"
                 } else {
                     "not accepted"
@@ -42,19 +48,16 @@ fn words(state: &State, standings: &BTreeMap<String, Standing>, claim: &str) -> 
             }),
         ),
         (
-            standing.is_some_and(|standing| standing.contested),
+            reading.is_some_and(|reading| reading.contested),
             "contested",
         ),
         (
-            standing.is_some_and(|standing| standing.contradiction),
+            reading.is_some_and(|reading| reading.contradiction),
             "in a contradiction",
         ),
-        (
-            !leased && live.queued.iter().any(|(queued, _)| queued == claim),
-            "queued",
-        ),
+        (!leased && member("pending"), "pending"),
         (leased, "in flight"),
-        (state.read.focus.contains(claim), "focus"),
+        (state.focused.contains(claim), "focus"),
     ]
     .into_iter()
     .filter(|(on, _)| *on)
@@ -76,25 +79,6 @@ fn word(text: String, otherwise: Style) -> Span<'static> {
         .find(|(word, _)| text.trim_end() == *word || text.starts_with(&format!("{word} ")))
         .map_or(otherwise, |(_, color)| Style::new().fg(*color));
     Span::styled(text, style)
-}
-
-fn colored(text: &str, world: &Graph) -> Vec<Span<'static>> {
-    parts(text)
-        .into_iter()
-        .map(|(part, piece)| match part {
-            Part::Name
-                if piece.parse::<Name>().is_ok()
-                    && (world.sets.contains_key(&piece)
-                        || world.relations.contains_key(&piece)) =>
-            {
-                word(piece, Style::new())
-            }
-            Part::Name => Span::styled(piece, Style::new().red()),
-            Part::Space | Part::Paren | Part::Keyword | Part::All | Part::Literal => {
-                Span::raw(piece)
-            }
-        })
-        .collect()
 }
 
 fn age(now: i64, ts: &str) -> String {
@@ -138,10 +122,6 @@ pub(crate) struct Detail {
 pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
     let graph = &state.read.graph;
     let shapes = shapes(&state.world);
-    let until = match state.time {
-        Time::Live => i64::MAX,
-        Time::At(seq) => seq,
-    };
     let text = |line: Line<'static>| Detail {
         line,
         kind: Kind::Text,
@@ -152,21 +132,24 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
     };
     let heading = |title: &'static str| [gap(Line::from("")), gap(Line::from(title).bold())];
     let nothing = || gap(Line::from("—").dark_gray());
-    let words = words(state, &graph.standing, claim);
+    let words = words(state, claim);
     let statement = super::stated(graph, claim);
     let gutter = shapes
         .iter()
         .map(|(name, _)| name.to_string().chars().count())
+        .chain(["pairs".len()])
         .max()
         .unwrap_or(0)
         + 1;
-    let digits = graph
-        .events
-        .last()
-        .map_or(1, |entry| entry.seq.to_string().len());
+    let pairs: Vec<String> = graph
+        .pairs
+        .iter()
+        .filter(|pair| pair.claim == claim)
+        .map(|pair| crate::short(&pair.machine))
+        .collect();
     std::iter::once(text(Line::from(
         [
-            Span::raw(super::label(graph, claim)).bold(),
+            Span::raw(crate::label(graph, claim)).bold(),
             Span::raw("  "),
         ]
         .into_iter()
@@ -192,14 +175,14 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
         ])),
     ])
     .chain(shapes.iter().map(|(name, shape)| {
-        let pairs = state.world.relations.get(&name.to_string());
-        let forward: BTreeSet<&str> = pairs
+        let related = state.world.relations.get(&name.to_string());
+        let forward: BTreeSet<&str> = related
             .into_iter()
             .flatten()
             .filter(|(from, _)| from == claim)
             .map(|(_, to)| to.as_str())
             .collect();
-        let backward: BTreeSet<&str> = pairs
+        let backward: BTreeSet<&str> = related
             .into_iter()
             .flatten()
             .filter(|(_, to)| to == claim)
@@ -216,56 +199,66 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
             )),
         ]))
     }))
+    .chain([text(Line::from(vec![
+        Span::raw(format!("{:<gutter$}", "pairs")).dark_gray(),
+        Span::raw(if pairs.is_empty() {
+            "—".to_owned()
+        } else {
+            pairs.join(" ")
+        }),
+    ]))])
     .chain(heading("history"))
     .chain(
         graph
             .events
             .iter()
-            .filter(|event| {
-                event.seq <= until
-                    && (event.claim == claim
-                        || match &event.detail {
-                            Act::Claim(parts) => {
-                                parts.premises.contains(claim)
-                                    || parts.conclusion.as_deref() == Some(claim)
-                            }
-                            Act::Revise { of } => of == claim,
-                            Act::Execute(_) => false,
+            .filter(|event| match &event.act {
+                Act::Claim { claim: made } => {
+                    made == claim
+                        || graph.claims.get(made).is_some_and(|parts| {
+                            parts.premises.contains(claim)
+                                || parts.conclusion.as_deref() == Some(claim)
                         })
+                }
+                Act::Revise { revision, of } => revision == claim || of == claim,
+                Act::Execute { execution, .. } => graph
+                    .executions
+                    .iter()
+                    .any(|done| done.id == *execution && done.claim == claim),
+                Act::Assign { claim: on, .. } => on == claim,
+                Act::Unassign { assigns } => graph.events.iter().any(|assigned| {
+                    assigns.contains(&assigned.id)
+                        && matches!(&assigned.act, Act::Assign { claim: on, .. } if on == claim)
+                }),
+                Act::Declare { .. } => false,
             })
             .map(|event| {
-                let on = (event.claim != claim)
-                    .then(|| format!("on {} ", super::label(graph, &event.claim)))
-                    .unwrap_or_default();
                 text(Line::from(vec![
-                    Span::raw(format!("#{:<digits$} ", event.seq)).dark_gray(),
-                    Span::raw(format!("{:>4}  ", age(state.now, &event.ts))).dark_gray(),
-                    word(format!("{:<8}", event.detail.kind()), Style::new()),
-                    Span::raw(format!("{on}{}", change(graph, event))),
+                    Span::raw(format!("{} ", crate::short(&event.id))).dark_gray(),
+                    word(format!("{:<9}", event.act.word()), Style::new()),
+                    Span::raw(change(graph, event, state.now)),
                 ]))
             }),
     )
     .chain(heading("executions"))
     .chain({
         let shown: Vec<Detail> = graph
-            .events
+            .executions
             .iter()
             .rev()
-            .filter(|event| event.seq <= until && event.claim == claim)
-            .filter_map(|event| match &event.detail {
-                Act::Execute(execution) => Some(Detail {
-                    line: Line::from(vec![
-                        Span::raw(format!("#{:<digits$} ", event.seq)).dark_gray(),
-                        Span::raw(format!(
-                            "{} ",
-                            execution.work.machine.chars().take(6).collect::<String>()
-                        )),
-                        Span::raw(format!("{:>4}  ", age(state.now, &event.ts))).dark_gray(),
-                        word(ended(execution.code), Style::new()),
-                    ]),
-                    kind: Kind::Work(execution.id.clone()),
-                }),
-                Act::Claim(_) | Act::Revise { .. } => None,
+            .filter(|execution| execution.claim == claim)
+            .map(|execution| Detail {
+                line: Line::from(vec![
+                    Span::raw(format!("{} ", crate::short(&execution.machine))),
+                    Span::raw(format!("{:>4}  ", age(state.now, &execution.time))).dark_gray(),
+                    word(ended(execution.code), Style::new()),
+                    if graph.counted.contains(&execution.id) {
+                        Span::raw("")
+                    } else {
+                        Span::raw("  not counted here").dark_gray()
+                    },
+                ]),
+                kind: Kind::Work(execution.id.clone()),
             })
             .collect();
         if shown.is_empty() {
@@ -295,7 +288,7 @@ fn ids(graph: &Graph, set: &BTreeSet<&str>) -> String {
         .order
         .iter()
         .filter(|id| set.contains(id.as_str()))
-        .map(|id| super::label(graph, id))
+        .map(|id| crate::label(graph, id))
         .collect();
     if listed.is_empty() {
         "—".to_owned()
@@ -304,19 +297,45 @@ fn ids(graph: &Graph, set: &BTreeSet<&str>) -> String {
     }
 }
 
-fn change(graph: &Graph, event: &Event) -> String {
-    match &event.detail {
-        Act::Claim(_) => super::stated(graph, &event.claim)
-            .lines()
-            .next()
-            .unwrap_or_default()
-            .to_owned(),
-        Act::Revise { of } => format!("of {}", super::label(graph, of)),
-        Act::Execute(execution) => format!(
+fn change(graph: &Graph, event: &Event, now: i64) -> String {
+    match &event.act {
+        Act::Claim { claim } => format!(
             "{} {}",
-            execution.work.machine.chars().take(6).collect::<String>(),
-            ended(execution.code)
+            crate::label(graph, claim),
+            super::stated(graph, claim)
+                .lines()
+                .next()
+                .unwrap_or_default()
         ),
+        Act::Revise { revision, of } => format!(
+            "{} of {}",
+            crate::label(graph, revision),
+            crate::label(graph, of)
+        ),
+        Act::Execute { execution, .. } => graph
+            .executions
+            .iter()
+            .find(|done| done.id == *execution)
+            .map_or_else(String::new, |done| {
+                format!(
+                    "{} {} {} {}",
+                    crate::label(graph, &done.claim),
+                    crate::short(&done.machine),
+                    ended(done.code),
+                    age(now, &done.time)
+                )
+            }),
+        Act::Assign { claim, machine } => format!(
+            "{} to {}",
+            crate::label(graph, claim),
+            crate::short(machine)
+        ),
+        Act::Unassign { assigns } => assigns
+            .iter()
+            .map(|assign| crate::short(assign))
+            .collect::<Vec<_>>()
+            .join(" "),
+        Act::Declare { environment } => crate::short(environment),
     }
 }
 
@@ -355,8 +374,6 @@ impl Widget for &State {
         let screen = screen(self);
         let shapes = shapes(&self.world);
         let graph = &self.read.graph;
-        let standings = &graph.standing;
-        let flying = |claim: &str| graph.leased.iter().any(|(leased, _)| leased == claim);
 
         let current = self.relation.checked_rem(shapes.len());
         let query = Line::from(
@@ -371,15 +388,28 @@ impl Widget for &State {
                         span.dark_gray()
                     }
                 })
-                .chain([Span::raw("  ")])
-                .chain(colored(&self.query.term().to_string(), &self.world))
+                .chain([Span::raw("  "), Span::raw(self.query.term().to_string())])
                 .collect::<Vec<_>>(),
         );
-        let badge = match self.time {
-            Time::Live => Span::raw(format!("live #{}", graph.seq)).dark_gray(),
-            Time::At(seq) => Span::raw(format!(
-                "at #{seq} of #{}, read-only",
-                graph.events.last().map_or(0, |entry| entry.seq)
+        let environment = graph.environment.as_deref().map_or_else(
+            || "no environment".to_owned(),
+            |environment| format!("env {}", crate::short(environment)),
+        );
+        let badge = match &self.time {
+            Time::Live => Span::raw(format!(
+                "{environment} · live {}",
+                graph
+                    .event
+                    .as_deref()
+                    .map_or_else(|| "empty".to_owned(), crate::short)
+            ))
+            .dark_gray(),
+            Time::At(event) => Span::raw(format!(
+                "{environment} · at {} of {}, read-only",
+                crate::short(event),
+                self.line
+                    .last()
+                    .map_or_else(String::new, |head| crate::short(head))
             ))
             .black()
             .on_yellow(),
@@ -391,20 +421,12 @@ impl Widget for &State {
                     graph
                         .events
                         .iter()
-                        .find(|entry| Time::At(entry.seq) == self.time)
+                        .find(|entry| Time::At(entry.id.clone()) == self.time)
                         .map(|entry| {
-                            let change = change(graph, entry);
-                            let named = super::label(graph, &entry.claim);
                             [
                                 Span::raw(" "),
-                                word(entry.detail.kind().to_owned(), Style::new()),
-                                Span::raw(
-                                    [named.as_str(), change.as_str()]
-                                        .into_iter()
-                                        .filter(|piece| !piece.is_empty())
-                                        .map(|piece| format!(" {piece}"))
-                                        .collect::<String>(),
-                                ),
+                                word(entry.act.word().to_owned(), Style::new()),
+                                Span::raw(format!(" {}", change(graph, entry, self.now))),
                             ]
                         })
                         .into_iter()
@@ -500,12 +522,12 @@ impl Widget for &State {
                     .for_each(|placed| {
                         let x = list.x.saturating_add(cell(placed.x - left));
                         let label = Line::from(Span::styled(
-                            format!(" {} ", super::label(graph, &placed.claim)),
-                            Style::new().fg(match standings.get(&placed.claim) {
+                            format!(" {} ", crate::label(graph, &placed.claim)),
+                            Style::new().fg(match graph.reading.get(&placed.claim) {
                                 None => Color::DarkGray,
-                                Some(standing) if standing.contradiction => Color::Red,
-                                Some(standing) if standing.contested => Color::Yellow,
-                                Some(standing) if standing.accepted => Color::Green,
+                                Some(reading) if reading.contradiction => Color::Red,
+                                Some(reading) if reading.contested => Color::Yellow,
+                                Some(reading) if reading.accepted => Color::Green,
                                 Some(_) => Color::Reset,
                             }),
                         ));
@@ -527,31 +549,26 @@ impl Widget for &State {
                     ListItem::new(Line::from(
                         [Span::raw(row.before.clone()).dark_gray()]
                             .into_iter()
-                            .chain(
-                                words(self, standings, claim)
-                                    .into_iter()
-                                    .enumerate()
-                                    .flat_map(|(index, state)| {
-                                        [
-                                            match (state, index) {
-                                                ("in flight", _) => Span::styled(
-                                                    SPINNER
-                                                        .get(self.tick % SPINNER.len())
-                                                        .copied()
-                                                        .unwrap_or(" "),
-                                                    Style::new().cyan(),
-                                                ),
-                                                (_, 0) => {
-                                                    word(format!("{state:<12}"), Style::new())
-                                                }
-                                                (_, _) => word(state.to_owned(), Style::new()),
-                                            },
-                                            Span::raw(" "),
-                                        ]
-                                    }),
-                            )
+                            .chain(words(self, claim).into_iter().enumerate().flat_map(
+                                |(index, state)| {
+                                    [
+                                        match (state, index) {
+                                            ("in flight", _) => Span::styled(
+                                                SPINNER
+                                                    .get(self.tick % SPINNER.len())
+                                                    .copied()
+                                                    .unwrap_or(" "),
+                                                Style::new().cyan(),
+                                            ),
+                                            (_, 0) => word(format!("{state:<12}"), Style::new()),
+                                            (_, _) => word(state.to_owned(), Style::new()),
+                                        },
+                                        Span::raw(" "),
+                                    ]
+                                },
+                            ))
                             .chain([
-                                Span::raw(format!("{} ", super::label(graph, claim))).dark_gray(),
+                                Span::raw(format!("{} ", crate::label(graph, claim))).dark_gray(),
                                 Span::raw(
                                     super::stated(graph, claim)
                                         .lines()
@@ -580,7 +597,12 @@ impl Widget for &State {
             .border_style(Style::new().dark_gray());
         let ring = pane.inner(side);
         pane.render(side, buf);
-        if screen.claim().is_some_and(|claim| flying(&claim)) {
+        if screen.claim().is_some_and(|claim| {
+            graph
+                .sets
+                .get("leased")
+                .is_some_and(|leased| leased.contains(&claim))
+        }) {
             Block::bordered()
                 .border_type(BorderType::Rounded)
                 .border_style(
@@ -658,19 +680,14 @@ impl Widget for &State {
                         Purpose::Search => "search".to_owned(),
                         Purpose::Claim => "new claim".to_owned(),
                         Purpose::Revise { claim } => {
-                            format!("revise {}", super::label(graph, claim))
+                            format!("revise {}", crate::label(graph, claim))
                         }
+                        Purpose::Declare => "machine files, by path".to_owned(),
                     }
                 ))
                 .bold()]
                 .into_iter()
-                .chain(match prompt.purpose {
-                    Purpose::Query => colored(&prompt.text, &self.world),
-                    Purpose::Search | Purpose::Claim | Purpose::Revise { .. } => {
-                        vec![Span::raw(prompt.text.clone())]
-                    }
-                })
-                .chain([Span::raw("▏")])
+                .chain([Span::raw(prompt.text.clone()), Span::raw("▏")])
                 .chain(
                     prompt
                         .error

@@ -1,6 +1,6 @@
 use super::shell::{Shell, perform, read};
 use super::{Input, Page, State, Time};
-use praxis_core::{Interface, Name, Of, Place, open, trace};
+use praxis_core::{Name, Of, Place, open, trace};
 use ratatui::crossterm::event::{
     self, Event, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
     PushKeyboardEnhancementFlags,
@@ -9,6 +9,7 @@ use ratatui::crossterm::execute;
 use ratatui::crossterm::terminal::{
     EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
 };
+use std::env;
 use std::error::Error;
 use std::io;
 use std::ops::ControlFlow;
@@ -17,7 +18,6 @@ use std::process::{Command, ExitCode, Stdio};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use std::{env, fs};
 
 const TICK: Duration = Duration::from_secs(1);
 
@@ -53,28 +53,18 @@ pub fn main(args: &[String]) -> ExitCode {
             .parent()
             .ok_or("the store's folder has no parent")?
             .to_owned();
-        let exe = env::current_exe()?.canonicalize()?;
-        let focus = store.dir.join("focus");
-        fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&focus)?;
         let (inputs, ends) = mpsc::channel();
         let (page, pages) = mpsc::channel();
         let shell = Shell {
-            by: Interface {
-                name: "tui".to_owned(),
-                abbrev: crate::abbrev(&fs::read(&exe)?),
-                client: None,
-            },
-            praxis: exe,
+            praxis: env::current_exe()?.canonicalize()?,
             root: root.clone(),
             home: home.clone(),
+            start: start.clone(),
+            person: crate::person(&home),
             page,
-            focus,
         };
         let first = State::new(
-            read(&store, &shell.focus, Time::Live)?,
+            read(&store, None, None, &Time::Live)?,
             "focus".parse::<Name>()?,
             store.dir.strip_prefix(&home).ok().map_or_else(
                 || store.dir.display().to_string(),

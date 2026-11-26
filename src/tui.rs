@@ -9,20 +9,11 @@ use layer::{Layers, Toward};
 pub use main::main;
 use praxis_core::{Graph, Name, Rel, Set, Term, query};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ModifierKeyCode};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug)]
 pub struct Read {
     pub graph: Graph,
-    pub focus: BTreeSet<String>,
-}
-
-fn label(graph: &Graph, claim: &str) -> String {
-    graph
-        .order
-        .iter()
-        .position(|id| id == claim)
-        .map_or_else(|| claim.to_owned(), |n| format!("px-{}", n + 1))
 }
 
 fn stated(graph: &Graph, claim: &str) -> String {
@@ -31,31 +22,32 @@ fn stated(graph: &Graph, claim: &str) -> String {
             .order
             .iter()
             .filter(|id| parts.premises.contains(*id))
-            .map(|id| label(graph, id))
+            .map(|id| crate::label(graph, id))
             .collect::<Vec<_>>()
             .join(", ");
         match (parts.premises.is_empty(), &parts.conclusion) {
             (true, _) => String::from_utf8_lossy(&parts.statement).into_owned(),
             (false, Some(conclusion)) => {
-                format!("{{{premises}}} ⇒ {}", label(graph, conclusion))
+                format!("{{{premises}}} ⇒ {}", crate::label(graph, conclusion))
             }
             (false, None) => format!("{{{premises}}}, no conclusion"),
         }
     })
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Time {
     Live,
-    At(i64),
+    At(String),
 }
 
 #[derive(Clone, Debug)]
 pub enum Input {
     Key(KeyEvent),
     Tick { now: i64 },
-    Read(Read),
+    Read(Box<Read>),
     Created(String),
+    Declared(String),
     Failed(String),
 }
 
@@ -63,11 +55,11 @@ pub enum Input {
 pub enum Effect {
     Read(Time),
     Write(Write),
-    Enqueue(Vec<String>),
-    Reconcile,
+    Assign(Vec<String>),
+    Reconcile(Vec<String>),
+    Declare(Vec<String>),
     Page(String),
     Follow(String),
-    Focus(BTreeSet<String>),
     Quit,
 }
 
@@ -214,6 +206,7 @@ enum Purpose {
     Search,
     Claim,
     Revise { claim: String },
+    Declare,
 }
 
 #[derive(Clone, Debug)]
@@ -247,7 +240,11 @@ pub struct State {
     read: Read,
     store: String,
     focus: Name,
+    focused: BTreeSet<String>,
     world: Graph,
+    head: Option<String>,
+    environment: Option<String>,
+    line: Vec<String>,
     query: Query,
     crumbs: Vec<Set>,
     relation: usize,
@@ -262,7 +259,7 @@ pub struct State {
     now: i64,
 }
 
-fn world(read: &Read, focus: &Name) -> Graph {
+fn world(read: &Read, focus: &Name, focused: &BTreeSet<String>) -> Graph {
     Graph {
         sets: read
             .graph
@@ -271,7 +268,7 @@ fn world(read: &Read, focus: &Name) -> Graph {
             .into_iter()
             .chain([(
                 focus.to_string(),
-                read.focus
+                focused
                     .iter()
                     .filter(|id| read.graph.current.contains(*id))
                     .cloned()
@@ -282,13 +279,30 @@ fn world(read: &Read, focus: &Name) -> Graph {
     }
 }
 
+const NO_ENVIRONMENT: &str =
+    "no environment, so nothing reads as accepted: D declares one, you among it";
+
 impl State {
     pub fn new(read: Read, focus: Name, store: String, now: i64) -> Self {
         Self {
-            world: world(&read, &focus),
+            world: world(&read, &focus, &BTreeSet::new()),
+            head: read.graph.event.clone(),
+            environment: read.graph.environment.clone(),
+            line: read
+                .graph
+                .events
+                .iter()
+                .map(|event| event.id.clone())
+                .collect(),
+            message: read
+                .graph
+                .environments
+                .is_empty()
+                .then(|| NO_ENVIRONMENT.to_owned()),
             read,
             store,
             focus,
+            focused: BTreeSet::new(),
             query: Query {
                 base: Set::All,
                 narrow: Vec::new(),
@@ -302,10 +316,21 @@ impl State {
             shift: Shift::Unreported,
             time: Time::Live,
             mode: Mode::Normal,
-            message: None,
             tick: 0,
             now,
         }
+    }
+
+    pub fn head(&self) -> Option<&str> {
+        self.head.as_deref()
+    }
+
+    pub fn environment(&self) -> Option<&str> {
+        self.environment.as_deref()
+    }
+
+    pub fn graph(&self) -> &Graph {
+        &self.read.graph
     }
 
     fn told(self, message: impl Into<String>) -> (Self, Vec<Effect>) {
@@ -320,23 +345,6 @@ impl State {
 
     fn queried(self, query: Query) -> (Self, Vec<Effect>) {
         (Self { query, ..self }, Vec::new())
-    }
-
-    fn enqueued(self, claims: Vec<String>) -> (Self, Vec<Effect>) {
-        (
-            Self {
-                message: Some(format!(
-                    "queued {}",
-                    claims
-                        .iter()
-                        .map(|claim| label(&self.read.graph, claim))
-                        .collect::<Vec<_>>()
-                        .join(" ")
-                )),
-                ..self
-            },
-            vec![Effect::Enqueue(claims), Effect::Read(Time::Live)],
-        )
     }
 
     fn prompted(self, purpose: Purpose, text: String) -> (Self, Vec<Effect>) {
@@ -420,6 +428,22 @@ impl State {
             ),
         }
     }
+
+    fn chosen(&self) -> Vec<String> {
+        let focused: Vec<String> = self
+            .read
+            .graph
+            .order
+            .iter()
+            .filter(|id| self.focused.contains(*id) && self.read.graph.current.contains(*id))
+            .cloned()
+            .collect();
+        if focused.is_empty() {
+            screen(self).claim().into_iter().collect()
+        } else {
+            focused
+        }
+    }
 }
 
 enum Drawn {
@@ -484,13 +508,19 @@ fn screen(state: &State) -> Screen {
                         Drawing::Tree => Drawn::Rows(draw::rows(&order, &edges)),
                         Drawing::Layers => {
                             let graph = &state.read.graph;
-                            let labels: Vec<String> =
-                                order.iter().map(|claim| label(graph, claim)).collect();
+                            let ids: BTreeMap<String, &String> = order
+                                .iter()
+                                .map(|claim| (crate::label(graph, claim), claim))
+                                .collect();
+                            let labels: Vec<String> = order
+                                .iter()
+                                .map(|claim| crate::label(graph, claim))
+                                .collect();
                             let layers = layer::layout(
                                 &labels,
                                 &edges
                                     .iter()
-                                    .map(|(a, b)| (label(graph, a), label(graph, b)))
+                                    .map(|(a, b)| (crate::label(graph, a), crate::label(graph, b)))
                                     .collect(),
                             );
                             Drawn::Layers(Layers {
@@ -498,14 +528,10 @@ fn screen(state: &State) -> Screen {
                                     .placed
                                     .into_iter()
                                     .map(|placed| layer::Placed {
-                                        claim: placed
-                                            .claim
-                                            .strip_prefix("px-")
-                                            .and_then(|n| n.parse::<usize>().ok())
-                                            .and_then(|n| n.checked_sub(1))
-                                            .and_then(|index| graph.order.get(index))
-                                            .cloned()
-                                            .unwrap_or_else(|| placed.claim.clone()),
+                                        claim: ids.get(&placed.claim).map_or_else(
+                                            || placed.claim.clone(),
+                                            |id| (*id).clone(),
+                                        ),
                                         ..placed
                                     })
                                     .collect(),
@@ -677,7 +703,7 @@ const KEYS: &[Key] = &[
                         Way::Down => named,
                         Way::Up => Rel::Converse(Box::new(named)),
                     };
-                    let x = label(&state.read.graph, &x);
+                    let x = crate::label(&state.read.graph, &x);
                     let base = Set::Union(
                         Box::new(Set::Claim(x.clone())),
                         Box::new(Set::Image(
@@ -740,11 +766,15 @@ const KEYS: &[Key] = &[
         help: "focus or unfocus the claim",
         act: |state| {
             state.on_claim(|state, x| {
-                let effects = vec![
-                    Effect::Focus(&state.read.focus ^ &BTreeSet::from([x])),
-                    Effect::Read(state.time),
-                ];
-                (state, effects)
+                let focused = &state.focused ^ &BTreeSet::from([x]);
+                (
+                    State {
+                        world: world(&state.read, &state.focus, &focused),
+                        focused,
+                        ..state
+                    },
+                    Vec::new(),
+                )
             })
         },
     },
@@ -785,6 +815,13 @@ const KEYS: &[Key] = &[
         act: |state| state.toggled("(minus * accepted)"),
     },
     Key {
+        codes: &[KeyCode::Char('p')],
+        control: false,
+        label: "p",
+        help: "only claims pending, or all",
+        act: |state| state.toggled("pending"),
+    },
+    Key {
         codes: &[KeyCode::Char('i')],
         control: false,
         label: "i",
@@ -799,6 +836,36 @@ const KEYS: &[Key] = &[
         act: |state| state.toggled("focus"),
     },
     Key {
+        codes: &[KeyCode::Char('e')],
+        control: false,
+        label: "e",
+        help: "next environment",
+        act: |state| {
+            let environments = &state.read.graph.environments;
+            let next = environments
+                .iter()
+                .position(|environment| Some(environment) == state.environment.as_ref())
+                .map_or(0, |at| at + 1)
+                .checked_rem(environments.len())
+                .and_then(|at| environments.get(at))
+                .cloned();
+            match next {
+                Some(environment) => {
+                    let time = state.time.clone();
+                    (
+                        State {
+                            message: Some(format!("environment {}", crate::short(&environment))),
+                            environment: Some(environment),
+                            ..state
+                        },
+                        vec![Effect::Read(time)],
+                    )
+                }
+                None => state.told("no environment: D declares one"),
+            }
+        },
+    },
+    Key {
         codes: &[KeyCode::Char('w')],
         control: false,
         label: "w",
@@ -806,7 +873,7 @@ const KEYS: &[Key] = &[
         act: |state| {
             state.on_claim(|state, x| {
                 let rows = view::detail(&state, &x);
-                let named = label(&state.read.graph, &x);
+                let named = crate::label(&state.read.graph, &x);
                 let chosen = match state.pane {
                     Pane::Detail(row) => view::stop(&rows, row)
                         .and_then(|at| rows.get(at))
@@ -822,7 +889,7 @@ const KEYS: &[Key] = &[
                         state
                             .read
                             .graph
-                            .leased
+                            .leases
                             .iter()
                             .any(|(claim, _)| *claim == x)
                             .then(|| Effect::Follow(x.clone()))
@@ -834,8 +901,8 @@ const KEYS: &[Key] = &[
                             .executions
                             .iter()
                             .rev()
-                            .find(|(claim, _)| *claim == x)
-                            .map(|(_, execution)| Effect::Page(execution.id.clone()))
+                            .find(|execution| execution.claim == x)
+                            .map(|execution| Effect::Page(execution.id.clone()))
                     });
                 if let Some(page) = page {
                     (state, vec![page])
@@ -877,30 +944,27 @@ const KEYS: &[Key] = &[
         },
     },
     Key {
+        codes: &[KeyCode::Char('D')],
+        control: false,
+        label: "D",
+        help: "declare machines into the environment, by path",
+        act: |state| state.live(|state| state.prompted(Purpose::Declare, String::new())),
+    },
+    Key {
         codes: &[KeyCode::Char('M')],
         control: false,
         label: "M",
-        help: "queue the focused claims, else this one",
+        help: "assign the focused claims, else this one, to its machines",
         act: |state| {
             state.live(|state| {
-                let focused: Vec<String> = state
-                    .world
-                    .sets
-                    .get(&state.focus.to_string())
-                    .map_or_else(Vec::new, |focus| {
-                        state
-                            .read
-                            .graph
-                            .order
-                            .iter()
-                            .filter(|id| focus.contains(*id))
-                            .cloned()
-                            .collect()
-                    });
-                if focused.is_empty() {
-                    state.on_claim(|state, x| state.enqueued(vec![x]))
+                let chosen = state.chosen();
+                if chosen.is_empty() {
+                    state.told("no claim under the cursor")
                 } else {
-                    state.enqueued(focused)
+                    (
+                        state,
+                        vec![Effect::Assign(chosen), Effect::Read(Time::Live)],
+                    )
                 }
             })
         },
@@ -909,16 +973,24 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Char('W')],
         control: false,
         label: "W",
-        help: "reconcile: start each queued machine",
+        help: "reconcile the claims on screen",
         act: |state| {
-            state.live(|state| {
-                (
+            state.live(|state| match query(&state.world, &state.query.term()) {
+                Ok(claims) if claims.is_empty() => state.told("no claims on screen"),
+                Ok(claims) => (
                     State {
                         message: Some("reconciling".to_owned()),
                         ..state
                     },
-                    vec![Effect::Reconcile],
-                )
+                    vec![Effect::Reconcile(claims)],
+                ),
+                Err(unknown) => (
+                    State {
+                        message: Some(unknown.to_string()),
+                        ..state
+                    },
+                    Vec::new(),
+                ),
             })
         },
     },
@@ -937,40 +1009,26 @@ const KEYS: &[Key] = &[
         label: "[",
         help: "time: one event earlier",
         act: |state| {
-            let before = |seq: i64| {
-                state
-                    .read
-                    .graph
-                    .events
-                    .iter()
-                    .map(|entry| entry.seq)
-                    .filter(|earlier| *earlier < seq)
-                    .last()
-                    .unwrap_or(0)
+            let here = match &state.time {
+                Time::Live => state.line.len().checked_sub(1),
+                Time::At(event) => state.line.iter().position(|id| id == event),
             };
-            let back = |state: State, seq: i64| {
-                (
-                    State {
-                        time: Time::At(seq),
-                        ..state
-                    },
-                    vec![Effect::Read(Time::At(seq))],
-                )
-            };
-            match (
-                state.time,
-                state.read.graph.events.last().map(|entry| entry.seq),
-            ) {
-                (Time::Live, Some(head)) => {
-                    let seq = before(head);
-                    back(state, seq)
+            match here
+                .and_then(|at| at.checked_sub(1))
+                .and_then(|at| state.line.get(at))
+            {
+                Some(event) => {
+                    let time = Time::At(event.clone());
+                    (
+                        State {
+                            time: time.clone(),
+                            ..state
+                        },
+                        vec![Effect::Read(time)],
+                    )
                 }
-                (Time::Live, None) => state.told("the log is empty"),
-                (Time::At(0), _) => state.told("before the first event"),
-                (Time::At(seq), _) => {
-                    let seq = before(seq);
-                    back(state, seq)
-                }
+                None if state.line.is_empty() => state.told("the log is empty"),
+                None => state.told("the first event"),
             }
         },
     },
@@ -979,22 +1037,19 @@ const KEYS: &[Key] = &[
         control: false,
         label: "]",
         help: "time: one event later, up to live",
-        act: |state| match state.time {
+        act: |state| match &state.time {
             Time::Live => state.told("live"),
-            Time::At(seq) => {
-                let head = state.read.graph.events.last().map(|entry| entry.seq);
+            Time::At(event) => {
                 let next = state
-                    .read
-                    .graph
-                    .events
+                    .line
                     .iter()
-                    .map(|entry| entry.seq)
-                    .find(|later| *later > seq)
-                    .filter(|later| Some(*later) != head)
-                    .map_or(Time::Live, Time::At);
+                    .position(|id| id == event)
+                    .and_then(|at| state.line.get(at + 1))
+                    .filter(|later| Some(*later) != state.line.last())
+                    .map_or(Time::Live, |later| Time::At(later.clone()));
                 (
                     State {
-                        time: next,
+                        time: next.clone(),
                         ..state
                     },
                     vec![Effect::Read(next)],
@@ -1036,7 +1091,7 @@ const KEYS: &[Key] = &[
 pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
     match input {
         Input::Tick { now } => {
-            let time = state.time;
+            let time = state.time.clone();
             (
                 State {
                     tick: state.tick.wrapping_add(1),
@@ -1046,20 +1101,54 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                 vec![Effect::Read(time)],
             )
         }
-        Input::Read(read) => (
-            State {
-                world: world(&read, &state.focus),
-                read,
-                ..state
-            },
-            Vec::new(),
-        ),
+        Input::Read(read) => {
+            let live = state.time == Time::Live;
+            (
+                State {
+                    world: world(&read, &state.focus, &state.focused),
+                    head: if live {
+                        read.graph.event.clone()
+                    } else {
+                        state.head.clone()
+                    },
+                    line: if live {
+                        read.graph
+                            .events
+                            .iter()
+                            .map(|event| event.id.clone())
+                            .collect()
+                    } else {
+                        state.line.clone()
+                    },
+                    environment: read
+                        .graph
+                        .environment
+                        .clone()
+                        .or_else(|| state.environment.clone()),
+                    message: state.message.clone().or_else(|| {
+                        (live && read.graph.environments.is_empty())
+                            .then(|| NO_ENVIRONMENT.to_owned())
+                    }),
+                    read: *read,
+                    ..state
+                },
+                Vec::new(),
+            )
+        }
         Input::Created(claim) => (
             State {
                 cursor: Some(claim),
                 ..state
             },
             Vec::new(),
+        ),
+        Input::Declared(environment) => (
+            State {
+                message: Some(format!("environment {}", crate::short(&environment))),
+                environment: Some(environment),
+                ..state
+            },
+            vec![Effect::Read(Time::Live)],
         ),
         Input::Failed(message) => state.told(message),
         Input::Key(key) => {
@@ -1119,6 +1208,9 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                     };
                     match (key.code, control, text.is_empty(), prompt.purpose.clone()) {
                         (KeyCode::Enter, _, true, Purpose::Search) => searched(normal, None),
+                        (KeyCode::Enter, _, true, Purpose::Declare) => {
+                            (normal, vec![Effect::Declare(Vec::new())])
+                        }
                         (KeyCode::Esc, _, _, _)
                         | (KeyCode::Char('c'), true, _, _)
                         | (KeyCode::Enter, _, true, _) => (normal, Vec::new()),
@@ -1170,6 +1262,12 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                                 of: claim,
                                 statement: text,
                             }),
+                        ),
+                        (KeyCode::Enter, _, false, Purpose::Declare) => (
+                            normal,
+                            vec![Effect::Declare(
+                                text.split_whitespace().map(str::to_owned).collect(),
+                            )],
                         ),
                         (_other, _, _, _) => (state, Vec::new()),
                     }

@@ -1,27 +1,39 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use praxis_core::{Interface, Parts, Place, Point, Store};
-use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
+use praxis_core::{Machine, Parts, Place, Revision, Store};
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn praxis(dir: &Path, home: &Path, args: &[&str]) -> (Option<i32>, String, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_praxis"))
+const KEY: &str =
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHRlc3Qta2V5LWZvci1wcmF4aXMtdGVzdHMtMDAwMA== tester\n";
+
+fn root(name: &str) -> PathBuf {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("praxis-cli-{name}"));
+    root.exists()
+        .then(|| std::fs::remove_dir_all(&root).unwrap());
+    std::fs::create_dir_all(root.join("home/.ssh")).unwrap();
+    std::fs::write(root.join("home/.ssh/id_ed25519.pub"), KEY).unwrap();
+    root
+}
+
+fn praxis(root: &Path, start: &Path, args: &[&str]) -> (String, String, Option<i32>) {
+    let ran = Command::new(env!("CARGO_BIN_EXE_praxis"))
         .args(args)
-        .current_dir(dir)
-        .env("HOME", home)
+        .current_dir(start)
+        .env("HOME", root.join("home"))
         .output()
         .unwrap();
     (
-        output.status.code(),
-        String::from_utf8_lossy(&output.stdout).into_owned(),
-        String::from_utf8_lossy(&output.stderr).into_owned(),
+        String::from_utf8(ran.stdout).unwrap(),
+        String::from_utf8(ran.stderr).unwrap(),
+        ran.status.code(),
     )
 }
 
-fn stated(statement: &str) -> Parts {
+fn stated(text: &str) -> Parts {
     Parts {
-        statement: statement.as_bytes().to_vec(),
+        statement: text.as_bytes().to_vec(),
         ..Parts::default()
     }
 }
@@ -34,200 +46,186 @@ fn gives(premises: &[&String], conclusion: Option<&String>) -> Parts {
     }
 }
 
-fn install(store: &Store, script: &str) -> String {
-    let folder = store.dir.join("machines");
-    std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(folder.join("the-machine"), script).unwrap();
-    std::fs::set_permissions(
-        folder.join("the-machine"),
-        std::fs::Permissions::from_mode(0o755),
-    )
-    .unwrap();
-    praxis_core::at(store, Point::Live, &|_| true)
+fn last(store: &Store) -> Vec<String> {
+    praxis::followed(store, None, None)
         .unwrap()
-        .machines
-        .into_keys()
-        .next()
-        .unwrap()
+        .event
+        .into_iter()
+        .collect()
 }
 
-const USAGE: &str = "usage: praxis tui [--store DIR]\n       praxis mcp\n       praxis work [--store DIR]\n       praxis enqueue [--store DIR] <claim>\n       praxis diff [--store DIR] <earlier seq> <later seq>\n";
-
 #[test]
-fn enqueue_finds_the_store_from_where_it_starts_and_queues_the_claim_for_each_machine() {
-    let root = std::env::temp_dir().join(format!("praxis-cli-enqueue-{}", std::process::id()));
-    let (deep, home) = (root.join("project/src"), root.join("home"));
+fn declare_assign_and_reconcile_find_the_store_from_where_they_start() {
+    let root = root("reconcile");
+    let project = root.join("project");
+    let deep = project.join("a/b");
     std::fs::create_dir_all(&deep).unwrap();
-    std::fs::create_dir_all(&home).unwrap();
-    let mut store = praxis_core::open(Place::At(&root.join("project"))).unwrap();
-    let claim = praxis_core::claim(&mut store, &stated("Peak load is 60,000")).unwrap();
+    let mut store = praxis_core::open(Place::At(&project)).unwrap();
+    let parents = last(&store);
+    let claim = praxis_core::claim(&mut store, &parents, &stated("Peak load is 60,000"))
+        .unwrap()
+        .id;
+    let script = "#!/bin/sh\ncat >/dev/null\nexit 0\n";
+    std::fs::write(deep.join("accepts"), script).unwrap();
+    let machine = praxis_core::hash(script.as_bytes());
+    let (declared, _, code) = praxis(&root, &deep, &["declare", "--me", "accepts"]);
+    assert_eq!(code, Some(0), "{declared}");
+    let graph = praxis::followed(&store, None, None).unwrap();
     assert_eq!(
-        praxis(&deep, &home, &["enqueue", "px-1"]),
         (
-            Some(1),
-            String::new(),
-            format!(
-                "praxis: no machine in {} to queue for\n",
-                root.canonicalize()
-                    .unwrap()
-                    .join("project/.praxis/machines")
-                    .display()
-            )
+            graph.environment.as_deref(),
+            graph.machines.len(),
+            graph.machines.contains(&machine)
+        ),
+        (Some(declared.trim()), 2, true),
+        "the environment holds the machine and the person"
+    );
+    let (unpaired, _, _) = praxis(&root, &deep, &["reconcile"]);
+    assert_eq!(unpaired.lines().next(), Some("nothing pending"));
+    let (assigned, _, code) = praxis(&root, &deep, &["assign", "px-1", "accepts"]);
+    assert_eq!(code, Some(0), "{assigned}");
+    let (reconciled, err, code) = praxis(&root, &deep, &["reconcile"]);
+    assert_eq!(
+        (reconciled.lines().next(), err.as_str(), code),
+        (
+            Some(format!("px-1 {}: accepted", &machine[..8]).as_str()),
+            "",
+            Some(0)
         )
     );
-    let machine = install(&store, "#!/bin/sh\nprintf done\n");
+    let graph = praxis::followed(&store, None, None).unwrap();
     assert_eq!(
-        praxis(&deep, &home, &["enqueue", "px-1"]),
-        (Some(0), String::new(), String::new())
+        reconciled.lines().nth(1).map(str::to_owned),
+        graph.event.map(|event| format!("at {event}"))
     );
+    assert!(graph.accepted.contains(&claim), "{:?}", graph.accepted);
+    let (again, _, code) = praxis(&root, &deep, &["reconcile"]);
     assert_eq!(
-        praxis_core::at(&store, Point::Live, &|_| true)
-            .unwrap()
-            .queued,
-        [(claim, machine)]
+        (again.lines().next(), code),
+        (Some("nothing pending"), Some(0))
     );
-    assert_eq!(
-        praxis(&deep, &home, &["enqueue", "px-2"]),
-        (Some(1), String::new(), "praxis: no claim px-2\n".into())
-    );
-    assert_eq!(
-        praxis(&deep, &home, &["run", "px-1"]),
-        (Some(1), String::new(), USAGE.into())
-    );
-    assert_eq!(
-        praxis(&deep, &home, &[]),
-        (Some(1), String::new(), USAGE.into())
-    );
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 #[test]
-fn work_reconciles_the_queue_and_a_second_on_the_store_is_refused() {
-    let root = std::env::temp_dir().join(format!("praxis-cli-work-{}", std::process::id()));
-    let home = root.join("home");
-    std::fs::create_dir_all(&home).unwrap();
-    let mut store = praxis_core::open(Place::At(&home)).unwrap();
-    let first = praxis_core::claim(&mut store, &stated("first")).unwrap();
-    let then = praxis_core::claim(&mut store, &stated("then")).unwrap();
-    let go = root.join("go");
-    let hash = install(
-        &store,
-        &format!(
-            "#!/bin/sh\ni=0; while [ ! -e '{}' ] && [ $i -lt 200 ]; do i=$((i+1)); sleep 0.05; done; printf done\n",
-            go.display()
-        ),
-    );
-    praxis_core::enqueue(
-        &mut store,
-        &[(then.clone(), hash.clone()), (first.clone(), hash.clone())],
-    )
-    .unwrap();
-    let working = Command::new(env!("CARGO_BIN_EXE_praxis"))
-        .arg("work")
-        .current_dir(&root)
-        .env("HOME", &home)
-        .stdout(std::process::Stdio::piped())
-        .spawn()
-        .unwrap();
-    (0..200)
-        .find(|_| {
-            std::thread::sleep(std::time::Duration::from_millis(25));
-            praxis_core::at(&store, Point::Live, &|_| true)
-                .unwrap()
-                .leased
-                .contains(&(then.clone(), hash.clone()))
-        })
-        .unwrap();
-    let (code, out, err) = praxis(&root, &home, &["work"]);
-    assert_eq!((code, out.as_str()), (Some(1), ""));
-    assert!(
-        err.starts_with(&format!(
-            "praxis: another reconciliation holds {}: ",
-            home.join(".praxis/drain").display()
-        )),
-        "{err}"
-    );
-    std::fs::write(&go, b"").unwrap();
-    let worked = working.wait_with_output().unwrap();
-    assert_eq!(
-        (
-            worked.status.code(),
-            String::from_utf8_lossy(&worked.stdout).into_owned()
-        ),
-        (
-            Some(0),
-            "px-2 the-machine: accepted\npx-1 the-machine: accepted\n".to_owned()
-        )
-    );
-    assert_eq!(
-        praxis(&root, &home, &["work"]),
-        (Some(0), "nothing queued\n".into(), String::new())
-    );
-    std::fs::remove_dir_all(&root).unwrap();
-}
-
-#[test]
-fn diff_prints_each_violation_between_two_points_with_its_reason_and_its_cause() {
-    let root = std::env::temp_dir().join(format!("praxis-cli-diff-{}", std::process::id()));
+fn diff_prints_each_violation_between_two_events_with_its_reason_and_its_cause() {
+    let root = root("diff");
     let mut store = praxis_core::open(Place::At(&root)).unwrap();
-    let [hundred, rate, peak, capacity, serves] = [
+    let person = praxis_core::hash(b"person");
+    let claim = |store: &mut Store, parts: &Parts| {
+        let parents = last(store);
+        praxis_core::claim(store, &parents, parts).unwrap().id
+    };
+    let accept = |store: &mut Store, id: &String| {
+        let parents = last(store);
+        praxis_core::execute(store, &parents, id, &person, 0, b"").unwrap();
+    };
+    let [hundred, rate, capacity, peak, serves] = [
         "The fleet has 100 nodes",
-        "Each node serves 1,000 requests a second",
-        "Peak load is 60,000",
+        "Each node serves 1,000",
         "Capacity is 100,000",
+        "Peak load is 60,000",
         "The fleet serves peak load",
     ]
-    .map(|statement| praxis_core::claim(&mut store, &stated(statement)).unwrap());
-    let product =
-        praxis_core::claim(&mut store, &gives(&[&hundred, &rate], Some(&capacity))).unwrap();
-    let margin =
-        praxis_core::claim(&mut store, &gives(&[&capacity, &peak], Some(&serves))).unwrap();
-    let by = |store: &mut Store, name: &str, claim: &String| {
-        let machine = Interface {
-            name: name.to_owned(),
-            abbrev: "3f9a2c".to_owned(),
-            client: None,
-        };
-        praxis_core::execute(store, claim, &machine, 0, b"").unwrap();
-    };
-    let last = |store: &Store| {
-        praxis_core::at(store, Point::Live, &|_| true)
-            .unwrap()
-            .seq
-            .to_string()
-    };
-    [&hundred, &rate, &peak, &serves]
+    .map(|statement| claim(&mut store, &stated(statement)));
+    let product = claim(&mut store, &gives(&[&hundred, &rate], Some(&capacity)));
+    let margin = claim(&mut store, &gives(&[&capacity, &peak], Some(&serves)));
+    let parents = last(&store);
+    praxis_core::declare(&mut store, &parents, &[Machine::Hash(person.clone())]).unwrap();
+    [&hundred, &rate, &peak, &product, &margin]
         .into_iter()
-        .for_each(|claim| by(&mut store, "person", claim));
-    [&product, &margin]
-        .into_iter()
-        .for_each(|claim| by(&mut store, "calculator", claim));
-    let t0 = last(&store);
-    let ten = praxis_core::revise(&mut store, &stated("The fleet has 10 nodes"), &hundred).unwrap();
-    by(&mut store, "person", &ten);
-    let less = praxis_core::revise(&mut store, &stated("Capacity is 10,000"), &capacity).unwrap();
-    let revised = praxis_core::revise(
+        .for_each(|id| accept(&mut store, id));
+    let before = last(&store).concat();
+    let parents = last(&store);
+    let ten = praxis_core::revise(
         &mut store,
-        &gives(&[&ten, &rate], Some(&less)),
-        &gives(&[&ten, &rate], Some(&capacity)).id(),
+        &parents,
+        &Revision::Claim(stated("The fleet has 10 nodes")),
+        &hundred,
     )
-    .unwrap();
-    by(&mut store, "calculator", &revised);
-    let not = praxis_core::claim(&mut store, &gives(&[&less, &peak, &serves], None)).unwrap();
-    by(&mut store, "calculator", &not);
-    let t3 = last(&store);
+    .unwrap()
+    .id;
+    accept(&mut store, &ten);
+    let after = last(&store).concat();
+    let (printed, _, code) = praxis(&root, &root, &["diff", &before, &after]);
     assert_eq!(
-        praxis(&root, &root, &["diff", &t0, &t3]),
+        (printed.lines().collect::<BTreeSet<_>>(), code),
         (
-            Some(1),
-            "violation: The fleet serves peak load\n  cannot stand with: Capacity is 10,000 · Peak load is 60,000\n  cause: The fleet has 10 nodes\n"
-                .into(),
-            String::new()
+            [
+                "violation: Capacity is 100,000",
+                "violation: The fleet serves peak load",
+                "  no longer follows",
+                "  cause: The fleet has 10 nodes",
+            ]
+            .into_iter()
+            .collect(),
+            Some(1)
         )
     );
-    assert_eq!(
-        praxis(&root, &root, &["diff", &t0, &t0]),
-        (Some(0), "no violations\n".into(), String::new())
+    assert_eq!(printed.lines().count(), 6);
+    let (none, _, code) = praxis(&root, &root, &["diff", &after, &after]);
+    assert_eq!((none.as_str(), code), ("no violations\n", Some(0)));
+}
+
+#[test]
+fn a_person_is_the_sha256_of_the_ssh_key_that_ssh_keygen_fingerprints() {
+    let root = root("person");
+    std::fs::remove_file(root.join("home/.ssh/id_ed25519.pub")).unwrap();
+    let key = root.join("home/.ssh/id_ed25519");
+    let made = Command::new("ssh-keygen")
+        .args(["-q", "-t", "ed25519", "-N", "", "-C", "test", "-f"])
+        .arg(&key)
+        .status()
+        .unwrap();
+    assert_eq!(made.code(), Some(0));
+    let printed = Command::new("ssh-keygen")
+        .args(["-l", "-E", "sha256", "-f"])
+        .arg(key.with_extension("pub"))
+        .output()
+        .unwrap();
+    let fingerprint = String::from_utf8(printed.stdout).unwrap();
+    let encoded = fingerprint
+        .split_whitespace()
+        .nth(1)
+        .and_then(|field| field.strip_prefix("SHA256:"))
+        .unwrap();
+    let decoded = Command::new("sh")
+        .args([
+            "-c",
+            "printf '%s=' \"$1\" | base64 -d | od -An -tx1 | tr -d ' \\n'",
+            "sh",
+            encoded,
+        ])
+        .output()
+        .unwrap();
+    let (declared, err, code) = praxis(
+        &root,
+        &root,
+        &["declare", "--store", root.to_str().unwrap(), "--me"],
     );
-    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(code, Some(0), "{err}");
+    let store = praxis_core::open(Place::At(&root)).unwrap();
+    let graph = praxis::followed(&store, None, None).unwrap();
+    assert_eq!(graph.environment.as_deref(), Some(declared.trim()));
+    assert_eq!(
+        graph.machines.into_iter().collect::<Vec<_>>(),
+        [String::from_utf8(decoded.stdout).unwrap()]
+    );
+}
+
+#[test]
+fn a_store_of_an_earlier_schema_is_refused_and_left_unwritten() {
+    let root = root("earlier");
+    std::fs::create_dir_all(root.join(".praxis")).unwrap();
+    let db = root.join(".praxis/praxis.db");
+    let made = Command::new("sqlite3")
+        .arg(&db)
+        .arg("CREATE TABLE log (seq INTEGER PRIMARY KEY);")
+        .status()
+        .unwrap();
+    assert_eq!(made.code(), Some(0));
+    let before = std::fs::read(&db).unwrap();
+    let (out, err, code) = praxis(&root, &root, &["reconcile"]);
+    assert_eq!((out.as_str(), code), ("", Some(1)), "{err}");
+    assert!(err.contains("earlier schema"), "{err}");
+    assert_eq!(std::fs::read(&db).unwrap(), before);
 }

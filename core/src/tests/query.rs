@@ -1,8 +1,10 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use super::{gives, now, person, set as ids, stated, store};
+use super::{
+    assign, by, claim, declare, execute, gives, now, person, revise, set as ids, stated, store,
+};
 use crate::Graph;
-use crate::query::{Error, Found, Name, NotAName, Part, Set, Term, Unknown, parts};
+use crate::query::{Error, Found, Name, NotAName, Set, Term, Unknown};
 use std::collections::BTreeSet;
 
 fn ask(graph: &Graph, text: &str) -> BTreeSet<String> {
@@ -14,89 +16,6 @@ fn ask(graph: &Graph, text: &str) -> BTreeSet<String> {
 
 fn order(graph: &Graph, text: &str) -> Vec<String> {
     crate::query(graph, &text.parse().unwrap()).unwrap()
-}
-
-#[test]
-fn any_text_cuts_into_typed_pieces_that_rejoin_it() {
-    use Part::{All, Keyword, Literal, Name, Paren, Space};
-    let cases: [(&str, Vec<(Part, &str)>); 4] = [
-        (
-            r#"(sort created (intersect true "px-1" (match "a \"b\"") *))"#,
-            vec![
-                (Paren, "("),
-                (Keyword, "sort"),
-                (Space, " "),
-                (Keyword, "created"),
-                (Space, " "),
-                (Paren, "("),
-                (Keyword, "intersect"),
-                (Space, " "),
-                (Name, "true"),
-                (Space, " "),
-                (Literal, r#""px-1""#),
-                (Space, " "),
-                (Paren, "("),
-                (Keyword, "match"),
-                (Space, " "),
-                (Literal, r#""a \"b\"""#),
-                (Paren, ")"),
-                (Space, " "),
-                (All, "*"),
-                (Paren, ")"),
-                (Paren, ")"),
-            ],
-        ),
-        (
-            "(image (closure pa",
-            vec![
-                (Paren, "("),
-                (Keyword, "image"),
-                (Space, " "),
-                (Paren, "("),
-                (Keyword, "closure"),
-                (Space, " "),
-                (Name, "pa"),
-            ],
-        ),
-        (
-            "(match  \"op",
-            vec![
-                (Paren, "("),
-                (Keyword, "match"),
-                (Space, "  "),
-                (Literal, "\"op"),
-            ],
-        ),
-        (
-            "  ) Px! ( ",
-            vec![
-                (Space, "  "),
-                (Paren, ")"),
-                (Space, " "),
-                (Name, "Px!"),
-                (Space, " "),
-                (Paren, "("),
-                (Space, " "),
-            ],
-        ),
-    ];
-    cases.into_iter().for_each(|(text, expected)| {
-        let cut = parts(text);
-        assert_eq!(
-            cut.iter()
-                .map(|(_, piece)| piece.as_str())
-                .collect::<String>(),
-            text
-        );
-        assert_eq!(
-            cut,
-            expected
-                .into_iter()
-                .map(|(part, piece)| (part, piece.to_owned()))
-                .collect::<Vec<_>>(),
-            "{text}"
-        );
-    });
 }
 
 #[test]
@@ -177,16 +96,19 @@ fn the_grammar_refuses_what_it_does_not_derive() {
     ["", "Part", "1a", "a b", "*", "-a"]
         .into_iter()
         .for_each(|text| assert_eq!(text.parse::<Name>(), Err(NotAName(text.to_owned()))));
-    assert!(
+    assert_eq!(
         ["a", "focus", "my-set2"]
             .into_iter()
-            .all(|text| text.parse::<Name>().is_ok())
+            .filter(|text| text.parse::<Name>().is_err())
+            .collect::<Vec<_>>(),
+        Vec::<&str>::new()
     );
 }
 
 #[test]
 fn the_graph_vocabulary_derives_from_the_primitives() {
     let mut store = store("query-vocabulary", std::process::id());
+    let [someone, calculator, abacus] = [person("person"), person("calculator"), person("abacus")];
     let [nodes, rate, capacity, peak, serves] = [
         "The fleet has 100 nodes",
         "Each node serves 1,000",
@@ -194,20 +116,22 @@ fn the_graph_vocabulary_derives_from_the_primitives() {
         "Peak load is 60,000",
         "The fleet serves peak load",
     ]
-    .map(|statement| crate::claim(&mut store, &stated(statement)).unwrap());
-    let product = crate::claim(&mut store, &gives(&[&nodes, &rate], Some(&capacity))).unwrap();
-    let margin = crate::claim(&mut store, &gives(&[&capacity, &peak], Some(&serves))).unwrap();
-    let not = crate::claim(&mut store, &gives(&[&capacity, &peak], None)).unwrap();
-    [&nodes, &rate, &peak].into_iter().for_each(|claim| {
-        crate::execute(&mut store, claim, &person("person"), 0, b"").unwrap();
-    });
-    [&product, &margin, &not].into_iter().for_each(|claim| {
-        crate::execute(&mut store, claim, &person("calculator"), 0, b"").unwrap();
-    });
-    crate::execute(&mut store, &margin, &person("abacus"), 1, b"").unwrap();
-    let ten = crate::revise(&mut store, &stated("The fleet has 10 nodes"), &nodes).unwrap();
+    .map(|statement| claim(&mut store, &stated(statement)));
+    let product = claim(&mut store, &gives(&[&nodes, &rate], Some(&capacity)));
+    let margin = claim(&mut store, &gives(&[&capacity, &peak], Some(&serves)));
+    let not = claim(&mut store, &gives(&[&capacity, &peak], None));
+    let environment = declare(&mut store, &[by(&someone), by(&calculator), by(&abacus)]);
+    [&nodes, &rate, &peak]
+        .into_iter()
+        .for_each(|claim| drop(execute(&mut store, claim, &someone, 0)));
+    [&product, &margin, &not]
+        .into_iter()
+        .for_each(|claim| drop(execute(&mut store, claim, &calculator, 0)));
+    execute(&mut store, &margin, &abacus, 1);
+    let ten = revise(&mut store, &stated("The fleet has 10 nodes"), &nodes);
+    assign(&mut store, &ten, &by(&someone));
     let again = gives(&[&ten, &rate], Some(&capacity)).id();
-    let graph = now(&store);
+    let graph = now(&store, &environment);
 
     assert_eq!(
         ask(&graph, &format!("(image premise \"{product}\")")),
@@ -242,7 +166,7 @@ fn the_graph_vocabulary_derives_from_the_primitives() {
     assert_eq!(ask(&graph, "(minus * accepted)"), ids(&[&ten, &again]));
     assert_eq!(ask(&graph, "contested"), ids(&[&margin]));
     assert_eq!(ask(&graph, "contradiction"), ids(&[&capacity, &peak]));
-    assert_eq!(ask(&graph, "queued"), ids(&[&again]));
+    assert_eq!(ask(&graph, "pending"), ids(&[&ten]));
     assert_eq!(ask(&graph, "(intersect)"), ask(&graph, "*"));
     assert_eq!(
         ask(
@@ -252,7 +176,7 @@ fn the_graph_vocabulary_derives_from_the_primitives() {
         ids(&[&product])
     );
     assert_eq!(
-        ask(&graph, "(union \"px-none\" (intersect queued leased))"),
+        ask(&graph, "(union \"px-none\" (intersect pending leased))"),
         BTreeSet::new()
     );
     assert_eq!(ask(&graph, "\"px-6\""), ids(&[&product]));
@@ -358,18 +282,19 @@ fn closure_follows_a_chain_to_its_end_and_reverses_with_converse() {
 #[test]
 fn match_reads_each_claims_id_number_and_statement_ignoring_case() {
     let mut store = store("query-match", std::process::id());
-    let ship = crate::claim(&mut store, &stated("Ship the TUI")).unwrap();
-    let docs = crate::claim(&mut store, &stated("write the docs")).unwrap();
-    let blob = crate::claim(
+    let tester = person("test");
+    let ship = claim(&mut store, &stated("Ship the TUI"));
+    let docs = claim(&mut store, &stated("write the docs"));
+    let blob = claim(
         &mut store,
         &crate::Parts {
             statement: b"\xff\xfeTUI\xff".to_vec(),
             ..crate::Parts::default()
         },
-    )
-    .unwrap();
-    crate::execute(&mut store, &docs, &person("test"), 0, b"").unwrap();
-    let graph = now(&store);
+    );
+    let environment = declare(&mut store, &[by(&tester)]);
+    execute(&mut store, &docs, &tester, 0);
+    let graph = now(&store, &environment);
     assert_eq!(ask(&graph, "(match \"tui\")"), ids(&[&ship, &blob]));
     assert_eq!(ask(&graph, "(match \"SHIP\")"), ids(&[&ship]));
     assert_eq!(ask(&graph, &format!("(match \"{docs}\")")), ids(&[&docs]));

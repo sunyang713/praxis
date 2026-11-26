@@ -1,4 +1,4 @@
-use crate::standing::{Graph, Relation};
+use crate::graph::{Graph, Relation};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::ops::ControlFlow;
@@ -172,7 +172,6 @@ enum Kind {
 #[derive(Debug)]
 struct Token {
     at: usize,
-    end: usize,
     kind: Kind,
 }
 
@@ -200,7 +199,6 @@ fn begin(tokens: Vec<Token>, at: usize, c: char) -> (Vec<Token>, Lex) {
                 tokens,
                 Token {
                     at,
-                    end: at + 1,
                     kind: Kind::Open,
                 },
             ),
@@ -211,7 +209,6 @@ fn begin(tokens: Vec<Token>, at: usize, c: char) -> (Vec<Token>, Lex) {
                 tokens,
                 Token {
                     at,
-                    end: at + 1,
                     kind: Kind::Close,
                 },
             ),
@@ -236,165 +233,90 @@ fn begin(tokens: Vec<Token>, at: usize, c: char) -> (Vec<Token>, Lex) {
     }
 }
 
-fn lex(source: &str) -> (Vec<Token>, Option<usize>) {
-    {
-        let (lexed, last) = source.chars().enumerate().fold(
-            (Vec::new(), Lex::Between),
-            |(tokens, state), (i, c)| match (state, c) {
-                (
-                    Lex::Literal {
+fn tokens(source: &str) -> Result<Vec<Token>, Error> {
+    let (lexed, last) = source.chars().enumerate().fold(
+        (Vec::new(), Lex::Between),
+        |(tokens, state), (i, c)| match (state, c) {
+            (
+                Lex::Literal {
+                    at,
+                    text,
+                    escaped: false,
+                },
+                '"',
+            ) => (
+                push(
+                    tokens,
+                    Token {
                         at,
-                        text,
-                        escaped: false,
+                        kind: Kind::Literal(text),
                     },
-                    '"',
-                ) => (
+                ),
+                Lex::Between,
+            ),
+            (
+                Lex::Literal {
+                    at,
+                    text,
+                    escaped: false,
+                },
+                '\\',
+            ) => (
+                tokens,
+                Lex::Literal {
+                    at,
+                    text,
+                    escaped: true,
+                },
+            ),
+            (Lex::Literal { at, text, .. }, c) => (
+                tokens,
+                Lex::Literal {
+                    at,
+                    text: format!("{text}{c}"),
+                    escaped: false,
+                },
+            ),
+            (Lex::Word { at, text }, c) if c.is_whitespace() || matches!(c, '(' | ')' | '"') => {
+                begin(
                     push(
                         tokens,
                         Token {
                             at,
-                            end: i + 1,
-                            kind: Kind::Literal(text),
+                            kind: Kind::Word(text),
                         },
                     ),
-                    Lex::Between,
-                ),
-                (
-                    Lex::Literal {
-                        at,
-                        text,
-                        escaped: false,
-                    },
-                    '\\',
-                ) => (
-                    tokens,
-                    Lex::Literal {
-                        at,
-                        text,
-                        escaped: true,
-                    },
-                ),
-                (Lex::Literal { at, text, .. }, c) => (
-                    tokens,
-                    Lex::Literal {
-                        at,
-                        text: format!("{text}{c}"),
-                        escaped: false,
-                    },
-                ),
-                (Lex::Word { at, text }, c)
-                    if c.is_whitespace() || matches!(c, '(' | ')' | '"') =>
-                {
-                    begin(
-                        push(
-                            tokens,
-                            Token {
-                                at,
-                                end: i,
-                                kind: Kind::Word(text),
-                            },
-                        ),
-                        i,
-                        c,
-                    )
-                }
-                (Lex::Word { at, text }, c) => (
-                    tokens,
-                    Lex::Word {
-                        at,
-                        text: format!("{text}{c}"),
-                    },
-                ),
-                (Lex::Between, c) => begin(tokens, i, c),
-            },
-        );
-        match last {
-            Lex::Between => (lexed, None),
-            Lex::Word { at, text } => (
-                push(
-                    lexed,
-                    Token {
-                        at,
-                        end: source.chars().count(),
-                        kind: Kind::Word(text),
-                    },
-                ),
-                None,
+                    i,
+                    c,
+                )
+            }
+            (Lex::Word { at, text }, c) => (
+                tokens,
+                Lex::Word {
+                    at,
+                    text: format!("{text}{c}"),
+                },
             ),
-            Lex::Literal { at, .. } => (lexed, Some(at)),
-        }
-    }
-}
-
-fn tokens(source: &str) -> Result<Vec<Token>, Error> {
-    match lex(source) {
+            (Lex::Between, c) => begin(tokens, i, c),
+        },
+    );
+    match match last {
+        Lex::Between => (lexed, None),
+        Lex::Word { at, text } => (
+            push(
+                lexed,
+                Token {
+                    at,
+                    kind: Kind::Word(text),
+                },
+            ),
+            None,
+        ),
+        Lex::Literal { at, .. } => (lexed, Some(at)),
+    } {
         (tokens, None) => Ok(tokens),
         (_, Some(at)) => Err(Error::Unclosed { at }),
     }
-}
-
-const KEYWORDS: [&str; 10] = [
-    "sort",
-    "created",
-    "topo",
-    "union",
-    "intersect",
-    "minus",
-    "image",
-    "match",
-    "converse",
-    "closure",
-];
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Part {
-    Space,
-    Paren,
-    Keyword,
-    Name,
-    All,
-    Literal,
-}
-
-pub fn parts(source: &str) -> Vec<(Part, String)> {
-    let (tokens, unclosed) = lex(source);
-    let text = |at: usize, end: usize| source.chars().skip(at).take(end - at).collect::<String>();
-    let length = source.chars().count();
-    let (pieces, end) = tokens
-        .iter()
-        .fold((Vec::new(), 0), |(pieces, from), token| {
-            let part = match &token.kind {
-                Kind::Open | Kind::Close => Part::Paren,
-                Kind::Literal(_) => Part::Literal,
-                Kind::Word(word) if word == "*" => Part::All,
-                Kind::Word(word) if KEYWORDS.contains(&word.as_str()) => Part::Keyword,
-                Kind::Word(_) => Part::Name,
-            };
-            (
-                pieces
-                    .into_iter()
-                    .chain([
-                        (Part::Space, text(from, token.at)),
-                        (part, text(token.at, token.end)),
-                    ])
-                    .collect::<Vec<_>>(),
-                token.end,
-            )
-        });
-    let tail = unclosed.map_or_else(
-        || vec![(Part::Space, text(end, length))],
-        |at| {
-            vec![
-                (Part::Space, text(end, at)),
-                (Part::Literal, text(at, length)),
-            ]
-        },
-    );
-    pieces
-        .into_iter()
-        .chain(tail)
-        .filter(|(_, piece)| !piece.is_empty())
-        .collect()
 }
 
 impl FromStr for Set {
@@ -685,13 +607,13 @@ pub fn query(graph: &Graph, term: &Term) -> Result<Vec<String>, Unknown> {
             texts: graph
                 .order
                 .iter()
-                .zip(1..)
-                .filter(|(id, _)| graph.current.contains(*id))
-                .map(|(id, n): (_, usize)| {
+                .filter(|id| graph.current.contains(*id))
+                .map(|id| {
                     (
                         id.clone(),
-                        [id.clone(), format!("px-{n}")]
+                        [id.clone()]
                             .into_iter()
+                            .chain(graph.numbers.get(id).map(|n| format!("px-{n}")))
                             .chain(graph.claims.get(id).map(|parts| {
                                 String::from_utf8_lossy(&parts.statement).into_owned()
                             }))

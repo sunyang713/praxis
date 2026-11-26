@@ -2,7 +2,7 @@
 
 use praxis::tui::shell::{Shell, perform, read};
 use praxis::tui::{Input, State, Time};
-use praxis_core::{Event, Interface, Name, Parts, Place, Point, Set, Store, Term};
+use praxis_core::{Event, Machine, Name, Parts, Place, Revision, Set, Store, Term};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ModifierKeyCode};
 use ratatui::layout::Rect;
@@ -52,34 +52,47 @@ fn stated(text: &str) -> Parts {
     }
 }
 
-fn person(name: &str) -> Interface {
-    Interface {
-        name: name.to_owned(),
-        abbrev: "3f9a2c".to_owned(),
-        client: None,
-    }
+fn person(name: &str) -> String {
+    praxis_core::hash(name.as_bytes())
+}
+
+fn everyone() -> Vec<Machine> {
+    vec![
+        Machine::Hash(person("tester")),
+        Machine::Hash(person("another")),
+    ]
+}
+
+fn parents(conn: &Store) -> Vec<String> {
+    praxis::followed(conn, None, None)
+        .unwrap()
+        .event
+        .into_iter()
+        .collect()
 }
 
 fn events(conn: &Store) -> Vec<Event> {
-    praxis_core::at(conn, Point::Live, &|_| true)
-        .unwrap()
-        .events
+    praxis::followed(conn, None, None).unwrap().events
 }
 
-fn store(name: &str, parts: usize) -> (Store, PathBuf) {
+fn written(conn: &mut Store, parts: &Parts) -> String {
+    let after = parents(conn);
+    praxis_core::claim(conn, &after, parts).unwrap().id
+}
+
+fn store(name: &str, parts: usize, machines: &[Machine]) -> (Store, PathBuf) {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("praxis-tui-view-{name}"));
     dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
     let mut conn = praxis_core::open(Place::At(&dir)).unwrap();
-    let focus = conn.dir.join("focus");
-    std::fs::write(&focus, "").unwrap();
-    let root = praxis_core::claim(&mut conn, &stated("Ship the TUI")).unwrap();
+    (!machines.is_empty()).then(|| praxis_core::declare(&mut conn, &[], machines).unwrap());
+    let root = written(&mut conn, &stated("Ship the TUI"));
     let made: Vec<String> = (0..parts)
-        .map(|n| praxis_core::claim(&mut conn, &stated(&format!("part {n}"))).unwrap())
+        .map(|n| written(&mut conn, &stated(&format!("part {n}"))))
         .collect();
     let concluding: Vec<String> = made
         .into_iter()
         .map(|part| {
-            praxis_core::claim(
+            written(
                 &mut conn,
                 &Parts {
                     statement: Vec::new(),
@@ -87,16 +100,15 @@ fn store(name: &str, parts: usize) -> (Store, PathBuf) {
                     conclusion: Some(root.clone()),
                 },
             )
-            .unwrap()
         })
         .collect();
     assert_eq!(concluding.len(), parts);
-    (conn, focus)
+    (conn, dir)
 }
 
 fn id(conn: &Store, name: &str) -> String {
     praxis_core::query(
-        &praxis_core::at(conn, Point::Live, &|_| true).unwrap(),
+        &praxis::followed(conn, None, None).unwrap(),
         &Term::Set(Set::Claim(name.to_owned())),
     )
     .unwrap()
@@ -105,9 +117,14 @@ fn id(conn: &Store, name: &str) -> String {
     .unwrap()
 }
 
-fn home(conn: &Store, focus: &Path) -> State {
+fn executed(conn: &mut Store, claim: &str, by: &str, code: i32, answer: &[u8]) {
+    let after = parents(conn);
+    praxis_core::execute(conn, &after, claim, &person(by), code, answer).unwrap();
+}
+
+fn home(conn: &Store) -> State {
     State::new(
-        read(conn, focus, Time::Live).unwrap(),
+        read(conn, None, None, &Time::Live).unwrap(),
         "focus".parse::<Name>().unwrap(),
         "~/a-test/.praxis".to_owned(),
         0,
@@ -130,13 +147,13 @@ fn typed(text: &str) -> Vec<KeyEvent> {
     .concat()
 }
 
-fn press(conn: &mut Store, focus: &Path, state: State, keys: &[KeyEvent]) -> State {
+fn press(conn: &mut Store, dir: &Path, state: State, keys: &[KeyEvent]) -> State {
     let shell = Shell {
-        praxis: focus.with_file_name("praxis"),
-        root: focus.with_file_name("root"),
-        home: focus.with_file_name("home"),
-        focus: focus.to_owned(),
-        by: person("test"),
+        praxis: dir.join("praxis"),
+        root: dir.join("root"),
+        home: dir.join("home"),
+        start: dir.to_owned(),
+        person: Ok(person("tester")),
         page: mpsc::channel().0,
     };
     keys.iter().fold(state, |state, key| {
@@ -146,8 +163,8 @@ fn press(conn: &mut Store, focus: &Path, state: State, keys: &[KeyEvent]) -> Sta
 
 #[test]
 fn a_claim_not_accepted_takes_no_color() {
-    let (conn, focus) = store("plain", 0);
-    let buf = frame(&home(&conn, &focus), area(120));
+    let (conn, dir) = store("plain", 0, &everyone());
+    let buf = frame(&home(&conn), area(120));
     let colored: Vec<(usize, Color)> = (0..120)
         .filter_map(|x| buf.cell((x, 1)))
         .enumerate()
@@ -164,88 +181,122 @@ fn a_claim_not_accepted_takes_no_color() {
         })
         .map(|(x, cell)| (x, cell.fg))
         .collect();
-    assert!(
-        lines(&buf)
-            .get(1)
-            .is_some_and(|row| row.starts_with("not accepted px-1 Ship the TUI"))
-    );
+    let row = lines(&buf).get(1).cloned().unwrap();
+    assert!(row.starts_with("not accepted px-1 Ship the TUI"), "{row}");
     assert_eq!(colored, []);
-    std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_store_with_no_environment_says_so() {
+    let (conn, dir) = store("undeclared", 0, &[]);
+    let shown = lines(&frame(&home(&conn), area(120)));
+    assert!(
+        shown.iter().any(|line| line.contains(
+            "no environment, so nothing reads as accepted: D declares one, you among it"
+        )),
+        "{shown:#?}"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
 fn the_detail_pane_lists_claims_in_creation_order() {
-    let (conn, focus) = store("ids", 9);
-    let shown = lines(&frame(&home(&conn, &focus), area(200)));
+    let (conn, dir) = store("ids", 9, &everyone());
+    let shown = lines(&frame(&home(&conn), area(200)));
     assert!(
         shown.iter().any(|line| line
             .contains("concluded by px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19")),
         "{shown:#?}"
     );
-    std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
-fn time_mode_prints_the_event_at_n_beside_the_query() {
-    let (mut conn, focus) = store("time", 2);
+fn time_mode_prints_the_event_read_beside_the_query() {
+    let (mut conn, dir) = store("time", 2, &everyone());
     let part = id(&conn, "px-2");
-    praxis_core::execute(&mut conn, &part, &person("test"), 0, b"drawn").unwrap();
+    executed(&mut conn, &part, "tester", 0, b"drawn");
     let root = id(&conn, "px-1");
-    praxis_core::revise(&mut conn, &stated("Ship the TUI soon"), &root).unwrap();
-    let state = home(&conn, &focus);
-    let state = press(&mut conn, &focus, state, &plain("["));
+    let after = parents(&conn);
+    praxis_core::revise(
+        &mut conn,
+        &after,
+        &Revision::Claim(stated("Ship the TUI soon")),
+        &root,
+    )
+    .unwrap();
+    let line: Vec<String> = events(&conn)
+        .iter()
+        .map(|event| praxis::short(&event.id))
+        .collect();
+    let live = line.last().cloned().unwrap();
+    let at = |n: usize| format!("at {} of {live}, read-only", line.get(n).unwrap());
+    let state = home(&conn);
+    let state = press(&mut conn, &dir, state, &plain("["));
+    let shown = bar(&state, 200);
     assert!(
-        bar(&state, 200).ends_with("at #7 of #8, read-only claim px-6 Ship the TUI soon"),
-        "{}",
-        bar(&state, 200)
+        shown.ends_with(&format!("{} claim px-6 Ship the TUI soon", at(7))),
+        "{shown}"
     );
-    let state = press(&mut conn, &focus, state, &plain("["));
+    let state = press(&mut conn, &dir, state, &plain("["));
+    let shown = bar(&state, 200);
     assert!(
-        bar(&state, 200).ends_with(&format!(
-            "at #6 of #8, read-only execute px-2 {} accepted",
-            praxis::abbrev(b"interface 11\ntest 3f9a2c\n")
+        shown.contains(&format!(
+            "{} execute px-2 {} accepted",
+            at(6),
+            praxis::short(&person("tester"))
         )),
-        "{}",
-        bar(&state, 200)
+        "{shown}"
     );
-    let state = press(&mut conn, &focus, state, &plain("[["));
+    let state = press(&mut conn, &dir, state, &plain("[["));
+    let shown = bar(&state, 200);
     assert!(
-        bar(&state, 200).ends_with("at #4 of #8, read-only claim px-4 {px-2} ⇒ px-1"),
-        "{}",
-        bar(&state, 200)
+        shown.ends_with(&format!("{} claim px-4 {{px-2}} ⇒ px-1", at(4))),
+        "{shown}"
     );
+    let narrow = bar(&state, 60);
+    assert!(narrow.ends_with(&at(4)), "{narrow}");
+    let state = press(&mut conn, &dir, state, &plain("[[["));
+    let shown = bar(&state, 200);
     assert!(
-        bar(&state, 60).starts_with(&format!("{TABS}* at #4 of #8, read-only claim")),
-        "{}",
-        bar(&state, 60)
+        shown.ends_with(&format!("{} claim px-1 Ship the TUI", at(1))),
+        "{shown}"
     );
-    let state = press(&mut conn, &focus, state, &plain("[[["));
-    assert!(bar(&state, 200).ends_with("at #1 of #8, read-only claim px-1 Ship the TUI"));
-    std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+    let state = press(&mut conn, &dir, state, &plain("]"));
+    let shown = bar(&state, 200);
+    assert!(shown.contains(&at(2)), "{shown}");
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
 fn the_help_pane_sits_under_the_list() {
-    let (mut conn, focus) = store("help", 1);
-    let state = home(&conn, &focus);
-    let state = press(&mut conn, &focus, state, &plain("?"));
-    let shown = lines(&frame(&state, area(120)));
+    let (mut conn, dir) = store("help", 1, &everyone());
+    let state = home(&conn);
+    let state = press(&mut conn, &dir, state, &plain("?"));
+    let shown = lines(&frame(
+        &state,
+        Rect {
+            height: 60,
+            ..area(120)
+        },
+    ));
     let keys = shown
         .iter()
         .position(|line| line.starts_with(" keys "))
         .expect("a rule titled keys at the left edge");
-    let list = shown
-        .iter()
-        .position(|line| line.contains("px-2 part 0"))
-        .expect("the list's rows");
-    assert!(list < keys, "{shown:#?}");
-    assert!(shown.iter().skip(keys).any(|line| line.contains("Ctrl-C")));
-    std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+    let list = shown.iter().position(|line| line.contains("px-2 part 0"));
+    assert!(list.is_some_and(|list| list < keys), "{shown:#?}");
+    assert!(
+        shown.iter().skip(keys).any(|line| line.contains("Ctrl-C")),
+        "{shown:#?}"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
 fn the_help_pane_follows_shift_once_the_terminal_reports_it() {
-    let (mut conn, focus) = store("shift", 0);
+    let (mut conn, dir) = store("shift", 0, &everyone());
     let key = |code, kind| KeyEvent::new_with_kind(code, KeyModifiers::NONE, kind);
     let shift = |kind| {
         KeyEvent::new_with_kind(
@@ -261,14 +312,17 @@ fn the_help_pane_follows_shift_once_the_terminal_reports_it() {
             .collect::<Vec<_>>()
             .join("\n")
     };
-    let state = home(&conn, &focus);
-    let state = press(&mut conn, &focus, state, &plain("?"));
+    let state = home(&conn);
+    let state = press(&mut conn, &dir, state, &plain("?"));
     let all = pane(&state);
     assert!(all.starts_with(" keys ─"), "{all}");
-    assert!(all.contains("next claim or row") && all.contains("new claim, on its own"));
+    assert!(
+        all.contains("next claim or row") && all.contains("new claim, on its own"),
+        "{all}"
+    );
     let state = press(
         &mut conn,
-        &focus,
+        &dir,
         state,
         &[key(KeyCode::Char('?'), KeyEventKind::Release)],
     );
@@ -277,9 +331,12 @@ fn the_help_pane_follows_shift_once_the_terminal_reports_it() {
         released.starts_with(" keys; hold Shift for the capitals ─"),
         "{released}"
     );
-    assert!(released.contains("next claim or row") && released.contains("Ctrl-C"));
+    assert!(
+        released.contains("next claim or row") && released.contains("Ctrl-C"),
+        "{released}"
+    );
     assert!(!released.contains("new claim, on its own"), "{released}");
-    let state = press(&mut conn, &focus, state, &[shift(KeyEventKind::Press)]);
+    let state = press(&mut conn, &dir, state, &[shift(KeyEventKind::Press)]);
     let held = pane(&state);
     assert!(held.starts_with(" keys with Shift held ─"), "{held}");
     [
@@ -292,21 +349,21 @@ fn the_help_pane_follows_shift_once_the_terminal_reports_it() {
     .for_each(|help| assert!(held.contains(help), "{help}: {held}"));
     assert!(!held.contains("next claim or row"), "{held}");
     assert_eq!(held.lines().count(), all.lines().count());
-    let state = press(&mut conn, &focus, state, &[shift(KeyEventKind::Release)]);
+    let state = press(&mut conn, &dir, state, &[shift(KeyEventKind::Release)]);
     assert_eq!(pane(&state), released);
     let state = press(
         &mut conn,
-        &focus,
+        &dir,
         state,
         &[key(KeyCode::Char('?'), KeyEventKind::Repeat)],
     );
     assert_eq!(pane(&state), "");
-    std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
 fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
-    let (mut conn, focus) = store("narrow", 1);
+    let (mut conn, dir) = store("narrow", 1, &everyone());
     let term = |state: &State| {
         bar(state, 200)
             .strip_prefix(TABS)
@@ -314,61 +371,70 @@ fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
             .unwrap()
             .to_owned()
     };
-    let state = home(&conn, &focus);
-    let state = press(&mut conn, &focus, state, &plain("t"));
+    let state = home(&conn);
+    let state = press(&mut conn, &dir, state, &plain("t"));
     assert_eq!(term(&state), "(minus * accepted)");
-    let state = press(&mut conn, &focus, state, &plain(" f"));
+    let state = press(&mut conn, &dir, state, &plain(" f"));
     assert_eq!(term(&state), "(intersect (minus * accepted) focus)");
     let enter = KeyEvent::from(KeyCode::Char('>'));
     let esc = KeyEvent::from(KeyCode::Esc);
-    let state = press(&mut conn, &focus, state, &[enter]);
+    let state = press(&mut conn, &dir, state, &[enter]);
     assert_eq!(
         term(&state),
         "(intersect (union \"px-1\" (image (closure (converse conclusion)) \"px-1\")) (minus * accepted) focus)"
     );
-    let state = press(&mut conn, &focus, state, &[esc]);
+    let state = press(&mut conn, &dir, state, &[esc]);
     assert_eq!(term(&state), "(intersect (minus * accepted) focus)");
-    let state = press(&mut conn, &focus, state, &[esc]);
+    let state = press(&mut conn, &dir, state, &[esc]);
     assert_eq!(term(&state), "(intersect (minus * accepted) focus)");
-    let state = press(&mut conn, &focus, state, &plain("t"));
+    let state = press(&mut conn, &dir, state, &plain("t"));
     assert_eq!(term(&state), "focus");
     let state = press(
         &mut conn,
-        &focus,
+        &dir,
         state,
         &[typed("(intersect (minus * accepted) focus)"), plain("t")].concat(),
     );
     assert_eq!(term(&state), "focus");
-    let state = press(&mut conn, &focus, state, &plain("f"));
+    let state = press(&mut conn, &dir, state, &plain("f"));
     assert_eq!(term(&state), "*");
-    std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
 fn t_narrows_to_the_claims_not_yet_accepted() {
-    let (mut conn, focus) = store("unaccepted", 2);
+    let (mut conn, dir) = store("unaccepted", 2, &everyone());
     let part = id(&conn, "px-2");
-    praxis_core::execute(&mut conn, &part, &person("test"), 0, b"done").unwrap();
+    executed(&mut conn, &part, "tester", 0, b"done");
+    let shown = |state: &State| lines(&frame(state, area(120)));
     let shows = |state: &State, row: &str| {
-        lines(&frame(state, area(120)))
+        shown(state)
             .iter()
             .any(|line| line.chars().take(60).collect::<String>().contains(row))
     };
-    let state = home(&conn, &focus);
-    assert!(shows(&state, "accepted     px-2 part 0"));
-    let state = press(&mut conn, &focus, state, &plain("t"));
-    assert!(!shows(&state, "px-2 part 0"));
-    assert!(shows(&state, "not accepted px-1 Ship") && shows(&state, "px-3 part 1"));
-    let state = press(&mut conn, &focus, state, &plain("t"));
-    assert!(shows(&state, "px-2 part 0"));
-    std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+    let state = home(&conn);
+    assert!(
+        shows(&state, "accepted     px-2 part 0"),
+        "{:#?}",
+        shown(&state)
+    );
+    let state = press(&mut conn, &dir, state, &plain("t"));
+    assert!(!shows(&state, "px-2 part 0"), "{:#?}", shown(&state));
+    assert!(
+        shows(&state, "not accepted px-1 Ship") && shows(&state, "px-3 part 1"),
+        "{:#?}",
+        shown(&state)
+    );
+    let state = press(&mut conn, &dir, state, &plain("t"));
+    assert!(shows(&state, "px-2 part 0"), "{:#?}", shown(&state));
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
 fn no_lowercase_key_writes_to_the_log() {
-    let (mut conn, focus) = store("lowercase", 0);
+    let (mut conn, dir) = store("lowercase", 0, &everyone());
     let before = events(&conn);
-    let state = home(&conn, &focus);
+    let state = home(&conn);
     let keys: Vec<KeyEvent> = ('a'..='z')
         .filter(|c| *c != 'q')
         .flat_map(|c| {
@@ -378,26 +444,32 @@ fn no_lowercase_key_writes_to_the_log() {
             ]
         })
         .collect();
-    let state = press(&mut conn, &focus, state, &keys);
+    let state = press(&mut conn, &dir, state, &keys);
     assert_eq!(events(&conn), before);
     press(
         &mut conn,
-        &focus,
+        &dir,
         state,
         &[typed("*"), vec![KeyEvent::from(KeyCode::Char('A'))]].concat(),
     );
     assert_eq!(
-        events(&conn)
-            .last()
-            .map(|event| (event.claim.clone(), event.detail.kind())),
-        Some((id(&conn, "px-1"), "execute"))
+        events(&conn).last().map(|event| event.act.word()),
+        Some("execute")
     );
-    std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+    assert_eq!(
+        praxis::followed(&conn, None, None)
+            .unwrap()
+            .executions
+            .last()
+            .map(|execution| (execution.claim.clone(), execution.machine.clone())),
+        Some((id(&conn, "px-1"), person("tester")))
+    );
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
 fn a_typed_sort_orders_the_list_and_outlasts_a_search() {
-    let (mut conn, focus) = store("sort", 3);
+    let (mut conn, dir) = store("sort", 3, &everyone());
     let rows = |state: &State| -> Vec<usize> {
         let shown = lines(&frame(state, area(120)));
         ["px-1 Ship the TUI", "px-4 part 2"]
@@ -405,43 +477,46 @@ fn a_typed_sort_orders_the_list_and_outlasts_a_search() {
             .map(|row| shown.iter().position(|line| line.contains(row)).unwrap())
             .collect()
     };
-    let state = home(&conn, &focus);
+    let state = home(&conn);
     let [earlier, later]: [usize; 2] = rows(&state).try_into().unwrap();
-    assert!(earlier < later);
-    let state = press(
-        &mut conn,
-        &focus,
-        state,
-        &typed("(sort (topo conclusion) *)"),
+    assert!(earlier < later, "{earlier} {later}");
+    let state = press(&mut conn, &dir, state, &typed("(sort (topo conclusion) *)"));
+    let shown = bar(&state, 120);
+    assert!(
+        shown.contains("premise   (sort (topo conclusion) *) "),
+        "{shown}"
     );
-    assert!(bar(&state, 120).contains("premise   (sort (topo conclusion) *) "));
     let [earlier, later]: [usize; 2] = rows(&state).try_into().unwrap();
-    assert!(later < earlier);
+    assert!(later < earlier, "{earlier} {later}");
     let state = press(
         &mut conn,
-        &focus,
+        &dir,
         state,
         &[plain("/p"), vec![KeyEvent::from(KeyCode::Enter)]].concat(),
     );
-    assert!(bar(&state, 120).contains("(sort (topo conclusion) (match \"p\")) "));
+    let shown = bar(&state, 120);
+    assert!(
+        shown.contains("(sort (topo conclusion) (match \"p\")) "),
+        "{shown}"
+    );
     let [earlier, later]: [usize; 2] = rows(&state).try_into().unwrap();
-    assert!(later < earlier);
-    let state = press(&mut conn, &focus, state, &typed("*"));
+    assert!(later < earlier, "{earlier} {later}");
+    let state = press(&mut conn, &dir, state, &typed("*"));
     let [earlier, later]: [usize; 2] = rows(&state).try_into().unwrap();
-    assert!(earlier < later);
-    std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+    assert!(earlier < later, "{earlier} {later}");
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
 fn a_meaning_word_takes_its_states_color_and_the_rest_stays_plain() {
-    let (mut conn, focus) = store("colors", 0);
+    let (mut conn, dir) = store("colors", 0, &everyone());
     let claim = id(&conn, "px-1");
-    praxis_core::execute(&mut conn, &claim, &person("test"), 0, b"done").unwrap();
-    praxis_core::execute(&mut conn, &claim, &person("another"), 1, b"no").unwrap();
-    let state = home(&conn, &focus);
+    executed(&mut conn, &claim, "tester", 0, b"done");
+    executed(&mut conn, &claim, "another", 1, b"no");
+    let state = home(&conn);
     let state = press(
         &mut conn,
-        &focus,
+        &dir,
         state,
         &typed(r#"(sort created (union "px-1" (minus focus (image premise accepted))))"#),
     );
@@ -456,53 +531,64 @@ fn a_meaning_word_takes_its_states_color_and_the_rest_stays_plain() {
                 })
             })
             .and_then(|(x, y)| buf.cell((x + skip, y)).map(|cell| cell.fg))
-            .unwrap()
+            .ok_or_else(|| lines(&buf).join("\n"))
     };
     [
         ("(sort", 0, Color::Reset),
         ("(sort", 1, Color::Reset),
         ("created", 0, Color::Reset),
         ("union \"px-1\"", 6, Color::Reset),
-        ("minus focus", 6, Color::Magenta),
+        ("minus focus", 6, Color::Reset),
         ("image premise", 6, Color::Reset),
-        ("premise accepted", 8, Color::Green),
+        ("premise accepted", 8, Color::Reset),
         ("accepted     contested px-1", 0, Color::Green),
         ("accepted     contested px-1", 13, Color::Yellow),
         ("accepted · contested", 0, Color::Green),
         ("accepted · contested", 11, Color::Yellow),
-        ("claim   Ship", 0, Color::Reset),
-        ("execute ", 0, Color::Reset),
+        ("claim    px-1", 0, Color::Reset),
+        ("execute  px-1", 0, Color::Reset),
         ("0s  accepted", 4, Color::Green),
         ("0s  exit 1", 4, Color::Red),
     ]
     .into_iter()
     .for_each(|(needle, skip, expected)| {
-        assert_eq!(color(&state, needle, skip), expected, "{needle} +{skip}");
+        assert_eq!(
+            color(&state, needle, skip),
+            Ok(expected),
+            "{needle} +{skip}"
+        );
     });
     let clear = KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL);
     let state = press(
         &mut conn,
-        &focus,
+        &dir,
         state,
         &[plain(":"), vec![clear], plain("(union acc")].concat(),
     );
-    assert_eq!(color(&state, "(union acc▏", 1), Color::Reset);
-    assert_eq!(color(&state, "(union acc▏", 7), Color::Red);
-    let state = press(&mut conn, &focus, state, &plain("epted"));
-    assert_eq!(color(&state, "(union accepted▏", 7), Color::Green);
-    std::fs::remove_dir_all(focus.parent().unwrap()).unwrap();
+    assert_eq!(color(&state, "(union acc▏", 1), Ok(Color::Reset));
+    assert_eq!(color(&state, "(union acc▏", 7), Ok(Color::Reset));
+    let state = press(&mut conn, &dir, state, &plain("epted"));
+    assert_eq!(color(&state, "(union accepted▏", 7), Ok(Color::Reset));
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
 fn the_bar_names_the_open_store_when_it_fits() {
-    let (conn, focus) = store("named", 0);
-    let state = home(&conn, &focus);
+    let (conn, dir) = store("named", 0, &everyone());
+    let graph = praxis::followed(&conn, None, None).unwrap();
+    let tail = format!(
+        "env {} · live {}",
+        praxis::short(&graph.environment.unwrap()),
+        praxis::short(&graph.event.unwrap())
+    );
+    let state = home(&conn);
+    let wide = bar(&state, 120);
     assert!(
-        bar(&state, 120).ends_with("~/a-test/.praxis  live #1"),
-        "{}",
-        bar(&state, 120)
+        wide.ends_with(&format!("~/a-test/.praxis  {tail}")),
+        "{wide}"
     );
     let narrow = bar(&state, 40);
     assert!(!narrow.contains("~/a-test"), "{narrow}");
-    assert!(narrow.ends_with("live #1"), "{narrow}");
+    assert!(narrow.ends_with(&tail), "{narrow}");
+    std::fs::remove_dir_all(dir).unwrap();
 }
