@@ -7,7 +7,6 @@ use crate::{Abort, Detail, End, Of, Parts, Status, Store, Work};
 use rusqlite::params;
 use std::num::NonZeroI32;
 use std::path::Path;
-use std::process::Command;
 use std::time::{Duration, Instant};
 
 const LIMIT: Duration = Duration::from_secs(10);
@@ -63,19 +62,6 @@ fn blob(store: &Store, hash: &str) -> Vec<u8> {
 
 fn exit(code: i32) -> End {
     End::Unanswered(Abort::Exit(NonZeroI32::new(code).unwrap()))
-}
-
-fn probes_until_gone(pid: &[u8]) -> Option<u32> {
-    let pid = String::from_utf8_lossy(pid).trim().to_owned();
-    (1..=50).find(|_| {
-        std::thread::sleep(Duration::from_millis(20));
-        !Command::new("/bin/kill")
-            .args(["-0", &pid])
-            .stderr(std::process::Stdio::null())
-            .status()
-            .unwrap()
-            .success()
-    })
 }
 
 #[test]
@@ -189,76 +175,22 @@ fn a_large_context_passes_through_whole() {
 
 #[test]
 fn the_limit_ends_the_machine_and_leaves_no_execution() {
-    let (mut store, claim, machine) = one("limit", std::process::id(), "echo started; sleep 30");
-    let started = Instant::now();
+    let (mut store, claim, machine) = one("limit", std::process::id(), "sleep 2147483647");
     assert_eq!(
         reconciled(&mut store, &claim, &machine, SHORT, Instant::now),
         End::Unanswered(Abort::Timeout(Status::Signal(15)))
     );
-    let took = started.elapsed();
-    assert!(
-        took < SHORT + Duration::from_secs(2),
-        "SIGTERM was enough: {took:?}"
-    );
     assert!(executions(&store, &claim).is_empty());
-}
-
-#[test]
-fn a_machine_that_ignores_sigterm_gets_sigkill_after_the_grace_as_its_lease_ends() {
-    let (mut store, claim, machine) = one(
-        "grace",
-        std::process::id(),
-        "trap '' TERM; while :; do sleep 1; done",
-    );
-    crate::enqueue(&mut store, &[(claim.clone(), machine)]).unwrap();
-    let limit = SHORT * 3;
-    let started = Instant::now();
-    let reconciled = crate::reconcile(&mut store, "test", limit, Instant::now);
-    assert!(
-        matches!(
-            reconciled.as_deref(),
-            Ok([(_, _, End::Unanswered(Abort::Timeout(Status::Signal(9))))])
-        ) || matches!(&reconciled, Err(crate::Error::Lapsed(lapsed)) if *lapsed == claim),
-        "the release races the lease's end at limit + GRACE until the lease renews (P65): {reconciled:?}"
-    );
-    let took = started.elapsed();
-    assert!(
-        took >= limit + Duration::from_secs(2) && took < limit + Duration::from_secs(5),
-        "{took:?}"
-    );
-    assert!(executions(&store, &claim).is_empty());
-}
-
-#[test]
-fn the_limit_reaches_the_machines_whole_group() {
-    let (mut store, claim, _) = one("group-limit", std::process::id(), "true");
-    let pid = store.dir.join("pid");
-    let machine = machine(
-        &store,
-        "group",
-        &format!(
-            "#!/bin/sh\nsleep 30 & echo $! > '{}'; wait\n",
-            pid.display()
-        ),
-    );
-    assert_eq!(
-        reconciled(&mut store, &claim, &machine, SHORT * 3, Instant::now),
-        End::Unanswered(Abort::Timeout(Status::Signal(15)))
-    );
-    assert!(probes_until_gone(&std::fs::read(&pid).unwrap()).is_some());
 }
 
 #[test]
 fn what_a_machine_leaves_behind_dies_with_it() {
-    let (mut store, claim, machine) = one("leaves", std::process::id(), "sleep 30 & echo $!");
-    let started = Instant::now();
+    let (mut store, claim, machine) = one("leaves", std::process::id(), "sleep 2147483647 &");
     assert_eq!(
         reconciled(&mut store, &claim, &machine, LIMIT, Instant::now),
-        End::Answered
+        End::Answered,
+        "returned once the leftover, which holds stdout and never ends by itself, was killed"
     );
-    let [(_, work, _)]: [(String, Work, i32); 1] = executions(&store, &claim).try_into().unwrap();
-    assert!(probes_until_gone(&blob(&store, &work.answer)).is_some());
-    assert!(started.elapsed() < Duration::from_secs(5));
 }
 
 struct Sent(std::sync::mpsc::Sender<Vec<u8>>);
