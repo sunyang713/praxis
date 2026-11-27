@@ -1,51 +1,53 @@
 # Praxis
 
-Praxis is the language of knowledge and work. Its graph is made of claims. A claim is a proposition and a task at once: an entry of a statement, premises, and at most one conclusion, named by the hash of that entry. The graph reads no statement, so a statement's language is its machine's, and the language that is Praxis's own is the structure of claims and what is derived from the executions on them. A machine is one command, named by the hash of its bytes: it reads a claim's context on stdin, writes its answer on stdout and its trace on stderr, and exits 0 to accept the claim. An execution of a machine on a claim is the one act that can accept a claim, and every execution is kept. A claim is accepted when an execution accepted it, or when it is the conclusion of an accepted claim whose premises are all accepted. A claim is contested when the executions on it disagree, and the graph reports a contradiction while a claim with premises and no conclusion is accepted together with every one of its premises. A pair assigns a machine to a claim, and an environment is a set of machines over the one set of claims: alpha, beta, prod, and a what-if are environments, a machine does the same work in every environment that holds it, and no claim names one. No entry changes: a change is a revision, one log orders every event, the graph at any event can be read again in any environment, and the diff of two such readings shows what a change made worse. Reconciliation starts, for the claims its caller's query names, each pair whose machine an environment holds, whose claim's premises are accepted there, and whose machine has not yet run on it. Every read is a query, an s-expression whose value is a sequence of claims. Interfaces translate their protocols into the same core functions.
+Praxis is the language of knowledge and work. Its graph is made of claims. A claim is a proposition and a task at once: an entry of a statement, premises, and at most one conclusion, named by the hash of that entry. The graph reads no statement, so a statement's language is its machine's, and the language that is Praxis's own is the structure of claims and what is read from the executions on them. A machine is one command, named by the hash of its bytes, and a pure function: it reads a claim's context and an offered answer on stdin, and it exits 0 to accept the claim or 1 to reject it. Everything impure, a deploy, a model's call, a person's decision, is work: a worker does it outside the machine and offers its answer, and the machine judges the answer. An execution of a machine on a claim is the one act that can accept a claim, each machine speaks once on each claim, and every execution is kept. The log is a set of actions, each carrying the machine it is by and an answer that machine accepts, and every reading is a function of a set of actions and a set of machines: `reconcile` takes the two and gives the reading, a reconciliation. In a reconciliation, a claim is accepted when one of the machines accepted it, or when it is the conclusion of an accepted claim whose premises are all accepted; a claim is contested when it has an accept and a reject; and a contradiction is a claim with premises and no conclusion that is accepted together with every one of its premises. An assignment says that a machine is to run on a claim. No entry changes: a change is a revision, which names what it supersedes, and no reading depends on the order in which actions arrived. The diff of two reconciliations shows what one reads worse than the other: across a change, across another store's actions, or across another set of machines. Every read is a query, an s-expression whose value is a sequence of claims and machines. Interfaces translate their protocols into the same core functions.
 
-This file is the design, and the code follows it. Every implementation detail is derived again from this file against the technology at hand. The formats that something outside one implementation depends on are part of the design: the encodings of a claim, an execution, and an environment, which give every store the same ids; a machine's context, which machines are written against; and the query's grammar, in which people and LLMs write. The open questions and the work are kept outside this file.
+This file is the design, and the code follows it. Every implementation detail is derived again from this file against the technology at hand. The formats that something outside one implementation depends on are part of the design: the encodings of a claim and an action, which give every store the same ids; a machine's context, which machines are written against; and the query's grammar, in which people and LLMs write. The open questions and the work are kept outside this file.
 
 ```mermaid
 flowchart TB
-  ifc["interfaces: a person, an LLM session, a script"]
-  log[("the log: claim, revise, execute, assign, unassign, declare")]
-  g["the graph: a fold over claims, revisions, and executions"]
-  rel["the pairs and the environments: a fold over assigns, unassigns, and declared environments"]
-  rec["reconciliation: at an event, in an environment, for a query"]
-  live[("live state: the leases, the pieces of a trace")]
+  ifc["interfaces: a person, an LLM session, a script, a worker"]
+  log[("the log: claim, revise, execute, assign, unassign")]
+  m["machine: one command, a pure function"]
+  rec["reconcile: a set of actions and a set of machines"]
+  rd["a reconciliation: the relations, and accepted"]
+  live[("live state: the leases")]
   cas[("the CAS: bytes by hash")]
-  m["machine: one command"]
-  ifc --> log
-  log --> g
-  log --> rel
-  g --> rec
-  rel --> rec
-  rec --> live
-  rec -- "stdin: context; stdout: answer; stderr: trace; exit code" --> m
-  rec --> log
+  ifc -- "an act, by a machine, with an answer" --> log
+  log -- "stdin: context and answer; stderr: trace; exit code" --> m
   log --> cas
-  live -.-> log
+  log --> rec
+  rec --> rd
+  rd -- "a query" --> ifc
+  ifc -- "a worker's lease" --> live
 ```
 
-The interfaces and reconciliation write events to the log, and the graph, the pairs, and the environments are folds over it. The dashed arrow is a read: the live state reads the log, and the log reads nothing beside itself.
+The interfaces write actions to the log, and the log runs an action's machine on the action's answer before it writes the action. A reconciliation is a function of actions and machines, and a worker, which is an interface, reads it, takes a lease, does the work, and offers an answer.
 
 ## Principles
 
 | Principle | Rule |
 |---|---|
-| Bytes only | Praxis stores, hashes, and hands on the bytes a machine prints. Files, repositories, and version control belong to the machines. |
+| Bytes only | Praxis stores, hashes, and hands on bytes: a claim's statement, a machine, an answer. Files, repositories, and version control belong to the workers. |
 | No approval gates | No human gate stands between an execution and its accept. |
-| A machine is an oracle | A machine is any oracle: a person, an LLM, a compiler, a proof checker. Its execution on a claim accepts the claim when it exits 0. No machine has a mode: what a machine does is its bytes, which claims it works on are its pairs, and where it runs is the environments that hold it. |
+| A machine is a pure function | A machine is a function of a context and an offered answer, and of nothing else: a calculator takes no answer, a proof checker takes a proof, and a person's machine takes a signature and checks it against one key. No machine is special and none has a mode: what a machine does is its bytes, and which claims it works on are its assignments. |
+| A record that a lie would break | A record counts only when a lie in it would be exposed: by computing it again, or by a signature. Any store runs any machine again, on the same context and the same answer, to the same end. Praxis knows no cryptography: a signature is what its machine accepts. |
+| Work apart from judging | The core starts nothing that acts on the world. It gives the unexecuted assignments and takes offered answers; a worker reads, does the work, and offers. A model's opinion is no machine: it offers what a pure machine checks, or it enters as a key's signed word. |
+| Each machine speaks once | One machine answers one claim once. Asking again is refused, since a machine that answered differently each time would accept anything asked often enough. No retry exists: a machine that answers wrongly is revised. |
 | The promise | Praxis represents what its machines answered, never the world itself. A claim is accepted only because an execution accepted that exact claim, or because it follows from accepted claims. Every execution is kept forever, and the graph says nothing beyond that. |
+| The reader's machines | The log is shared testimony, and which machines to believe is the reader's: accepted has no absolute form, a set of machines is an argument of `reconcile`, and no action writes one. |
 | The logic is the graph's | How accepted flows through premises (AND) and through several claims with one conclusion (OR), modus ponens, and the reading of a contradiction are fixed. Each claim written in that logic, a claim with premises or a NOT, is a claim a machine accepts. |
-| Closed events, open folds | The log's events are a closed set. The graph, the pairs, the environments, and any reading another party writes are folds over them; no reading adds an event. Truth is monotone: no reading of accepted, contested, or contradiction reads a pair, so an unassign changes what runs and never what is accepted. |
-| Each change at its own rate | A pair changes as intent changes; which worker runs what, and when, changes as fast as work does and lives in the lease and in the query a call to `reconcile` takes, never in the log. |
-| No names | Every reference is a hash, or a store's own number for a claim. A machine is the hash of its bytes, and an environment the hash of its entry, so an edit to either makes another, which a revision relates to the first. Nothing is found by a file's name. |
+| No order beside what actions name | Every reading is a function of a set of actions. An order comes only from what an action names: the actions it was written after, the claims a revision supersedes, the `assign` actions an `unassign` removes. No reading depends on the order in which actions arrived. |
+| Closed actions, open readings | The log's actions are a closed set of five. Every reading is a function of them, and no reading adds an action. Truth is monotone: among every claim, accepted reads no revision and no assignment, and it never shrinks as actions or machines are added. |
+| Each change at its own rate | An assignment changes as intent changes; which worker works on what, and when, changes as fast as work does and lives in the lease and in the query a worker reads, never in the log. |
+| No names | Every reference is a hash, or a store's own number for a claim. A machine is the hash of its bytes, so an edit makes another machine, which a revision relates to the first. Nothing is found by a file's name. |
 | Nothing kept by hand | No file, folder, or configuration of a store is edited by a person or an LLM. Everything a store holds enters through an act of an interface. |
 | Each object in its own shape | A machine's context is length-prefixed records, a machine is a command, a query is an s-expression, and configuration is arguments. |
+| Structure in words and arguments | A distinction is a word or an argument, never a turn of English: accepted is one word that takes a set of claims, and no second word or tense stands for a second scope. |
 | Extractable and flat | No path leaves Praxis. An interface reaches `core` only and names no other interface. `core` shows its acts and reads, each whole and callable alone, and each of the log, the live state, the CAS, and a machine's process is reached by one module of `core` alone. |
-| Fix forward | The log only grows. A correction is a new event beside the old one. |
+| Fix forward | The log only grows. A correction is a new action beside the old one. |
 | Structure, not checks | A structural property is held by the code's structure, such as a module's privacy or a type, and nothing reads the source's text to check a rule. A test runs the real program against a real boundary: a process, a signal, the clock. |
-| Derived or asked | A choice is derived from a source or a need, or asked. No constant without a derivation; no code without a caller. |
+| Derived or asked | A choice is derived from a source or a need, or asked. No constant without a derivation; no code without a caller. A run checks a property already derived and never finds the design. |
 | Prose, not a formal model | The design is this file's prose, and it restates known literature. No formal model is written. |
 
 ## The graph
@@ -54,44 +56,43 @@ The interfaces and reconciliation write events to the log, and the graph, the pa
 
 #### The words
 
-Each word below names one thing, in this file and in every interface. A thing with no word here is described in these words and takes no noun of its own.
+Each word below names one thing, in this file and in every interface. A thing with no word here is described in these words and takes no noun of its own. The words lie in four layers: entries, which are nouns; actions, which are imperatives; readings; and what is outside the core.
 
-| Word | Meaning |
-|---|---|
-| entry | a claim, an execution, an environment, or an event, named by the hash of its bytes |
-| claim | an entry of a statement, premises, and a conclusion: a thing that is true or false |
-| statement | a claim's bytes, which machines read and the graph does not |
-| premise | a claim that another claim names as an input |
-| conclusion | the claim that a claim with premises names as its output |
-| NOT | a claim with premises and no conclusion: its premises are not all true |
-| machine | a command that runs on one claim, named by the hash of its bytes (Machines) |
-| execution | one run of a machine on one claim, recorded |
-| an accept | an execution that exits 0 |
-| accepted | an execution that counts exited 0 on the claim, or the claim follows |
-| follows | a claim follows when it is the conclusion of an accepted claim whose premises are all accepted |
-| rests on | a claim rests on another when it would not be accepted if the other were not |
-| contested | the executions on the claim disagree: one exits 0 and another does not |
-| contradiction | accepts that cannot all stand: a NOT is accepted, and so is every one of its premises. It arrives with the accept that completes them, the graph reports it, and it is never an entry; each of those premises is in the contradiction |
-| pair | a claim and a machine that an `assign` names and no later `unassign` removes: the machine is to run on the claim |
-| environment | an entry of machines: the machines whose pairs run in it, and whose executions count in it |
-| pending | a pair whose machine an environment holds, whose claim has every premise accepted in that environment, and whose machine has no execution on the claim |
-| reconciliation | the run of an environment's pending pairs at an event, for the claims a query names, until none of those is pending |
-| worker | a process that runs reconciliation and holds its leases |
-| log | the ordered record of every event, in which nothing changes |
-| event | one entry of the log, which names the events it follows; its act is named in the imperative present: `claim`, `revise`, `execute`, `assign`, `unassign`, or `declare` |
-| branch | a line of the log: two events that name one parent start two branches |
-| revision | an entry that replaces an earlier entry of its kind: a claim, a machine, or an environment |
-| replaced | a claim is replaced by its revision: at once when the claim is not accepted, and otherwise when a revision of it is accepted |
-| current | a claim that is not replaced |
-| change | one revision and the work it starts |
-| the graph at an event | every claim up to that event, each at its latest revision, read in one environment |
-| diff | the claims that read differently at two events: accepted or not, contested or not, in a contradiction or not |
-| violation | a claim that a change made read worse: it was accepted and neither it nor a revision of it is now, or it is newly in a contradiction |
-| provenance | the claims a claim rests on, followed down its premises to the claims an execution accepted |
-| the what-if machine | a machine that does nothing and exits 0 |
-| ingest | an interface that takes plain language and writes claims |
+| Layer | Word | Meaning |
+|---|---|---|
+| entry | entry | a claim or an action, named by the hash of its bytes |
+| entry | claim | an entry of a statement, premises, and a conclusion: a thing that is true or false |
+| entry | statement | a claim's bytes, which machines read and the graph does not |
+| entry | premise | a claim that another claim names as an input |
+| entry | conclusion | the claim that a claim with premises names as its output |
+| entry | NOT | a claim with premises and no conclusion: its premises are not all true |
+| entry | machine | a command that judges one claim with one offered answer, named by the hash of its bytes (Machines) |
+| entry | answer | the bytes offered to a machine with a claim's context |
+| action | action | one entry of the log, done by being written. It names the actions it was written after, its type in the imperative present, `claim`, `revise`, `execute`, `assign`, or `unassign`, the machine it is by, and an answer |
+| action | log | a store's set of actions, in which nothing changes |
+| reading | execution | what an `execute` action records: a machine, a claim, an answer, and the exit code |
+| reading | accept | an execution that exits 0 |
+| reading | reject | an execution that exits 1 |
+| reading | assignment | a claim and a machine that an `assign` action names and no `unassign` action removes: the machine is to run on the claim |
+| reading | unexecuted | an assignment whose machine has no execution on its claim |
+| reading | revision | a claim or a machine that a `revise` action names as superseding another |
+| reading | replaced | a claim that a revision supersedes and that does not supersede that revision in turn: at once when the claim is not accepted, and otherwise once the revision is accepted |
+| reading | current | a claim that is not replaced |
+| reading | accepted | among a set of claims: a claim of the set that has an accept by one of the reconciliation's machines, or that follows |
+| reading | follows | a claim follows when it is the conclusion of an accepted claim whose premises are all accepted |
+| reading | rests on | a claim rests on another when it would not be accepted if the other were not |
+| reading | contested | a claim that has an accept and a reject |
+| reading | contradiction | accepts that cannot all stand: a NOT is accepted, and so is every one of its premises. It is read and never an entry; each of those premises is in the contradiction |
+| reading | reconciliation | the reading of a set of actions in a set of machines, which `reconcile` gives |
+| reading | diff | the claims that one reconciliation reads worse than another: claims no longer accepted, and claims newly in a contradiction |
+| reading | provenance | the claims a claim rests on, followed down its premises to the claims an execution accepted |
+| reading | change | one revision and the work it starts |
+| outside | work | what produces an answer: a deploy, a model's call, a person's decision, a computation |
+| outside | worker | a process that reads the unexecuted assignments, does their work, offers the answers, and holds its leases |
+| outside | the what-if machine | a machine that reads nothing and exits 0 |
+| outside | ingest | an interface that takes plain language and writes claims |
 
-There is one kind of claim. "A claim with premises" and "NOT" say which of a claim's parts are filled, and no part of a claim says which it is. A machine's trace is its stderr (Machines), and provenance is the word for the path from a claim to what it rests on. "Run" is a word for people, for a machine's work on a claim, and no name in code carries it. Truth maintenance systems hold the same structure under other names: lecture notes on the field say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." [2] Praxis keeps its own words, and "a claim with premises" stands where that field says "justification".
+There is one kind of claim. "A claim with premises" and "NOT" say which of a claim's parts are filled, and no part of a claim says which it is. A set of machines takes no noun: it is the machines a reconciliation holds, and `prod` or a what-if is a tag an interface keeps for one. A machine's trace is its stderr (Machines), and provenance is the word for the path from a claim to what it rests on. Truth maintenance systems hold the same structure under other names: lecture notes on the field say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." [2] Praxis keeps its own words, and "a claim with premises" stands where that field says "justification".
 
 #### A claim's parts
 
@@ -103,7 +104,7 @@ A claim is an entry of three parts:
 | premises | a set of claims, possibly empty | the graph |
 | conclusion | one claim, or none | the graph |
 
-The graph reads no statement: a language exists only once a machine reads a claim. Every entry, a claim, an execution, or an environment, takes one form, as every git object does: `<kind> <length>\0`, then one line `<key> <value>` for each of its parts, in an order its kind fixes, and, for a claim alone, a blank line and the statement. An entry's id is the SHA-256 of that form. A claim's lines are `premise <id>` for each premise in the order of the ids and `conclusion <id>` when the claim has one. So one entry is one claim in every store, and two claims with one statement and different premises are two claims. A store also numbers its claims `px-N`, in the order it made them, to find one by; only the hash crosses stores. A claim carries no time, since time belongs to the executions, and no environment, since pairs and environments name it from outside: "commit A runs" is one claim, and prod's machines and beta's machines each run on it.
+The graph reads no statement: a language exists only once a machine reads a claim. Every entry, a claim or an action, takes one form, as every git object does: `<kind> <length>\0`, then one line `<key> <value>` for each of its parts, in an order its kind fixes, and, for a claim alone, a blank line and the statement. An entry's id is the SHA-256 of that form. A claim's lines are `premise <id>` for each premise in the order of the ids and `conclusion <id>` when the claim has one. So one entry is one claim in every store, and two claims with one statement and different premises are two claims. A store also numbers its claims `px-N`, in the order it took them in, to find one by; only the hash crosses stores. A claim carries no time and no machine, since assignments and executions name it from outside: "commit A runs" is one claim, and prod's machines and beta's machines each judge it.
 
 | Premises | Conclusion | The claim states |
 |---|---|---|
@@ -149,7 +150,7 @@ Read as a circuit, a claim with premises and a conclusion is an AND gate, and th
 | two claims with conclusion c | two clauses with head c | two rules for `c` |
 | {a, b}, no conclusion | a ∧ b → ⊥ | `:- a, b.` |
 
-Prolog takes a rule as given; Praxis takes a claim with premises as a claim a machine accepts, since a claim with premises can be untrue, and one accepted by no machine would let any writer make any conclusion follow. A claim with premises is no proof: a proof is a machine's work, which shows that the premises give the conclusion.
+Prolog takes a rule as given; Praxis takes a claim with premises as a claim a machine accepts, since a claim with premises can be untrue, and one accepted by no machine would let any writer make any conclusion follow. A claim with premises is no proof: a proof is an answer, which a machine checks to show that the premises give the conclusion.
 
 The move from an accepted claim and its accepted premises to its conclusion, modus ponens, is the graph's, and modus ponens is no claim: a claim for it would need another claim to apply it, without end.
 
@@ -164,17 +165,17 @@ Two properties hold by construction, and nothing checks or refuses a cycle:
 
 A loop of claims, (1) ⇒ (2) ⇒ (3) ⇒ (1), states an equivalence: nothing on it is accepted unless a claim on it is accepted another way, and then each carries it to the next.
 
-`premise (claim, premise)` and `conclusion (claim, conclusion)` are relations read from each claim's entry, so nothing is rebuilt from the log. A claim that is some claim's conclusion may also be accepted by an execution on it.
+`premise (claim, premise)` and `conclusion (claim, conclusion)` are relations read from each claim's entry. A claim that is some claim's conclusion may also be accepted by an execution on it.
 
 Each arc of a system design is a claim of its own, such as writes(runner, token) in a lease's design, so each arc is accepted, revised, and a premise as any claim is, and a machine checks it apart from the design's other arcs. The words of a statement are read by machines only, so one set of bytes is one claim whichever interface writes it: a precise statement is its author's work, checked by machines, not reconciled after the fact. A system design rests on a library of claims made before it, about servers, hardware limits, distributed messaging, and the speed of light, which its claims reach as premises.
 
 #### A NOT and a contradiction
 
-A NOT is a claim with premises and no conclusion, and it states that its premises are not all true. Nothing else sets it apart: its statement is empty, as every claim with premises has it, and a machine accepts it as it accepts any claim. A NOT carries nothing forward and turns nothing off: it is a constraint, as `:- a, b.` is in Datalog, and AND and OR alone can never make accepted claims conflict, so a NOT is the one form in which the graph says that claims cannot all hold. A machine accepts a NOT when it finds its premises' statements incompatible, which it can tell from their content alone, as a calendar tells that one person is not in two cities at 3pm.
+A NOT is a claim with premises and no conclusion, and it states that its premises are not all true. Nothing else sets it apart: its statement is empty, as every claim with premises has it, and a machine accepts it as it accepts any claim. A NOT carries nothing forward and turns nothing off: it is a constraint, as `:- a, b.` is in Datalog, and AND and OR alone can never make accepted claims conflict, so a NOT is the one form in which the graph says that claims cannot all hold. A machine accepts a NOT when its premises' statements are incompatible, which it can tell from their content alone, as a calendar tells that one person is not in two cities at 3pm.
 
-One invariant is asked of the graph: its accepted claims can all be true together, so no NOT is accepted with every one of its premises. A contradiction is that invariant broken. It comes from accepts and from nothing else: it arrives with the execution whose accept leaves a NOT and every premise of that NOT accepted. Reading the graph at an event gives the accepted claims and, among them, every accepted NOT whose premises are all accepted; that second set is the contradictions, read as accepted is read, and nothing schedules, checks, or writes it. Since the log begins empty, the contradictions at an event are the violations between the empty log and that event (A violation and its provenance).
+One invariant is asked of the current claims: those accepted among them can all be true together, so no NOT is accepted with every one of its premises. A contradiction is that invariant broken. It comes from accepts and from nothing else: a reconciliation gives the accepted claims and, among them, every accepted NOT whose premises are all accepted; that second set is the contradictions, read as accepted is read, and nothing schedules, checks, or writes it. Contradiction takes a set of claims as accepted does (Executions and accepted). Among every claim a contradiction is ordinary, since a claim and the revision that replaced it are both accepted there, and the reading a person sees is the one among the current claims.
 
-A NOT's machine, as any machine, starts on it once its premises are all accepted (Reconciliation), which is the moment a contradiction could arrive. One NOT stands in both graphs below.
+A worker takes up a NOT's assignment once the NOT's premises are all accepted (Work), which is the moment a contradiction could arrive. One NOT stands in both graphs below.
 
 ```mermaid
 flowchart LR
@@ -187,14 +188,14 @@ flowchart LR
   classDef off fill:#e2e3e5
 ```
 
-Green is accepted and gray is not accepted. One premise is not accepted, so the NOT's machine has not started, and the graph reports nothing: the NOT stands written, to be checked if the file lock is ever accepted.
+Green is accepted and gray is not accepted. One premise is not accepted, so no worker has taken up the NOT, and the reconciliation holds no contradiction: the NOT stands written, to be judged if the file lock is ever accepted.
 
 ```mermaid
 flowchart LR
   A["The mutex is a file lock on one kernel"]:::acc
   B["Praxis may manage a fleet of machines"]:::acc
   N(["{A, B}, no conclusion: accepted"]):::acc
-  R["contradiction: reported, not stored"]:::bad
+  R["contradiction: read, not stored"]:::bad
   A --> N
   B --> N
   N -.-> R
@@ -202,91 +203,125 @@ flowchart LR
   classDef bad fill:#f8d7da
 ```
 
-Green is accepted and red is the report; the dashed arrow marks that the report is no entry. An accept of the file lock has arrived, the NOT's machine started on it and accepted it, and the invariant is broken.
+Green is accepted and red is the contradiction; the dashed arrow marks that the contradiction is no entry. An accept of the file lock has arrived, the NOT's machine accepted the NOT, and the invariant is broken.
 
-A library of NOTs is the graph's guard against conflicts that no revision shows: a drug interaction, a conflict of interest, a separation of duties, a physical limit. A machine that finds a claim c untrue accepts the NOT of c, the claim with the one premise c and no conclusion, so a refutation stands beside the accept it refutes: a machine that exits other than 0 on c leaves c contested, and a machine that accepts the NOT of c leaves a contradiction once c is accepted. A contradiction takes nothing from what is accepted, and no state is false. No entry withdraws, voids, or discounts an accept: every entry is a best attempt at truth, and Praxis reads each as it stands. A person answers a contradiction by adding entries: a revision of a premise, or an execution on the NOT that does not accept it.
+A library of NOTs is the graph's guard against conflicts that no revision shows: a drug interaction, a conflict of interest, a separation of duties, a physical limit. A machine that finds a claim c untrue accepts the NOT of c, the claim with the one premise c and no conclusion, so a refutation stands beside the accept it refutes: a machine that rejects c leaves c contested once another accepts it, and a machine that accepts the NOT of c leaves a contradiction once c is accepted. A contradiction takes nothing from what is accepted, and no state is false. No entry withdraws, voids, or discounts an accept: every entry is a best attempt at truth, and Praxis reads each as it stands. A person answers a contradiction by adding entries: a revision of a premise, or a reject of the NOT by another machine.
 
 #### Executions and accepted
 
-An execution is one run of a machine on one claim: the claim's context on stdin, the machine's answer on stdout, its trace on stderr, and its exit code (Machines). An execution that exits 0 is an accept, and no other act accepts. A machine is any oracle: a person, an LLM, a compiler, a proof checker. Nothing stands apart from the machine to accept for it, and each accept carries its machine. A person is a machine, and an accept by hand is the person's execution, exiting 0.
+An execution is one run of a machine on one claim with one offered answer: the claim's context and the answer on stdin, and the exit code (Machines). An execution that exits 0 is an accept, one that exits 1 is a reject, and no other act accepts. Nothing stands apart from the machine to accept for it, and each accept carries its machine. A person is a machine, the one that checks the person's key, and an accept by hand is that machine's execution on the person's signed word.
 
-A claim is accepted in an environment when an execution that counts there accepted it, or when it is the conclusion of a claim accepted there whose premises are all accepted there. The executions that count in an environment are those of the machines it holds (Environments), so a claim is accepted relative to an environment, never absolutely. Praxis ranks no machine above another by its kind, since a machine's kind is its user's meaning. How a claim is accepted, by which machines or from which premises, is data that an interface shows. Followed down through premises, a conclusion ends at the accepts it rests on, such as a person's for a hypothesis, a proof checker's, or an LLM's.
+Accepted is one word, and it takes a set of claims. In a reconciliation, `(accepted S)` is the least set such that a claim of S is in it when the claim has an accept by one of the reconciliation's machines, or when it is the conclusion of a claim in `(accepted S)` whose premises are all in `(accepted S)`. Two sets matter, and each is an argument, never a second word:
 
-A claim is accepted for one of two reasons, and only the second can stop:
+| Set | Reading |
+|---|---|
+| every claim, `(accepted *)` | truth, which never shrinks: adding an action or a machine never takes a claim out of it, and it reads no revision and no assignment |
+| the current claims | the reading a person sees: it is computed again over the current claims, so a claim with a replaced premise concludes nothing; it is no intersection of `(accepted *)` with the current claims |
+
+Each reading looks only at the one before it: the accepts give `(accepted *)`, the revisions and `(accepted *)` give the current claims (Truth over time), and the current claims give the accepted among them. Where this file says a claim is accepted and names no set, the set is the current claims.
+
+An execution counts in a reconciliation when the reconciliation holds that exact machine, so a claim is accepted relative to a set of machines, never absolutely, and a faulty machine's accepts stop counting for whoever stops holding it. Praxis ranks no machine above another by its kind, since a machine's kind is its user's meaning. How a claim is accepted, by which machines or from which premises, is data that an interface shows. Followed down through premises, a conclusion ends at the accepts it rests on, such as a person's for a hypothesis or a proof checker's.
+
+A claim is accepted for one of two reasons, and only the second can stop among the current claims:
 
 | Reason | Stops when |
 |---|---|
-| a machine ran on the claim and exited 0 | never: no entry withdraws an accept |
+| a machine accepted the claim | never: no entry withdraws an accept |
 | the claim follows | one of the premises is replaced by a revision, so the claim that concludes it no longer has all its premises accepted |
 
-No machine inspects a claim that only follows, and no machine withdraws anything when it stops following: the accept of the claim with premises stands, and the premise under it is replaced. A new accept never makes another claim not accepted, since accepted only grows; only a revision takes a claim's support away. Not accepted means that no machine accepted the claim and that it does not follow; it never means false, and a premise that no machine accepts stays not accepted. Premise and conclusion are what a claim is to another claim, and one claim is both: the conclusion of one claim and a premise of the next, or of a NOT. A claim that names another changes nothing in it.
+No machine inspects a claim that only follows, and no machine withdraws anything when it stops following: the accept of the claim with premises stands, and the premise under it is replaced. A new accept never makes another claim not accepted; only a revision takes a claim's support away, and only among the current claims. Not accepted means that no machine accepted the claim and that it does not follow; it never means false, and a premise that no machine accepts stays not accepted. Premise and conclusion are what a claim is to another claim, and one claim is both: the conclusion of one claim and a premise of the next, or of a NOT. A claim that names another changes nothing in it.
 
-The readings do not depend on the order in which machines ran: accepted is built of AND and OR alone, adding an accept never removes one, and so the accepted claims and the contradictions at an event are the same whatever the order of the executions among its events. The CALM theorem states the general form: "the programs that have consistent, coordination-free distributed implementations are exactly the programs that can be expressed in monotonic logic" [3]. The order of the executions changes when a reading arrives and what work is spent, and never what it is.
+The readings do not depend on the order in which machines ran or in which actions arrived: accepted is built of AND and OR alone, adding an accept never removes one, and every other reading is a function of the set of actions. The CALM theorem states the general form: "the programs that have consistent, coordination-free distributed implementations are exactly the programs that can be expressed in monotonic logic" [3]. The order of the executions changes when a reading arrives and what work is spent, and never what it is.
 
-An execution is an entry, in the one form every entry takes (A claim's parts): `execution <length>\0`, then the lines `machine`, `claim`, `exit`, `answer`, and `time`, each with its value, the machine and the answer by their hashes. Events are ordered by the log, never by the clock, whose time is data. The leases and the pieces of a running machine's trace are live state outside the log, and the log reads neither.
-
-A machine's context holds statements only: those of the claim, its premises, and its conclusion, never a proof, since a claim is used through its statement, as a theorem in Lean is. A machine starts on a claim once the claim's premises are accepted in the environment it runs for. Work built on a premise that may never be accepted, such as P ≠ NP, is done in an environment in which the what-if machine accepts that premise, and every accept such work gains stands, on its exact claim, for any environment that holds the same machine. A pair is pending even when its claim is already accepted by another machine, because every machine paired with a claim should run. Reconciliation accepts nothing of its own: each execution that exits 0 is an accept.
+A machine's context holds statements only: those of the claim, its premises, and its conclusion, never a proof of a premise, since a claim is used through its statement, as a theorem in Lean is. Work built on a premise that may never be accepted, such as P ≠ NP, is read in a set of machines in which the what-if machine accepts that premise, and every accept such work gains stands, on its exact claim, for any reconciliation that holds the same machine. An assignment is unexecuted even when its claim is already accepted by another machine, because every machine assigned to a claim should speak.
 
 #### Contested
 
-A claim is contested when the executions on it disagree: one exits 0 and another does not. Contested is read from the executions alone, and no claim records it. Executions on a claim and on its revision are executions on two claims. A contradiction is a separate reading, from an accepted NOT and its premises: a claim may be contested with no NOT that names it, and a contradiction may stand among claims on which every execution exited 0. An execution that does not exit 0 states only that its machine did not accept the claim, which is less than a NOT. Two machines on one claim that disagree show a disagreement in the world: a machine that deploys commit A accepts "commit A runs", and a health check that does not accept it leaves it contested. Every execution stands forever, on the exact claim it names, and no reading picks a latest one. What a truth depends on is a premise: "the tests pass" is the conclusion of a claim whose premise is "the code is at commit A", and the test machine exits 0 on that claim. When the code changes, the premise is replaced by a revision and the conclusion no longer follows, while the execution stays true of commit A. A claim with no premises that a machine accepts stays accepted, so a statement that does not pin itself is its author's work to make precise. No reading compares machines, so a machine's hash is data on the event, for the environments and for the reading.
+A claim is contested when it has an accept and a reject by the reconciliation's machines. Contested is read from the executions alone, and no claim records it. Executions on a claim and on its revision are executions on two claims. A contradiction is a separate reading, from an accepted NOT and its premises: a claim may be contested with no NOT that names it, and a contradiction may stand among claims that no machine rejected. A reject states only that its machine did not accept the claim, which is less than a NOT. Two machines on one claim that disagree show a disagreement in the world: the deployer's machine accepts "commit A runs", and a health check's machine that rejects it leaves it contested. A claim that another party's machine rejected reads contested in the reconciliation that holds both parties' machines and in neither party's alone. Every execution stands forever, on the exact claim it names, and no reading picks a latest one. What a truth depends on is a premise: "the tests pass" is the conclusion of a claim whose premise is "the code is at commit A", and the test machine accepts that claim. When the code changes, the premise is replaced by a revision and the conclusion no longer follows, while the execution stays true of commit A. A claim with no premises that a machine accepts stays accepted, so a statement that does not pin itself is its author's work to make precise.
 
-A claim reads one of three ways: not accepted; accepted; or accepted and resting on a contested claim, when it would not be accepted if the contested claims were not. Resting on a contradiction is read the same way from the premises of each contradiction, and is a second reading beside the first. A claim left contested is no violation; an interface raises it as it sees fit, and in the simplest interface it is a line of text an LLM shows a person. An interface shows, from any claim, the contested claims and the contradictions it rests on, with the machine of each execution, so that a person decides at the exact place. Praxis decides nothing there.
+A claim reads one of three ways: not accepted; accepted; or accepted and resting on a contested claim, when it would not be accepted if the contested claims were not. Resting on a contradiction is read the same way from the premises of each contradiction, and is a second reading beside the first. An interface raises a contested claim as it sees fit, and in the simplest interface it is a line of text an LLM shows a person. An interface shows, from any claim, the contested claims and the contradictions it rests on, with the machine of each execution, so that a person decides at the exact place. Praxis decides nothing there.
 
 #### Truth over time
 
-A claim's statement, premises, and conclusion are part of its hash, so they are fixed when it is made, and a change is a new claim. `revision (entry, of)` reads "entry is a revision of `of`", after W3C PROV's `wasRevisionOf`: every edit is an entry and a `revise` event, and the earlier entry keeps what it had, a claim its accepts. A premise is pinned: a claim whose premise is revised still names the premise it was made with. A revert is allowed: restating an earlier entry gives that earlier entry, and the revision back to it is ordered after the one away from it. `revision` stays outside premises and conclusions. Knowledge grows by new claims and by revisions, and nothing is changed in place.
+A claim's statement, premises, and conclusion are part of its hash, so they are fixed when it is made, and a change is a new claim. A `revise` action names a revision and each claim it supersedes, as an `unassign` names its `assign` actions, after W3C PROV's `wasRevisionOf`. The earlier claim keeps what it had, its accepts among them. A premise is pinned: a claim whose premise is revised still names the premise it was made with. Knowledge grows by new claims and by revisions, and nothing is changed in place.
 
-A machine and an environment are revised the same way. An edit to a machine's bytes makes another machine with another hash, and a `revise` event relates the new machine to the one it replaces; an execution names the exact machine that ran, so a revision of a machine leaves every execution as it stands. An edit to an environment is a new environment entry and a `revise` event. A pair is no entry and has no revision: an `assign` puts it in force and an `unassign` removes it.
+No reading of a revision reads an order. Two revisions of one claim, made unseen by each other, both stand, and a later claim that supersedes both joins them. A revision is a view for planning and display: `(accepted *)` reads none.
 
-Each event names the event it follows, as a commit in git names its parent: every write names, as its parent, the event its caller last read, as a commit names the HEAD its author had. The interface keeps that event as its own state, so the store holds no branch head and no name for a line of the log. Two events may name one parent, so the log is a graph of events and a branch is one line of it, and an event may name several parents, as a merge commit does. The graph at an event is the replay of that event and every event it descends from, `at (event, environment)`, a fold over the log: the current claims as of that event, read in that environment. A claim that is not accepted is replaced as soon as it has a revision. An accepted claim is not replaced until a revision of it is accepted. A revert makes the earlier claim current again. A claim that is not accepted is current too, a new revision included, so the graph holds candidate claims beside accepted ones. Accepted, contested, and contradiction are read on that graph from the executions up to that event, so a claim with premises concludes nothing once one of its premises is replaced, and the graph at an earlier event reads as it did. The diff of two events is the claims that read differently in their graphs: no longer accepted, newly accepted, or newly in a contradiction. A revision written to try something goes on a branch, so that reconciliation at another event does not see it; a branch serves any such work, and a what-if is one use of it.
+A revision counts in a reconciliation in two steps. A claim x is a revision of a claim y when `revise` actions by the reconciliation's machines lead from x to y, in one step or several. That revision counts once x is in `(accepted *)` or y is outside it. `revision (claim, superseded)` is the relation of the revisions that count. A claim is replaced when a revision of it counts and it is no revision of that revision in turn; a claim that is not replaced is current. So a claim that is not accepted is replaced as soon as it has a revision, and an accepted claim is not replaced until a revision of it is accepted, so the graph holds candidate claims beside accepted ones.
 
-A revision starts work, and a change is one revision with the work it starts. Each claim that names the revised claim as a premise, and has no later revision of its own, is built again: a new claim with the revision in that premise's place and the same conclusion. The claim so built is a revision of the one it was built from, so every pair of the claim it was built from applies to it (Environments), and it has no execution yet, so each of those pairs is pending once its premises are accepted. A machine that runs on it accepts it or does not, and a machine writes no claim. A claim that its answer calls for, such as a revision of the conclusion or a NOT, comes through an interface: a person writes it, or the ingest does from that answer. A revision of a conclusion starts the same work one claim further on, and the change has ended when no claim of it is pending.
-
-#### Environments
-
-The pairs and the environments, each a fold over the log, say which machines run on which claims, and where.
-
-| Fold | Holds | Written by |
+| Case | Actions | Reading |
 |---|---|---|
-| The pairs | a claim and a machine: the machine is to run on the claim | `assign`, one pair at a time; `unassign` removes the pairs whose `assign` events it names |
-| The environments | a set of machines | `declare`, an environment's entry; `revise`, a new entry that replaces it |
+| A candidate | A is accepted; B supersedes A | B is not accepted: A and B are current. Once B is accepted, A is replaced |
+| Two revisions unseen by each other | A is accepted; B supersedes A and C supersedes A, both accepted | A is replaced, and B and C are current. D supersedes B and C: once D is accepted, D alone is current |
+| A candidate of a candidate | A is accepted; B supersedes A and is not accepted; C supersedes B and is accepted | C is a revision of A through B, so A and B are replaced |
+| A restatement | A and B are accepted; B supersedes A; A supersedes B | each is a revision of the other, so neither is replaced and both are current. Had B not been accepted, B is replaced and A is current |
+| A revision by a machine the reader does not hold | A is accepted; B supersedes A by a machine outside the reconciliation | A is current. In a reconciliation that holds that machine, A is replaced once B is accepted, and the diff of the two shows what believing that machine changes |
 
-A pair applies to its claim and every revision of that claim, and to its machine at the machine's latest revision, so no pair needs a new `assign` when a claim or a machine is revised. One machine is paired with as many claims as it works on. An environment holds the machines it lists and no others. Environments compose by union when one is declared: prod is declared with a base environment's machines and its own, and a later revision of the base reaches prod only through a revision of prod.
+Restating an earlier claim gives that earlier claim, so a way back that leaves the later claim replaced is a new claim that pins itself, such as "the fleet has 100 nodes from 28 November", and never a restatement.
 
-A pair runs in an environment when the environment holds its machine, so a machine does the same work in every environment that holds it, and two environments differ only in the machines they hold. An execution counts in an environment when the environment holds its machine or a revision of its machine, whether or not a pair is still in force. All environments read the one set of claims, so "commit A runs" is one claim, paired with prod's deploy machine and with beta's, each held by its own environment, and no environment holds claims of its own. A setting that tells two environments apart, such as a region, is in a machine's bytes, so a difference between environments is always a different machine.
+A machine is revised the same way. An edit to a machine's bytes makes another machine with another hash, and a `revise` action names the new machine and the one it supersedes. An execution names the exact machine that judged, so a revision of a machine leaves every execution as it stands. A machine's revision carries its assignments forward and does nothing else (Assignments and the reader's machines). An assignment is no entry and has no revision: an `assign` puts it in force and an `unassign` removes it.
 
-The pairs are the one fold that shrinks, and only planning reads them. They form an observed-remove set: the `assign` events and the `unassign` events only grow, each `unassign` removes the `assign` events it names and no other, and an `assign` written on another branch at the same time survives the merge. So stores still converge by the union of their events, the log stays append-only, and every reading of truth stays monotone, since none reads a pair. A pair changes at the rate of intent: what worker runs what, and when, is a lease and the query a call to `reconcile` takes (Reconciliation), however fast it changes.
+A revision starts work, and a change is one revision with the work it starts. In the act that writes a revision of a claim, each claim that names the superseded claim as a premise, and that no claim supersedes, is built again: a new claim with the revision in that premise's place and the same conclusion, and a `revise` action in which it supersedes the claim it was built from. Every assignment of the claim it was built from applies to it, and it has no execution yet, so each of those assignments is unexecuted. A machine accepts it or rejects it, and a machine writes no claim. A claim that the work calls for, such as a revision of the conclusion or a NOT, comes through an interface: a person, a worker, or the ingest writes it. A revision of a conclusion starts the same work one claim further on, and the change has ended when no unexecuted assignment among the current claims has every premise of its claim accepted.
 
-An environment's id is the SHA-256 of its encoding, in the one form every entry takes (A claim's parts): `environment <length>\0`, then a line `machine <machine hash>` for each machine in the order of the hashes. An interface may tag an environment, as `prod`, for a person to find it by; the tag is the interface's, and the store refers to an environment by its hash alone.
+#### Assignments and the reader's machines
 
-A person's accept counts in every environment that holds the person, as any machine's does, so a person declared into every environment with the base's machines accepts once for all of them. Accepting a claim by hand writes the person's execution, and a pair of the claim and the person when the person is to see the claim among the work pending for them. An environment's order beside another, such as beta before prod, is no part of either: each environment is a declaration of what should be so and by which machines, an accept in one forces nothing in another, and which one a person reconciles first is that person's.
+The assignments say which machines are to run on which claims, and a reader's set of machines says which actions count.
 
-#### Reconciliation and a what-if
+| Thing | Holds | Written by |
+|---|---|---|
+| The assignments | a claim and a machine: the machine is to run on the claim | `assign`, one at a time; `unassign` removes the assignments whose `assign` actions it names |
+| A set of machines | the machines a reader believes | no action: it is an argument of `reconcile`, and an interface keeps a person's tags for the sets the person uses |
 
-The graph starts nothing. Reconciliation is the run of an environment's pending pairs at an event: each pending pair names a claim and a machine, and reconciliation starts that machine on that claim, one after another, until none is pending. Realizing and a what-if are reconciliation in two environments: one that holds machines that act on the world, so that a claim not yet accepted becomes accepted, and one that holds the what-if machine, paired with each claim to be supposed, and machines that only check. No environment that acts holds the what-if machine; that is the protocol of the people who make environments, as the what-if machine is no special machine but one that does nothing and exits 0.
+Every action carries the machine it is by. An action counts in a reconciliation when the reconciliation holds that machine and the machine, run again on the action and its answer, ends as the action says (The log). For an `execute` that machine is the one that judged. A `revise`, an `assign`, and an `unassign` each count only by that rule, so another party's actions steer a reader's current claims and assignments only when the reader holds that party's machine. A claim exists for every reader once written, and the machine its `claim` action is by filters nothing.
 
-In a what-if, the what-if machine accepts each supposed claim, the claims that rest on it become pending for the machines that check them, and the reading in the what-if's environment shows what the supposition leads to. The diff between that reading and the reading of the environment that acts is the what-if's result. A contradiction under the what-if is found by the one rule, and its provenance ends at the claim the what-if machine accepted. Every accept the what-if gains from a machine that only checks stands, on its exact claim, and counts in any environment that holds the same machine, so realizing the supposition later is one act.
+`assignment (claim, machine)` is read in a reconciliation from the `assign` actions that count and that no counting `unassign` names:
 
-A hospital asks what would follow if it prescribed aspirin to a patient on warfarin, with the NOT {the patient takes warfarin, the patient takes high-dose aspirin} in the graph and the pharmacy's interaction table paired with it:
+| An assignment of machine m to claim c applies to | Rule |
+|---|---|
+| claims | c, and each claim that `revise` actions by the reconciliation's machines lead to c, whether or not the revision counts yet, so a candidate has the machines that could accept it |
+| machines | of m and the machines that such `revise` actions lead to m, each one the reconciliation holds that no other one it holds replaces, by the rule that replaces a claim without its condition on accepted |
 
-| Step | In the what-if's environment | Accepted there | Reading |
+So no assignment needs a new `assign` when a claim or a machine is revised, and a change of judge is tested against the earlier judge's whole record:
+
+| The reconciliation holds | Counts | Unexecuted |
+|---|---|---|
+| v1 alone | v1's executions | v1 on the claims it has not judged |
+| v1 and its revision v2 | v1's executions and v2's | v2 on every claim assigned to v1, a debt read as unexecuted and paid at the rate a worker's query sets |
+| v2 alone | v2's executions; none of v1's | v2 on every claim assigned to v1 |
+
+Nothing is grandfathered. A machine that is to start with no history is assigned as a new machine and is no revision. The core takes an exact set of machines and never picks a latest one; an interface moves a person's tag along a machine's revisions.
+
+Two sets of machines differ only in the machines they hold, and all read the one set of claims: "commit A runs" is one claim, assigned to the machine of prod's deployer and to the machine of beta's, and no set of machines holds claims of its own. Sets compose by union in the interface that keeps them. No set stands before another: an accept counted in one forces nothing in another, and which one a person works first is that person's.
+
+The assignments are the one reading that shrinks, and only planning reads them. They form an observed-remove set: the `assign` actions and the `unassign` actions only grow, each `unassign` removes the `assign` actions it names and no other, and an `assign` written in another store at the same time survives the merge. So stores converge by the union of their actions, the log only grows, and truth stays monotone, since `(accepted *)` reads no assignment.
+
+A person's accept counts in every reconciliation that holds the person's machine, so one accept serves every set that holds it. Accepting a claim by hand writes the person's execution, and an assignment of the claim to the person's machine when the person is to see the claim among their unexecuted assignments.
+
+#### Work and a what-if
+
+The graph starts nothing, and the core starts no work. A worker reads a reconciliation, takes an unexecuted assignment whose claim has every premise accepted, does the work the claim calls for, and offers the answer; the machine judges it, and the execution is written (Work). Realizing and a what-if are the same work read in two sets of machines: one that holds the machines of those who act on the world, so that a claim not yet accepted becomes accepted, and one that also holds the what-if machine, assigned to each claim to be supposed. No set a person acts on holds the what-if machine; that is the protocol of the people who keep the sets, as the what-if machine is no special machine but one that reads nothing and exits 0.
+
+In a what-if, the what-if machine accepts each supposed claim, the claims that rest on it become work for the machines that judge them, and the reconciliation that holds the what-if machine shows what the supposition leads to. A revision or an assignment made for the what-if is written by the what-if machine, which accepts any action, so it counts only where the what-if machine is held and a reconciliation without it reads none of it. The diff of the reconciliation without the what-if machine and the one with it is the what-if's result. A contradiction under the what-if is found by the one rule, and its provenance ends at the claim the what-if machine accepted. Every accept the what-if gains from another machine stands, on its exact claim, and counts in any reconciliation that holds that machine, so realizing the supposition later takes only the work that acts.
+
+A hospital asks what would follow if it prescribed aspirin to a patient on warfarin, with the NOT {the patient takes warfarin, the patient takes high-dose aspirin} in the graph and the pharmacy's interaction table assigned to it:
+
+| Step | In the set that holds the what-if machine | Accepted there | Reading |
 |---|---|---|---|
 | 0 | the pharmacist's accept of "the patient takes warfarin" counts | warfarin | nothing |
 | 1 | the what-if machine accepts "the patient takes high-dose aspirin" | warfarin, aspirin | nothing: the NOT has no execution |
-| 2 | every premise of the NOT is accepted, so its pair is pending, and the interaction table accepts it | warfarin, aspirin, the NOT | a contradiction |
+| 2 | every premise of the NOT is accepted, so a worker takes up its assignment, and the interaction table accepts it | warfarin, aspirin, the NOT | a contradiction |
 
-The environment that acts never holds the what-if machine, so in it the aspirin is not accepted, and nothing is prescribed.
+The set the hospital acts on never holds the what-if machine, so in it the aspirin is not accepted, and nothing is prescribed.
 
-Where the world can be copied, as code can, a what-if may also be done in fact: in a copy of the world that holds a store of its own, such as a git worktree with its own store. A command opens the store nearest the directory it starts in, and a machine runs in the directory reconciliation started in, so the same machines act on the copy and accept in its store.
+Where the world can be copied, as code can, a what-if may also be done in fact: in a copy of the world that holds a store of its own, such as a git worktree with its own store. A command opens the store nearest the directory it starts in, so a worker started in the copy acts on the copy and offers its answers to the copy's store.
 
-An act that cannot be repeated, such as a sent message or a deploy, is kept to once by the pending rule and by the machine. The pending rule's part is Praxis's: a pair whose machine has an execution on the claim is never pending again, so no claim that a machine ran on comes back to it, and a new claim, such as a claim built again, is the only new work. A run that is killed leaves no execution, so its pair is pending again once its lease lapses. The machine's part is its author's: a claim states what is so and never an instruction, so a machine that acts looks first and acts only when the claim is not yet true. Praxis cannot hold a machine to that, since the graph reads no statement and types no machine.
+An act that cannot be repeated, such as a sent message or a deploy, is kept to once by three things. The first is Praxis's: each machine speaks once on each claim, so an assignment with an execution is never unexecuted again, and a new claim, such as a claim built again, is the only new work. The second is the lease, under which one worker at a time works on one claim for one machine (The lease). The third is the worker's: a claim states what is so and never an instruction, so a worker that acts looks first and acts only when the claim is not yet true. Praxis cannot hold a worker to that, since the graph reads no statement. Work that ends with no answer leaves no execution, so its assignment is unexecuted still.
 
-The ingest is an interface: plain language goes in, from a chat window or a stream, and it writes claims. It reads nothing out of the graph on its own, and no change runs it; reconciliation may hand it a machine's answer.
+The ingest is an interface: plain language goes in, from a chat window or a stream, and it writes claims. It reads nothing out of the graph on its own, and no change runs it.
 
 #### A change in the fleet
 
-The example is a fleet whose size a person revises from 100 nodes to 10. In its graphs a rounded box is a claim with premises, and the calculator is the machine. The calculator is paired with each claim with premises, the person with the fleet's size, and the environment holds both. Reconciliation, which the person started, starts the calculator on each pending pair, and each of t0 to t3 is the event its sentence names.
+The example is a fleet whose size a person revises from 100 nodes to 10. In its graphs a rounded box is a claim with premises. The calculator is a machine that takes no answer and is assigned to each claim with premises; the person's machine is assigned to the fleet's size; and one set of machines holds both. A worker offers the empty answer to each of the calculator's unexecuted assignments whose premises are accepted. Each of t0 to t3 is the store after the actions its sentence names, and each reading is among the current claims.
 
 At t0, before the change, every claim is accepted.
 
@@ -310,14 +345,14 @@ flowchart LR
 
 Green is accepted.
 
-At t1, the person revises "the fleet has 100 nodes" to "the fleet has 10 nodes" and accepts the revision. The claim that named the earlier claim is built again with the revision; the calculator's pair applies to it, its premises are accepted, and it has no execution, so it is pending. The claim it was built from is still current, since no revision of it is accepted yet, and concludes nothing, since its premise "the fleet has 100 nodes" is replaced. No claim beyond it is accepted any longer.
+At t1, the person writes "the fleet has 10 nodes" as a revision that supersedes "the fleet has 100 nodes", and accepts it. The revision is accepted, so it counts, and the earlier claim is replaced. In the same act the claim that named the earlier claim is built again with the revision; the calculator's assignment applies to it, and it has no execution, so the assignment is unexecuted. The claim it was built from is still current, since its revision is not accepted, and concludes nothing, since its premise "the fleet has 100 nodes" is replaced. No claim beyond it is accepted among the current claims any longer; among every claim, each is accepted as before.
 
 ```mermaid
 flowchart LR
   N["The fleet has 10 nodes: the person's revision"]:::acc
   R["Each node serves 1,000 requests a second"]:::acc
   K1(["claim with premises: accepted by the calculator, its premise '100 nodes' replaced"]):::acc
-  K1b(["built again with '10 nodes': pending"]):::que
+  K1b(["built again with '10 nodes': unexecuted"]):::que
   C["Capacity is 100,000"]:::off
   P["Peak load is 60,000"]:::acc
   K2(["claim with premises: accepted by the calculator"]):::acc
@@ -335,18 +370,18 @@ flowchart LR
   classDef que fill:#fff3cd
 ```
 
-Green is accepted, gray is not accepted, and yellow is pending. A dashed arrow is the conclusion of a claim that is not accepted.
+Green is accepted, gray is not accepted, and yellow has an unexecuted assignment. A dashed arrow is the conclusion of a claim that is not accepted.
 
-At t2, the calculator runs on the pending claim and does not accept it, since 10 × 1,000 is not 100,000. From its answer, an interface writes "capacity is 10,000" as a revision of the conclusion, with the claim with premises that concludes it, a revision of the pending claim, and the calculator accepts that claim. The claim accepted at t0 now has an accepted revision, which replaces it. The next claim named the earlier capacity, so it is built again, and it is pending.
+At t2, the calculator judges the claim built again and rejects it, since 10 × 1,000 is not 100,000. A person or a worker writes "capacity is 10,000" as a revision of the conclusion, with the claim with premises that concludes it, a revision of the rejected claim, and the calculator accepts that claim. The claim accepted at t0 now has an accepted revision, through the rejected one, and is replaced. The next claim named the earlier capacity, so it is built again, and its assignment is unexecuted.
 
 ```mermaid
 flowchart LR
   N["The fleet has 10 nodes: the person's revision"]:::acc
   R["Each node serves 1,000 requests a second"]:::acc
   K1(["claim with premises: accepted by the calculator"]):::acc
-  C["Capacity is 10,000: a revision, from the calculator's answer"]:::acc
+  C["Capacity is 10,000: a revision"]:::acc
   P["Peak load is 60,000"]:::acc
-  K2(["built again with 'capacity is 10,000': pending"]):::que
+  K2(["built again with 'capacity is 10,000': unexecuted"]):::que
   H["The fleet serves peak load"]:::off
   N --> K1
   R --> K1
@@ -359,18 +394,18 @@ flowchart LR
   classDef que fill:#fff3cd
 ```
 
-Green is accepted, gray is not accepted, and yellow is pending.
+Green is accepted, gray is not accepted, and yellow has an unexecuted assignment.
 
-At t3, the calculator runs on that claim. 10,000 is below 60,000, so it does not accept the claim. From its answer, an interface writes the NOT of the capacity, the peak load, and "the fleet serves peak load", since the three are not all true, and pairs the calculator with it. When "the fleet serves peak load" was only ever a conclusion, it is no longer accepted, so the NOT's pair is not pending: the NOT has no execution, and the graph reports nothing. Nothing is pending, and the change has ended.
+At t3, the calculator judges that claim. 10,000 is below 60,000, so it rejects the claim. A person or a worker writes the NOT of the capacity, the peak load, and "the fleet serves peak load", since the three are not all true, and assigns the calculator to it. When "the fleet serves peak load" was only ever a conclusion, it is no longer accepted, so no worker takes up the NOT: the NOT has no execution, and the reconciliation holds no contradiction. No unexecuted assignment has every premise accepted, and the change has ended.
 
 ```mermaid
 flowchart LR
   N["The fleet has 10 nodes: the person's revision"]:::acc
   R["Each node serves 1,000 requests a second"]:::acc
   K1(["claim with premises: accepted by the calculator"]):::acc
-  C["Capacity is 10,000: a revision, from the calculator's answer"]:::acc
+  C["Capacity is 10,000: a revision"]:::acc
   P["Peak load is 60,000"]:::acc
-  K2(["built again: the calculator did not accept it"]):::off
+  K2(["built again: rejected by the calculator"]):::off
   H["The fleet serves peak load"]:::off
   X(["the NOT of the three: no execution"]):::off
   N --> K1
@@ -388,19 +423,19 @@ flowchart LR
 
 Green is accepted and gray is not accepted. A dashed arrow is the conclusion of a claim that is not accepted.
 
-When the person has also accepted "the fleet serves peak load" by an execution of their own, it stays accepted from t0 to t3. Every premise of the NOT is then accepted, so its pair is pending, the calculator accepts it, and the graph reports a contradiction.
+When the person has also accepted "the fleet serves peak load" by an execution of their own, it stays accepted from t0 to t3. Every premise of the NOT is then accepted, so a worker takes up its assignment, the calculator accepts it, and the reconciliation holds a contradiction.
 
 ```mermaid
 flowchart LR
   N["The fleet has 10 nodes: the person's revision"]:::acc
   R["Each node serves 1,000 requests a second"]:::acc
   K1(["claim with premises: accepted by the calculator"]):::acc
-  C["Capacity is 10,000: a revision, from the calculator's answer"]:::acc
+  C["Capacity is 10,000: a revision"]:::acc
   P["Peak load is 60,000"]:::acc
-  K2(["built again: the calculator did not accept it"]):::off
+  K2(["built again: rejected by the calculator"]):::off
   H["The fleet serves peak load: accepted by the person"]:::acc
   X(["the NOT of the three: accepted by the calculator"]):::acc
-  Z["contradiction: reported, not stored"]:::bad
+  Z["contradiction: read, not stored"]:::bad
   N --> K1
   R --> K1
   K1 --> C
@@ -416,7 +451,7 @@ flowchart LR
   classDef bad fill:#f8d7da
 ```
 
-Green is accepted, gray is not accepted, and red is the report of a contradiction.
+Green is accepted, gray is not accepted, and red is the contradiction.
 
 | Claim | t0 | t3, a conclusion only | t3, also accepted by the person |
 |---|---|---|---|
@@ -424,15 +459,23 @@ Green is accepted, gray is not accepted, and red is the report of a contradictio
 | Capacity is 100,000 | accepted | replaced by its revision | replaced by its revision |
 | The fleet serves peak load | accepted | not accepted | accepted, in a contradiction |
 
-#### A violation and its provenance
+#### The diff and its provenance
 
-A violation is the one reading of something made worse, and a change is what it is read against: the graph before a change is taken as it reads, so every accepted claim is watched. A violation is a claim that the change made read worse in an environment: it was accepted, and now neither it nor a revision of it is accepted, or it is newly in a contradiction. A claim replaced by an accepted revision has changed and is no violation. One comparison of how each claim reads at the two events finds both. A contradiction is one reason a claim reads worse, and the violations between the empty log and an event are the contradictions at that event. An interface prints a violation plainly, as `violation: The fleet serves peak load`, with a line of reason, that the claim no longer follows or that it cannot stand with the claims named, and shows its provenance. A person may narrow what is shown to chosen claims.
+A reconciliation is a set of actions read in a set of machines, and `diff` compares any two:
 
-Provenance follows premises downward: from a contradiction to its NOT's premises, and from a claim to the accepted claim that concludes it and on to that claim's premises, until every branch ends at a claim an execution accepted. For a claim newly in a contradiction, the provenance is the contradiction's, read at the later event. For a claim no longer accepted, it is the claim's own, read at the earlier event, where the claim was accepted. The cause of a violation is the revision that started the change, as against the revisions its work brings; at the earlier event it shows as the claim that revision replaced. The core finds the cause at the ends of the provenance. If a `revise` event between the two events made one of those claims, that claim is the cause. If such an event replaced one of those claims, its revision is the cause. The provenance also lists each claim with each machine that accepted it, so a person can follow a violation down to a claim and a machine. For the fleet, with the claim also accepted by the person, the provenance ends at four claims, and "the fleet has 10 nodes" is the revision the person made at t1.
+| The two reconciliations | The diff shows |
+|---|---|
+| one set of machines, over a store's actions up to an earlier action and over all of them | what a change broke |
+| one set of machines, over a store's actions before and after it took in another store's | what another's testimony changes |
+| one set of actions, in a reader's machines and in the reader's with another party's | what believing that party costs |
+
+The diff is the one reading of something made worse, and it names two kinds of claim, each read among the current claims: a claim that was accepted in the first reconciliation, while neither it nor a revision of it is accepted in the second; and a claim that is in a contradiction in the second and was not in the first. A claim replaced by an accepted revision has changed and is in no diff. The contradictions of one reconciliation are its diff from the reconciliation of no actions. An interface prints each claim of a diff plainly, with a line of reason, that the claim no longer follows or that it cannot stand with the claims named, and shows its provenance. A person may narrow what is shown to chosen claims.
+
+Provenance follows premises downward: from a contradiction to its NOT's premises, and from a claim to the accepted claim that concludes it and on to that claim's premises, until every branch ends at a claim an execution accepted. For a claim newly in a contradiction, the provenance is the contradiction's, read in the second reconciliation. For a claim no longer accepted, it is the claim's own, read in the first, where the claim was accepted. The cause is the part of that provenance that the two reconciliations do not share: a revision that counts in one and not in the other, an execution that one holds and the other lacks, or a machine that one holds and the other does not. Across a change, the cause is the revision that started the change, as against the revisions its work brings. The provenance also lists each claim with each machine that accepted it, so a person can follow a diff down to a claim and a machine. For the fleet, with the claim also accepted by the person, the provenance ends at four claims, and "the fleet has 10 nodes" is the revision the person made at t1.
 
 ```mermaid
 flowchart TB
-  Z["violation: The fleet serves peak load"]:::bad
+  Z["in the diff: The fleet serves peak load"]:::bad
   X(["the NOT of the three: accepted by the calculator"]):::acc
   H["The fleet serves peak load: accepted by the person"]:::acc
   P["Peak load is 60,000"]:::acc
@@ -452,18 +495,18 @@ flowchart TB
   classDef bad fill:#f8d7da
 ```
 
-Red is the violation, green is accepted, and yellow is the cause; each arrow runs from a claim to what it rests on. A contradiction does not single out any premise of its NOT. So the core returns one violation for each premise that was accepted at the earlier event. An interface prints the contradiction once, under one of those premises, and lists the others on its line of reason; the interface chooses which premise, and a person's narrowing can set it. When that claim was only ever a conclusion, its provenance at t0 runs through the capacity to "the fleet has 100 nodes", the claim the person's revision replaced, so the cause is the same.
+Red is the claim of the diff, green is accepted, and yellow is the cause; each arrow runs from a claim to what it rests on. A contradiction does not single out any premise of its NOT, so the diff holds each premise that was accepted in the first reconciliation. An interface prints the contradiction once, under one of those premises, and lists the others on its line of reason; the interface chooses which premise, and a person's narrowing can set it. When that claim was only ever a conclusion, its provenance at t0 runs through the capacity to "the fleet has 100 nodes", the claim the person's revision replaced, so the cause is the same.
 
 #### What a person sees
 
-The graph before a change is taken as it reads, so an interface shows nothing that is accepted and unchanged. A person speaks in plain language through the ingest and sees what a change disturbs, and never a premise, a conclusion, or a NOT. The three screens below are illustrations.
+The reading before a change is taken as it stands, so an interface shows nothing that is accepted and unchanged. A person speaks in plain language through the ingest and sees what a change disturbs, and never a premise, a conclusion, or a NOT. The three screens below are illustrations.
 
 A what-if:
 
 ```text
 > what if we cut the fleet to 10 nodes?
 
-1 violation
+1 contradiction
   The fleet serves peak load
     cannot stand with: Capacity is 10,000 · Peak load is 60,000
     cause: The fleet has 10 nodes   (your what-if)
@@ -472,12 +515,12 @@ A what-if:
   Capacity is 100,000  ->  Capacity is 10,000
 ```
 
-The what-if, changed until no violation is left:
+The what-if, changed until the diff is empty:
 
 ```text
 > and if each node also served 8,000?
 
-no violations
+nothing made worse
 
 2 claims would change
   Capacity is 100,000  ->  Capacity is 80,000
@@ -492,13 +535,13 @@ The what-if made real:
 ```text
 > do it
 
-The fleet has 10 nodes        accepted by: the scaling machine, 14:02
-Each node serves 8,000        not accepted: the load test exited 1
+The fleet has 10 nodes        accepted by: the scaling crew's key
+Each node serves 8,000        rejected by: the load test
 ```
 
 | Shown | Meaning |
 |---|---|
-| violations | what a change makes worse, each with its cause |
+| the diff | what a change makes worse: claims no longer accepted and claims newly in a contradiction, each with its cause |
 | claims that would change | what a change replaces by a revision |
 | claims not yet accepted | the work still to do |
 | contested claims | where machines disagree, each machine named |
@@ -524,19 +567,19 @@ Approvals are claims and people are machines, so the controls that matter need n
 | Practice | In Praxis |
 |---|---|
 | Separation of duties: the person who requests is not the one who approves | the NOT {Bob requested P, Bob approved P} |
-| Dual control: two people both accept | two people paired with one claim, both held, both accepting |
-| The same approval again in each environment | none: a person's accept counts in every environment that holds the person |
+| Dual control: two people both accept | two people's machines assigned to one claim, both held, both accepting |
+| The same approval again in each environment | none: a person's accept counts in every reconciliation that holds the person's machine |
 
-Shipping code is the same act in every environment. "Commit A runs" is one claim, paired with beta's deploy machine and with prod's, each held by its own environment, and with a health check held by both. In prod, the deploy machine accepts "commit A runs" when it has made it so, and the health check accepts it when it finds it so. When the two disagree, the claim is contested, and that is a broken release read directly, with no state of its own. The way back is a new claim that pins the release, such as "release 8 runs commit Z", and not a restatement of the earlier claim: restating "commit Z runs" gives that earlier claim, on which prod's deploy machine already has an execution, so its pair is not pending and nothing runs. A claim about the world that can become untrue again pins itself, as a premise pins the code at a commit.
+Shipping code is the same act everywhere. "Commit A runs" is one claim, assigned to the machine of beta's deployer and to the machine of prod's, each a machine that checks one key, and to the machine of a health check, held with both. Prod's deployer makes the claim so and offers its signed word, which its machine accepts; the health check finds the claim so or not, and its machine accepts or rejects. When the two disagree, the claim is contested, and that is a broken release read directly, with no state of its own. The way back is a new claim that pins the release, such as "release 8 runs commit Z", and not a restatement of the earlier claim: restating "commit Z runs" gives that earlier claim, on which the machine of prod's deployer already has an execution, so its assignment is not unexecuted and there is no work. A claim about the world that can become untrue again pins itself, as a premise pins the code at a commit.
 
-A difference between two environments is always a difference in the machines they hold:
+A difference between two sets of machines is always a difference in the machines they hold:
 
 | Wanted | In Praxis |
 |---|---|
-| A load test in staging and not in prod | prod does not hold the load tester |
-| A deploy to us-west and to us-east | two deploy machines, the region in each one's bytes |
-| A deploy in two waves | one call of `reconcile` with a query for the first wave, and a later call for the second |
-| A scanner that runs on a claim in beta and not in prod, while prod holds the scanner for other claims | a second scanner, whose bytes skip that check, held by prod |
+| A load test in staging and not in prod | prod's set does not hold the load tester's machine |
+| A deploy to us-west and to us-east | two deployers, each with a key and the machine that checks it |
+| A deploy in two waves | a worker that works a query for the first wave, and later a query for the second |
+| A scanner that judges a claim in beta and not in prod, while prod holds the scanner for other claims | a second scanner, whose bytes skip that check, held by prod's set |
 
 Work across a company is the same graph, with people among its machines:
 
@@ -544,119 +587,145 @@ Work across a company is the same graph, with people among its machines:
 |---|---|
 | A ticket | a claim |
 | Blocked by | a premise |
-| Assignee | a pair of the claim and the person |
-| To do, in progress, done | pending, leased, accepted: read, never set |
-| Assigned to me | the pending pairs whose machine is my key |
-| A board | a query, read in an environment |
+| Assignee | an assignment of the claim to the person's machine |
+| To do, in progress, done | unexecuted, leased, accepted: read, never set |
+| Assigned to me | the claims assigned to my machine |
+| A board | a query on a reconciliation |
 
-Dispatch by hand and dispatch without end are one call. A person reads `at (event, environment)`, the pending pairs and a what-if's diff, as a plan is read before it is applied, and then reconciles at that event with a query of one claim or a selection. A process that works without end calls `reconcile` with the query `*` each time events arrive, as a controller reconciles in a loop. Neither puts a schedule in the log.
+Dispatch by hand and dispatch without end are one loop. A person reads a reconciliation, the unexecuted assignments and a what-if's diff, as a plan is read before it is applied, and then works a query of one claim or a selection. A worker that works without end works the query `*` each time actions arrive, as a controller reconciles in a loop. Neither puts a schedule in the log.
 
 ### The log
 
-The log holds every event, each naming the event or events it follows, and nothing in it changes. Its events are a closed set, each one act named in the imperative present:
+The log is a store's set of actions, and nothing in it changes. Its actions are a closed set of five, each done by being written and named in the imperative present; an action marks an intention and reports nothing that occurred:
 
-| Event | Records |
+| Action | Records |
 |---|---|
-| `claim` | a claim's entry, once: an entry already among the events it descends from gives its id and writes nothing |
-| `revise` | an entry and the entry it is a revision of: two claims, two machines, or two environments. For a claim, each claim built again is a `claim` event and a `revise` event of its own, in the same act |
-| `execute` | an execution |
-| `assign` | a pair: a claim and a machine |
-| `unassign` | the `assign` events whose pairs it removes |
-| `declare` | an environment's entry, once, as `claim` writes a claim's |
+| `claim` | a claim's entry, once: a claim already in the store gives its id and writes nothing |
+| `revise` | a revision and each entry it supersedes: claims, or machines. For a claim, each claim built again is a `claim` action and a `revise` action of its own, in the same act |
+| `execute` | an execution: a claim, the exit code 0 or 1, the machine that judged, and the answer it judged |
+| `assign` | an assignment: a claim and a machine |
+| `unassign` | the `assign` actions whose assignments it removes |
 
-The log refuses a claim whose parts break a claim's shape (A claim's parts), a premise or a conclusion that is no claim, a pair whose claim is no claim, an `unassign` that names an event that is no `assign`, a revision of an entry by itself, and a revision across kinds. A hash's kind is read from the events: a claim is a hash that a `claim` event made, an environment one that a `declare` event made, and a machine one that a pair, an environment, an execution, or a revision of a machine names. A machine's bytes enter the CAS in the act that first names the machine. One act writes its events in one transaction, and an act that writes several events chains them, each naming the one before.
+No action declares a set of machines: belief is the reader's and is no testimony.
 
-An event is an entry, in the one form every entry takes (A claim's parts): `event <length>\0`, then a line `parent <event id>` for each event it follows in the order of the ids, a line `act <word>` that names its kind, `claim`, `revise`, `execute`, `assign`, `unassign`, or `declare`, and one line for each hash the act records, in an order the act fixes. Its id is the SHA-256 of that form, so one event is one event in every store, and an `unassign` names the `assign` events it removes by their ids. The log holds the CAS's hashes and never reads the CAS. `at` reads an event and every event it descends from, in order, and the core reads everything else from that sequence and the live state.
+An action is an entry, in the one form every entry takes (A claim's parts): `action <length>\0`, then these lines.
+
+| Line | Holds |
+|---|---|
+| `after <action id>` | each action it was written after, in the order of the ids; a store's first action has none |
+| `type <word>` | `claim`, `revise`, `execute`, `assign`, or `unassign` |
+| the type's lines | `claim`: `claim <id>`. `revise`: `revision <id>`, then `supersedes <id>` for each entry it supersedes, in the order of the ids. `execute`: `claim <id>`, then `exit <code>`. `assign`: `claim <id>`, then `machine <hash>`. `unassign`: `assign <action id>` for each, in the order of the ids |
+| `by <machine hash>` | the machine the action is by |
+| `answer <hash>` | the answer offered to that machine |
+
+An action's id is the SHA-256 of that form, so one action is one action in every store. No line names a writer, an owner, or a time: nothing is a machine's writer, and a time is nothing a second run can check. A time that matters is part of a signed answer, where its key vouches for it.
+
+Every action carries a machine and an answer, and the machine is run before the action is written:
+
+| Action | The machine reads | The action is written when |
+|---|---|---|
+| `execute` | the claim's context and the answer (Context) | the machine exits 0 or 1, which is the exit the action records |
+| any other | the action's own lines before its `answer` line, and the answer | the machine exits 0 |
+
+So an `execute` is its machine's judgment of a claim, and every other action is accepted by its machine: a person's machine accepts an action that carries the person's signature over it, and the what-if machine accepts any. Machines are pure, so any store runs an action's machine again to the same end. A store runs each action of its own before it writes it. A store that takes in another store's actions takes them all, and an action counts in a reconciliation only when the reconciliation holds its machine and that machine, run again, ends as the action says; an action that fails that check counts in no reading. The result of a run is the same on every store, so a store may keep it.
+
+One store's writes are in one order. A write is one transaction, and its action names, as `after`, each action of the store that no other action of the store names: one action, or several just after the store took in another store's. So two writers on one store never fork it, a partition is another store, and two stores' actions meet only when one store takes in the other's. An act that writes several actions chains them, each naming the one before. `after` serves no reading of truth and has four uses: two acts with the same parts stay two actions, so an assignment made again after an `unassign` is in force; a store's past is read as an action and every action before it; an action's id holds the ids it names, so no action is backdated or dropped unseen; and two stores find what each lacks by walking back from their last actions. Where a sequence needs an order, the order of the actions is that each action comes after those it names, with ties in the order of the ids.
+
+The log refuses a claim whose parts break a claim's shape (A claim's parts), a premise or a conclusion that is no claim, an assignment whose claim is no claim, an `unassign` that names an action that is no `assign`, a revision that supersedes itself, a revision across kinds, an action its machine does not accept, and an `execute` of a machine on a claim on which the store already holds that machine's execution. A hash's kind is read from the actions: a claim is a hash that a `claim` action made, and a machine is one that an action is by, or that an `assign` or a revision of a machine names. A machine's bytes enter the CAS in the act that first names the machine, and an answer's in the act that offers it.
 
 ### The lease
 
-A lease is a mutex on one claim and one machine, with one holder and no roles. Two machines can work on one claim at once, each under its own lease, and one execution counts in every environment that holds its machine, so a pair runs once however many environments hold its machine. A lease's holder is a worker. Reconciliation takes a short lease before it starts a machine, renews it while the machine works, and releases it at the machine's end, so a dead runner's lease lapses within one renewal period, on the store's one clock and on any host. Reconciliation alone takes, renews, and releases a lease, as steps of each machine it starts, and no function of `core` offers them apart.
+A lease is a mutex on one claim and one machine, with one holder and no roles, and its holder is a worker. Work is outside the core, so the worker takes the lease: before it works, it calls `lease` with the period within which it will call again, each later call by the same worker renews the lease, and a lease not renewed within its period lapses, on the store's one clock and on any host. The period is the worker's argument, since only the worker knows how long a step of its work takes. Nothing releases a lease: it lapses, or its assignment gains an execution and is unexecuted no longer. Two machines can be worked for on one claim at once, each under its own lease, and one execution counts in every reconciliation that holds its machine, so an assignment is worked once however many sets hold its machine.
 
-Each lease taken on a claim and a machine carries a number that only grows, a fencing token: "a fencing token is simply a number that increases (e.g. incremented by the lock service)" [1]. The resource a machine acts on checks the token, since "this requires the storage server to take an active role in checking tokens, and rejecting any writes on which the token has gone backwards" [1]. The log never checks it: every execution with an exit code is recorded, whatever became of its lease. How the token reaches a machine is decided when a resource that checks one exists.
+Each taking of a lease on a claim and a machine carries a number that only grows, a fencing token: "a fencing token is simply a number that increases (e.g. incremented by the lock service)" [1]. `lease` gives the token to the worker, and the worker shows it to the resource it acts on, which checks it, since "this requires the storage server to take an active role in checking tokens, and rejecting any writes on which the token has gone backwards" [1]. The log never checks a lease: `execute` takes an answer whatever became of its worker's lease. A person present takes no lease.
 
-A run that is killed is no execution, since it has no exit code: nothing records it, no state names it, and its claim reads as a claim nobody ran. The lease serves planning, the avoiding of work done twice, and truth needs none. Executions only accumulate, so any number of workers may run on one claim with no lease: every execution stands, a disagreement reads as contested, and an environment says which executions count. A lease, or an authority that assigns claims (Many stores), keeps the cost of the same work from being paid twice, and whoever runs reconciliation chooses to hold one or not. Without one, an act may be done twice, and that is accepted.
+The lease serves planning, the avoiding of work done twice, and truth needs none. Executions only accumulate, and a machine speaks once on a claim in one store, so of two workers that offer to one assignment the first is written and the second is refused. A lease, or an authority that assigns claims (Many stores), keeps the cost of the same work from being paid twice, and whoever works chooses to hold one or not. Without one, an act on the world may be done twice, and that is accepted. The leases are live state outside the log, and the log reads none.
 
 ## The CAS
 
-The CAS holds bytes named by their SHA-256, written as 64 lowercase hex digits. Storing bytes already stored changes nothing, and nothing in the CAS changes. The CAS knows no claim and no machine. A blob is bytes: there is no manifest and no tree format. A machine's bytes, a context, a trace, and an answer are blobs.
+The CAS holds bytes named by their SHA-256, written as 64 lowercase hex digits. Storing bytes already stored changes nothing, and nothing in the CAS changes. The CAS knows no claim and no machine. A blob is bytes: there is no manifest and no tree format. A machine's bytes and an answer are blobs.
 
 ## Machines
 
-A machine is one command: its bytes, named by their hash, which reconciliation runs from the CAS with no arguments.
+A machine is one command: its bytes, named by their hash, which the core runs from the CAS with no arguments.
 
 | Channel | Carries |
 |---|---|
-| stdin | the claim's context |
-| stdout | the answer |
+| stdin | the context, which ends with the offered answer |
 | stderr | the trace |
-| exit code | 0 accepts the claim; any other code does not |
+| exit code | 0 accepts; 1 rejects; any other code is no answer |
 
-A machine is an oracle. An LLM wrapped in a script, a compiler, a proof checker: each is a machine, and what it calls and how is the script's. A machine that checks the world and a machine that acts on it are both machines, told apart by nothing in Praxis: each is its bytes, its pairs say which claims it works on, and the environments that hold it say where it runs. A person is one more machine. A machine names every setting of its run in its own bytes, so a change to a setting makes another machine. A machine runs in the directory reconciliation started in. It leads its own process group, reads its whole input on stdin, and prints its answer on stdout and its trace on stderr. When it exits, whatever it left in its group is killed, so a machine has no side channels. A machine has no Praxis access and writes nothing to the graph, which its process's isolation holds.
+The exit codes are those of `test`, which "exits with one of the following values": 0, "expression evaluated to true"; 1, "expression evaluated to false or expression was missing"; and more than 1, "An error occurred" [4].
+
+A machine is a pure function of its stdin. It reads no clock, no network, and no file, it leads its own process group, and when it exits, whatever it left in its group is killed, so a machine has no side channels and writes nothing to the graph, which its process's isolation holds. A machine names every setting in its own bytes, so a change to a setting makes another machine. Nothing reads a machine's stdout.
+
+| Machine | The answer it takes | It exits |
+|---|---|---|
+| a calculator | none: the empty answer | 0 when the claim's arithmetic holds, 1 when it does not |
+| a proof checker | a proof | 0 on a proof of the claim; more than 1 on bytes that prove nothing |
+| a person's machine | the person's signed word | 0 on a signed yes, 1 on a signed no, more than 1 when the signature is not the key's |
+| the what-if machine | any | 0 |
+
+An offered answer that is no valid answer ends other than 0 or 1 and records nothing; exit 1 is a valid answer that says no.
 
 | Outcome | End |
 |---|---|
 | exit 0 | an execution that accepts |
-| any other exit | an execution that does not accept |
-| a signal | no execution |
-| the time limit | SIGTERM to the group, then SIGKILL after a grace; no execution |
+| exit 1 | an execution that rejects |
+| any other exit, a signal, or the time limit | no answer: nothing is recorded, and the assignment is unexecuted still. At the time limit, SIGTERM goes to the group, then SIGKILL after a grace |
 
-### An execution's record
+A person is a machine whose bytes hold one public key and check a signature against it, so a person's id is the hash of those bytes, as any machine's id is. An interface builds the person's machine once, from a key the person already holds, signs at its boundary with that key, as git signs with one, and afterwards names the person by the machine's hash. A person who changes keys revises their machine, and the revision carries their assignments forward. A deployer, a monitor, and a model's session are each a key in the same way: what cannot be computed again enters as a key's signed word.
 
-An execution is an `execute` event, and it holds:
-
-| Part | Holds |
-|---|---|
-| `id` | the hash of the execution's encoding (Executions and accepted) |
-| `machine` | the hash of the machine's bytes, or of a person's public key |
-| `context`, `trace`, `answer` | the hashes of what it read on stdin, wrote on stderr, and wrote on stdout |
-| `code` | its exit code |
-| `time` | UTC, ISO 8601, millisecond precision |
-
-While a machine works, each piece of its stderr enters the store as it arrives, live state under its lease, so a reader that comes late reads from the start and then follows. Joined, the pieces are the execution's trace, which the CAS holds whole once the machine ends.
-
-A person's execution is an execution too. Its machine is the person, named by the hash of the person's public key, so a person keeps one identity across every interface and every build of Praxis. The key is one the person already holds: an interface reads it once, at its boundary, from the person's SSH agent or SSH files, as git reads a signing key, and the store keeps the hash alone; the interface the execution came through is no part of its machine. Its context is the claim's; its trace and its answer are the text it gives, which may be empty; it takes no lease.
-
-A trace's format is its machine's, and Praxis reads none. A machine whose command writes a format renders it in its own script, so its trace is text a person reads, and an interface shows a trace's bytes as the machine wrote them.
+A machine's trace is its stderr, and its format is the machine's: Praxis reads none, and an interface shows a trace's bytes as the machine wrote them. No action records a trace, since any store gets it by running the machine again on the same context and answer. A worker's record of its own work is the worker's: what a machine is to check of it is part of the answer the worker offers, in the format its machine reads, and the rest stays outside Praxis.
 
 ### Context
 
 ```text
+for an execute:
 context = record("statement", the claim's statement)
           for each premise, in the order of the ids:  record("premise", its statement)
           with a conclusion:  record("conclusion", its statement)
+          record("answer", the offered answer)
+for any other action:
+context = record("action", the action's lines before its answer line)
+          record("answer", the offered answer)
 record(key, value) = key " " byte-length(value) "\n" value "\n"
 ```
 
-A length, not a delimiter, ends each value, so the form is total over any bytes. The records include no id, because a machine cannot reach Praxis and could do nothing with one. The context holds statements only.
+A length, not a delimiter, ends each value, so the form is total over any bytes. The answer's record comes last, so the bytes before it are what the answer is about, and a machine that checks a signature checks it over those bytes. A claim's context includes no id, because a machine cannot reach Praxis and could do nothing with one, and it holds statements only. An action's lines hold the actions it was written after, so a signature over them fixes the action's place and cannot be used again elsewhere.
 
-## Reconciliation
+## Work
 
-### Pending pairs
+### Unexecuted assignments
 
-A pair is pending in an environment at an event when the pair is in force up to that event, the environment holds its machine, the claim it applies to, at its latest revision up to that event, has every premise accepted in that environment, and the pair's machine has no execution on that claim. Pending is a reading of the log, as accepted is, and nothing writes it. A pending pair under a live lease is leased. A run that is killed leaves no execution, so its pair is pending again once its lease lapses. A person's execution takes no lease, and it ends its own pair's pending as any execution does.
+An assignment is unexecuted in a reconciliation when it is in the reconciliation's assignments (Assignments and the reader's machines) and its machine has no execution on its claim. Unexecuted is a reading of the log, as accepted is, and nothing writes it: no queue exists. A worker takes up an unexecuted assignment whose claim is current and has every premise accepted, which is a query (Derived vocabulary), and the log refuses no `execute` for coming early: an accept of a claim whose premises are not yet accepted stands and waits, since no reading depends on the order of the executions. An unexecuted assignment under a live lease is leased.
 
-### Its steps
+### An execution's steps
 
-`reconcile (event, environment, query)` is the only path that starts a machine, and it starts only pairs whose claims are in the query's value: one claim, a person's selection, or `*`.
+`execute (claim, machine, answer)` is the only path that judges a claim, and the core runs nothing else of a machine's but the check of an action's own machine (The log).
 
-1. Read the pending pairs of the environment at the event and the live leases at once. Take a pending pair whose claim is in the query's value and that has no live lease. If there is none, stop.
-2. Build the claim's context, and store it in the CAS.
-3. Take the lease of the claim and the machine.
-4. Start the machine's bytes on the context, renew the lease while the machine works, and store each piece of its trace as it arrives.
-5. On an exit code, store the trace and the answer in the CAS and write the `execute` event after that event, on its branch. On a signal or the time limit, write nothing.
-6. Release the lease, and go to 1.
+1. Build the context from the claim and the offered answer.
+2. Start the machine's bytes on the context, under the time limit.
+3. On exit 0 or 1, store the answer in the CAS and write the `execute` action after the store's last action, in one transaction that refuses it when the machine already has an execution on the claim. On any other end, write nothing, and say that the machine gave no answer.
 
-The readings do not depend on the order of the executions (Executions and accepted), so reconciliation takes pending pairs in any order. After a machine that does not accept, it continues. Each pass reads the log again, so a pair that an execution makes pending also runs. Reconciliation returns each claim and machine it started, with how the machine ended. Reconciliation never starts by itself. It is a process of its own that belongs to no interface and outlives whatever started it; an interface that starts it reads nothing back from it and sees its work through the store.
+### A worker's loop
 
-Hand dispatch and continuous dispatch are the same call. A person reads `at (event, environment)`, the pending pairs and a what-if's diff, and then reconciles at that same event with a query of one claim or a selection; the event fixes exactly what was read, since events written after it are outside the call. Continuous dispatch calls `reconcile` with the query `*` again as events arrive. When to call, and how much, belongs to whoever calls.
+A worker is an interface, and its loop is its own:
+
+1. Read a reconciliation of the store as it is, in the worker's machines. Take an unexecuted assignment in the worker's query whose claim has every premise accepted. If there is none, stop.
+2. Take the lease of the claim and the machine, or go to 1 when another worker holds it.
+3. Do the work, renewing the lease, and offer the answer with `execute`.
+4. Go to 1.
+
+The simplest worker does no work: it offers the empty answer to machines that take none, such as a calculator. The readings do not depend on the order of the executions, so a worker takes assignments in any order. Each pass reads the store again, so an assignment that an execution makes ready is also worked. In one pass a worker does not offer again to an assignment whose machine gave no answer, since a pass has to end. The core starts no worker; when to work, and how much, belongs to whoever starts one.
 
 ## Many stores
 
-Praxis is many stores that sync, not one store with many workers. One store is the case of one, and one source of truth remains possible under many stores. Two stores sync by the union of their events, and since each event names the events it follows, the union keeps every branch of both. Sync is designed in outline only.
+Praxis is many stores that sync, not one store with many workers. One store is the case of one, and one source of truth remains possible under many stores. A store's log is a set of actions, and a merge of two stores is the union of the two sets, so a merge cannot fail and takes no judgment: every reference is a hash, and two writes never meet in one name. Sync is designed in outline only.
 
-Praxis supports central planning and decentralized competition under the same rules of the graph. Under central planning, an authority gives each pending pair to a worker by a lease, which is scheduling and changes as fast as work does, and a worker is kept off a claim by never holding it: the authority leaves the claim out of the worker's stored graph. The lease's fencing token lets the resource a machine acts on refuse a worker whose lease another has since taken (The lease). Under competition, workers run on one claim with no lease, every execution stands, and an act done twice is accepted. The rules of competition are not designed.
+`(accepted *)` only grows under a merge. A merge can make a claim follow that neither store held, from one store's premise and the other's claim with premises, and it can show a contradiction, a contested claim, or two current revisions of one claim; each is a reading of the merged set, and none is a failure. A merge of logs is no merge of beliefs: one set of actions reads three ways, in one party's machines, in the other's, and in the union of the two, and the diff of those reconciliations is where the two parties disagree, each down to a claim and its machines. Praxis merges without judgment and never resolves: no neutral rule picks which belief to drop.
 
-Trust resolution, the reading of entries from stores that conflict, is open, and assumed to work.
+Praxis serves central planning and competition from the same core. Under central planning, everyone reads in one set of machines, and an authority gives each unexecuted assignment to a worker by a lease, which is scheduling and changes as fast as work does; a worker is kept off a claim by never holding it, the authority leaving the claim out of the worker's store. The lease's fencing token lets the resource a worker acts on refuse a worker whose lease another has since taken (The lease). Under competition, each party reads in its own machines, workers work with no lease, every execution stands, and an act done twice is accepted. The rules of competition are not designed.
 
 ## The query
 
@@ -668,38 +737,56 @@ key      = "created" | "(" "topo" relation ")"
 set      = "*" | literal | name
          | "(" "union" set set ")" | "(" "intersect" set* ")"
          | "(" "minus" set set ")" | "(" "image" relation set ")"
+         | "(" "accepted" set ")"
          | "(" "match" literal ")"
 relation = name | "(" "converse" relation ")" | "(" "closure" relation ")"
+         | "(" "union" relation relation ")" | "(" "intersect" relation relation* ")"
+         | "(" "minus" relation relation ")"
 literal  = '"' (any character but '"' or '\', or '\' then any character)* '"'
 name     = [a-z] [a-z0-9-]*
 ```
 
-Printing a term and parsing the text give back the term. A parse error names what the grammar expected, what it found, and the character offset.
+A term's place says whether it is a set or a relation: the first term of `image`, the term of `converse`, `closure`, and `topo`, and the terms of an operator in such a place are relations. Printing a term and parsing the text give back the term. A parse error names what the grammar expected, what it found, and the character offset.
 
 ### Semantics
 
 | Term | Value |
 |---|---|
 | `*` | every claim |
-| `"px-17"` | the claim with that number in this store, or with that id; ∅ if none has it |
-| a name | the set the graph names |
-| `(union A B)`, `(minus A B)` | A ∪ B, A ∖ B |
-| `(intersect A B …)` | A ∩ B ∩ …, any number of terms; `*` is its identity, so `(intersect)` is every claim |
+| `"px-17"` | the claim with that number in this store, or the claim or machine with that id; ∅ if none has it |
+| a name, as a set | a set an interface added |
+| `(union A B)`, `(minus A B)` | A ∪ B, A ∖ B, of sets or of relations |
+| `(intersect A B …)` | A ∩ B ∩ …; of sets, any number of terms, and `*` is its identity, so `(intersect)` is every claim; of relations, one or more |
 | `(image R S)` | everything one step of R reaches from S: `{y : x ∈ S, (x, y) ∈ R}` |
 | `(converse R)` | R reversed: `{(y, x) : (x, y) ∈ R}` |
 | `(closure R)` | R followed one or more times: the least transitive relation containing R |
+| `(accepted S)` | the claims of S accepted among S (Executions and accepted) |
 | `(match "text")` | the claims whose id, `px-N`, or statement contains the text, ignoring case; a statement is read as UTF-8, with invalid bytes replaced |
 
-A query's value is a sequence. A set's is its claims in creation order. A sort is outermost and takes one set:
+A query's value is a sequence of claims and machines. A set's is its members in creation order, the order of the actions (The log) applied to the action that first names each. A sort is outermost and takes one set:
 
 | Query | Sequence |
 |---|---|
 | a set, `(sort created S)` | S in creation order |
-| `(sort (topo R) S)` | S with each claim before every claim of S that `(closure R)` reaches from it, so a claim S leaves out still carries the order; ties in creation order; on a cycle, the oldest claim left first |
+| `(sort (topo R) S)` | S with each member before every member of S that `(closure R)` reaches from it, so a member S leaves out still carries the order; ties in creation order; on a cycle, the oldest member left first |
 
-The graph that `at` returns interprets the names: the claims, and each named set and relation. The claims are the current claims at the graph's event, read in its environment, so `*` and every query leave out a replaced claim, which is read at an earlier event or by its id. The sets are `accepted`, `contested`, `contradiction` (each premise of an accepted NOT whose premises are all accepted), `pending`, and `leased`; the relations are `premise`, `conclusion`, and `revision`, each read claim to other. An interface adds named sets of its own to the graph before it queries it; the graph's named sets are data, and that is the plugin seam. A name the graph lacks is an error.
+A reconciliation interprets the names. The core supplies one operator, `accepted`, and these relations, and no other reading keeps a name in the core:
+
+| Relation | From, to | Holds |
+|---|---|---|
+| `premise` | a claim, a claim | each claim with each of its premises |
+| `conclusion` | a claim, a claim | each claim with its conclusion |
+| `revision` | a claim, a claim | each revision that counts, with the claim it supersedes (Truth over time) |
+| `assignment` | a claim, a machine | the assignments (Assignments and the reader's machines) |
+| `accept` | a claim, a machine | each accept by one of the reconciliation's machines |
+| `reject` | a claim, a machine | each reject by one of the reconciliation's machines |
+| `lease` | a claim, a machine | the live leases, when the reconciliation is of the store as it is; empty otherwise. It is the one relation not read from actions |
+
+An interface adds named sets of its own to a reconciliation before it queries it; the named sets are data, and that is the plugin seam. A name the reconciliation lacks is an error.
 
 ### Derived vocabulary
+
+Each adjective of this file is a query. A capital letter stands for the query of an earlier row.
 
 | Reading | Query |
 |---|---|
@@ -707,33 +794,42 @@ The graph that `at` returns interprets the names: the claims, and each named set
 | the claims that name x as a premise | `(image (converse premise) "x")` |
 | the conclusion of x | `(image conclusion "x")` |
 | the claims that conclude x | `(image (converse conclusion) "x")` |
-| not accepted | `(minus * accepted)` |
 | claims with premises | `(image (converse premise) *)` |
-| NOTs | `(minus (image (converse premise) *) (image (converse conclusion) *))` |
-| pending and not leased | `(minus pending leased)` |
+| N, the NOTs | `(minus (image (converse premise) *) (image (converse conclusion) *))` |
+| replaced | `(image (minus (closure revision) (converse (closure revision))) *)` |
+| C, current | `(minus * replaced)` |
+| A, accepted as a person sees it | `(accepted C)` |
+| not accepted | `(minus C A)` |
+| contested | `(intersect (image (converse accept) (image accept *)) (image (converse reject) (image reject *)))` |
+| in a contradiction | `(image premise (minus (intersect N A) (image (converse premise) (minus * A))))` |
+| O, a relation: assigned and not judged | `(minus assignment (union accept reject))` |
+| U, with an unexecuted assignment | `(image (converse O) (image O *))` |
+| ready for a worker | `(minus (intersect U C) (image (converse premise) (minus * A)))` |
+| leased | `(image (converse lease) (image lease *))` |
+| assigned to me | `(image (converse assignment) "<my machine>")` |
+| the machines that accepted x | `(image accept "x")` |
 
 Aliases come after the primitives, as ergonomics.
 
 ## Interfaces
 
-Each interface translates its own protocol into `core`'s functions and reaches nothing past `core`: a person's keys, an LLM session's tool calls, a script's arguments. Every write is one of the log's events, so the log's refusals hold for every interface. A claim is named by its `px-N` or by its id in each of them, and every function of `core` that takes a claim takes either. An interface's own state, such as a person's selection of claims, its tags for environments, and the event it last read, belongs to the interface and enters no store; every write an interface makes names that event as its parent. The interfaces that serve a person who is present take no lease. A store with no environment reads no claim as accepted and has no pending pair, and nothing in `core` declares one: an interface offers to declare a first environment from the machines the person picks, the person among them.
+Each interface translates its own protocol into `core`'s functions and reaches nothing past `core`: a person's keys, an LLM session's tool calls, a script's arguments, a worker's loop. Every write is one of the log's actions, so the log's refusals hold for every interface. A claim is named by its `px-N` or by its id in each of them, and every function of `core` that takes a claim takes either. An interface's own state, such as a person's selection of claims, its tags for sets of machines, and the person's machine and key, belongs to the interface and enters no store. A reconciliation in no machines reads no claim as accepted and has no assignment: an interface offers a first set from the machines the person picks, the person's own among them.
 
-`core`'s functions are the acts and reads this file names, each whole and callable alone:
+`core`'s functions are the acts and reads this file names, each whole and callable alone. Each act that writes an action other than an `execute` also takes the machine the action is by and the answer to each action it writes, given that action's lines, since the lines hold the store's last action and are known only in the act.
 
 | Function | Takes | Gives |
 |---|---|---|
 | `open` | where the store is | the store |
 | `claim` | a statement, or premises and a conclusion | the claim |
-| `assign` | a claim, and a machine by its hash or its bytes | the pair |
-| `unassign` | the `assign` events to remove | — |
-| `declare` | machines, by hash or bytes | the environment |
-| `revise` | a claim's parts and the claim it revises; a machine's bytes and the machine it revises; or an environment's machines and the environment it revises | the revision |
-| `execute` | a claim, the person, an exit code, and an answer: a person's execution | the execution |
-| `reconcile` | an event, an environment, a query, the worker, the time limit, and a clock | each claim and machine it started, with how the machine ended |
-| `at` | an event and an environment | the graph at that event in that environment: each current claim with its parts, its `px-N`, and how it reads; the revisions, executions, and pairs of each claim; the pending pairs and the leases; and the named sets and relations a query reads, all read at once |
-| `query` | a graph and a term | a sequence of claims |
-| `diff` | two graphs | the violations, each with its provenance and its cause |
-| `trace` | an execution, or a claim, and a writer | given an execution, its whole trace from the CAS; given a claim, the trace of its last lease from the start, followed while that lease is live |
+| `revise` | a claim's parts and the claims it supersedes, or a machine's bytes and the machines it supersedes | the revision |
+| `assign` | a claim, and a machine by its hash or its bytes | the assignment |
+| `unassign` | the `assign` actions to remove | — |
+| `execute` | a claim, a machine, an answer, and the time limit | the execution, or that the machine gave no answer |
+| `lease` | a claim, a machine, the worker, the period, and a clock | the fencing token, or the worker that holds the lease |
+| `reconcile` | a store as it is, or a store and one of its actions, for that action and every action before it; and a set of machines | the reconciliation: each claim with its parts and its `px-N`, the relations a query reads, and `accepted` |
+| `query` | a reconciliation and a term | a sequence of claims and machines |
+| `diff` | two reconciliations | the claims no longer accepted and the claims newly in a contradiction, each with its provenance and its cause |
+| `trace` | an execution and a writer | the execution's trace, from running its machine again |
 
 A store is found as git finds `.git`: a command opens the nearest store up from the directory it starts in, and with none, the home directory's. Each command reads its environment variables, its directory, and its arguments once, at its boundary, and hands the paths down; no function below the boundary reads them.
 
@@ -749,23 +845,30 @@ A store is found as git finds `.git`: a command opens the nearest store up from 
 | CAS manifests and file trees |
 | Capability tokens and roles |
 | A state machine over steps, or a queue that an act writes |
-| Reconciliation that starts on its own |
-| A mode on a machine: a mark that it acts, or that it only checks |
-| An environment named in a claim, or claims that belong to one environment |
-| A pair that names an environment, or a machine that does different work in two environments that hold it |
-| A condition on a pair: a pair is a claim and a machine and nothing more |
+| Work that the core starts, or a worker that the core starts |
+| A machine that reads anything but its stdin, or that acts on the world |
+| A machine's writer or owner, or a writer named in an action |
+| A special machine: one that signs, one that supposes, or a person apart from the machine that checks the person's key |
+| A mode on a machine |
+| A retry: a second execution of one machine on one claim |
+| A time in an entry |
+| A set of machines written to the log, named in a claim, or named in an assignment |
+| A condition on an assignment: an assignment is a claim and a machine and nothing more |
+| A reading that depends on the order in which actions arrived |
+| A reading of truth that reads a revision or an assignment |
+| A second word, or a tense, for accepted in a second set of claims |
 | A branch head, or any name for a line of the log, held by the store |
-| A worker, or a schedule of who runs what, held in the log |
-| An order of environments, such as beta before prod, held by Praxis |
-| An event added for one reading |
+| A worker, or a schedule of who works on what, held in the log |
+| An order of sets of machines, such as beta before prod, held by Praxis |
+| An action added for one reading |
+| A rule that resolves two parties' beliefs |
 | A claim's material, or its projections: a rendering of claims is no part of the graph |
-| A trace's format read by Praxis: a machine renders its own trace |
+| A trace's format read by Praxis, or a trace kept in an entry |
 | A file, folder, or configuration of a store kept by hand |
-| A name that finds a machine, a claim, or an environment, beside its hash and a store's `px-N` |
+| A name that finds a machine or a claim, beside its hash and a store's `px-N` |
 | The log reading the live state |
 | A second door into `core` beside its functions |
-| A function of `core` that is a step of another, such as taking a lease, or reading the log apart from the graph at an event |
-| A second path that starts a machine beside the pending pairs |
+| A second path that judges a claim beside `execute` |
 | An interface that reaches another |
 
 ---
@@ -775,3 +878,4 @@ A store is found as git finds `.git`: a command opens the nearest store up from 
 [1] [Kleppmann, "How to do distributed locking"](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)
 [2] [Lecture notes on truth maintenance systems](https://cis.temple.edu/~giorgio/cis587/readings/tms.html)
 [3] [Hellerstein and Alvaro, "Keeping CALM: When Distributed Consistency Is Easy"](https://arxiv.org/abs/1901.01930)
+[4] `test(1)`, EXIT STATUS, in the macOS manual at `/usr/share/man/man1/test.1` (no URL)
