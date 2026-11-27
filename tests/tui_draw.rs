@@ -1,5 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
 use praxis::tui::draw::{self, Row};
 use praxis::tui::layer::{self, Layers, Toward};
 use std::collections::BTreeSet;
@@ -135,12 +133,20 @@ fn components_lay_out_apart_and_pack_into_shelves() {
     );
     let placed = &layers.placed;
     assert_eq!(placed.len(), 5);
-    assert!(placed.iter().enumerate().all(|(i, p)| {
+    assert_eq!(
         placed
             .iter()
-            .skip(i + 1)
-            .all(|q| p.row != q.row || p.x + p.width + 1 <= q.x || q.x + q.width + 1 <= p.x)
-    }));
+            .enumerate()
+            .filter(|(i, p)| {
+                placed
+                    .iter()
+                    .skip(i + 1)
+                    .any(|q| p.row == q.row && p.x + p.width >= q.x && q.x + q.width >= p.x)
+            })
+            .map(|(i, _)| i)
+            .collect::<Vec<usize>>(),
+        Vec::<usize>::new()
+    );
     assert_eq!(
         placed
             .iter()

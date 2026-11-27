@@ -1,5 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
 use super::{assign, by, claim, declare, execute, gives, head, now, person, stated, store};
 use crate::{Abort, End, Ended, Execution, Machine, Of, Parts, Status, Store, Term, Worker};
 use std::collections::BTreeSet;

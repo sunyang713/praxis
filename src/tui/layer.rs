@@ -362,8 +362,7 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
                         .into_values()
                         .collect();
                     let median = ups
-                        .iter()
-                        .nth(ups.len().saturating_sub(1) / 2)
+                        .get(ups.len().saturating_sub(1) / 2)
                         .copied()
                         .filter(|m| last.is_none_or(|last| slot_of(m) > last));
                     let joined = median.map_or(*v, |m| root.get(&m).copied().unwrap_or(m));
@@ -697,25 +696,25 @@ pub fn step(layers: &Layers, from: &str, toward: Toward) -> Option<String> {
             let mid = |p: &Placed| p.x + p.width / 2;
             let near = |p: &&Placed| (p.row.abs_diff(here.row), mid(p).abs_diff(mid(here)), p.x);
             let kin = |p: &&Placed| p.component == here.component;
-            let (along, beyond): (Box<dyn Fn(&&Placed) -> bool>, Box<dyn Fn(&&Placed) -> bool>) =
-                match toward {
-                    Toward::Down => (
-                        Box::new(|p| kin(p) && p.level == here.level + 1),
-                        Box::new(|p| p.row > here.row),
-                    ),
-                    Toward::Up => (
-                        Box::new(|p| kin(p) && p.level + 1 == here.level),
-                        Box::new(|p| p.row < here.row),
-                    ),
-                    Toward::Left => (
-                        Box::new(|p| kin(p) && p.level == here.level && p.slot + 1 == here.slot),
-                        Box::new(|p| mid(p) < mid(here)),
-                    ),
-                    Toward::Right => (
-                        Box::new(|p| kin(p) && p.level == here.level && p.slot == here.slot + 1),
-                        Box::new(|p| mid(p) > mid(here)),
-                    ),
-                };
+            type Test<'a> = Box<dyn Fn(&&Placed) -> bool + 'a>;
+            let (along, beyond): (Test, Test) = match toward {
+                Toward::Down => (
+                    Box::new(|p| kin(p) && p.level == here.level + 1),
+                    Box::new(|p| p.row > here.row),
+                ),
+                Toward::Up => (
+                    Box::new(|p| kin(p) && p.level + 1 == here.level),
+                    Box::new(|p| p.row < here.row),
+                ),
+                Toward::Left => (
+                    Box::new(|p| kin(p) && p.level == here.level && p.slot + 1 == here.slot),
+                    Box::new(|p| mid(p) < mid(here)),
+                ),
+                Toward::Right => (
+                    Box::new(|p| kin(p) && p.level == here.level && p.slot == here.slot + 1),
+                    Box::new(|p| mid(p) > mid(here)),
+                ),
+            };
             layers
                 .placed
                 .iter()

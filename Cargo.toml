@@ -2,9 +2,6 @@
 name = "praxis"
 edition = "2024"
 
-[lints]
-workspace = true
-
 [dependencies]
 praxis-core = { path = "core" }
 # `Paragraph::line_count`: a detail pane row's height once wrapped (P48).

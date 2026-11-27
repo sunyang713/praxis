@@ -1,5 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
 use super::{
     assign, by, claim, declare, execute, gives, now, person, revise, set as ids, stated, store,
 };

@@ -1,5 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
 use super::{by, claim, declare, gives, head, person, revise, stated, store};
 use crate::{Act, Error, Machine, Parts, Refusal, Revision, Wrote};
 

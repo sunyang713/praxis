@@ -1,5 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
 use super::{TMP, assign, claim, declare, gives, head, now, stated, store};
 use crate::{End, Error, Machine, Parts, Place, Term, Worker};
 use std::path::Path;

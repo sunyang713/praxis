@@ -1,5 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
 use praxis::mcp::{Session, respond};
 use praxis_core::{Place, Store};
 use serde_json::{Value, json};
@@ -52,7 +50,7 @@ fn call(
 
 fn ok(store: &mut Store, session: Session, tool: &str, arguments: &Value) -> (Session, String) {
     let (session, text, failed) = call(store, session, tool, arguments);
-    assert_eq!(failed, false, "{tool} {arguments} failed: {text}");
+    assert!(!failed, "{tool} {arguments} failed: {text}");
     (session, text)
 }
 
@@ -267,7 +265,7 @@ fn each_refusal_names_the_fix() {
     let (mut store, dir) = store("refusals");
     let refused = |store: &mut Store, session: Session, tool: &str, arguments: Value| {
         let (_, text, failed) = call(store, session, tool, &arguments);
-        assert_eq!(failed, true, "{tool} {arguments}: {text}");
+        assert!(failed, "{tool} {arguments}: {text}");
         text
     };
     let write = refused(&mut store, session(&dir), "mutate", json!({}));

@@ -1,5 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
 use praxis::tui::shell::{Shell, perform, read};
 use praxis::tui::{Input, Page, State, Time};
 use praxis_core::{Machine, Name, Place, Store};
@@ -168,12 +166,13 @@ fn m_assigns_the_focused_claims_and_w_reconciles_the_claims_on_screen() {
                 .expect("a tick does not quit");
             let graph = read.graph();
             if graph.pending.is_empty() && graph.leases.is_empty() {
-                Err(read)
+                std::ops::ControlFlow::Break(read)
             } else {
-                Ok(read)
+                std::ops::ControlFlow::Continue(read)
             }
         })
-        .expect_err("reconciliation settles within ten seconds");
+        .break_value()
+        .expect("reconciliation settles within ten seconds");
     let graph = state.graph();
     assert_eq!(
         (

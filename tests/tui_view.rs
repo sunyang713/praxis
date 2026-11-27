@@ -1,5 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
 use praxis::tui::shell::{Shell, perform, read};
 use praxis::tui::{Input, State, Time};
 use praxis_core::{Event, Machine, Name, Parts, Place, Revision, Set, Store, Term};
