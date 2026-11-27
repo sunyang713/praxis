@@ -70,8 +70,14 @@ printf 'a warning' >&2"#,
         "{args}"
     );
     let read = std::fs::read_to_string(dir.join("home/read")).unwrap();
-    assert!(read.starts_with("You are a machine in Praxis, judging one claim."));
-    assert!(read.ends_with("and `not accepted` otherwise.\n\nstatement 2\nhi\n"));
+    assert!(
+        read.starts_with("You are a machine in Praxis, judging one claim."),
+        "{read}"
+    );
+    assert!(
+        read.ends_with("and `not accepted` otherwise.\n\nstatement 2\nhi\n"),
+        "{read}"
+    );
 }
 
 #[test]
@@ -198,7 +204,7 @@ printf '{"type":"result","subtype":"success","is_error":false,"result":"accepted
     let mut first = String::new();
     trace.read_line(&mut first).unwrap();
     assert_eq!(first, "\x1b[2msystem · init\x1b[0m\n");
-    assert!(child.try_wait().unwrap().is_none());
+    assert_eq!(child.try_wait().unwrap(), None);
     std::fs::write(dir.join("home/go"), b"").unwrap();
     let mut rest = String::new();
     trace.read_to_string(&mut rest).unwrap();
