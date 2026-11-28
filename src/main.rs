@@ -3,19 +3,21 @@ use std::process::ExitCode;
 
 const USAGE: &str = "usage: praxis tui [--store DIR]
        praxis mcp
-       praxis reconcile [--store DIR] [--at EVENT] [--environment ENV] [QUERY]
-       praxis diff [--store DIR] [--environment ENV] <earlier event> <later event>
-       praxis declare [--store DIR] [--at EVENT] [--me] <machine file or hash>...
-       praxis assign [--store DIR] [--at EVENT] <claim> <machine file or hash>
+       praxis work [--store DIR] [--tag TAG] [QUERY]
+       praxis diff [--store DIR] [--tag TAG] [--with TAG] [<first action> [<second action>]]
+       praxis hold [--tag TAG] <machine file or hash>...
+       praxis unhold [--tag TAG] <machine file or hash>...
+       praxis assign [--store DIR] <claim> <machine file or hash>
 ";
 
 fn main() -> ExitCode {
     let commands = [
         ("tui", tui::main as fn(&[String]) -> ExitCode),
         ("mcp", mcp::main),
-        ("reconcile", |args| cli::main("reconcile", args)),
+        ("work", |args| cli::main("work", args)),
         ("diff", |args| cli::main("diff", args)),
-        ("declare", |args| cli::main("declare", args)),
+        ("hold", |args| cli::main("hold", args)),
+        ("unhold", |args| cli::main("unhold", args)),
         ("assign", |args| cli::main("assign", args)),
     ];
     let args: Vec<String> = std::env::args().skip(1).collect();

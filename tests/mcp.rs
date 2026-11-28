@@ -2,21 +2,33 @@ use praxis::mcp::{Session, respond};
 use praxis_core::{Place, Store};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::UNIX_EPOCH;
 
 const ABBREV: &str = "3f9a2c";
 
 fn store(name: &str) -> (Store, PathBuf) {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("praxis-mcp-{name}"));
     dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
+    std::fs::create_dir_all(dir.join("home/.ssh")).unwrap();
+    let keyed = Command::new("ssh-keygen")
+        .args(["-q", "-t", "ed25519", "-N", "", "-C", "tester", "-f"])
+        .arg(dir.join("home/.ssh/id_ed25519"))
+        .status()
+        .unwrap();
+    assert_eq!(keyed.code(), Some(0));
     (praxis_core::open(Place::At(&dir)).unwrap(), dir)
 }
 
 fn session(dir: &Path) -> Session {
-    Session::new(
-        ABBREV.to_owned(),
-        Ok(praxis_core::hash(b"tester")),
-        dir.to_owned(),
-    )
+    Session {
+        tag: praxis::TAG.to_owned(),
+        person: praxis::person(&dir.join("home")),
+        home: dir.join("home"),
+        start: dir.to_owned(),
+        abbrev: ABBREV.to_owned(),
+        clock: || UNIX_EPOCH,
+    }
 }
 
 fn at(reply: Option<&Value>, pointer: &str) -> Option<Value> {
@@ -149,40 +161,27 @@ fn the_protocol_answers_requests_and_not_notifications() {
 }
 
 #[test]
-fn a_session_declares_claims_executes_assigns_and_revises() {
+fn a_session_claims_judges_assigns_holds_and_revises() {
     let (mut store, dir) = store("session");
     std::fs::write(dir.join("accepts"), "#!/bin/sh\nexit 0\n").unwrap();
     let machine = praxis_core::hash(b"#!/bin/sh\nexit 0\n");
+    let me = praxis::person(&dir.join("home")).unwrap().id;
     let (s, empty) = ok(&mut store, session(&dir), "query", &json!({"q": "*"}));
     assert_eq!(
         empty.lines().collect::<Vec<_>>(),
-        [
-            "at the empty log in no environment (a mutation with `machines` declares one)",
-            "no claims"
-        ]
+        ["at the empty log in the tag default, 1 machines", "nothing"]
     );
-    let (s, declared) = ok(
-        &mut store,
-        s,
-        "mutate",
-        &json!({"machines": [], "person": true}),
-    );
-    let first = declared
-        .lines()
-        .next()
-        .and_then(|line| line.strip_prefix("environment "))
-        .unwrap()
-        .to_owned();
-    assert_eq!(s.environment.as_deref(), Some(first.as_str()));
     let (s, a) = ok(&mut store, s, "mutate", &json!({"statement": "a"}));
     assert_eq!(body(&a), ["px-1 [not accepted] a"]);
     let (s, accepted) = ok(
         &mut store,
         s,
         "mutate",
-        &json!({"id": "px-1", "exit": 0, "answer": "seen"}),
+        &json!({"id": "px-1", "word": "yes"}),
     );
     assert_eq!(body(&accepted), ["px-1 [accepted] a"]);
+    let (s, by) = ok(&mut store, s, "query", &json!({"q": "(image accept *)"}));
+    assert_eq!(body(&by), [format!("machine {me}")]);
     let (s, _) = ok(&mut store, s, "mutate", &json!({"statement": "b"}));
     let (s, k) = ok(
         &mut store,
@@ -200,37 +199,38 @@ fn a_session_declares_claims_executes_assigns_and_revises() {
     let assign = assigned
         .lines()
         .next()
-        .and_then(|line| line.strip_prefix("event "))
+        .and_then(|line| line.strip_prefix("action "))
         .unwrap()
         .to_owned();
-    let (s, none) = ok(&mut store, s, "query", &json!({"q": "pending"}));
+    let (s, none) = ok(&mut store, s, "query", &json!({"q": "unexecuted"}));
     assert_eq!(
         body(&none),
-        ["no claims"],
-        "the environment does not hold the machine"
+        ["nothing"],
+        "the tag does not hold the machine"
     );
-    let (s, revised) = ok(
-        &mut store,
-        s,
-        "mutate",
-        &json!({"machines": ["accepts"], "person": true, "of": first}),
-    );
-    assert_ne!(s.environment.as_deref(), Some(first.as_str()), "{revised}");
-    let (s, pending) = ok(&mut store, s, "query", &json!({"q": "pending"}));
+    let (s, held) = ok(&mut store, s, "mutate", &json!({"hold": ["accepts"]}));
     assert_eq!(
-        body(&pending),
-        ["px-3 [not accepted, pending] {px-1} ⇒ px-2"]
+        held.lines().next(),
+        Some("the tag default holds 2 machines")
+    );
+    let (s, unexecuted) = ok(&mut store, s, "query", &json!({"q": "unexecuted"}));
+    assert_eq!(
+        body(&unexecuted),
+        ["px-3 [not accepted, unexecuted] {px-1} ⇒ px-2"]
     );
     let (s, shown) = ok(&mut store, s, "query", &json!({"id": "px-3"}));
     assert_eq!(
         (
-            shown.lines().find(|line| line.starts_with("pairs: ")),
-            shown
-                .lines()
-                .any(|line| line.ends_with(&format!("assign, machine {}", &machine[..8])))
+            shown.lines().find(|line| line.starts_with("assigned to: ")),
+            shown.lines().any(|line| line.starts_with(&format!(
+                "{} assign, machine {}, by {}",
+                &assign[..8],
+                &machine[..8],
+                &me[..8]
+            )))
         ),
         (
-            Some(format!("pairs: {} (assign {})", &machine[..8], &assign[..8]).as_str()),
+            Some(format!("assigned to: {}", &machine[..8]).as_str()),
             true
         ),
         "{shown}"
@@ -239,25 +239,42 @@ fn a_session_declares_claims_executes_assigns_and_revises() {
         &mut store,
         s,
         "mutate",
-        &json!({"statement": "a, revised", "of": "px-1"}),
+        &json!({"statement": "a, revised", "supersedes": ["px-1"]}),
     );
     assert_eq!(
         body(&rebuilt),
         [
             "px-4 [not accepted] a, revised",
-            "px-5 [not accepted] {px-4} ⇒ px-2"
-        ]
+            "px-5 [not accepted, unexecuted] {px-4} ⇒ px-2"
+        ],
+        "the claim built again has the assignment of the claim it was built from"
     );
     let (s, _) = ok(&mut store, s, "mutate", &json!({"unassign": [assign]}));
-    let (s, after) = ok(&mut store, s, "query", &json!({"q": "pending"}));
-    assert_eq!(body(&after), ["no claims"]);
-    let (_, fresh) = ok(&mut store, session(&dir), "query", &json!({"q": "*"}));
-    assert_eq!(
-        fresh.lines().next(),
-        after.lines().next(),
-        "a new session reads from the store's newest event"
+    let (s, after) = ok(&mut store, s, "query", &json!({"q": "unexecuted"}));
+    assert_eq!(body(&after), ["nothing"]);
+    let (s, emptied) = ok(
+        &mut store,
+        s,
+        "mutate",
+        &json!({"unhold": [me, "accepts"], "tag": "nobody"}),
     );
-    drop(s);
+    assert_eq!(
+        emptied.lines().next(),
+        Some("the tag nobody holds 0 machines")
+    );
+    let (s, unread) = ok(&mut store, s, "query", &json!({"q": "accepted"}));
+    assert_eq!(
+        (s.tag.as_str(), body(&unread)),
+        ("nobody", vec!["nothing"]),
+        "a reconciliation in no machines reads no claim as accepted"
+    );
+    let (_, fresh) = ok(
+        &mut store,
+        session(&dir),
+        "query",
+        &json!({"q": "accepted"}),
+    );
+    assert_eq!(body(&fresh), ["px-1 [accepted] a"]);
 }
 
 #[test]
@@ -278,7 +295,7 @@ fn each_refusal_names_the_fix() {
             &mut store,
             session(&dir),
             "mutate",
-            json!({"statement": "x", "exit": 0})
+            json!({"statement": "x", "word": "yes"})
         ),
         write
     );
@@ -286,7 +303,7 @@ fn each_refusal_names_the_fix() {
     assert!(read.starts_with("a query takes exactly one of"), "{read}");
     assert_eq!(
         refused(&mut store, session(&dir), "query", json!({"q": "(foo *)"})),
-        "expected union, intersect, minus, image, or match, found `foo` at 1"
+        "expected union, intersect, minus, image, accepted, or match, found `foo` at 1"
     );
     assert_eq!(
         refused(&mut store, session(&dir), "query", json!({"q": "focus"})),
@@ -298,6 +315,15 @@ fn each_refusal_names_the_fix() {
         "mutate",
         &json!({"statement": "a"}),
     );
+    assert_eq!(
+        refused(
+            &mut store,
+            s.clone(),
+            "mutate",
+            json!({"id": "px-1", "word": "maybe"})
+        ),
+        "`word` is yes or no"
+    );
     let keyless = Session {
         person: Err("no SSH public key".to_owned()),
         ..s
@@ -307,7 +333,7 @@ fn each_refusal_names_the_fix() {
             &mut store,
             keyless,
             "mutate",
-            json!({"id": "px-1", "exit": 0})
+            json!({"id": "px-1", "word": "yes"})
         ),
         "no SSH public key"
     );

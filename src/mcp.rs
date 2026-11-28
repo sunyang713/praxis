@@ -1,6 +1,7 @@
+use crate::Person;
 use praxis_core::{
-    Act, Graph, Machine, Parts, Place, Revision, Store, Term, Wrote, assign, claim, declare,
-    execute, open, query, revise, unassign,
+    Act, At, Clock, Executed, Exit, Parts, Place, Reconciliation, Revision, Store, Term, assign,
+    claim, open, query, revise, unassign,
 };
 use serde::Deserialize;
 use serde_json::error::Category;
@@ -9,6 +10,7 @@ use std::collections::BTreeSet;
 use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::time::SystemTime;
 use std::{env, fs};
 
 type Failure = Box<dyn std::error::Error>;
@@ -18,7 +20,7 @@ type Failure = Box<dyn std::error::Error>;
 pub struct Query {
     q: Option<String>,
     id: Option<String>,
-    environment: Option<String>,
+    tag: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -28,104 +30,88 @@ pub struct Mutation {
     #[serde(default)]
     premises: Vec<String>,
     conclusion: Option<String>,
-    of: Option<String>,
+    supersedes: Option<Vec<String>>,
     id: Option<String>,
-    exit: Option<i32>,
-    answer: Option<String>,
+    word: Option<String>,
     machine: Option<String>,
-    machines: Option<Vec<String>>,
-    #[serde(default)]
-    person: bool,
+    hold: Option<Vec<String>>,
+    unhold: Option<Vec<String>>,
     unassign: Option<Vec<String>>,
+    tag: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct Session {
-    pub event: Option<String>,
-    pub environment: Option<String>,
-    pub person: Result<String, String>,
+    pub tag: String,
+    pub person: Result<Person, String>,
+    pub home: PathBuf,
     pub start: PathBuf,
     pub abbrev: String,
+    pub clock: Clock,
 }
 
-impl Session {
-    pub fn new(abbrev: String, person: Result<String, String>, start: PathBuf) -> Self {
-        Self {
-            event: None,
-            environment: None,
-            person,
-            start,
-            abbrev,
-        }
-    }
-}
+const READ: &str = "a query takes exactly one of `q` (a query: its claims and machines, one line \
+                    each) or `id` (one claim, in full), and at most a `tag`";
 
-const READ: &str = "a query takes exactly one of `q` (a query: its claims, one line each) \
-                    or `id` (one claim, in full), and at most an `environment`";
+const WRITE: &str = "a mutation is exactly one act: `statement`, or `premises` with at most one \
+                     `conclusion` (claim); the same with `supersedes` (revise: a revision of \
+                     those claims); `id` with `word` (execute: your signed yes or no on that \
+                     claim); `id` with `machine` (assign); `machine` with `supersedes` (revise \
+                     those machines); `unassign`; `hold`; or `unhold`";
 
-const WRITE: &str = "a mutation is exactly one act: `statement`, or `premises` with at most \
-                     one `conclusion` (claim); the same with `of` (revise: a revision of that \
-                     claim); `id` with `exit` and at most an `answer` (execute: your execution \
-                     on that claim); `id` with `machine` (assign); `machines`, with at most \
-                     `person` (declare), or with `of` (revise that environment); `machine` with \
-                     `of` (revise that machine); or `unassign`";
-
-fn read(store: &Store, session: &Session) -> Result<Graph, Failure> {
-    Ok(crate::followed(
+fn read(store: &Store, session: &Session) -> Result<Reconciliation, Failure> {
+    crate::read(
         store,
-        session.event.as_deref(),
-        session.environment.as_deref(),
-    )?)
-}
-
-fn reading(graph: &Graph, id: &str) -> String {
-    graph.reading.get(id).map_or_else(
-        || {
-            graph
-                .revisions
-                .iter()
-                .rev()
-                .find(|(_, of)| of == id)
-                .map_or_else(
-                    || "replaced".to_owned(),
-                    |(revision, _)| format!("replaced by {}", crate::label(graph, revision)),
-                )
-        },
-        |read| {
-            [
-                Some(if read.accepted {
-                    "accepted"
-                } else {
-                    "not accepted"
-                }),
-                read.contested.then_some("contested"),
-                read.contradiction.then_some("in a contradiction"),
-                graph
-                    .sets
-                    .get("pending")
-                    .is_some_and(|pending| pending.contains(id))
-                    .then_some("pending"),
-                graph
-                    .sets
-                    .get("leased")
-                    .is_some_and(|leased| leased.contains(id))
-                    .then_some("leased"),
-            ]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>()
-            .join(", ")
-        },
+        &At::Now(session.clock),
+        &crate::held(&session.home, &session.tag, &session.person)?,
     )
 }
 
-fn labels<'a>(graph: &Graph, ids: impl IntoIterator<Item = &'a String>) -> String {
+fn reading(read: &Reconciliation, id: &str) -> String {
+    let within = |set: &str| {
+        read.sets
+            .get(set)
+            .is_some_and(|members| members.contains(id))
+    };
+    if within("replaced") {
+        read.revision
+            .iter()
+            .find(|(revision, superseded)| {
+                superseded == id
+                    && !read
+                        .revision
+                        .contains(&(superseded.clone(), revision.clone()))
+            })
+            .map_or_else(
+                || "replaced".to_owned(),
+                |(revision, _)| format!("replaced by {}", crate::label(read, revision)),
+            )
+    } else {
+        [
+            Some(if within("accepted") {
+                "accepted"
+            } else {
+                "not accepted"
+            }),
+            within("contested").then_some("contested"),
+            within("contradiction").then_some("in a contradiction"),
+            within("unexecuted").then_some("unexecuted"),
+            within("leased").then_some("leased"),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(", ")
+    }
+}
+
+fn labels<'a>(read: &Reconciliation, ids: impl IntoIterator<Item = &'a String>) -> String {
     let labels: Vec<String> = ids
         .into_iter()
-        .map(|id| (graph.numbers.get(id), id))
+        .map(|id| (read.numbers.get(id), id))
         .collect::<BTreeSet<_>>()
         .into_iter()
-        .map(|(_, id)| crate::label(graph, id))
+        .map(|(_, id)| crate::label(read, id))
         .collect();
     if labels.is_empty() {
         "—".to_owned()
@@ -134,51 +120,55 @@ fn labels<'a>(graph: &Graph, ids: impl IntoIterator<Item = &'a String>) -> Strin
     }
 }
 
-fn header(graph: &Graph) -> String {
+fn header(read: &Reconciliation, session: &Session) -> String {
     format!(
-        "at {} in {}",
-        graph
-            .event
-            .as_deref()
-            .map_or_else(|| "the empty log".to_owned(), crate::short),
-        graph.environment.as_deref().map_or_else(
-            || "no environment (a mutation with `machines` declares one)".to_owned(),
-            |environment| format!("environment {}", crate::short(environment))
-        )
+        "at {} in the tag {}, {} machines",
+        read.actions.last().map_or_else(
+            || "the empty log".to_owned(),
+            |action| crate::short(&action.id)
+        ),
+        session.tag,
+        read.machines.len()
     )
 }
 
-fn list(graph: &Graph, claims: &[String]) -> String {
-    std::iter::once(header(graph))
-        .chain(if claims.is_empty() {
-            vec!["no claims".to_owned()]
+fn list(read: &Reconciliation, session: &Session, members: &[String]) -> String {
+    std::iter::once(header(read, session))
+        .chain(if members.is_empty() {
+            vec!["nothing".to_owned()]
         } else {
-            claims
+            members
                 .iter()
                 .map(|id| {
-                    format!(
-                        "{} [{}] {}",
-                        crate::label(graph, id),
-                        reading(graph, id),
-                        graph.claims.get(id).map_or_else(String::new, |parts| {
-                            match (parts.premises.is_empty(), &parts.conclusion) {
-                                (true, _) => {
-                                    let text = String::from_utf8_lossy(&parts.statement);
-                                    text.trim_end().split_once('\n').map_or_else(
-                                        || text.trim_end().to_owned(),
-                                        |(line, _)| format!("{line} …"),
-                                    )
+                    read.claims.get(id).map_or_else(
+                        || format!("machine {id}"),
+                        |parts| {
+                            format!(
+                                "{} [{}] {}",
+                                crate::label(read, id),
+                                reading(read, id),
+                                match (parts.premises.is_empty(), &parts.conclusion) {
+                                    (true, _) => {
+                                        let text = String::from_utf8_lossy(&parts.statement);
+                                        text.trim_end().split_once('\n').map_or_else(
+                                            || text.trim_end().to_owned(),
+                                            |(line, _)| format!("{line} …"),
+                                        )
+                                    }
+                                    (false, Some(conclusion)) => format!(
+                                        "{{{}}} ⇒ {}",
+                                        labels(read, &parts.premises),
+                                        crate::label(read, conclusion)
+                                    ),
+                                    (false, None) => {
+                                        format!(
+                                            "{{{}}}, no conclusion",
+                                            labels(read, &parts.premises)
+                                        )
+                                    }
                                 }
-                                (false, Some(conclusion)) => format!(
-                                    "{{{}}} ⇒ {}",
-                                    labels(graph, &parts.premises),
-                                    crate::label(graph, conclusion)
-                                ),
-                                (false, None) => {
-                                    format!("{{{}}}, no conclusion", labels(graph, &parts.premises))
-                                }
-                            }
-                        })
+                            )
+                        },
                     )
                 })
                 .collect()
@@ -187,49 +177,49 @@ fn list(graph: &Graph, claims: &[String]) -> String {
         .join("\n")
 }
 
-fn named(graph: &Graph, name: &str) -> Result<String, Failure> {
-    graph
-        .numbers
-        .iter()
-        .find(|(id, n)| format!("px-{n}") == name || *id == name)
-        .map(|(id, _)| id.clone())
-        .filter(|id| graph.claims.contains_key(id))
-        .ok_or_else(|| format!("no claim {name}").into())
-}
-
 pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<String, Failure>) {
-    let show = |graph: &Graph, claim: &str| -> String {
+    let session = Session {
+        tag: asked.tag.clone().unwrap_or(session.tag),
+        ..session
+    };
+    let show = |graph: &Reconciliation, claim: &String| -> String {
         let parts = graph.claims.get(claim);
-        let executions: Vec<&praxis_core::Execution> = graph
-            .executions
-            .iter()
-            .filter(|execution| execution.claim == claim)
-            .collect();
         let assigns: BTreeSet<&String> = graph
-            .events
+            .actions
             .iter()
-            .filter(|event| matches!(&event.act, Act::Assign { claim: on, .. } if on == claim))
-            .map(|event| &event.id)
+            .filter(|action| matches!(&action.act, Act::Assign { claim: on, .. } if on == claim))
+            .map(|action| &action.id)
             .collect();
         let history: Vec<String> = graph
-            .events
+            .actions
             .iter()
-            .filter_map(|event| {
-                let said = match &event.act {
+            .filter_map(|action| {
+                match &action.act {
                     Act::Claim { claim: made } => (made == claim).then(|| "claim".to_owned()),
-                    Act::Revise { revision, of } => (revision == claim)
-                        .then(|| format!("revise, of {}", crate::label(graph, of))),
-                    Act::Execute { execution, .. } => executions
-                        .iter()
-                        .find(|done| done.id == *execution)
-                        .map(|done| {
-                            format!(
-                                "execute, machine {}, exit {}, {}",
-                                crate::short(&done.machine),
-                                done.code,
-                                done.time
-                            )
+                    Act::Revise {
+                        revision,
+                        supersedes,
+                    } => (revision == claim)
+                        .then(|| format!("revise, supersedes {}", labels(graph, supersedes)))
+                        .or_else(|| {
+                            supersedes.contains(claim).then(|| {
+                                format!("revise, superseded by {}", crate::label(graph, revision))
+                            })
                         }),
+                    Act::Execute { claim: on, exit } => (on == claim).then(|| {
+                        format!(
+                            "execute, {}{}",
+                            match exit {
+                                Exit::Accept => "accept",
+                                Exit::Reject => "reject",
+                            },
+                            if graph.machines.contains(&action.by) {
+                                ""
+                            } else {
+                                ", not counted in this tag"
+                            }
+                        )
+                    }),
                     Act::Assign { claim: on, machine } => {
                         (on == claim).then(|| format!("assign, machine {}", crate::short(machine)))
                     }
@@ -237,69 +227,42 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
                         .iter()
                         .any(|assign| assigns.contains(assign))
                         .then(|| "unassign".to_owned()),
-                    Act::Declare { .. } => None,
-                };
-                said.map(|said| format!("{} {said}", crate::short(&event.id)))
+                }
+                .map(|said| {
+                    format!(
+                        "{} {said}, by {}",
+                        crate::short(&action.id),
+                        crate::short(&action.by)
+                    )
+                })
             })
             .collect();
-        let pairs: Vec<String> = graph
-            .pairs
+        let related = |pairs: &praxis_core::Relation, from: bool| -> Vec<String> {
+            pairs
+                .iter()
+                .filter(|(x, y)| if from { x == claim } else { y == claim })
+                .map(|(x, y)| if from { y.clone() } else { x.clone() })
+                .collect()
+        };
+        let machines: Vec<String> = related(&graph.assignment, true)
             .iter()
-            .filter(|pair| pair.claim == claim)
-            .map(|pair| {
-                format!(
-                    "{} (assign {})",
-                    crate::short(&pair.machine),
-                    crate::short(&pair.assign)
-                )
-            })
+            .map(|machine| crate::short(machine))
             .collect();
         format!(
-            "{}\n{} [{}]\nid: {claim}\npremises: {}\nconclusion: {}\npremise of: {}\nconcluded by: {}\nrevision of: {}\nrevised by: {}\npairs: {}\nstatement:\n{}\nhistory:\n{}",
-            header(graph),
+            "{}\n{} [{}]\nid: {claim}\npremises: {}\nconclusion: {}\npremise of: {}\nconcluded by: {}\nrevision of: {}\nrevised by: {}\nassigned to: {}\nstatement:\n{}\nhistory:\n{}",
+            header(graph, &session),
             crate::label(graph, claim),
             reading(graph, claim),
-            labels(graph, parts.iter().flat_map(|parts| &parts.premises)),
-            labels(
-                graph,
-                parts.iter().filter_map(|parts| parts.conclusion.as_ref())
-            ),
-            labels(
-                graph,
-                graph
-                    .claims
-                    .iter()
-                    .filter(|(_, other)| other.premises.contains(claim))
-                    .map(|(id, _)| id)
-            ),
-            labels(
-                graph,
-                graph
-                    .claims
-                    .iter()
-                    .filter(|(_, other)| other.conclusion.as_deref() == Some(claim))
-                    .map(|(id, _)| id)
-            ),
-            labels(
-                graph,
-                graph
-                    .revisions
-                    .iter()
-                    .filter(|(revision, _)| revision == claim)
-                    .map(|(_, of)| of)
-            ),
-            labels(
-                graph,
-                graph
-                    .revisions
-                    .iter()
-                    .filter(|(_, of)| of == claim)
-                    .map(|(revision, _)| revision)
-            ),
-            if pairs.is_empty() {
+            labels(graph, &related(&graph.premise, true)),
+            labels(graph, &related(&graph.conclusion, true)),
+            labels(graph, &related(&graph.premise, false)),
+            labels(graph, &related(&graph.conclusion, false)),
+            labels(graph, &related(&graph.revision, true)),
+            labels(graph, &related(&graph.revision, false)),
+            if machines.is_empty() {
                 "—".to_owned()
             } else {
-                pairs.join(", ")
+                machines.join(", ")
             },
             parts.map_or_else(String::new, |parts| {
                 String::from_utf8_lossy(&parts.statement).into_owned()
@@ -307,29 +270,18 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
             history.join("\n"),
         )
     };
-    let session = Session {
-        environment: asked.environment.clone().or(session.environment),
-        ..session
-    };
     let answered = read(store, &session).and_then(|graph| match (&asked.q, &asked.id) {
-        (Some(q), None) => Ok((list(&graph, &query(&graph, &q.parse::<Term>()?)?), graph)),
-        (None, Some(name)) => named(&graph, name).map(|id| (show(&graph, &id), graph)),
+        (Some(q), None) => Ok(list(&graph, &session, &query(&graph, &q.parse::<Term>()?)?)),
+        (None, Some(name)) => Ok(show(&graph, &crate::named(&graph, name)?)),
         (Some(_), Some(_)) | (None, None) => Err(READ.into()),
     });
-    match answered {
-        Ok((text, graph)) => (
-            Session {
-                event: graph.event,
-                ..session
-            },
-            Ok(text),
-        ),
-        Err(e) => (session, Err(e)),
-    }
+    (session, answered)
 }
 
-fn person(session: &Session) -> Result<String, Failure> {
-    session.person.clone().map_err(Failure::from)
+enum Touched {
+    Claim(String),
+    On(String),
+    Nothing,
 }
 
 pub fn mutate(
@@ -341,136 +293,121 @@ pub fn mutate(
         statement,
         premises,
         conclusion,
-        of,
+        supersedes,
         id,
-        exit,
-        answer,
+        word,
         machine,
-        machines,
-        person: with_person,
+        hold,
+        unhold,
         unassign: assigns,
+        tag,
     } = mutation;
-    let mutated = (|| -> Result<(Graph, Wrote, Touched), Failure> {
+    let session = Session {
+        tag: tag.unwrap_or(session.tag),
+        ..session
+    };
+    let mutated = (|| -> Result<String, Failure> {
         let before = read(store, &session)?;
-        let parents: Vec<String> = before.event.iter().cloned().collect();
         let stated = statement.is_some() || !premises.is_empty() || conclusion.is_some();
         let parts = Parts {
             statement: statement.unwrap_or_default().into_bytes(),
             premises: premises.into_iter().collect(),
             conclusion,
         };
+        let me = || session.person.clone().map_err(Failure::from);
         let machined = |text: &String| crate::machine(text, &session.start);
-        let declared = |machines: &[String]| -> Result<Vec<Machine>, Failure> {
-            Ok(machines
+        let tagged = |change: &dyn Fn(BTreeSet<String>, BTreeSet<String>) -> BTreeSet<String>,
+                      texts: &[String]|
+         -> Result<(String, Touched), Failure> {
+            let named: BTreeSet<String> = texts
                 .iter()
-                .map(machined)
-                .chain(with_person.then(|| {
-                    person(&session)
-                        .map(Machine::Hash)
-                        .map_err(|e| e.to_string())
-                }))
-                .collect::<Result<Vec<_>, String>>()?)
+                .map(|text| machined(text).map(|machine| crate::id(&machine)))
+                .collect::<Result<_, String>>()?;
+            let after = change(before.machines.clone(), named);
+            crate::hold(&session.home, &session.tag, &after)?;
+            Ok((
+                format!("the tag {} holds {} machines", session.tag, after.len()),
+                Touched::Nothing,
+            ))
         };
-        let (wrote, touched) = match (stated, of, id, exit, machine, machines, assigns) {
-            (true, None, None, None, None, None, None) => {
-                (claim(store, &parents, &parts)?, Touched::Claim)
+        let written = |wrote: praxis_core::Wrote| {
+            wrote.action.map_or_else(
+                || "nothing written: the entry is already in the log".to_owned(),
+                |action| format!("action {action}"),
+            )
+        };
+        let (said, touched) = match (stated, supersedes, id, word, machine, hold, unhold, assigns) {
+            (true, None, None, None, None, None, None, None) => {
+                let wrote = crate::by(&me()?, |by| claim(store, &parts, by))?;
+                let made = wrote.id.clone();
+                (written(wrote), Touched::Claim(made))
             }
-            (true, Some(of), None, None, None, None, None) => (
-                revise(store, &parents, &Revision::Claim(parts), &of)?,
-                Touched::Claim,
-            ),
-            (false, None, Some(id), Some(code), None, None, None) => (
-                execute(
-                    store,
-                    &parents,
-                    &id,
-                    &person(&session)?,
-                    code,
-                    answer.unwrap_or_default().as_bytes(),
-                )?,
-                Touched::On(named(&before, &id)?),
-            ),
-            (false, None, Some(id), None, Some(machine), None, None) => (
-                assign(store, &parents, &id, &machined(&machine)?)?,
-                Touched::On(named(&before, &id)?),
-            ),
-            (false, Some(of), None, None, Some(machine), None, None) => {
-                let bytes = match machined(&machine)? {
-                    Machine::Bytes(bytes) => Ok(bytes),
-                    Machine::Hash(_) => Err("a machine's revision is its bytes: a file"),
+            (true, Some(of), None, None, None, None, None, None) => {
+                let wrote =
+                    crate::by(&me()?, |by| revise(store, &Revision::Claim(parts), &of, by))?;
+                let made = wrote.id.clone();
+                (written(wrote), Touched::Claim(made))
+            }
+            (false, None, Some(id), Some(word), None, None, None, None) => {
+                let on = crate::named(&before, &id)?;
+                match word.as_str() {
+                    "yes" | "no" => Ok(()),
+                    _ => Err("`word` is yes or no"),
                 }?;
-                (
-                    revise(store, &parents, &Revision::Machine(bytes), &of)?,
-                    Touched::Machine,
-                )
+                match crate::judge(store, &me()?, &on, &word, session.clock)? {
+                    Executed::Execution { action, .. } => {
+                        Ok((format!("action {action}"), Touched::On(on)))
+                    }
+                    Executed::NoAnswer(end) => Err(format!("your machine gave no answer: {end}")),
+                }?
             }
-            (false, None, None, None, None, Some(machines), None) => (
-                declare(store, &parents, &declared(&machines)?)?,
-                Touched::Environment,
-            ),
-            (false, Some(of), None, None, None, Some(machines), None) => (
-                revise(
-                    store,
-                    &parents,
-                    &Revision::Environment(declared(&machines)?),
-                    &of,
-                )?,
-                Touched::Environment,
-            ),
-            (false, None, None, None, None, None, Some(assigns)) => {
-                (unassign(store, &parents, &assigns)?, Touched::Nothing)
+            (false, None, Some(id), None, Some(machine), None, None, None) => {
+                let on = crate::named(&before, &id)?;
+                let machine = machined(&machine)?;
+                let wrote = crate::by(&me()?, |by| assign(store, &on, &machine, by))?;
+                (written(wrote), Touched::On(on))
+            }
+            (false, Some(of), None, None, Some(machine), None, None, None) => {
+                let command = match machined(&machine)? {
+                    praxis_core::Machine::Bytes(command) => Ok(command),
+                    praxis_core::Machine::Hash(_) => {
+                        Err("a machine's revision is its bytes: a file")
+                    }
+                }?;
+                let wrote = crate::by(&me()?, |by| {
+                    revise(store, &Revision::Machine(command), &of, by)
+                })?;
+                (format!("machine {}", wrote.id), Touched::Nothing)
+            }
+            (false, None, None, None, None, Some(texts), None, None) => {
+                tagged(&|held, named| &held | &named, &texts)?
+            }
+            (false, None, None, None, None, None, Some(texts), None) => {
+                tagged(&|held, named| &held - &named, &texts)?
+            }
+            (false, None, None, None, None, None, None, Some(assigns)) => {
+                let wrote = crate::by(&me()?, |by| unassign(store, &assigns, by))?;
+                (written(wrote), Touched::Nothing)
             }
             _ => Err(WRITE)?,
         };
-        Ok((before, wrote, touched))
+        let after = read(store, &session)?;
+        let members: Vec<String> = after
+            .order
+            .iter()
+            .filter(|id| match &touched {
+                Touched::Claim(made) => {
+                    *id == made
+                        || (after.claims.contains_key(*id) && !before.claims.contains_key(*id))
+                }
+                Touched::On(claim) => *id == claim,
+                Touched::Nothing => false,
+            })
+            .cloned()
+            .collect();
+        Ok(format!("{said}\n{}", list(&after, &session, &members)))
     })();
-    match mutated {
-        Err(e) => (session, Err(e)),
-        Ok((before, wrote, touched)) => {
-            let session = Session {
-                event: wrote.event.clone().or_else(|| before.event.clone()),
-                environment: match touched {
-                    Touched::Environment => Some(wrote.id.clone()),
-                    Touched::Claim | Touched::On(_) | Touched::Machine | Touched::Nothing => {
-                        session.environment
-                    }
-                },
-                ..session
-            };
-            let replied = read(store, &session).map(|graph| {
-                let claims: Vec<String> = graph
-                    .order
-                    .iter()
-                    .filter(|id| match &touched {
-                        Touched::Claim => **id == wrote.id || !before.claims.contains_key(*id),
-                        Touched::On(claim) => *id == claim,
-                        Touched::Machine | Touched::Environment | Touched::Nothing => false,
-                    })
-                    .cloned()
-                    .collect();
-                let said = match &touched {
-                    Touched::Environment => format!("environment {}", wrote.id),
-                    Touched::Machine => format!("machine {}", wrote.id),
-                    Touched::Claim | Touched::On(_) | Touched::Nothing => {
-                        wrote.event.as_deref().map_or_else(
-                            || "nothing written: the entry is already in the log".to_owned(),
-                            |event| format!("event {event}"),
-                        )
-                    }
-                };
-                format!("{said}\n{}", list(&graph, &claims))
-            });
-            (session, replied)
-        }
-    }
-}
-
-enum Touched {
-    Claim,
-    On(String),
-    Machine,
-    Environment,
-    Nothing,
+    (session, mutated)
 }
 
 pub fn main(_: &[String]) -> ExitCode {
@@ -481,20 +418,24 @@ pub fn main(_: &[String]) -> ExitCode {
             start: &start,
             home: &home,
         })?;
-        let abbrev = crate::abbrev(&fs::read(env::current_exe()?)?);
+        let first = Session {
+            tag: crate::TAG.to_owned(),
+            person: crate::person(&home),
+            abbrev: crate::abbrev(&fs::read(env::current_exe()?)?),
+            home,
+            start,
+            clock: SystemTime::now,
+        };
         io::stdin()
             .lock()
             .lines()
-            .try_fold(
-                Session::new(abbrev, crate::person(&home), start.clone()),
-                |session, line| {
-                    let (session, reply) = respond(&mut store, session, &line?);
-                    reply
-                        .map_or(Ok(()), |reply| writeln!(io::stdout(), "{reply}"))
-                        .map(|()| session)
-                        .map_err(Failure::from)
-                },
-            )
+            .try_fold(first, |session, line| {
+                let (session, reply) = respond(&mut store, session, &line?);
+                reply
+                    .map_or(Ok(()), |reply| writeln!(io::stdout(), "{reply}"))
+                    .map(|()| session)
+                    .map_err(Failure::from)
+            })
             .map(drop)
     })();
     let (code, line) = ran.map_or_else(
@@ -523,9 +464,9 @@ fn failure(id: &Value, code: i64, message: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
 }
 
-const QUERY: &str = "A query: an s-expression whose value is a set of claims. It reads the current claims at the event this session last read, in its environment: a claim that a revision replaced is not listed, and `id` still shows it. The reply's first line names the event and the environment; then one line per claim, in creation order unless sorted: px-N, [how it reads], and its statement's first line, or for a claim with premises `{premises} ⇒ conclusion` or `{premises}, no conclusion` (a NOT).\n\nquery = S | (sort created S) | (sort (topo R) S)\nset = * | \"px-N\" | name | (union S S) | (intersect S ...) | (minus S S) | (image R S) | (match \"text\")\nrelation = name | (converse R) | (closure R)\n\n(intersect S ...) takes any number of sets; (intersect) is *. A sort is outermost: (sort (topo R) S) lists each claim of S before every claim of S that (closure R) reaches from it, ties in creation order. Sets: accepted (an execution that counts in the environment exited 0 on the claim, or it is the conclusion of an accepted claim whose premises are all accepted), contested (one execution on it exited 0 and another did not), contradiction (a premise of an accepted NOT whose premises are all accepted), pending (a pair of the claim and a machine the environment holds, its premises accepted, and the machine not yet run on it), leased (a pending pair a worker is running). Relations, each read claim to other: premise, conclusion, revision (claim is a revision of other). (image R S) is one step of R from S; (closure R) is R one or more times; (match \"t\") is the claims whose id, px-N, or statement contains t, ignoring case.\n\nPremises of x: (image premise \"x\"). What concludes x: (image (converse conclusion) \"x\"). Claims that name x as a premise: (image (converse premise) \"x\"). Not accepted: (minus * accepted).";
+const QUERY: &str = "A query: an s-expression whose value is a sequence of claims and machines, read from the store as it is, in the machines this session's tag holds. The reply's first line names the store's last action and the tag; then one line per member, in creation order unless sorted: a claim as px-N, [how it reads], and its statement's first line, or for a claim with premises `{premises} ⇒ conclusion` or `{premises}, no conclusion` (a NOT); a machine as its hash.\n\nquery = S | (sort created S) | (sort (topo R) S)\nset = * | \"px-N\" | name | (union S S) | (intersect S ...) | (minus S S) | (image R S) | (accepted S) | (match \"text\")\nrelation = name | (converse R) | (closure R) | (union R R) | (intersect R ...) | (minus R R)\n\n`*` is every claim, replaced ones too. (accepted S) is the claims of S accepted among S: a claim with an accept by a held machine, or the conclusion of an accepted claim whose premises are all accepted. Relations: premise, conclusion, revision (claim to the claim it supersedes), each claim to claim; assignment, accept, reject, lease, each claim to machine. (image R S) is one step of R from S; (closure R) is R one or more times; (match \"t\") is the claims whose id, px-N, or statement contains t, ignoring case. A sort is outermost.\n\nNamed sets, each a query already made: replaced; current, (minus * replaced); accepted, (accepted current); contested, an accept and a reject; contradiction, the premises of an accepted NOT whose premises are all accepted; unexecuted, an assignment whose machine has not judged the claim; ready, unexecuted, current, and every premise accepted; leased.\n\nThe current claims: current. Not accepted: (minus current accepted). Premises of x: (image premise \"x\"). What concludes x: (image (converse conclusion) \"x\"). The machines that accepted x: (image accept \"x\"). Assigned to a machine: (image (converse assignment) \"<hash>\").";
 
-const MUTATE: &str = "Writes to the Praxis log, after the event this session last read. Each call is exactly one act, picked by the fields given; the log only grows and no entry changes. A reference to a claim is its px-N or its id; a machine is a file's path, read as its bytes, or a 64-hex hash.\n- {statement}: a claim that states those words.\n- {premises, conclusion}: a claim that its premises give its conclusion. It has no statement, and its conclusion has no premises of its own.\n- {premises}: a NOT, the claim that its premises are not all true.\n- any of those with {of}: a revision of the claim `of`. Each claim that names `of` as a premise is built again with the revision as that premise, and every pair of the claim it was built from applies to it.\n- {id, exit} with at most {answer}: your execution on the claim, as the person your SSH key names. Exit 0 accepts the claim; any other exit does not. No act withdraws an accept: to say a claim c is untrue, accept the NOT of c, {premises: [c]}.\n- {id, machine}: a pair, so that reconciliation runs the machine on the claim and each revision of it.\n- {unassign: [assign events]}: removes those pairs.\n- {machines} with at most {person: true}: declares an environment of those machines, and you among them with `person`; this session then reads in it.\n- {machines, of}: a revision of the environment `of`. {machine, of}: a revision of the machine `of` to a file's bytes.\nThe same statement, premises, and conclusion are the same claim, so writing one that exists returns it.";
+const MUTATE: &str = "Writes to the Praxis log, after the store's last action. Each call is exactly one act, picked by the fields given; the log only grows and no entry changes. Every action is by your machine, the one that checks your SSH key, and carries your signature over it. A reference to a claim is its px-N or its id; a machine is a file's path, read as its bytes, or a 64-hex hash.\n- {statement}: a claim that states those words.\n- {premises, conclusion}: a claim that its premises give its conclusion. It has no statement, and its conclusion has no premises of its own.\n- {premises}: a NOT, the claim that its premises are not all true.\n- any of those with {supersedes}: a revision that supersedes those claims. Each claim that names a superseded claim as a premise is built again with the revision as that premise, and every assignment of the claim it was built from applies to it.\n- {id, word}: your execution on the claim: `yes` accepts it and `no` rejects it, signed with your key. You speak once on a claim. No act withdraws an accept: to say a claim c is untrue, accept the NOT of c, {premises: [c]}.\n- {id, machine}: an assignment, so that a worker offers answers to the machine on the claim and each revision of it.\n- {unassign: [assign actions]}: removes those assignments.\n- {machine, supersedes}: a revision of those machines to a file's bytes.\n- {hold: [machines]} or {unhold: [machines]}: adds machines to this session's tag, or takes them out. A tag is the set of machines whose actions count for you; it is yours and is no part of the log. Without a tag's file, the tag holds your machine alone.\n`tag` on any call picks the tag this session reads in from then on.\nThe same statement, premises, and conclusion are the same claim, so writing one that exists returns it.";
 
 pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Option<Value>) {
     match Some(line)
@@ -568,18 +509,18 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                     Ok(json!({"tools": [
                         {
                             "name": "query",
-                            "description": "Reads the Praxis graph: claims, each an entry of a statement, premises, and at most one conclusion, named by the hash of that entry and numbered px-N in this store, read in an environment, a set of machines whose executions count. Pass exactly one of `q` or `id`.",
+                            "description": "Reads the Praxis graph: claims, each an entry of a statement, premises, and at most one conclusion, named by the hash of that entry and numbered px-N in this store, read in a tag, a set of machines whose actions count. Pass exactly one of `q` or `id`.",
                             "inputSchema": {
                                 "type": "object",
                                 "properties": {
                                     "q": {"type": "string", "description": QUERY},
                                     "id": {
                                         "type": "string",
-                                        "description": "A claim, by px-N or id. The reply is that claim in full: how it reads, its id, its premises and conclusion, the claims that name it, its revisions, its pairs, its statement, and its history (every event that names it, each execution with its machine and exit)."
+                                        "description": "A claim, by px-N or id. The reply is that claim in full: how it reads, its id, its premises and conclusion, the claims that name it, its revisions, the machines assigned to it, its statement, and its history (every action that names it, each with the machine it is by)."
                                     },
-                                    "environment": {
+                                    "tag": {
                                         "type": "string",
-                                        "description": "An environment's id, or a unique prefix of it; this session reads in it from then on. Without one, the session reads in the environment last declared."
+                                        "description": "A tag's name; this session reads in it from then on. Without one, the session reads in the tag `default`."
                                     }
                                 },
                                 "additionalProperties": false
@@ -595,14 +536,14 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                                     "statement": {"type": "string", "description": "What the claim states. Absent for a claim with premises."},
                                     "premises": {"type": "array", "items": {"type": "string"}, "description": "The claims this claim names as its premises."},
                                     "conclusion": {"type": "string", "description": "The claim the premises give. Absent for a NOT."},
-                                    "of": {"type": "string", "description": "The claim, environment, or machine this one is a revision of."},
+                                    "supersedes": {"type": "array", "items": {"type": "string"}, "description": "The claims, or with `machine` the machines, this one supersedes."},
                                     "id": {"type": "string", "description": "The claim your execution is on, or the claim a machine is assigned to."},
-                                    "exit": {"type": "integer", "description": "Your execution's exit code: 0 accepts the claim."},
-                                    "answer": {"type": "string", "description": "Your execution's answer, text."},
+                                    "word": {"type": "string", "enum": ["yes", "no"], "description": "Your signed word on the claim: yes accepts it, no rejects it."},
                                     "machine": {"type": "string", "description": "A machine: a file's path or a hash."},
-                                    "machines": {"type": "array", "items": {"type": "string"}, "description": "An environment's machines: files' paths or hashes."},
-                                    "person": {"type": "boolean", "description": "With `machines`: you among them."},
-                                    "unassign": {"type": "array", "items": {"type": "string"}, "description": "The assign events whose pairs to remove."}
+                                    "hold": {"type": "array", "items": {"type": "string"}, "description": "Machines to add to the tag: files' paths or hashes."},
+                                    "unhold": {"type": "array", "items": {"type": "string"}, "description": "Machines to take out of the tag: files' paths or hashes."},
+                                    "unassign": {"type": "array", "items": {"type": "string"}, "description": "The assign actions whose assignments to remove."},
+                                    "tag": {"type": "string", "description": "A tag's name; this session reads in it from then on."}
                                 },
                                 "additionalProperties": false
                             },

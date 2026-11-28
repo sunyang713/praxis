@@ -1,6 +1,10 @@
 use crate::entry::Parts;
 use std::collections::BTreeMap;
 
+pub fn record(key: &str, value: &[u8]) -> Vec<u8> {
+    [format!("{key} {}\n", value.len()).as_bytes(), value, b"\n"].concat()
+}
+
 pub fn context(claims: &BTreeMap<String, Parts>, claim: &str) -> Option<Vec<u8>> {
     let statement = |id: &String| claims.get(id).map(|parts| parts.statement.as_slice());
     claims.get(claim).and_then(|named| {
@@ -18,9 +22,7 @@ pub fn context(claims: &BTreeMap<String, Parts>, claim: &str) -> Option<Vec<u8>>
             std::iter::once(("statement", named.statement.as_slice()))
                 .chain(premises)
                 .chain(conclusion)
-                .map(|(key, value)| {
-                    [format!("{key} {}\n", value.len()).as_bytes(), value, b"\n"].concat()
-                })
+                .map(|(key, value)| record(key, value))
                 .collect::<Vec<_>>()
                 .concat(),
         )

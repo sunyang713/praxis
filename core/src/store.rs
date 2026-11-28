@@ -1,6 +1,6 @@
 pub(crate) mod cas;
+pub(crate) mod live;
 pub(crate) mod log;
-pub(crate) mod run;
 
 use crate::{Error, Result};
 use rusqlite::{Connection, TransactionBehavior};
@@ -35,7 +35,10 @@ pub fn open(place: Place<'_>) -> Result<Store> {
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")?
         .query_map([], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
-    match (tables.is_empty(), tables.iter().any(|name| name == "event")) {
+    match (
+        tables.is_empty(),
+        tables.iter().any(|name| name == "action"),
+    ) {
         (false, false) => Err(Error::OtherSchema(dir)),
         (true, _) | (false, true) => conn
             .execute_batch(include_str!("schema.sql"))
@@ -45,10 +48,6 @@ pub fn open(place: Place<'_>) -> Result<Store> {
 }
 
 impl Store {
-    pub(crate) fn conn(&self) -> Conn<'_> {
-        Conn(&self.conn)
-    }
-
     pub(crate) fn read<T>(&self, f: impl FnOnce(Conn<'_>) -> Result<T>) -> Result<T> {
         let tx = self.conn.unchecked_transaction()?;
         let read = f(Conn(&tx))?;

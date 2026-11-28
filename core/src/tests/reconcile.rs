@@ -1,365 +1,348 @@
-use super::{assign, by, claim, declare, execute, gives, head, now, person, stated, store};
-use crate::{Abort, End, Ended, Execution, Machine, Of, Parts, Status, Store, Term, Worker};
+use super::{
+    CURRENT, UNEXECUTED, ask, assign, by, claim, execute, free, gives, id, now, revise, set,
+    stated, store, worded,
+};
+use crate::{At, Cause, Error, Machine, Reason, Reconciliation, Revision, Store};
 use std::collections::BTreeSet;
-use std::num::NonZeroI32;
-use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::SystemTime;
 
-const LIMIT: Duration = Duration::from_secs(10);
-const SHORT: Duration = Duration::from_secs(1);
-const CONTEXT: &[u8] = b"statement 19\nPeak load is 60,000\n";
-
-fn script(body: &str) -> Vec<u8> {
-    format!("#!/bin/sh\n{body}\n").into_bytes()
+fn accepted(read: &Reconciliation) -> BTreeSet<String> {
+    ask(read, &format!("(accepted {CURRENT})"))
 }
 
-fn one(name: &str, pid: u32, body: &str) -> (Store, String, String, String) {
-    let mut store = store(name, pid);
-    let claim = claim(&mut store, &stated("Peak load is 60,000"));
-    let bytes = script(body);
-    let machine = crate::hash(&bytes);
-    assign(&mut store, &claim, &Machine::Bytes(bytes));
-    let environment = declare(&mut store, &[by(&machine)]);
-    (store, claim, machine, environment)
-}
-
-fn reconciled(store: &mut Store, environment: &str, query: &str, worker: &Worker) -> Vec<Ended> {
-    let head = head(store);
-    crate::reconcile(
-        store,
-        head.first().map(String::as_str),
-        environment,
-        &query.parse::<Term>().unwrap(),
-        worker,
-    )
-    .unwrap()
-    .ended
-}
-
-fn worker(limit: Duration, now: fn() -> Instant) -> Worker<'static> {
-    Worker {
-        name: "test",
-        limit,
-        now,
-    }
-}
-
-fn ended(claim: &str, machine: &str, end: End) -> Ended {
-    Ended {
-        claim: claim.to_owned(),
-        machine: machine.to_owned(),
-        end,
-    }
-}
-
-fn executions(store: &Store, environment: &str) -> Vec<Execution> {
-    now(store, environment).executions
-}
-
-fn blob(store: &Store, hash: &str) -> Vec<u8> {
-    let conn = rusqlite::Connection::open(store.dir.join("praxis.db")).unwrap();
-    conn.query_row("SELECT content FROM blobs WHERE hash = ?1", [hash], |r| {
-        r.get(0)
-    })
-    .unwrap()
+fn accept(store: &mut Store, claims: &[&String], machine: &Machine) {
+    claims
+        .iter()
+        .for_each(|claim| drop(execute(store, claim, machine, b"yes")));
 }
 
 #[test]
-fn an_exit_of_zero_is_an_execution_that_accepts_the_claim() {
-    let body = r#"printf '%s|' "$#"; cat; printf 'the trace' >&2"#;
-    let (mut store, claim, machine, environment) = one("reconcile-zero", std::process::id(), body);
-    let worker = worker(LIMIT, Instant::now);
+fn accepted_is_the_least_set_through_and_and_or() {
+    let mut store = store("reconcile-accepted", std::process::id());
+    let (person, calculator) = (worded("person"), worded("calculator"));
+    let [a, b, c, d] = ["a", "b", "c", "d"].map(|text| claim(&mut store, &stated(text)));
+    let and = claim(&mut store, &gives(&[&a, &b], Some(&c)));
+    let or = claim(&mut store, &gives(&[&d], Some(&c)));
+    let not = claim(&mut store, &gives(&[&a, &c], None));
+    accept(&mut store, &[&and, &or, &not], &calculator);
+    accept(&mut store, &[&a], &person);
+    let held = [&person, &calculator];
     assert_eq!(
-        reconciled(&mut store, &environment, "*", &worker),
-        [ended(&claim, &machine, End::Answered)]
+        accepted(&now(&store, &held, SystemTime::now)),
+        set(&[&a, &and, &or, &not]),
+        "an AND with one premise accepted concludes nothing"
     );
-    let answer = [b"0|".as_slice(), CONTEXT].concat();
-    let [execution]: [Execution; 1] = executions(&store, &environment).try_into().unwrap();
+    accept(&mut store, &[&d], &person);
+    let read = now(&store, &held, SystemTime::now);
+    assert_eq!(accepted(&read), set(&[&a, &c, &d, &and, &or, &not]));
     assert_eq!(
-        (
-            &execution.machine,
-            &execution.context,
-            &execution.trace,
-            &execution.answer,
-            execution.code
+        ask(&read, &format!("(accepted (union \"{a}\" \"{c}\"))")),
+        set(&[&a]),
+        "accepted among a set is computed again over the set"
+    );
+    assert_eq!(
+        ask(
+            &read,
+            "(image premise (minus (intersect (minus (image (converse premise) *) \
+             (image (converse conclusion) *)) (accepted *)) \
+             (image (converse premise) (minus * (accepted *)))))"
         ),
-        (
-            &machine,
-            &crate::hash(CONTEXT),
-            &crate::hash(b"the trace"),
-            &crate::hash(&answer),
-            0
-        )
+        set(&[&a, &c]),
+        "the NOT and each of its premises are accepted"
     );
-    assert_eq!(blob(&store, &execution.context), CONTEXT);
-    assert_eq!(blob(&store, &execution.answer), answer);
-    assert_eq!(blob(&store, &machine), script(body));
-    assert!(
-        now(&store, &environment).accepted.contains(&claim),
-        "{claim}"
+    execute(&mut store, &d, &calculator, b"no");
+    let read = now(&store, &held, SystemTime::now);
+    assert_eq!(
+        ask(
+            &read,
+            "(intersect (image (converse accept) (image accept *)) \
+             (image (converse reject) (image reject *)))"
+        ),
+        set(&[&d])
     );
     assert_eq!(
-        reconciled(&mut store, &environment, "*", &worker),
-        [],
-        "nothing is pending once the machine ran"
+        accepted(&now(&store, &[&calculator], SystemTime::now)),
+        set(&[&and, &or, &not]),
+        "an execution counts only where its machine is held"
+    );
+    assert_eq!(
+        accepted(&now(&store, &[], SystemTime::now)),
+        BTreeSet::new()
     );
 }
 
 #[test]
-fn trace_writes_an_executions_trace_whole() {
-    let (mut store, _, _, environment) = one(
-        "reconcile-trace",
-        std::process::id(),
-        "printf 'the trace' >&2",
-    );
-    reconciled(&mut store, &environment, "*", &worker(LIMIT, Instant::now));
-    let [execution]: [Execution; 1] = executions(&store, &environment).try_into().unwrap();
-    let (piece, pieces) = std::sync::mpsc::channel();
-    crate::trace(&store, &Of::Execution(execution.id), SHORT, Sent(piece)).unwrap();
-    assert_eq!(pieces.iter().collect::<Vec<_>>().concat(), b"the trace");
+fn a_revision_replaces_a_claim_by_the_five_cases() {
+    let mut store = store("reconcile-revise", std::process::id());
+    let (free, person, other) = (free(), worded("person"), worded("other"));
+    let held = [&free, &person];
+    let current = |store: &Store, held: &[&Machine], of: &[&String]| -> BTreeSet<String> {
+        &ask(&now(store, held, SystemTime::now), CURRENT) & &set(of)
+    };
+
+    let a = claim(&mut store, &stated("candidate a"));
+    accept(&mut store, &[&a], &person);
+    let b = revise(&mut store, &stated("candidate b"), &[&a], &free);
+    assert_eq!(current(&store, &held, &[&a, &b]), set(&[&a, &b]));
+    accept(&mut store, &[&b], &person);
+    assert_eq!(current(&store, &held, &[&a, &b]), set(&[&b]));
+
+    let a = claim(&mut store, &stated("unseen a"));
+    accept(&mut store, &[&a], &person);
+    let b = revise(&mut store, &stated("unseen b"), &[&a], &free);
+    let c = revise(&mut store, &stated("unseen c"), &[&a], &free);
+    accept(&mut store, &[&b, &c], &person);
+    assert_eq!(current(&store, &held, &[&a, &b, &c]), set(&[&b, &c]));
+    let d = revise(&mut store, &stated("unseen d"), &[&b, &c], &free);
+    accept(&mut store, &[&d], &person);
+    assert_eq!(current(&store, &held, &[&a, &b, &c, &d]), set(&[&d]));
+
+    let a = claim(&mut store, &stated("chain a"));
+    accept(&mut store, &[&a], &person);
+    let b = revise(&mut store, &stated("chain b"), &[&a], &free);
+    let c = revise(&mut store, &stated("chain c"), &[&b], &free);
+    assert_eq!(current(&store, &held, &[&a, &b, &c]), set(&[&a, &c]));
+    accept(&mut store, &[&c], &person);
+    assert_eq!(current(&store, &held, &[&a, &b, &c]), set(&[&c]));
+
+    let a = claim(&mut store, &stated("restated a"));
+    let b = revise(&mut store, &stated("restated b"), &[&a], &free);
+    accept(&mut store, &[&a], &person);
+    assert_eq!(current(&store, &held, &[&a, &b]), set(&[&a, &b]));
+    revise(&mut store, &stated("restated a"), &[&b], &free);
     assert_eq!(
-        crate::trace(&store, &Of::Execution("none".to_owned()), SHORT, Closed)
-            .map_err(|e| e.to_string()),
-        Err(crate::Error::NoExecution("none".to_owned()).to_string())
+        current(&store, &held, &[&a, &b]),
+        set(&[&a]),
+        "the claim that is not accepted is replaced"
+    );
+    accept(&mut store, &[&b], &person);
+    assert_eq!(current(&store, &held, &[&a, &b]), set(&[&a, &b]));
+
+    let a = claim(&mut store, &stated("another's a"));
+    accept(&mut store, &[&a], &person);
+    let b = revise(&mut store, &stated("another's b"), &[&a], &other);
+    accept(&mut store, &[&b], &person);
+    assert_eq!(current(&store, &held, &[&a, &b]), set(&[&a, &b]));
+    assert_eq!(
+        current(&store, &[&free, &person, &other], &[&a, &b]),
+        set(&[&b])
     );
 }
 
 #[test]
-fn an_exit_but_zero_is_an_execution_that_accepts_nothing() {
-    let (mut store, claim, machine, environment) = one(
-        "reconcile-three",
-        std::process::id(),
-        "printf 'partial'; printf 'why' >&2; exit 3",
-    );
-    assert_eq!(
-        reconciled(&mut store, &environment, "*", &worker(LIMIT, Instant::now)),
-        [ended(
-            &claim,
-            &machine,
-            End::Unanswered(Abort::Exit(NonZeroI32::new(3).unwrap()))
-        )]
-    );
-    assert_eq!(
-        executions(&store, &environment)
-            .into_iter()
-            .map(|execution| (execution.trace, execution.answer, execution.code))
-            .collect::<Vec<_>>(),
-        [(crate::hash(b"why"), crate::hash(b"partial"), 3)]
-    );
-    assert_eq!(now(&store, &environment).accepted.len(), 0);
-}
-
-#[test]
-fn a_machine_a_signal_ends_is_no_execution_and_stays_pending() {
-    let (mut store, claim, machine, environment) =
-        one("reconcile-signal", std::process::id(), "kill -9 $$");
-    assert_eq!(
-        reconciled(&mut store, &environment, "*", &worker(LIMIT, Instant::now)),
-        [ended(&claim, &machine, End::Unanswered(Abort::Signal(9)))]
-    );
-    assert_eq!(executions(&store, &environment), []);
-    assert_eq!(
-        now(&store, &environment).pending.len(),
-        1,
-        "its lease was released, so the pair is pending again"
-    );
-}
-
-#[test]
-fn the_limit_ends_the_machine_and_leaves_no_execution() {
-    let (mut store, claim, machine, environment) =
-        one("reconcile-limit", std::process::id(), "sleep 2147483647");
-    assert_eq!(
-        reconciled(&mut store, &environment, "*", &worker(SHORT, Instant::now)),
-        [ended(
-            &claim,
-            &machine,
-            End::Unanswered(Abort::Timeout(Status::Signal(15)))
-        )]
-    );
-    assert_eq!(executions(&store, &environment), []);
-}
-
-#[test]
-fn what_a_machine_leaves_behind_dies_with_it() {
-    let (mut store, claim, machine, environment) =
-        one("reconcile-leaves", std::process::id(), "sleep 2147483647 &");
-    assert_eq!(
-        reconciled(&mut store, &environment, "*", &worker(LIMIT, Instant::now)),
-        [ended(&claim, &machine, End::Answered)],
-        "returned once the leftover, which holds stdout and never ends by itself, was killed"
-    );
-}
-
-#[test]
-fn a_large_context_passes_through_whole() {
-    let mut store = store("reconcile-large", std::process::id());
-    let statement: Vec<u8> = (0..1 << 20).map(|i: u32| i.to_le_bytes()[0] | 1).collect();
-    let claim = claim(
-        &mut store,
-        &Parts {
-            statement,
-            ..Parts::default()
-        },
-    );
-    let tee = script("tee /dev/stderr");
-    let ignores = script("exit 1");
-    assign(&mut store, &claim, &Machine::Bytes(tee.clone()));
-    assign(&mut store, &claim, &Machine::Bytes(ignores.clone()));
-    let environment = declare(
-        &mut store,
-        &[Machine::Bytes(tee.clone()), Machine::Bytes(ignores)],
-    );
-    assert_eq!(
-        reconciled(&mut store, &environment, "*", &worker(LIMIT, Instant::now)).len(),
-        2
-    );
-    let tee = crate::hash(&tee);
-    let execution = executions(&store, &environment)
-        .into_iter()
-        .find(|execution| execution.machine == tee)
-        .unwrap();
-    assert_eq!(
-        (&execution.answer, &execution.trace),
-        (&execution.context, &execution.context)
-    );
-    assert_eq!(
-        now(&store, &environment)
-            .sets
-            .get("contested")
-            .map(BTreeSet::len),
-        Some(1)
-    );
-}
-
-#[test]
-fn reconciliation_runs_what_an_execution_makes_pending_and_only_what_the_query_names() {
-    let mut store = store("reconcile-follows", std::process::id());
-    let accepts = script("exit 0");
-    let machine = crate::hash(&accepts);
+fn an_assignment_follows_the_revisions_of_its_claim_and_its_machine() {
+    let mut store = store("reconcile-assignment", std::process::id());
+    let (free, first, second) = (free(), worded("first"), worded("second"));
     let a = claim(&mut store, &stated("a"));
-    let b = claim(&mut store, &stated("b"));
-    let k = claim(&mut store, &gives(&[&a], Some(&b)));
-    let other = claim(&mut store, &stated("other"));
-    [&a, &k, &other]
-        .into_iter()
-        .for_each(|claim| drop(assign(&mut store, claim, &Machine::Bytes(accepts.clone()))));
-    let environment = declare(&mut store, &[by(&machine)]);
-    let query = format!("(union \"{a}\" \"{k}\")");
-    let before = head(&store);
-    let reconciled_two = crate::reconcile(
+    assign(&mut store, &a, &first);
+    accept(&mut store, &[&a], &first);
+    let b = revise(&mut store, &stated("b"), &[&a], &free);
+    let Machine::Bytes(command) = &second else {
+        panic!("{second:?}")
+    };
+    crate::revise(
         &mut store,
-        before.first().map(String::as_str),
-        &environment,
-        &query.parse::<Term>().unwrap(),
-        &worker(LIMIT, Instant::now),
+        &Revision::Machine(command.clone()),
+        &[id(&first)],
+        &by(&free),
     )
     .unwrap();
-    assert_eq!(
-        reconciled_two.ended,
-        [
-            ended(&a, &machine, End::Answered),
-            ended(&k, &machine, End::Answered)
-        ]
-    );
-    let graph = crate::at(&store, reconciled_two.event.as_deref(), Some(&environment)).unwrap();
-    assert_eq!(
-        (graph.accepted.contains(&b), graph.accepted.contains(&other)),
-        (true, false)
-    );
-    assert_eq!(
-        graph
-            .events
+    let pairs = |claims: &[&String], machine: &Machine| -> BTreeSet<(String, String)> {
+        claims
             .iter()
-            .rev()
-            .take(2)
-            .map(|event| event.act.word())
-            .collect::<Vec<_>>(),
-        ["execute", "execute"],
-        "each execute is written after the event reconciliation read"
+            .map(|claim| ((*claim).clone(), id(machine)))
+            .collect()
+    };
+    let alone = now(&store, &[&free, &first], SystemTime::now);
+    assert_eq!(alone.assignment, pairs(&[&a, &b], &first));
+    assert_eq!(
+        (accepted(&alone), ask(&alone, UNEXECUTED)),
+        (set(&[&a]), set(&[&b]))
     );
+    let both = now(&store, &[&free, &first, &second], SystemTime::now);
+    assert_eq!(both.assignment, pairs(&[&a, &b], &second));
+    assert_eq!(
+        (accepted(&both), ask(&both, UNEXECUTED)),
+        (set(&[&a]), set(&[&a, &b])),
+        "the revision owes an execution on every claim assigned to the machine it supersedes"
+    );
+    let later = now(&store, &[&free, &second], SystemTime::now);
+    assert_eq!(later.assignment, pairs(&[&a, &b], &second));
+    assert_eq!(accepted(&later), BTreeSet::new());
 }
 
 #[test]
-fn reconciliation_passes_over_a_leased_pair_and_a_machine_with_no_bytes() {
-    let (mut store, claim, machine, _) = one("reconcile-passes", std::process::id(), "cat");
-    let somebody = person("somebody");
-    assign(&mut store, &claim, &by(&somebody));
-    let environment = declare(&mut store, &[by(&machine), by(&somebody)]);
-    let conn = rusqlite::Connection::open(store.dir.join("praxis.db")).unwrap();
-    conn.execute(
-        "INSERT INTO lease (claim, machine, holder, token, expires, started)
-         VALUES (?1, ?2, 'other', 1, unixepoch('subsec') + 60, 'now')",
-        [&claim, &machine],
+fn a_change_in_the_fleet_reads_as_its_diff() {
+    let mut store = store("reconcile-fleet", std::process::id());
+    let (free, person, second, calculator) = (
+        free(),
+        worded("person"),
+        worded("second"),
+        worded("calculator"),
+    );
+    let held = [&free, &person, &calculator];
+    let [hundred, rate, capacity, peak, serves] = [
+        "The fleet has 100 nodes",
+        "Each node serves 1,000 requests a second",
+        "Capacity is 100,000",
+        "Peak load is 60,000",
+        "The fleet serves peak load",
+    ]
+    .map(|statement| claim(&mut store, &stated(statement)));
+    let product = claim(&mut store, &gives(&[&hundred, &rate], Some(&capacity)));
+    let margin = claim(&mut store, &gives(&[&capacity, &peak], Some(&serves)));
+    [&product, &margin]
+        .into_iter()
+        .for_each(|claim| drop(assign(&mut store, claim, &calculator)));
+    accept(&mut store, &[&hundred, &rate, &peak], &person);
+    accept(&mut store, &[&serves], &second);
+    accept(&mut store, &[&product, &margin], &calculator);
+    let t0 = now(&store, &held, SystemTime::now)
+        .actions
+        .last()
+        .unwrap()
+        .id
+        .clone();
+    assert_eq!(
+        accepted(&now(&store, &held, SystemTime::now)),
+        set(&[
+            &hundred, &rate, &capacity, &peak, &serves, &product, &margin
+        ])
+    );
+
+    let ten = revise(
+        &mut store,
+        &stated("The fleet has 10 nodes"),
+        &[&hundred],
+        &free,
+    );
+    accept(&mut store, &[&ten], &person);
+    let again = gives(&[&ten, &rate], Some(&capacity)).id();
+    let t1 = now(&store, &held, SystemTime::now);
+    assert_eq!(accepted(&t1), set(&[&ten, &rate, &peak, &product, &margin]));
+    assert_eq!(ask(&t1, UNEXECUTED), set(&[&again]));
+    assert_eq!(
+        ask(&t1, "(accepted *)"),
+        set(&[
+            &hundred, &ten, &rate, &capacity, &peak, &serves, &product, &margin
+        ]),
+        "among every claim nothing stops being accepted"
+    );
+
+    execute(&mut store, &again, &calculator, b"no");
+    let less = revise(
+        &mut store,
+        &stated("Capacity is 10,000"),
+        &[&capacity],
+        &free,
+    );
+    let smaller = revise(
+        &mut store,
+        &gives(&[&ten, &rate], Some(&less)),
+        &[&again],
+        &free,
+    );
+    accept(&mut store, &[&smaller], &calculator);
+    let short = gives(&[&less, &peak], Some(&serves)).id();
+    let t2 = now(&store, &held, SystemTime::now);
+    assert_eq!(
+        accepted(&t2),
+        set(&[&ten, &rate, &less, &peak, &smaller, &margin])
+    );
+    assert_eq!(ask(&t2, UNEXECUTED), set(&[&short]));
+    assert_eq!(
+        &ask(&t2, CURRENT) & &set(&[&product, &again, &capacity]),
+        BTreeSet::new(),
+        "the claim accepted at t0 has an accepted revision through the rejected one"
+    );
+
+    execute(&mut store, &short, &calculator, b"no");
+    let not = claim(&mut store, &gives(&[&less, &peak, &serves], None));
+    assign(&mut store, &not, &calculator);
+    accept(&mut store, &[&not], &calculator);
+    let before = crate::reconcile(
+        &store,
+        &At::Action(&t0),
+        &held.iter().map(|machine| id(machine)).collect(),
     )
     .unwrap();
+    let t3 = now(&store, &held, SystemTime::now);
+    let worse = crate::diff(&before, &t3);
     assert_eq!(
-        reconciled(&mut store, &environment, "*", &worker(LIMIT, Instant::now)),
-        []
-    );
-    let graph = now(&store, &environment);
-    assert_eq!(
-        (
-            graph.pending.len(),
-            graph.sets.get("leased").map(BTreeSet::len)
-        ),
-        (2, Some(1)),
-        "the person's pair stays pending for the person"
-    );
-    execute(&mut store, &claim, &somebody, 0);
-    assert_eq!(now(&store, &environment).pending.len(), 1);
-}
-
-#[test]
-#[ignore = "calls the model"]
-fn claude_vanilla_accepts_through_a_real_claude() {
-    let mut store = store("claude-vanilla", std::process::id());
-    let claim = claim(&mut store, &stated("Two is an even number."));
-    let vanilla =
-        std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../machines/claude-vanilla"))
-            .unwrap();
-    assign(&mut store, &claim, &Machine::Bytes(vanilla.clone()));
-    let environment = declare(&mut store, &[Machine::Bytes(vanilla)]);
-    let ran = reconciled(
-        &mut store,
-        &environment,
-        "*",
-        &worker(Duration::from_secs(600), Instant::now),
+        worse
+            .iter()
+            .map(|worse| (
+                worse.claim.clone(),
+                worse.reason.clone(),
+                worse.cause.clone()
+            ))
+            .collect::<Vec<_>>(),
+        [(
+            serves.clone(),
+            Reason::NoLongerAccepted,
+            BTreeSet::from([Cause::Revision {
+                revision: ten.clone(),
+                superseded: hundred.clone()
+            }])
+        )]
     );
     assert_eq!(
-        ran.into_iter().map(|ended| ended.end).collect::<Vec<_>>(),
-        [End::Answered]
+        worse.first().map(|worse| worse.provenance.ends.clone()),
+        Some(set(&[&hundred, &rate, &peak]))
     );
-    let [execution]: [Execution; 1] = executions(&store, &environment).try_into().unwrap();
-    let trace = String::from_utf8_lossy(&blob(&store, &execution.trace)).into_owned();
-    println!(
-        "answer: {}",
-        String::from_utf8_lossy(&blob(&store, &execution.answer))
+    assert_eq!(crate::diff(&t3, &t3), []);
+
+    let with = [&free, &person, &second, &calculator];
+    let believed = now(&store, &with, SystemTime::now);
+    let contradicted = |worse: &[crate::Worse]| -> BTreeSet<String> {
+        worse
+            .iter()
+            .filter(|worse| {
+                matches!(&worse.reason, Reason::Contradiction { not: named, .. } if *named == not)
+            })
+            .map(|worse| worse.claim.clone())
+            .collect()
+    };
+    let costs = crate::diff(&t3, &believed);
+    assert_eq!(contradicted(&costs), set(&[&less, &peak, &serves]));
+    assert_eq!(
+        costs.first().map(|worse| worse.cause.clone()),
+        Some(BTreeSet::from([Cause::Machine {
+            claim: serves.clone(),
+            machine: id(&second)
+        }])),
+        "what believing the second person costs"
     );
-    assert!(trace.contains("system · init · "), "{trace}");
-    assert!(trace.contains("── success"), "{trace}");
-}
-
-struct Sent(std::sync::mpsc::Sender<Vec<u8>>);
-struct Closed;
-
-impl std::io::Write for Sent {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0
-            .send(bytes.to_vec())
-            .map(|()| bytes.len())
-            .map_err(std::io::Error::other)
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-impl std::io::Write for Closed {
-    fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
-        Err(std::io::ErrorKind::BrokenPipe.into())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
+    let earlier = crate::reconcile(
+        &store,
+        &At::Action(&t0),
+        &with.iter().map(|machine| id(machine)).collect(),
+    )
+    .unwrap();
+    let broke = crate::diff(&earlier, &believed);
+    assert_eq!(contradicted(&broke), set(&[&less, &peak, &serves]));
+    assert_eq!(
+        broke
+            .first()
+            .map(|worse| { (worse.provenance.ends.clone(), worse.cause.clone(),) }),
+        Some((
+            set(&[&serves, &peak, &rate, &ten]),
+            BTreeSet::from([
+                Cause::Revision {
+                    revision: ten.clone(),
+                    superseded: hundred
+                },
+                Cause::Execution {
+                    claim: ten,
+                    machine: id(&person)
+                }
+            ])
+        ))
+    );
+    assert_eq!(
+        crate::reconcile(&store, &At::Action("no such action"), &BTreeSet::new())
+            .map(|read| read.actions.len())
+            .map_err(|e| e.to_string()),
+        Err(Error::NoAction("no such action".to_owned()).to_string())
+    );
 }

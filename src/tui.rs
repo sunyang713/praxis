@@ -7,16 +7,17 @@ mod view;
 use draw::{Drawing, Row};
 use layer::{Layers, Toward};
 pub use main::main;
-use praxis_core::{Graph, Name, Rel, Set, Term, query};
+use praxis_core::{Name, Reconciliation, Rel, Set, Term, query};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ModifierKeyCode};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug)]
 pub struct Read {
-    pub graph: Graph,
+    pub graph: Reconciliation,
+    pub tags: Vec<String>,
 }
 
-fn stated(graph: &Graph, claim: &str) -> String {
+fn stated(graph: &Reconciliation, claim: &str) -> String {
     graph.claims.get(claim).map_or_else(String::new, |parts| {
         let premises = graph
             .order
@@ -44,10 +45,10 @@ pub enum Time {
 #[derive(Clone, Debug)]
 pub enum Input {
     Key(KeyEvent),
-    Tick { now: i64 },
+    Tick,
     Read(Box<Read>),
     Created(String),
-    Declared(String),
+    Told(String),
     Failed(String),
 }
 
@@ -55,25 +56,24 @@ pub enum Input {
 pub enum Effect {
     Read(Time),
     Write(Write),
-    Assign(Vec<String>),
-    Reconcile(Vec<String>),
-    Declare(Vec<String>),
+    Assign(Vec<String>, String),
+    Work(Vec<String>),
+    Hold(Vec<String>),
     Page(String),
-    Follow(String),
     Quit,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Page {
-    Execution(String),
-    Follow(String),
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Word {
+    Yes,
+    No,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Write {
     Claim(String),
     Revise { of: String, statement: String },
-    Accept(String),
+    Judge(String, Word),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -107,10 +107,10 @@ const SHAPES: [Shape; 2] = [
     },
 ];
 
-fn shapes(world: &Graph) -> Vec<(Name, &'static Shape)> {
+fn shapes(world: &Reconciliation) -> Vec<(Name, &'static Shape)> {
     SHAPES
         .iter()
-        .filter(|shape| world.relations.contains_key(shape.name))
+        .filter(|shape| world.relation(shape.name).is_some())
         .filter_map(|shape| shape.name.parse::<Name>().ok().map(|name| (name, shape)))
         .collect()
 }
@@ -135,11 +135,12 @@ fn terms(set: &Set) -> Vec<Set> {
     match set {
         Set::All => Vec::new(),
         Set::Intersect(terms) => terms.clone(),
-        Set::Claim(_)
+        Set::Literal(_)
         | Set::Named(_)
         | Set::Union(..)
         | Set::Minus(..)
         | Set::Image(..)
+        | Set::Accepted(_)
         | Set::Match(_) => vec![set.clone()],
     }
 }
@@ -206,7 +207,8 @@ enum Purpose {
     Search,
     Claim,
     Revise { claim: String },
-    Declare,
+    Hold,
+    Assign,
 }
 
 #[derive(Clone, Debug)]
@@ -241,9 +243,9 @@ pub struct State {
     store: String,
     focus: Name,
     focused: BTreeSet<String>,
-    world: Graph,
+    world: Reconciliation,
     head: Option<String>,
-    environment: Option<String>,
+    tag: String,
     line: Vec<String>,
     query: Query,
     crumbs: Vec<Set>,
@@ -256,55 +258,47 @@ pub struct State {
     mode: Mode,
     message: Option<String>,
     tick: usize,
-    now: i64,
 }
 
-fn world(read: &Read, focus: &Name, focused: &BTreeSet<String>) -> Graph {
-    Graph {
+fn current(graph: &Reconciliation, ids: &BTreeSet<String>) -> BTreeSet<String> {
+    graph
+        .sets
+        .get("current")
+        .map_or_else(BTreeSet::new, |current| current & ids)
+}
+
+fn world(read: &Read, focus: &Name, focused: &BTreeSet<String>) -> Reconciliation {
+    Reconciliation {
         sets: read
             .graph
             .sets
             .clone()
             .into_iter()
-            .chain([(
-                focus.to_string(),
-                focused
-                    .iter()
-                    .filter(|id| read.graph.current.contains(*id))
-                    .cloned()
-                    .collect(),
-            )])
+            .chain([(focus.to_string(), current(&read.graph, focused))])
             .collect(),
         ..read.graph.clone()
     }
 }
 
-const NO_ENVIRONMENT: &str =
-    "no environment, so nothing reads as accepted: D declares one, you among it";
-
 impl State {
-    pub fn new(read: Read, focus: Name, store: String, now: i64) -> Self {
+    pub fn new(read: Read, focus: Name, store: String, tag: String) -> Self {
         Self {
             world: world(&read, &focus, &BTreeSet::new()),
-            head: read.graph.event.clone(),
-            environment: read.graph.environment.clone(),
+            head: read.graph.actions.last().map(|action| action.id.clone()),
+            tag,
             line: read
                 .graph
-                .events
+                .actions
                 .iter()
-                .map(|event| event.id.clone())
+                .map(|action| action.id.clone())
                 .collect(),
-            message: read
-                .graph
-                .environments
-                .is_empty()
-                .then(|| NO_ENVIRONMENT.to_owned()),
+            message: None,
             read,
             store,
             focus,
             focused: BTreeSet::new(),
             query: Query {
-                base: Set::All,
+                base: "current".parse().unwrap_or(Set::All),
                 narrow: Vec::new(),
                 sort: None,
             },
@@ -317,7 +311,6 @@ impl State {
             time: Time::Live,
             mode: Mode::Normal,
             tick: 0,
-            now,
         }
     }
 
@@ -325,11 +318,11 @@ impl State {
         self.head.as_deref()
     }
 
-    pub fn environment(&self) -> Option<&str> {
-        self.environment.as_deref()
+    pub fn tag(&self) -> &str {
+        &self.tag
     }
 
-    pub fn graph(&self) -> &Graph {
+    pub fn graph(&self) -> &Reconciliation {
         &self.read.graph
     }
 
@@ -430,12 +423,13 @@ impl State {
     }
 
     fn chosen(&self) -> Vec<String> {
+        let chosen = current(&self.read.graph, &self.focused);
         let focused: Vec<String> = self
             .read
             .graph
             .order
             .iter()
-            .filter(|id| self.focused.contains(*id) && self.read.graph.current.contains(*id))
+            .filter(|id| chosen.contains(*id))
             .cloned()
             .collect();
         if focused.is_empty() {
@@ -496,8 +490,7 @@ fn screen(state: &State) -> Screen {
                 .map(|(_, name, shape)| {
                     let pairs = state
                         .world
-                        .relations
-                        .get(&name.to_string())
+                        .relation(&name.to_string())
                         .cloned()
                         .unwrap_or_default();
                     let edges = match shape.way {
@@ -705,10 +698,10 @@ const KEYS: &[Key] = &[
                     };
                     let x = crate::label(&state.read.graph, &x);
                     let base = Set::Union(
-                        Box::new(Set::Claim(x.clone())),
+                        Box::new(Set::Literal(x.clone())),
                         Box::new(Set::Image(
                             Rel::Closure(Box::new(down)),
-                            Box::new(Set::Claim(x)),
+                            Box::new(Set::Literal(x)),
                         )),
                     );
                     (
@@ -818,8 +811,8 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Char('p')],
         control: false,
         label: "p",
-        help: "only claims pending, or all",
-        act: |state| state.toggled("pending"),
+        help: "only claims with an unexecuted assignment, or all",
+        act: |state| state.toggled("unexecuted"),
     },
     Key {
         codes: &[KeyCode::Char('i')],
@@ -839,29 +832,29 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Char('e')],
         control: false,
         label: "e",
-        help: "next environment",
+        help: "next tag: another set of machines",
         act: |state| {
-            let environments = &state.read.graph.environments;
-            let next = environments
+            let tags = &state.read.tags;
+            let next = tags
                 .iter()
-                .position(|environment| Some(environment) == state.environment.as_ref())
+                .position(|tag| *tag == state.tag)
                 .map_or(0, |at| at + 1)
-                .checked_rem(environments.len())
-                .and_then(|at| environments.get(at))
+                .checked_rem(tags.len())
+                .and_then(|at| tags.get(at))
                 .cloned();
             match next {
-                Some(environment) => {
+                Some(tag) => {
                     let time = state.time.clone();
                     (
                         State {
-                            message: Some(format!("environment {}", crate::short(&environment))),
-                            environment: Some(environment),
+                            message: Some(format!("tag {tag}")),
+                            tag,
                             ..state
                         },
                         vec![Effect::Read(time)],
                     )
                 }
-                None => state.told("no environment: D declares one"),
+                None => state.told("no tag"),
             }
         },
     },
@@ -869,7 +862,7 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Char('w')],
         control: false,
         label: "w",
-        help: "page a trace, following a live one",
+        help: "page an execution's trace, from running its machine again",
         act: |state| {
             state.on_claim(|state, x| {
                 let rows = view::detail(&state, &x);
@@ -883,27 +876,21 @@ const KEYS: &[Key] = &[
                         }),
                     Pane::List => None,
                 };
-                let page = chosen
-                    .map(Effect::Page)
-                    .or_else(|| {
-                        state
-                            .read
-                            .graph
-                            .leases
-                            .iter()
-                            .any(|(claim, _)| *claim == x)
-                            .then(|| Effect::Follow(x.clone()))
-                    })
-                    .or_else(|| {
-                        state
-                            .read
-                            .graph
-                            .executions
-                            .iter()
-                            .rev()
-                            .find(|execution| execution.claim == x)
-                            .map(|execution| Effect::Page(execution.id.clone()))
-                    });
+                let page = chosen.map(Effect::Page).or_else(|| {
+                    state
+                        .read
+                        .graph
+                        .actions
+                        .iter()
+                        .rev()
+                        .find(|action| {
+                            matches!(
+                                &action.act,
+                                praxis_core::Act::Execute { claim, .. } if *claim == x
+                            )
+                        })
+                        .map(|action| Effect::Page(action.id.clone()))
+                });
                 if let Some(page) = page {
                     (state, vec![page])
                 } else {
@@ -947,24 +934,20 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Char('D')],
         control: false,
         label: "D",
-        help: "declare machines into the environment, by path",
-        act: |state| state.live(|state| state.prompted(Purpose::Declare, String::new())),
+        help: "hold machines in the tag, by path",
+        act: |state| state.live(|state| state.prompted(Purpose::Hold, String::new())),
     },
     Key {
         codes: &[KeyCode::Char('M')],
         control: false,
         label: "M",
-        help: "assign the focused claims, else this one, to its machines",
+        help: "assign the focused claims, else this one, to a machine, by path",
         act: |state| {
             state.live(|state| {
-                let chosen = state.chosen();
-                if chosen.is_empty() {
+                if state.chosen().is_empty() {
                     state.told("no claim under the cursor")
                 } else {
-                    (
-                        state,
-                        vec![Effect::Assign(chosen), Effect::Read(Time::Live)],
-                    )
+                    state.prompted(Purpose::Assign, String::new())
                 }
             })
         },
@@ -973,16 +956,16 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Char('W')],
         control: false,
         label: "W",
-        help: "reconcile the claims on screen",
+        help: "work the claims on screen: offer the empty answer to their machines",
         act: |state| {
             state.live(|state| match query(&state.world, &state.query.term()) {
                 Ok(claims) if claims.is_empty() => state.told("no claims on screen"),
                 Ok(claims) => (
                     State {
-                        message: Some("reconciling".to_owned()),
+                        message: Some("working".to_owned()),
                         ..state
                     },
-                    vec![Effect::Reconcile(claims)],
+                    vec![Effect::Work(claims)],
                 ),
                 Err(unknown) => (
                     State {
@@ -998,16 +981,26 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Char('A')],
         control: false,
         label: "A",
-        help: "accept: your execution, exit 0",
+        help: "accept: your signed yes",
         act: |state| {
-            state.live(|state| state.on_claim(|state, x| (state, write(Write::Accept(x)))))
+            state
+                .live(|state| state.on_claim(|state, x| (state, write(Write::Judge(x, Word::Yes)))))
+        },
+    },
+    Key {
+        codes: &[KeyCode::Char('R')],
+        control: false,
+        label: "R",
+        help: "reject: your signed no",
+        act: |state| {
+            state.live(|state| state.on_claim(|state, x| (state, write(Write::Judge(x, Word::No)))))
         },
     },
     Key {
         codes: &[KeyCode::Char('[')],
         control: false,
         label: "[",
-        help: "time: one event earlier",
+        help: "time: one action earlier",
         act: |state| {
             let here = match &state.time {
                 Time::Live => state.line.len().checked_sub(1),
@@ -1028,7 +1021,7 @@ const KEYS: &[Key] = &[
                     )
                 }
                 None if state.line.is_empty() => state.told("the log is empty"),
-                None => state.told("the first event"),
+                None => state.told("the first action"),
             }
         },
     },
@@ -1036,7 +1029,7 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Char(']')],
         control: false,
         label: "]",
-        help: "time: one event later, up to live",
+        help: "time: one action later, up to live",
         act: |state| match &state.time {
             Time::Live => state.told("live"),
             Time::At(event) => {
@@ -1090,12 +1083,11 @@ const KEYS: &[Key] = &[
 
 pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
     match input {
-        Input::Tick { now } => {
+        Input::Tick => {
             let time = state.time.clone();
             (
                 State {
                     tick: state.tick.wrapping_add(1),
-                    now,
                     ..state
                 },
                 vec![Effect::Read(time)],
@@ -1107,28 +1099,19 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                 State {
                     world: world(&read, &state.focus, &state.focused),
                     head: if live {
-                        read.graph.event.clone()
+                        read.graph.actions.last().map(|action| action.id.clone())
                     } else {
                         state.head.clone()
                     },
                     line: if live {
                         read.graph
-                            .events
+                            .actions
                             .iter()
-                            .map(|event| event.id.clone())
+                            .map(|action| action.id.clone())
                             .collect()
                     } else {
                         state.line.clone()
                     },
-                    environment: read
-                        .graph
-                        .environment
-                        .clone()
-                        .or_else(|| state.environment.clone()),
-                    message: state.message.clone().or_else(|| {
-                        (live && read.graph.environments.is_empty())
-                            .then(|| NO_ENVIRONMENT.to_owned())
-                    }),
                     read: *read,
                     ..state
                 },
@@ -1142,10 +1125,9 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
             },
             Vec::new(),
         ),
-        Input::Declared(environment) => (
+        Input::Told(message) => (
             State {
-                message: Some(format!("environment {}", crate::short(&environment))),
-                environment: Some(environment),
+                message: Some(message),
                 ..state
             },
             vec![Effect::Read(Time::Live)],
@@ -1208,9 +1190,6 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                     };
                     match (key.code, control, text.is_empty(), prompt.purpose.clone()) {
                         (KeyCode::Enter, _, true, Purpose::Search) => searched(normal, None),
-                        (KeyCode::Enter, _, true, Purpose::Declare) => {
-                            (normal, vec![Effect::Declare(Vec::new())])
-                        }
                         (KeyCode::Esc, _, _, _)
                         | (KeyCode::Char('c'), true, _, _)
                         | (KeyCode::Enter, _, true, _) => (normal, Vec::new()),
@@ -1263,9 +1242,16 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                                 statement: text,
                             }),
                         ),
-                        (KeyCode::Enter, _, false, Purpose::Declare) => (
+                        (KeyCode::Enter, _, false, Purpose::Assign) => {
+                            let chosen = normal.chosen();
+                            (
+                                normal,
+                                vec![Effect::Assign(chosen, text), Effect::Read(Time::Live)],
+                            )
+                        }
+                        (KeyCode::Enter, _, false, Purpose::Hold) => (
                             normal,
-                            vec![Effect::Declare(
+                            vec![Effect::Hold(
                                 text.split_whitespace().map(str::to_owned).collect(),
                             )],
                         ),

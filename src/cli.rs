@@ -1,35 +1,28 @@
 use praxis_core::{
-    Abort, End, Graph, Place, Reason, Term, Worker, assign, at, declare, diff, open, reconcile,
+    At, Cause, Executed, Exit, GRACE, Leased, Machine, Place, Reason, Reconciliation, Refusal,
+    Term, assign, diff, execute, lease, open, query,
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::error::Error;
 use std::io::{self, Write};
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::time::{Duration, Instant};
+use std::time::SystemTime;
 
-const USAGE: &str = "usage: praxis reconcile [--store DIR] [--at EVENT] [--environment ENV] [QUERY]
-       praxis diff [--store DIR] [--environment ENV] <earlier event> <later event>
-       praxis declare [--store DIR] [--at EVENT] [--me] <machine file or hash>...
-       praxis assign [--store DIR] [--at EVENT] <claim> <machine file or hash>";
-
-const LIMIT: Duration = Duration::from_secs(90 * 60);
+const USAGE: &str = "usage: praxis work [--store DIR] [--tag TAG] [QUERY]
+       praxis diff [--store DIR] [--tag TAG] [--with TAG] [<first action> [<second action>]]
+       praxis hold [--tag TAG] <machine file or hash>...
+       praxis unhold [--tag TAG] <machine file or hash>...
+       praxis assign [--store DIR] <claim> <machine file or hash>";
 
 #[derive(Clone, Debug, Default)]
 struct Options {
     store: Option<String>,
-    at: Option<String>,
-    environment: Option<String>,
-    me: Me,
+    tag: Option<String>,
+    with: Option<String>,
     rest: Vec<String>,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Me {
-    #[default]
-    Absent,
-    Among,
 }
 
 fn options(args: &[String], parsed: Options) -> Options {
@@ -41,24 +34,17 @@ fn options(args: &[String], parsed: Options) -> Options {
                 ..parsed
             },
         ),
-        [flag, value, rest @ ..] if flag == "--at" => options(
+        [flag, value, rest @ ..] if flag == "--tag" => options(
             rest,
             Options {
-                at: Some(value.clone()),
+                tag: Some(value.clone()),
                 ..parsed
             },
         ),
-        [flag, value, rest @ ..] if flag == "--environment" => options(
+        [flag, value, rest @ ..] if flag == "--with" => options(
             rest,
             Options {
-                environment: Some(value.clone()),
-                ..parsed
-            },
-        ),
-        [flag, rest @ ..] if flag == "--me" => options(
-            rest,
-            Options {
-                me: Me::Among,
+                with: Some(value.clone()),
                 ..parsed
             },
         ),
@@ -73,10 +59,16 @@ fn options(args: &[String], parsed: Options) -> Options {
     }
 }
 
-fn statement(graph: &Graph, claim: &str) -> String {
-    graph.claims.get(claim).map_or_else(
+fn statement(read: &Reconciliation, claim: &str) -> String {
+    read.claims.get(claim).map_or_else(
         || crate::short(claim),
-        |parts| String::from_utf8_lossy(&parts.statement).into_owned(),
+        |parts| {
+            if parts.premises.is_empty() {
+                String::from_utf8_lossy(&parts.statement).into_owned()
+            } else {
+                crate::label(read, claim)
+            }
+        },
     )
 }
 
@@ -99,147 +91,224 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
             },
             |dir| Place::At(Path::new(dir)),
         ))?;
-        let parents: Vec<String> = crate::followed(&store, options.at.as_deref(), None)?
-            .event
-            .into_iter()
-            .collect();
+        let me = crate::person(&home);
+        let tag = options.tag.as_deref().unwrap_or(crate::TAG);
         match (verb, options.rest.as_slice()) {
-            ("reconcile", rest) => {
-                let graph = crate::followed(
-                    &store,
-                    options.at.as_deref(),
-                    options.environment.as_deref(),
-                )?;
-                let environment = graph
-                    .environment
-                    .clone()
-                    .ok_or("no environment: praxis declare declares one")?;
-                let term: Term = match rest {
-                    [] => "*".parse()?,
-                    [query] => query.parse()?,
-                    _ => Err(USAGE)?,
-                };
-                let done = reconcile(
-                    &mut store,
-                    graph.event.as_deref(),
-                    &environment,
-                    &term,
-                    &Worker {
-                        name: &format!("praxis reconcile {}", std::process::id()),
-                        limit: LIMIT,
-                        now: Instant::now,
-                    },
-                )?;
-                let after = at(&store, done.event.as_deref(), Some(&environment))?;
-                let lines: Vec<String> = done
-                    .ended
-                    .iter()
-                    .map(|run| {
-                        format!(
-                            "{} {}: {}",
-                            crate::label(&after, &run.claim),
-                            crate::short(&run.machine),
-                            match run.end {
-                                End::Answered => "accepted".to_owned(),
-                                End::Unanswered(Abort::Exit(code)) => {
-                                    format!("exit {code}, not accepted")
-                                }
-                                End::Unanswered(Abort::Signal(signal)) => {
-                                    format!("signal {signal}, no execution")
-                                }
-                                End::Unanswered(Abort::Timeout(_)) => {
-                                    "timed out, no execution".to_owned()
-                                }
-                            }
+            ("work", rest @ ([] | [_])) => {
+                let term: Term = rest.first().map_or("*", String::as_str).parse()?;
+                let machines = crate::held(&home, tag, &me)?;
+                let worker = format!("praxis work {}", std::process::id());
+                let worked = match std::iter::repeat(()).try_fold(
+                    Vec::new(),
+                    |done: Vec<(String, String, String)>, ()| {
+                        let offered = (|| -> Result<_, Box<dyn Error>> {
+                            let read = crate::read(&store, &At::Now(SystemTime::now), &machines)?;
+                            let named: BTreeSet<String> =
+                                query(&read, &term)?.into_iter().collect();
+                            let ready = |claim: &String| {
+                                named.contains(claim)
+                                    && read
+                                        .sets
+                                        .get("ready")
+                                        .is_some_and(|ready| ready.contains(claim))
+                            };
+                            let next = read
+                                .order
+                                .iter()
+                                .filter(|claim| ready(claim))
+                                .flat_map(|claim| {
+                                    read.assignment
+                                        .iter()
+                                        .filter(move |(on, _)| on == claim)
+                                        .cloned()
+                                })
+                                .find(|pair| {
+                                    !read.accept.contains(pair)
+                                        && !read.reject.contains(pair)
+                                        && !read.lease.contains(pair)
+                                        && me.as_ref().map(|me| &me.id) != Ok(&pair.1)
+                                        && !done.iter().any(|(claim, machine, _)| {
+                                            (claim, machine) == (&pair.0, &pair.1)
+                                        })
+                                });
+                            Ok(next.map(|pair| (crate::label(&read, &pair.0), pair)))
+                        })();
+                        let Some((label, (claim, machine))) = (match offered {
+                            Ok(next) => next,
+                            Err(e) => return ControlFlow::Break(Err(e)),
+                        }) else {
+                            return ControlFlow::Break(Ok(done));
+                        };
+                        let outcome = lease(
+                            &mut store,
+                            &claim,
+                            &machine,
+                            &worker,
+                            crate::LIMIT + GRACE,
+                            SystemTime::now,
                         )
-                    })
-                    .collect();
-                Ok((
-                    if lines.is_empty() {
-                        vec!["nothing pending".to_owned()]
-                    } else {
-                        lines
-                    }
-                    .into_iter()
-                    .chain(done.event.iter().map(|event| format!("at {event}")))
-                    .collect(),
-                    if done.ended.iter().all(|run| run.end == End::Answered) {
-                        Clean::Yes
-                    } else {
-                        Clean::No
+                        .and_then(|leased| match leased {
+                            Leased::Held(other) => Ok(format!("leased by {other}")),
+                            Leased::Token(_) => match execute(
+                                &mut store,
+                                &claim,
+                                &Machine::Hash(machine.clone()),
+                                b"",
+                                crate::LIMIT,
+                            ) {
+                                Ok(Executed::Execution {
+                                    exit: Exit::Accept, ..
+                                }) => Ok("accepted".to_owned()),
+                                Ok(Executed::Execution {
+                                    exit: Exit::Reject, ..
+                                }) => Ok("rejected".to_owned()),
+                                Ok(Executed::NoAnswer(end)) => Ok(format!("no answer, {end}")),
+                                Err(praxis_core::Error::Refused(refusal @ Refusal::NoBytes(_))) => {
+                                    Ok(format!("no answer, {refusal}"))
+                                }
+                                Err(e) => Err(e),
+                            },
+                        });
+                        match outcome {
+                            Err(e) => ControlFlow::Break(Err(e.into())),
+                            Ok(outcome) => ControlFlow::Continue(
+                                done.into_iter()
+                                    .chain([(
+                                        claim,
+                                        machine.clone(),
+                                        format!("{label} {}: {outcome}", crate::short(&machine)),
+                                    )])
+                                    .collect(),
+                            ),
+                        }
                     },
+                ) {
+                    ControlFlow::Break(worked) => worked,
+                    ControlFlow::Continue(done) => Ok(done),
+                }?;
+                Ok((
+                    if worked.is_empty() {
+                        vec!["nothing to work".to_owned()]
+                    } else {
+                        worked.into_iter().map(|(_, _, line)| line).collect()
+                    },
+                    Clean::Yes,
                 ))
             }
-            ("diff", [earlier, later]) => {
-                let environment = options.environment.clone().map_or_else(
-                    || crate::followed(&store, Some(later), None).map(|graph| graph.environment),
-                    |environment| Ok(Some(environment)),
+            ("diff", actions @ ([] | [_] | [_, _])) => {
+                let machines = crate::held(&home, tag, &me)?;
+                let wider = options.with.as_deref().map_or_else(
+                    || Ok(machines.clone()),
+                    |with| crate::held(&home, with, &me).map(|other| &machines | &other),
                 )?;
-                let earlier = at(&store, Some(earlier), environment.as_deref())?;
-                let later = at(&store, Some(later), environment.as_deref())?;
-                let violations = diff(&earlier, &later);
-                let stated = |claims: &BTreeSet<String>| {
-                    claims
-                        .iter()
-                        .map(|claim| statement(&later, claim))
-                        .collect::<BTreeSet<_>>()
-                        .into_iter()
-                        .collect::<Vec<_>>()
-                        .join(" · ")
+                let first = crate::read(
+                    &store,
+                    &actions
+                        .first()
+                        .map_or(At::Now(SystemTime::now), |action| At::Action(action)),
+                    &machines,
+                )?;
+                let second = crate::read(
+                    &store,
+                    &actions
+                        .get(1)
+                        .map_or(At::Now(SystemTime::now), |action| At::Action(action)),
+                    &wider,
+                )?;
+                let worse = diff(&first, &second);
+                let stated = |claim: &String| {
+                    if second.claims.contains_key(claim) {
+                        statement(&second, claim)
+                    } else {
+                        statement(&first, claim)
+                    }
                 };
-                let lines: Vec<String> = violations
+                let lines: Vec<String> = worse
                     .iter()
-                    .filter(|violation| match &violation.reason {
-                        Reason::NoLongerFollows => true,
-                        Reason::Contradiction { not, .. } => violations
+                    .filter(|one| match &one.reason {
+                        Reason::NoLongerAccepted => true,
+                        Reason::Contradiction { not, .. } => worse
                             .iter()
                             .filter(|other| {
                                 matches!(&other.reason, Reason::Contradiction { not: same, .. } if same == not)
                             })
                             .max_by_key(|other| {
-                                later.order.iter().position(|id| *id == other.claim)
+                                second.order.iter().position(|id| *id == other.claim)
                             })
-                            .is_some_and(|head| head.claim == violation.claim),
+                            .is_some_and(|shown| shown.claim == one.claim),
                     })
-                    .flat_map(|violation| {
-                        [
-                            format!("violation: {}", statement(&later, &violation.claim)),
-                            match &violation.reason {
-                                Reason::NoLongerFollows => "  no longer follows".to_owned(),
-                                Reason::Contradiction { with, .. } => {
-                                    format!("  cannot stand with: {}", stated(with))
+                    .flat_map(|one| {
+                        let causes: BTreeMap<String, BTreeSet<String>> = one
+                            .cause
+                            .iter()
+                            .map(|cause| match cause {
+                                Cause::Revision { revision, .. } => (stated(revision), None),
+                                Cause::Execution { claim, machine }
+                                | Cause::Machine { claim, machine } => {
+                                    (stated(claim), Some(crate::short(machine)))
                                 }
+                            })
+                            .fold(BTreeMap::new(), |causes, (claim, machine)| {
+                                let machines: BTreeSet<String> = causes
+                                    .get(&claim)
+                                    .into_iter()
+                                    .flatten()
+                                    .cloned()
+                                    .chain(machine)
+                                    .collect();
+                                causes.into_iter().chain([(claim, machines)]).collect()
+                            });
+                        [
+                            stated(&one.claim),
+                            match &one.reason {
+                                Reason::NoLongerAccepted => "  no longer follows".to_owned(),
+                                Reason::Contradiction { with, .. } => format!(
+                                    "  cannot stand with: {}",
+                                    with.iter().map(stated).collect::<Vec<_>>().join(" · ")
+                                ),
                             },
-                            format!("  cause: {}", stated(&violation.cause)),
+                            format!(
+                                "  cause: {}",
+                                causes
+                                    .iter()
+                                    .map(|(claim, machines)| if machines.is_empty() {
+                                        claim.clone()
+                                    } else {
+                                        format!(
+                                            "{claim} (accepted by {})",
+                                            machines.iter().cloned().collect::<Vec<_>>().join(", ")
+                                        )
+                                    })
+                                    .collect::<Vec<_>>()
+                                    .join(" · ")
+                            ),
                         ]
                     })
                     .collect();
                 Ok(if lines.is_empty() {
-                    (vec!["no violations".to_owned()], Clean::Yes)
+                    (vec!["nothing made worse".to_owned()], Clean::Yes)
                 } else {
                     (lines, Clean::No)
                 })
             }
-            ("declare", machines) => {
-                let machines = machines
+            ("hold" | "unhold", texts @ [_, ..]) => {
+                let named: BTreeSet<String> = texts
                     .iter()
-                    .map(|text| crate::machine(text, &start))
-                    .chain(
-                        (options.me == Me::Among)
-                            .then(|| crate::person(&home).map(praxis_core::Machine::Hash)),
-                    )
-                    .collect::<Result<Vec<_>, String>>()?;
-                Ok((
-                    vec![declare(&mut store, &parents, &machines)?.id],
-                    Clean::Yes,
-                ))
+                    .map(|text| crate::machine(text, &start).map(|machine| crate::id(&machine)))
+                    .collect::<Result<_, String>>()?;
+                let before = crate::held(&home, tag, &me)?;
+                let after = if verb == "hold" {
+                    &before | &named
+                } else {
+                    &before - &named
+                };
+                crate::hold(&home, tag, &after)?;
+                Ok((after.into_iter().collect(), Clean::Yes))
             }
             ("assign", [claim, machine]) => {
                 let machine = crate::machine(machine, &start)?;
-                Ok((
-                    vec![assign(&mut store, &parents, claim, &machine)?.id],
-                    Clean::Yes,
-                ))
+                let wrote = crate::by(&me?, |by| assign(&mut store, claim, &machine, by))?;
+                Ok((vec![wrote.id], Clean::Yes))
             }
             _ => Err(USAGE.into()),
         }

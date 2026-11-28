@@ -1,13 +1,15 @@
 use praxis::tui::shell::{Shell, perform, read};
-use praxis::tui::{Input, Page, State, Time};
-use praxis_core::{Machine, Name, Place, Store};
+use praxis::tui::{Input, State, Time};
+use praxis_core::{Act, Clock, Name, Place, Store};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
 use ratatui::widgets::Widget;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 const AREA: Rect = Rect {
     x: 0,
@@ -32,27 +34,39 @@ fn screen(state: &State) -> String {
 fn store(name: &str) -> (Store, PathBuf) {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("praxis-tui-{name}"));
     dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
+    std::fs::create_dir_all(dir.join("home/.ssh")).unwrap();
+    let keyed = Command::new("ssh-keygen")
+        .args(["-q", "-t", "ed25519", "-N", "", "-C", "tester", "-f"])
+        .arg(dir.join("home/.ssh/id_ed25519"))
+        .status()
+        .unwrap();
+    assert_eq!(keyed.code(), Some(0));
     (praxis_core::open(Place::At(&dir)).unwrap(), dir)
 }
 
-fn shell(dir: &Path, page: mpsc::Sender<Page>) -> Shell {
+fn shell(dir: &Path, page: mpsc::Sender<String>, clock: Clock) -> Shell {
     Shell {
         praxis: Path::new(env!("CARGO_BIN_EXE_praxis")).to_owned(),
         root: dir.to_owned(),
         home: dir.join("home"),
         start: dir.to_owned(),
-        person: Ok(praxis_core::hash(b"tester")),
+        person: praxis::person(&dir.join("home")),
+        clock,
         page,
     }
 }
 
-fn opened(store: &Store) -> State {
+fn opened(store: &Store, shell: &Shell) -> State {
     State::new(
-        read(store, None, None, &Time::Live).unwrap(),
+        read(store, shell, praxis::TAG, &Time::Live).unwrap(),
         "focus".parse::<Name>().unwrap(),
         "~/a-test/.praxis".to_owned(),
-        0,
+        praxis::TAG.to_owned(),
     )
+}
+
+fn members(state: &State, set: &str) -> BTreeSet<String> {
+    state.graph().sets.get(set).cloned().unwrap()
 }
 
 enum K {
@@ -75,24 +89,14 @@ fn press(store: &mut Store, shell: &Shell, state: State, keys: &[K]) -> State {
 }
 
 #[test]
-fn a_person_declares_a_first_environment_then_claims_and_accepts() {
+fn a_person_claims_then_accepts_and_rejects_by_a_signed_word() {
     let (mut store, dir) = store("first");
-    let shell = shell(&dir, mpsc::channel().0);
-    let state = opened(&store);
-    assert!(
-        screen(&state).contains("no environment, so nothing reads as accepted"),
-        "{}",
-        screen(&state)
-    );
-    let state = press(
-        &mut store,
-        &shell,
-        state,
-        &[K::Text("D"), K::Code(KeyCode::Enter)],
-    );
+    let shell = shell(&dir, mpsc::channel().0, SystemTime::now);
+    let state = opened(&store, &shell);
     assert_eq!(
-        state.graph().machines.iter().cloned().collect::<Vec<_>>(),
-        [praxis_core::hash(b"tester")]
+        state.graph().machines,
+        BTreeSet::from([praxis::person(&dir.join("home")).unwrap().id]),
+        "the first set holds the person's machine"
     );
     let state = press(
         &mut store,
@@ -103,30 +107,44 @@ fn a_person_declares_a_first_environment_then_claims_and_accepts() {
             K::Text("a claim"),
             K::Code(KeyCode::Enter),
             K::Text("A"),
+            K::Text("C"),
+            K::Text("another"),
+            K::Code(KeyCode::Enter),
+            K::Text("R"),
         ],
     );
-    let graph = state.graph();
     assert_eq!(
-        (graph.order.len(), graph.accepted.len()),
-        (1, 1),
+        (
+            state.graph().claims.len(),
+            members(&state, "accepted").len(),
+            state.graph().reject.len()
+        ),
+        (2, 1, 1),
         "{}",
         screen(&state)
     );
     assert!(
-        screen(&state).contains("accepted     px-1 a claim"),
+        screen(&state).contains("accepted     px-1 a claim")
+            && screen(&state).contains("not accepted px-2 another"),
         "{}",
         screen(&state)
+    );
+    let again = press(&mut store, &shell, state, &[K::Text("A")]);
+    assert!(
+        screen(&again).contains("already has an execution on the claim"),
+        "{}",
+        screen(&again)
     );
 }
 
 #[test]
-fn m_assigns_the_focused_claims_and_w_reconciles_the_claims_on_screen() {
-    let (mut store, dir) = store("reconcile");
-    let script = "#!/bin/sh\ncat\nprintf 'said' >&2\n";
+fn m_assigns_the_focused_claims_and_w_works_the_claims_on_screen() {
+    let (mut store, dir) = store("work");
+    let script = "#!/bin/sh\ncat >/dev/null\nprintf 'said' >&2\n";
     std::fs::write(dir.join("say"), script).unwrap();
     let (page, pages) = mpsc::channel();
-    let shell = shell(&dir, page);
-    let state = opened(&store);
+    let shell = shell(&dir, page, SystemTime::now);
+    let state = opened(&store, &shell);
     let state = press(
         &mut store,
         &shell,
@@ -144,17 +162,22 @@ fn m_assigns_the_focused_claims_and_w_reconciles_the_claims_on_screen() {
             K::Text("g "),
             K::Code(KeyCode::Down),
             K::Text(" M"),
+            K::Text("say"),
+            K::Code(KeyCode::Enter),
         ],
     );
     let machine = praxis_core::hash(script.as_bytes());
     assert_eq!(
-        state
-            .graph()
-            .pending
-            .iter()
-            .map(|(_, by)| by.clone())
-            .collect::<Vec<_>>(),
-        [machine.clone(), machine.clone()],
+        (
+            state
+                .graph()
+                .assignment
+                .iter()
+                .map(|(_, by)| by.clone())
+                .collect::<Vec<_>>(),
+            members(&state, "unexecuted").len()
+        ),
+        (vec![machine.clone(), machine.clone()], 2),
         "{}",
         screen(&state)
     );
@@ -162,54 +185,59 @@ fn m_assigns_the_focused_claims_and_w_reconciles_the_claims_on_screen() {
     let state = (0..200)
         .try_fold(state, |state, _| {
             std::thread::sleep(Duration::from_millis(50));
-            let read = perform(&mut store, &shell, state, Input::Tick { now: 0 })
-                .expect("a tick does not quit");
-            let graph = read.graph();
-            if graph.pending.is_empty() && graph.leases.is_empty() {
+            let read =
+                perform(&mut store, &shell, state, Input::Tick).expect("a tick does not quit");
+            if members(&read, "unexecuted").is_empty() && read.graph().lease.is_empty() {
                 std::ops::ControlFlow::Break(read)
             } else {
                 std::ops::ControlFlow::Continue(read)
             }
         })
         .break_value()
-        .expect("reconciliation settles within ten seconds");
-    let graph = state.graph();
+        .expect("the work settles within ten seconds");
+    let executions: Vec<(String, String)> = state
+        .graph()
+        .actions
+        .iter()
+        .filter_map(|action| match &action.act {
+            Act::Execute { claim, .. } if action.by == machine => {
+                Some((claim.clone(), action.id.clone()))
+            }
+            Act::Claim { .. }
+            | Act::Revise { .. }
+            | Act::Execute { .. }
+            | Act::Assign { .. }
+            | Act::Unassign { .. } => None,
+        })
+        .collect();
     assert_eq!(
-        (
-            graph.accepted.len(),
-            graph
-                .executions
-                .iter()
-                .filter(|execution| execution.machine == machine)
-                .count()
-        ),
+        (members(&state, "accepted").len(), executions.len()),
         (2, 2),
         "{}",
         screen(&state)
     );
     let state = press(&mut store, &shell, state, &[K::Text("gw")]);
-    let first = state
-        .graph()
-        .executions
+    let first = executions
         .iter()
-        .find(|execution| Some(&execution.claim) == state.graph().order.first())
-        .map(|execution| execution.id.clone())
+        .find(|(claim, _)| Some(claim) == state.graph().order.first())
+        .map(|(_, action)| action.clone())
         .unwrap();
-    assert_eq!(pages.try_recv(), Ok(Page::Execution(first)));
+    assert_eq!(pages.try_recv(), Ok(first.clone()));
+    let (trace, traced) = mpsc::channel();
+    praxis_core::trace(&store, &first, Sent(trace)).unwrap();
+    assert_eq!(traced.iter().collect::<Vec<_>>().concat(), b"said");
 }
 
 #[test]
-fn brackets_step_back_through_the_events_and_forward_to_live() {
+fn brackets_step_back_through_the_actions_and_forward_to_live() {
     let (mut store, dir) = store("time");
-    let shell = shell(&dir, mpsc::channel().0);
-    let state = opened(&store);
+    let shell = shell(&dir, mpsc::channel().0, SystemTime::now);
+    let state = opened(&store, &shell);
     let state = press(
         &mut store,
         &shell,
         state,
         &[
-            K::Text("D"),
-            K::Code(KeyCode::Enter),
             K::Text("C"),
             K::Text("one"),
             K::Code(KeyCode::Enter),
@@ -221,7 +249,7 @@ fn brackets_step_back_through_the_events_and_forward_to_live() {
     let head = state.head().map(str::to_owned).unwrap();
     let back = press(&mut store, &shell, state, &[K::Text("[")]);
     assert!(screen(&back).contains("read-only"), "{}", screen(&back));
-    assert_eq!(back.graph().order.len(), 1);
+    assert_eq!(back.graph().claims.len(), 1);
     let refused = press(&mut store, &shell, back, &[K::Text("C")]);
     assert!(
         screen(&refused).contains("time mode is read-only"),
@@ -230,7 +258,7 @@ fn brackets_step_back_through_the_events_and_forward_to_live() {
     );
     let live = press(&mut store, &shell, refused, &[K::Text("]")]);
     assert_eq!(
-        (live.head(), live.graph().order.len()),
+        (live.head(), live.graph().claims.len()),
         (Some(head.as_str()), 2)
     );
     assert!(
@@ -241,39 +269,51 @@ fn brackets_step_back_through_the_events_and_forward_to_live() {
 }
 
 #[test]
-fn e_reads_in_the_next_environment() {
-    let (mut store, dir) = store("environments");
-    let shell = shell(&dir, mpsc::channel().0);
-    let state = opened(&store);
+fn e_reads_in_the_next_tag() {
+    let (mut store, dir) = store("tags");
+    let shell = shell(&dir, mpsc::channel().0, SystemTime::now);
+    let state = opened(&store, &shell);
     let state = press(
         &mut store,
         &shell,
         state,
         &[
-            K::Text("D"),
-            K::Code(KeyCode::Enter),
             K::Text("C"),
             K::Text("seen by the tester"),
             K::Code(KeyCode::Enter),
             K::Text("A"),
         ],
     );
-    let parents: Vec<String> = state.head().map(str::to_owned).into_iter().collect();
-    let other = praxis_core::declare(
-        &mut store,
-        &parents,
-        &[Machine::Hash(praxis_core::hash(b"somebody else"))],
+    praxis::hold(
+        &dir.join("home"),
+        "other",
+        &BTreeSet::from([praxis_core::hash(b"somebody else")]),
     )
-    .unwrap()
-    .id;
-    let first = state.environment().map(str::to_owned);
-    let state = perform(&mut store, &shell, state, Input::Tick { now: 0 }).unwrap();
-    assert_eq!(state.graph().accepted.len(), 1);
+    .unwrap();
+    let state = perform(&mut store, &shell, state, Input::Tick).unwrap();
+    assert_eq!(members(&state, "accepted").len(), 1);
     let switched = press(&mut store, &shell, state, &[K::Text("e")]);
     assert_eq!(
-        (switched.environment(), switched.graph().accepted.len()),
-        (Some(other.as_str()), 0)
+        (switched.tag(), members(&switched, "accepted").len()),
+        ("other", 0)
     );
     let back = press(&mut store, &shell, switched, &[K::Text("e")]);
-    assert_eq!(back.environment().map(str::to_owned), first);
+    assert_eq!(
+        (back.tag(), members(&back, "accepted").len()),
+        (praxis::TAG, 1)
+    );
+}
+
+struct Sent(mpsc::Sender<Vec<u8>>);
+
+impl std::io::Write for Sent {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0
+            .send(bytes.to_vec())
+            .map(|()| bytes.len())
+            .map_err(std::io::Error::other)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }

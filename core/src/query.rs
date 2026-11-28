@@ -1,5 +1,5 @@
-use crate::graph::{Graph, Relation};
-use std::collections::{BTreeMap, BTreeSet};
+use crate::reconcile::{Reconciliation, Relation, accepted, closure};
+use std::collections::BTreeSet;
 use std::fmt;
 use std::ops::ControlFlow;
 use std::str::FromStr;
@@ -7,12 +7,13 @@ use std::str::FromStr;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Set {
     All,
-    Claim(String),
+    Literal(String),
     Named(Name),
     Union(Box<Set>, Box<Set>),
     Intersect(Vec<Set>),
     Minus(Box<Set>, Box<Set>),
     Image(Rel, Box<Set>),
+    Accepted(Box<Set>),
     Match(String),
 }
 
@@ -33,6 +34,9 @@ pub enum Rel {
     Named(Name),
     Converse(Box<Rel>),
     Closure(Box<Rel>),
+    Union(Box<Rel>, Box<Rel>),
+    Intersect(Vec<Rel>),
+    Minus(Box<Rel>, Box<Rel>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -74,23 +78,21 @@ fn quoted(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
+fn spaced<T: fmt::Display>(terms: &[T]) -> String {
+    terms.iter().map(|term| format!(" {term}")).collect()
+}
+
 impl fmt::Display for Set {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::All => f.write_str("*"),
-            Self::Claim(id) => f.write_str(&quoted(id)),
+            Self::Literal(id) => f.write_str(&quoted(id)),
             Self::Named(name) => write!(f, "{name}"),
             Self::Union(a, b) => write!(f, "(union {a} {b})"),
-            Self::Intersect(terms) => write!(
-                f,
-                "(intersect{})",
-                terms
-                    .iter()
-                    .map(|term| format!(" {term}"))
-                    .collect::<String>()
-            ),
+            Self::Intersect(terms) => write!(f, "(intersect{})", spaced(terms)),
             Self::Minus(a, b) => write!(f, "(minus {a} {b})"),
             Self::Image(r, s) => write!(f, "(image {r} {s})"),
+            Self::Accepted(s) => write!(f, "(accepted {s})"),
             Self::Match(text) => write!(f, "(match {})", quoted(text)),
         }
     }
@@ -120,6 +122,9 @@ impl fmt::Display for Rel {
             Self::Named(name) => write!(f, "{name}"),
             Self::Converse(r) => write!(f, "(converse {r})"),
             Self::Closure(r) => write!(f, "(closure {r})"),
+            Self::Union(a, b) => write!(f, "(union {a} {b})"),
+            Self::Intersect(terms) => write!(f, "(intersect{})", spaced(terms)),
+            Self::Minus(a, b) => write!(f, "(minus {a} {b})"),
         }
     }
 }
@@ -380,7 +385,8 @@ impl FromStr for Term {
     }
 }
 
-const HEADS: &str = "union, intersect, minus, image, or match";
+const SETS: &str = "union, intersect, minus, image, accepted, or match";
+const RELATIONS: &str = "converse, closure, union, intersect, or minus";
 
 #[derive(Clone, Debug)]
 enum Form<'t> {
@@ -496,7 +502,7 @@ fn named(text: &str, at: usize, expected: &'static str) -> Result<Name, Error> {
 fn set(form: &Form) -> Result<Set, Error> {
     match form {
         Form::Word { text: "*", .. } => Ok(Set::All),
-        Form::Literal { text, .. } => Ok(Set::Claim((*text).to_owned())),
+        Form::Literal { text, .. } => Ok(Set::Literal((*text).to_owned())),
         Form::Word { at, text } => named(text, *at, "a set").map(Set::Named),
         Form::List { items, close, .. } => match items.as_slice() {
             [Form::Word { text, .. }, args @ ..] => match *text {
@@ -532,15 +538,22 @@ fn set(form: &Form) -> Result<Set, Error> {
                     [r] => relation(r).and_then(|_| unexpected("a set", None, *close)),
                     [] => unexpected("a relation", None, *close),
                 },
+                "accepted" => match args {
+                    [s, extra @ ..] => {
+                        let among = Box::new(set(s)?);
+                        closed(extra, *close).map(|()| Set::Accepted(among))
+                    }
+                    [] => unexpected("a set", None, *close),
+                },
                 "match" => match args {
                     [Form::Literal { text, .. }, extra @ ..] => {
                         closed(extra, *close).map(|()| Set::Match((*text).to_owned()))
                     }
                     _ => unexpected("a literal", args.first(), *close),
                 },
-                _ => unexpected(HEADS, items.first(), *close),
+                _ => unexpected(SETS, items.first(), *close),
             },
-            _ => unexpected(HEADS, items.first(), *close),
+            _ => unexpected(SETS, items.first(), *close),
         },
     }
 }
@@ -550,8 +563,8 @@ fn relation(form: &Form) -> Result<Rel, Error> {
         Form::Word { at, text } => named(text, *at, "a relation").map(Rel::Named),
         Form::Literal { .. } => unexpected("a relation", Some(form), None),
         Form::List { items, close, .. } => match items.as_slice() {
-            [Form::Word { text, .. }, args @ ..] if matches!(*text, "converse" | "closure") => {
-                match args {
+            [Form::Word { text, .. }, args @ ..] => match *text {
+                "converse" | "closure" => match args {
                     [r, extra @ ..] => {
                         let inner = Box::new(relation(r)?);
                         closed(extra, *close).map(|()| {
@@ -563,9 +576,33 @@ fn relation(form: &Form) -> Result<Rel, Error> {
                         })
                     }
                     [] => unexpected("a relation", None, *close),
-                }
-            }
-            _ => unexpected("converse or closure", items.first(), *close),
+                },
+                "union" | "minus" => match args {
+                    [a, b, extra @ ..] => {
+                        let left = Box::new(relation(a)?);
+                        let right = Box::new(relation(b)?);
+                        closed(extra, *close).map(|()| {
+                            if *text == "union" {
+                                Rel::Union(left, right)
+                            } else {
+                                Rel::Minus(left, right)
+                            }
+                        })
+                    }
+                    [a] => relation(a).and_then(|_| unexpected("a relation", None, *close)),
+                    [] => unexpected("a relation", None, *close),
+                },
+                "intersect" => args
+                    .iter()
+                    .map(relation)
+                    .collect::<Result<Vec<_>, _>>()
+                    .and_then(|terms| match (terms.is_empty(), close) {
+                        (false, Some(_)) => Ok(Rel::Intersect(terms)),
+                        (true, _) | (false, None) => unexpected("a relation", None, *close),
+                    }),
+                _ => unexpected(RELATIONS, items.first(), *close),
+            },
+            _ => unexpected(RELATIONS, items.first(), *close),
         },
     }
 }
@@ -575,13 +612,6 @@ fn finished<T>(term: T, next: Option<&Form>, stray: Option<usize>) -> Result<T, 
         (None, None) => Ok(term),
         _ => unexpected("the end of the query", next, stray),
     }
-}
-
-struct Structure<'g> {
-    claims: Vec<String>,
-    texts: BTreeMap<String, Vec<String>>,
-    sets: &'g BTreeMap<String, BTreeSet<String>>,
-    relations: &'g BTreeMap<String, Relation>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -601,48 +631,20 @@ impl fmt::Display for Unknown {
 
 impl std::error::Error for Unknown {}
 
-pub fn query(graph: &Graph, term: &Term) -> Result<Vec<String>, Unknown> {
-    let structure =
-        &Structure {
-            texts: graph
-                .order
-                .iter()
-                .filter(|id| graph.current.contains(*id))
-                .map(|id| {
-                    (
-                        id.clone(),
-                        [id.clone()]
-                            .into_iter()
-                            .chain(graph.numbers.get(id).map(|n| format!("px-{n}")))
-                            .chain(graph.claims.get(id).map(|parts| {
-                                String::from_utf8_lossy(&parts.statement).into_owned()
-                            }))
-                            .collect(),
-                    )
-                })
-                .collect(),
-            claims: graph
-                .order
-                .iter()
-                .filter(|id| graph.current.contains(*id))
-                .cloned()
-                .collect(),
-            sets: &graph.sets,
-            relations: &graph.relations,
-        };
+pub fn query(reconciliation: &Reconciliation, term: &Term) -> Result<Vec<String>, Unknown> {
     let created = |members: &BTreeSet<String>| -> Vec<String> {
-        structure
-            .claims
+        reconciliation
+            .order
             .iter()
-            .filter(|claim| members.contains(*claim))
+            .filter(|member| members.contains(*member))
             .cloned()
             .collect()
     };
     match term {
-        Term::Set(set) | Term::Sort(Key::Created, set) => Ok(created(&eval(set, structure)?)),
+        Term::Set(set) | Term::Sort(Key::Created, set) => Ok(created(&eval(set, reconciliation)?)),
         Term::Sort(Key::Topo(r), set) => {
-            let members = eval(set, structure)?;
-            let before: Relation = denote(&Rel::Closure(Box::new(r.clone())), structure)?
+            let members = eval(set, reconciliation)?;
+            let before: Relation = denote(&Rel::Closure(Box::new(r.clone())), reconciliation)?
                 .into_iter()
                 .filter(|(x, y)| x != y && members.contains(x) && members.contains(y))
                 .collect();
@@ -652,8 +654,8 @@ pub fn query(graph: &Graph, term: &Term) -> Result<Vec<String>, Unknown> {
                 .fold((Vec::new(), left.clone()), |(taken, left), _| {
                     let next = left
                         .iter()
-                        .position(|claim| {
-                            !before.iter().any(|(x, y)| y == claim && left.contains(x))
+                        .position(|member| {
+                            !before.iter().any(|(x, y)| y == member && left.contains(x))
                         })
                         .unwrap_or(0);
                     let (picked, rest): (Vec<_>, Vec<_>) = left
@@ -663,9 +665,9 @@ pub fn query(graph: &Graph, term: &Term) -> Result<Vec<String>, Unknown> {
                     (
                         taken
                             .into_iter()
-                            .chain(picked.into_iter().map(|(_, claim)| claim))
+                            .chain(picked.into_iter().map(|(_, member)| member))
                             .collect(),
-                        rest.into_iter().map(|(_, claim)| claim).collect(),
+                        rest.into_iter().map(|(_, member)| member).collect(),
                     )
                 })
                 .0)
@@ -673,56 +675,56 @@ pub fn query(graph: &Graph, term: &Term) -> Result<Vec<String>, Unknown> {
     }
 }
 
-fn eval(term: &Set, structure: &Structure<'_>) -> Result<BTreeSet<String>, Unknown> {
-    let all = || {
-        structure
-            .claims
-            .iter()
-            .cloned()
-            .collect::<BTreeSet<String>>()
+fn eval(term: &Set, reconciliation: &Reconciliation) -> Result<BTreeSet<String>, Unknown> {
+    let numbered = |claim: &String| {
+        reconciliation
+            .numbers
+            .get(claim)
+            .map(|number| format!("px-{number}"))
     };
     match term {
-        Set::All => Ok(all()),
-        Set::Claim(id) => Ok(structure
-            .claims
+        Set::All => Ok(reconciliation.claims.keys().cloned().collect()),
+        Set::Literal(id) => Ok(reconciliation
+            .order
             .iter()
-            .filter(|claim| {
-                *claim == id
-                    || structure
-                        .texts
-                        .get(*claim)
-                        .is_some_and(|texts| texts.iter().take(2).any(|name| name == id))
-            })
+            .filter(|member| *member == id || numbered(member).as_ref() == Some(id))
             .cloned()
             .collect()),
-        Set::Named(name) => structure
+        Set::Named(name) => reconciliation
             .sets
             .get(&name.0)
             .cloned()
             .ok_or_else(|| Unknown::Set(name.clone())),
-        Set::Union(a, b) => Ok(&eval(a, structure)? | &eval(b, structure)?),
-        Set::Intersect(terms) => terms
-            .iter()
-            .try_fold(all(), |claims, term| Ok(&claims & &eval(term, structure)?)),
-        Set::Minus(a, b) => Ok(&eval(a, structure)? - &eval(b, structure)?),
+        Set::Union(a, b) => Ok(&eval(a, reconciliation)? | &eval(b, reconciliation)?),
+        Set::Intersect(terms) => terms.iter().try_fold(
+            reconciliation.claims.keys().cloned().collect(),
+            |members: BTreeSet<String>, term| Ok(&members & &eval(term, reconciliation)?),
+        ),
+        Set::Minus(a, b) => Ok(&eval(a, reconciliation)? - &eval(b, reconciliation)?),
         Set::Image(r, s) => {
-            let pairs = denote(r, structure)?;
-            let from = eval(s, structure)?;
+            let pairs = denote(r, reconciliation)?;
+            let from = eval(s, reconciliation)?;
             Ok(pairs
                 .into_iter()
                 .filter(|(x, _)| from.contains(x))
                 .map(|(_, y)| y)
                 .collect())
         }
+        Set::Accepted(s) => Ok(accepted(reconciliation, &eval(s, reconciliation)?)),
         Set::Match(text) => {
             let needle = text.to_lowercase();
-            Ok(structure
-                .texts
+            Ok(reconciliation
+                .claims
                 .iter()
-                .filter(|(_, texts)| {
-                    texts
-                        .iter()
-                        .any(|haystack| haystack.to_lowercase().contains(&needle))
+                .filter(|(claim, parts)| {
+                    [
+                        Some((*claim).clone()),
+                        numbered(claim),
+                        Some(String::from_utf8_lossy(&parts.statement).into_owned()),
+                    ]
+                    .into_iter()
+                    .flatten()
+                    .any(|haystack| haystack.to_lowercase().contains(&needle))
                 })
                 .map(|(claim, _)| claim.clone())
                 .collect())
@@ -730,36 +732,28 @@ fn eval(term: &Set, structure: &Structure<'_>) -> Result<BTreeSet<String>, Unkno
     }
 }
 
-fn denote(term: &Rel, structure: &Structure<'_>) -> Result<Relation, Unknown> {
+fn denote(term: &Rel, reconciliation: &Reconciliation) -> Result<Relation, Unknown> {
     match term {
-        Rel::Named(name) => structure
-            .relations
-            .get(&name.0)
+        Rel::Named(name) => reconciliation
+            .relation(&name.0)
             .cloned()
             .ok_or_else(|| Unknown::Relation(name.clone())),
-        Rel::Converse(r) => Ok(denote(r, structure)?
+        Rel::Converse(r) => Ok(denote(r, reconciliation)?
             .into_iter()
             .map(|(x, y)| (y, x))
             .collect()),
-        Rel::Closure(r) => denote(r, structure).map(|r| {
-            match (0..=r.len()).try_fold(r.clone(), |s, _| {
-                let next: Relation = r
-                    .iter()
-                    .cloned()
-                    .chain(s.iter().flat_map(|(a, b)| {
-                        r.range((b.clone(), String::new())..)
-                            .take_while(move |(x, _)| x == b)
-                            .map(move |(_, c)| (a.clone(), c.clone()))
-                    }))
-                    .collect();
-                if next == s {
-                    ControlFlow::Break(s)
-                } else {
-                    ControlFlow::Continue(next)
-                }
-            }) {
-                ControlFlow::Break(s) | ControlFlow::Continue(s) => s,
-            }
-        }),
+        Rel::Closure(r) => denote(r, reconciliation).map(|r| closure(&r)),
+        Rel::Union(a, b) => Ok(&denote(a, reconciliation)? | &denote(b, reconciliation)?),
+        Rel::Minus(a, b) => Ok(&denote(a, reconciliation)? - &denote(b, reconciliation)?),
+        Rel::Intersect(terms) => terms
+            .iter()
+            .map(|term| denote(term, reconciliation))
+            .collect::<Result<Vec<Relation>, Unknown>>()
+            .map(|relations| {
+                relations
+                    .into_iter()
+                    .reduce(|met, relation| &met & &relation)
+                    .unwrap_or_default()
+            }),
     }
 }
