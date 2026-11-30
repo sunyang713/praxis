@@ -94,6 +94,7 @@ fn any_end_but_zero_or_one_is_no_answer_and_records_nothing() {
         &script(body),
         b"",
         limit,
+        Some(&by(&free())),
     )
     .unwrap()
     {
@@ -125,6 +126,41 @@ fn any_end_but_zero_or_one_is_no_answer_and_records_nothing() {
         ended(&mut store, "test \"$(wc -c)\" -gt 1048576", LIMIT),
         Ok(Exit::Accept),
         "a context larger than a pipe passes through whole"
+    );
+}
+
+#[test]
+fn a_machine_prints_on_a_run_that_gives_no_answer_the_answer_it_accepts() {
+    let mut store = store("machine-work", std::process::id());
+    let asks = script("tail -n 1 | grep -q '^the word$' && exit 0\nprintf 'the word'\nexit 2");
+    let a = claim(&mut store, &stated("a"));
+    let ran = crate::work(&store, &a, &id(&asks), LIMIT);
+    assert_eq!(
+        ran.as_ref().map_err(ToString::to_string),
+        Err(Refusal::NoBytes(id(&asks)).to_string()),
+        "the store holds no machine that no action names"
+    );
+    crate::assign(&mut store, &a, &asks, &by(&free())).unwrap();
+    let ran = crate::work(&store, &a, &id(&asks), LIMIT).unwrap();
+    assert_eq!(
+        (ran.end, ran.printed.as_slice()),
+        (End::Exit(2), b"the word".as_slice())
+    );
+    assert_eq!(
+        now(&store, &[&asks], SystemTime::now).accept.len(),
+        0,
+        "the run that gives no answer records nothing"
+    );
+    let offered = crate::execute(&mut store, &a, &asks, &ran.printed, LIMIT, None).unwrap();
+    assert!(
+        matches!(
+            offered,
+            Executed::Execution {
+                exit: Exit::Accept,
+                ..
+            }
+        ),
+        "{offered:?}"
     );
 }
 

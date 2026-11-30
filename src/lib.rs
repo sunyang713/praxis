@@ -192,13 +192,10 @@ pub fn judge(
     let read = reconcile(store, &At::Now(clock), &BTreeSet::new())?;
     let claim = named(&read, claim)?;
     let stated = context(&read.claims, &claim).ok_or_else(|| format!("no claim {claim}"))?;
-    Ok(execute(
-        store,
-        &claim,
-        &me.machine,
-        &signed(&me.key, &stated, word)?,
-        LIMIT,
-    )?)
+    let answer = signed(&me.key, &stated, word)?;
+    Ok(by(me, |by| {
+        execute(store, &claim, &me.machine, &answer, LIMIT, Some(by))
+    })?)
 }
 
 fn tagged(home: &Path, tag: &str) -> Result<PathBuf, String> {

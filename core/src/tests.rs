@@ -87,7 +87,7 @@ fn assign(store: &mut Store, claim: &str, machine: &Machine) -> String {
 }
 
 fn execute(store: &mut Store, claim: &str, machine: &Machine, answer: &[u8]) -> Executed {
-    crate::execute(store, claim, machine, answer, LIMIT).unwrap()
+    crate::execute(store, claim, machine, answer, LIMIT, Some(&by(&free()))).unwrap()
 }
 
 fn now(store: &Store, machines: &[&Machine], clock: Clock) -> Reconciliation {

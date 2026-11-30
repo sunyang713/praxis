@@ -252,7 +252,7 @@ fn time_mode_prints_the_action_read_beside_the_query() {
     let state = press(&mut conn, &dir, state, &plain("["));
     let shown = bar(&state, 200);
     assert!(
-        shown.ends_with(&format!("{} claim px-6 Ship the TUI soon", at(6))),
+        shown.ends_with(&format!("{} claim px-6 Ship the TUI soon", at(7))),
         "{shown}"
     );
     let state = press(&mut conn, &dir, state, &plain("["));
@@ -260,10 +260,16 @@ fn time_mode_prints_the_action_read_beside_the_query() {
     assert!(
         shown.contains(&format!(
             "{} execute px-2 {} accepted",
-            at(5),
+            at(6),
             praxis::short(&tester(&dir).id)
         )),
         "{shown}"
+    );
+    let state = press(&mut conn, &dir, state, &plain("["));
+    let shown = bar(&state, 200);
+    assert!(
+        shown.contains(&format!("{} assign px-2", at(5))),
+        "the assign written before the execution it was missing for: {shown}"
     );
     let state = press(&mut conn, &dir, state, &plain("[["));
     let shown = bar(&state, 200);
@@ -530,7 +536,10 @@ fn a_meaning_word_takes_its_states_color_and_the_rest_stays_plain() {
     let (mut conn, dir) = store("colors", 0);
     let claim = id(&conn, "px-1");
     praxis::judge(&mut conn, &tester(&dir), &claim, "yes", fixed).unwrap();
-    praxis_core::execute(&mut conn, &claim, &another(), b"no", LIMIT).unwrap();
+    praxis::by(&tester(&dir), |by| {
+        praxis_core::execute(&mut conn, &claim, &another(), b"no", LIMIT, Some(by))
+    })
+    .unwrap();
     let state = home(&conn, &dir);
     let state = press(
         &mut conn,

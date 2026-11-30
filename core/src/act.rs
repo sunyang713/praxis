@@ -201,7 +201,7 @@ pub fn revise(
                     Act::Claim { .. }
                     | Act::Revise { .. }
                     | Act::Execute { .. }
-                    | Act::Unassign { .. } => Vec::new(),
+                    | Act::Withdraw { .. } => Vec::new(),
                 })
             })
             .collect();
@@ -245,7 +245,7 @@ pub fn revise(
                             Act::Claim { .. }
                             | Act::Execute { .. }
                             | Act::Assign { .. }
-                            | Act::Unassign { .. } => Vec::new(),
+                            | Act::Withdraw { .. } => Vec::new(),
                         })
                         .chain(of.iter().cloned())
                         .collect(),
@@ -381,7 +381,7 @@ pub fn assign(store: &mut Store, claim: &str, machine: &Machine, by: &By<'_>) ->
     })
 }
 
-pub fn unassign(store: &mut Store, assigns: &[String], by: &By<'_>) -> Result<Wrote> {
+pub fn withdraw(store: &mut Store, assigns: &[String], by: &By<'_>) -> Result<Wrote> {
     acted(store, by, |_, log| {
         let assigned: Vec<&String> = log
             .actions
@@ -391,7 +391,7 @@ pub fn unassign(store: &mut Store, assigns: &[String], by: &By<'_>) -> Result<Wr
             .collect();
         Ok((
             vec![(
-                Act::Unassign {
+                Act::Withdraw {
                     assigns: assigns
                         .iter()
                         .map(|assign| {
@@ -407,20 +407,102 @@ pub fn unassign(store: &mut Store, assigns: &[String], by: &By<'_>) -> Result<Wr
     })
 }
 
+fn unspoken(log: &Log, machine: &str, claim: &str) -> Result<()> {
+    log.actions
+        .iter()
+        .find(|action| {
+            action.by == machine
+                && matches!(&action.act, Act::Execute { claim: on, .. } if on == claim)
+        })
+        .map_or(Ok(()), |_| {
+            Err(Error::Refused(Refusal::Spoke {
+                machine: machine.to_owned(),
+                claim: claim.to_owned(),
+            }))
+        })
+}
+
+fn stated(conn: Conn<'_>, log: &Log, claim: &str, machine: &str) -> Result<(Vec<u8>, Vec<u8>)> {
+    Ok((
+        bytes(conn, machine)?,
+        context(&log.claims, claim).ok_or_else(|| Error::NoClaim(claim.to_owned()))?,
+    ))
+}
+
+pub fn work(store: &Store, claim: &str, machine: &str, limit: Duration) -> Result<machine::Ran> {
+    let (command, stated) = store.read(|conn| {
+        let log = log::read(conn)?;
+        stated(conn, &log, &claimed(&log, claim)?, machine)
+    })?;
+    Ok(machine::run(
+        &store.dir,
+        &command,
+        [stated, record("answer", b"")].concat(),
+        Some(limit),
+    )?)
+}
+
 pub fn execute(
     store: &mut Store,
     claim: &str,
     machine: &Machine,
     answer: &[u8],
     limit: Duration,
+    assigned: Option<&By<'_>>,
 ) -> Result<Executed> {
     let dir = store.dir.clone();
-    let (claim, machine, command, stated) = store.write(|conn| {
+    let (claim, machine, command, stated, named) = store.write(|conn| {
         let log = log::read(conn)?;
         let claim = claimed(&log, claim)?;
         let machine = held(conn, machine)?;
-        let stated = context(&log.claims, &claim).ok_or_else(|| Error::NoClaim(claim.clone()))?;
-        Ok((claim, machine.clone(), bytes(conn, &machine)?, stated))
+        unspoken(&log, &machine, &claim)?;
+        let led = crate::reconcile::closure(
+            &log.actions
+                .iter()
+                .flat_map(|action| match &action.act {
+                    Act::Revise {
+                        revision,
+                        supersedes,
+                    } => supersedes
+                        .iter()
+                        .map(|superseded| (revision.clone(), superseded.clone()))
+                        .collect(),
+                    Act::Claim { .. }
+                    | Act::Execute { .. }
+                    | Act::Assign { .. }
+                    | Act::Withdraw { .. } => Vec::new(),
+                })
+                .collect(),
+        );
+        let withdrawn: BTreeSet<&String> = log
+            .actions
+            .iter()
+            .flat_map(|action| match &action.act {
+                Act::Withdraw { assigns } => assigns.iter().collect(),
+                Act::Claim { .. }
+                | Act::Revise { .. }
+                | Act::Execute { .. }
+                | Act::Assign { .. } => Vec::new(),
+            })
+            .collect();
+        let named = log.actions.iter().find_map(|action| match &action.act {
+            Act::Assign {
+                claim: on,
+                machine: to,
+            } if !withdrawn.contains(&action.id)
+                && (*on == claim || led.contains(&(claim.clone(), on.clone())))
+                && (*to == machine || led.contains(&(machine.clone(), to.clone()))) =>
+            {
+                Some(action.id.clone())
+            }
+            Act::Claim { .. }
+            | Act::Revise { .. }
+            | Act::Execute { .. }
+            | Act::Assign { .. }
+            | Act::Withdraw { .. } => None,
+        });
+        let (command, stated) = stated(conn, &log, &claim, &machine)?;
+        Ok((claim, machine, command, stated, named))
     })?;
     let input = [stated, record("answer", answer)].concat();
     let exit = match machine::run(&dir, &command, input, Some(limit))?.end {
@@ -430,15 +512,20 @@ pub fn execute(
     };
     match exit {
         Err(end) => Ok(Executed::NoAnswer(end)),
-        Ok(exit) => store.write(|conn| {
-            let log = log::read(conn)?;
-            let spoke = log.actions.iter().any(|action| {
-                action.by == machine
-                    && matches!(&action.act, Act::Execute { claim: on, .. } if *on == claim)
-            });
-            if spoke {
-                Err(Error::Refused(Refusal::Spoke { machine, claim }))
-            } else {
+        Ok(exit) => {
+            match (named, assigned) {
+                (Some(assign), _) => Ok(assign),
+                (None, Some(by)) => {
+                    assign(store, &claim, &Machine::Hash(machine.clone()), by).map(|wrote| wrote.id)
+                }
+                (None, None) => Err(Error::Refused(Refusal::NoAssign {
+                    machine: machine.clone(),
+                    claim: claim.clone(),
+                })),
+            }?;
+            store.write(|conn| {
+                let log = log::read(conn)?;
+                unspoken(&log, &machine, &claim)?;
                 let action = Action::new(
                     log::heads(&log.actions),
                     Act::Execute { claim, exit },
@@ -450,8 +537,8 @@ pub fn execute(
                     action: action.id,
                     exit,
                 })
-            }
-        }),
+            })
+        }
     }
 }
 
@@ -468,7 +555,7 @@ pub fn trace(store: &Store, execution: &str, mut out: impl Write) -> Result<()> 
             .ok_or_else(|| Error::NoExecution(execution.to_owned()))?;
         let stated = match &action.act {
             Act::Execute { claim, .. } => context(&log.claims, claim),
-            Act::Claim { .. } | Act::Revise { .. } | Act::Assign { .. } | Act::Unassign { .. } => {
+            Act::Claim { .. } | Act::Revise { .. } | Act::Assign { .. } | Act::Withdraw { .. } => {
                 None
             }
         }

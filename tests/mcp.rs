@@ -244,14 +244,15 @@ fn a_session_claims_judges_assigns_holds_and_revises() {
     assert_eq!(
         body(&rebuilt),
         [
-            "px-4 [not accepted] a, revised",
+            "px-4 [not accepted, unexecuted] a, revised",
             "px-5 [not accepted, unexecuted] {px-4} ⇒ px-2"
         ],
-        "the claim built again has the assignment of the claim it was built from"
+        "the revision is owed the word of the person who accepted the claim it supersedes, \
+         and the claim built again has the assignment of the claim it was built from"
     );
-    let (s, _) = ok(&mut store, s, "mutate", &json!({"unassign": [assign]}));
+    let (s, _) = ok(&mut store, s, "mutate", &json!({"withdraw": [assign]}));
     let (s, after) = ok(&mut store, s, "query", &json!({"q": "unexecuted"}));
-    assert_eq!(body(&after), ["nothing"]);
+    assert_eq!(body(&after), ["px-4 [not accepted, unexecuted] a, revised"]);
     let (s, emptied) = ok(
         &mut store,
         s,

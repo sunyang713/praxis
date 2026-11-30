@@ -159,7 +159,7 @@ pub fn reconcile(
             Act::Revise { .. }
             | Act::Execute { .. }
             | Act::Assign { .. }
-            | Act::Unassign { .. } => None,
+            | Act::Withdraw { .. } => None,
         })
         .collect();
     let counting: Vec<&Action> = actions
@@ -182,7 +182,7 @@ pub fn reconcile(
                     | Act::Revise { .. }
                     | Act::Execute { .. }
                     | Act::Assign { .. }
-                    | Act::Unassign { .. } => Vec::new(),
+                    | Act::Withdraw { .. } => Vec::new(),
                 })
                 .collect(),
         )
@@ -200,7 +200,7 @@ pub fn reconcile(
                 | Act::Revise { .. }
                 | Act::Execute { .. }
                 | Act::Assign { .. }
-                | Act::Unassign { .. } => None,
+                | Act::Withdraw { .. } => None,
             })
             .collect()
     };
@@ -209,7 +209,7 @@ pub fn reconcile(
     let removed: BTreeSet<&String> = counting
         .iter()
         .flat_map(|action| match &action.act {
-            Act::Unassign { assigns } => assigns.iter().collect(),
+            Act::Withdraw { assigns } => assigns.iter().collect(),
             Act::Claim { .. } | Act::Revise { .. } | Act::Execute { .. } | Act::Assign { .. } => {
                 Vec::new()
             }
@@ -248,7 +248,7 @@ pub fn reconcile(
                     })
                     .collect()
             }
-            Act::Claim { .. } | Act::Revise { .. } | Act::Execute { .. } | Act::Unassign { .. } => {
+            Act::Claim { .. } | Act::Revise { .. } | Act::Execute { .. } | Act::Withdraw { .. } => {
                 Vec::new()
             }
         })
@@ -257,7 +257,7 @@ pub fn reconcile(
         .iter()
         .filter_map(|action| match &action.act {
             Act::Execute { claim, .. } => Some((claim.clone(), action.by.clone())),
-            Act::Claim { .. } | Act::Revise { .. } | Act::Assign { .. } | Act::Unassign { .. } => {
+            Act::Claim { .. } | Act::Revise { .. } | Act::Assign { .. } | Act::Withdraw { .. } => {
                 None
             }
         })
@@ -275,7 +275,7 @@ pub fn reconcile(
                     .cloned()
                     .collect(),
                 Act::Assign { claim, machine } => vec![claim.clone(), machine.clone()],
-                Act::Unassign { .. } => Vec::new(),
+                Act::Withdraw { .. } => Vec::new(),
             }
             .into_iter()
             .chain([action.by.clone()])

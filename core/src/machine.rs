@@ -17,9 +17,11 @@ pub enum End {
 
 pub const GRACE: Duration = Duration::from_secs(2);
 
-pub(crate) struct Ran {
-    pub(crate) end: End,
-    pub(crate) trace: Vec<u8>,
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ran {
+    pub end: End,
+    pub trace: Vec<u8>,
+    pub printed: Vec<u8>,
 }
 
 enum Limit {
@@ -68,7 +70,7 @@ pub(crate) fn run(
             let mut child = Command::new(&path)
                 .process_group(0)
                 .stdin(Stdio::piped())
-                .stdout(Stdio::null())
+                .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
                 .spawn()?;
             let group = libc::pid_t::try_from(child.id()).map_err(std::io::Error::other)?;
@@ -76,17 +78,27 @@ pub(crate) fn run(
                 .stdin
                 .take()
                 .ok_or_else(|| std::io::Error::other("spawned without a stdin pipe"))?;
-            let mut err = child
-                .stderr
-                .take()
-                .ok_or_else(|| std::io::Error::other("spawned without a stderr pipe"))?;
+            let readers = [
+                child
+                    .stdout
+                    .take()
+                    .map(|out| -> Box<dyn Read + Send> { Box::new(out) }),
+                child
+                    .stderr
+                    .take()
+                    .map(|err| -> Box<dyn Read + Send> { Box::new(err) }),
+            ]
+            .map(|pipe| {
+                pipe.map(|mut pipe| {
+                    std::thread::spawn(move || {
+                        let mut read = Vec::new();
+                        pipe.read_to_end(&mut read).map(|_| read)
+                    })
+                })
+            });
             let writer = std::thread::spawn(move || match sink.write_all(&input) {
                 Err(e) if e.kind() == ErrorKind::BrokenPipe => Ok(()),
                 written => written,
-            });
-            let reader = std::thread::spawn(move || {
-                let mut trace = Vec::new();
-                err.read_to_end(&mut trace).map(|_| trace)
             });
             let (exit, exits) = mpsc::channel();
             std::thread::spawn(move || exit.send(child.wait()));
@@ -107,9 +119,17 @@ pub(crate) fn run(
             };
             signal(group, libc::SIGKILL)?;
             let (status, limited) = ended?;
-            let trace = reader.join().map_err(|panic| {
-                std::io::Error::other(format!("the trace's reader panicked: {panic:?}"))
-            })??;
+            let [printed, trace] = readers.map(|reader| {
+                reader
+                    .ok_or_else(|| std::io::Error::other("spawned without an output pipe"))
+                    .and_then(|reader| {
+                        reader.join().map_err(|panic| {
+                            std::io::Error::other(format!(
+                                "a reader of the machine's output panicked: {panic:?}"
+                            ))
+                        })?
+                    })
+            });
             writer.join().map_err(|panic| {
                 std::io::Error::other(format!("the context's writer panicked: {panic:?}"))
             })??;
@@ -123,7 +143,8 @@ pub(crate) fn run(
                         "{status}: neither an exit nor a signal"
                     ))),
                 }?,
-                trace,
+                trace: trace?,
+                printed: printed?,
             })
         });
     let removed = std::fs::remove_dir_all(&scratch);

@@ -195,7 +195,7 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
                     supersedes,
                 } => revision == claim || supersedes.contains(claim),
                 Act::Execute { claim: on, .. } | Act::Assign { claim: on, .. } => on == claim,
-                Act::Unassign { assigns: removed } => !removed.is_disjoint(
+                Act::Withdraw { assigns: removed } => !removed.is_disjoint(
                     &assigns
                         .iter()
                         .map(|assign| (*assign).clone())
@@ -233,7 +233,7 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
                 | Act::Revise { .. }
                 | Act::Execute { .. }
                 | Act::Assign { .. }
-                | Act::Unassign { .. } => None,
+                | Act::Withdraw { .. } => None,
             })
             .collect();
         if shown.is_empty() {
@@ -305,7 +305,7 @@ fn change(graph: &Reconciliation, action: &Action) -> String {
             crate::label(graph, claim),
             crate::short(machine)
         ),
-        Act::Unassign { assigns } => assigns
+        Act::Withdraw { assigns } => assigns
             .iter()
             .map(|assign| crate::short(assign))
             .collect::<Vec<_>>()

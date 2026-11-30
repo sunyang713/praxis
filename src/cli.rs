@@ -144,30 +144,36 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                             &claim,
                             &machine,
                             &worker,
-                            crate::LIMIT + GRACE,
+                            (crate::LIMIT + GRACE) * 2,
                             SystemTime::now,
                         )
                         .and_then(|leased| match leased {
                             Leased::Held(other) => Ok(format!("leased by {other}")),
-                            Leased::Token(_) => match execute(
-                                &mut store,
-                                &claim,
-                                &Machine::Hash(machine.clone()),
-                                b"",
-                                crate::LIMIT,
-                            ) {
-                                Ok(Executed::Execution {
-                                    exit: Exit::Accept, ..
-                                }) => Ok("accepted".to_owned()),
-                                Ok(Executed::Execution {
-                                    exit: Exit::Reject, ..
-                                }) => Ok("rejected".to_owned()),
-                                Ok(Executed::NoAnswer(end)) => Ok(format!("no answer, {end}")),
-                                Err(praxis_core::Error::Refused(refusal @ Refusal::NoBytes(_))) => {
-                                    Ok(format!("no answer, {refusal}"))
+                            Leased::Token(_) => {
+                                match praxis_core::work(&store, &claim, &machine, crate::LIMIT)
+                                    .and_then(|ran| {
+                                        execute(
+                                            &mut store,
+                                            &claim,
+                                            &Machine::Hash(machine.clone()),
+                                            &ran.printed,
+                                            crate::LIMIT,
+                                            None,
+                                        )
+                                    }) {
+                                    Ok(Executed::Execution {
+                                        exit: Exit::Accept, ..
+                                    }) => Ok("accepted".to_owned()),
+                                    Ok(Executed::Execution {
+                                        exit: Exit::Reject, ..
+                                    }) => Ok("rejected".to_owned()),
+                                    Ok(Executed::NoAnswer(end)) => Ok(format!("no answer, {end}")),
+                                    Err(praxis_core::Error::Refused(
+                                        refusal @ Refusal::NoBytes(_),
+                                    )) => Ok(format!("no answer, {refusal}")),
+                                    Err(e) => Err(e),
                                 }
-                                Err(e) => Err(e),
-                            },
+                            }
                         });
                         match outcome {
                             Err(e) => ControlFlow::Break(Err(e.into())),

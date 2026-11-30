@@ -1,7 +1,7 @@
 use crate::Person;
 use praxis_core::{
     Act, At, Clock, Executed, Exit, Parts, Place, Reconciliation, Revision, Store, Term, assign,
-    claim, open, query, revise, unassign,
+    claim, open, query, revise,
 };
 use serde::Deserialize;
 use serde_json::error::Category;
@@ -36,7 +36,7 @@ pub struct Mutation {
     machine: Option<String>,
     hold: Option<Vec<String>>,
     unhold: Option<Vec<String>>,
-    unassign: Option<Vec<String>>,
+    withdraw: Option<Vec<String>>,
     tag: Option<String>,
 }
 
@@ -57,7 +57,7 @@ const WRITE: &str = "a mutation is exactly one act: `statement`, or `premises` w
                      `conclusion` (claim); the same with `supersedes` (revise: a revision of \
                      those claims); `id` with `word` (execute: your signed yes or no on that \
                      claim); `id` with `machine` (assign); `machine` with `supersedes` (revise \
-                     those machines); `unassign`; `hold`; or `unhold`";
+                     those machines); `withdraw`; `hold`; or `unhold`";
 
 fn read(store: &Store, session: &Session) -> Result<Reconciliation, Failure> {
     crate::read(
@@ -223,10 +223,10 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
                     Act::Assign { claim: on, machine } => {
                         (on == claim).then(|| format!("assign, machine {}", crate::short(machine)))
                     }
-                    Act::Unassign { assigns: removed } => removed
+                    Act::Withdraw { assigns: removed } => removed
                         .iter()
                         .any(|assign| assigns.contains(assign))
-                        .then(|| "unassign".to_owned()),
+                        .then(|| "withdraw".to_owned()),
                 }
                 .map(|said| {
                     format!(
@@ -299,7 +299,7 @@ pub fn mutate(
         machine,
         hold,
         unhold,
-        unassign: assigns,
+        withdraw: assigns,
         tag,
     } = mutation;
     let session = Session {
@@ -386,7 +386,7 @@ pub fn mutate(
                 tagged(&|held, named| &held - &named, &texts)?
             }
             (false, None, None, None, None, None, None, Some(assigns)) => {
-                let wrote = crate::by(&me()?, |by| unassign(store, &assigns, by))?;
+                let wrote = crate::by(&me()?, |by| praxis_core::withdraw(store, &assigns, by))?;
                 (written(wrote), Touched::Nothing)
             }
             _ => Err(WRITE)?,
@@ -466,7 +466,7 @@ fn failure(id: &Value, code: i64, message: &str) -> Value {
 
 const QUERY: &str = "A query: an s-expression whose value is a sequence of claims and machines, read from the store as it is, in the machines this session's tag holds. The reply's first line names the store's last action and the tag; then one line per member, in creation order unless sorted: a claim as px-N, [how it reads], and its statement's first line, or for a claim with premises `{premises} ⇒ conclusion` or `{premises}, no conclusion` (a NOT); a machine as its hash.\n\nquery = S | (sort created S) | (sort (topo R) S)\nset = * | \"px-N\" | name | (union S S) | (intersect S ...) | (minus S S) | (image R S) | (accepted S) | (match \"text\")\nrelation = name | (converse R) | (closure R) | (union R R) | (intersect R ...) | (minus R R)\n\n`*` is every claim, replaced ones too. (accepted S) is the claims of S accepted among S: a claim with an accept by a held machine, or the conclusion of an accepted claim whose premises are all accepted. Relations: premise, conclusion, revision (claim to the claim it supersedes), each claim to claim; assignment, accept, reject, lease, each claim to machine. (image R S) is one step of R from S; (closure R) is R one or more times; (match \"t\") is the claims whose id, px-N, or statement contains t, ignoring case. A sort is outermost.\n\nNamed sets, each a query already made: replaced; current, (minus * replaced); accepted, (accepted current); contested, an accept and a reject; contradiction, the premises of an accepted NOT whose premises are all accepted; unexecuted, an assignment whose machine has not judged the claim; ready, unexecuted, current, and every premise accepted; leased.\n\nThe current claims: current. Not accepted: (minus current accepted). Premises of x: (image premise \"x\"). What concludes x: (image (converse conclusion) \"x\"). The machines that accepted x: (image accept \"x\"). Assigned to a machine: (image (converse assignment) \"<hash>\").";
 
-const MUTATE: &str = "Writes to the Praxis log, after the store's last action. Each call is exactly one act, picked by the fields given; the log only grows and no entry changes. Every action is by your machine, the one that checks your SSH key, and carries your signature over it. A reference to a claim is its px-N or its id; a machine is a file's path, read as its bytes, or a 64-hex hash.\n- {statement}: a claim that states those words.\n- {premises, conclusion}: a claim that its premises give its conclusion. It has no statement, and its conclusion has no premises of its own.\n- {premises}: a NOT, the claim that its premises are not all true.\n- any of those with {supersedes}: a revision that supersedes those claims. Each claim that names a superseded claim as a premise is built again with the revision as that premise, and every assignment of the claim it was built from applies to it.\n- {id, word}: your execution on the claim: `yes` accepts it and `no` rejects it, signed with your key. You speak once on a claim. No act withdraws an accept: to say a claim c is untrue, accept the NOT of c, {premises: [c]}.\n- {id, machine}: an assignment, so that a worker offers answers to the machine on the claim and each revision of it.\n- {unassign: [assign actions]}: removes those assignments.\n- {machine, supersedes}: a revision of those machines to a file's bytes.\n- {hold: [machines]} or {unhold: [machines]}: adds machines to this session's tag, or takes them out. A tag is the set of machines whose actions count for you; it is yours and is no part of the log. Without a tag's file, the tag holds your machine alone.\n`tag` on any call picks the tag this session reads in from then on.\nThe same statement, premises, and conclusion are the same claim, so writing one that exists returns it.";
+const MUTATE: &str = "Writes to the Praxis log, after the store's last action. Each call is exactly one act, picked by the fields given; the log only grows and no entry changes. Every action is by your machine, the one that checks your SSH key, and carries your signature over it. A reference to a claim is its px-N or its id; a machine is a file's path, read as its bytes, or a 64-hex hash.\n- {statement}: a claim that states those words.\n- {premises, conclusion}: a claim that its premises give its conclusion. It has no statement, and its conclusion has no premises of its own.\n- {premises}: a NOT, the claim that its premises are not all true.\n- any of those with {supersedes}: a revision that supersedes those claims. Each claim that names a superseded claim as a premise is built again with the revision as that premise, and every assignment of the claim it was built from applies to it.\n- {id, word}: your execution on the claim: `yes` accepts it and `no` rejects it, signed with your key. Where no assignment names your machine on the claim, one is written first, so each revision of the claim is unexecuted for you until you speak on it. You speak once on a claim. No act withdraws an accept: to say a claim c is untrue, accept the NOT of c, {premises: [c]}.\n- {id, machine}: an assignment, so that a worker offers answers to the machine on the claim and each revision of it.\n- {withdraw: [assign actions]}: removes those assignments.\n- {machine, supersedes}: a revision of those machines to a file's bytes.\n- {hold: [machines]} or {unhold: [machines]}: adds machines to this session's tag, or takes them out. A tag is the set of machines whose actions count for you; it is yours and is no part of the log. Without a tag's file, the tag holds your machine alone.\n`tag` on any call picks the tag this session reads in from then on.\nThe same statement, premises, and conclusion are the same claim, so writing one that exists returns it.";
 
 pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Option<Value>) {
     match Some(line)
@@ -542,7 +542,7 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                                     "machine": {"type": "string", "description": "A machine: a file's path or a hash."},
                                     "hold": {"type": "array", "items": {"type": "string"}, "description": "Machines to add to the tag: files' paths or hashes."},
                                     "unhold": {"type": "array", "items": {"type": "string"}, "description": "Machines to take out of the tag: files' paths or hashes."},
-                                    "unassign": {"type": "array", "items": {"type": "string"}, "description": "The assign actions whose assignments to remove."},
+                                    "withdraw": {"type": "array", "items": {"type": "string"}, "description": "The assign actions whose assignments to remove."},
                                     "tag": {"type": "string", "description": "A tag's name; this session reads in it from then on."}
                                 },
                                 "additionalProperties": false

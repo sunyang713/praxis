@@ -207,7 +207,7 @@ fn m_assigns_the_focused_claims_and_w_works_the_claims_on_screen() {
             | Act::Revise { .. }
             | Act::Execute { .. }
             | Act::Assign { .. }
-            | Act::Unassign { .. } => None,
+            | Act::Withdraw { .. } => None,
         })
         .collect();
     assert_eq!(

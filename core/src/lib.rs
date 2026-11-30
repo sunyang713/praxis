@@ -12,11 +12,11 @@ mod store;
 mod tests;
 
 pub use act::{
-    By, Executed, Machine, Revision, Wrote, assign, claim, execute, revise, trace, unassign,
+    By, Executed, Machine, Revision, Wrote, assign, claim, execute, revise, trace, withdraw, work,
 };
 pub use context::{context, record};
 pub use entry::{Act, Action, Exit, Parts};
-pub use machine::{End, GRACE};
+pub use machine::{End, GRACE, Ran};
 pub use query::{Key, Name, Rel, Set, Term, Unknown, query};
 pub use reconcile::{
     At, Cause, Provenance, Reason, Reconciliation, Relation, Worse, accepted, diff, reconcile,
@@ -50,6 +50,7 @@ pub enum Refusal {
     NoBytes(String),
     NotAccepted { machine: String, end: End },
     Spoke { machine: String, claim: String },
+    NoAssign { machine: String, claim: String },
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -105,6 +106,10 @@ impl fmt::Display for Refusal {
             Self::Spoke { machine, claim } => write!(
                 f,
                 "the machine {machine} already has an execution on the claim {claim}"
+            ),
+            Self::NoAssign { machine, claim } => write!(
+                f,
+                "no assign names the machine {machine} on the claim {claim}, and none was given to write"
             ),
         }
     }

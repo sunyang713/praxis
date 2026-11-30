@@ -7,7 +7,7 @@ This file is the design, and the code follows it. Every implementation detail is
 ```mermaid
 flowchart TB
   ifc["interfaces: a person, an LLM session, a script, a worker"]
-  log[("the log: claim, revise, execute, assign, unassign")]
+  log[("the log: claim, revise, execute, assign, withdraw")]
   m["machine: one command, a pure function"]
   rec["reconcile: a set of actions and a set of machines"]
   rd["a reconciliation: the relations, and accepted"]
@@ -37,7 +37,7 @@ The interfaces write actions to the log, and the log runs an action's machine on
 | The promise | Praxis represents what its machines answered, never the world itself. A claim is accepted only because an execution accepted that exact claim, or because it follows from accepted claims. Every execution is kept forever, and the graph says nothing beyond that. |
 | The reader's machines | The log is shared testimony, and which machines to believe is the reader's: accepted has no absolute form, a set of machines is an argument of `reconcile`, and no action writes one. |
 | The logic is the graph's | How accepted flows through premises (AND) and through several claims with one conclusion (OR), modus ponens, and the reading of a contradiction are fixed. Each claim written in that logic, a claim with premises or a NOT, is a claim a machine accepts. |
-| No order beside what actions name | Every reading is a function of a set of actions. An order comes only from what an action names: the actions it was written after, the claims a revision supersedes, the `assign` actions an `unassign` removes. No reading depends on the order in which actions arrived. |
+| No order beside what actions name | Every reading is a function of a set of actions. An order comes only from what an action names: the actions it was written after, the claims a revision supersedes, the `assign` actions a `withdraw` removes. No reading depends on the order in which actions arrived. |
 | Closed actions, open readings | The log's actions are a closed set of five. Every reading is a function of them, and no reading adds an action. Truth is monotone: among every claim, accepted reads no revision and no assignment, and it never shrinks as actions or machines are added. |
 | Each change at its own rate | An assignment changes as intent changes; which worker works on what, and when, changes as fast as work does and lives in the lease and in the query a worker reads, never in the log. |
 | No names | Every reference is a hash, or a store's own number for a claim. A machine is the hash of its bytes, so an edit makes another machine, which a revision relates to the first. Nothing is found by a file's name. |
@@ -68,12 +68,12 @@ Each word below names one thing, in this file and in every interface. A thing wi
 | entry | NOT | a claim with premises and no conclusion: its premises are not all true |
 | entry | machine | a command that judges one claim with one offered answer, named by the hash of its bytes (Machines) |
 | entry | answer | the bytes offered to a machine with a claim's context |
-| action | action | one entry of the log, done by being written. It names the actions it was written after, its type in the imperative present, `claim`, `revise`, `execute`, `assign`, or `unassign`, the machine it is by, and an answer |
+| action | action | one entry of the log, done by being written. It names the actions it was written after, its type in the imperative present, `claim`, `revise`, `execute`, `assign`, or `withdraw`, the machine it is by, and an answer |
 | action | log | a store's set of actions, in which nothing changes |
 | reading | execution | what an `execute` action records: a machine, a claim, an answer, and the exit code |
 | reading | accept | an execution that exits 0 |
 | reading | reject | an execution that exits 1 |
-| reading | assignment | a claim and a machine that an `assign` action names and no `unassign` action removes: the machine is to run on the claim |
+| reading | assignment | a claim and a machine that an `assign` action names and no `withdraw` action removes: the machine is to run on the claim |
 | reading | unexecuted | an assignment whose machine has no execution on its claim |
 | reading | revision | a claim or a machine that a `revise` action names as superseding another |
 | reading | replaced | a claim that a revision supersedes and that does not supersede that revision in turn: at once when the claim is not accepted, and otherwise once the revision is accepted |
@@ -243,7 +243,7 @@ A claim reads one of three ways: not accepted; accepted; or accepted and resting
 
 #### Truth over time
 
-A claim's statement, premises, and conclusion are part of its hash, so they are fixed when it is made, and a change is a new claim. A `revise` action names a revision and each claim it supersedes, as an `unassign` names its `assign` actions, after W3C PROV's `wasRevisionOf`. The earlier claim keeps what it had, its accepts among them. A premise is pinned: a claim whose premise is revised still names the premise it was made with. Knowledge grows by new claims and by revisions, and nothing is changed in place.
+A claim's statement, premises, and conclusion are part of its hash, so they are fixed when it is made, and a change is a new claim. A `revise` action names a revision and each claim it supersedes, as a `withdraw` names its `assign` actions, after W3C PROV's `wasRevisionOf`. The earlier claim keeps what it had, its accepts among them. A premise is pinned: a claim whose premise is revised still names the premise it was made with. Knowledge grows by new claims and by revisions, and nothing is changed in place.
 
 No reading of a revision reads an order. Two revisions of one claim, made unseen by each other, both stand, and a later claim that supersedes both joins them. A revision is a view for planning and display: `(accepted *)` reads none.
 
@@ -259,7 +259,7 @@ A revision counts in a reconciliation in two steps. A claim x is a revision of a
 
 Restating an earlier claim gives that earlier claim, so a way back that leaves the later claim replaced is a new claim that pins itself, such as "the fleet has 100 nodes from 28 November", and never a restatement.
 
-A machine is revised the same way. An edit to a machine's bytes makes another machine with another hash, and a `revise` action names the new machine and the one it supersedes. An execution names the exact machine that judged, so a revision of a machine leaves every execution as it stands. A machine's revision carries its assignments forward and does nothing else (Assignments and the reader's machines). An assignment is no entry and has no revision: an `assign` puts it in force and an `unassign` removes it.
+A machine is revised the same way. An edit to a machine's bytes makes another machine with another hash, and a `revise` action names the new machine and the one it supersedes. An execution names the exact machine that judged, so a revision of a machine leaves every execution as it stands. A machine's revision carries its assignments forward and does nothing else (Assignments and the reader's machines). An assignment is no entry and has no revision: an `assign` puts it in force and a `withdraw` removes it.
 
 A revision starts work, and a change is one revision with the work it starts. In the act that writes a revision of a claim, each claim that names the superseded claim as a premise, and that no claim supersedes, is built again: a new claim with the revision in that premise's place and the same conclusion, and a `revise` action in which it supersedes the claim it was built from. Every assignment of the claim it was built from applies to it, and it has no execution yet, so each of those assignments is unexecuted. A machine accepts it or rejects it, and a machine writes no claim. A claim that the work calls for, such as a revision of the conclusion or a NOT, comes through an interface: a person, a worker, or the ingest writes it. A revision of a conclusion starts the same work one claim further on, and the change has ended when no unexecuted assignment among the current claims has every premise of its claim accepted.
 
@@ -269,12 +269,12 @@ The assignments say which machines are to run on which claims, and a reader's se
 
 | Thing | Holds | Written by |
 |---|---|---|
-| The assignments | a claim and a machine: the machine is to run on the claim | `assign`, one at a time; `unassign` removes the assignments whose `assign` actions it names |
+| The assignments | a claim and a machine: the machine is to run on the claim | `assign`, one at a time; `withdraw` removes the assignments whose `assign` actions it names |
 | A set of machines | the machines a reader believes | no action: it is an argument of `reconcile`, and an interface keeps a person's tags for the sets the person uses |
 
-Every action carries the machine it is by. An action counts in a reconciliation when the reconciliation holds that machine and the machine, run again on the action and its answer, ends as the action says (The log). For an `execute` that machine is the one that judged. A `revise`, an `assign`, and an `unassign` each count only by that rule, so another party's actions steer a reader's current claims and assignments only when the reader holds that party's machine. A claim exists for every reader once written, and the machine its `claim` action is by filters nothing.
+Every action carries the machine it is by. An action counts in a reconciliation when the reconciliation holds that machine and the machine, run again on the action and its answer, ends as the action says (The log). For an `execute` that machine is the one that judged. A `revise`, an `assign`, and a `withdraw` each count only by that rule, so another party's actions steer a reader's current claims and assignments only when the reader holds that party's machine. A claim exists for every reader once written, and the machine its `claim` action is by filters nothing.
 
-`assignment (claim, machine)` is read in a reconciliation from the `assign` actions that count and that no counting `unassign` names:
+`assignment (claim, machine)` is read in a reconciliation from the `assign` actions that count and that no counting `withdraw` names:
 
 | An assignment of machine m to claim c applies to | Rule |
 |---|---|
@@ -293,7 +293,7 @@ Nothing is grandfathered. A machine that is to start with no history is assigned
 
 Two sets of machines differ only in the machines they hold, and all read the one set of claims: "commit A runs" is one claim, assigned to the machine of prod's deployer and to the machine of beta's, and no set of machines holds claims of its own. Sets compose by union in the interface that keeps them. No set stands before another: an accept counted in one forces nothing in another, and which one a person works first is that person's.
 
-The assignments are the one reading that shrinks, and only planning reads them. They form an observed-remove set: the `assign` actions and the `unassign` actions only grow, each `unassign` removes the `assign` actions it names and no other, and an `assign` written in another store at the same time survives the merge. So stores converge by the union of their actions, the log only grows, and truth stays monotone, since `(accepted *)` reads no assignment.
+The assignments are the one reading that shrinks, and only planning reads them. They form an observed-remove set: the `assign` actions and the `withdraw` actions only grow, each `withdraw` removes the `assign` actions it names and no other, and an `assign` written in another store at the same time survives the merge. So stores converge by the union of their actions, the log only grows, and truth stays monotone, since `(accepted *)` reads no assignment.
 
 A person's accept counts in every reconciliation that holds the person's machine, so one accept serves every set that holds it. Accepting a claim by hand writes the person's execution, and an assignment of the claim to the person's machine when the person is to see the claim among their unexecuted assignments.
 
@@ -604,7 +604,7 @@ The log is a store's set of actions, and nothing in it changes. Its actions are 
 | `revise` | a revision and each entry it supersedes: claims, or machines. For a claim, each claim built again is a `claim` action and a `revise` action of its own, in the same act |
 | `execute` | an execution: a claim, the exit code 0 or 1, the machine that judged, and the answer it judged |
 | `assign` | an assignment: a claim and a machine |
-| `unassign` | the `assign` actions whose assignments it removes |
+| `withdraw` | the `assign` actions whose assignments it removes |
 
 No action declares a set of machines: belief is the reader's and is no testimony.
 
@@ -613,8 +613,8 @@ An action is an entry, in the one form every entry takes (A claim's parts): `act
 | Line | Holds |
 |---|---|
 | `after <action id>` | each action it was written after, in the order of the ids; a store's first action has none |
-| `type <word>` | `claim`, `revise`, `execute`, `assign`, or `unassign` |
-| the type's lines | `claim`: `claim <id>`. `revise`: `revision <id>`, then `supersedes <id>` for each entry it supersedes, in the order of the ids. `execute`: `claim <id>`, then `exit <code>`. `assign`: `claim <id>`, then `machine <hash>`. `unassign`: `assign <action id>` for each, in the order of the ids |
+| `type <word>` | `claim`, `revise`, `execute`, `assign`, or `withdraw` |
+| the type's lines | `claim`: `claim <id>`. `revise`: `revision <id>`, then `supersedes <id>` for each entry it supersedes, in the order of the ids. `execute`: `claim <id>`, then `exit <code>`. `assign`: `claim <id>`, then `machine <hash>`. `withdraw`: `assign <action id>` for each, in the order of the ids |
 | `by <machine hash>` | the machine the action is by |
 | `answer <hash>` | the answer offered to that machine |
 
@@ -629,9 +629,9 @@ Every action carries a machine and an answer, and the machine is run before the 
 
 So an `execute` is its machine's judgment of a claim, and every other action is accepted by its machine: a person's machine accepts an action that carries the person's signature over it, and the what-if machine accepts any. Machines are pure, so any store runs an action's machine again to the same end. A store runs each action of its own before it writes it. A store that takes in another store's actions takes them all, and an action counts in a reconciliation only when the reconciliation holds its machine and that machine, run again, ends as the action says; an action that fails that check counts in no reading. The result of a run is the same on every store, so a store may keep it.
 
-One store's writes are in one order. A write is one transaction, and its action names, as `after`, each action of the store that no other action of the store names: one action, or several just after the store took in another store's. So two writers on one store never fork it, a partition is another store, and two stores' actions meet only when one store takes in the other's. An act that writes several actions chains them, each naming the one before. `after` serves no reading of truth and has four uses: two acts with the same parts stay two actions, so an assignment made again after an `unassign` is in force; a store's past is read as an action and every action before it; an action's id holds the ids it names, so no action is backdated or dropped unseen; and two stores find what each lacks by walking back from their last actions. Where a sequence needs an order, the order of the actions is that each action comes after those it names, with ties in the order of the ids.
+One store's writes are in one order. A write is one transaction, and its action names, as `after`, each action of the store that no other action of the store names: one action, or several just after the store took in another store's. So two writers on one store never fork it, a partition is another store, and two stores' actions meet only when one store takes in the other's. An act that writes several actions chains them, each naming the one before. `after` serves no reading of truth and has four uses: two acts with the same parts stay two actions, so an assignment made again after a `withdraw` is in force; a store's past is read as an action and every action before it; an action's id holds the ids it names, so no action is backdated or dropped unseen; and two stores find what each lacks by walking back from their last actions. Where a sequence needs an order, the order of the actions is that each action comes after those it names, with ties in the order of the ids.
 
-The log refuses a claim whose parts break a claim's shape (A claim's parts), a premise or a conclusion that is no claim, an assignment whose claim is no claim, an `unassign` that names an action that is no `assign`, a revision that supersedes itself, a revision across kinds, an action its machine does not accept, and an `execute` of a machine on a claim on which the store already holds that machine's execution. A hash's kind is read from the actions: a claim is a hash that a `claim` action made, and a machine is one that an action is by, or that an `assign` or a revision of a machine names. A machine's bytes enter the CAS in the act that first names the machine, and an answer's in the act that offers it.
+The log refuses a claim whose parts break a claim's shape (A claim's parts), a premise or a conclusion that is no claim, an assignment whose claim is no claim, a `withdraw` that names an action that is no `assign`, a revision that supersedes itself, a revision across kinds, an action its machine does not accept, and an `execute` of a machine on a claim on which the store already holds that machine's execution. A hash's kind is read from the actions: a claim is a hash that a `claim` action made, and a machine is one that an action is by, or that an `assign` or a revision of a machine names. A machine's bytes enter the CAS in the act that first names the machine, and an answer's in the act that offers it.
 
 ### The lease
 
@@ -657,13 +657,14 @@ A machine is one command: its bytes, named by their hash, which the core runs fr
 
 The exit codes are those of `test`, which "exits with one of the following values": 0, "expression evaluated to true"; 1, "expression evaluated to false or expression was missing"; and more than 1, "An error occurred" [4].
 
-A machine is a pure function of its stdin. It reads no clock, no network, and no file, it leads its own process group, and when it exits, whatever it left in its group is killed, so a machine has no side channels and writes nothing to the graph, which its process's isolation holds. A machine names every setting in its own bytes, so a change to a setting makes another machine. Nothing reads a machine's stdout.
+On a context and an answer for which it exits 0 or 1, a machine is a pure function of its stdin: it reads no clock, no network, and no file, so any store that runs it again on those bytes gets the same end. It leads its own process group, and when it exits, whatever it left in its group is killed, so a machine writes nothing to the graph. A machine names every setting in its own bytes, so a change to a setting makes another machine. A run that gives no answer records nothing, so in that run alone a machine may do work: a machine whose bytes hold a prompt, a model's call, and a key's check asks its model, signs the model's word, and prints on stdout the answer it then takes. `work` gives a worker what a machine printed (A worker's loop), and `execute` reads no stdout.
 
 | Machine | The answer it takes | It exits |
 |---|---|---|
 | a calculator | none: the empty answer | 0 when the claim's arithmetic holds, 1 when it does not |
 | a proof checker | a proof | 0 on a proof of the claim; more than 1 on bytes that prove nothing |
 | a person's machine | the person's signed word | 0 on a signed yes, 1 on a signed no, more than 1 when the signature is not the key's |
+| a model's machine | its model's signed word | 0 on a signed yes, 1 on a signed no; more than 1 on the empty answer, with the signed word on stdout when its model gave one |
 | the what-if machine | any | 0 |
 
 An offered answer that is no valid answer ends other than 0 or 1 and records nothing; exit 1 is a valid answer that says no.
@@ -674,7 +675,7 @@ An offered answer that is no valid answer ends other than 0 or 1 and records not
 | exit 1 | an execution that rejects |
 | any other exit, a signal, or the time limit | no answer: nothing is recorded, and the assignment is unexecuted still. At the time limit, SIGTERM goes to the group, then SIGKILL after a grace |
 
-A person is a machine whose bytes hold one public key and check a signature against it, so a person's id is the hash of those bytes, as any machine's id is. An interface builds the person's machine once, from a key the person already holds, signs at its boundary with that key, as git signs with one, and afterwards names the person by the machine's hash. A person who changes keys revises their machine, and the revision carries their assignments forward. A deployer, a monitor, and a model's session are each a key in the same way: what cannot be computed again enters as a key's signed word.
+A person is a machine whose bytes hold one public key and check a signature against it, so a person's id is the hash of those bytes, as any machine's id is. An interface builds the person's machine once, from a key the person already holds, signs at its boundary with that key, as git signs with one, and afterwards names the person by the machine's hash. A person who changes keys revises their machine, and the revision carries their assignments forward. A deployer, a monitor, and a model's session are each a key in the same way: what cannot be computed again enters as a key's signed word. One key stands for one model and one prompt, so another prompt is another machine, and the prompt in a machine's bytes says what the key's holder is to do and proves nothing of what the holder did.
 
 A machine's trace is its stderr, and its format is the machine's: Praxis reads none, and an interface shows a trace's bytes as the machine wrote them. No action records a trace, since any store gets it by running the machine again on the same context and answer. A worker's record of its own work is the worker's: what a machine is to check of it is part of the answer the worker offers, in the format its machine reads, and the rest stays outside Praxis.
 
@@ -702,11 +703,13 @@ An assignment is unexecuted in a reconciliation when it is in the reconciliation
 
 ### An execution's steps
 
-`execute (claim, machine, answer)` is the only path that judges a claim, and the core runs nothing else of a machine's but the check of an action's own machine (The log).
+`execute (claim, machine, answer)` is the only path that judges a claim. Besides it, the core runs a machine only to check an action's own machine (The log) and, for a worker, in `work`.
+
+Every execution is under an assignment. An `assign` names the machine on the claim when no `withdraw` names it, its machine is the machine or one the machine revises, and its claim is the claim or one the claim revises; the check reads every `assign`, `withdraw`, and `revise` of the log, whichever machine each is by, since the log reads no set of machines. Where none does, `execute` writes that `assign` first, by the machine and the answer its caller gives for it, and refuses when its caller gives none. So no judgment stands apart from an assignment, and a claim built again from a judged claim is unexecuted for each machine that judged it, a person's among them.
 
 1. Build the context from the claim and the offered answer.
 2. Start the machine's bytes on the context, under the time limit.
-3. On exit 0 or 1, store the answer in the CAS and write the `execute` action after the store's last action, in one transaction that refuses it when the machine already has an execution on the claim. On any other end, write nothing, and say that the machine gave no answer.
+3. On exit 0 or 1, write the `assign` where none names the machine on the claim, then store the answer in the CAS and write the `execute` action after the store's last action, in one transaction that refuses it when the machine already has an execution on the claim. On any other end, write nothing, and say that the machine gave no answer.
 
 ### A worker's loop
 
@@ -717,7 +720,7 @@ A worker is an interface, and its loop is its own:
 3. Do the work, renewing the lease, and offer the answer with `execute`.
 4. Go to 1.
 
-The simplest worker does no work: it offers the empty answer to machines that take none, such as a calculator. The readings do not depend on the order of the executions, so a worker takes assignments in any order. Each pass reads the store again, so an assignment that an execution makes ready is also worked. In one pass a worker does not offer again to an assignment whose machine gave no answer, since a pass has to end. The core starts no worker; when to work, and how much, belongs to whoever starts one.
+The simplest worker's work is `work (claim, machine)`: the core runs the machine on the claim's context with the empty answer, writes nothing, and gives the worker what the machine printed, which the worker offers. A machine that prints nothing, such as a calculator, is offered the empty answer. The readings do not depend on the order of the executions, so a worker takes assignments in any order. Each pass reads the store again, so an assignment that an execution makes ready is also worked. In one pass a worker does not offer again to an assignment whose machine gave no answer, since a pass has to end. The core starts no worker; when to work, and how much, belongs to whoever starts one.
 
 ## Many stores
 
@@ -823,8 +826,9 @@ Each interface translates its own protocol into `core`'s functions and reaches n
 | `claim` | a statement, or premises and a conclusion | the claim |
 | `revise` | a claim's parts and the claims it supersedes, or a machine's bytes and the machines it supersedes | the revision |
 | `assign` | a claim, and a machine by its hash or its bytes | the assignment |
-| `unassign` | the `assign` actions to remove | — |
-| `execute` | a claim, a machine, an answer, and the time limit | the execution, or that the machine gave no answer |
+| `withdraw` | the `assign` actions to remove | — |
+| `execute` | a claim, a machine, an answer, the time limit, and at most a machine and its answer for an `assign` that is missing | the execution, or that the machine gave no answer |
+| `work` | a claim, a machine, and the time limit | how the machine ended on the empty answer, its trace, and what it printed; nothing is written |
 | `lease` | a claim, a machine, the worker, the period, and a clock | the fencing token, or the worker that holds the lease |
 | `reconcile` | a store as it is, or a store and one of its actions, for that action and every action before it; and a set of machines | the reconciliation: each claim with its parts and its `px-N`, the relations a query reads, and `accepted` |
 | `query` | a reconciliation and a term | a sequence of claims and machines |

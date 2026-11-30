@@ -103,7 +103,7 @@ pub enum Act {
         claim: String,
         machine: String,
     },
-    Unassign {
+    Withdraw {
         assigns: BTreeSet<String>,
     },
 }
@@ -115,7 +115,7 @@ impl Act {
             Self::Revise { .. } => "revise",
             Self::Execute { .. } => "execute",
             Self::Assign { .. } => "assign",
-            Self::Unassign { .. } => "unassign",
+            Self::Withdraw { .. } => "withdraw",
         }
     }
 }
@@ -143,7 +143,7 @@ pub(crate) fn lines(after: &BTreeSet<String>, act: &Act, by: &str) -> String {
             Act::Assign { claim, machine } => {
                 vec![("claim", claim.clone()), ("machine", machine.clone())]
             }
-            Act::Unassign { assigns } => assigns
+            Act::Withdraw { assigns } => assigns
                 .iter()
                 .map(|assign| ("assign", assign.clone()))
                 .collect(),
@@ -223,8 +223,8 @@ impl std::str::FromStr for Action {
                                     machine: (*machine).to_owned(),
                                 })
                             }
-                            ("unassign", assigns) => {
-                                all(assigns, "assign").map(|assigns| Act::Unassign { assigns })
+                            ("withdraw", assigns) => {
+                                all(assigns, "assign").map(|assigns| Act::Withdraw { assigns })
                             }
                             _ => None,
                         }

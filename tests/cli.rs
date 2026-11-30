@@ -90,7 +90,8 @@ fn hold_assign_and_work_find_the_store_from_where_they_start() {
     let deep = project.join("a/b");
     std::fs::create_dir_all(&deep).unwrap();
     let mut store = praxis_core::open(Place::At(&project)).unwrap();
-    let claim = claim(&mut store, &stated("Peak load is 60,000"));
+    let [claim, second] = ["Peak load is 60,000", "Capacity is 100,000"]
+        .map(|statement| claim(&mut store, &stated(statement)));
     let script = "#!/bin/sh\ncat >/dev/null\nexit 0\n";
     std::fs::write(deep.join("accepts"), script).unwrap();
     let machine = praxis_core::hash(script.as_bytes());
@@ -120,6 +121,25 @@ fn hold_assign_and_work_find_the_store_from_where_they_start() {
     assert_eq!((again.as_str(), code), ("nothing to work\n", Some(0)));
     let (dropped, _, _) = praxis(&root, &deep, &["unhold", &machine]);
     assert_eq!(dropped, format!("{}\n", me.id));
+    let asks = "#!/bin/sh\ntail -n 1 | grep -q '^the word$' && exit 0\nprintf 'the word'\nexit 2\n";
+    std::fs::write(deep.join("asks"), asks).unwrap();
+    let asking = praxis_core::hash(asks.as_bytes());
+    let (_, err, code) = praxis(&root, &deep, &["hold", "asks"]);
+    assert_eq!(code, Some(0), "{err}");
+    let (_, err, code) = praxis(&root, &deep, &["assign", "px-2", "asks"]);
+    assert_eq!(code, Some(0), "{err}");
+    let (offered, err, code) = praxis(&root, &deep, &["work"]);
+    assert_eq!(
+        (offered, err.as_str(), code),
+        (format!("px-2 {}: accepted\n", &asking[..8]), "", Some(0)),
+        "a worker offers what the machine printed on the run that gave no answer"
+    );
+    assert_eq!(
+        praxis_core::reconcile(&store, &At::Now(fixed), &BTreeSet::from([asking.clone()]))
+            .unwrap()
+            .accept,
+        BTreeSet::from([(second, asking)])
+    );
 }
 
 #[test]
@@ -197,13 +217,9 @@ fn a_persons_machine_accepts_the_word_its_key_signed_and_no_other() {
         )
         .unwrap()
     };
-    let offered = |store: &mut Store, claim: &String, answer: &[u8]| match praxis_core::execute(
-        store,
-        claim,
-        &me.machine,
-        answer,
-        LIMIT,
-    )
+    let offered = |store: &mut Store, claim: &String, answer: &[u8]| match praxis::by(&me, |by| {
+        praxis_core::execute(store, claim, &me.machine, answer, LIMIT, Some(by))
+    })
     .unwrap()
     {
         Executed::Execution { exit, .. } => Ok(exit),

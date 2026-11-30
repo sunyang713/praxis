@@ -106,7 +106,7 @@ fn the_log_refuses_what_breaks_an_entrys_shape() {
     let made = now(&store, &[], SystemTime::now).actions;
     let first = made.first().unwrap().id.clone();
     assert_eq!(
-        crate::unassign(&mut store, std::slice::from_ref(&first), &by(&free))
+        crate::withdraw(&mut store, std::slice::from_ref(&first), &by(&free))
             .map(|wrote| wrote.id)
             .map_err(|e| e.to_string()),
         refused(Refusal::NotAnAssign(first))
@@ -133,10 +133,29 @@ fn a_machine_speaks_once_on_a_claim() {
     let mut store = store("log-once", std::process::id());
     let judge = worded("judge");
     let a = claim(&mut store, &stated("a"));
-    let executed = |store: &mut Store, answer: &[u8]| {
-        crate::execute(store, &a, &judge, answer, LIMIT).map_err(|e| e.to_string())
+    let free = free();
+    let executed = |store: &mut Store, answer: &[u8], assigned: Option<&crate::By<'_>>| {
+        crate::execute(store, &a, &judge, answer, LIMIT, assigned).map_err(|e| e.to_string())
     };
-    let first = executed(&mut store, b"no").unwrap();
+    assert_eq!(
+        executed(&mut store, b"no", None),
+        Err(Refusal::NoAssign {
+            machine: id(&judge),
+            claim: a.clone()
+        }
+        .to_string()),
+        "no execution is recorded where no assign names the machine on the claim"
+    );
+    let first = executed(&mut store, b"no", Some(&by(&free))).unwrap();
+    assert_eq!(
+        now(&store, &[&free, &judge], SystemTime::now)
+            .actions
+            .iter()
+            .map(|action| action.act.word())
+            .collect::<Vec<_>>(),
+        ["claim", "assign", "execute"],
+        "the assign is written before the execution it was missing for"
+    );
     assert!(
         matches!(
             first,
@@ -148,7 +167,7 @@ fn a_machine_speaks_once_on_a_claim() {
         "{first:?}"
     );
     assert_eq!(
-        executed(&mut store, b"yes"),
+        executed(&mut store, b"yes", None),
         Err(Refusal::Spoke {
             machine: id(&judge),
             claim: a.clone()
@@ -163,8 +182,8 @@ fn a_machine_speaks_once_on_a_claim() {
 }
 
 #[test]
-fn an_assignment_made_again_after_an_unassign_is_in_force() {
-    let mut store = store("log-unassign", std::process::id());
+fn an_assignment_made_again_after_a_withdraw_is_in_force() {
+    let mut store = store("log-withdraw", std::process::id());
     let (free, judge, other) = (free(), worded("judge"), worded("other"));
     let a = claim(&mut store, &stated("a"));
     let pair = BTreeSet::from([(a.clone(), id(&judge))]);
@@ -178,11 +197,11 @@ fn an_assignment_made_again_after_an_unassign_is_in_force() {
         BTreeSet::new(),
         "an assign counts only where its machine is held"
     );
-    crate::unassign(&mut store, std::slice::from_ref(&first), &by(&other)).unwrap();
+    crate::withdraw(&mut store, std::slice::from_ref(&first), &by(&other)).unwrap();
     assert_eq!(
         now(&store, &[&free, &judge], SystemTime::now).assignment,
         pair,
-        "an unassign by a machine the reader does not hold removes nothing"
+        "a withdraw by a machine the reader does not hold removes nothing"
     );
     assert_eq!(
         now(&store, &[&free, &judge, &other], SystemTime::now).assignment,
