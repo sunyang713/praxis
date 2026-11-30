@@ -1,20 +1,20 @@
 # Praxis
 
-Praxis is the language of knowledge and work. Its graph is made of claims. A claim is a proposition and a task at once: an entry of a statement, premises, and at most one conclusion, named by the hash of that entry. The graph reads no statement, so a statement's language is its machine's, and the language that is Praxis's own is the structure of claims and what is read from the executions on them. A machine is one command, named by the hash of its bytes, and a pure function: it reads a claim's context and an offered answer on stdin, and it exits 0 to accept the claim or 1 to reject it. Everything impure, a deploy, a model's call, a person's decision, is work: a worker does it outside the machine and offers its answer, and the machine judges the answer. An execution of a machine on a claim is the one act that can accept a claim, each machine speaks once on each claim, and every execution is kept. The log is a set of actions, each carrying the machine it is by and an answer that machine accepts, and every reading is a function of a set of actions and a set of machines: `reconcile` takes the two and gives the reading, a reconciliation. In a reconciliation, a claim is accepted when one of the machines accepted it, or when it is the conclusion of an accepted claim whose premises are all accepted; a claim is contested when it has an accept and a reject; and a contradiction is a claim with premises and no conclusion that is accepted together with every one of its premises. An assignment says that a machine is to run on a claim. No entry changes: a change is a revision, which names what it supersedes, and no reading depends on the order in which actions arrived. The diff of two reconciliations shows what one reads worse than the other: across a change, across another store's actions, or across another set of machines. Every read is a query, an s-expression whose value is a sequence of claims and machines. Interfaces translate their protocols into the same core functions.
+Praxis is the language of knowledge and work. Its graph is made of claims. A claim is a proposition and a task at once: an entry of a statement, premises, and at most one conclusion, named by the hash of that entry. The graph reads no statement, so a statement's language is its machine's, and the language that is Praxis's own is the structure of claims and what is read from the verdicts signed on them. A machine is one executable, named by the hash of its bytes: fed a claim, it gives a verdict, accept or reject, or neither. It reaches its verdict by computing, by asking a model, or by asking a person. Getting the verdict is work, which is done once, outside the log, and writes nothing. A key signs: every action of the log is signed by a key, and Praxis checks the signature. A `sign` action records a verdict, naming the claim, the machine, and the verdict, and every signed verdict is kept. The log is a set of actions, and every reading is a function of a set of actions and of the machines and the keys a reader holds: `reconcile` takes them and gives the reading, a reconciliation. In a reconciliation, a signed verdict counts when the reader holds both its machine and its key; a claim is accepted when a signed verdict that counts accepts it, or when it is the conclusion of an accepted claim whose premises are all accepted; a claim is contested when it has an accept and a reject; and a contradiction is a claim with premises and no conclusion that is accepted together with every one of its premises. An assignment says that a machine is to judge a claim, and every signed verdict is under one. No entry changes: a change is a revision, which names what it supersedes, and no reading depends on the order in which actions arrived. The diff of two reconciliations shows what one reads worse than the other: across a change, across another store's actions, or across another set of machines. Every read is a query, an s-expression whose value is a sequence of claims and machines. Interfaces translate their protocols into the same core functions.
 
 This file is the design, and the code follows it. Every implementation detail is derived again from this file against the technology at hand. The formats that something outside one implementation depends on are part of the design: the encodings of a claim and an action, which give every store the same ids; a machine's context, which machines are written against; and the query's grammar, in which people and LLMs write. The open questions and the work are kept outside this file.
 
 ```mermaid
 flowchart TB
   ifc["interfaces: a person, an LLM session, a script, a worker"]
-  log[("the log: claim, revise, execute, assign, withdraw")]
-  m["machine: one command, a pure function"]
-  rec["reconcile: a set of actions and a set of machines"]
+  log[("the log: claim, revise, assign, withdraw, sign")]
+  m["machine: one executable; a claim in, a verdict out"]
+  rec["reconcile: a set of actions, and the machines and keys held"]
   rd["a reconciliation: the relations, and accepted"]
   live[("live state: the leases")]
   cas[("the CAS: bytes by hash")]
-  ifc -- "an act, by a machine, with an answer" --> log
-  log -- "stdin: context and answer; stderr: trace; exit code" --> m
+  ifc -- "an action, signed by a key" --> log
+  ifc -- "work: a claim on stdin; the exit code is the verdict" --> m
   log --> cas
   log --> rec
   rec --> rd
@@ -22,7 +22,21 @@ flowchart TB
   ifc -- "a worker's lease" --> live
 ```
 
-The interfaces write actions to the log, and the log runs an action's machine on the action's answer before it writes the action. A reconciliation is a function of actions and machines, and a worker, which is an interface, reads it, takes a lease, does the work, and offers an answer.
+The interfaces write actions to the log, and the log checks an action's signature before it writes the action. A reconciliation is a function of actions and of the machines and keys a reader holds, and a worker, which is an interface, reads it, takes a lease, does the work, and signs the verdict.
+
+## The design in nine statements
+
+Every section of this file is derived from these statements, and where a section disagrees with them, they hold. A change to the design is a change to these statements first.
+
+1. The log holds five actions: `claim`, `revise`, `assign`, `withdraw`, and `sign`.
+2. Every action is signed by a key, and Praxis checks the signature.
+3. A machine is an executable. Fed a claim, it gives a verdict: accept, reject, or neither.
+4. A machine reaches its verdict by computing, by asking a model, or by asking a person.
+5. Work is getting the verdict. It happens once, outside the log, and writes nothing.
+6. A `sign` records a verdict: it names a claim, a machine, and the verdict.
+7. An `assign` is a standing order that a machine judge a claim, and a `withdraw` ends it. Every `sign` is under one.
+8. To reconcile is to read the log with the machines and the keys a reader holds. A signed verdict counts when the reader holds both its machine and its key.
+9. Two signed verdicts that differ make a claim contested, and nothing resolves it.
 
 ## Principles
 
