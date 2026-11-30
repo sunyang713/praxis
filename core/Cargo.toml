@@ -3,6 +3,6 @@ name = "praxis-core"
 edition = "2024"
 
 [dependencies]
-libc = "0.2"
 rusqlite = { version = "0.42", features = ["bundled"] }
 sha2 = "0.11"
+ssh-key = { version = "0.7.0-rc.12", features = ["crypto"] }

@@ -3,9 +3,11 @@ name = "praxis"
 edition = "2024"
 
 [dependencies]
+libc = "0.2"
 praxis-core = { path = "core" }
 ratatui = { version = "0.30", features = ["unstable-rendered-line-info"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
 signal-hook = "0.3"
+ssh-key = { version = "0.7.0-rc.12", features = ["crypto"] }

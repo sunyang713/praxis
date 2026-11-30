@@ -1,20 +1,28 @@
 mod log;
-mod machine;
 mod query;
 mod reconcile;
+mod work;
 
-use crate::{At, By, Clock, Executed, Machine, Parts, Place, Reconciliation, Revision, Store};
+use crate::{
+    At, Clock, Error, Machine, Parts, Place, Reconciliation, Refusal, Revision, Signer, Store,
+    Verdict,
+};
+use ssh_key::private::Ed25519Keypair;
+use ssh_key::{HashAlg, LineEnding, PrivateKey};
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::time::Duration;
 
 const TMP: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/tmp/praxis-core");
-const LIMIT: Duration = Duration::from_secs(10);
 
 const CURRENT: &str =
     "(minus * (image (minus (closure revision) (converse (closure revision))) *))";
-const UNEXECUTED: &str = "(image (converse (minus assignment (union accept reject))) \
-                          (image (minus assignment (union accept reject)) *))";
+const UNSIGNED: &str = "(image (converse (minus assignment (union accept reject))) \
+                        (image (minus assignment (union accept reject)) *))";
+
+struct Keyed {
+    id: String,
+    private: PrivateKey,
+}
 
 fn store(name: &str, pid: u32) -> Store {
     let dir = Path::new(TMP).join(format!("{name}-{pid}"));
@@ -22,30 +30,41 @@ fn store(name: &str, pid: u32) -> Store {
     crate::open(Place::At(&dir)).unwrap()
 }
 
-fn script(body: &str) -> Machine {
-    Machine::Bytes(format!("#!/bin/sh\n{body}\n").into_bytes())
+fn key(seed: u8) -> Keyed {
+    let private = PrivateKey::from(Ed25519Keypair::from_seed(&[seed; 32]));
+    Keyed {
+        id: crate::hex(private.public_key().fingerprint(HashAlg::Sha256).as_bytes()),
+        private,
+    }
 }
 
-fn worded(name: &str) -> Machine {
-    script(&format!("# {name}\ntail -n 1 | grep -q yes"))
+fn writer() -> Keyed {
+    key(1)
 }
 
-fn free() -> Machine {
-    script("exec cat >/dev/null")
+fn armored(key: &Keyed, lines: &[u8]) -> std::io::Result<Vec<u8>> {
+    key.private
+        .sign("praxis", HashAlg::Sha512, lines)
+        .and_then(|signature| signature.to_pem(LineEnding::LF))
+        .map(String::into_bytes)
+        .map_err(std::io::Error::other)
+}
+
+fn by<T>(key: &Keyed, act: impl FnOnce(&Signer<'_>) -> T) -> T {
+    act(&Signer {
+        key: &key.id,
+        sign: &|lines| armored(key, lines),
+    })
+}
+
+fn machine(name: &str) -> Machine {
+    Machine::Bytes(format!("#!/bin/sh\n# {name}\n").into_bytes())
 }
 
 fn id(machine: &Machine) -> String {
     match machine {
         Machine::Hash(hash) => hash.clone(),
         Machine::Bytes(bytes) => crate::hash(bytes),
-    }
-}
-
-fn by(machine: &Machine) -> By<'_> {
-    By {
-        machine,
-        answer: &|_| Ok(b"yes".to_vec()),
-        limit: LIMIT,
     }
 }
 
@@ -65,36 +84,51 @@ fn gives(premises: &[&String], conclusion: Option<&String>) -> Parts {
 }
 
 fn claim(store: &mut Store, parts: &Parts) -> String {
-    crate::claim(store, parts, &by(&free())).unwrap().id
+    by(&writer(), |by| crate::claim(store, parts, by))
+        .unwrap()
+        .id
 }
 
-fn revise(store: &mut Store, parts: &Parts, supersedes: &[&String], machine: &Machine) -> String {
+fn revise(store: &mut Store, parts: &Parts, supersedes: &[&String], key: &Keyed) -> String {
     let supersedes: Vec<String> = supersedes.iter().map(|id| (*id).clone()).collect();
-    crate::revise(
-        store,
-        &Revision::Claim(parts.clone()),
-        &supersedes,
-        &by(machine),
-    )
+    by(key, |by| {
+        crate::revise(store, &Revision::Claim(parts.clone()), &supersedes, by)
+    })
     .unwrap()
     .id
 }
 
 fn assign(store: &mut Store, claim: &str, machine: &Machine) -> String {
-    crate::assign(store, claim, machine, &by(&free()))
+    by(&writer(), |by| crate::assign(store, claim, machine, by))
         .unwrap()
         .id
 }
 
-fn execute(store: &mut Store, claim: &str, machine: &Machine, answer: &[u8]) -> Executed {
-    crate::execute(store, claim, machine, answer, LIMIT, Some(&by(&free()))).unwrap()
+fn sign(
+    store: &mut Store,
+    claim: &str,
+    machine: &Machine,
+    verdict: Verdict,
+    key: &Keyed,
+) -> String {
+    let signed = |store: &mut Store| by(key, |by| crate::sign(store, claim, machine, verdict, by));
+    match signed(store) {
+        Err(Error::Refused(Refusal::NoAssign { .. })) => {
+            assign(store, claim, machine);
+            signed(store)
+        }
+        wrote => wrote,
+    }
+    .unwrap()
+    .id
 }
 
-fn now(store: &Store, machines: &[&Machine], clock: Clock) -> Reconciliation {
+fn now(store: &Store, machines: &[&Machine], keys: &[&Keyed], clock: Clock) -> Reconciliation {
     crate::reconcile(
         store,
         &At::Now(clock),
         &machines.iter().map(|machine| id(machine)).collect(),
+        &keys.iter().map(|key| key.id.clone()).collect(),
     )
     .unwrap()
 }

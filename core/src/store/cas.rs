@@ -3,11 +3,12 @@ use crate::Result;
 use rusqlite::{OptionalExtension, params};
 use sha2::{Digest, Sha256};
 
+pub fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 pub fn hash(content: &[u8]) -> String {
-    Sha256::digest(content)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    hex(&Sha256::digest(content))
 }
 
 pub(crate) fn put(conn: Conn<'_>, content: &[u8]) -> Result<String> {

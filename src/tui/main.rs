@@ -1,6 +1,6 @@
 use super::shell::{Shell, perform, read};
 use super::{Input, State, Time};
-use praxis_core::{Name, Place, open, trace};
+use praxis_core::{Name, Place, open};
 use ratatui::crossterm::event::{
     self, Event, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
     PushKeyboardEnhancementFlags,
@@ -14,7 +14,7 @@ use std::error::Error;
 use std::io;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode, Stdio};
+use std::process::{Command, ExitCode};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant, SystemTime};
@@ -47,7 +47,7 @@ pub fn main(args: &[String]) -> ExitCode {
             .parent()
             .ok_or("the store's folder has no parent")?
             .to_owned();
-        let (page, pages) = mpsc::channel();
+        let (work, works) = mpsc::channel();
         let shell = Shell {
             praxis: env::current_exe()?.canonicalize()?,
             root,
@@ -55,7 +55,7 @@ pub fn main(args: &[String]) -> ExitCode {
             start: start.clone(),
             person: crate::person(&home),
             clock: SystemTime::now,
-            page,
+            work,
         };
         let first = State::new(
             read(&store, &shell, crate::TAG, &Time::Live)?,
@@ -96,10 +96,10 @@ pub fn main(args: &[String]) -> ExitCode {
                             perform(&mut store, &shell, state, input)
                         })
                         .and_then(|state| {
-                            pages
+                            works
                                 .try_iter()
-                                .try_fold(state, |state, execution: String| {
-                                    let paged = disable_raw_mode()
+                                .try_fold(state, |state, claims: Vec<String>| {
+                                    let worked = disable_raw_mode()
                                         .and_then(|()| {
                                             execute!(
                                                 io::stdout(),
@@ -108,31 +108,33 @@ pub fn main(args: &[String]) -> ExitCode {
                                             )
                                         })
                                         .and_then(|()| {
-                                            Command::new("less")
-                                                .arg("-R")
-                                                .stdin(Stdio::piped())
-                                                .spawn()
+                                            Command::new(&shell.praxis)
+                                                .arg("work")
+                                                .args([
+                                                    "--store",
+                                                    &shell.root.display().to_string(),
+                                                ])
+                                                .args([
+                                                    "--tag",
+                                                    &state.tag,
+                                                    &claims
+                                                        .iter()
+                                                        .map(|claim| format!("\"{claim}\""))
+                                                        .reduce(|union, claim| {
+                                                            format!("(union {union} {claim})")
+                                                        })
+                                                        .unwrap_or_default(),
+                                                ])
+                                                .current_dir(&shell.start)
+                                                .env("HOME", &shell.home)
+                                                .status()
                                         })
-                                        .and_then(|mut less| {
-                                            let written = less
-                                                .stdin
-                                                .take()
-                                                .map(|stdin| trace(&store, &execution, stdin));
-                                            less.wait().map(|status| (status, written))
+                                        .and_then(|status| {
+                                            println!("\n{status}; Enter returns to Praxis");
+                                            io::stdin().read_line(&mut String::new())
                                         })
-                                        .map_err(|e| format!("less: {e}"))
-                                        .and_then(|(status, written)| {
-                                            status.success().then_some(()).ok_or_else(|| {
-                                                format!(
-                                                    "less: {status}{}",
-                                                    written
-                                                        .and_then(Result::err)
-                                                        .map_or_else(String::new, |e| format!(
-                                                            "; the trace: {e}"
-                                                        ))
-                                                )
-                                            })
-                                        });
+                                        .map(drop)
+                                        .map_err(|e| format!("praxis work: {e}"));
                                     let back = enable_raw_mode()
                                         .and_then(|()| {
                                             execute!(
@@ -143,18 +145,20 @@ pub fn main(args: &[String]) -> ExitCode {
                                         })
                                         .and_then(|()| ratatui::Terminal::clear(&mut terminal))
                                         .map_err(|e| format!("the terminal: {e}"));
-                                    let failed: Vec<String> =
-                                        [paged, back].into_iter().filter_map(Result::err).collect();
-                                    if failed.is_empty() {
-                                        Some(state)
-                                    } else {
-                                        perform(
-                                            &mut store,
-                                            &shell,
-                                            state,
-                                            Input::Failed(failed.join("; ")),
-                                        )
-                                    }
+                                    let failed: Vec<String> = [worked, back]
+                                        .into_iter()
+                                        .filter_map(Result::err)
+                                        .collect();
+                                    perform(
+                                        &mut store,
+                                        &shell,
+                                        state,
+                                        if failed.is_empty() {
+                                            Input::Told("worked".to_owned())
+                                        } else {
+                                            Input::Failed(failed.join("; "))
+                                        },
+                                    )
                                 })
                         })
                         .map_or_else(

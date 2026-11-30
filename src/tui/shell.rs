@@ -1,12 +1,9 @@
-use super::{Effect, Input, Read, State, Time, Word, Write, update};
+use super::{Effect, Input, Read, State, Time, Write, update};
 use crate::Person;
-use praxis_core::{At, Clock, Executed, Parts, Revision, Store, assign, claim, revise};
-use std::collections::BTreeSet;
+use praxis_core::{At, Clock, Parts, Revision, Store, assign, claim, revise};
 use std::error::Error;
 use std::ops::ControlFlow;
-use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
 use std::sync::mpsc::Sender;
 
 pub struct Shell {
@@ -16,7 +13,7 @@ pub struct Shell {
     pub start: PathBuf,
     pub person: Result<Person, String>,
     pub clock: Clock,
-    pub page: Sender<String>,
+    pub work: Sender<Vec<String>>,
 }
 
 pub fn read(store: &Store, shell: &Shell, tag: &str, time: &Time) -> Result<Read, Box<dyn Error>> {
@@ -61,23 +58,6 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                     })
                     .map(|wrote| Some(wrote.id))
                     .map_err(|e| e.to_string()),
-                    Write::Judge(claim, word) => crate::judge(
-                        store,
-                        &me,
-                        &claim,
-                        match word {
-                            Word::Yes => "yes",
-                            Word::No => "no",
-                        },
-                        shell.clock,
-                    )
-                    .map_err(|e| e.to_string())
-                    .and_then(|executed| match executed {
-                        Executed::Execution { .. } => Ok(None),
-                        Executed::NoAnswer(end) => {
-                            Err(format!("your machine gave no answer: {end}"))
-                        }
-                    }),
                 })
                 .map_or_else(
                     |e| Some(Input::Failed(e)),
@@ -99,46 +79,54 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
             Some(Effect::Hold(texts)) => Some(
                 texts
                     .iter()
-                    .map(|text| {
-                        crate::machine(text, &shell.start).map(|machine| crate::id(&machine))
+                    .try_fold(crate::Held::default(), |named, text| {
+                        crate::member(text, &shell.start)
+                            .map(|member| crate::joined(&named, &member))
                     })
-                    .collect::<Result<BTreeSet<String>, String>>()
                     .and_then(|named| {
-                        let held = &state.read.graph.machines | &named;
+                        let held = crate::joined(
+                            &crate::Held {
+                                machines: state.read.graph.machines.clone(),
+                                keys: state.read.graph.keys.clone(),
+                            },
+                            &named,
+                        );
                         crate::hold(&shell.home, &state.tag, &held).map(|()| {
-                            format!("the tag {} holds {} machines", state.tag, held.len())
+                            format!(
+                                "the tag {} holds {} machines and {} keys",
+                                state.tag,
+                                held.machines.len(),
+                                held.keys.len()
+                            )
                         })
                     })
                     .map_or_else(Input::Failed, Input::Told),
             ),
-            Some(Effect::Page(execution)) => shell
-                .page
-                .send(execution)
-                .err()
-                .map(|e| Input::Failed(e.to_string())),
-            Some(Effect::Work(claims)) => Command::new(&shell.praxis)
-                .arg("work")
-                .args(["--store", &shell.root.display().to_string()])
-                .args([
-                    "--tag",
-                    &state.tag,
-                    &claims
-                        .iter()
-                        .map(|claim| format!("\"{claim}\""))
-                        .reduce(|union, claim| format!("(union {union} {claim})"))
-                        .unwrap_or_default(),
-                ])
-                .current_dir(&shell.start)
-                .env("HOME", &shell.home)
-                .process_group(0)
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-                .map(|mut child| std::thread::spawn(move || child.wait()))
-                .map_err(|e| format!("{}: {e}", shell.praxis.display()))
+            Some(Effect::Judge(claim)) => shell
+                .person
+                .clone()
+                .and_then(|me| {
+                    if state
+                        .read
+                        .graph
+                        .assignment
+                        .contains(&(claim.clone(), me.id.clone()))
+                    {
+                        Ok(())
+                    } else {
+                        crate::by(&me, |by| assign(store, &claim, &me.machine, by))
+                            .map(drop)
+                            .map_err(|e| e.to_string())
+                    }
+                })
+                .and_then(|()| shell.work.send(vec![claim]).map_err(|e| e.to_string()))
                 .err()
                 .map(Input::Failed),
+            Some(Effect::Work(claims)) => shell
+                .work
+                .send(claims)
+                .err()
+                .map(|e| Input::Failed(e.to_string())),
         };
         ControlFlow::Continue(match answer {
             Some(input) => {

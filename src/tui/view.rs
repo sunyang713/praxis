@@ -1,5 +1,5 @@
 use super::{Drawn, KEYS, Mode, Pane, Purpose, Shift, State, Time, screen, shapes};
-use praxis_core::{Act, Action, Exit, Reconciliation};
+use praxis_core::{Act, Action, Reconciliation, Verdict};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Constraint, Layout, Margin, Rect};
@@ -17,7 +17,7 @@ const WORDS: [(&str, Color); 10] = [
     ("accepted", Color::Green),
     ("contested", Color::Yellow),
     ("revise", Color::Yellow),
-    ("unexecuted", Color::Blue),
+    ("unsigned", Color::Blue),
     ("leased", Color::Cyan),
     ("in flight", Color::Cyan),
     ("focus", Color::Magenta),
@@ -47,7 +47,7 @@ fn words(state: &State, claim: &str) -> Vec<&'static str> {
         ),
         (current && member("contested"), "contested"),
         (current && member("contradiction"), "in a contradiction"),
-        (!leased && member("unexecuted"), "unexecuted"),
+        (!leased && member("unsigned"), "unsigned"),
         (leased, "in flight"),
         (state.focused.contains(claim), "focus"),
     ]
@@ -57,10 +57,10 @@ fn words(state: &State, claim: &str) -> Vec<&'static str> {
     .collect()
 }
 
-fn ended(exit: Exit) -> &'static str {
-    match exit {
-        Exit::Accept => "accepted",
-        Exit::Reject => "rejected",
+fn ended(verdict: Verdict) -> &'static str {
+    match verdict {
+        Verdict::Accept => "accepted",
+        Verdict::Reject => "rejected",
     }
 }
 
@@ -75,7 +75,6 @@ fn word(text: String, otherwise: Style) -> Span<'static> {
 pub(crate) enum Kind {
     Gap,
     Text,
-    Work(String),
 }
 
 pub(crate) struct Detail {
@@ -194,7 +193,7 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
                     revision,
                     supersedes,
                 } => revision == claim || supersedes.contains(claim),
-                Act::Execute { claim: on, .. } | Act::Assign { claim: on, .. } => on == claim,
+                Act::Sign { claim: on, .. } | Act::Assign { claim: on, .. } => on == claim,
                 Act::Withdraw { assigns: removed } => !removed.is_disjoint(
                     &assigns
                         .iter()
@@ -210,30 +209,32 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
                 ]))
             }),
     )
-    .chain(heading("executions"))
+    .chain(heading("signed verdicts"))
     .chain({
         let shown: Vec<Detail> = graph
             .actions
             .iter()
             .rev()
             .filter_map(|action| match &action.act {
-                Act::Execute { claim: on, exit } if on == claim => Some(Detail {
-                    line: Line::from(vec![
-                        Span::raw(format!("{}  ", crate::short(&action.by))),
-                        word(ended(*exit).to_owned(), Style::new()),
-                        if graph.machines.contains(&action.by) {
-                            Span::raw("")
-                        } else {
-                            Span::raw("  not counted here").dark_gray()
-                        },
-                    ]),
-                    kind: Kind::Work(action.id.clone()),
-                }),
+                Act::Sign {
+                    claim: on,
+                    machine,
+                    verdict,
+                } if on == claim => Some(text(Line::from(vec![
+                    Span::raw(format!("{}  ", crate::short(machine))),
+                    word(ended(*verdict).to_owned(), Style::new()),
+                    Span::raw(format!("  key {}", crate::short(&action.key))).dark_gray(),
+                    if graph.machines.contains(machine) && graph.keys.contains(&action.key) {
+                        Span::raw("")
+                    } else {
+                        Span::raw("  not counted here").dark_gray()
+                    },
+                ]))),
                 Act::Claim { .. }
                 | Act::Revise { .. }
-                | Act::Execute { .. }
                 | Act::Assign { .. }
-                | Act::Withdraw { .. } => None,
+                | Act::Withdraw { .. }
+                | Act::Sign { .. } => None,
             })
             .collect();
         if shown.is_empty() {
@@ -294,11 +295,15 @@ fn change(graph: &Reconciliation, action: &Action) -> String {
                 .collect::<Vec<_>>()
                 .join(" ")
         ),
-        Act::Execute { claim, exit } => format!(
+        Act::Sign {
+            claim,
+            machine,
+            verdict,
+        } => format!(
             "{} {} {}",
             crate::label(graph, claim),
-            crate::short(&action.by),
-            ended(*exit)
+            crate::short(machine),
+            ended(*verdict)
         ),
         Act::Assign { claim, machine } => format!(
             "{} to {}",

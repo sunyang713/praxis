@@ -1,20 +1,17 @@
-use praxis_core::{
-    At, Cause, Executed, Exit, GRACE, Leased, Machine, Place, Reason, Reconciliation, Refusal,
-    Term, assign, diff, execute, lease, open, query,
-};
+use crate::{Held, Worker};
+use praxis_core::{At, Cause, Place, Reason, Reconciliation, Term, assign, diff, open};
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::error::Error;
 use std::io::{self, Write};
-use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::SystemTime;
 
 const USAGE: &str = "usage: praxis work [--store DIR] [--tag TAG] [QUERY]
        praxis diff [--store DIR] [--tag TAG] [--with TAG] [<first action> [<second action>]]
-       praxis hold [--tag TAG] <machine file or hash>...
-       praxis unhold [--tag TAG] <machine file or hash>...
+       praxis hold [--tag TAG] <machine file, machine hash, key file, or key:ID>...
+       praxis unhold [--tag TAG] <machine file, machine hash, key file, or key:ID>...
        praxis assign [--store DIR] <claim> <machine file or hash>";
 
 #[derive(Clone, Debug, Default)]
@@ -96,123 +93,39 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
         match (verb, options.rest.as_slice()) {
             ("work", rest @ ([] | [_])) => {
                 let term: Term = rest.first().map_or("*", String::as_str).parse()?;
-                let machines = crate::held(&home, tag, &me)?;
-                let worker = format!("praxis work {}", std::process::id());
-                let worked = match std::iter::repeat(()).try_fold(
-                    Vec::new(),
-                    |done: Vec<(String, String, String)>, ()| {
-                        let offered = (|| -> Result<_, Box<dyn Error>> {
-                            let read = crate::read(&store, &At::Now(SystemTime::now), &machines)?;
-                            let named: BTreeSet<String> =
-                                query(&read, &term)?.into_iter().collect();
-                            let ready = |claim: &String| {
-                                named.contains(claim)
-                                    && read
-                                        .sets
-                                        .get("ready")
-                                        .is_some_and(|ready| ready.contains(claim))
-                            };
-                            let next = read
-                                .order
-                                .iter()
-                                .filter(|claim| ready(claim))
-                                .flat_map(|claim| {
-                                    read.assignment
-                                        .iter()
-                                        .filter(move |(on, _)| on == claim)
-                                        .cloned()
-                                })
-                                .find(|pair| {
-                                    !read.accept.contains(pair)
-                                        && !read.reject.contains(pair)
-                                        && !read.lease.contains(pair)
-                                        && me.as_ref().map(|me| &me.id) != Ok(&pair.1)
-                                        && !done.iter().any(|(claim, machine, _)| {
-                                            (claim, machine) == (&pair.0, &pair.1)
-                                        })
-                                });
-                            Ok(next.map(|pair| (crate::label(&read, &pair.0), pair)))
-                        })();
-                        let Some((label, (claim, machine))) = (match offered {
-                            Ok(next) => next,
-                            Err(e) => return ControlFlow::Break(Err(e)),
-                        }) else {
-                            return ControlFlow::Break(Ok(done));
-                        };
-                        let outcome = lease(
-                            &mut store,
-                            &claim,
-                            &machine,
-                            &worker,
-                            (crate::LIMIT + GRACE) * 2,
-                            SystemTime::now,
-                        )
-                        .and_then(|leased| match leased {
-                            Leased::Held(other) => Ok(format!("leased by {other}")),
-                            Leased::Token(_) => {
-                                match praxis_core::work(&store, &claim, &machine, crate::LIMIT)
-                                    .and_then(|ran| {
-                                        execute(
-                                            &mut store,
-                                            &claim,
-                                            &Machine::Hash(machine.clone()),
-                                            &ran.printed,
-                                            crate::LIMIT,
-                                            None,
-                                        )
-                                    }) {
-                                    Ok(Executed::Execution {
-                                        exit: Exit::Accept, ..
-                                    }) => Ok("accepted".to_owned()),
-                                    Ok(Executed::Execution {
-                                        exit: Exit::Reject, ..
-                                    }) => Ok("rejected".to_owned()),
-                                    Ok(Executed::NoAnswer(end)) => Ok(format!("no answer, {end}")),
-                                    Err(praxis_core::Error::Refused(
-                                        refusal @ Refusal::NoBytes(_),
-                                    )) => Ok(format!("no answer, {refusal}")),
-                                    Err(e) => Err(e),
-                                }
-                            }
-                        });
-                        match outcome {
-                            Err(e) => ControlFlow::Break(Err(e.into())),
-                            Ok(outcome) => ControlFlow::Continue(
-                                done.into_iter()
-                                    .chain([(
-                                        claim,
-                                        machine.clone(),
-                                        format!("{label} {}: {outcome}", crate::short(&machine)),
-                                    )])
-                                    .collect(),
-                            ),
-                        }
+                let terminal = crate::work::terminal()?;
+                let worked = crate::worked(
+                    &mut store,
+                    &crate::held(&home, tag, &me)?,
+                    &term,
+                    &Worker {
+                        name: &format!("praxis work {}", std::process::id()),
+                        me: &me.clone()?,
+                        terminal: terminal.as_ref(),
+                        clock: SystemTime::now,
                     },
-                ) {
-                    ControlFlow::Break(worked) => worked,
-                    ControlFlow::Continue(done) => Ok(done),
-                }?;
+                )?;
                 Ok((
                     if worked.is_empty() {
                         vec!["nothing to work".to_owned()]
                     } else {
-                        worked.into_iter().map(|(_, _, line)| line).collect()
+                        worked
                     },
                     Clean::Yes,
                 ))
             }
             ("diff", actions @ ([] | [_] | [_, _])) => {
-                let machines = crate::held(&home, tag, &me)?;
+                let held = crate::held(&home, tag, &me)?;
                 let wider = options.with.as_deref().map_or_else(
-                    || Ok(machines.clone()),
-                    |with| crate::held(&home, with, &me).map(|other| &machines | &other),
+                    || Ok(held.clone()),
+                    |with| crate::held(&home, with, &me).map(|other| crate::joined(&held, &other)),
                 )?;
                 let first = crate::read(
                     &store,
                     &actions
                         .first()
                         .map_or(At::Now(SystemTime::now), |action| At::Action(action)),
-                    &machines,
+                    &held,
                 )?;
                 let second = crate::read(
                     &store,
@@ -249,8 +162,9 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                             .iter()
                             .map(|cause| match cause {
                                 Cause::Revision { revision, .. } => (stated(revision), None),
-                                Cause::Execution { claim, machine }
-                                | Cause::Machine { claim, machine } => {
+                                Cause::Verdict { claim, machine }
+                                | Cause::Machine { claim, machine }
+                                | Cause::Key { claim, machine, .. } => {
                                     (stated(claim), Some(crate::short(machine)))
                                 }
                             })
@@ -298,18 +212,17 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 })
             }
             ("hold" | "unhold", texts @ [_, ..]) => {
-                let named: BTreeSet<String> = texts
-                    .iter()
-                    .map(|text| crate::machine(text, &start).map(|machine| crate::id(&machine)))
-                    .collect::<Result<_, String>>()?;
+                let named = texts.iter().try_fold(Held::default(), |named, text| {
+                    crate::member(text, &start).map(|member| crate::joined(&named, &member))
+                })?;
                 let before = crate::held(&home, tag, &me)?;
                 let after = if verb == "hold" {
-                    &before | &named
+                    crate::joined(&before, &named)
                 } else {
-                    &before - &named
+                    crate::parted(&before, &named)
                 };
                 crate::hold(&home, tag, &after)?;
-                Ok((after.into_iter().collect(), Clean::Yes))
+                Ok((crate::lines(&after), Clean::Yes))
             }
             ("assign", [claim, machine]) => {
                 let machine = crate::machine(machine, &start)?;

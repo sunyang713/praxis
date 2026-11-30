@@ -72,16 +72,16 @@ fn named(kind: &str, content: &[u8]) -> String {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Exit {
+pub enum Verdict {
     Accept,
     Reject,
 }
 
-impl Exit {
-    pub fn code(self) -> i32 {
+impl Verdict {
+    pub fn word(self) -> &'static str {
         match self {
-            Self::Accept => 0,
-            Self::Reject => 1,
+            Self::Accept => "accept",
+            Self::Reject => "reject",
         }
     }
 }
@@ -95,16 +95,17 @@ pub enum Act {
         revision: String,
         supersedes: BTreeSet<String>,
     },
-    Execute {
-        claim: String,
-        exit: Exit,
-    },
     Assign {
         claim: String,
         machine: String,
     },
     Withdraw {
         assigns: BTreeSet<String>,
+    },
+    Sign {
+        claim: String,
+        machine: String,
+        verdict: Verdict,
     },
 }
 
@@ -113,14 +114,14 @@ impl Act {
         match self {
             Self::Claim { .. } => "claim",
             Self::Revise { .. } => "revise",
-            Self::Execute { .. } => "execute",
             Self::Assign { .. } => "assign",
             Self::Withdraw { .. } => "withdraw",
+            Self::Sign { .. } => "sign",
         }
     }
 }
 
-pub(crate) fn lines(after: &BTreeSet<String>, act: &Act, by: &str) -> String {
+pub(crate) fn lines(after: &BTreeSet<String>, act: &Act, key: &str) -> String {
     after
         .iter()
         .map(|action| ("after", action.clone()))
@@ -137,9 +138,6 @@ pub(crate) fn lines(after: &BTreeSet<String>, act: &Act, by: &str) -> String {
                         .map(|superseded| ("supersedes", superseded.clone())),
                 )
                 .collect(),
-            Act::Execute { claim, exit } => {
-                vec![("claim", claim.clone()), ("exit", exit.code().to_string())]
-            }
             Act::Assign { claim, machine } => {
                 vec![("claim", claim.clone()), ("machine", machine.clone())]
             }
@@ -147,9 +145,18 @@ pub(crate) fn lines(after: &BTreeSet<String>, act: &Act, by: &str) -> String {
                 .iter()
                 .map(|assign| ("assign", assign.clone()))
                 .collect(),
+            Act::Sign {
+                claim,
+                machine,
+                verdict,
+            } => vec![
+                ("claim", claim.clone()),
+                ("machine", machine.clone()),
+                ("verdict", verdict.word().to_owned()),
+            ],
         })
-        .chain([("by", by.to_owned())])
-        .map(|(key, value)| format!("{key} {value}\n"))
+        .chain([("key", key.to_owned())])
+        .map(|(name, value)| format!("{name} {value}\n"))
         .collect()
 }
 
@@ -158,23 +165,26 @@ pub struct Action {
     pub id: String,
     pub after: BTreeSet<String>,
     pub act: Act,
-    pub by: String,
-    pub answer: String,
+    pub key: String,
+    pub signature: String,
 }
 
 impl Action {
-    pub(crate) fn new(after: BTreeSet<String>, act: Act, by: String, answer: String) -> Self {
+    pub(crate) fn new(after: BTreeSet<String>, act: Act, key: String, signature: String) -> Self {
         Self {
-            id: named("action", Self::form(&after, &act, &by, &answer).as_bytes()),
+            id: named(
+                "action",
+                Self::form(&after, &act, &key, &signature).as_bytes(),
+            ),
             after,
             act,
-            by,
-            answer,
+            key,
+            signature,
         }
     }
 
-    pub(crate) fn form(after: &BTreeSet<String>, act: &Act, by: &str, answer: &str) -> String {
-        format!("{}answer {answer}\n", lines(after, act, by))
+    pub(crate) fn form(after: &BTreeSet<String>, act: &Act, key: &str, signature: &str) -> String {
+        format!("{}signature {signature}\n", lines(after, act, key))
     }
 }
 
@@ -197,43 +207,45 @@ impl std::str::FromStr for Action {
                     .take_while(|(key, _)| *key == "after")
                     .count();
                 match records.get(named..)? {
-                    [("type", word), body @ .., ("by", by), ("answer", answer)] => {
-                        match (*word, body) {
-                            ("claim", [("claim", claim)]) => Some(Act::Claim {
-                                claim: (*claim).to_owned(),
-                            }),
-                            ("revise", [("revision", revision), superseded @ ..]) => {
-                                all(superseded, "supersedes").map(|supersedes| Act::Revise {
-                                    revision: (*revision).to_owned(),
-                                    supersedes,
-                                })
-                            }
-                            ("execute", [("claim", claim), ("exit", code)]) => {
-                                [Exit::Accept, Exit::Reject]
-                                    .into_iter()
-                                    .find(|exit| exit.code().to_string() == *code)
-                                    .map(|exit| Act::Execute {
-                                        claim: (*claim).to_owned(),
-                                        exit,
-                                    })
-                            }
-                            ("assign", [("claim", claim), ("machine", machine)]) => {
-                                Some(Act::Assign {
+                    [
+                        ("type", word),
+                        body @ ..,
+                        ("key", key),
+                        ("signature", signature),
+                    ] => match (*word, body) {
+                        ("claim", [("claim", claim)]) => Some(Act::Claim {
+                            claim: (*claim).to_owned(),
+                        }),
+                        ("revise", [("revision", revision), superseded @ ..]) => {
+                            all(superseded, "supersedes").map(|supersedes| Act::Revise {
+                                revision: (*revision).to_owned(),
+                                supersedes,
+                            })
+                        }
+                        ("sign", [("claim", claim), ("machine", machine), ("verdict", said)]) => {
+                            [Verdict::Accept, Verdict::Reject]
+                                .into_iter()
+                                .find(|verdict| verdict.word() == *said)
+                                .map(|verdict| Act::Sign {
                                     claim: (*claim).to_owned(),
                                     machine: (*machine).to_owned(),
+                                    verdict,
                                 })
-                            }
-                            ("withdraw", assigns) => {
-                                all(assigns, "assign").map(|assigns| Act::Withdraw { assigns })
-                            }
-                            _ => None,
                         }
-                        .and_then(|act| {
-                            all(records.get(..named)?, "after").map(|after| {
-                                Self::new(after, act, (*by).to_owned(), (*answer).to_owned())
-                            })
-                        })
+                        ("assign", [("claim", claim), ("machine", machine)]) => Some(Act::Assign {
+                            claim: (*claim).to_owned(),
+                            machine: (*machine).to_owned(),
+                        }),
+                        ("withdraw", assigns) => {
+                            all(assigns, "assign").map(|assigns| Act::Withdraw { assigns })
+                        }
+                        _ => None,
                     }
+                    .and_then(|act| {
+                        all(records.get(..named)?, "after").map(|after| {
+                            Self::new(after, act, (*key).to_owned(), (*signature).to_owned())
+                        })
+                    }),
                     _ => None,
                 }
             })

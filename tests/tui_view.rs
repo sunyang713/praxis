@@ -1,6 +1,8 @@
 use praxis::tui::shell::{Shell, perform, read};
 use praxis::tui::{Input, State, Time};
-use praxis_core::{Act, Action, At, By, Machine, Name, Parts, Place, Revision, Set, Store, Term};
+use praxis_core::{
+    Act, Action, At, Machine, Name, Parts, Place, Revision, Set, Store, Term, Verdict,
+};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ModifierKeyCode};
 use ratatui::layout::Rect;
@@ -10,10 +12,9 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::mpsc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 const TABS: &str = " conclusion  premise   ";
-const LIMIT: Duration = Duration::from_secs(10);
 
 fn fixed() -> SystemTime {
     UNIX_EPOCH
@@ -58,10 +59,6 @@ fn stated(text: &str) -> Parts {
     }
 }
 
-fn free() -> Machine {
-    Machine::Bytes(b"#!/bin/sh\nexec cat >/dev/null\n".to_vec())
-}
-
 fn another() -> Machine {
     Machine::Bytes(b"#!/bin/sh\ntail -n 1 | grep -q yes\n".to_vec())
 }
@@ -70,28 +67,24 @@ fn tester(dir: &Path) -> praxis::Person {
     praxis::person(&dir.join("home")).unwrap()
 }
 
-fn nothing(_: &[u8]) -> std::io::Result<Vec<u8>> {
-    Ok(Vec::new())
+fn judged(conn: &mut Store, dir: &Path, claim: &str, machine: &Machine, verdict: Verdict) {
+    praxis::by(&tester(dir), |by| {
+        praxis_core::assign(conn, claim, machine, by)
+            .and_then(|_| praxis_core::sign(conn, claim, machine, verdict, by))
+    })
+    .unwrap();
 }
 
 fn actions(conn: &Store) -> Vec<Action> {
-    praxis_core::reconcile(conn, &At::Now(fixed), &BTreeSet::new())
+    praxis_core::reconcile(conn, &At::Now(fixed), &BTreeSet::new(), &BTreeSet::new())
         .unwrap()
         .actions
 }
 
-fn written(conn: &mut Store, parts: &Parts) -> String {
-    praxis_core::claim(
-        conn,
-        parts,
-        &By {
-            machine: &free(),
-            answer: &nothing,
-            limit: LIMIT,
-        },
-    )
-    .unwrap()
-    .id
+fn written(conn: &mut Store, me: &praxis::Person, parts: &Parts) -> String {
+    praxis::by(me, |by| praxis_core::claim(conn, parts, by))
+        .unwrap()
+        .id
 }
 
 fn store(name: &str, parts: usize) -> (Store, PathBuf) {
@@ -105,21 +98,26 @@ fn store(name: &str, parts: usize) -> (Store, PathBuf) {
         .status()
         .unwrap();
     assert_eq!(keyed.code(), Some(0));
+    let me = tester(&dir);
     praxis::hold(
         &dir.join("home"),
         praxis::TAG,
-        &BTreeSet::from([tester(&dir).id, praxis::id(&free()), praxis::id(&another())]),
+        &praxis::Held {
+            machines: BTreeSet::from([me.id.clone(), praxis::id(&another())]),
+            keys: BTreeSet::from([me.key.clone()]),
+        },
     )
     .unwrap();
-    let root = written(&mut conn, &stated("Ship the TUI"));
+    let root = written(&mut conn, &me, &stated("Ship the TUI"));
     let made: Vec<String> = (0..parts)
-        .map(|n| written(&mut conn, &stated(&format!("part {n}"))))
+        .map(|n| written(&mut conn, &me, &stated(&format!("part {n}"))))
         .collect();
     let concluding: Vec<String> = made
         .into_iter()
         .map(|part| {
             written(
                 &mut conn,
+                &me,
                 &Parts {
                     statement: Vec::new(),
                     premises: [part].into(),
@@ -134,7 +132,7 @@ fn store(name: &str, parts: usize) -> (Store, PathBuf) {
 
 fn id(conn: &Store, name: &str) -> String {
     praxis_core::query(
-        &praxis_core::reconcile(conn, &At::Now(fixed), &BTreeSet::new()).unwrap(),
+        &praxis_core::reconcile(conn, &At::Now(fixed), &BTreeSet::new(), &BTreeSet::new()).unwrap(),
         &Term::Set(Set::Literal(name.to_owned())),
     )
     .unwrap()
@@ -143,7 +141,7 @@ fn id(conn: &Store, name: &str) -> String {
     .unwrap()
 }
 
-fn shell(dir: &Path) -> Shell {
+fn shell(dir: &Path, work: mpsc::Sender<Vec<String>>) -> Shell {
     Shell {
         praxis: dir.join("praxis"),
         root: dir.join("root"),
@@ -151,13 +149,19 @@ fn shell(dir: &Path) -> Shell {
         start: dir.to_owned(),
         person: praxis::person(&dir.join("home")),
         clock: fixed,
-        page: mpsc::channel().0,
+        work,
     }
 }
 
 fn home(conn: &Store, dir: &Path) -> State {
     State::new(
-        read(conn, &shell(dir), praxis::TAG, &Time::Live).unwrap(),
+        read(
+            conn,
+            &shell(dir, mpsc::channel().0),
+            praxis::TAG,
+            &Time::Live,
+        )
+        .unwrap(),
         "focus".parse::<Name>().unwrap(),
         "~/a-test/.praxis".to_owned(),
         praxis::TAG.to_owned(),
@@ -180,11 +184,22 @@ fn typed(text: &str) -> Vec<KeyEvent> {
     .concat()
 }
 
-fn press(conn: &mut Store, dir: &Path, state: State, keys: &[KeyEvent]) -> State {
-    let shell = shell(dir);
-    keys.iter().fold(state, |state, key| {
+fn worked(
+    conn: &mut Store,
+    dir: &Path,
+    state: State,
+    keys: &[KeyEvent],
+) -> (State, Vec<Vec<String>>) {
+    let (work, sent) = mpsc::channel();
+    let shell = shell(dir, work);
+    let state = keys.iter().fold(state, |state, key| {
         perform(conn, &shell, state, Input::Key(*key)).expect("no key here quits")
-    })
+    });
+    (state, sent.try_iter().collect())
+}
+
+fn press(conn: &mut Store, dir: &Path, state: State, keys: &[KeyEvent]) -> State {
+    worked(conn, dir, state, keys).0
 }
 
 #[test]
@@ -229,18 +244,22 @@ fn the_detail_pane_lists_claims_in_creation_order() {
 fn time_mode_prints_the_action_read_beside_the_query() {
     let (mut conn, dir) = store("time", 2);
     let part = id(&conn, "px-2");
-    praxis::judge(&mut conn, &tester(&dir), &part, "yes", fixed).unwrap();
-    let root = id(&conn, "px-1");
-    praxis_core::revise(
+    judged(
         &mut conn,
-        &Revision::Claim(stated("Ship the TUI soon")),
-        &[root],
-        &By {
-            machine: &free(),
-            answer: &nothing,
-            limit: LIMIT,
-        },
-    )
+        &dir,
+        &part,
+        &tester(&dir).machine,
+        Verdict::Accept,
+    );
+    let root = id(&conn, "px-1");
+    praxis::by(&tester(&dir), |by| {
+        praxis_core::revise(
+            &mut conn,
+            &Revision::Claim(stated("Ship the TUI soon")),
+            &[root],
+            by,
+        )
+    })
     .unwrap();
     let line: Vec<String> = actions(&conn)
         .iter()
@@ -259,7 +278,7 @@ fn time_mode_prints_the_action_read_beside_the_query() {
     let shown = bar(&state, 200);
     assert!(
         shown.contains(&format!(
-            "{} execute px-2 {} accepted",
+            "{} sign px-2 {} accepted",
             at(6),
             praxis::short(&tester(&dir).id)
         )),
@@ -269,7 +288,7 @@ fn time_mode_prints_the_action_read_beside_the_query() {
     let shown = bar(&state, 200);
     assert!(
         shown.contains(&format!("{} assign px-2", at(5))),
-        "the assign written before the execution it was missing for: {shown}"
+        "the assign written before the signed verdict it was missing for: {shown}"
     );
     let state = press(&mut conn, &dir, state, &plain("[["));
     let shown = bar(&state, 200);
@@ -365,8 +384,8 @@ fn the_help_pane_follows_shift_once_the_terminal_reports_it() {
         "new claim, on its own",
         "previous relation",
         "last claim or row",
-        "accept",
-        "reject",
+        "judge the claim yourself",
+        "work the claims on screen",
     ]
     .into_iter()
     .for_each(|help| assert!(held.contains(help), "{help}: {held}"));
@@ -429,7 +448,13 @@ fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
 fn t_narrows_to_the_claims_not_yet_accepted() {
     let (mut conn, dir) = store("unaccepted", 2);
     let part = id(&conn, "px-2");
-    praxis::judge(&mut conn, &tester(&dir), &part, "yes", fixed).unwrap();
+    judged(
+        &mut conn,
+        &dir,
+        &part,
+        &tester(&dir).machine,
+        Verdict::Accept,
+    );
     let shown = |state: &State| lines(&frame(state, area(120)));
     let shows = |state: &State, row: &str| {
         shown(state)
@@ -468,25 +493,32 @@ fn no_lowercase_key_writes_to_the_log() {
             ]
         })
         .collect();
-    let state = press(&mut conn, &dir, state, &keys);
-    assert_eq!(actions(&conn), before);
-    press(
+    let (state, sent) = worked(&mut conn, &dir, state, &keys);
+    assert_eq!((actions(&conn), sent), (before, Vec::new()));
+    let (_, sent) = worked(
         &mut conn,
         &dir,
         state,
         &[typed("*"), vec![KeyEvent::from(KeyCode::Char('A'))]].concat(),
     );
+    let claim = id(&conn, "px-1");
     assert_eq!(
-        actions(&conn)
-            .last()
-            .map(|action| (action.act.clone(), action.by.clone())),
-        Some((
-            Act::Execute {
-                claim: id(&conn, "px-1"),
-                exit: praxis_core::Exit::Accept
-            },
-            tester(&dir).id
-        ))
+        (
+            actions(&conn)
+                .last()
+                .map(|action| (action.act.clone(), action.key.clone())),
+            sent
+        ),
+        (
+            Some((
+                Act::Assign {
+                    claim: claim.clone(),
+                    machine: tester(&dir).id
+                },
+                tester(&dir).key
+            )),
+            vec![vec![claim]]
+        )
     );
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -535,11 +567,14 @@ fn a_typed_sort_orders_the_list_and_outlasts_a_search() {
 fn a_meaning_word_takes_its_states_color_and_the_rest_stays_plain() {
     let (mut conn, dir) = store("colors", 0);
     let claim = id(&conn, "px-1");
-    praxis::judge(&mut conn, &tester(&dir), &claim, "yes", fixed).unwrap();
-    praxis::by(&tester(&dir), |by| {
-        praxis_core::execute(&mut conn, &claim, &another(), b"no", LIMIT, Some(by))
-    })
-    .unwrap();
+    judged(
+        &mut conn,
+        &dir,
+        &claim,
+        &tester(&dir).machine,
+        Verdict::Accept,
+    );
+    judged(&mut conn, &dir, &claim, &another(), Verdict::Reject);
     let state = home(&conn, &dir);
     let state = press(
         &mut conn,
@@ -573,7 +608,7 @@ fn a_meaning_word_takes_its_states_color_and_the_rest_stays_plain() {
         ("accepted · contested".to_owned(), 0, Color::Green),
         ("accepted · contested".to_owned(), 11, Color::Yellow),
         ("claim    px-1".to_owned(), 0, Color::Reset),
-        ("execute  px-1".to_owned(), 0, Color::Reset),
+        ("sign     px-1".to_owned(), 0, Color::Reset),
         (
             format!("{}  accepted", praxis::short(&tester(&dir).id)),
             10,

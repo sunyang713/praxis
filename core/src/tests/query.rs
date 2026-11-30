@@ -1,6 +1,6 @@
-use super::{ask, claim, execute, gives, now, set as ids, stated, store, worded};
+use super::{ask, claim, gives, machine, now, set as ids, sign, stated, store, writer};
 use crate::query::{Error, Found, Name, NotAName, Set, Term, Unknown};
-use crate::{Parts, Reconciliation};
+use crate::{Parts, Reconciliation, Verdict};
 use std::collections::BTreeSet;
 use std::time::SystemTime;
 
@@ -102,7 +102,7 @@ fn the_grammar_refuses_what_it_does_not_derive() {
 #[test]
 fn a_querys_value_is_a_sequence_of_claims_and_machines() {
     let mut store = store("query-sequence", std::process::id());
-    let (person, calculator) = (worded("person"), worded("calculator"));
+    let (person, calculator) = (machine("person"), machine("calculator"));
     let [nodes, rate, capacity] = [
         "The fleet has 100 nodes",
         "Each node serves 1,000",
@@ -110,11 +110,10 @@ fn a_querys_value_is_a_sequence_of_claims_and_machines() {
     ]
     .map(|statement| claim(&mut store, &stated(statement)));
     let product = claim(&mut store, &gives(&[&nodes, &rate], Some(&capacity)));
-    execute(&mut store, &nodes, &person, b"yes");
-    execute(&mut store, &product, &calculator, b"yes");
+    sign(&mut store, &nodes, &person, Verdict::Accept, &writer());
+    sign(&mut store, &product, &calculator, Verdict::Accept, &writer());
     let [person, calculator] = [&person, &calculator].map(super::id);
-    let free = super::id(&super::free());
-    let read = now(&store, &[], SystemTime::now);
+    let read = now(&store, &[], &[], SystemTime::now);
     let read = Reconciliation {
         machines: BTreeSet::from([person.clone(), calculator.clone()]),
         accept: BTreeSet::from([
@@ -138,9 +137,9 @@ fn a_querys_value_is_a_sequence_of_claims_and_machines() {
     assert_eq!(
         order(
             &read,
-            &format!("(union \"{calculator}\" (union \"px-4\" \"{free}\"))")
+            &format!("(union \"{calculator}\" (union \"px-4\" \"{person}\"))")
         ),
-        seq(&[&free, &product, &calculator]),
+        seq(&[&product, &person, &calculator]),
         "each member comes in the order of the action that first names it"
     );
     assert_eq!(
@@ -243,7 +242,7 @@ fn match_reads_each_claims_id_number_and_statement_ignoring_case() {
             ..Parts::default()
         },
     );
-    let read = now(&store, &[], SystemTime::now);
+    let read = now(&store, &[], &[], SystemTime::now);
     assert_eq!(ask(&read, "(match \"tui\")"), ids(&[&ship, &blob]));
     assert_eq!(ask(&read, "(match \"SHIP\")"), ids(&[&ship]));
     assert_eq!(ask(&read, &format!("(match \"{docs}\")")), ids(&[&docs]));

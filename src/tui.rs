@@ -59,21 +59,14 @@ pub enum Effect {
     Assign(Vec<String>, String),
     Work(Vec<String>),
     Hold(Vec<String>),
-    Page(String),
+    Judge(String),
     Quit,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Word {
-    Yes,
-    No,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Write {
     Claim(String),
     Revise { of: String, statement: String },
-    Judge(String, Word),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -811,8 +804,8 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Char('p')],
         control: false,
         label: "p",
-        help: "only claims with an unexecuted assignment, or all",
-        act: |state| state.toggled("unexecuted"),
+        help: "only claims with an unsigned assignment, or all",
+        act: |state| state.toggled("unsigned"),
     },
     Key {
         codes: &[KeyCode::Char('i')],
@@ -856,47 +849,6 @@ const KEYS: &[Key] = &[
                 }
                 None => state.told("no tag"),
             }
-        },
-    },
-    Key {
-        codes: &[KeyCode::Char('w')],
-        control: false,
-        label: "w",
-        help: "page an execution's trace, from running its machine again",
-        act: |state| {
-            state.on_claim(|state, x| {
-                let rows = view::detail(&state, &x);
-                let named = crate::label(&state.read.graph, &x);
-                let chosen = match state.pane {
-                    Pane::Detail(row) => view::stop(&rows, row)
-                        .and_then(|at| rows.get(at))
-                        .and_then(|row| match &row.kind {
-                            view::Kind::Work(execution) => Some(execution.clone()),
-                            view::Kind::Gap | view::Kind::Text => None,
-                        }),
-                    Pane::List => None,
-                };
-                let page = chosen.map(Effect::Page).or_else(|| {
-                    state
-                        .read
-                        .graph
-                        .actions
-                        .iter()
-                        .rev()
-                        .find(|action| {
-                            matches!(
-                                &action.act,
-                                praxis_core::Act::Execute { claim, .. } if *claim == x
-                            )
-                        })
-                        .map(|action| Effect::Page(action.id.clone()))
-                });
-                if let Some(page) = page {
-                    (state, vec![page])
-                } else {
-                    state.told(format!("{named} has no execution"))
-                }
-            })
         },
     },
     Key {
@@ -956,7 +908,7 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Char('W')],
         control: false,
         label: "W",
-        help: "work the claims on screen: offer the empty answer to their machines",
+        help: "work the claims on screen: run their machines and sign the verdicts",
         act: |state| {
             state.live(|state| match query(&state.world, &state.query.term()) {
                 Ok(claims) if claims.is_empty() => state.told("no claims on screen"),
@@ -981,20 +933,8 @@ const KEYS: &[Key] = &[
         codes: &[KeyCode::Char('A')],
         control: false,
         label: "A",
-        help: "accept: your signed yes",
-        act: |state| {
-            state
-                .live(|state| state.on_claim(|state, x| (state, write(Write::Judge(x, Word::Yes)))))
-        },
-    },
-    Key {
-        codes: &[KeyCode::Char('R')],
-        control: false,
-        label: "R",
-        help: "reject: your signed no",
-        act: |state| {
-            state.live(|state| state.on_claim(|state, x| (state, write(Write::Judge(x, Word::No)))))
-        },
+        help: "judge the claim yourself: your machine asks you, and your key signs",
+        act: |state| state.live(|state| state.on_claim(|state, x| (state, vec![Effect::Judge(x)]))),
     },
     Key {
         codes: &[KeyCode::Char('[')],

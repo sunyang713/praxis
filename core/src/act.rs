@@ -1,12 +1,10 @@
-use crate::context::{context, record};
-use crate::entry::{self, Act, Action, Exit, Parts};
-use crate::machine::{self, End};
+use crate::entry::{self, Act, Action, Parts, Verdict};
 use crate::store::log::{self, Log};
 use crate::store::{Conn, Store, cas};
 use crate::{Error, Refusal, Result};
+use ssh_key::encoding::Encode;
+use ssh_key::{HashAlg, PublicKey, SshSig};
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{ErrorKind, Write};
-use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Machine {
@@ -27,16 +25,9 @@ pub struct Wrote {
 }
 
 #[derive(Clone, Copy)]
-pub struct By<'a> {
-    pub machine: &'a Machine,
-    pub answer: &'a dyn Fn(&[u8]) -> std::io::Result<Vec<u8>>,
-    pub limit: Duration,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Executed {
-    Execution { action: String, exit: Exit },
-    NoAnswer(End),
+pub struct Signer<'a> {
+    pub key: &'a str,
+    pub sign: &'a dyn Fn(&[u8]) -> std::io::Result<Vec<u8>>,
 }
 
 enum Named {
@@ -58,21 +49,20 @@ fn held(conn: Conn<'_>, machine: &Machine) -> Result<String> {
     }
 }
 
-fn bytes(conn: Conn<'_>, machine: &str) -> Result<Vec<u8>> {
-    cas::get(conn, machine)?.ok_or_else(|| Error::Refused(Refusal::NoBytes(machine.to_owned())))
-}
-
 fn acted(
     store: &mut Store,
-    by: &By<'_>,
+    by: &Signer<'_>,
     act: impl FnOnce(Conn<'_>, &Log) -> Result<(Written, Named)>,
 ) -> Result<Wrote> {
-    let dir = store.dir.clone();
     store.write(|conn| {
         let log = log::read(conn)?;
         let (acts, named) = act(conn, &log)?;
-        let machine = held(conn, by.machine)?;
-        let command = bytes(conn, &machine)?;
+        let refused = |why: String| {
+            Error::Refused(Refusal::Signature {
+                key: by.key.to_owned(),
+                why,
+            })
+        };
         let written = acts.into_iter().try_fold(
             Vec::new(),
             |written: Vec<(Action, Option<Parts>)>, (act, parts)| -> Result<_> {
@@ -80,26 +70,21 @@ fn acted(
                     || log::heads(&log.actions),
                     |(action, _)| BTreeSet::from([action.id.clone()]),
                 );
-                let lines = entry::lines(&after, &act, &machine);
-                let answer = (by.answer)(lines.as_bytes())?;
-                let input = [
-                    record("action", lines.as_bytes()),
-                    record("answer", &answer),
-                ]
-                .concat();
-                match machine::run(&dir, &command, input, Some(by.limit))?.end {
-                    End::Exit(0) => {
-                        let action =
-                            Action::new(after, act, machine.clone(), cas::put(conn, &answer)?);
-                        Ok(written.into_iter().chain([(action, parts)]).collect())
-                    }
-                    end @ (End::Exit(_) | End::Signal(_) | End::Timeout) => {
-                        Err(Error::Refused(Refusal::NotAccepted {
-                            machine: machine.clone(),
-                            end,
-                        }))
-                    }
-                }
+                let lines = entry::lines(&after, &act, by.key);
+                let signature = SshSig::from_pem((by.sign)(lines.as_bytes())?)
+                    .map_err(|e| refused(e.to_string()))?;
+                let signer = signature.public_key();
+                (cas::hex(signer.fingerprint(HashAlg::Sha256).as_bytes()) == by.key)
+                    .then_some(())
+                    .ok_or_else(|| refused("the signature is another key's".to_owned()))
+                    .and_then(|()| {
+                        PublicKey::from(signer.clone())
+                            .verify("praxis", lines.as_bytes(), &signature)
+                            .map_err(|e| refused(e.to_string()))
+                    })?;
+                let bytes = signature.encode_vec().map_err(|e| refused(e.to_string()))?;
+                let action = Action::new(after, act, by.key.to_owned(), cas::hex(&bytes));
+                Ok(written.into_iter().chain([(action, parts)]).collect())
             },
         )?;
         log::append(conn, &written)?;
@@ -165,7 +150,7 @@ fn made(claims: &BTreeMap<String, Parts>, parts: &Parts) -> Written {
     }
 }
 
-pub fn claim(store: &mut Store, parts: &Parts, by: &By<'_>) -> Result<Wrote> {
+pub fn claim(store: &mut Store, parts: &Parts, by: &Signer<'_>) -> Result<Wrote> {
     acted(store, by, |_, log| {
         let parts = shaped(log, parts)?;
         Ok((made(&log.claims, &parts), Named::Entry(parts.id())))
@@ -179,30 +164,46 @@ struct Built {
     written: Written,
 }
 
+fn led(log: &Log) -> crate::reconcile::Relation {
+    crate::reconcile::closure(
+        &log.actions
+            .iter()
+            .flat_map(|action| match &action.act {
+                Act::Revise {
+                    revision,
+                    supersedes,
+                } => supersedes
+                    .iter()
+                    .map(|superseded| (revision.clone(), superseded.clone()))
+                    .collect(),
+                Act::Claim { .. }
+                | Act::Assign { .. }
+                | Act::Withdraw { .. }
+                | Act::Sign { .. } => Vec::new(),
+            })
+            .collect(),
+    )
+}
+
 pub fn revise(
     store: &mut Store,
     revision: &Revision,
     supersedes: &[String],
-    by: &By<'_>,
+    by: &Signer<'_>,
 ) -> Result<Wrote> {
     acted(store, by, |conn, log| {
         let machines: BTreeSet<&String> = log
             .actions
             .iter()
-            .flat_map(|action| {
-                std::iter::once(&action.by).chain(match &action.act {
-                    Act::Assign { machine, .. } => vec![machine],
-                    Act::Revise {
-                        revision,
-                        supersedes,
-                    } if !log.claims.contains_key(revision) => {
-                        std::iter::once(revision).chain(supersedes).collect()
-                    }
-                    Act::Claim { .. }
-                    | Act::Revise { .. }
-                    | Act::Execute { .. }
-                    | Act::Withdraw { .. } => Vec::new(),
-                })
+            .flat_map(|action| match &action.act {
+                Act::Assign { machine, .. } | Act::Sign { machine, .. } => vec![machine],
+                Act::Revise {
+                    revision,
+                    supersedes,
+                } if !log.claims.contains_key(revision) => {
+                    std::iter::once(revision).chain(supersedes).collect()
+                }
+                Act::Claim { .. } | Act::Revise { .. } | Act::Withdraw { .. } => Vec::new(),
             })
             .collect();
         let itself = |id: &String, of: &BTreeSet<String>| {
@@ -237,16 +238,9 @@ pub fn revise(
                         .map(|(claim, named)| (claim.clone(), named.clone()))
                         .chain([(id.clone(), parts.clone())])
                         .collect(),
-                    superseded: log
-                        .actions
-                        .iter()
-                        .flat_map(|action| match &action.act {
-                            Act::Revise { supersedes, .. } => supersedes.iter().cloned().collect(),
-                            Act::Claim { .. }
-                            | Act::Execute { .. }
-                            | Act::Assign { .. }
-                            | Act::Withdraw { .. } => Vec::new(),
-                        })
+                    superseded: led(log)
+                        .into_iter()
+                        .map(|(_, superseded)| superseded)
                         .chain(of.iter().cloned())
                         .collect(),
                     written: made(&log.claims, &parts)
@@ -366,7 +360,7 @@ pub fn revise(
     })
 }
 
-pub fn assign(store: &mut Store, claim: &str, machine: &Machine, by: &By<'_>) -> Result<Wrote> {
+pub fn assign(store: &mut Store, claim: &str, machine: &Machine, by: &Signer<'_>) -> Result<Wrote> {
     acted(store, by, |conn, log| {
         Ok((
             vec![(
@@ -381,7 +375,7 @@ pub fn assign(store: &mut Store, claim: &str, machine: &Machine, by: &By<'_>) ->
     })
 }
 
-pub fn withdraw(store: &mut Store, assigns: &[String], by: &By<'_>) -> Result<Wrote> {
+pub fn withdraw(store: &mut Store, assigns: &[String], by: &Signer<'_>) -> Result<Wrote> {
     acted(store, by, |_, log| {
         let assigned: Vec<&String> = log
             .actions
@@ -407,169 +401,61 @@ pub fn withdraw(store: &mut Store, assigns: &[String], by: &By<'_>) -> Result<Wr
     })
 }
 
-fn unspoken(log: &Log, machine: &str, claim: &str) -> Result<()> {
-    log.actions
-        .iter()
-        .find(|action| {
-            action.by == machine
-                && matches!(&action.act, Act::Execute { claim: on, .. } if on == claim)
-        })
-        .map_or(Ok(()), |_| {
-            Err(Error::Refused(Refusal::Spoke {
-                machine: machine.to_owned(),
-                claim: claim.to_owned(),
-            }))
-        })
-}
-
-fn stated(conn: Conn<'_>, log: &Log, claim: &str, machine: &str) -> Result<(Vec<u8>, Vec<u8>)> {
-    Ok((
-        bytes(conn, machine)?,
-        context(&log.claims, claim).ok_or_else(|| Error::NoClaim(claim.to_owned()))?,
-    ))
-}
-
-pub fn work(store: &Store, claim: &str, machine: &str, limit: Duration) -> Result<machine::Ran> {
-    let (command, stated) = store.read(|conn| {
-        let log = log::read(conn)?;
-        stated(conn, &log, &claimed(&log, claim)?, machine)
-    })?;
-    Ok(machine::run(
-        &store.dir,
-        &command,
-        [stated, record("answer", b"")].concat(),
-        Some(limit),
-    )?)
-}
-
-pub fn execute(
+pub fn sign(
     store: &mut Store,
     claim: &str,
     machine: &Machine,
-    answer: &[u8],
-    limit: Duration,
-    assigned: Option<&By<'_>>,
-) -> Result<Executed> {
-    let dir = store.dir.clone();
-    let (claim, machine, command, stated, named) = store.write(|conn| {
-        let log = log::read(conn)?;
-        let claim = claimed(&log, claim)?;
+    verdict: Verdict,
+    by: &Signer<'_>,
+) -> Result<Wrote> {
+    acted(store, by, |conn, log| {
+        let claim = claimed(log, claim)?;
         let machine = held(conn, machine)?;
-        unspoken(&log, &machine, &claim)?;
-        let led = crate::reconcile::closure(
-            &log.actions
-                .iter()
-                .flat_map(|action| match &action.act {
-                    Act::Revise {
-                        revision,
-                        supersedes,
-                    } => supersedes
-                        .iter()
-                        .map(|superseded| (revision.clone(), superseded.clone()))
-                        .collect(),
-                    Act::Claim { .. }
-                    | Act::Execute { .. }
-                    | Act::Assign { .. }
-                    | Act::Withdraw { .. } => Vec::new(),
-                })
-                .collect(),
-        );
+        let signed = log.actions.iter().any(|action| {
+            action.key == by.key
+                && matches!(
+                    &action.act,
+                    Act::Sign { claim: on, machine: of, .. } if *on == claim && *of == machine
+                )
+        });
+        let led = led(log);
         let withdrawn: BTreeSet<&String> = log
             .actions
             .iter()
             .flat_map(|action| match &action.act {
                 Act::Withdraw { assigns } => assigns.iter().collect(),
-                Act::Claim { .. }
-                | Act::Revise { .. }
-                | Act::Execute { .. }
-                | Act::Assign { .. } => Vec::new(),
-            })
-            .collect();
-        let named = log.actions.iter().find_map(|action| match &action.act {
-            Act::Assign {
-                claim: on,
-                machine: to,
-            } if !withdrawn.contains(&action.id)
-                && (*on == claim || led.contains(&(claim.clone(), on.clone())))
-                && (*to == machine || led.contains(&(machine.clone(), to.clone()))) =>
-            {
-                Some(action.id.clone())
-            }
-            Act::Claim { .. }
-            | Act::Revise { .. }
-            | Act::Execute { .. }
-            | Act::Assign { .. }
-            | Act::Withdraw { .. } => None,
-        });
-        let (command, stated) = stated(conn, &log, &claim, &machine)?;
-        Ok((claim, machine, command, stated, named))
-    })?;
-    let input = [stated, record("answer", answer)].concat();
-    let exit = match machine::run(&dir, &command, input, Some(limit))?.end {
-        End::Exit(0) => Ok(Exit::Accept),
-        End::Exit(1) => Ok(Exit::Reject),
-        end @ (End::Exit(_) | End::Signal(_) | End::Timeout) => Err(end),
-    };
-    match exit {
-        Err(end) => Ok(Executed::NoAnswer(end)),
-        Ok(exit) => {
-            match (named, assigned) {
-                (Some(assign), _) => Ok(assign),
-                (None, Some(by)) => {
-                    assign(store, &claim, &Machine::Hash(machine.clone()), by).map(|wrote| wrote.id)
+                Act::Claim { .. } | Act::Revise { .. } | Act::Assign { .. } | Act::Sign { .. } => {
+                    Vec::new()
                 }
-                (None, None) => Err(Error::Refused(Refusal::NoAssign {
-                    machine: machine.clone(),
-                    claim: claim.clone(),
-                })),
-            }?;
-            store.write(|conn| {
-                let log = log::read(conn)?;
-                unspoken(&log, &machine, &claim)?;
-                let action = Action::new(
-                    log::heads(&log.actions),
-                    Act::Execute { claim, exit },
-                    machine,
-                    cas::put(conn, answer)?,
-                );
-                log::append(conn, &[(action.clone(), None)])?;
-                Ok(Executed::Execution {
-                    action: action.id,
-                    exit,
-                })
             })
-        }
-    }
-}
-
-pub fn trace(store: &Store, execution: &str, mut out: impl Write) -> Result<()> {
-    let (input, command) = store.read(|conn| {
-        let log = log::read(conn)?;
-        let executions: Vec<&Action> = log
-            .actions
-            .iter()
-            .filter(|action| matches!(action.act, Act::Execute { .. }))
             .collect();
-        let action = log::unique(executions.iter().map(|action| &action.id), execution)
-            .and_then(|id| executions.iter().find(|action| action.id == id))
-            .ok_or_else(|| Error::NoExecution(execution.to_owned()))?;
-        let stated = match &action.act {
-            Act::Execute { claim, .. } => context(&log.claims, claim),
-            Act::Claim { .. } | Act::Revise { .. } | Act::Assign { .. } | Act::Withdraw { .. } => {
-                None
-            }
+        let assigned = log.actions.iter().any(|action| {
+            matches!(
+                &action.act,
+                Act::Assign { claim: on, machine: to }
+                    if !withdrawn.contains(&action.id)
+                        && (*on == claim || led.contains(&(claim.clone(), on.clone())))
+                        && (*to == machine || led.contains(&(machine.clone(), to.clone())))
+            )
+        });
+        match (signed, assigned) {
+            (true, _) => Err(Error::Refused(Refusal::Signed {
+                key: by.key.to_owned(),
+                machine,
+                claim,
+            })),
+            (false, false) => Err(Error::Refused(Refusal::NoAssign { machine, claim })),
+            (false, true) => Ok((
+                vec![(
+                    Act::Sign {
+                        claim,
+                        machine,
+                        verdict,
+                    },
+                    None,
+                )],
+                Named::Action,
+            )),
         }
-        .ok_or_else(|| Error::Malformed(action.id.clone()))?;
-        let answer =
-            cas::get(conn, &action.answer)?.ok_or_else(|| Error::Malformed(action.id.clone()))?;
-        Ok((
-            [stated, record("answer", &answer)].concat(),
-            bytes(conn, &action.by)?,
-        ))
-    })?;
-    let ran = machine::run(&store.dir, &command, input, None)?;
-    match out.write_all(&ran.trace).and_then(|()| out.flush()) {
-        Err(e) if e.kind() == ErrorKind::BrokenPipe => Ok(()),
-        written => written.map_err(Error::Io),
-    }
+    })
 }

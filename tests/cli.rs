@@ -1,4 +1,5 @@
-use praxis_core::{At, By, End, Executed, Exit, Machine, Parts, Place, Revision, Store};
+use praxis::work::{End, run};
+use praxis_core::{At, Machine, Parts, Place, Revision, Store, Verdict};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -58,22 +59,25 @@ fn gives(premises: &[&String], conclusion: Option<&String>) -> Parts {
     }
 }
 
-fn claim(store: &mut Store, parts: &Parts) -> String {
-    praxis_core::claim(
+fn claim(store: &mut Store, me: &praxis::Person, parts: &Parts) -> String {
+    praxis::by(me, |by| praxis_core::claim(store, parts, by))
+        .unwrap()
+        .id
+}
+
+fn accepts(store: &Store, machine: &str, key: &str) -> BTreeSet<(String, String)> {
+    praxis_core::reconcile(
         store,
-        parts,
-        &By {
-            machine: &Machine::Bytes(b"#!/bin/sh\nexec cat >/dev/null\n".to_vec()),
-            answer: &|_| Ok(Vec::new()),
-            limit: LIMIT,
-        },
+        &At::Now(fixed),
+        &BTreeSet::from([machine.to_owned()]),
+        &BTreeSet::from([key.to_owned()]),
     )
     .unwrap()
-    .id
+    .accept
 }
 
 fn last(store: &Store) -> String {
-    praxis_core::reconcile(store, &At::Now(fixed), &BTreeSet::new())
+    praxis_core::reconcile(store, &At::Now(fixed), &BTreeSet::new(), &BTreeSet::new())
         .unwrap()
         .actions
         .last()
@@ -90,15 +94,25 @@ fn hold_assign_and_work_find_the_store_from_where_they_start() {
     let deep = project.join("a/b");
     std::fs::create_dir_all(&deep).unwrap();
     let mut store = praxis_core::open(Place::At(&project)).unwrap();
-    let [claim, second] = ["Peak load is 60,000", "Capacity is 100,000"]
-        .map(|statement| claim(&mut store, &stated(statement)));
+    let [first, second, third] = ["Peak load is 60,000", "Capacity is 100,000", "2 + 2 = 5"]
+        .map(|statement| claim(&mut store, &me, &stated(statement)));
     let script = "#!/bin/sh\ncat >/dev/null\nexit 0\n";
     std::fs::write(deep.join("accepts"), script).unwrap();
     let machine = praxis_core::hash(script.as_bytes());
     let (held, err, code) = praxis(&root, &deep, &["hold", "accepts"]);
     assert_eq!(
-        (held.lines().collect::<BTreeSet<_>>(), code),
-        (BTreeSet::from([me.id.as_str(), machine.as_str()]), Some(0)),
+        (
+            held.lines().map(str::to_owned).collect::<BTreeSet<_>>(),
+            code
+        ),
+        (
+            BTreeSet::from([
+                format!("machine {}", me.id),
+                format!("machine {machine}"),
+                format!("key {}", me.key)
+            ]),
+            Some(0)
+        ),
         "{err}"
     );
     let (idle, _, _) = praxis(&root, &deep, &["work"]);
@@ -112,33 +126,64 @@ fn hold_assign_and_work_find_the_store_from_where_they_start() {
         (format!("px-1 {}: accepted\n", &machine[..8]), "", Some(0))
     );
     assert_eq!(
-        praxis_core::reconcile(&store, &At::Now(fixed), &BTreeSet::from([machine.clone()]))
-            .unwrap()
-            .accept,
-        BTreeSet::from([(claim, machine.clone())])
+        accepts(&store, &machine, &me.key),
+        BTreeSet::from([(first, machine.clone())]),
+        "the worker signed the machine's verdict with the person's key"
+    );
+    assert_eq!(
+        accepts(&store, &machine, &praxis_core::hash(b"another key")),
+        BTreeSet::new(),
+        "a signed verdict counts only where its key is held"
     );
     let (again, _, code) = praxis(&root, &deep, &["work"]);
     assert_eq!((again.as_str(), code), ("nothing to work\n", Some(0)));
     let (dropped, _, _) = praxis(&root, &deep, &["unhold", &machine]);
-    assert_eq!(dropped, format!("{}\n", me.id));
-    let asks = "#!/bin/sh\ntail -n 1 | grep -q '^the word$' && exit 0\nprintf 'the word'\nexit 2\n";
-    std::fs::write(deep.join("asks"), asks).unwrap();
-    let asking = praxis_core::hash(asks.as_bytes());
-    let (_, err, code) = praxis(&root, &deep, &["hold", "asks"]);
-    assert_eq!(code, Some(0), "{err}");
-    let (_, err, code) = praxis(&root, &deep, &["assign", "px-2", "asks"]);
-    assert_eq!(code, Some(0), "{err}");
-    let (offered, err, code) = praxis(&root, &deep, &["work"]);
     assert_eq!(
-        (offered, err.as_str(), code),
-        (format!("px-2 {}: accepted\n", &asking[..8]), "", Some(0)),
-        "a worker offers what the machine printed on the run that gave no answer"
+        dropped,
+        format!("machine {}\nkey {}\n", me.id, me.key),
+        "a bare hash names a machine"
     );
+    let rejects = "#!/bin/sh\ncat >/dev/null\necho 'the sum is 4' >&2\nexit 1\n";
+    let neither = "#!/bin/sh\ncat >/dev/null\necho 'no model answered' >&2\nexit 3\n";
+    std::fs::write(deep.join("rejects"), rejects).unwrap();
+    std::fs::write(deep.join("neither"), neither).unwrap();
+    let [rejecting, silent] = [rejects, neither].map(|script| praxis_core::hash(script.as_bytes()));
+    let (_, err, code) = praxis(&root, &deep, &["hold", "rejects", "neither"]);
+    assert_eq!(code, Some(0), "{err}");
+    let (_, err, code) = praxis(&root, &deep, &["assign", "px-3", "rejects"]);
+    assert_eq!(code, Some(0), "{err}");
+    let (_, err, code) = praxis(&root, &deep, &["assign", "px-2", "neither"]);
+    assert_eq!(code, Some(0), "{err}");
+    let (worked, err, code) = praxis(&root, &deep, &["work"]);
     assert_eq!(
-        praxis_core::reconcile(&store, &At::Now(fixed), &BTreeSet::from([asking.clone()]))
-            .unwrap()
-            .accept,
-        BTreeSet::from([(second, asking)])
+        (worked, err.as_str(), code),
+        (
+            format!(
+                "px-2 {}: no verdict, exit 3\nno model answered\npx-3 {}: rejected\nthe sum is 4\n",
+                &silent[..8],
+                &rejecting[..8]
+            ),
+            "",
+            Some(0)
+        ),
+        "each line is followed by the machine's trace"
+    );
+    let read = praxis_core::reconcile(
+        &store,
+        &At::Now(fixed),
+        &BTreeSet::from([rejecting.clone(), silent.clone()]),
+        &BTreeSet::from([me.key.clone()]),
+    )
+    .unwrap();
+    assert_eq!(
+        (read.reject, read.accept),
+        (BTreeSet::from([(third, rejecting)]), BTreeSet::new()),
+        "a run that gives no verdict signs nothing"
+    );
+    assert!(
+        read.assignment.contains(&(second, silent)),
+        "{:?}",
+        read.assignment
     );
 }
 
@@ -148,7 +193,11 @@ fn diff_prints_each_claim_made_worse_with_its_reason_and_its_cause() {
     let me = keyed(&root.join("home"));
     let mut store = praxis_core::open(Place::At(&root)).unwrap();
     let accept = |store: &mut Store, id: &String| {
-        praxis::judge(store, &me, id, "yes", fixed).unwrap();
+        praxis::by(&me, |by| praxis_core::assign(store, id, &me.machine, by)).unwrap();
+        praxis::by(&me, |by| {
+            praxis_core::sign(store, id, &me.machine, Verdict::Accept, by)
+        })
+        .unwrap();
     };
     let [hundred, rate, capacity, peak, serves] = [
         "The fleet has 100 nodes",
@@ -157,9 +206,9 @@ fn diff_prints_each_claim_made_worse_with_its_reason_and_its_cause() {
         "Peak load is 60,000",
         "The fleet serves peak load",
     ]
-    .map(|statement| claim(&mut store, &stated(statement)));
-    let product = claim(&mut store, &gives(&[&hundred, &rate], Some(&capacity)));
-    let margin = claim(&mut store, &gives(&[&capacity, &peak], Some(&serves)));
+    .map(|statement| claim(&mut store, &me, &stated(statement)));
+    let product = claim(&mut store, &me, &gives(&[&hundred, &rate], Some(&capacity)));
+    let margin = claim(&mut store, &me, &gives(&[&capacity, &peak], Some(&serves)));
     [&hundred, &rate, &peak, &product, &margin]
         .into_iter()
         .for_each(|id| accept(&mut store, id));
@@ -200,61 +249,58 @@ fn diff_prints_each_claim_made_worse_with_its_reason_and_its_cause() {
 }
 
 #[test]
-fn a_persons_machine_accepts_the_word_its_key_signed_and_no_other() {
+fn a_persons_machine_carries_the_key_id_and_asks_at_a_terminal() {
     let root = root("person");
     let me = keyed(&root.join("home"));
     let other = keyed(&root.join("other"));
-    assert_ne!(me.id, other.id);
-    let mut store = praxis_core::open(Place::At(&root)).unwrap();
-    let first = claim(&mut store, &stated("first"));
-    let second = claim(&mut store, &stated("second"));
-    let stated = |store: &Store, claim: &String| {
-        praxis_core::context(
-            &praxis_core::reconcile(store, &At::Now(fixed), &BTreeSet::new())
-                .unwrap()
-                .claims,
-            claim,
-        )
-        .unwrap()
-    };
-    let offered = |store: &mut Store, claim: &String, answer: &[u8]| match praxis::by(&me, |by| {
-        praxis_core::execute(store, claim, &me.machine, answer, LIMIT, Some(by))
-    })
-    .unwrap()
-    {
-        Executed::Execution { exit, .. } => Ok(exit),
-        Executed::NoAnswer(end) => Err(end),
-    };
-    let forged = praxis::signed(&other.key, &stated(&store, &first), "yes").unwrap();
-    assert_eq!(offered(&mut store, &first, &forged), Err(End::Exit(2)));
-    assert_eq!(offered(&mut store, &first, b""), Err(End::Exit(2)));
-    let no = praxis::signed(&me.key, &stated(&store, &first), "no").unwrap();
-    assert_eq!(
-        offered(&mut store, &second, &no),
-        Err(End::Exit(2)),
-        "a word signed over one claim is no word on another"
+    assert_ne!(me.key, other.key);
+    assert_ne!(
+        me.id, other.id,
+        "a machine meant for one person is another machine than any other person's"
     );
-    assert_eq!(offered(&mut store, &first, &no), Ok(Exit::Reject));
-    let yes = praxis::signed(&me.key, &stated(&store, &second), "yes").unwrap();
-    assert_eq!(offered(&mut store, &second, &yes), Ok(Exit::Accept));
+    let Machine::Bytes(bytes) = &me.machine else {
+        panic!("{:?}", me.machine)
+    };
     assert_eq!(
-        praxis::by(&other, |by| praxis_core::assign(
-            &mut store,
-            &first,
-            &me.machine,
-            &By {
-                machine: &me.machine,
-                ..*by
-            }
+        bytes.get(bytes.len() - 64..),
+        Some(me.key.as_bytes()),
+        "the person's name, the key's id, ends the machine's bytes"
+    );
+    let mut store = praxis_core::open(Place::At(&root)).unwrap();
+    let first = claim(&mut store, &me, &stated("The fleet has 100 nodes"));
+    praxis::by(&me, |by| {
+        praxis_core::assign(&mut store, &first, &me.machine, by)
+    })
+    .unwrap();
+    let context = b"statement 23\nThe fleet has 100 nodes\n".to_vec();
+    let alone = run(&store.dir, bytes, context, LIMIT, None).unwrap();
+    assert_eq!(
+        alone.end,
+        End::Exit(2),
+        "with no terminal no person answers: {}",
+        String::from_utf8_lossy(&alone.trace)
+    );
+    let asked = Command::new("expect")
+        .arg("-c")
+        .arg(format!(
+            "set timeout 20\nspawn {} work --store {}\n\
+             expect \"The fleet has 100 nodes\"\nexpect \"accept or reject? \"\n\
+             send \"accept\\r\"\nexpect eof\n",
+            env!("CARGO_BIN_EXE_praxis"),
+            root.display()
         ))
-        .map(|wrote| wrote.id)
-        .map_err(|e| e.to_string()),
-        Err(praxis_core::Refusal::NotAccepted {
-            machine: me.id.clone(),
-            end: End::Exit(2)
-        }
-        .to_string()),
-        "an action another key signed is not by this person"
+        .env("HOME", root.join("home"))
+        .output()
+        .unwrap();
+    let shown = String::from_utf8_lossy(&asked.stdout).into_owned();
+    assert!(
+        shown.contains(&format!("the holder of the key {}", me.key))
+            && shown.contains(&format!("px-1 {}: accepted", &me.id[..8])),
+        "{shown}"
+    );
+    assert_eq!(
+        accepts(&store, &me.id, &me.key),
+        BTreeSet::from([(first, me.id.clone())])
     );
 }
 

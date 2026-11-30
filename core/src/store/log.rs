@@ -66,7 +66,7 @@ pub(crate) fn append(conn: Conn<'_>, written: &[(Action, Option<Parts>)]) -> Res
                 "INSERT INTO action (id, entry) VALUES (?1, ?2)",
                 params![
                     action.id,
-                    Action::form(&action.after, &action.act, &action.by, &action.answer)
+                    Action::form(&action.after, &action.act, &action.key, &action.signature)
                 ],
             )?;
             parts
