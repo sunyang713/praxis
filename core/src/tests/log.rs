@@ -1,7 +1,7 @@
 use super::{
     Keyed, armored, assign, by, claim, gives, id, key, machine, now, sign, stated, store, writer,
 };
-use crate::{Act, Error, Parts, Refusal, Revision, Signer, Store, Verdict};
+use crate::{Act, Claim, Error, Key, Refusal, Revision, Store, Verdict};
 use std::collections::BTreeSet;
 use std::time::SystemTime;
 
@@ -46,19 +46,19 @@ fn the_log_refuses_what_breaks_an_entrys_shape() {
     assign(&mut store, &a, &judge);
     let none = "0".repeat(64);
     let refused = |refusal: Refusal| Err(refusal.to_string());
-    let claimed = |store: &mut Store, parts: &Parts| {
-        by(&writer, |by| crate::claim(store, parts, by))
+    let claimed = |store: &mut Store, entry: &Claim| {
+        by(&writer, |by| crate::claim(store, entry, by))
             .map(|wrote| wrote.id)
             .map_err(|e| e.to_string())
     };
     assert_eq!(
-        claimed(&mut store, &Parts::default()),
+        claimed(&mut store, &Claim::default()),
         refused(Refusal::NoStatement)
     );
     assert_eq!(
         claimed(
             &mut store,
-            &Parts {
+            &Claim {
                 conclusion: Some(a.clone()),
                 ..stated("c")
             }
@@ -68,7 +68,7 @@ fn the_log_refuses_what_breaks_an_entrys_shape() {
     assert_eq!(
         claimed(
             &mut store,
-            &Parts {
+            &Claim {
                 statement: b"words".to_vec(),
                 ..gives(&[&a], None)
             }
@@ -131,17 +131,17 @@ fn the_log_refuses_what_breaks_an_entrys_shape() {
 fn the_log_writes_no_action_its_key_did_not_sign() {
     let mut store = store("log-signature", std::process::id());
     let (writer, other) = (writer(), key(2));
-    let claimed = |store: &mut Store, signer: &Signer<'_>| {
-        crate::claim(store, &stated("a"), signer)
+    let claimed = |store: &mut Store, by: &Key<'_>| {
+        crate::claim(store, &stated("a"), by)
             .map(|wrote| wrote.id)
             .map_err(|e| e.to_string())
     };
     assert_eq!(
         claimed(
             &mut store,
-            &Signer {
-                key: &writer.id,
-                sign: &|lines| armored(&other, lines),
+            &Key {
+                id: &writer.id,
+                signature: &|lines| armored(&other, lines),
             }
         ),
         Err(Refusal::Signature {
@@ -152,9 +152,9 @@ fn the_log_writes_no_action_its_key_did_not_sign() {
     );
     let over_other_lines = claimed(
         &mut store,
-        &Signer {
-            key: &writer.id,
-            sign: &|_| armored(&writer, b"other lines"),
+        &Key {
+            id: &writer.id,
+            signature: &|_| armored(&writer, b"other lines"),
         },
     );
     assert!(
@@ -163,9 +163,9 @@ fn the_log_writes_no_action_its_key_did_not_sign() {
     );
     let unarmored = claimed(
         &mut store,
-        &Signer {
-            key: &writer.id,
-            sign: &|_| Ok(b"yes".to_vec()),
+        &Key {
+            id: &writer.id,
+            signature: &|_| Ok(b"yes".to_vec()),
         },
     );
     assert!(

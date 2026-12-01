@@ -1,5 +1,5 @@
 use super::Conn;
-use crate::entry::{Action, Parts};
+use crate::entry::{Action, Claim};
 use crate::{Error, Result};
 use rusqlite::params;
 use std::collections::{BTreeMap, BTreeSet};
@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Log {
     pub(crate) actions: Vec<Action>,
-    pub(crate) claims: BTreeMap<String, Parts>,
+    pub(crate) claims: BTreeMap<String, Claim>,
     pub(crate) numbers: BTreeMap<String, usize>,
 }
 
@@ -35,11 +35,11 @@ pub(crate) fn read(conn: Conn<'_>) -> Result<Log> {
         .collect::<rusqlite::Result<Vec<(i64, String, Vec<u8>)>>>()?
         .into_iter()
         .map(|(number, id, form)| {
-            let parts = Parts::try_from(form.as_slice())?;
+            let entry = Claim::try_from(form.as_slice())?;
             let number = usize::try_from(number)
                 .map_err(|e| Error::Malformed(format!("{id}, numbered {number}: {e}")))?;
-            if parts.id() == id {
-                Ok((number, id, parts))
+            if entry.id() == id {
+                Ok((number, id, entry))
             } else {
                 Err(Error::Malformed(id))
             }
@@ -53,15 +53,15 @@ pub(crate) fn read(conn: Conn<'_>) -> Result<Log> {
             .collect(),
         claims: claims
             .into_iter()
-            .map(|(_, id, parts)| (id, parts))
+            .map(|(_, id, entry)| (id, entry))
             .collect(),
     })
 }
 
-pub(crate) fn append(conn: Conn<'_>, written: &[(Action, Option<Parts>)]) -> Result<()> {
+pub(crate) fn append(conn: Conn<'_>, written: &[(Action, Option<Claim>)]) -> Result<()> {
     written
         .iter()
-        .map(|(action, parts)| {
+        .map(|(action, entry)| {
             conn.0.execute(
                 "INSERT INTO action (id, entry) VALUES (?1, ?2)",
                 params![
@@ -69,12 +69,12 @@ pub(crate) fn append(conn: Conn<'_>, written: &[(Action, Option<Parts>)]) -> Res
                     Action::form(&action.after, &action.act, &action.key, &action.signature)
                 ],
             )?;
-            parts
+            entry
                 .iter()
-                .map(|parts| {
+                .map(|entry| {
                     conn.0.execute(
                         "INSERT INTO claim (id, entry) VALUES (?1, ?2) ON CONFLICT DO NOTHING",
-                        params![parts.id(), parts.form()],
+                        params![entry.id(), entry.form()],
                     )
                 })
                 .collect::<rusqlite::Result<Vec<usize>>>()

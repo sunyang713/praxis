@@ -4,8 +4,7 @@ mod reconcile;
 mod work;
 
 use crate::{
-    At, Clock, Error, Machine, Parts, Place, Reconciliation, Refusal, Revision, Signer, Store,
-    Verdict,
+    At, Claim, Clock, Error, Key, Machine, Place, Reconciliation, Refusal, Revision, Store, Verdict,
 };
 use ssh_key::private::Ed25519Keypair;
 use ssh_key::{HashAlg, LineEnding, PrivateKey};
@@ -50,10 +49,10 @@ fn armored(key: &Keyed, lines: &[u8]) -> std::io::Result<Vec<u8>> {
         .map_err(std::io::Error::other)
 }
 
-fn by<T>(key: &Keyed, act: impl FnOnce(&Signer<'_>) -> T) -> T {
-    act(&Signer {
-        key: &key.id,
-        sign: &|lines| armored(key, lines),
+fn by<T>(key: &Keyed, act: impl FnOnce(&Key<'_>) -> T) -> T {
+    act(&Key {
+        id: &key.id,
+        signature: &|lines| armored(key, lines),
     })
 }
 
@@ -68,31 +67,31 @@ fn id(machine: &Machine) -> String {
     }
 }
 
-fn stated(statement: &str) -> Parts {
-    Parts {
+fn stated(statement: &str) -> Claim {
+    Claim {
         statement: statement.as_bytes().to_vec(),
-        ..Parts::default()
+        ..Claim::default()
     }
 }
 
-fn gives(premises: &[&String], conclusion: Option<&String>) -> Parts {
-    Parts {
+fn gives(premises: &[&String], conclusion: Option<&String>) -> Claim {
+    Claim {
         statement: Vec::new(),
         premises: set(premises),
         conclusion: conclusion.cloned(),
     }
 }
 
-fn claim(store: &mut Store, parts: &Parts) -> String {
-    by(&writer(), |by| crate::claim(store, parts, by))
+fn claim(store: &mut Store, entry: &Claim) -> String {
+    by(&writer(), |by| crate::claim(store, entry, by))
         .unwrap()
         .id
 }
 
-fn revise(store: &mut Store, parts: &Parts, supersedes: &[&String], key: &Keyed) -> String {
+fn revise(store: &mut Store, entry: &Claim, supersedes: &[&String], key: &Keyed) -> String {
     let supersedes: Vec<String> = supersedes.iter().map(|id| (*id).clone()).collect();
     by(key, |by| {
-        crate::revise(store, &Revision::Claim(parts.clone()), &supersedes, by)
+        crate::revise(store, &Revision::Claim(entry.clone()), &supersedes, by)
     })
     .unwrap()
     .id

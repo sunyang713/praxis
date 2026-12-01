@@ -2,13 +2,13 @@ use crate::store::cas::hash;
 use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Parts {
+pub struct Claim {
     pub statement: Vec<u8>,
     pub premises: BTreeSet<String>,
     pub conclusion: Option<String>,
 }
 
-impl Parts {
+impl Claim {
     pub(crate) fn form(&self) -> Vec<u8> {
         [
             self.premises
@@ -32,7 +32,7 @@ impl Parts {
     }
 }
 
-impl TryFrom<&[u8]> for Parts {
+impl TryFrom<&[u8]> for Claim {
     type Error = crate::Error;
 
     fn try_from(form: &[u8]) -> crate::Result<Self> {
@@ -54,12 +54,12 @@ impl TryFrom<&[u8]> for Parts {
                     statement: form.get(blank + 1..)?.to_vec(),
                     premises: records
                         .iter()
-                        .filter(|(key, _)| *key == "premise")
+                        .filter(|(word, _)| *word == "premise")
                         .map(|(_, premise)| (*premise).to_owned())
                         .collect(),
                     conclusion: records
                         .iter()
-                        .find(|(key, _)| *key == "conclusion")
+                        .find(|(word, _)| *word == "conclusion")
                         .map(|(_, conclusion)| (*conclusion).to_owned()),
                 })
             })
@@ -192,10 +192,10 @@ impl std::str::FromStr for Action {
     type Err = crate::Error;
 
     fn from_str(form: &str) -> crate::Result<Self> {
-        let all = |records: &[(&str, &str)], key: &str| -> Option<BTreeSet<String>> {
+        let all = |records: &[(&str, &str)], word: &str| -> Option<BTreeSet<String>> {
             records
                 .iter()
-                .all(|(found, _)| *found == key)
+                .all(|(found, _)| *found == word)
                 .then(|| records.iter().map(|(_, id)| (*id).to_owned()).collect())
         };
         form.lines()
@@ -204,7 +204,7 @@ impl std::str::FromStr for Action {
             .and_then(|records| {
                 let named = records
                     .iter()
-                    .take_while(|(key, _)| *key == "after")
+                    .take_while(|(word, _)| *word == "after")
                     .count();
                 match records.get(named..)? {
                     [

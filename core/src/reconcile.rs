@@ -1,4 +1,4 @@
-use crate::entry::{Act, Action, Parts, Verdict};
+use crate::entry::{Act, Action, Claim, Verdict};
 use crate::store::live::{self, Clock};
 use crate::store::{Store, cas, log};
 use crate::{Error, Result};
@@ -13,7 +13,7 @@ pub struct Reconciliation {
     pub keys: BTreeSet<String>,
     pub bytes: BTreeMap<String, Vec<u8>>,
     pub actions: Vec<Action>,
-    pub claims: BTreeMap<String, Parts>,
+    pub claims: BTreeMap<String, Claim>,
     pub numbers: BTreeMap<String, usize>,
     pub order: Vec<String>,
     pub premise: Relation,
@@ -73,7 +73,7 @@ pub(crate) fn closure(relation: &Relation) -> Relation {
 }
 
 fn follows(
-    claims: &BTreeMap<String, Parts>,
+    claims: &BTreeMap<String, Claim>,
     accept: &Relation,
     among: &BTreeSet<String>,
 ) -> BTreeSet<String> {
@@ -87,8 +87,8 @@ fn follows(
         |accepted| {
             claims
                 .iter()
-                .filter(|(id, parts)| accepted.contains(*id) && parts.premises.is_subset(accepted))
-                .filter_map(|(_, parts)| parts.conclusion.clone())
+                .filter(|(id, entry)| accepted.contains(*id) && entry.premises.is_subset(accepted))
+                .filter_map(|(_, entry)| entry.conclusion.clone())
                 .filter(|conclusion| among.contains(conclusion))
                 .chain(accepted.iter().cloned())
                 .collect()
@@ -161,17 +161,16 @@ pub fn reconcile(
         .into_values()
         .cloned()
         .collect();
-    let claims: BTreeMap<String, Parts> = actions
+    let claims: BTreeMap<String, Claim> = actions
         .iter()
         .filter_map(|action| match &action.act {
             Act::Claim { claim } => log
                 .claims
                 .get(claim)
-                .map(|parts| (claim.clone(), parts.clone())),
-            Act::Revise { .. }
-            | Act::Sign { .. }
-            | Act::Assign { .. }
-            | Act::Withdraw { .. } => None,
+                .map(|entry| (claim.clone(), entry.clone())),
+            Act::Revise { .. } | Act::Sign { .. } | Act::Assign { .. } | Act::Withdraw { .. } => {
+                None
+            }
         })
         .collect();
     let counting: Vec<&Action> = actions
@@ -317,8 +316,8 @@ pub fn reconcile(
             .collect(),
         premise: claims
             .iter()
-            .flat_map(|(id, parts)| {
-                parts
+            .flat_map(|(id, entry)| {
+                entry
                     .premises
                     .iter()
                     .map(move |premise| (id.clone(), premise.clone()))
@@ -326,8 +325,8 @@ pub fn reconcile(
             .collect(),
         conclusion: claims
             .iter()
-            .filter_map(|(id, parts)| {
-                parts
+            .filter_map(|(id, entry)| {
+                entry
                     .conclusion
                     .as_ref()
                     .map(|conclusion| (id.clone(), conclusion.clone()))
@@ -369,16 +368,16 @@ fn current(reconciliation: &Reconciliation) -> BTreeSet<String> {
 }
 
 fn contradictions(
-    claims: &BTreeMap<String, Parts>,
+    claims: &BTreeMap<String, Claim>,
     accepted: &BTreeSet<String>,
 ) -> BTreeSet<String> {
     claims
         .iter()
-        .filter(|(id, parts)| {
-            parts.conclusion.is_none()
-                && !parts.premises.is_empty()
+        .filter(|(id, entry)| {
+            entry.conclusion.is_none()
+                && !entry.premises.is_empty()
                 && accepted.contains(*id)
-                && parts.premises.is_subset(accepted)
+                && entry.premises.is_subset(accepted)
         })
         .map(|(id, _)| id.clone())
         .collect()
@@ -436,22 +435,22 @@ fn provenance(
         .iter()
         .map(|(claim, _)| claim)
         .collect();
-    let supported: Vec<(&String, &Parts)> = reconciliation
+    let supported: Vec<(&String, &Claim)> = reconciliation
         .claims
         .iter()
-        .filter(|(id, parts)| accepted.contains(*id) && parts.premises.is_subset(accepted))
+        .filter(|(id, entry)| accepted.contains(*id) && entry.premises.is_subset(accepted))
         .collect();
     let rests_of = |reached: &BTreeSet<String>| -> BTreeSet<(String, String)> {
         supported
             .iter()
-            .flat_map(|(id, parts)| {
-                parts
+            .flat_map(|(id, entry)| {
+                entry
                     .premises
                     .iter()
                     .filter(|_| reached.contains(*id))
                     .map(|premise| ((*id).clone(), premise.clone()))
                     .chain(
-                        parts
+                        entry
                             .conclusion
                             .iter()
                             .filter(|conclusion| {
@@ -555,7 +554,7 @@ pub fn diff(first: &Reconciliation, second: &Reconciliation) -> Vec<Worse> {
     let stood: BTreeSet<&String> = contradictions(&first.claims, &before)
         .iter()
         .filter_map(|not| first.claims.get(not))
-        .flat_map(|parts| &parts.premises)
+        .flat_map(|entry| &entry.premises)
         .collect();
     before
         .iter()
@@ -578,11 +577,11 @@ pub fn diff(first: &Reconciliation, second: &Reconciliation) -> Vec<Worse> {
         .chain(
             contradictions(&second.claims, &after)
                 .into_iter()
-                .filter_map(|not| second.claims.get(&not).map(|parts| (not, parts)))
-                .flat_map(|(not, parts)| {
+                .filter_map(|not| second.claims.get(&not).map(|entry| (not, entry)))
+                .flat_map(|(not, entry)| {
                     let provenance = provenance(second, &after, &not);
                     let cause = cause(&provenance, second, first);
-                    parts
+                    entry
                         .premises
                         .iter()
                         .filter(|premise| !stood.contains(premise))
@@ -590,7 +589,7 @@ pub fn diff(first: &Reconciliation, second: &Reconciliation) -> Vec<Worse> {
                             claim: premise.clone(),
                             reason: Reason::Contradiction {
                                 not: not.clone(),
-                                with: parts
+                                with: entry
                                     .premises
                                     .iter()
                                     .filter(|other| *other != premise)

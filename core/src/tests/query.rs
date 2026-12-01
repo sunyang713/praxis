@@ -1,6 +1,6 @@
 use super::{ask, claim, gives, machine, now, set as ids, sign, stated, store, writer};
 use crate::query::{Error, Found, Name, NotAName, Set, Term, Unknown};
-use crate::{Parts, Reconciliation, Verdict};
+use crate::{Claim, Reconciliation, Verdict};
 use std::collections::BTreeSet;
 use std::time::SystemTime;
 
@@ -111,7 +111,13 @@ fn a_querys_value_is_a_sequence_of_claims_and_machines() {
     .map(|statement| claim(&mut store, &stated(statement)));
     let product = claim(&mut store, &gives(&[&nodes, &rate], Some(&capacity)));
     sign(&mut store, &nodes, &person, Verdict::Accept, &writer());
-    sign(&mut store, &product, &calculator, Verdict::Accept, &writer());
+    sign(
+        &mut store,
+        &product,
+        &calculator,
+        Verdict::Accept,
+        &writer(),
+    );
     let [person, calculator] = [&person, &calculator].map(super::id);
     let read = now(&store, &[], &[], SystemTime::now);
     let read = Reconciliation {
@@ -183,7 +189,7 @@ fn closure_follows_a_chain_to_its_end_and_reverses_with_converse() {
         order: members.to_vec(),
         claims: members
             .iter()
-            .map(|member| (member.clone(), Parts::default()))
+            .map(|member| (member.clone(), Claim::default()))
             .collect(),
         premise: pairs
             .iter()
@@ -237,9 +243,9 @@ fn match_reads_each_claims_id_number_and_statement_ignoring_case() {
     let docs = claim(&mut store, &stated("write the docs"));
     let blob = claim(
         &mut store,
-        &Parts {
+        &Claim {
             statement: b"\xff\xfeTUI\xff".to_vec(),
-            ..Parts::default()
+            ..Claim::default()
         },
     );
     let read = now(&store, &[], &[], SystemTime::now);

@@ -4,7 +4,7 @@ pub mod tui;
 pub mod work;
 
 use praxis_core::{
-    At, Clock, Leased, Machine, Name, Reconciliation, Signer, Store, Term, Verdict, context, lease,
+    At, Clock, Key, Leased, Machine, Name, Reconciliation, Store, Term, Verdict, context, lease,
     query, reconcile, sign,
 };
 use ssh_key::{HashAlg, PublicKey};
@@ -188,7 +188,7 @@ pub fn read(store: &Store, at: &At<'_>, held: &Held) -> Result<Reconciliation, B
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Person {
     pub key: String,
-    pub signer: PathBuf,
+    pub file: PathBuf,
     pub machine: Machine,
     pub id: String,
 }
@@ -215,28 +215,28 @@ pub fn person(home: &Path) -> Result<Person, String> {
     Ok(Person {
         id: praxis_core::hash(&machine),
         machine: Machine::Bytes(machine),
-        signer: if private.is_file() { private } else { public },
+        file: if private.is_file() { private } else { public },
         key,
     })
 }
 
-pub fn by<T>(me: &Person, act: impl FnOnce(&Signer<'_>) -> T) -> T {
-    act(&Signer {
-        key: &me.key,
-        sign: &|lines| {
-            let mut signer = Command::new("ssh-keygen")
+pub fn by<T>(me: &Person, act: impl FnOnce(&Key<'_>) -> T) -> T {
+    act(&Key {
+        id: &me.key,
+        signature: &|lines| {
+            let mut keygen = Command::new("ssh-keygen")
                 .args(["-Y", "sign", "-n", "praxis", "-f"])
-                .arg(&me.signer)
+                .arg(&me.file)
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
                 .spawn()?;
-            signer
+            keygen
                 .stdin
                 .take()
                 .ok_or_else(|| std::io::Error::other("ssh-keygen spawned without a stdin pipe"))?
                 .write_all(lines)?;
-            let ended = signer.wait_with_output()?;
+            let ended = keygen.wait_with_output()?;
             if ended.status.success() {
                 Ok(ended.stdout)
             } else {

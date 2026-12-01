@@ -1,7 +1,7 @@
 use praxis::tui::shell::{Shell, perform, read};
 use praxis::tui::{Input, State, Time};
 use praxis_core::{
-    Act, Action, At, Machine, Name, Parts, Place, Revision, Set, Store, Term, Verdict,
+    Act, Action, At, Claim, Machine, Name, Place, Revision, Set, Store, Term, Verdict,
 };
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ModifierKeyCode};
@@ -52,10 +52,10 @@ fn bar(state: &State, width: u16) -> String {
         .unwrap()
 }
 
-fn stated(text: &str) -> Parts {
-    Parts {
+fn stated(text: &str) -> Claim {
+    Claim {
         statement: text.as_bytes().to_vec(),
-        ..Parts::default()
+        ..Claim::default()
     }
 }
 
@@ -81,13 +81,13 @@ fn actions(conn: &Store) -> Vec<Action> {
         .actions
 }
 
-fn written(conn: &mut Store, me: &praxis::Person, parts: &Parts) -> String {
-    praxis::by(me, |by| praxis_core::claim(conn, parts, by))
+fn written(conn: &mut Store, me: &praxis::Person, entry: &Claim) -> String {
+    praxis::by(me, |by| praxis_core::claim(conn, entry, by))
         .unwrap()
         .id
 }
 
-fn store(name: &str, parts: usize) -> (Store, PathBuf) {
+fn store(name: &str, premises: usize) -> (Store, PathBuf) {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("praxis-tui-view-{name}"));
     dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
     let mut conn = praxis_core::open(Place::At(&dir)).unwrap();
@@ -109,7 +109,7 @@ fn store(name: &str, parts: usize) -> (Store, PathBuf) {
     )
     .unwrap();
     let root = written(&mut conn, &me, &stated("Ship the TUI"));
-    let made: Vec<String> = (0..parts)
+    let made: Vec<String> = (0..premises)
         .map(|n| written(&mut conn, &me, &stated(&format!("part {n}"))))
         .collect();
     let concluding: Vec<String> = made
@@ -118,7 +118,7 @@ fn store(name: &str, parts: usize) -> (Store, PathBuf) {
             written(
                 &mut conn,
                 &me,
-                &Parts {
+                &Claim {
                     statement: Vec::new(),
                     premises: [part].into(),
                     conclusion: Some(root.clone()),
@@ -126,7 +126,7 @@ fn store(name: &str, parts: usize) -> (Store, PathBuf) {
             )
         })
         .collect();
-    assert_eq!(concluding.len(), parts);
+    assert_eq!(concluding.len(), premises);
     (conn, dir)
 }
 

@@ -20,11 +20,11 @@ pub enum Set {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Term {
     Set(Set),
-    Sort(Key, Set),
+    Sort(Order, Set),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Key {
+pub enum Order {
     Created,
     Topo(Rel),
 }
@@ -107,7 +107,7 @@ impl fmt::Display for Term {
     }
 }
 
-impl fmt::Display for Key {
+impl fmt::Display for Order {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Created => f.write_str("created"),
@@ -353,7 +353,7 @@ impl FromStr for Term {
                             text: "created", ..
                         },
                         rest @ ..,
-                    ] => Ok((Key::Created, rest)),
+                    ] => Ok((Order::Created, rest)),
                     [
                         Form::List {
                             items: key,
@@ -364,7 +364,7 @@ impl FromStr for Term {
                     ] if matches!(key.first(), Some(Form::Word { text: "topo", .. })) => {
                         match key.get(1..).unwrap_or_default() {
                             [r, extra @ ..] => relation(r).and_then(|relation| {
-                                closed(extra, *key_close).map(|()| (Key::Topo(relation), rest))
+                                closed(extra, *key_close).map(|()| (Order::Topo(relation), rest))
                             }),
                             [] => unexpected("a relation", None, *key_close),
                         }
@@ -641,8 +641,10 @@ pub fn query(reconciliation: &Reconciliation, term: &Term) -> Result<Vec<String>
             .collect()
     };
     match term {
-        Term::Set(set) | Term::Sort(Key::Created, set) => Ok(created(&eval(set, reconciliation)?)),
-        Term::Sort(Key::Topo(r), set) => {
+        Term::Set(set) | Term::Sort(Order::Created, set) => {
+            Ok(created(&eval(set, reconciliation)?))
+        }
+        Term::Sort(Order::Topo(r), set) => {
             let members = eval(set, reconciliation)?;
             let before: Relation = denote(&Rel::Closure(Box::new(r.clone())), reconciliation)?
                 .into_iter()
@@ -716,11 +718,11 @@ fn eval(term: &Set, reconciliation: &Reconciliation) -> Result<BTreeSet<String>,
             Ok(reconciliation
                 .claims
                 .iter()
-                .filter(|(claim, parts)| {
+                .filter(|(claim, entry)| {
                     [
                         Some((*claim).clone()),
                         numbered(claim),
-                        Some(String::from_utf8_lossy(&parts.statement).into_owned()),
+                        Some(String::from_utf8_lossy(&entry.statement).into_owned()),
                     ]
                     .into_iter()
                     .flatten()

@@ -1,5 +1,5 @@
 use praxis::work::{End, run};
-use praxis_core::{At, Machine, Parts, Place, Revision, Store, Verdict};
+use praxis_core::{At, Claim, Machine, Place, Revision, Store, Verdict};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -44,23 +44,23 @@ fn praxis(root: &Path, start: &Path, args: &[&str]) -> (String, String, Option<i
     )
 }
 
-fn stated(text: &str) -> Parts {
-    Parts {
+fn stated(text: &str) -> Claim {
+    Claim {
         statement: text.as_bytes().to_vec(),
-        ..Parts::default()
+        ..Claim::default()
     }
 }
 
-fn gives(premises: &[&String], conclusion: Option<&String>) -> Parts {
-    Parts {
+fn gives(premises: &[&String], conclusion: Option<&String>) -> Claim {
+    Claim {
         statement: Vec::new(),
         premises: premises.iter().map(|id| (*id).clone()).collect(),
         conclusion: conclusion.cloned(),
     }
 }
 
-fn claim(store: &mut Store, me: &praxis::Person, parts: &Parts) -> String {
-    praxis::by(me, |by| praxis_core::claim(store, parts, by))
+fn claim(store: &mut Store, me: &praxis::Person, entry: &Claim) -> String {
+    praxis::by(me, |by| praxis_core::claim(store, entry, by))
         .unwrap()
         .id
 }

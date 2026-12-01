@@ -184,9 +184,9 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
             .filter(|action| match &action.act {
                 Act::Claim { claim: made } => {
                     made == claim
-                        || graph.claims.get(made).is_some_and(|parts| {
-                            parts.premises.contains(claim)
-                                || parts.conclusion.as_deref() == Some(claim)
+                        || graph.claims.get(made).is_some_and(|entry| {
+                            entry.premises.contains(claim)
+                                || entry.conclusion.as_deref() == Some(claim)
                         })
                 }
                 Act::Revise {

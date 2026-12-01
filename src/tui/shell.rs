@@ -1,6 +1,6 @@
 use super::{Effect, Input, Read, State, Time, Write, update};
 use crate::Person;
-use praxis_core::{At, Clock, Parts, Revision, Store, assign, claim, revise};
+use praxis_core::{At, Claim, Clock, Revision, Store, assign, claim, revise};
 use std::error::Error;
 use std::ops::ControlFlow;
 use std::path::PathBuf;
@@ -33,9 +33,9 @@ pub fn read(store: &Store, shell: &Shell, tag: &str, time: &Time) -> Result<Read
 pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> Option<State> {
     match std::iter::repeat(()).try_fold(update(state, input), |(state, effects), ()| {
         let mut pending = effects.into_iter();
-        let stated = |statement: String| Parts {
+        let stated = |statement: String| Claim {
             statement: statement.into_bytes(),
-            ..Parts::default()
+            ..Claim::default()
         };
         let answer = match pending.next() {
             None => return ControlFlow::Break(Some(state)),

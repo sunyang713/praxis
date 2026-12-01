@@ -1,4 +1,4 @@
-use crate::entry::{self, Act, Action, Parts, Verdict};
+use crate::entry::{self, Act, Action, Claim, Verdict};
 use crate::store::log::{self, Log};
 use crate::store::{Conn, Store, cas};
 use crate::{Error, Refusal, Result};
@@ -14,7 +14,7 @@ pub enum Machine {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Revision {
-    Claim(Parts),
+    Claim(Claim),
     Machine(Vec<u8>),
 }
 
@@ -25,9 +25,9 @@ pub struct Wrote {
 }
 
 #[derive(Clone, Copy)]
-pub struct Signer<'a> {
-    pub key: &'a str,
-    pub sign: &'a dyn Fn(&[u8]) -> std::io::Result<Vec<u8>>,
+pub struct Key<'a> {
+    pub id: &'a str,
+    pub signature: &'a dyn Fn(&[u8]) -> std::io::Result<Vec<u8>>,
 }
 
 enum Named {
@@ -35,7 +35,7 @@ enum Named {
     Action,
 }
 
-type Written = Vec<(Act, Option<Parts>)>;
+type Written = Vec<(Act, Option<Claim>)>;
 
 fn held(conn: Conn<'_>, machine: &Machine) -> Result<String> {
     match machine {
@@ -51,7 +51,7 @@ fn held(conn: Conn<'_>, machine: &Machine) -> Result<String> {
 
 fn acted(
     store: &mut Store,
-    by: &Signer<'_>,
+    by: &Key<'_>,
     act: impl FnOnce(Conn<'_>, &Log) -> Result<(Written, Named)>,
 ) -> Result<Wrote> {
     store.write(|conn| {
@@ -59,32 +59,32 @@ fn acted(
         let (acts, named) = act(conn, &log)?;
         let refused = |why: String| {
             Error::Refused(Refusal::Signature {
-                key: by.key.to_owned(),
+                key: by.id.to_owned(),
                 why,
             })
         };
         let written = acts.into_iter().try_fold(
             Vec::new(),
-            |written: Vec<(Action, Option<Parts>)>, (act, parts)| -> Result<_> {
+            |written: Vec<(Action, Option<Claim>)>, (act, entry)| -> Result<_> {
                 let after = written.last().map_or_else(
                     || log::heads(&log.actions),
                     |(action, _)| BTreeSet::from([action.id.clone()]),
                 );
-                let lines = entry::lines(&after, &act, by.key);
-                let signature = SshSig::from_pem((by.sign)(lines.as_bytes())?)
+                let lines = entry::lines(&after, &act, by.id);
+                let signature = SshSig::from_pem((by.signature)(lines.as_bytes())?)
                     .map_err(|e| refused(e.to_string()))?;
-                let signer = signature.public_key();
-                (cas::hex(signer.fingerprint(HashAlg::Sha256).as_bytes()) == by.key)
+                let public = signature.public_key();
+                (cas::hex(public.fingerprint(HashAlg::Sha256).as_bytes()) == by.id)
                     .then_some(())
                     .ok_or_else(|| refused("the signature is another key's".to_owned()))
                     .and_then(|()| {
-                        PublicKey::from(signer.clone())
+                        PublicKey::from(public.clone())
                             .verify("praxis", lines.as_bytes(), &signature)
                             .map_err(|e| refused(e.to_string()))
                     })?;
                 let bytes = signature.encode_vec().map_err(|e| refused(e.to_string()))?;
-                let action = Action::new(after, act, by.key.to_owned(), cas::hex(&bytes));
-                Ok(written.into_iter().chain([(action, parts)]).collect())
+                let action = Action::new(after, act, by.id.to_owned(), cas::hex(&bytes));
+                Ok(written.into_iter().chain([(action, entry)]).collect())
             },
         )?;
         log::append(conn, &written)?;
@@ -103,29 +103,29 @@ fn claimed(log: &Log, name: &str) -> Result<String> {
     log::resolve(log, name).ok_or_else(|| Error::NoClaim(name.to_owned()))
 }
 
-fn shaped(log: &Log, parts: &Parts) -> Result<Parts> {
-    let parts = Parts {
-        statement: parts.statement.clone(),
-        premises: parts
+fn shaped(log: &Log, entry: &Claim) -> Result<Claim> {
+    let entry = Claim {
+        statement: entry.statement.clone(),
+        premises: entry
             .premises
             .iter()
             .map(|premise| claimed(log, premise))
             .collect::<Result<_>>()?,
-        conclusion: parts
+        conclusion: entry
             .conclusion
             .as_deref()
             .map(|conclusion| claimed(log, conclusion))
             .transpose()?,
     };
     match (
-        parts.statement.is_empty(),
-        parts.premises.is_empty(),
-        &parts.conclusion,
+        entry.statement.is_empty(),
+        entry.premises.is_empty(),
+        &entry.conclusion,
     ) {
         (true, true, None) => Err(Refusal::NoStatement),
         (_, true, Some(_)) => Err(Refusal::ConclusionAlone),
         (false, false, _) => Err(Refusal::StatementBesidePremises),
-        (false, true, None) | (true, false, _) => parts
+        (false, true, None) | (true, false, _) => entry
             .conclusion
             .iter()
             .find(|conclusion| {
@@ -138,28 +138,28 @@ fn shaped(log: &Log, parts: &Parts) -> Result<Parts> {
             }),
     }
     .map_err(Error::Refused)
-    .map(|()| parts)
+    .map(|()| entry)
 }
 
-fn made(claims: &BTreeMap<String, Parts>, parts: &Parts) -> Written {
-    let id = parts.id();
+fn made(claims: &BTreeMap<String, Claim>, entry: &Claim) -> Written {
+    let id = entry.id();
     if claims.contains_key(&id) {
         Vec::new()
     } else {
-        vec![(Act::Claim { claim: id }, Some(parts.clone()))]
+        vec![(Act::Claim { claim: id }, Some(entry.clone()))]
     }
 }
 
-pub fn claim(store: &mut Store, parts: &Parts, by: &Signer<'_>) -> Result<Wrote> {
+pub fn claim(store: &mut Store, entry: &Claim, by: &Key<'_>) -> Result<Wrote> {
     acted(store, by, |_, log| {
-        let parts = shaped(log, parts)?;
-        Ok((made(&log.claims, &parts), Named::Entry(parts.id())))
+        let entry = shaped(log, entry)?;
+        Ok((made(&log.claims, &entry), Named::Entry(entry.id())))
     })
 }
 
 struct Built {
     frontier: Vec<(String, BTreeSet<String>)>,
-    claims: BTreeMap<String, Parts>,
+    claims: BTreeMap<String, Claim>,
     superseded: BTreeSet<String>,
     written: Written,
 }
@@ -189,7 +189,7 @@ pub fn revise(
     store: &mut Store,
     revision: &Revision,
     supersedes: &[String],
-    by: &Signer<'_>,
+    by: &Key<'_>,
 ) -> Result<Wrote> {
     acted(store, by, |conn, log| {
         let machines: BTreeSet<&String> = log
@@ -214,9 +214,9 @@ pub fn revise(
             }
         };
         match revision {
-            Revision::Claim(parts) => {
-                let parts = shaped(log, parts)?;
-                let id = parts.id();
+            Revision::Claim(entry) => {
+                let entry = shaped(log, entry)?;
+                let id = entry.id();
                 let of: BTreeSet<String> = supersedes
                     .iter()
                     .map(|name| {
@@ -236,14 +236,14 @@ pub fn revise(
                         .claims
                         .iter()
                         .map(|(claim, named)| (claim.clone(), named.clone()))
-                        .chain([(id.clone(), parts.clone())])
+                        .chain([(id.clone(), entry.clone())])
                         .collect(),
                     superseded: led(log)
                         .into_iter()
                         .map(|(_, superseded)| superseded)
                         .chain(of.iter().cloned())
                         .collect(),
-                    written: made(&log.claims, &parts)
+                    written: made(&log.claims, &entry)
                         .into_iter()
                         .chain([(
                             Act::Revise {
@@ -273,7 +273,7 @@ pub fn revise(
                                         {
                                             step
                                         } else {
-                                            let again = Parts {
+                                            let again = Claim {
                                                 premises: named
                                                     .premises
                                                     .iter()
@@ -360,7 +360,7 @@ pub fn revise(
     })
 }
 
-pub fn assign(store: &mut Store, claim: &str, machine: &Machine, by: &Signer<'_>) -> Result<Wrote> {
+pub fn assign(store: &mut Store, claim: &str, machine: &Machine, by: &Key<'_>) -> Result<Wrote> {
     acted(store, by, |conn, log| {
         Ok((
             vec![(
@@ -375,7 +375,7 @@ pub fn assign(store: &mut Store, claim: &str, machine: &Machine, by: &Signer<'_>
     })
 }
 
-pub fn withdraw(store: &mut Store, assigns: &[String], by: &Signer<'_>) -> Result<Wrote> {
+pub fn withdraw(store: &mut Store, assigns: &[String], by: &Key<'_>) -> Result<Wrote> {
     acted(store, by, |_, log| {
         let assigned: Vec<&String> = log
             .actions
@@ -406,13 +406,13 @@ pub fn sign(
     claim: &str,
     machine: &Machine,
     verdict: Verdict,
-    by: &Signer<'_>,
+    by: &Key<'_>,
 ) -> Result<Wrote> {
     acted(store, by, |conn, log| {
         let claim = claimed(log, claim)?;
         let machine = held(conn, machine)?;
         let signed = log.actions.iter().any(|action| {
-            action.key == by.key
+            action.key == by.id
                 && matches!(
                     &action.act,
                     Act::Sign { claim: on, machine: of, .. } if *on == claim && *of == machine
@@ -440,7 +440,7 @@ pub fn sign(
         });
         match (signed, assigned) {
             (true, _) => Err(Error::Refused(Refusal::Signed {
-                key: by.key.to_owned(),
+                key: by.id.to_owned(),
                 machine,
                 claim,
             })),

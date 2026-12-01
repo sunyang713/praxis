@@ -28,7 +28,7 @@ fn boxes(layers: &Layers) -> Vec<(&str, usize, usize, usize, usize)> {
 }
 
 #[test]
-fn a_forest_draws_each_root_then_its_parts() {
+fn a_forest_draws_each_root_then_what_is_below_it() {
     let below = edges(&[("a", "b"), ("a", "c"), ("c", "d")]);
     assert_eq!(
         text(&draw::rows(&claims(&["a", "b", "c", "d", "e"]), &below)),

@@ -1,6 +1,6 @@
 use crate::{Held, Person, Worker};
 use praxis_core::{
-    Act, At, Clock, Parts, Place, Reconciliation, Revision, Store, Term, Verdict, assign, claim,
+    Act, At, Claim, Clock, Place, Reconciliation, Revision, Store, Term, Verdict, assign, claim,
     open, query, revise,
 };
 use serde::Deserialize;
@@ -144,14 +144,14 @@ fn list(read: &Reconciliation, session: &Session, members: &[String]) -> String 
                 .map(|id| {
                     read.claims.get(id).map_or_else(
                         || format!("machine {id}"),
-                        |parts| {
+                        |entry| {
                             format!(
                                 "{} [{}] {}",
                                 crate::label(read, id),
                                 reading(read, id),
-                                match (parts.premises.is_empty(), &parts.conclusion) {
+                                match (entry.premises.is_empty(), &entry.conclusion) {
                                     (true, _) => {
-                                        let text = String::from_utf8_lossy(&parts.statement);
+                                        let text = String::from_utf8_lossy(&entry.statement);
                                         text.trim_end().split_once('\n').map_or_else(
                                             || text.trim_end().to_owned(),
                                             |(line, _)| format!("{line} …"),
@@ -159,13 +159,13 @@ fn list(read: &Reconciliation, session: &Session, members: &[String]) -> String 
                                     }
                                     (false, Some(conclusion)) => format!(
                                         "{{{}}} ⇒ {}",
-                                        labels(read, &parts.premises),
+                                        labels(read, &entry.premises),
                                         crate::label(read, conclusion)
                                     ),
                                     (false, None) => {
                                         format!(
                                             "{{{}}}, no conclusion",
-                                            labels(read, &parts.premises)
+                                            labels(read, &entry.premises)
                                         )
                                     }
                                 }
@@ -185,7 +185,7 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
         ..session
     };
     let show = |graph: &Reconciliation, claim: &String| -> String {
-        let parts = graph.claims.get(claim);
+        let entry = graph.claims.get(claim);
         let assigns: BTreeSet<&String> = graph
             .actions
             .iter()
@@ -272,8 +272,8 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
             } else {
                 machines.join(", ")
             },
-            parts.map_or_else(String::new, |parts| {
-                String::from_utf8_lossy(&parts.statement).into_owned()
+            entry.map_or_else(String::new, |entry| {
+                String::from_utf8_lossy(&entry.statement).into_owned()
             }),
             history.join("\n"),
         )
@@ -317,7 +317,7 @@ pub fn mutate(
     let mutated = (|| -> Result<String, Failure> {
         let before = read(store, &session)?;
         let stated = statement.is_some() || !premises.is_empty() || conclusion.is_some();
-        let parts = Parts {
+        let entry = Claim {
             statement: statement.unwrap_or_default().into_bytes(),
             premises: premises.into_iter().collect(),
             conclusion,
@@ -356,13 +356,13 @@ pub fn mutate(
         };
         let (said, touched) = match (stated, supersedes, id, work, machine, hold, unhold, assigns) {
             (true, None, None, None, None, None, None, None) => {
-                let wrote = crate::by(&me()?, |by| claim(store, &parts, by))?;
+                let wrote = crate::by(&me()?, |by| claim(store, &entry, by))?;
                 let made = wrote.id.clone();
                 (written(wrote), Touched::Claim(made))
             }
             (true, Some(of), None, None, None, None, None, None) => {
                 let wrote =
-                    crate::by(&me()?, |by| revise(store, &Revision::Claim(parts), &of, by))?;
+                    crate::by(&me()?, |by| revise(store, &Revision::Claim(entry), &of, by))?;
                 let made = wrote.id.clone();
                 (written(wrote), Touched::Claim(made))
             }

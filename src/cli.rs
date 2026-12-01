@@ -59,9 +59,9 @@ fn options(args: &[String], parsed: Options) -> Options {
 fn statement(read: &Reconciliation, claim: &str) -> String {
     read.claims.get(claim).map_or_else(
         || crate::short(claim),
-        |parts| {
-            if parts.premises.is_empty() {
-                String::from_utf8_lossy(&parts.statement).into_owned()
+        |entry| {
+            if entry.premises.is_empty() {
+                String::from_utf8_lossy(&entry.statement).into_owned()
             } else {
                 crate::label(read, claim)
             }

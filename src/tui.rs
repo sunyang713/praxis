@@ -18,16 +18,16 @@ pub struct Read {
 }
 
 fn stated(graph: &Reconciliation, claim: &str) -> String {
-    graph.claims.get(claim).map_or_else(String::new, |parts| {
+    graph.claims.get(claim).map_or_else(String::new, |entry| {
         let premises = graph
             .order
             .iter()
-            .filter(|id| parts.premises.contains(*id))
+            .filter(|id| entry.premises.contains(*id))
             .map(|id| crate::label(graph, id))
             .collect::<Vec<_>>()
             .join(", ");
-        match (parts.premises.is_empty(), &parts.conclusion) {
-            (true, _) => String::from_utf8_lossy(&parts.statement).into_owned(),
+        match (entry.premises.is_empty(), &entry.conclusion) {
+            (true, _) => String::from_utf8_lossy(&entry.statement).into_owned(),
             (false, Some(conclusion)) => {
                 format!("{{{premises}}} ⇒ {}", crate::label(graph, conclusion))
             }
@@ -121,7 +121,7 @@ fn active(state: &State) -> Option<(usize, Name, &'static Shape)> {
 struct Query {
     base: Set,
     narrow: Vec<Set>,
-    sort: Option<praxis_core::Key>,
+    sort: Option<praxis_core::Order>,
 }
 
 fn terms(set: &Set) -> Vec<Set> {
@@ -555,7 +555,7 @@ fn write(write: Write) -> Vec<Effect> {
     vec![Effect::Write(write), Effect::Read(Time::Live)]
 }
 
-struct Key {
+struct Binding {
     codes: &'static [KeyCode],
     control: bool,
     label: &'static str,
@@ -563,8 +563,8 @@ struct Key {
     act: fn(State) -> (State, Vec<Effect>),
 }
 
-const KEYS: &[Key] = &[
-    Key {
+const KEYS: &[Binding] = &[
+    Binding {
         codes: &[KeyCode::Char('j'), KeyCode::Down],
         control: false,
         label: "j ↓",
@@ -576,7 +576,7 @@ const KEYS: &[Key] = &[
             }
         },
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('k'), KeyCode::Up],
         control: false,
         label: "k ↑",
@@ -588,21 +588,21 @@ const KEYS: &[Key] = &[
             }
         },
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('h'), KeyCode::Left],
         control: false,
         label: "h ←",
         help: "in layers, left in the level",
         act: |state| state.pointed(|screen| screen.toward(Toward::Left)),
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('l'), KeyCode::Right],
         control: false,
         label: "l →",
         help: "in layers, right in the level",
         act: |state| state.pointed(|screen| screen.toward(Toward::Right)),
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('g'), KeyCode::Home],
         control: false,
         label: "g Home",
@@ -612,7 +612,7 @@ const KEYS: &[Key] = &[
             Pane::Detail(_) => state.rowed(|stops, _| stops.first().copied()),
         },
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('G'), KeyCode::End],
         control: false,
         label: "G End",
@@ -622,7 +622,7 @@ const KEYS: &[Key] = &[
             Pane::Detail(_) => state.rowed(|stops, _| stops.last().copied()),
         },
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Tab],
         control: false,
         label: "Tab",
@@ -638,7 +638,7 @@ const KEYS: &[Key] = &[
             )
         },
     },
-    Key {
+    Binding {
         codes: &[KeyCode::BackTab],
         control: false,
         label: "Shift-Tab",
@@ -656,7 +656,7 @@ const KEYS: &[Key] = &[
             )
         },
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Enter],
         control: false,
         label: "Enter",
@@ -676,7 +676,7 @@ const KEYS: &[Key] = &[
             })
         },
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('>')],
         control: false,
         label: ">",
@@ -718,7 +718,7 @@ const KEYS: &[Key] = &[
             })
         },
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Esc],
         control: false,
         label: "Esc",
@@ -745,7 +745,7 @@ const KEYS: &[Key] = &[
             (Pane::List, None) => (state, Vec::new()),
         },
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char(' ')],
         control: false,
         label: "Space",
@@ -764,7 +764,7 @@ const KEYS: &[Key] = &[
             })
         },
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char(':')],
         control: false,
         label: ":",
@@ -774,7 +774,7 @@ const KEYS: &[Key] = &[
             state.prompted(Purpose::Query, text)
         },
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('/')],
         control: false,
         label: "/",
@@ -793,35 +793,35 @@ const KEYS: &[Key] = &[
             state.prompted(Purpose::Search, text)
         },
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('t')],
         control: false,
         label: "t",
         help: "only claims not yet accepted, or all",
         act: |state| state.toggled("(minus * accepted)"),
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('p')],
         control: false,
         label: "p",
         help: "only claims with an unsigned assignment, or all",
         act: |state| state.toggled("unsigned"),
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('i')],
         control: false,
         label: "i",
         help: "only claims in flight, or all",
         act: |state| state.toggled("leased"),
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('f')],
         control: false,
         label: "f",
         help: "only focused claims, or all",
         act: |state| state.toggled("focus"),
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('e')],
         control: false,
         label: "e",
@@ -851,14 +851,14 @@ const KEYS: &[Key] = &[
             }
         },
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('C')],
         control: false,
         label: "C",
         help: "new claim, on its own",
         act: |state| state.live(|state| state.prompted(Purpose::Claim, String::new())),
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('E')],
         control: false,
         label: "E",
@@ -871,7 +871,7 @@ const KEYS: &[Key] = &[
                         .graph
                         .claims
                         .get(&x)
-                        .is_some_and(|parts| !parts.premises.is_empty());
+                        .is_some_and(|entry| !entry.premises.is_empty());
                     if premised {
                         state.told("a claim with premises has no statement to revise")
                     } else {
@@ -882,14 +882,14 @@ const KEYS: &[Key] = &[
             })
         },
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('D')],
         control: false,
         label: "D",
         help: "hold machines in the tag, by path",
         act: |state| state.live(|state| state.prompted(Purpose::Hold, String::new())),
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('M')],
         control: false,
         label: "M",
@@ -904,7 +904,7 @@ const KEYS: &[Key] = &[
             })
         },
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('W')],
         control: false,
         label: "W",
@@ -929,14 +929,14 @@ const KEYS: &[Key] = &[
             })
         },
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('A')],
         control: false,
         label: "A",
         help: "judge the claim yourself: your machine asks you, and your key signs",
         act: |state| state.live(|state| state.on_claim(|state, x| (state, vec![Effect::Judge(x)]))),
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('[')],
         control: false,
         label: "[",
@@ -965,7 +965,7 @@ const KEYS: &[Key] = &[
             }
         },
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char(']')],
         control: false,
         label: "]",
@@ -990,7 +990,7 @@ const KEYS: &[Key] = &[
             }
         },
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('?')],
         control: false,
         label: "?",
@@ -1005,14 +1005,14 @@ const KEYS: &[Key] = &[
             )
         },
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('q')],
         control: false,
         label: "q",
         help: "quit",
         act: |state| (state, vec![Effect::Quit]),
     },
-    Key {
+    Binding {
         codes: &[KeyCode::Char('c')],
         control: true,
         label: "Ctrl-C",
