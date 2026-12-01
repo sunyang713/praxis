@@ -109,19 +109,19 @@ Each word below names one thing, in this file and in every interface. A thing wi
 | outside | the what-if machine | a machine that reads nothing and accepts |
 | outside | ingest | an interface that takes plain language and writes claims |
 
-There is one kind of claim. "A claim with premises" and "NOT" say which of a claim's parts are filled, and no part of a claim says which it is. The machines and the keys a reader holds take no noun: they are what a reconciliation holds, and `prod` or a what-if is a tag an interface keeps for them. A machine's trace is its stderr (Machines), and provenance is the word for the path from a claim to what it rests on. Truth maintenance systems hold the same structure under other names: lecture notes on the field say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." [2] Praxis keeps its own words, and "a claim with premises" stands where that field says "justification".
+There is one kind of claim. "A claim with premises" and "NOT" say whether a claim has premises and whether it has a conclusion, and nothing else in a claim says which it is. The machines and the keys a reader holds take no noun: they are what a reconciliation holds, and `prod` or a what-if is a tag an interface keeps for them. A machine's trace is its stderr (Machines), and provenance is the word for the path from a claim to what it rests on. Truth maintenance systems hold the same structure under other names: lecture notes on the field say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." [2] Praxis keeps its own words, and "a claim with premises" stands where that field says "justification".
 
-#### A claim's parts
+#### A claim's entry
 
-A claim is an entry of three parts:
+A claim is an entry of a statement, premises, and a conclusion:
 
-| Part | Holds | Read by |
+| A claim's | Holds | Read by |
 |---|---|---|
 | statement | bytes | machines only |
 | premises | a set of claims, possibly empty | the graph |
 | conclusion | one claim, or none | the graph |
 
-The graph reads no statement: a language exists only once a machine reads a claim. Every entry, a claim or an action, takes one form, as every git object does: `<kind> <length>\0`, then one line `<key> <value>` for each of its parts, in an order its kind fixes, and, for a claim alone, a blank line and the statement. An entry's id is the SHA-256 of that form. A claim's lines are `premise <id>` for each premise in the order of the ids and `conclusion <id>` when the claim has one. So one entry is one claim in every store, and two claims with one statement and different premises are two claims. A store also numbers its claims `px-N`, in the order it took them in, to find one by; only the hash crosses stores. A claim carries no time and no machine, since assignments and signed verdicts name it from outside: "commit A runs" is one claim, and prod's machines and beta's machines each judge it.
+The graph reads no statement: a language exists only once a machine reads a claim. Every entry, a claim or an action, takes one form, as every git object does: `<kind> <length>\0`, then its lines, in an order its kind fixes, and, for a claim alone, a blank line and the statement. An entry's id is the SHA-256 of that form. A claim's lines are `premise <id>` for each premise in the order of the ids and `conclusion <id>` when the claim has one. So one entry is one claim in every store, and two claims with one statement and different premises are two claims. A store also numbers its claims `px-N`, in the order it took them in, to find one by; only the hash crosses stores. A claim carries no time and no machine, since assignments and signed verdicts name it from outside: "commit A runs" is one claim, and prod's machines and beta's machines each judge it.
 
 | Premises | Conclusion | The claim states |
 |---|---|---|
@@ -177,7 +177,7 @@ Two properties hold by construction, and nothing checks or refuses a cycle:
 
 | Property | Holds by |
 |---|---|
-| Shape: each claim with premises is a Horn clause, with one conclusion or none | the entry's three parts, and a conclusion's own premises, which must be none |
+| Shape: each claim with premises is a Horn clause, with one conclusion or none | the entry, which holds premises and at most one conclusion, and a conclusion's own premises, which must be none |
 | Well-foundedness: every accepted claim has a finite derivation that ends at accepts | accepted being the least fixpoint of the accepts under the rule above |
 
 A loop of claims, (1) ⇒ (2) ⇒ (3) ⇒ (1), states an equivalence: nothing on it is accepted unless a claim on it is accepted another way, and then each carries it to the next.
@@ -260,7 +260,7 @@ A claim reads one of three ways: not accepted; accepted; or accepted and resting
 
 #### Truth over time
 
-A claim's statement, premises, and conclusion are part of its hash, so they are fixed when it is made, and a change is a new claim. A `revise` action names a revision and each claim it supersedes, as a `withdraw` names its `assign` actions, after W3C PROV's `wasRevisionOf`. The earlier claim keeps what it had, its accepts among them. A premise is pinned: a claim whose premise is revised still names the premise it was made with. Knowledge grows by new claims and by revisions, and nothing is changed in place.
+A claim's id is the hash of its statement, premises, and conclusion, so they are fixed when it is made, and a change is a new claim. A `revise` action names a revision and each claim it supersedes, as a `withdraw` names its `assign` actions, after W3C PROV's `wasRevisionOf`. The earlier claim keeps what it had, its accepts among them. A premise is pinned: a claim whose premise is revised still names the premise it was made with. Knowledge grows by new claims and by revisions, and nothing is changed in place.
 
 No reading of a revision reads an order. Two revisions of one claim, made unseen by each other, both stand, and a later claim that supersedes both joins them. A revision is a view for planning and display: `(accepted *)` reads none.
 
@@ -625,7 +625,7 @@ The log is a store's set of actions, and nothing in it changes. Its actions are 
 
 No action declares what a reader holds: belief is the reader's and is no testimony.
 
-An action is an entry, in the one form every entry takes (A claim's parts): `action <length>\0`, then these lines.
+An action is an entry, in the one form every entry takes (A claim's entry): `action <length>\0`, then these lines.
 
 | Line | Holds |
 |---|---|
@@ -653,9 +653,9 @@ A `sign` is written after its work and holds none of it. The log runs no machine
 | Every `sign` is under an assignment | a `sign` whose machine no `assign` names on its claim. An `assign` names the machine on the claim when no `withdraw` names the `assign`, its machine is the machine or one the machine revises, and its claim is the claim or one the claim revises. The check reads every `assign`, `withdraw`, and `revise` of the log, whichever key signed each, since the log reads no reader's keys |
 | One key signs one verdict of one machine on one claim | a second `sign` under the same key that names the same machine and the same claim |
 
-One store's writes are in one order. A write is one transaction, and its action names, as `after`, each action of the store that no other action of the store names: one action, or several just after the store took in another store's. So two writers on one store never fork it, a partition is another store, and two stores' actions meet only when one store takes in the other's. An act that writes several actions chains them, each naming the one before. `after` serves no reading of truth and has four uses: two acts with the same parts stay two actions, so an assignment made again after a `withdraw` is in force; a store's past is read as an action and every action before it; an action's id holds the ids it names, so no action is backdated or dropped unseen; and two stores find what each lacks by walking back from their last actions. Where a sequence needs an order, the order of the actions is that each action comes after those it names, with ties in the order of the ids.
+One store's writes are in one order. A write is one transaction, and its action names, as `after`, each action of the store that no other action of the store names: one action, or several just after the store took in another store's. So two writers on one store never fork it, a partition is another store, and two stores' actions meet only when one store takes in the other's. An act that writes several actions chains them, each naming the one before. `after` serves no reading of truth and has four uses: two acts that name the same things stay two actions, so an assignment made again after a `withdraw` is in force; a store's past is read as an action and every action before it; an action's id holds the ids it names, so no action is backdated or dropped unseen; and two stores find what each lacks by walking back from their last actions. Where a sequence needs an order, the order of the actions is that each action comes after those it names, with ties in the order of the ids.
 
-The log refuses a claim whose parts break a claim's shape (A claim's parts), a premise or a conclusion that is no claim, an assignment whose claim is no claim, a `withdraw` that names an action that is no `assign`, a revision that supersedes itself, a revision across kinds, an action whose key or signature fails its check, a `sign` under no assignment, and a second `sign` of one machine on one claim under one key. A hash's kind is read from the actions: a claim is a hash that a `claim` action made, and a machine is one that an `assign`, a `sign`, or a revision of a machine names. A machine's bytes enter the CAS in the act that gives them.
+The log refuses a claim that breaks a claim's shape (A claim's entry), a premise or a conclusion that is no claim, an assignment whose claim is no claim, a `withdraw` that names an action that is no `assign`, a revision that supersedes itself, a revision across kinds, an action whose key or signature fails its check, a `sign` under no assignment, and a second `sign` of one machine on one claim under one key. A hash's kind is read from the actions: a claim is a hash that a `claim` action made, and a machine is one that an `assign`, a `sign`, or a revision of a machine names. A machine's bytes enter the CAS in the act that gives them.
 
 ### The lease
 
@@ -707,10 +707,10 @@ A machine's trace is its stderr, and its format is the machine's: Praxis reads n
 ### Context
 
 ```text
-context = record("statement", the claim's statement)
-          for each premise, in the order of the ids:  record("premise", its statement)
-          with a conclusion:  record("conclusion", its statement)
-record(key, value) = key " " byte-length(value) "\n" value "\n"
+context = "statement" record(the claim's statement)
+          for each premise, in the order of the ids:  "premise" record(its statement)
+          with a conclusion:  "conclusion" record(its statement)
+record(value) = " " byte-length(value) "\n" value "\n"
 ```
 
 A length, not a delimiter, ends each value, so the form is total over any bytes. A claim's context is a machine's one input. It includes no id, because a machine cannot reach Praxis and could do nothing with one, and it holds statements only.
@@ -757,8 +757,8 @@ Praxis serves central planning and competition from the same core. Under central
 ### Grammar
 
 ```text
-query    = set | "(" "sort" key set ")"
-key      = "created" | "(" "topo" relation ")"
+query    = set | "(" "sort" order set ")"
+order    = "created" | "(" "topo" relation ")"
 set      = "*" | literal | name
          | "(" "union" set set ")" | "(" "intersect" set* ")"
          | "(" "minus" set set ")" | "(" "image" relation set ")"
@@ -846,12 +846,12 @@ Each interface translates its own protocol into `core`'s functions and reaches n
 |---|---|---|
 | `open` | where the store is | the store |
 | `claim` | a statement, or premises and a conclusion | the claim |
-| `revise` | a claim's parts and the claims it supersedes, or a machine's bytes and the machines it supersedes | the revision |
+| `revise` | a claim and the claims it supersedes, or a machine's bytes and the machines it supersedes | the revision |
 | `assign` | a claim, and a machine by its hash or its bytes | the assignment |
 | `withdraw` | the `assign` actions to remove | — |
 | `sign` | a claim, a machine, and a verdict | the signed verdict |
 | `lease` | a claim, a machine, the worker, the period, and a clock | the fencing token, or the worker that holds the lease |
-| `reconcile` | a store as it is, or a store and one of its actions, for that action and every action before it; and the machines and the keys a reader holds | the reconciliation: each claim with its parts and its `px-N`, each held machine with its bytes where the store has them, the relations a query reads, and `accepted` |
+| `reconcile` | a store as it is, or a store and one of its actions, for that action and every action before it; and the machines and the keys a reader holds | the reconciliation: each claim with its statement, its premises, its conclusion, and its `px-N`, each held machine with its bytes where the store has them, the relations a query reads, and `accepted` |
 | `query` | a reconciliation and a term | a sequence of claims and machines |
 | `diff` | two reconciliations | the claims no longer accepted and the claims newly in a contradiction, each with its provenance and its cause |
 
