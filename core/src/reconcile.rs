@@ -430,7 +430,7 @@ fn provenance(
     accepted: &BTreeSet<String>,
     claim: &str,
 ) -> Provenance {
-    let executed: BTreeSet<&String> = reconciliation
+    let signed: BTreeSet<&String> = reconciliation
         .accept
         .iter()
         .map(|(claim, _)| claim)
@@ -454,7 +454,7 @@ fn provenance(
                             .conclusion
                             .iter()
                             .filter(|conclusion| {
-                                reached.contains(*conclusion) && !executed.contains(conclusion)
+                                reached.contains(*conclusion) && !signed.contains(conclusion)
                             })
                             .map(|conclusion| (conclusion.clone(), (*id).clone())),
                     )
@@ -472,9 +472,7 @@ fn provenance(
     Provenance {
         ends: reached
             .iter()
-            .filter(|claim| {
-                executed.contains(claim) && !rests.iter().any(|(from, _)| from == *claim)
-            })
+            .filter(|claim| signed.contains(claim) && !rests.iter().any(|(from, _)| from == *claim))
             .cloned()
             .collect(),
         accepts: reconciliation

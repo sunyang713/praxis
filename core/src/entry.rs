@@ -54,12 +54,12 @@ impl TryFrom<&[u8]> for Claim {
                     statement: form.get(blank + 1..)?.to_vec(),
                     premises: records
                         .iter()
-                        .filter(|(word, _)| *word == "premise")
+                        .filter(|line| matches!(line, ("premise", _)))
                         .map(|(_, premise)| (*premise).to_owned())
                         .collect(),
                     conclusion: records
                         .iter()
-                        .find(|(word, _)| *word == "conclusion")
+                        .find(|line| matches!(line, ("conclusion", _)))
                         .map(|(_, conclusion)| (*conclusion).to_owned()),
                 })
             })
@@ -156,7 +156,7 @@ pub(crate) fn lines(after: &BTreeSet<String>, act: &Act, key: &str) -> String {
             ],
         })
         .chain([("key", key.to_owned())])
-        .map(|(name, value)| format!("{name} {value}\n"))
+        .map(|(kind, value)| format!("{kind} {value}\n"))
         .collect()
 }
 
@@ -192,10 +192,10 @@ impl std::str::FromStr for Action {
     type Err = crate::Error;
 
     fn from_str(form: &str) -> crate::Result<Self> {
-        let all = |records: &[(&str, &str)], word: &str| -> Option<BTreeSet<String>> {
+        let all = |records: &[(&str, &str)], kind: &str| -> Option<BTreeSet<String>> {
             records
                 .iter()
-                .all(|(found, _)| *found == word)
+                .all(|(found, _)| *found == kind)
                 .then(|| records.iter().map(|(_, id)| (*id).to_owned()).collect())
         };
         form.lines()
@@ -204,7 +204,7 @@ impl std::str::FromStr for Action {
             .and_then(|records| {
                 let named = records
                     .iter()
-                    .take_while(|(word, _)| *word == "after")
+                    .take_while(|line| matches!(line, ("after", _)))
                     .count();
                 match records.get(named..)? {
                     [

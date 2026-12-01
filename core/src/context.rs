@@ -18,8 +18,8 @@ pub fn context(claims: &BTreeMap<String, Claim>, claim: &str) -> Option<Vec<u8>>
             std::iter::once(("statement", named.statement.as_slice()))
                 .chain(premises)
                 .chain(conclusion)
-                .flat_map(|(word, value)| {
-                    [format!("{word} {}\n", value.len()).as_bytes(), value, b"\n"].concat()
+                .flat_map(|(kind, value)| {
+                    [format!("{kind} {}\n", value.len()).as_bytes(), value, b"\n"].concat()
                 })
                 .collect(),
         )
