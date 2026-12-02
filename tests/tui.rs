@@ -204,7 +204,10 @@ fn m_picks_the_machine_for_the_focused_claims_and_w_sends_the_claims_on_screen_t
     );
     assert!(
         screen(&state).contains("Enter assigns px-1 px-2")
-            && screen(&state).contains(&format!("trusted  {}", &me.id[..8])),
+            && screen(&state).contains(&format!(
+                "trusted  {}  0 claims · 0 accepts · 0 rejects · no bytes  yours",
+                &me.id[..8]
+            )),
         "{}",
         screen(&state)
     );
@@ -226,7 +229,7 @@ fn m_picks_the_machine_for_the_focused_claims_and_w_sends_the_claims_on_screen_t
     let state = press(&mut store, &shell, state, &[K::Text("mT")]);
     assert!(
         screen(&state).contains(&format!(
-            "trusted  {}  bytes     2 claims · 0 accepts · 0 rejects",
+            "trusted  {}  2 claims · 0 accepts · 0 rejects ",
             &machine[..8]
         )) && screen(&state).contains("the tag default trusts 2 of 2"),
         "{}",

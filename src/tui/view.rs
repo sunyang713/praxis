@@ -519,20 +519,17 @@ impl Widget for &State {
                         ),
                         Span::raw(format!(" {}  ", crate::short(machine))),
                         Span::raw(format!(
-                            "{:<10}",
-                            if wide.bytes.contains_key(machine) {
-                                "bytes"
-                            } else {
-                                "no bytes"
-                            }
-                        ))
-                        .dark_gray(),
-                        Span::raw(format!(
                             "{} · {} · {}",
                             counted(of(&wide.assignment), "claim"),
                             counted(of(&wide.accept), "accept"),
                             counted(of(&wide.reject), "reject")
                         )),
+                        Span::raw(if wide.bytes.contains_key(machine) {
+                            ""
+                        } else {
+                            " · no bytes"
+                        })
+                        .yellow(),
                         Span::raw(if self.read.person.as_ref() == Some(machine) {
                             "  yours"
                         } else {
