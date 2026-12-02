@@ -1,6 +1,6 @@
 use super::{Effect, Input, Read, State, Time, Write, update};
 use crate::Person;
-use praxis_core::{At, Claim, Clock, Revision, Store, assign, claim, revise};
+use praxis_core::{At, Claim, Clock, Revision, Store, assign, claim, reconcile, revise};
 use std::error::Error;
 use std::ops::ControlFlow;
 use std::path::PathBuf;
@@ -17,16 +17,34 @@ pub struct Shell {
 }
 
 pub fn read(store: &Store, shell: &Shell, tag: &str, time: &Time) -> Result<Read, Box<dyn Error>> {
+    let at = match time {
+        Time::Live => At::Now(shell.clock),
+        Time::At(action) => At::Action(action),
+    };
+    let reconciliation = crate::read(
+        store,
+        &at,
+        &crate::trusted(&shell.home, tag, &shell.person)?,
+    )?;
+    let person = shell.person.as_ref().ok().map(|me| me.id.clone());
+    let wide = reconcile(
+        store,
+        &at,
+        &reconciliation
+            .order
+            .iter()
+            .filter(|id| !reconciliation.claims.contains_key(*id))
+            .chain(&reconciliation.machines)
+            .chain(&person)
+            .cloned()
+            .collect(),
+        &reconciliation.keys,
+    )?;
     Ok(Read {
-        reconciliation: crate::read(
-            store,
-            &match time {
-                Time::Live => At::Now(shell.clock),
-                Time::At(action) => At::Action(action),
-            },
-            &crate::trusted(&shell.home, tag, &shell.person)?,
-        )?,
+        reconciliation,
         tags: crate::tags(&shell.home),
+        wide,
+        person,
     })
 }
 
@@ -36,6 +54,20 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
         let stated = |statement: String| Claim {
             statement: statement.into_bytes(),
             ..Claim::default()
+        };
+        let trusted = || crate::Trusted {
+            machines: state.read.reconciliation.machines.clone(),
+            keys: state.read.reconciliation.keys.clone(),
+        };
+        let tagged = |trusted: &crate::Trusted| {
+            crate::trust(&shell.home, &state.tag, trusted).map(|()| {
+                format!(
+                    "the tag {} trusts {} machines and {} keys",
+                    state.tag,
+                    trusted.machines.len(),
+                    trusted.keys.len()
+                )
+            })
         };
         let answer = match pending.next() {
             None => return ControlFlow::Break(Some(state)),
@@ -63,19 +95,42 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                     |e| Some(Input::Failed(e)),
                     |created| created.map(Input::Created),
                 ),
-            Some(Effect::Assign(claims, text)) => shell
-                .person
-                .clone()
-                .and_then(|me| {
-                    let machine = crate::machine(&text, &shell.start)?;
-                    claims.iter().try_for_each(|claim| {
-                        crate::by(&me, |by| assign(store, claim, &machine, by))
-                            .map(drop)
-                            .map_err(|e| e.to_string())
+            Some(Effect::Assign(claims, text)) => Some(
+                shell
+                    .person
+                    .clone()
+                    .and_then(|me| {
+                        let machine = crate::machine(&text, &shell.start)?;
+                        claims
+                            .iter()
+                            .try_for_each(|claim| {
+                                crate::by(&me, |by| assign(store, claim, &machine, by))
+                                    .map(drop)
+                                    .map_err(|e| e.to_string())
+                            })
+                            .map(|()| crate::id(&machine))
                     })
-                })
-                .err()
-                .map(Input::Failed),
+                    .map_or_else(Input::Failed, |machine| {
+                        let told = format!(
+                            "assigned {} to {}{}",
+                            claims
+                                .iter()
+                                .map(|claim| crate::label(&state.read.reconciliation, claim))
+                                .collect::<Vec<_>>()
+                                .join(" "),
+                            crate::short(&machine),
+                            if state.read.reconciliation.machines.contains(&machine) {
+                                String::new()
+                            } else {
+                                format!(
+                                    "; the tag {} does not trust it: T in the machines trusts it",
+                                    state.tag
+                                )
+                            }
+                        );
+                        Input::Machine(machine, told)
+                    }),
+            ),
             Some(Effect::Trust(texts)) => Some(
                 texts
                     .iter()
@@ -84,23 +139,24 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                             .map(|member| crate::joined(&named, &member))
                     })
                     .and_then(|named| {
-                        let trusted = crate::joined(
-                            &crate::Trusted {
-                                machines: state.read.reconciliation.machines.clone(),
-                                keys: state.read.reconciliation.keys.clone(),
-                            },
-                            &named,
-                        );
-                        crate::trust(&shell.home, &state.tag, &trusted).map(|()| {
-                            format!(
-                                "the tag {} trusts {} machines and {} keys",
-                                state.tag,
-                                trusted.machines.len(),
-                                trusted.keys.len()
-                            )
-                        })
+                        tagged(&crate::joined(&trusted(), &named)).map(|told| (named, told))
                     })
-                    .map_or_else(Input::Failed, Input::Told),
+                    .map_or_else(Input::Failed, |(named, told)| {
+                        match named.machines.into_iter().next() {
+                            Some(machine) => Input::Machine(machine, told),
+                            None => Input::Told(told),
+                        }
+                    }),
+            ),
+            Some(Effect::Distrust(machine)) => Some(
+                tagged(&crate::parted(
+                    &trusted(),
+                    &crate::Trusted {
+                        machines: [machine].into(),
+                        ..crate::Trusted::default()
+                    },
+                ))
+                .map_or_else(Input::Failed, Input::Told),
             ),
             Some(Effect::Judge(claim)) => shell
                 .person

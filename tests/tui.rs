@@ -165,8 +165,8 @@ fn a_person_claims_then_a_assigns_the_persons_machine_and_sends_the_claim_to_wor
         screen(&state)
     );
     assert!(
-        screen(&state).contains("accepted     px-1 a claim")
-            && screen(&state).contains("not accepted px-2 another"),
+        screen(&state).contains("accepted px-1 a claim")
+            && screen(&state).contains("\n         px-2 another"),
         "{}",
         screen(&state)
     );
@@ -177,22 +177,20 @@ fn a_person_claims_then_a_assigns_the_persons_machine_and_sends_the_claim_to_wor
 }
 
 #[test]
-fn m_assigns_the_focused_claims_and_w_sends_the_claims_on_screen_to_work() {
+fn m_picks_the_machine_for_the_focused_claims_and_w_sends_the_claims_on_screen_to_work() {
     let (mut store, dir) = store("work");
     let script = "#!/bin/sh\ncat >/dev/null\nprintf 'said' >&2\n";
     std::fs::write(dir.join("say"), script).unwrap();
     let (work, worked) = mpsc::channel();
     let shell = shell(&dir, work, SystemTime::now);
     let me = praxis::person(&dir.join("home")).unwrap();
+    let machine = praxis_core::hash(script.as_bytes());
     let state = opened(&store, &shell);
     let state = press(
         &mut store,
         &shell,
         state,
         &[
-            K::Text("D"),
-            K::Text("say"),
-            K::Code(KeyCode::Enter),
             K::Text("C"),
             K::Text("say first"),
             K::Code(KeyCode::Enter),
@@ -202,11 +200,53 @@ fn m_assigns_the_focused_claims_and_w_sends_the_claims_on_screen_to_work() {
             K::Text("g "),
             K::Code(KeyCode::Down),
             K::Text(" M"),
-            K::Text("say"),
+        ],
+    );
+    assert!(
+        screen(&state).contains("Enter assigns px-1 px-2")
+            && screen(&state).contains(&format!("trusted  {}", &me.id[..8])),
+        "{}",
+        screen(&state)
+    );
+    let state = press(
+        &mut store,
+        &shell,
+        state,
+        &[K::Text("Psay"), K::Code(KeyCode::Enter)],
+    );
+    assert!(
+        screen(&state).contains(&format!(
+            "assigned px-1 px-2 to {}; the tag default does not trust it",
+            &machine[..8]
+        )),
+        "{}",
+        screen(&state)
+    );
+    assert_eq!(state.reconciliation().assignment, BTreeSet::new());
+    let state = press(&mut store, &shell, state, &[K::Text("mT")]);
+    assert!(
+        screen(&state).contains(&format!(
+            "trusted  {}  bytes     2 claims · 0 accepts · 0 rejects",
+            &machine[..8]
+        )) && screen(&state).contains("the tag default trusts 2 of 2"),
+        "{}",
+        screen(&state)
+    );
+    let state = press(
+        &mut store,
+        &shell,
+        state,
+        &[
+            K::Code(KeyCode::Esc),
+            K::Text("g "),
+            K::Code(KeyCode::Down),
+            K::Text(" C"),
+            K::Text("say last"),
+            K::Code(KeyCode::Enter),
+            K::Text("M"),
             K::Code(KeyCode::Enter),
         ],
     );
-    let machine = praxis_core::hash(script.as_bytes());
     assert_eq!(
         (
             state
@@ -217,9 +257,22 @@ fn m_assigns_the_focused_claims_and_w_sends_the_claims_on_screen_to_work() {
                 .collect::<Vec<_>>(),
             members(&state, "unsigned").len()
         ),
-        (vec![machine.clone(), machine.clone()], 2),
-        "{}",
+        (vec![machine.clone(), machine.clone(), machine.clone()], 3),
+        "a machine the store has is assigned with no path typed: {}",
         screen(&state)
+    );
+    let state = press(&mut store, &shell, state, &[K::Text("mT")]);
+    assert_eq!(
+        state.reconciliation().machines,
+        BTreeSet::from([me.id.clone()]),
+        "T on a trusted machine takes it out of the tag: {}",
+        screen(&state)
+    );
+    let state = press(
+        &mut store,
+        &shell,
+        state,
+        &[K::Text("T"), K::Code(KeyCode::Esc)],
     );
     let state = press(&mut store, &shell, state, &[K::Text("W")]);
     assert_eq!(
@@ -244,7 +297,7 @@ fn m_assigns_the_focused_claims_and_w_sends_the_claims_on_screen_to_work() {
     )
     .unwrap();
     assert!(
-        lines.len() == 2 && lines.iter().all(|line| line.contains("accepted\nsaid")),
+        lines.len() == 3 && lines.iter().all(|line| line.contains("accepted\nsaid")),
         "{lines:?}"
     );
     let state = perform(&mut store, &shell, state, Input::Tick).unwrap();
@@ -259,7 +312,7 @@ fn m_assigns_the_focused_claims_and_w_sends_the_claims_on_screen_to_work() {
         .count();
     assert_eq!(
         (members(&state, "accepted").len(), signed),
-        (2, 2),
+        (3, 3),
         "{}",
         screen(&state)
     );

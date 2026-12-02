@@ -15,11 +15,11 @@ const FLIGHT: [Color; 2] = [Color::Cyan, Color::DarkGray];
 
 const WORDS: [(&str, Color); 10] = [
     ("accepted", Color::Green),
+    ("trusted", Color::Green),
     ("contested", Color::Yellow),
     ("revise", Color::Yellow),
     ("unsigned", Color::Blue),
     ("leased", Color::Cyan),
-    ("in flight", Color::Cyan),
     ("focus", Color::Magenta),
     ("contradiction", Color::Red),
     ("in a contradiction", Color::Red),
@@ -48,7 +48,7 @@ fn words(state: &State, claim: &str) -> Vec<&'static str> {
         (current && member("contested"), "contested"),
         (current && member("contradiction"), "in a contradiction"),
         (!leased && member("unsigned"), "unsigned"),
-        (leased, "in flight"),
+        (leased, "leased"),
         (state.focused.contains(claim), "focus"),
     ]
     .into_iter()
@@ -82,6 +82,20 @@ pub(crate) struct Detail {
     pub(crate) kind: Kind,
 }
 
+fn signed(reconciliation: &Reconciliation, pair: &(String, String)) -> &'static str {
+    match (
+        reconciliation.accept.contains(pair),
+        reconciliation.reject.contains(pair),
+        reconciliation.lease.contains(pair),
+    ) {
+        (true, true, _) => "contested",
+        (true, false, _) => "accepted",
+        (false, true, _) => "rejected",
+        (false, false, true) => "leased",
+        (false, false, false) => "unsigned",
+    }
+}
+
 pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
     let reconciliation = &state.read.reconciliation;
     let shapes = shapes(&state.read.reconciliation);
@@ -104,11 +118,20 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
         .max()
         .unwrap_or(0)
         + 1;
-    let assigned: Vec<String> = reconciliation
+    let assigned: Vec<Span<'static>> = reconciliation
         .assignment
         .iter()
         .filter(|(on, _)| on == claim)
-        .map(|(_, machine)| crate::short(machine))
+        .enumerate()
+        .flat_map(|(index, pair)| {
+            (index > 0)
+                .then(|| Span::raw(" · ").dark_gray())
+                .into_iter()
+                .chain([
+                    Span::raw(format!("{} ", crate::short(&pair.1))),
+                    word(signed(reconciliation, pair).to_owned(), Style::new()),
+                ])
+        })
         .collect();
     let assigns: BTreeSet<&String> = reconciliation
         .actions
@@ -168,14 +191,16 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
             )),
         ]))
     }))
-    .chain([text(Line::from(vec![
-        Span::raw(format!("{:<gutter$}", "assigned")).dark_gray(),
-        Span::raw(if assigned.is_empty() {
-            "—".to_owned()
-        } else {
-            assigned.join(" ")
-        }),
-    ]))])
+    .chain([text(Line::from(
+        [Span::raw(format!("{:<gutter$}", "assigned")).dark_gray()]
+            .into_iter()
+            .chain(if assigned.is_empty() {
+                vec![Span::raw("—")]
+            } else {
+                assigned
+            })
+            .collect::<Vec<_>>(),
+    ))])
     .chain(heading("history"))
     .chain(
         reconciliation
@@ -362,22 +387,38 @@ impl Widget for &State {
                 .is_some_and(|members| members.contains(claim))
         };
 
+        let machines = super::machines(&self.read);
         let current = self.relation.checked_rem(shapes.len());
-        let query = Line::from(
-            shapes
-                .iter()
-                .enumerate()
-                .map(|(index, (name, _))| {
-                    let span = Span::raw(format!(" {name} "));
-                    if Some(index) == current {
-                        span.reversed()
-                    } else {
-                        span.dark_gray()
-                    }
-                })
-                .chain([Span::raw("  "), Span::raw(self.query.term().to_string())])
-                .collect::<Vec<_>>(),
-        );
+        let query = if self.pane == Pane::Machines {
+            Line::from(vec![
+                Span::raw(" machines ").reversed(),
+                Span::raw(format!(
+                    "  the tag {} trusts {} of {}",
+                    self.tag,
+                    machines
+                        .iter()
+                        .filter(|machine| reconciliation.machines.contains(*machine))
+                        .count(),
+                    machines.len()
+                )),
+            ])
+        } else {
+            Line::from(
+                shapes
+                    .iter()
+                    .enumerate()
+                    .map(|(index, (name, _))| {
+                        let span = Span::raw(format!(" {name} "));
+                        if Some(index) == current {
+                            span.reversed()
+                        } else {
+                            span.dark_gray()
+                        }
+                    })
+                    .chain([Span::raw("  "), Span::raw(self.query.term().to_string())])
+                    .collect::<Vec<_>>(),
+            )
+        };
         let tag = format!("tag {}", self.tag);
         let badge = match &self.time {
             Time::Live => Span::raw(format!(
@@ -448,8 +489,63 @@ impl Widget for &State {
             buf,
         );
 
+        let under = super::machine_under(self);
+        let wide = &self.read.wide;
+        let counted = |count: usize, noun: &str| {
+            if count == 1 {
+                format!("1 {noun}")
+            } else {
+                format!("{count} {noun}s")
+            }
+        };
         let empty = Paragraph::new("No claims here. C makes one.").dark_gray();
         match &screen.drawn {
+            _ if self.pane == Pane::Machines => StatefulWidget::render(
+                List::new(machines.iter().map(|machine| {
+                    let of = |pairs: &BTreeSet<(String, String)>| {
+                        pairs.iter().filter(|(_, by)| by == machine).count()
+                    };
+                    ListItem::new(Line::from(vec![
+                        word(
+                            format!(
+                                "{:<8}",
+                                if reconciliation.machines.contains(machine) {
+                                    "trusted"
+                                } else {
+                                    ""
+                                }
+                            ),
+                            Style::new(),
+                        ),
+                        Span::raw(format!(" {}  ", crate::short(machine))),
+                        Span::raw(format!(
+                            "{:<10}",
+                            if wide.bytes.contains_key(machine) {
+                                "bytes"
+                            } else {
+                                "no bytes"
+                            }
+                        ))
+                        .dark_gray(),
+                        Span::raw(format!(
+                            "{} · {} · {}",
+                            counted(of(&wide.assignment), "claim"),
+                            counted(of(&wide.accept), "accept"),
+                            counted(of(&wide.reject), "reject")
+                        )),
+                        Span::raw(if self.read.person.as_ref() == Some(machine) {
+                            "  yours"
+                        } else {
+                            ""
+                        })
+                        .magenta(),
+                    ]))
+                }))
+                .highlight_style(Style::new().add_modifier(Modifier::REVERSED)),
+                list,
+                buf,
+                &mut ListState::default().with_selected(under.as_ref().map(|(at, _)| *at)),
+            ),
             Drawn::Failed(error) => Paragraph::new(error.as_str())
                 .red()
                 .wrap(Wrap { trim: false })
@@ -539,14 +635,15 @@ impl Widget for &State {
                                 |(index, state)| {
                                     [
                                         match (state, index) {
-                                            ("in flight", _) => Span::styled(
+                                            ("leased", _) => Span::styled(
                                                 SPINNER
                                                     .get(self.tick % SPINNER.len())
                                                     .copied()
                                                     .unwrap_or(" "),
                                                 Style::new().cyan(),
                                             ),
-                                            (_, 0) => word(format!("{state:<12}"), Style::new()),
+                                            ("not accepted", _) => Span::raw(" ".repeat(8)),
+                                            (_, 0) => word(format!("{state:<8}"), Style::new()),
                                             (_, _) => word(state.to_owned(), Style::new()),
                                         },
                                         Span::raw(" "),
@@ -584,7 +681,9 @@ impl Widget for &State {
             .border_style(Style::new().dark_gray());
         let ring = pane.inner(side);
         pane.render(side, buf);
-        if screen.claim().is_some_and(|claim| member("leased", &claim)) {
+        if self.pane != Pane::Machines
+            && screen.claim().is_some_and(|claim| member("leased", &claim))
+        {
             Block::bordered()
                 .border_type(BorderType::Rounded)
                 .border_style(
@@ -594,7 +693,7 @@ impl Widget for &State {
                         .unwrap_or(Color::Cyan)),
                 )
                 .title(format!(
-                    " {} in flight ",
+                    " {} leased ",
                     SPINNER
                         .get(self.tick % SPINNER.len())
                         .copied()
@@ -602,16 +701,88 @@ impl Widget for &State {
                 ))
                 .render(ring, buf);
         }
-        let details = screen
-            .claim()
-            .map_or_else(Vec::new, |claim| detail(self, &claim));
+        let details = match (self.pane, &under) {
+            (Pane::Machines, None) => Vec::new(),
+            (Pane::Machines, Some((_, machine))) => {
+                let line = |line: Line<'static>| Detail {
+                    line,
+                    kind: Kind::Text,
+                };
+                let judged: Vec<&(String, String)> = wide
+                    .assignment
+                    .union(&wide.accept)
+                    .chain(&wide.reject)
+                    .filter(|(_, by)| by == machine)
+                    .collect::<BTreeSet<_>>()
+                    .into_iter()
+                    .collect();
+                [
+                    line(Line::from(
+                        [
+                            Some(Span::raw(crate::short(machine)).bold()),
+                            Some(Span::raw("  ")),
+                            Some(if reconciliation.machines.contains(machine) {
+                                word("trusted".to_owned(), Style::new())
+                            } else {
+                                Span::raw("not trusted").dark_gray()
+                            }),
+                            Some(Span::raw(format!(" in the tag {}", self.tag)).dark_gray()),
+                            (self.read.person.as_ref() == Some(machine))
+                                .then(|| Span::raw(" · yours").magenta()),
+                        ]
+                        .into_iter()
+                        .flatten()
+                        .collect::<Vec<_>>(),
+                    )),
+                    line(Line::from("")),
+                    line(Line::from("hash").dark_gray()),
+                    line(Line::from(machine.clone())),
+                    line(Line::from("")),
+                    line(Line::from("bytes").dark_gray()),
+                    line(Line::from(if wide.bytes.contains_key(machine) {
+                        "in the store: a worker that trusts the machine runs it"
+                    } else {
+                        "not in the store: no worker runs it; P brings its file in"
+                    })),
+                    line(Line::from("")),
+                    line(
+                        Line::from(format!(
+                            "{}, read with the tag's keys",
+                            counted(judged.len(), "claim")
+                        ))
+                        .bold(),
+                    ),
+                ]
+                .into_iter()
+                .chain(wide.order.iter().filter_map(|claim| {
+                    judged.iter().find(|(on, _)| on == claim).map(|pair| {
+                        line(Line::from(vec![
+                            Span::raw(format!("{:<6} ", crate::label(reconciliation, claim)))
+                                .dark_gray(),
+                            word(format!("{:<9} ", signed(wide, pair)), Style::new()),
+                            Span::raw(
+                                super::stated(reconciliation, claim)
+                                    .lines()
+                                    .next()
+                                    .unwrap_or_default()
+                                    .to_owned(),
+                            ),
+                        ]))
+                    })
+                }))
+                .collect()
+            }
+            (Pane::List | Pane::Detail(_), _) => screen
+                .claim()
+                .map_or_else(Vec::new, |claim| detail(self, &claim)),
+        };
         let inside = ring.inner(Margin {
             horizontal: 1,
             vertical: 1,
         });
         let cursor = match self.pane {
             Pane::Detail(row) => stop(&details, row),
-            Pane::List => None,
+            Pane::List | Pane::Machines => None,
         };
         let heights: Vec<usize> = details
             .iter()
@@ -653,6 +824,12 @@ impl Widget for &State {
         .wrap(Wrap { trim: false })
         .render(inside, buf);
 
+        let assigning = self
+            .assigning
+            .iter()
+            .map(|claim| crate::label(reconciliation, claim))
+            .collect::<Vec<_>>()
+            .join(" ");
         match &self.mode {
             Mode::Prompt(prompt) => Line::from(
                 [Span::raw(format!(
@@ -664,8 +841,11 @@ impl Widget for &State {
                         Purpose::Revise { claim } => {
                             format!("revise {}", crate::label(reconciliation, claim))
                         }
-                        Purpose::Trust => "machine files, by path".to_owned(),
-                        Purpose::Assign => "assign to the machine file, by path".to_owned(),
+                        Purpose::Trust =>
+                            format!("trust in the tag {} the machine files, by path", self.tag),
+                        Purpose::Assign => {
+                            format!("assign {assigning} to the machine file, by path")
+                        }
                     }
                 ))
                 .bold()]
@@ -679,12 +859,35 @@ impl Widget for &State {
                 )
                 .collect::<Vec<_>>(),
             ),
-            Mode::Normal => self.message.as_ref().map_or_else(
-                || Line::from("? keys").dark_gray(),
-                |message| Line::from(message.clone()).red(),
-            ),
+            Mode::Normal => match (&self.message, self.pane, self.assigning.is_empty()) {
+                (Some(Ok(told)), _, _) => Line::from(told.clone()),
+                (Some(Err(failed)), _, _) => Line::from(failed.clone()).red(),
+                (None, Pane::List, _) => Line::from(
+                    "Enter detail · Space focus · M assign · A judge · W work · m machines · ? keys",
+                )
+                .dark_gray(),
+                (None, Pane::Detail(_), _) => Line::from("j k rows · Esc claims · ? keys").dark_gray(),
+                (None, Pane::Machines, true) => Line::from(
+                    "T trust or distrust · P trust a machine's file · Esc claims · ? keys",
+                )
+                .dark_gray(),
+                (None, Pane::Machines, false) => Line::from(format!(
+                    "Enter assigns {assigning} · T trust or distrust · P assign a machine's file · Esc claims"
+                ))
+                .dark_gray(),
+            },
         }
         .render(status, buf);
+        if matches!(self.mode, Mode::Normal) {
+            let (at, of) = match self.pane {
+                Pane::Machines => (under.as_ref().map(|(at, _)| *at), machines.len()),
+                Pane::List | Pane::Detail(_) => (screen.selected, screen.nodes.len()),
+            };
+            Line::from(at.map_or_else(String::new, |at| format!("{} of {of}", at + 1)))
+                .dark_gray()
+                .right_aligned()
+                .render(status, buf);
+        }
 
         if self.help {
             let listed: Vec<_> =

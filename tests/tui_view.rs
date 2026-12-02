@@ -223,7 +223,7 @@ fn a_claim_not_accepted_takes_no_color() {
         .map(|(x, cell)| (x, cell.fg))
         .collect();
     let row = lines(&buf).get(1).cloned().unwrap();
-    assert!(row.starts_with("not accepted px-1 Ship the TUI"), "{row}");
+    assert!(row.starts_with("         px-1 Ship the TUI"), "{row}");
     assert_eq!(colored, []);
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -358,7 +358,7 @@ fn the_help_pane_follows_shift_once_the_terminal_reports_it() {
     let all = pane(&state);
     assert!(all.starts_with(" keys ─"), "{all}");
     assert!(
-        all.contains("next claim or row") && all.contains("new claim, on its own"),
+        all.contains("next claim, row, or machine") && all.contains("new claim, on its own"),
         "{all}"
     );
     let state = press(
@@ -373,7 +373,7 @@ fn the_help_pane_follows_shift_once_the_terminal_reports_it() {
         "{released}"
     );
     assert!(
-        released.contains("next claim or row") && released.contains("Ctrl-C"),
+        released.contains("next claim, row, or machine") && released.contains("Ctrl-C"),
         "{released}"
     );
     assert!(!released.contains("new claim, on its own"), "{released}");
@@ -383,13 +383,13 @@ fn the_help_pane_follows_shift_once_the_terminal_reports_it() {
     [
         "new claim, on its own",
         "previous relation",
-        "last claim or row",
+        "last claim, row, or machine",
         "judge the claim yourself",
         "work the claims on screen",
     ]
     .into_iter()
     .for_each(|help| assert!(held.contains(help), "{help}: {held}"));
-    assert!(!held.contains("next claim or row"), "{held}");
+    assert!(!held.contains("next claim, row, or machine"), "{held}");
     assert_eq!(held.lines().count(), all.lines().count());
     let state = press(&mut conn, &dir, state, &[shift(KeyEventKind::Release)]);
     assert_eq!(pane(&state), released);
@@ -463,14 +463,14 @@ fn t_narrows_to_the_claims_not_yet_accepted() {
     };
     let state = home(&conn, &dir);
     assert!(
-        shows(&state, "accepted     px-2 part 0"),
+        shows(&state, "accepted px-2 part 0"),
         "{:#?}",
         shown(&state)
     );
     let state = press(&mut conn, &dir, state, &plain("t"));
     assert!(!shows(&state, "px-2 part 0"), "{:#?}", shown(&state));
     assert!(
-        shows(&state, "not accepted px-1 Ship") && shows(&state, "px-3 part 1"),
+        shows(&state, "         px-1 Ship") && shows(&state, "px-3 part 1"),
         "{:#?}",
         shown(&state)
     );
@@ -603,8 +603,8 @@ fn a_meaning_word_takes_its_states_color_and_the_rest_stays_plain() {
         ("minus focus".to_owned(), 6, Color::Reset),
         ("image premise".to_owned(), 6, Color::Reset),
         ("premise accepted".to_owned(), 8, Color::Reset),
-        ("accepted     contested px-1".to_owned(), 0, Color::Green),
-        ("accepted     contested px-1".to_owned(), 13, Color::Yellow),
+        ("accepted contested px-1".to_owned(), 0, Color::Green),
+        ("accepted contested px-1".to_owned(), 9, Color::Yellow),
         ("accepted · contested".to_owned(), 0, Color::Green),
         ("accepted · contested".to_owned(), 11, Color::Yellow),
         ("claim    px-1".to_owned(), 0, Color::Reset),

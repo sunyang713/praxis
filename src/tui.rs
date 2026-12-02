@@ -15,6 +15,8 @@ use std::collections::{BTreeMap, BTreeSet};
 pub struct Read {
     pub reconciliation: Reconciliation,
     pub tags: Vec<String>,
+    pub wide: Reconciliation,
+    pub person: Option<String>,
 }
 
 fn stated(reconciliation: &Reconciliation, claim: &str) -> String {
@@ -55,6 +57,7 @@ pub enum Input {
     Read(Box<Read>),
     Created(String),
     Told(String),
+    Machine(String, String),
     Failed(String),
 }
 
@@ -65,6 +68,7 @@ pub enum Effect {
     Assign(Vec<String>, String),
     Work(Vec<String>),
     Trust(Vec<String>),
+    Distrust(String),
     Judge(String),
     Quit,
 }
@@ -227,6 +231,7 @@ enum Mode {
 enum Pane {
     List,
     Detail(usize),
+    Machines,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -249,12 +254,14 @@ pub struct State {
     crumbs: Vec<Set>,
     relation: usize,
     cursor: Option<String>,
+    machine: Option<String>,
+    assigning: Vec<String>,
     pane: Pane,
     help: bool,
     shift: Shift,
     time: Time,
     mode: Mode,
-    message: Option<String>,
+    message: Option<Result<String, String>>,
     tick: usize,
 }
 
@@ -279,6 +286,31 @@ fn focused(read: Read, focus: &Name, focused: &BTreeSet<String>) -> Read {
         },
         ..read
     }
+}
+
+fn machines(read: &Read) -> Vec<String> {
+    read.wide
+        .order
+        .iter()
+        .filter(|id| !read.wide.claims.contains_key(*id))
+        .chain(
+            read.wide
+                .machines
+                .iter()
+                .filter(|machine| !read.wide.order.contains(machine)),
+        )
+        .cloned()
+        .collect()
+}
+
+fn machine_under(state: &State) -> Option<(usize, String)> {
+    let machines = machines(&state.read);
+    state
+        .machine
+        .as_ref()
+        .and_then(|machine| machines.iter().position(|id| id == machine))
+        .or_else(|| (!machines.is_empty()).then_some(0))
+        .and_then(|at| machines.get(at).map(|machine| (at, machine.clone())))
 }
 
 impl State {
@@ -309,6 +341,8 @@ impl State {
             crumbs: Vec::new(),
             relation: 0,
             cursor: None,
+            machine: None,
+            assigning: Vec::new(),
             pane: Pane::List,
             help: false,
             shift: Shift::Unreported,
@@ -333,7 +367,7 @@ impl State {
     fn told(self, message: impl Into<String>) -> (Self, Vec<Effect>) {
         (
             Self {
-                message: Some(message.into()),
+                message: Some(Ok(message.into())),
                 ..self
             },
             Vec::new(),
@@ -373,6 +407,7 @@ impl State {
                 Pane::Detail(pick(&stops, here).unwrap_or(here))
             }),
             Pane::List => Pane::List,
+            Pane::Machines => Pane::Machines,
         };
         (Self { pane, ..self }, Vec::new())
     }
@@ -399,6 +434,16 @@ impl State {
         }
     }
 
+    fn failed(self, message: String) -> (Self, Vec<Effect>) {
+        (
+            Self {
+                message: Some(Err(message)),
+                ..self
+            },
+            Vec::new(),
+        )
+    }
+
     fn toggled(self, text: &str) -> (Self, Vec<Effect>) {
         match text
             .parse::<Set>()
@@ -416,14 +461,18 @@ impl State {
                 };
                 self.queried(query)
             }
-            Err(error) => (
-                Self {
-                    message: Some(error),
-                    ..self
-                },
-                Vec::new(),
-            ),
+            Err(error) => self.failed(error),
         }
+    }
+
+    fn stepped(self, pick: fn(usize, usize) -> usize) -> (Self, Vec<Effect>) {
+        let machines = machines(&self.read);
+        let here = machine_under(&self).map_or(0, |(at, _)| at);
+        let machine = machines
+            .get(pick(here, machines.len()))
+            .cloned()
+            .or_else(|| self.machine.clone());
+        (Self { machine, ..self }, Vec::new())
     }
 
     fn chosen(&self) -> Vec<String> {
@@ -585,24 +634,26 @@ const KEYS: &[Binding] = &[
         codes: &[KeyCode::Char('j'), KeyCode::Down],
         control: false,
         label: "j ↓",
-        help: "next claim or row; in layers, level down",
+        help: "next claim, row, or machine; in layers, level down",
         act: |state| match state.pane {
             Pane::List => state.pointed(|screen| screen.toward(Toward::Down)),
             Pane::Detail(_) => {
                 state.rowed(|stops, here| stops.iter().copied().find(|at| *at > here))
             }
+            Pane::Machines => state.stepped(|here, count| (here + 1).min(count.saturating_sub(1))),
         },
     },
     Binding {
         codes: &[KeyCode::Char('k'), KeyCode::Up],
         control: false,
         label: "k ↑",
-        help: "previous claim or row; in layers, level up",
+        help: "previous claim, row, or machine; in layers, level up",
         act: |state| match state.pane {
             Pane::List => state.pointed(|screen| screen.toward(Toward::Up)),
             Pane::Detail(_) => {
                 state.rowed(|stops, here| stops.iter().copied().rev().find(|at| *at < here))
             }
+            Pane::Machines => state.stepped(|here, _| here.saturating_sub(1)),
         },
     },
     Binding {
@@ -623,20 +674,22 @@ const KEYS: &[Binding] = &[
         codes: &[KeyCode::Char('g'), KeyCode::Home],
         control: false,
         label: "g Home",
-        help: "first claim or row",
+        help: "first claim, row, or machine",
         act: |state| match state.pane {
             Pane::List => state.pointed(|screen| screen.nodes.first().map(|(_, c)| c.clone())),
             Pane::Detail(_) => state.rowed(|stops, _| stops.first().copied()),
+            Pane::Machines => state.stepped(|_, _| 0),
         },
     },
     Binding {
         codes: &[KeyCode::Char('G'), KeyCode::End],
         control: false,
         label: "G End",
-        help: "last claim or row",
+        help: "last claim, row, or machine",
         act: |state| match state.pane {
             Pane::List => state.pointed(|screen| screen.nodes.last().map(|(_, c)| c.clone())),
             Pane::Detail(_) => state.rowed(|stops, _| stops.last().copied()),
+            Pane::Machines => state.stepped(|_, count| count.saturating_sub(1)),
         },
     },
     Binding {
@@ -677,20 +730,42 @@ const KEYS: &[Binding] = &[
         codes: &[KeyCode::Enter],
         control: false,
         label: "Enter",
-        help: "into the detail pane's rows",
-        act: |state| {
-            state.on_claim(|state, _| {
+        help: "into the detail pane's rows; in the machines, assign to the machine",
+        act: |state| match state.pane {
+            Pane::Machines => {
+                state.live(
+                    |state| match (machine_under(&state), state.assigning.is_empty()) {
+                        (None, _) => state.told("no machine under the cursor"),
+                        (Some(_), true) => {
+                            state.told("no claim to assign: M on a claim picks here")
+                        }
+                        (Some((_, machine)), false) => {
+                            let claims = state.assigning.clone();
+                            (
+                                State {
+                                    pane: Pane::List,
+                                    assigning: Vec::new(),
+                                    machine: Some(machine.clone()),
+                                    ..state
+                                },
+                                vec![Effect::Assign(claims, machine)],
+                            )
+                        }
+                    },
+                )
+            }
+            Pane::List | Pane::Detail(_) => state.on_claim(|state, _| {
                 (
                     State {
                         pane: match state.pane {
-                            Pane::List => Pane::Detail(0),
                             Pane::Detail(row) => Pane::Detail(row),
+                            Pane::List | Pane::Machines => Pane::Detail(0),
                         },
                         ..state
                     },
                     Vec::new(),
                 )
-            })
+            }),
         },
     },
     Binding {
@@ -741,9 +816,10 @@ const KEYS: &[Binding] = &[
         label: "Esc",
         help: "out of the pane, else of the last >",
         act: |state| match (state.pane, state.crumbs.split_last()) {
-            (Pane::Detail(_), _) => (
+            (Pane::Detail(_) | Pane::Machines, _) => (
                 State {
                     pane: Pane::List,
+                    assigning: Vec::new(),
                     ..state
                 },
                 Vec::new(),
@@ -828,7 +904,7 @@ const KEYS: &[Binding] = &[
         codes: &[KeyCode::Char('i')],
         control: false,
         label: "i",
-        help: "only claims in flight, or all",
+        help: "only leased claims, or all",
         act: |state| state.toggled("leased"),
     },
     Binding {
@@ -842,7 +918,7 @@ const KEYS: &[Binding] = &[
         codes: &[KeyCode::Char('e')],
         control: false,
         label: "e",
-        help: "next tag: another set of machines",
+        help: "next tag: another set of machines and keys",
         act: |state| {
             let tags = &state.read.tags;
             let next = tags
@@ -857,7 +933,7 @@ const KEYS: &[Binding] = &[
                     let time = state.time.clone();
                     (
                         State {
-                            message: Some(format!("tag {tag}")),
+                            message: Some(Ok(format!("tag {tag}"))),
                             tag,
                             ..state
                         },
@@ -900,23 +976,81 @@ const KEYS: &[Binding] = &[
         },
     },
     Binding {
-        codes: &[KeyCode::Char('D')],
+        codes: &[KeyCode::Char('m')],
         control: false,
-        label: "D",
-        help: "trust machines in the tag, by path",
-        act: |state| state.live(|state| state.prompted(Purpose::Trust, String::new())),
+        label: "m",
+        help: "the machines, or back to the claims",
+        act: |state| {
+            (
+                State {
+                    pane: if state.pane == Pane::Machines {
+                        Pane::List
+                    } else {
+                        Pane::Machines
+                    },
+                    assigning: Vec::new(),
+                    ..state
+                },
+                Vec::new(),
+            )
+        },
     },
     Binding {
         codes: &[KeyCode::Char('M')],
         control: false,
         label: "M",
-        help: "assign the focused claims, else this one, to a machine, by path",
+        help: "assign the focused claims, else this one: pick the machine",
         act: |state| {
             state.live(|state| {
-                if state.chosen().is_empty() {
+                let assigning = state.chosen();
+                if assigning.is_empty() {
                     state.told("no claim under the cursor")
                 } else {
-                    state.prompted(Purpose::Assign, String::new())
+                    (
+                        State {
+                            pane: Pane::Machines,
+                            assigning,
+                            ..state
+                        },
+                        Vec::new(),
+                    )
+                }
+            })
+        },
+    },
+    Binding {
+        codes: &[KeyCode::Char('T')],
+        control: false,
+        label: "T",
+        help: "in the machines: trust the machine in the tag, or distrust it",
+        act: |state| {
+            state.live(|state| match (state.pane, machine_under(&state)) {
+                (Pane::Machines, Some((_, machine))) => {
+                    let effect = if state.read.reconciliation.machines.contains(&machine) {
+                        Effect::Distrust(machine)
+                    } else {
+                        Effect::Trust(vec![machine])
+                    };
+                    (state, vec![effect])
+                }
+                (Pane::Machines, None) => state.told("no machine under the cursor"),
+                (Pane::List | Pane::Detail(_), _) => {
+                    state.told("T trusts a machine in the machines: m opens them")
+                }
+            })
+        },
+    },
+    Binding {
+        codes: &[KeyCode::Char('P')],
+        control: false,
+        label: "P",
+        help: "in the machines: a machine's file by its path, to assign, else to trust",
+        act: |state| {
+            state.live(|state| match (state.pane, state.assigning.is_empty()) {
+                (Pane::Machines, false) => state.prompted(Purpose::Assign, String::new()),
+                (Pane::Machines, true) => state.prompted(Purpose::Trust, String::new()),
+                (Pane::List | Pane::Detail(_), _) => {
+                    state.told("P takes a machine's file in the machines: m opens them")
                 }
             })
         },
@@ -932,18 +1066,12 @@ const KEYS: &[Binding] = &[
                     Ok(claims) if claims.is_empty() => state.told("no claims on screen"),
                     Ok(claims) => (
                         State {
-                            message: Some("working".to_owned()),
+                            message: Some(Ok("working".to_owned())),
                             ..state
                         },
                         vec![Effect::Work(claims)],
                     ),
-                    Err(unknown) => (
-                        State {
-                            message: Some(unknown.to_string()),
-                            ..state
-                        },
-                        Vec::new(),
-                    ),
+                    Err(unknown) => state.failed(unknown.to_string()),
                 },
             )
         },
@@ -1088,12 +1216,20 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
         ),
         Input::Told(message) => (
             State {
-                message: Some(message),
+                message: Some(Ok(message)),
                 ..state
             },
             vec![Effect::Read(Time::Live)],
         ),
-        Input::Failed(message) => state.told(message),
+        Input::Machine(machine, message) => (
+            State {
+                machine: Some(machine),
+                message: Some(Ok(message)),
+                ..state
+            },
+            vec![Effect::Read(Time::Live)],
+        ),
+        Input::Failed(message) => state.failed(message),
         Input::Key(key) => {
             let state = State {
                 shift: match (
@@ -1204,10 +1340,14 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                             }),
                         ),
                         (KeyCode::Enter, _, false, Purpose::Assign) => {
-                            let chosen = normal.chosen();
+                            let claims = normal.assigning.clone();
                             (
-                                normal,
-                                vec![Effect::Assign(chosen, text), Effect::Read(Time::Live)],
+                                State {
+                                    pane: Pane::List,
+                                    assigning: Vec::new(),
+                                    ..normal
+                                },
+                                vec![Effect::Assign(claims, text)],
                             )
                         }
                         (KeyCode::Enter, _, false, Purpose::Trust) => (
