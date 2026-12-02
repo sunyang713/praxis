@@ -317,7 +317,7 @@ pub fn worked(
                     (LIMIT + GRACE) * 2,
                     worker.clock,
                 )? {
-                    Leased::Held(other) => format!("leased by {other}"),
+                    Leased::Worker(other) => format!("leased by {other}"),
                     Leased::Token(_) => {
                         let ran = work::run(&store.dir, bytes, stated, LIMIT, worker.terminal)?;
                         let signed = |store: &mut Store, verdict: Verdict| {

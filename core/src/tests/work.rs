@@ -74,14 +74,14 @@ fn a_lease_has_one_holder_until_it_lapses_and_its_token_only_grows() {
     assert_eq!(leased(&mut store, "first", early), Leased::Token(1));
     assert_eq!(
         leased(&mut store, "second", early),
-        Leased::Held("first".to_owned())
+        Leased::Worker("first".to_owned())
     );
     assert_eq!(now(&store, &[], &[], early).lease, pair);
     assert_eq!(now(&store, &[], &[], late).lease, BTreeSet::new());
     assert_eq!(leased(&mut store, "second", late), Leased::Token(2));
     assert_eq!(
         leased(&mut store, "first", late),
-        Leased::Held("second".to_owned())
+        Leased::Worker("second".to_owned())
     );
     assert_eq!(now(&store, &[], &[], late).lease, pair);
     sign(&mut store, &a, &judge, Verdict::Accept, &writer());

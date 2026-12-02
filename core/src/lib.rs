@@ -12,10 +12,10 @@ mod tests;
 
 pub use act::{Key, Machine, Revision, Wrote, assign, claim, revise, sign, withdraw};
 pub use context::context;
-pub use entry::{Act, Action, Claim, Verdict};
-pub use query::{Name, Order, Rel, Set, Term, Unknown, query};
+pub use entry::{Action, Claim, Type, Verdict};
+pub use query::{Name, Order, Relation, Set, Term, Unknown, query};
 pub use reconcile::{
-    At, Cause, Provenance, Reason, Reconciliation, Relation, Worse, accepted, diff, reconcile,
+    At, Cause, Provenance, Reason, Reconciliation, Worse, accepted, diff, reconcile,
 };
 pub use store::cas::{hash, hex};
 pub use store::live::{Clock, Leased, lease};

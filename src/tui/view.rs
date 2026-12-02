@@ -1,5 +1,5 @@
 use super::{Drawn, KEYS, Mode, Pane, Purpose, Shift, State, Time, screen, shapes};
-use praxis_core::{Act, Action, Reconciliation, Verdict};
+use praxis_core::{Action, Reconciliation, Type, Verdict};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Constraint, Layout, Margin, Rect};
@@ -27,9 +27,9 @@ const WORDS: [(&str, Color); 10] = [
 ];
 
 fn words(state: &State, claim: &str) -> Vec<&'static str> {
-    let graph = &state.read.graph;
+    let reconciliation = &state.read.reconciliation;
     let member = |set: &str| {
-        graph
+        reconciliation
             .sets
             .get(set)
             .is_some_and(|members| members.contains(claim))
@@ -83,8 +83,8 @@ pub(crate) struct Detail {
 }
 
 pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
-    let graph = &state.read.graph;
-    let shapes = shapes(&state.world);
+    let reconciliation = &state.read.reconciliation;
+    let shapes = shapes(&state.read.reconciliation);
     let text = |line: Line<'static>| Detail {
         line,
         kind: Kind::Text,
@@ -96,7 +96,7 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
     let heading = |title: &'static str| [gap(Line::from("")), gap(Line::from(title).bold())];
     let nothing = || gap(Line::from("—").dark_gray());
     let words = words(state, claim);
-    let statement = super::stated(graph, claim);
+    let statement = super::stated(reconciliation, claim);
     let gutter = shapes
         .iter()
         .map(|(name, _)| name.to_string().chars().count())
@@ -104,21 +104,21 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
         .max()
         .unwrap_or(0)
         + 1;
-    let assigned: Vec<String> = graph
+    let assigned: Vec<String> = reconciliation
         .assignment
         .iter()
         .filter(|(on, _)| on == claim)
         .map(|(_, machine)| crate::short(machine))
         .collect();
-    let assigns: BTreeSet<&String> = graph
+    let assigns: BTreeSet<&String> = reconciliation
         .actions
         .iter()
-        .filter(|action| matches!(&action.act, Act::Assign { claim: on, .. } if on == claim))
+        .filter(|action| matches!(&action.r#type, Type::Assign { claim: on, .. } if on == claim))
         .map(|action| &action.id)
         .collect();
     std::iter::once(text(Line::from(
         [
-            Span::raw(crate::label(graph, claim)).bold(),
+            Span::raw(crate::label(reconciliation, claim)).bold(),
             Span::raw("  "),
         ]
         .into_iter()
@@ -144,7 +144,7 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
         ])),
     ])
     .chain(shapes.iter().map(|(name, shape)| {
-        let related = state.world.relation(&name.to_string());
+        let related = reconciliation.relation(&name.to_string());
         let forward: BTreeSet<&str> = related
             .into_iter()
             .flatten()
@@ -162,9 +162,9 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
             Span::raw(format!(
                 "{} {} · {} {}",
                 shape.forward,
-                ids(graph, &forward),
+                ids(reconciliation, &forward),
                 shape.backward,
-                ids(graph, &backward)
+                ids(reconciliation, &backward)
             )),
         ]))
     }))
@@ -178,23 +178,23 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
     ]))])
     .chain(heading("history"))
     .chain(
-        graph
+        reconciliation
             .actions
             .iter()
-            .filter(|action| match &action.act {
-                Act::Claim { claim: made } => {
+            .filter(|action| match &action.r#type {
+                Type::Claim { claim: made } => {
                     made == claim
-                        || graph.claims.get(made).is_some_and(|entry| {
+                        || reconciliation.claims.get(made).is_some_and(|entry| {
                             entry.premises.contains(claim)
                                 || entry.conclusion.as_deref() == Some(claim)
                         })
                 }
-                Act::Revise {
+                Type::Revise {
                     revision,
                     supersedes,
                 } => revision == claim || supersedes.contains(claim),
-                Act::Sign { claim: on, .. } | Act::Assign { claim: on, .. } => on == claim,
-                Act::Withdraw { assigns: removed } => !removed.is_disjoint(
+                Type::Sign { claim: on, .. } | Type::Assign { claim: on, .. } => on == claim,
+                Type::Withdraw { assigns: removed } => !removed.is_disjoint(
                     &assigns
                         .iter()
                         .map(|assign| (*assign).clone())
@@ -204,19 +204,19 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
             .map(|action| {
                 text(Line::from(vec![
                     Span::raw(format!("{} ", crate::short(&action.id))).dark_gray(),
-                    word(format!("{:<9}", action.act.word()), Style::new()),
-                    Span::raw(change(graph, action)),
+                    word(format!("{:<9}", action.r#type.word()), Style::new()),
+                    Span::raw(change(reconciliation, action)),
                 ]))
             }),
     )
     .chain(heading("signed verdicts"))
     .chain({
-        let shown: Vec<Detail> = graph
+        let shown: Vec<Detail> = reconciliation
             .actions
             .iter()
             .rev()
-            .filter_map(|action| match &action.act {
-                Act::Sign {
+            .filter_map(|action| match &action.r#type {
+                Type::Sign {
                     claim: on,
                     machine,
                     verdict,
@@ -224,17 +224,19 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
                     Span::raw(format!("{}  ", crate::short(machine))),
                     word(ended(*verdict).to_owned(), Style::new()),
                     Span::raw(format!("  key {}", crate::short(&action.key))).dark_gray(),
-                    if graph.machines.contains(machine) && graph.keys.contains(&action.key) {
+                    if reconciliation.machines.contains(machine)
+                        && reconciliation.keys.contains(&action.key)
+                    {
                         Span::raw("")
                     } else {
                         Span::raw("  not counted here").dark_gray()
                     },
                 ]))),
-                Act::Claim { .. }
-                | Act::Revise { .. }
-                | Act::Assign { .. }
-                | Act::Withdraw { .. }
-                | Act::Sign { .. } => None,
+                Type::Claim { .. }
+                | Type::Revise { .. }
+                | Type::Assign { .. }
+                | Type::Withdraw { .. }
+                | Type::Sign { .. } => None,
             })
             .collect();
         if shown.is_empty() {
@@ -259,12 +261,12 @@ pub(crate) fn stop(rows: &[Detail], row: usize) -> Option<usize> {
         .or_else(|| stops().next())
 }
 
-fn ids(graph: &Reconciliation, set: &BTreeSet<&str>) -> String {
-    let listed: Vec<String> = graph
+fn ids(reconciliation: &Reconciliation, set: &BTreeSet<&str>) -> String {
+    let listed: Vec<String> = reconciliation
         .order
         .iter()
         .filter(|id| set.contains(id.as_str()))
-        .map(|id| crate::label(graph, id))
+        .map(|id| crate::label(reconciliation, id))
         .collect();
     if listed.is_empty() {
         "—".to_owned()
@@ -273,44 +275,44 @@ fn ids(graph: &Reconciliation, set: &BTreeSet<&str>) -> String {
     }
 }
 
-fn change(graph: &Reconciliation, action: &Action) -> String {
-    match &action.act {
-        Act::Claim { claim } => format!(
+fn change(reconciliation: &Reconciliation, action: &Action) -> String {
+    match &action.r#type {
+        Type::Claim { claim } => format!(
             "{} {}",
-            crate::label(graph, claim),
-            super::stated(graph, claim)
+            crate::label(reconciliation, claim),
+            super::stated(reconciliation, claim)
                 .lines()
                 .next()
                 .unwrap_or_default()
         ),
-        Act::Revise {
+        Type::Revise {
             revision,
             supersedes,
         } => format!(
             "{} supersedes {}",
-            crate::label(graph, revision),
+            crate::label(reconciliation, revision),
             supersedes
                 .iter()
-                .map(|superseded| crate::label(graph, superseded))
+                .map(|superseded| crate::label(reconciliation, superseded))
                 .collect::<Vec<_>>()
                 .join(" ")
         ),
-        Act::Sign {
+        Type::Sign {
             claim,
             machine,
             verdict,
         } => format!(
             "{} {} {}",
-            crate::label(graph, claim),
+            crate::label(reconciliation, claim),
             crate::short(machine),
             ended(*verdict)
         ),
-        Act::Assign { claim, machine } => format!(
+        Type::Assign { claim, machine } => format!(
             "{} to {}",
-            crate::label(graph, claim),
+            crate::label(reconciliation, claim),
             crate::short(machine)
         ),
-        Act::Withdraw { assigns } => assigns
+        Type::Withdraw { assigns } => assigns
             .iter()
             .map(|assign| crate::short(assign))
             .collect::<Vec<_>>()
@@ -351,10 +353,10 @@ impl Widget for &State {
         let [list, side] =
             Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)]).areas(body);
         let screen = screen(self);
-        let shapes = shapes(&self.world);
-        let graph = &self.read.graph;
+        let shapes = shapes(&self.read.reconciliation);
+        let reconciliation = &self.read.reconciliation;
         let member = |set: &str, claim: &String| {
-            graph
+            reconciliation
                 .sets
                 .get(set)
                 .is_some_and(|members| members.contains(claim))
@@ -380,7 +382,7 @@ impl Widget for &State {
         let badge = match &self.time {
             Time::Live => Span::raw(format!(
                 "{tag} · live {}",
-                graph
+                reconciliation
                     .actions
                     .last()
                     .map_or_else(|| "empty".to_owned(), |action| crate::short(&action.id))
@@ -389,9 +391,9 @@ impl Widget for &State {
             Time::At(action) => Span::raw(format!(
                 "{tag} · at {} of {}, read-only",
                 crate::short(action),
-                self.line
+                self.actions
                     .last()
-                    .map_or_else(String::new, |head| crate::short(head))
+                    .map_or_else(String::new, |last| crate::short(last))
             ))
             .black()
             .on_yellow(),
@@ -400,15 +402,15 @@ impl Widget for &State {
             [badge.clone()]
                 .into_iter()
                 .chain(
-                    graph
+                    reconciliation
                         .actions
                         .iter()
                         .find(|entry| Time::At(entry.id.clone()) == self.time)
                         .map(|entry| {
                             [
                                 Span::raw(" "),
-                                word(entry.act.word().to_owned(), Style::new()),
-                                Span::raw(format!(" {}", change(graph, entry))),
+                                word(entry.r#type.word().to_owned(), Style::new()),
+                                Span::raw(format!(" {}", change(reconciliation, entry))),
                             ]
                         })
                         .into_iter()
@@ -504,7 +506,7 @@ impl Widget for &State {
                     .for_each(|placed| {
                         let x = list.x.saturating_add(cell(placed.x - left));
                         let label = Line::from(Span::styled(
-                            format!(" {} ", crate::label(graph, &placed.claim)),
+                            format!(" {} ", crate::label(reconciliation, &placed.claim)),
                             Style::new().fg([
                                 ("replaced", Color::DarkGray),
                                 ("contradiction", Color::Red),
@@ -552,9 +554,10 @@ impl Widget for &State {
                                 },
                             ))
                             .chain([
-                                Span::raw(format!("{} ", crate::label(graph, claim))).dark_gray(),
+                                Span::raw(format!("{} ", crate::label(reconciliation, claim)))
+                                    .dark_gray(),
                                 Span::raw(
-                                    super::stated(graph, claim)
+                                    super::stated(reconciliation, claim)
                                         .lines()
                                         .next()
                                         .unwrap_or_default()
@@ -659,7 +662,7 @@ impl Widget for &State {
                         Purpose::Search => "search".to_owned(),
                         Purpose::Claim => "new claim".to_owned(),
                         Purpose::Revise { claim } => {
-                            format!("revise {}", crate::label(graph, claim))
+                            format!("revise {}", crate::label(reconciliation, claim))
                         }
                         Purpose::Trust => "machine files, by path".to_owned(),
                         Purpose::Assign => "assign to the machine file, by path".to_owned(),

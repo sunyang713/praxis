@@ -1,6 +1,6 @@
 use crate::{Person, Worker};
 use praxis_core::{
-    Act, At, Claim, Clock, Place, Reconciliation, Revision, Store, Term, Verdict, assign, claim,
+    At, Claim, Clock, Place, Reconciliation, Revision, Store, Term, Type, Verdict, assign, claim,
     open, query, revise,
 };
 use serde::Deserialize;
@@ -184,31 +184,33 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
         tag: asked.tag.clone().unwrap_or(session.tag),
         ..session
     };
-    let show = |graph: &Reconciliation, claim: &String| -> String {
-        let entry = graph.claims.get(claim);
-        let assigns: BTreeSet<&String> = graph
+    let show = |read: &Reconciliation, claim: &String| -> String {
+        let entry = read.claims.get(claim);
+        let assigns: BTreeSet<&String> = read
             .actions
             .iter()
-            .filter(|action| matches!(&action.act, Act::Assign { claim: on, .. } if on == claim))
+            .filter(
+                |action| matches!(&action.r#type, Type::Assign { claim: on, .. } if on == claim),
+            )
             .map(|action| &action.id)
             .collect();
-        let history: Vec<String> = graph
+        let history: Vec<String> = read
             .actions
             .iter()
             .filter_map(|action| {
-                match &action.act {
-                    Act::Claim { claim: made } => (made == claim).then(|| "claim".to_owned()),
-                    Act::Revise {
+                match &action.r#type {
+                    Type::Claim { claim: made } => (made == claim).then(|| "claim".to_owned()),
+                    Type::Revise {
                         revision,
                         supersedes,
                     } => (revision == claim)
-                        .then(|| format!("revise, supersedes {}", labels(graph, supersedes)))
+                        .then(|| format!("revise, supersedes {}", labels(read, supersedes)))
                         .or_else(|| {
                             supersedes.contains(claim).then(|| {
-                                format!("revise, superseded by {}", crate::label(graph, revision))
+                                format!("revise, superseded by {}", crate::label(read, revision))
                             })
                         }),
-                    Act::Sign {
+                    Type::Sign {
                         claim: on,
                         machine,
                         verdict,
@@ -220,18 +222,17 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
                                 Verdict::Reject => "reject",
                             },
                             crate::short(machine),
-                            if graph.machines.contains(machine) && graph.keys.contains(&action.key)
-                            {
+                            if read.machines.contains(machine) && read.keys.contains(&action.key) {
                                 ""
                             } else {
                                 ", not counted in this tag"
                             }
                         )
                     }),
-                    Act::Assign { claim: on, machine } => {
+                    Type::Assign { claim: on, machine } => {
                         (on == claim).then(|| format!("assign, machine {}", crate::short(machine)))
                     }
-                    Act::Withdraw { assigns: removed } => removed
+                    Type::Withdraw { assigns: removed } => removed
                         .iter()
                         .any(|assign| assigns.contains(assign))
                         .then(|| "withdraw".to_owned()),
@@ -245,28 +246,28 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
                 })
             })
             .collect();
-        let related = |pairs: &praxis_core::Relation, from: bool| -> Vec<String> {
+        let related = |pairs: &BTreeSet<(String, String)>, from: bool| -> Vec<String> {
             pairs
                 .iter()
                 .filter(|(x, y)| if from { x == claim } else { y == claim })
                 .map(|(x, y)| if from { y.clone() } else { x.clone() })
                 .collect()
         };
-        let machines: Vec<String> = related(&graph.assignment, true)
+        let machines: Vec<String> = related(&read.assignment, true)
             .iter()
             .map(|machine| crate::short(machine))
             .collect();
         format!(
             "{}\n{} [{}]\nid: {claim}\npremises: {}\nconclusion: {}\npremise of: {}\nconcluded by: {}\nrevision of: {}\nrevised by: {}\nassigned to: {}\nstatement:\n{}\nhistory:\n{}",
-            header(graph, &session),
-            crate::label(graph, claim),
-            reading(graph, claim),
-            labels(graph, &related(&graph.premise, true)),
-            labels(graph, &related(&graph.conclusion, true)),
-            labels(graph, &related(&graph.premise, false)),
-            labels(graph, &related(&graph.conclusion, false)),
-            labels(graph, &related(&graph.revision, true)),
-            labels(graph, &related(&graph.revision, false)),
+            header(read, &session),
+            crate::label(read, claim),
+            reading(read, claim),
+            labels(read, &related(&read.premise, true)),
+            labels(read, &related(&read.conclusion, true)),
+            labels(read, &related(&read.premise, false)),
+            labels(read, &related(&read.conclusion, false)),
+            labels(read, &related(&read.revision, true)),
+            labels(read, &related(&read.revision, false)),
             if machines.is_empty() {
                 "—".to_owned()
             } else {
@@ -278,9 +279,9 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
             history.join("\n"),
         )
     };
-    let answered = read(store, &session).and_then(|graph| match (&asked.q, &asked.id) {
-        (Some(q), None) => Ok(list(&graph, &session, &query(&graph, &q.parse::<Term>()?)?)),
-        (None, Some(name)) => Ok(show(&graph, &crate::named(&graph, name)?)),
+    let answered = read(store, &session).and_then(|read| match (&asked.q, &asked.id) {
+        (Some(q), None) => Ok(list(&read, &session, &query(&read, &q.parse::<Term>()?)?)),
+        (None, Some(name)) => Ok(show(&read, &crate::named(&read, name)?)),
         (Some(_), Some(_)) | (None, None) => Err(READ.into()),
     });
     (session, answered)

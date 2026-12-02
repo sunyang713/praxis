@@ -1,4 +1,4 @@
-use crate::entry::{self, Act, Action, Claim, Verdict};
+use crate::entry::{self, Action, Claim, Type, Verdict};
 use crate::store::log::{self, Log};
 use crate::store::{Conn, Store, cas};
 use crate::{Error, Refusal, Result};
@@ -35,9 +35,9 @@ enum Named {
     Action,
 }
 
-type Written = Vec<(Act, Option<Claim>)>;
+type Written = Vec<(Type, Option<Claim>)>;
 
-fn held(conn: Conn<'_>, machine: &Machine) -> Result<String> {
+fn hash(conn: Conn<'_>, machine: &Machine) -> Result<String> {
     match machine {
         Machine::Hash(hash) => (hash.len() == 64
             && hash
@@ -56,21 +56,21 @@ fn acted(
 ) -> Result<Wrote> {
     store.write(|conn| {
         let log = log::read(conn)?;
-        let (acts, named) = act(conn, &log)?;
+        let (written, named) = act(conn, &log)?;
         let refused = |why: String| {
             Error::Refused(Refusal::Signature {
                 key: by.id.to_owned(),
                 why,
             })
         };
-        let written = acts.into_iter().try_fold(
+        let written = written.into_iter().try_fold(
             Vec::new(),
-            |written: Vec<(Action, Option<Claim>)>, (act, entry)| -> Result<_> {
+            |written: Vec<(Action, Option<Claim>)>, (r#type, entry)| -> Result<_> {
                 let after = written.last().map_or_else(
-                    || log::heads(&log.actions),
+                    || log::last(&log.actions),
                     |(action, _)| BTreeSet::from([action.id.clone()]),
                 );
-                let lines = entry::lines(&after, &act, by.id);
+                let lines = entry::lines(&after, &r#type, by.id);
                 let signature = SshSig::from_pem((by.signature)(lines.as_bytes())?)
                     .map_err(|e| refused(e.to_string()))?;
                 let public = signature.public_key();
@@ -83,7 +83,7 @@ fn acted(
                             .map_err(|e| refused(e.to_string()))
                     })?;
                 let bytes = signature.encode_vec().map_err(|e| refused(e.to_string()))?;
-                let action = Action::new(after, act, by.id.to_owned(), cas::hex(&bytes));
+                let action = Action::new(after, r#type, by.id.to_owned(), cas::hex(&bytes));
                 Ok(written.into_iter().chain([(action, entry)]).collect())
             },
         )?;
@@ -146,7 +146,7 @@ fn made(claims: &BTreeMap<String, Claim>, entry: &Claim) -> Written {
     if claims.contains_key(&id) {
         Vec::new()
     } else {
-        vec![(Act::Claim { claim: id }, Some(entry.clone()))]
+        vec![(Type::Claim { claim: id }, Some(entry.clone()))]
     }
 }
 
@@ -164,22 +164,22 @@ struct Built {
     written: Written,
 }
 
-fn led(log: &Log) -> crate::reconcile::Relation {
+fn led(log: &Log) -> BTreeSet<(String, String)> {
     crate::reconcile::closure(
         &log.actions
             .iter()
-            .flat_map(|action| match &action.act {
-                Act::Revise {
+            .flat_map(|action| match &action.r#type {
+                Type::Revise {
                     revision,
                     supersedes,
                 } => supersedes
                     .iter()
                     .map(|superseded| (revision.clone(), superseded.clone()))
                     .collect(),
-                Act::Claim { .. }
-                | Act::Assign { .. }
-                | Act::Withdraw { .. }
-                | Act::Sign { .. } => Vec::new(),
+                Type::Claim { .. }
+                | Type::Assign { .. }
+                | Type::Withdraw { .. }
+                | Type::Sign { .. } => Vec::new(),
             })
             .collect(),
     )
@@ -195,15 +195,15 @@ pub fn revise(
         let machines: BTreeSet<&String> = log
             .actions
             .iter()
-            .flat_map(|action| match &action.act {
-                Act::Assign { machine, .. } | Act::Sign { machine, .. } => vec![machine],
-                Act::Revise {
+            .flat_map(|action| match &action.r#type {
+                Type::Assign { machine, .. } | Type::Sign { machine, .. } => vec![machine],
+                Type::Revise {
                     revision,
                     supersedes,
                 } if !log.claims.contains_key(revision) => {
                     std::iter::once(revision).chain(supersedes).collect()
                 }
-                Act::Claim { .. } | Act::Revise { .. } | Act::Withdraw { .. } => Vec::new(),
+                Type::Claim { .. } | Type::Revise { .. } | Type::Withdraw { .. } => Vec::new(),
             })
             .collect();
         let itself = |id: &String, of: &BTreeSet<String>| {
@@ -246,7 +246,7 @@ pub fn revise(
                     written: made(&log.claims, &entry)
                         .into_iter()
                         .chain([(
-                            Act::Revise {
+                            Type::Revise {
                                 revision: id.clone(),
                                 supersedes: of,
                             },
@@ -302,7 +302,7 @@ pub fn revise(
                                                     .into_iter()
                                                     .chain(made(&step.claims, &again))
                                                     .chain([(
-                                                        Act::Revise {
+                                                        Type::Revise {
                                                             revision: again_id.clone(),
                                                             supersedes: BTreeSet::from([
                                                                 claim.clone()
@@ -340,14 +340,14 @@ pub fn revise(
                         if log::resolve(log, name).is_some() {
                             Err(Error::Refused(Refusal::RevisionAcrossKinds(name.clone())))
                         } else {
-                            held(conn, &Machine::Hash(name.clone()))
+                            hash(conn, &Machine::Hash(name.clone()))
                         }
                     })
                     .collect::<Result<_>>()?;
                 itself(&id, &of)?;
                 Ok((
                     vec![(
-                        Act::Revise {
+                        Type::Revise {
                             revision: id.clone(),
                             supersedes: of,
                         },
@@ -364,9 +364,9 @@ pub fn assign(store: &mut Store, claim: &str, machine: &Machine, by: &Key<'_>) -
     acted(store, by, |conn, log| {
         Ok((
             vec![(
-                Act::Assign {
+                Type::Assign {
                     claim: claimed(log, claim)?,
-                    machine: held(conn, machine)?,
+                    machine: hash(conn, machine)?,
                 },
                 None,
             )],
@@ -380,12 +380,12 @@ pub fn withdraw(store: &mut Store, assigns: &[String], by: &Key<'_>) -> Result<W
         let assigned: Vec<&String> = log
             .actions
             .iter()
-            .filter(|action| matches!(action.act, Act::Assign { .. }))
+            .filter(|action| matches!(action.r#type, Type::Assign { .. }))
             .map(|action| &action.id)
             .collect();
         Ok((
             vec![(
-                Act::Withdraw {
+                Type::Withdraw {
                     assigns: assigns
                         .iter()
                         .map(|assign| {
@@ -410,29 +410,30 @@ pub fn sign(
 ) -> Result<Wrote> {
     acted(store, by, |conn, log| {
         let claim = claimed(log, claim)?;
-        let machine = held(conn, machine)?;
+        let machine = hash(conn, machine)?;
         let signed = log.actions.iter().any(|action| {
             action.key == by.id
                 && matches!(
-                    &action.act,
-                    Act::Sign { claim: on, machine: of, .. } if *on == claim && *of == machine
+                    &action.r#type,
+                    Type::Sign { claim: on, machine: of, .. } if *on == claim && *of == machine
                 )
         });
         let led = led(log);
         let withdrawn: BTreeSet<&String> = log
             .actions
             .iter()
-            .flat_map(|action| match &action.act {
-                Act::Withdraw { assigns } => assigns.iter().collect(),
-                Act::Claim { .. } | Act::Revise { .. } | Act::Assign { .. } | Act::Sign { .. } => {
-                    Vec::new()
-                }
+            .flat_map(|action| match &action.r#type {
+                Type::Withdraw { assigns } => assigns.iter().collect(),
+                Type::Claim { .. }
+                | Type::Revise { .. }
+                | Type::Assign { .. }
+                | Type::Sign { .. } => Vec::new(),
             })
             .collect();
         let assigned = log.actions.iter().any(|action| {
             matches!(
-                &action.act,
-                Act::Assign { claim: on, machine: to }
+                &action.r#type,
+                Type::Assign { claim: on, machine: to }
                     if !withdrawn.contains(&action.id)
                         && (*on == claim || led.contains(&(claim.clone(), on.clone())))
                         && (*to == machine || led.contains(&(machine.clone(), to.clone())))
@@ -447,7 +448,7 @@ pub fn sign(
             (false, false) => Err(Error::Refused(Refusal::NoAssign { machine, claim })),
             (false, true) => Ok((
                 vec![(
-                    Act::Sign {
+                    Type::Sign {
                         claim,
                         machine,
                         verdict,

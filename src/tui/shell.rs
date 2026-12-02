@@ -18,7 +18,7 @@ pub struct Shell {
 
 pub fn read(store: &Store, shell: &Shell, tag: &str, time: &Time) -> Result<Read, Box<dyn Error>> {
     Ok(Read {
-        graph: crate::read(
+        reconciliation: crate::read(
             store,
             &match time {
                 Time::Live => At::Now(shell.clock),
@@ -86,8 +86,8 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                     .and_then(|named| {
                         let trusted = crate::joined(
                             &crate::Trusted {
-                                machines: state.read.graph.machines.clone(),
-                                keys: state.read.graph.keys.clone(),
+                                machines: state.read.reconciliation.machines.clone(),
+                                keys: state.read.reconciliation.keys.clone(),
                             },
                             &named,
                         );
@@ -108,7 +108,7 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                 .and_then(|me| {
                     if state
                         .read
-                        .graph
+                        .reconciliation
                         .assignment
                         .contains(&(claim.clone(), me.id.clone()))
                     {

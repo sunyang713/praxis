@@ -1,7 +1,7 @@
 use praxis::tui::shell::{Shell, perform, read};
 use praxis::tui::{Input, State, Time};
 use praxis_core::{
-    Act, Action, At, Claim, Machine, Name, Place, Revision, Set, Store, Term, Verdict,
+    Action, At, Claim, Machine, Name, Place, Revision, Set, Store, Term, Type, Verdict,
 };
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ModifierKeyCode};
@@ -506,12 +506,12 @@ fn no_lowercase_key_writes_to_the_log() {
         (
             actions(&conn)
                 .last()
-                .map(|action| (action.act.clone(), action.key.clone())),
+                .map(|action| (action.r#type.clone(), action.key.clone())),
             sent
         ),
         (
             Some((
-                Act::Assign {
+                Type::Assign {
                     claim: claim.clone(),
                     machine: tester(&dir).id
                 },

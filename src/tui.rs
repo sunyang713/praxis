@@ -7,33 +7,39 @@ mod view;
 use draw::{Drawing, Row};
 use layer::{Layers, Toward};
 pub use main::main;
-use praxis_core::{Name, Reconciliation, Rel, Set, Term, query};
+use praxis_core::{Name, Reconciliation, Relation, Set, Term, query};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ModifierKeyCode};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug)]
 pub struct Read {
-    pub graph: Reconciliation,
+    pub reconciliation: Reconciliation,
     pub tags: Vec<String>,
 }
 
-fn stated(graph: &Reconciliation, claim: &str) -> String {
-    graph.claims.get(claim).map_or_else(String::new, |entry| {
-        let premises = graph
-            .order
-            .iter()
-            .filter(|id| entry.premises.contains(*id))
-            .map(|id| crate::label(graph, id))
-            .collect::<Vec<_>>()
-            .join(", ");
-        match (entry.premises.is_empty(), &entry.conclusion) {
-            (true, _) => String::from_utf8_lossy(&entry.statement).into_owned(),
-            (false, Some(conclusion)) => {
-                format!("{{{premises}}} ⇒ {}", crate::label(graph, conclusion))
+fn stated(reconciliation: &Reconciliation, claim: &str) -> String {
+    reconciliation
+        .claims
+        .get(claim)
+        .map_or_else(String::new, |entry| {
+            let premises = reconciliation
+                .order
+                .iter()
+                .filter(|id| entry.premises.contains(*id))
+                .map(|id| crate::label(reconciliation, id))
+                .collect::<Vec<_>>()
+                .join(", ");
+            match (entry.premises.is_empty(), &entry.conclusion) {
+                (true, _) => String::from_utf8_lossy(&entry.statement).into_owned(),
+                (false, Some(conclusion)) => {
+                    format!(
+                        "{{{premises}}} ⇒ {}",
+                        crate::label(reconciliation, conclusion)
+                    )
+                }
+                (false, None) => format!("{{{premises}}}, no conclusion"),
             }
-            (false, None) => format!("{{{premises}}}, no conclusion"),
-        }
-    })
+        })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -100,16 +106,16 @@ const SHAPES: [Shape; 2] = [
     },
 ];
 
-fn shapes(world: &Reconciliation) -> Vec<(Name, &'static Shape)> {
+fn shapes(reconciliation: &Reconciliation) -> Vec<(Name, &'static Shape)> {
     SHAPES
         .iter()
-        .filter(|shape| world.relation(shape.name).is_some())
+        .filter(|shape| reconciliation.relation(shape.name).is_some())
         .filter_map(|shape| shape.name.parse::<Name>().ok().map(|name| (name, shape)))
         .collect()
 }
 
 fn active(state: &State) -> Option<(usize, Name, &'static Shape)> {
-    let shapes = shapes(&state.world);
+    let shapes = shapes(&state.read.reconciliation);
     state.relation.checked_rem(shapes.len()).and_then(|index| {
         shapes
             .get(index)
@@ -236,10 +242,9 @@ pub struct State {
     store: String,
     focus: Name,
     focused: BTreeSet<String>,
-    world: Reconciliation,
-    head: Option<String>,
+    last: Option<String>,
     tag: String,
-    line: Vec<String>,
+    actions: Vec<String>,
     query: Query,
     crumbs: Vec<Set>,
     relation: usize,
@@ -253,40 +258,46 @@ pub struct State {
     tick: usize,
 }
 
-fn current(graph: &Reconciliation, ids: &BTreeSet<String>) -> BTreeSet<String> {
-    graph
+fn current(reconciliation: &Reconciliation, ids: &BTreeSet<String>) -> BTreeSet<String> {
+    reconciliation
         .sets
         .get("current")
         .map_or_else(BTreeSet::new, |current| current & ids)
 }
 
-fn world(read: &Read, focus: &Name, focused: &BTreeSet<String>) -> Reconciliation {
-    Reconciliation {
-        sets: read
-            .graph
-            .sets
-            .clone()
-            .into_iter()
-            .chain([(focus.to_string(), current(&read.graph, focused))])
-            .collect(),
-        ..read.graph.clone()
+fn focused(read: Read, focus: &Name, focused: &BTreeSet<String>) -> Read {
+    Read {
+        reconciliation: Reconciliation {
+            sets: read
+                .reconciliation
+                .sets
+                .clone()
+                .into_iter()
+                .chain([(focus.to_string(), current(&read.reconciliation, focused))])
+                .collect(),
+            ..read.reconciliation
+        },
+        ..read
     }
 }
 
 impl State {
     pub fn new(read: Read, focus: Name, store: String, tag: String) -> Self {
         Self {
-            world: world(&read, &focus, &BTreeSet::new()),
-            head: read.graph.actions.last().map(|action| action.id.clone()),
+            last: read
+                .reconciliation
+                .actions
+                .last()
+                .map(|action| action.id.clone()),
             tag,
-            line: read
-                .graph
+            actions: read
+                .reconciliation
                 .actions
                 .iter()
                 .map(|action| action.id.clone())
                 .collect(),
             message: None,
-            read,
+            read: focused(read, &focus, &BTreeSet::new()),
             store,
             focus,
             focused: BTreeSet::new(),
@@ -307,16 +318,16 @@ impl State {
         }
     }
 
-    pub fn head(&self) -> Option<&str> {
-        self.head.as_deref()
+    pub fn last(&self) -> Option<&str> {
+        self.last.as_deref()
     }
 
     pub fn tag(&self) -> &str {
         &self.tag
     }
 
-    pub fn graph(&self) -> &Reconciliation {
-        &self.read.graph
+    pub fn reconciliation(&self) -> &Reconciliation {
+        &self.read.reconciliation
     }
 
     fn told(self, message: impl Into<String>) -> (Self, Vec<Effect>) {
@@ -393,7 +404,7 @@ impl State {
             .parse::<Set>()
             .map_err(|error| error.to_string())
             .and_then(|term| {
-                query(&self.world, &Term::Set(term.clone()))
+                query(&self.read.reconciliation, &Term::Set(term.clone()))
                     .map(|_| term)
                     .map_err(|unknown| unknown.to_string())
             }) {
@@ -416,10 +427,10 @@ impl State {
     }
 
     fn chosen(&self) -> Vec<String> {
-        let chosen = current(&self.read.graph, &self.focused);
+        let chosen = current(&self.read.reconciliation, &self.focused);
         let focused: Vec<String> = self
             .read
-            .graph
+            .reconciliation
             .order
             .iter()
             .filter(|id| chosen.contains(*id))
@@ -475,14 +486,15 @@ impl Screen {
 }
 
 fn screen(state: &State) -> Screen {
-    let drawn = query(&state.world, &state.query.term())
+    let drawn = query(&state.read.reconciliation, &state.query.term())
         .map_err(|unknown| unknown.to_string())
         .and_then(|order| {
             active(state)
                 .ok_or_else(|| "no relation to draw".to_owned())
                 .map(|(_, name, shape)| {
                     let pairs = state
-                        .world
+                        .read
+                        .reconciliation
                         .relation(&name.to_string())
                         .cloned()
                         .unwrap_or_default();
@@ -493,20 +505,25 @@ fn screen(state: &State) -> Screen {
                     match shape.drawing {
                         Drawing::Tree => Drawn::Rows(draw::rows(&order, &edges)),
                         Drawing::Layers => {
-                            let graph = &state.read.graph;
+                            let reconciliation = &state.read.reconciliation;
                             let ids: BTreeMap<String, &String> = order
                                 .iter()
-                                .map(|claim| (crate::label(graph, claim), claim))
+                                .map(|claim| (crate::label(reconciliation, claim), claim))
                                 .collect();
                             let labels: Vec<String> = order
                                 .iter()
-                                .map(|claim| crate::label(graph, claim))
+                                .map(|claim| crate::label(reconciliation, claim))
                                 .collect();
                             let layers = layer::layout(
                                 &labels,
                                 &edges
                                     .iter()
-                                    .map(|(a, b)| (crate::label(graph, a), crate::label(graph, b)))
+                                    .map(|(a, b)| {
+                                        (
+                                            crate::label(reconciliation, a),
+                                            crate::label(reconciliation, b),
+                                        )
+                                    })
                                     .collect(),
                             );
                             Drawn::Layers(Layers {
@@ -628,7 +645,7 @@ const KEYS: &[Binding] = &[
         label: "Tab",
         help: "next relation",
         act: |state| {
-            let count = shapes(&state.world).len();
+            let count = shapes(&state.read.reconciliation).len();
             (
                 State {
                     relation: (state.relation + 1).checked_rem(count).unwrap_or(0),
@@ -644,7 +661,7 @@ const KEYS: &[Binding] = &[
         label: "Shift-Tab",
         help: "previous relation",
         act: |state| {
-            let count = shapes(&state.world).len();
+            let count = shapes(&state.read.reconciliation).len();
             (
                 State {
                     relation: (state.relation + count.saturating_sub(1))
@@ -684,16 +701,16 @@ const KEYS: &[Binding] = &[
         act: |state| {
             state.on_claim(|state, x| match active(&state) {
                 Some((_, name, shape)) => {
-                    let named = Rel::Named(name);
+                    let named = Relation::Named(name);
                     let down = match shape.way {
                         Way::Down => named,
-                        Way::Up => Rel::Converse(Box::new(named)),
+                        Way::Up => Relation::Converse(Box::new(named)),
                     };
-                    let x = crate::label(&state.read.graph, &x);
+                    let x = crate::label(&state.read.reconciliation, &x);
                     let base = Set::Union(
                         Box::new(Set::Literal(x.clone())),
                         Box::new(Set::Image(
-                            Rel::Closure(Box::new(down)),
+                            Relation::Closure(Box::new(down)),
                             Box::new(Set::Literal(x)),
                         )),
                     );
@@ -755,7 +772,7 @@ const KEYS: &[Binding] = &[
                 let focused = &state.focused ^ &BTreeSet::from([x]);
                 (
                     State {
-                        world: world(&state.read, &state.focus, &focused),
+                        read: self::focused(state.read, &state.focus, &focused),
                         focused,
                         ..state
                     },
@@ -868,14 +885,14 @@ const KEYS: &[Binding] = &[
                 state.on_claim(|state, x| {
                     let premised = state
                         .read
-                        .graph
+                        .reconciliation
                         .claims
                         .get(&x)
                         .is_some_and(|entry| !entry.premises.is_empty());
                     if premised {
                         state.told("a claim with premises has no statement to revise")
                     } else {
-                        let text = stated(&state.read.graph, &x);
+                        let text = stated(&state.read.reconciliation, &x);
                         state.prompted(Purpose::Revise { claim: x }, text)
                     }
                 })
@@ -910,23 +927,25 @@ const KEYS: &[Binding] = &[
         label: "W",
         help: "work the claims on screen: run their machines and sign the verdicts",
         act: |state| {
-            state.live(|state| match query(&state.world, &state.query.term()) {
-                Ok(claims) if claims.is_empty() => state.told("no claims on screen"),
-                Ok(claims) => (
-                    State {
-                        message: Some("working".to_owned()),
-                        ..state
-                    },
-                    vec![Effect::Work(claims)],
-                ),
-                Err(unknown) => (
-                    State {
-                        message: Some(unknown.to_string()),
-                        ..state
-                    },
-                    Vec::new(),
-                ),
-            })
+            state.live(
+                |state| match query(&state.read.reconciliation, &state.query.term()) {
+                    Ok(claims) if claims.is_empty() => state.told("no claims on screen"),
+                    Ok(claims) => (
+                        State {
+                            message: Some("working".to_owned()),
+                            ..state
+                        },
+                        vec![Effect::Work(claims)],
+                    ),
+                    Err(unknown) => (
+                        State {
+                            message: Some(unknown.to_string()),
+                            ..state
+                        },
+                        Vec::new(),
+                    ),
+                },
+            )
         },
     },
     Binding {
@@ -943,15 +962,15 @@ const KEYS: &[Binding] = &[
         help: "time: one action earlier",
         act: |state| {
             let here = match &state.time {
-                Time::Live => state.line.len().checked_sub(1),
-                Time::At(event) => state.line.iter().position(|id| id == event),
+                Time::Live => state.actions.len().checked_sub(1),
+                Time::At(action) => state.actions.iter().position(|id| id == action),
             };
             match here
                 .and_then(|at| at.checked_sub(1))
-                .and_then(|at| state.line.get(at))
+                .and_then(|at| state.actions.get(at))
             {
-                Some(event) => {
-                    let time = Time::At(event.clone());
+                Some(action) => {
+                    let time = Time::At(action.clone());
                     (
                         State {
                             time: time.clone(),
@@ -960,7 +979,7 @@ const KEYS: &[Binding] = &[
                         vec![Effect::Read(time)],
                     )
                 }
-                None if state.line.is_empty() => state.told("the log is empty"),
+                None if state.actions.is_empty() => state.told("the log is empty"),
                 None => state.told("the first action"),
             }
         },
@@ -972,13 +991,13 @@ const KEYS: &[Binding] = &[
         help: "time: one action later, up to live",
         act: |state| match &state.time {
             Time::Live => state.told("live"),
-            Time::At(event) => {
+            Time::At(action) => {
                 let next = state
-                    .line
+                    .actions
                     .iter()
-                    .position(|id| id == event)
-                    .and_then(|at| state.line.get(at + 1))
-                    .filter(|later| Some(*later) != state.line.last())
+                    .position(|id| id == action)
+                    .and_then(|at| state.actions.get(at + 1))
+                    .filter(|later| Some(*later) != state.actions.last())
                     .map_or(Time::Live, |later| Time::At(later.clone()));
                 (
                     State {
@@ -1037,22 +1056,24 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
             let live = state.time == Time::Live;
             (
                 State {
-                    world: world(&read, &state.focus, &state.focused),
-                    head: if live {
-                        read.graph.actions.last().map(|action| action.id.clone())
+                    last: if live {
+                        read.reconciliation
+                            .actions
+                            .last()
+                            .map(|action| action.id.clone())
                     } else {
-                        state.head.clone()
+                        state.last.clone()
                     },
-                    line: if live {
-                        read.graph
+                    actions: if live {
+                        read.reconciliation
                             .actions
                             .iter()
                             .map(|action| action.id.clone())
                             .collect()
                     } else {
-                        state.line.clone()
+                        state.actions.clone()
                     },
-                    read: *read,
+                    read: focused(*read, &state.focus, &state.focused),
                     ..state
                 },
                 Vec::new(),
@@ -1145,7 +1166,7 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                             .parse::<Term>()
                             .map_err(|error| error.to_string())
                             .and_then(|term| {
-                                query(&normal.world, &term)
+                                query(&normal.read.reconciliation, &term)
                                     .map(|_| term)
                                     .map_err(|unknown| unknown.to_string())
                             }) {

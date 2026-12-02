@@ -1,4 +1,4 @@
-use crate::reconcile::{Reconciliation, Relation, accepted, closure};
+use crate::reconcile::{Reconciliation, accepted, closure};
 use std::collections::BTreeSet;
 use std::fmt;
 use std::ops::ControlFlow;
@@ -12,7 +12,7 @@ pub enum Set {
     Union(Box<Set>, Box<Set>),
     Intersect(Vec<Set>),
     Minus(Box<Set>, Box<Set>),
-    Image(Rel, Box<Set>),
+    Image(Relation, Box<Set>),
     Accepted(Box<Set>),
     Match(String),
 }
@@ -26,17 +26,17 @@ pub enum Term {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Order {
     Created,
-    Topo(Rel),
+    Topo(Relation),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Rel {
+pub enum Relation {
     Named(Name),
-    Converse(Box<Rel>),
-    Closure(Box<Rel>),
-    Union(Box<Rel>, Box<Rel>),
-    Intersect(Vec<Rel>),
-    Minus(Box<Rel>, Box<Rel>),
+    Converse(Box<Relation>),
+    Closure(Box<Relation>),
+    Union(Box<Relation>, Box<Relation>),
+    Intersect(Vec<Relation>),
+    Minus(Box<Relation>, Box<Relation>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -116,7 +116,7 @@ impl fmt::Display for Order {
     }
 }
 
-impl fmt::Display for Rel {
+impl fmt::Display for Relation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Named(name) => write!(f, "{name}"),
@@ -558,9 +558,9 @@ fn set(form: &Form) -> Result<Set, Error> {
     }
 }
 
-fn relation(form: &Form) -> Result<Rel, Error> {
+fn relation(form: &Form) -> Result<Relation, Error> {
     match form {
-        Form::Word { at, text } => named(text, *at, "a relation").map(Rel::Named),
+        Form::Word { at, text } => named(text, *at, "a relation").map(Relation::Named),
         Form::Literal { .. } => unexpected("a relation", Some(form), None),
         Form::List { items, close, .. } => match items.as_slice() {
             [Form::Word { text, .. }, args @ ..] => match *text {
@@ -569,9 +569,9 @@ fn relation(form: &Form) -> Result<Rel, Error> {
                         let inner = Box::new(relation(r)?);
                         closed(extra, *close).map(|()| {
                             if *text == "converse" {
-                                Rel::Converse(inner)
+                                Relation::Converse(inner)
                             } else {
-                                Rel::Closure(inner)
+                                Relation::Closure(inner)
                             }
                         })
                     }
@@ -583,9 +583,9 @@ fn relation(form: &Form) -> Result<Rel, Error> {
                         let right = Box::new(relation(b)?);
                         closed(extra, *close).map(|()| {
                             if *text == "union" {
-                                Rel::Union(left, right)
+                                Relation::Union(left, right)
                             } else {
-                                Rel::Minus(left, right)
+                                Relation::Minus(left, right)
                             }
                         })
                     }
@@ -597,7 +597,7 @@ fn relation(form: &Form) -> Result<Rel, Error> {
                     .map(relation)
                     .collect::<Result<Vec<_>, _>>()
                     .and_then(|terms| match (terms.is_empty(), close) {
-                        (false, Some(_)) => Ok(Rel::Intersect(terms)),
+                        (false, Some(_)) => Ok(Relation::Intersect(terms)),
                         (true, _) | (false, None) => unexpected("a relation", None, *close),
                     }),
                 _ => unexpected(RELATIONS, items.first(), *close),
@@ -646,10 +646,11 @@ pub fn query(reconciliation: &Reconciliation, term: &Term) -> Result<Vec<String>
         }
         Term::Sort(Order::Topo(r), set) => {
             let members = eval(set, reconciliation)?;
-            let before: Relation = denote(&Rel::Closure(Box::new(r.clone())), reconciliation)?
-                .into_iter()
-                .filter(|(x, y)| x != y && members.contains(x) && members.contains(y))
-                .collect();
+            let before: BTreeSet<(String, String)> =
+                denote(&Relation::Closure(Box::new(r.clone())), reconciliation)?
+                    .into_iter()
+                    .filter(|(x, y)| x != y && members.contains(x) && members.contains(y))
+                    .collect();
             let left = created(&members);
             Ok(left
                 .iter()
@@ -734,23 +735,26 @@ fn eval(term: &Set, reconciliation: &Reconciliation) -> Result<BTreeSet<String>,
     }
 }
 
-fn denote(term: &Rel, reconciliation: &Reconciliation) -> Result<Relation, Unknown> {
+fn denote(
+    term: &Relation,
+    reconciliation: &Reconciliation,
+) -> Result<BTreeSet<(String, String)>, Unknown> {
     match term {
-        Rel::Named(name) => reconciliation
+        Relation::Named(name) => reconciliation
             .relation(&name.0)
             .cloned()
             .ok_or_else(|| Unknown::Relation(name.clone())),
-        Rel::Converse(r) => Ok(denote(r, reconciliation)?
+        Relation::Converse(r) => Ok(denote(r, reconciliation)?
             .into_iter()
             .map(|(x, y)| (y, x))
             .collect()),
-        Rel::Closure(r) => denote(r, reconciliation).map(|r| closure(&r)),
-        Rel::Union(a, b) => Ok(&denote(a, reconciliation)? | &denote(b, reconciliation)?),
-        Rel::Minus(a, b) => Ok(&denote(a, reconciliation)? - &denote(b, reconciliation)?),
-        Rel::Intersect(terms) => terms
+        Relation::Closure(r) => denote(r, reconciliation).map(|r| closure(&r)),
+        Relation::Union(a, b) => Ok(&denote(a, reconciliation)? | &denote(b, reconciliation)?),
+        Relation::Minus(a, b) => Ok(&denote(a, reconciliation)? - &denote(b, reconciliation)?),
+        Relation::Intersect(terms) => terms
             .iter()
             .map(|term| denote(term, reconciliation))
-            .collect::<Result<Vec<Relation>, Unknown>>()
+            .collect::<Result<Vec<BTreeSet<(String, String)>>, Unknown>>()
             .map(|relations| {
                 relations
                     .into_iter()

@@ -87,7 +87,7 @@ impl Verdict {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Act {
+pub enum Type {
     Claim {
         claim: String,
     },
@@ -109,7 +109,7 @@ pub enum Act {
     },
 }
 
-impl Act {
+impl Type {
     pub fn word(&self) -> &'static str {
         match self {
             Self::Claim { .. } => "claim",
@@ -121,14 +121,14 @@ impl Act {
     }
 }
 
-pub(crate) fn lines(after: &BTreeSet<String>, act: &Act, key: &str) -> String {
+pub(crate) fn lines(after: &BTreeSet<String>, r#type: &Type, key: &str) -> String {
     after
         .iter()
         .map(|action| ("after", action.clone()))
-        .chain([("type", act.word().to_owned())])
-        .chain(match act {
-            Act::Claim { claim } => vec![("claim", claim.clone())],
-            Act::Revise {
+        .chain([("type", r#type.word().to_owned())])
+        .chain(match r#type {
+            Type::Claim { claim } => vec![("claim", claim.clone())],
+            Type::Revise {
                 revision,
                 supersedes,
             } => std::iter::once(("revision", revision.clone()))
@@ -138,14 +138,14 @@ pub(crate) fn lines(after: &BTreeSet<String>, act: &Act, key: &str) -> String {
                         .map(|superseded| ("supersedes", superseded.clone())),
                 )
                 .collect(),
-            Act::Assign { claim, machine } => {
+            Type::Assign { claim, machine } => {
                 vec![("claim", claim.clone()), ("machine", machine.clone())]
             }
-            Act::Withdraw { assigns } => assigns
+            Type::Withdraw { assigns } => assigns
                 .iter()
                 .map(|assign| ("assign", assign.clone()))
                 .collect(),
-            Act::Sign {
+            Type::Sign {
                 claim,
                 machine,
                 verdict,
@@ -164,27 +164,37 @@ pub(crate) fn lines(after: &BTreeSet<String>, act: &Act, key: &str) -> String {
 pub struct Action {
     pub id: String,
     pub after: BTreeSet<String>,
-    pub act: Act,
+    pub r#type: Type,
     pub key: String,
     pub signature: String,
 }
 
 impl Action {
-    pub(crate) fn new(after: BTreeSet<String>, act: Act, key: String, signature: String) -> Self {
+    pub(crate) fn new(
+        after: BTreeSet<String>,
+        r#type: Type,
+        key: String,
+        signature: String,
+    ) -> Self {
         Self {
             id: named(
                 "action",
-                Self::form(&after, &act, &key, &signature).as_bytes(),
+                Self::form(&after, &r#type, &key, &signature).as_bytes(),
             ),
             after,
-            act,
+            r#type,
             key,
             signature,
         }
     }
 
-    pub(crate) fn form(after: &BTreeSet<String>, act: &Act, key: &str, signature: &str) -> String {
-        format!("{}signature {signature}\n", lines(after, act, key))
+    pub(crate) fn form(
+        after: &BTreeSet<String>,
+        r#type: &Type,
+        key: &str,
+        signature: &str,
+    ) -> String {
+        format!("{}signature {signature}\n", lines(after, r#type, key))
     }
 }
 
@@ -213,11 +223,11 @@ impl std::str::FromStr for Action {
                         ("key", key),
                         ("signature", signature),
                     ] => match (*word, body) {
-                        ("claim", [("claim", claim)]) => Some(Act::Claim {
+                        ("claim", [("claim", claim)]) => Some(Type::Claim {
                             claim: (*claim).to_owned(),
                         }),
                         ("revise", [("revision", revision), superseded @ ..]) => {
-                            all(superseded, "supersedes").map(|supersedes| Act::Revise {
+                            all(superseded, "supersedes").map(|supersedes| Type::Revise {
                                 revision: (*revision).to_owned(),
                                 supersedes,
                             })
@@ -226,24 +236,26 @@ impl std::str::FromStr for Action {
                             [Verdict::Accept, Verdict::Reject]
                                 .into_iter()
                                 .find(|verdict| verdict.word() == *said)
-                                .map(|verdict| Act::Sign {
+                                .map(|verdict| Type::Sign {
                                     claim: (*claim).to_owned(),
                                     machine: (*machine).to_owned(),
                                     verdict,
                                 })
                         }
-                        ("assign", [("claim", claim), ("machine", machine)]) => Some(Act::Assign {
-                            claim: (*claim).to_owned(),
-                            machine: (*machine).to_owned(),
-                        }),
+                        ("assign", [("claim", claim), ("machine", machine)]) => {
+                            Some(Type::Assign {
+                                claim: (*claim).to_owned(),
+                                machine: (*machine).to_owned(),
+                            })
+                        }
                         ("withdraw", assigns) => {
-                            all(assigns, "assign").map(|assigns| Act::Withdraw { assigns })
+                            all(assigns, "assign").map(|assigns| Type::Withdraw { assigns })
                         }
                         _ => None,
                     }
-                    .and_then(|act| {
+                    .and_then(|r#type| {
                         all(records.get(..named)?, "after").map(|after| {
-                            Self::new(after, act, (*key).to_owned(), (*signature).to_owned())
+                            Self::new(after, r#type, (*key).to_owned(), (*signature).to_owned())
                         })
                     }),
                     _ => None,

@@ -1,6 +1,6 @@
 use praxis::tui::shell::{Shell, perform, read};
 use praxis::tui::{Input, State, Time};
-use praxis_core::{Act, Clock, Name, Place, Store, Term, Verdict};
+use praxis_core::{Clock, Name, Place, Store, Term, Type, Verdict};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
@@ -66,7 +66,7 @@ fn opened(store: &Store, shell: &Shell) -> State {
 }
 
 fn members(state: &State, set: &str) -> BTreeSet<String> {
-    state.graph().sets.get(set).cloned().unwrap()
+    state.reconciliation().sets.get(set).cloned().unwrap()
 }
 
 fn judged(store: &mut Store, me: &praxis::Person, claim: &str, verdict: Verdict) {
@@ -79,10 +79,10 @@ fn judged(store: &mut Store, me: &praxis::Person, claim: &str, verdict: Verdict)
 
 fn assigns(state: &State) -> usize {
     state
-        .graph()
+        .reconciliation()
         .actions
         .iter()
-        .filter(|action| matches!(action.act, Act::Assign { .. }))
+        .filter(|action| matches!(action.r#type, Type::Assign { .. }))
         .count()
 }
 
@@ -113,7 +113,7 @@ fn a_person_claims_then_a_assigns_the_persons_machine_and_sends_the_claim_to_wor
     let me = praxis::person(&dir.join("home")).unwrap();
     let state = opened(&store, &shell);
     assert_eq!(
-        state.graph().machines,
+        state.reconciliation().machines,
         BTreeSet::from([me.id.clone()]),
         "the first tag trusts the person's machine"
     );
@@ -131,17 +131,17 @@ fn a_person_claims_then_a_assigns_the_persons_machine_and_sends_the_claim_to_wor
             K::Code(KeyCode::Enter),
         ],
     );
-    let first = praxis::named(state.graph(), "px-1").unwrap();
-    let second = praxis::named(state.graph(), "px-2").unwrap();
+    let first = praxis::named(state.reconciliation(), "px-1").unwrap();
+    let second = praxis::named(state.reconciliation(), "px-2").unwrap();
     assert_eq!(worked.try_recv(), Ok(vec![first.clone()]));
     assert_eq!(
         (
-            state.graph().assignment.clone(),
+            state.reconciliation().assignment.clone(),
             state
-                .graph()
+                .reconciliation()
                 .actions
                 .iter()
-                .filter(|action| matches!(action.act, Act::Sign { .. }))
+                .filter(|action| matches!(action.r#type, Type::Sign { .. }))
                 .count()
         ),
         (BTreeSet::from([(first.clone(), me.id.clone())]), 0),
@@ -156,9 +156,9 @@ fn a_person_claims_then_a_assigns_the_persons_machine_and_sends_the_claim_to_wor
     let state = perform(&mut store, &shell, state, Input::Tick).unwrap();
     assert_eq!(
         (
-            state.graph().claims.len(),
+            state.reconciliation().claims.len(),
             members(&state, "accepted").len(),
-            state.graph().reject.len()
+            state.reconciliation().reject.len()
         ),
         (2, 1, 1),
         "{}",
@@ -210,7 +210,7 @@ fn m_assigns_the_focused_claims_and_w_sends_the_claims_on_screen_to_work() {
     assert_eq!(
         (
             state
-                .graph()
+                .reconciliation()
                 .assignment
                 .iter()
                 .map(|(_, by)| by.clone())
@@ -226,7 +226,7 @@ fn m_assigns_the_focused_claims_and_w_sends_the_claims_on_screen_to_work() {
         worked
             .try_recv()
             .map(|claims| claims.into_iter().collect::<BTreeSet<_>>()),
-        Ok(state.graph().claims.keys().cloned().collect()),
+        Ok(state.reconciliation().claims.keys().cloned().collect()),
         "{}",
         screen(&state)
     );
@@ -249,12 +249,12 @@ fn m_assigns_the_focused_claims_and_w_sends_the_claims_on_screen_to_work() {
     );
     let state = perform(&mut store, &shell, state, Input::Tick).unwrap();
     let signed = state
-        .graph()
+        .reconciliation()
         .actions
         .iter()
         .filter(|action| {
             action.key == me.key
-                && matches!(&action.act, Act::Sign { machine: of, .. } if *of == machine)
+                && matches!(&action.r#type, Type::Sign { machine: of, .. } if *of == machine)
         })
         .count();
     assert_eq!(
@@ -283,10 +283,10 @@ fn brackets_step_back_through_the_actions_and_forward_to_live() {
             K::Code(KeyCode::Enter),
         ],
     );
-    let head = state.head().map(str::to_owned).unwrap();
+    let head = state.last().map(str::to_owned).unwrap();
     let back = press(&mut store, &shell, state, &[K::Text("[")]);
     assert!(screen(&back).contains("read-only"), "{}", screen(&back));
-    assert_eq!(back.graph().claims.len(), 1);
+    assert_eq!(back.reconciliation().claims.len(), 1);
     let refused = press(&mut store, &shell, back, &[K::Text("C")]);
     assert!(
         screen(&refused).contains("time mode is read-only"),
@@ -295,7 +295,7 @@ fn brackets_step_back_through_the_actions_and_forward_to_live() {
     );
     let live = press(&mut store, &shell, refused, &[K::Text("]")]);
     assert_eq!(
-        (live.head(), live.graph().claims.len()),
+        (live.last(), live.reconciliation().claims.len()),
         (Some(head.as_str()), 2)
     );
     assert!(
@@ -321,7 +321,7 @@ fn e_reads_in_the_next_tag() {
             K::Code(KeyCode::Enter),
         ],
     );
-    let claim = praxis::named(state.graph(), "px-1").unwrap();
+    let claim = praxis::named(state.reconciliation(), "px-1").unwrap();
     judged(&mut store, &me, &claim, Verdict::Accept);
     praxis::trust(
         &dir.join("home"),

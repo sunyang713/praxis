@@ -1,7 +1,7 @@
 use super::{
     Keyed, armored, assign, by, claim, gives, id, key, machine, now, sign, stated, store, writer,
 };
-use crate::{Act, Claim, Error, Key, Refusal, Revision, Store, Verdict};
+use crate::{Claim, Error, Key, Refusal, Revision, Store, Type, Verdict};
 use std::collections::BTreeSet;
 use std::time::SystemTime;
 
@@ -271,8 +271,8 @@ fn an_assignment_made_again_after_a_withdraw_is_in_force() {
     assert_eq!(read.assignment, pair);
     assert!(
         matches!(
-            &read.actions.last().unwrap().act,
-            Act::Assign { machine, .. } if *machine == id(&judge)
+            &read.actions.last().unwrap().r#type,
+            Type::Assign { machine, .. } if *machine == id(&judge)
         ),
         "{:?}",
         read.actions.last()

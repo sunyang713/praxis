@@ -66,7 +66,12 @@ pub(crate) fn append(conn: Conn<'_>, written: &[(Action, Option<Claim>)]) -> Res
                 "INSERT INTO action (id, entry) VALUES (?1, ?2)",
                 params![
                     action.id,
-                    Action::form(&action.after, &action.act, &action.key, &action.signature)
+                    Action::form(
+                        &action.after,
+                        &action.r#type,
+                        &action.key,
+                        &action.signature
+                    )
                 ],
             )?;
             entry
@@ -85,7 +90,7 @@ pub(crate) fn append(conn: Conn<'_>, written: &[(Action, Option<Claim>)]) -> Res
         .map(drop)
 }
 
-pub(crate) fn heads(actions: &[Action]) -> BTreeSet<String> {
+pub(crate) fn last(actions: &[Action]) -> BTreeSet<String> {
     let named: BTreeSet<&String> = actions.iter().flat_map(|action| &action.after).collect();
     actions
         .iter()

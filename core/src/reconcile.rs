@@ -1,11 +1,9 @@
-use crate::entry::{Act, Action, Claim, Verdict};
+use crate::entry::{Action, Claim, Type, Verdict};
 use crate::store::live::{self, Clock};
 use crate::store::{Store, cas, log};
 use crate::{Error, Result};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
-
-pub type Relation = BTreeSet<(String, String)>;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Reconciliation {
@@ -16,18 +14,18 @@ pub struct Reconciliation {
     pub claims: BTreeMap<String, Claim>,
     pub numbers: BTreeMap<String, usize>,
     pub order: Vec<String>,
-    pub premise: Relation,
-    pub conclusion: Relation,
-    pub revision: Relation,
-    pub assignment: Relation,
-    pub accept: Relation,
-    pub reject: Relation,
-    pub lease: Relation,
+    pub premise: BTreeSet<(String, String)>,
+    pub conclusion: BTreeSet<(String, String)>,
+    pub revision: BTreeSet<(String, String)>,
+    pub assignment: BTreeSet<(String, String)>,
+    pub accept: BTreeSet<(String, String)>,
+    pub reject: BTreeSet<(String, String)>,
+    pub lease: BTreeSet<(String, String)>,
     pub sets: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl Reconciliation {
-    pub fn relation(&self, name: &str) -> Option<&Relation> {
+    pub fn relation(&self, name: &str) -> Option<&BTreeSet<(String, String)>> {
         [
             ("premise", &self.premise),
             ("conclusion", &self.conclusion),
@@ -57,7 +55,7 @@ pub(crate) fn fixpoint<T: PartialEq + Clone>(start: T, step: impl Fn(&T) -> T) -
     .fold(start, |_, reached| reached)
 }
 
-pub(crate) fn closure(relation: &Relation) -> Relation {
+pub(crate) fn closure(relation: &BTreeSet<(String, String)>) -> BTreeSet<(String, String)> {
     fixpoint(relation.clone(), |reached| {
         relation
             .iter()
@@ -74,7 +72,7 @@ pub(crate) fn closure(relation: &Relation) -> Relation {
 
 fn follows(
     claims: &BTreeMap<String, Claim>,
-    accept: &Relation,
+    accept: &BTreeSet<(String, String)>,
     among: &BTreeSet<String>,
 ) -> BTreeSet<String> {
     fixpoint(
@@ -112,23 +110,23 @@ pub fn reconcile(
             machines
                 .iter()
                 .map(|machine| {
-                    cas::get(conn, machine).map(|held| held.map(|bytes| (machine.clone(), bytes)))
+                    cas::get(conn, machine).map(|blob| blob.map(|bytes| (machine.clone(), bytes)))
                 })
                 .collect::<Result<Vec<_>>>()?
                 .into_iter()
                 .flatten()
                 .collect::<BTreeMap<String, Vec<u8>>>(),
             match at {
-                At::Now(clock) => live::held(conn, live::moment(*clock)?)?
+                At::Now(clock) => live::leases(conn, live::moment(*clock)?)?
                     .into_iter()
                     .map(|(claim, machine, _)| (claim, machine))
                     .collect(),
-                At::Action(_) => Relation::new(),
+                At::Action(_) => BTreeSet::new(),
             },
         ))
     })?;
     let last = match at {
-        At::Now(_) => log::heads(&log.actions),
+        At::Now(_) => log::last(&log.actions),
         At::Action(prefix) => log::unique(log.actions.iter().map(|action| &action.id), prefix)
             .map(|last| BTreeSet::from([last]))
             .ok_or_else(|| Error::NoAction((*prefix).to_owned()))?,
@@ -163,59 +161,60 @@ pub fn reconcile(
         .collect();
     let claims: BTreeMap<String, Claim> = actions
         .iter()
-        .filter_map(|action| match &action.act {
-            Act::Claim { claim } => log
+        .filter_map(|action| match &action.r#type {
+            Type::Claim { claim } => log
                 .claims
                 .get(claim)
                 .map(|entry| (claim.clone(), entry.clone())),
-            Act::Revise { .. } | Act::Sign { .. } | Act::Assign { .. } | Act::Withdraw { .. } => {
-                None
-            }
+            Type::Revise { .. }
+            | Type::Sign { .. }
+            | Type::Assign { .. }
+            | Type::Withdraw { .. } => None,
         })
         .collect();
     let counting: Vec<&Action> = actions
         .iter()
         .filter(|action| keys.contains(&action.key))
         .collect();
-    let led = |of_claims: bool| -> Relation {
+    let led = |of_claims: bool| -> BTreeSet<(String, String)> {
         closure(
             &counting
                 .iter()
-                .flat_map(|action| match &action.act {
-                    Act::Revise {
+                .flat_map(|action| match &action.r#type {
+                    Type::Revise {
                         revision,
                         supersedes,
                     } if claims.contains_key(revision) == of_claims => supersedes
                         .iter()
                         .map(|superseded| (revision.clone(), superseded.clone()))
                         .collect(),
-                    Act::Claim { .. }
-                    | Act::Revise { .. }
-                    | Act::Sign { .. }
-                    | Act::Assign { .. }
-                    | Act::Withdraw { .. } => Vec::new(),
+                    Type::Claim { .. }
+                    | Type::Revise { .. }
+                    | Type::Sign { .. }
+                    | Type::Assign { .. }
+                    | Type::Withdraw { .. } => Vec::new(),
                 })
                 .collect(),
         )
     };
     let revised = led(true);
     let moved = led(false);
-    let signed = |verdict: Verdict| -> Relation {
+    let signed = |verdict: Verdict| -> BTreeSet<(String, String)> {
         counting
             .iter()
-            .filter_map(|action| match &action.act {
-                Act::Sign {
+            .filter_map(|action| match &action.r#type {
+                Type::Sign {
                     claim,
                     machine,
                     verdict: said,
                 } if *said == verdict && machines.contains(machine) => {
                     Some((claim.clone(), machine.clone()))
                 }
-                Act::Claim { .. }
-                | Act::Revise { .. }
-                | Act::Assign { .. }
-                | Act::Withdraw { .. }
-                | Act::Sign { .. } => None,
+                Type::Claim { .. }
+                | Type::Revise { .. }
+                | Type::Assign { .. }
+                | Type::Withdraw { .. }
+                | Type::Sign { .. } => None,
             })
             .collect()
     };
@@ -223,14 +222,14 @@ pub fn reconcile(
     let truth = follows(&claims, &accept, &claims.keys().cloned().collect());
     let removed: BTreeSet<&String> = counting
         .iter()
-        .flat_map(|action| match &action.act {
-            Act::Withdraw { assigns } => assigns.iter().collect(),
-            Act::Claim { .. } | Act::Revise { .. } | Act::Sign { .. } | Act::Assign { .. } => {
+        .flat_map(|action| match &action.r#type {
+            Type::Withdraw { assigns } => assigns.iter().collect(),
+            Type::Claim { .. } | Type::Revise { .. } | Type::Sign { .. } | Type::Assign { .. } => {
                 Vec::new()
             }
         })
         .collect();
-    let leading = |led: &Relation, to: &String| -> Vec<String> {
+    let leading = |led: &BTreeSet<(String, String)>, to: &String| -> Vec<String> {
         std::iter::once(to.clone())
             .chain(
                 led.iter()
@@ -239,11 +238,11 @@ pub fn reconcile(
             )
             .collect()
     };
-    let assignment: Relation = counting
+    let assignment: BTreeSet<(String, String)> = counting
         .iter()
         .filter(|action| !removed.contains(&action.id))
-        .flat_map(|action| match &action.act {
-            Act::Assign { claim, machine } => {
+        .flat_map(|action| match &action.r#type {
+            Type::Assign { claim, machine } => {
                 let trusted: Vec<String> = leading(&moved, machine)
                     .into_iter()
                     .filter(|candidate| machines.contains(candidate))
@@ -264,35 +263,37 @@ pub fn reconcile(
                     })
                     .collect()
             }
-            Act::Claim { .. } | Act::Revise { .. } | Act::Sign { .. } | Act::Withdraw { .. } => {
-                Vec::new()
-            }
+            Type::Claim { .. }
+            | Type::Revise { .. }
+            | Type::Sign { .. }
+            | Type::Withdraw { .. } => Vec::new(),
         })
         .collect();
-    let spoken: Relation = actions
+    let spoken: BTreeSet<(String, String)> = actions
         .iter()
-        .filter_map(|action| match &action.act {
-            Act::Sign { claim, machine, .. } => Some((claim.clone(), machine.clone())),
-            Act::Claim { .. } | Act::Revise { .. } | Act::Assign { .. } | Act::Withdraw { .. } => {
-                None
-            }
+        .filter_map(|action| match &action.r#type {
+            Type::Sign { claim, machine, .. } => Some((claim.clone(), machine.clone())),
+            Type::Claim { .. }
+            | Type::Revise { .. }
+            | Type::Assign { .. }
+            | Type::Withdraw { .. } => None,
         })
         .collect();
     let firsts: BTreeMap<String, usize> = actions
         .iter()
-        .flat_map(|action| match &action.act {
-            Act::Claim { claim } => vec![claim.clone()],
-            Act::Revise {
+        .flat_map(|action| match &action.r#type {
+            Type::Claim { claim } => vec![claim.clone()],
+            Type::Revise {
                 revision,
                 supersedes,
             } => std::iter::once(revision)
                 .chain(supersedes)
                 .cloned()
                 .collect(),
-            Act::Assign { claim, machine } | Act::Sign { claim, machine, .. } => {
+            Type::Assign { claim, machine } | Type::Sign { claim, machine, .. } => {
                 vec![claim.clone(), machine.clone()]
             }
-            Act::Withdraw { .. } => Vec::new(),
+            Type::Withdraw { .. } => Vec::new(),
         })
         .enumerate()
         .map(|(index, id)| (id, index))
@@ -512,8 +513,8 @@ fn cause(
                         .filter(|action| {
                             read.keys.contains(&action.key)
                                 && matches!(
-                                    &action.act,
-                                    Act::Sign { claim: on, machine: of, verdict: Verdict::Accept }
+                                    &action.r#type,
+                                    Type::Sign { claim: on, machine: of, verdict: Verdict::Accept }
                                         if on == claim && of == machine
                                 )
                         })
