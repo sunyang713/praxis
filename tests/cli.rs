@@ -87,7 +87,7 @@ fn last(store: &Store) -> String {
 }
 
 #[test]
-fn hold_assign_and_work_find_the_store_from_where_they_start() {
+fn trust_assign_and_work_find_the_store_from_where_they_start() {
     let root = root("work");
     let me = keyed(&root.join("home"));
     let project = root.join("project");
@@ -99,10 +99,10 @@ fn hold_assign_and_work_find_the_store_from_where_they_start() {
     let script = "#!/bin/sh\ncat >/dev/null\nexit 0\n";
     std::fs::write(deep.join("accepts"), script).unwrap();
     let machine = praxis_core::hash(script.as_bytes());
-    let (held, err, code) = praxis(&root, &deep, &["hold", "accepts"]);
+    let (trusted, err, code) = praxis(&root, &deep, &["trust", "accepts"]);
     assert_eq!(
         (
-            held.lines().map(str::to_owned).collect::<BTreeSet<_>>(),
+            trusted.lines().map(str::to_owned).collect::<BTreeSet<_>>(),
             code
         ),
         (
@@ -133,11 +133,11 @@ fn hold_assign_and_work_find_the_store_from_where_they_start() {
     assert_eq!(
         accepts(&store, &machine, &praxis_core::hash(b"another key")),
         BTreeSet::new(),
-        "a signed verdict counts only where its key is held"
+        "a signed verdict counts only where its key is trusted"
     );
     let (again, _, code) = praxis(&root, &deep, &["work"]);
     assert_eq!((again.as_str(), code), ("nothing to work\n", Some(0)));
-    let (dropped, _, _) = praxis(&root, &deep, &["unhold", &machine]);
+    let (dropped, _, _) = praxis(&root, &deep, &["distrust", &machine]);
     assert_eq!(
         dropped,
         format!("machine {}\nkey {}\n", me.id, me.key),
@@ -148,7 +148,7 @@ fn hold_assign_and_work_find_the_store_from_where_they_start() {
     std::fs::write(deep.join("rejects"), rejects).unwrap();
     std::fs::write(deep.join("neither"), neither).unwrap();
     let [rejecting, silent] = [rejects, neither].map(|script| praxis_core::hash(script.as_bytes()));
-    let (_, err, code) = praxis(&root, &deep, &["hold", "rejects", "neither"]);
+    let (_, err, code) = praxis(&root, &deep, &["trust", "rejects", "neither"]);
     assert_eq!(code, Some(0), "{err}");
     let (_, err, code) = praxis(&root, &deep, &["assign", "px-3", "rejects"]);
     assert_eq!(code, Some(0), "{err}");

@@ -24,7 +24,7 @@ pub fn read(store: &Store, shell: &Shell, tag: &str, time: &Time) -> Result<Read
                 Time::Live => At::Now(shell.clock),
                 Time::At(action) => At::Action(action),
             },
-            &crate::held(&shell.home, tag, &shell.person)?,
+            &crate::trusted(&shell.home, tag, &shell.person)?,
         )?,
         tags: crate::tags(&shell.home),
     })
@@ -76,27 +76,27 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                 })
                 .err()
                 .map(Input::Failed),
-            Some(Effect::Hold(texts)) => Some(
+            Some(Effect::Trust(texts)) => Some(
                 texts
                     .iter()
-                    .try_fold(crate::Held::default(), |named, text| {
+                    .try_fold(crate::Trusted::default(), |named, text| {
                         crate::member(text, &shell.start)
                             .map(|member| crate::joined(&named, &member))
                     })
                     .and_then(|named| {
-                        let held = crate::joined(
-                            &crate::Held {
+                        let trusted = crate::joined(
+                            &crate::Trusted {
                                 machines: state.read.graph.machines.clone(),
                                 keys: state.read.graph.keys.clone(),
                             },
                             &named,
                         );
-                        crate::hold(&shell.home, &state.tag, &held).map(|()| {
+                        crate::trust(&shell.home, &state.tag, &trusted).map(|()| {
                             format!(
-                                "the tag {} holds {} machines and {} keys",
+                                "the tag {} trusts {} machines and {} keys",
                                 state.tag,
-                                held.machines.len(),
-                                held.keys.len()
+                                trusted.machines.len(),
+                                trusted.keys.len()
                             )
                         })
                     })

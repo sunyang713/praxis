@@ -41,22 +41,22 @@ fn a_claims_context_is_its_statements_as_length_prefixed_records() {
 }
 
 #[test]
-fn a_reconciliation_gives_the_bytes_of_the_machines_its_reader_holds() {
+fn a_reconciliation_gives_the_bytes_of_the_machines_its_reader_trusts() {
     let mut store = store("work-bytes", std::process::id());
-    let (held, other) = (machine("held"), machine("other"));
+    let (trusted, other) = (machine("trusted"), machine("other"));
     let unseen = Machine::Hash(crate::hash(b"unseen"));
     let a = claim(&mut store, &stated("a"));
-    [&held, &other, &unseen]
+    [&trusted, &other, &unseen]
         .into_iter()
         .for_each(|machine| drop(assign(&mut store, &a, machine)));
-    let Machine::Bytes(bytes) = &held else {
-        panic!("{held:?}")
+    let Machine::Bytes(bytes) = &trusted else {
+        panic!("{trusted:?}")
     };
     assert_eq!(
-        now(&store, &[&held, &unseen], &[], SystemTime::now).bytes,
-        BTreeMap::from([(id(&held), bytes.clone())]),
+        now(&store, &[&trusted, &unseen], &[], SystemTime::now).bytes,
+        BTreeMap::from([(id(&trusted), bytes.clone())]),
         "the store holds no bytes of a machine named by its hash alone, and gives none of a \
-         machine the reader does not hold"
+         machine the reader does not trust"
     );
 }
 

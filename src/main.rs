@@ -5,8 +5,8 @@ const USAGE: &str = "usage: praxis tui [--store DIR]
        praxis mcp
        praxis work [--store DIR] [--tag TAG] [QUERY]
        praxis diff [--store DIR] [--tag TAG] [--with TAG] [<first action> [<second action>]]
-       praxis hold [--tag TAG] <machine file, machine hash, key file, or key:ID>...
-       praxis unhold [--tag TAG] <machine file, machine hash, key file, or key:ID>...
+       praxis trust [--tag TAG] <machine file, machine hash, key file, or key:ID>...
+       praxis distrust [--tag TAG] <machine file, machine hash, key file, or key:ID>...
        praxis assign [--store DIR] <claim> <machine file or hash>
 ";
 
@@ -16,8 +16,8 @@ fn main() -> ExitCode {
         ("mcp", mcp::main),
         ("work", |args| cli::main("work", args)),
         ("diff", |args| cli::main("diff", args)),
-        ("hold", |args| cli::main("hold", args)),
-        ("unhold", |args| cli::main("unhold", args)),
+        ("trust", |args| cli::main("trust", args)),
+        ("distrust", |args| cli::main("distrust", args)),
         ("assign", |args| cli::main("assign", args)),
     ];
     let args: Vec<String> = std::env::args().skip(1).collect();

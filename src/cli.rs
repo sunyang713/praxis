@@ -1,4 +1,4 @@
-use crate::{Held, Worker};
+use crate::Worker;
 use praxis_core::{At, Cause, Place, Reason, Reconciliation, Term, assign, diff, open};
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
@@ -10,8 +10,8 @@ use std::time::SystemTime;
 
 const USAGE: &str = "usage: praxis work [--store DIR] [--tag TAG] [QUERY]
        praxis diff [--store DIR] [--tag TAG] [--with TAG] [<first action> [<second action>]]
-       praxis hold [--tag TAG] <machine file, machine hash, key file, or key:ID>...
-       praxis unhold [--tag TAG] <machine file, machine hash, key file, or key:ID>...
+       praxis trust [--tag TAG] <machine file, machine hash, key file, or key:ID>...
+       praxis distrust [--tag TAG] <machine file, machine hash, key file, or key:ID>...
        praxis assign [--store DIR] <claim> <machine file or hash>";
 
 #[derive(Clone, Debug, Default)]
@@ -96,7 +96,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 let terminal = crate::work::terminal()?;
                 let worked = crate::worked(
                     &mut store,
-                    &crate::held(&home, tag, &me)?,
+                    &crate::trusted(&home, tag, &me)?,
                     &term,
                     &Worker {
                         name: &format!("praxis work {}", std::process::id()),
@@ -115,17 +115,20 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 ))
             }
             ("diff", actions @ ([] | [_] | [_, _])) => {
-                let held = crate::held(&home, tag, &me)?;
+                let trusted = crate::trusted(&home, tag, &me)?;
                 let wider = options.with.as_deref().map_or_else(
-                    || Ok(held.clone()),
-                    |with| crate::held(&home, with, &me).map(|other| crate::joined(&held, &other)),
+                    || Ok(trusted.clone()),
+                    |with| {
+                        crate::trusted(&home, with, &me)
+                            .map(|other| crate::joined(&trusted, &other))
+                    },
                 )?;
                 let first = crate::read(
                     &store,
                     &actions
                         .first()
                         .map_or(At::Now(SystemTime::now), |action| At::Action(action)),
-                    &held,
+                    &trusted,
                 )?;
                 let second = crate::read(
                     &store,
@@ -211,17 +214,19 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                     (lines, Clean::No)
                 })
             }
-            ("hold" | "unhold", texts @ [_, ..]) => {
-                let named = texts.iter().try_fold(Held::default(), |named, text| {
-                    crate::member(text, &start).map(|member| crate::joined(&named, &member))
-                })?;
-                let before = crate::held(&home, tag, &me)?;
-                let after = if verb == "hold" {
+            ("trust" | "distrust", texts @ [_, ..]) => {
+                let named = texts
+                    .iter()
+                    .try_fold(crate::Trusted::default(), |named, text| {
+                        crate::member(text, &start).map(|member| crate::joined(&named, &member))
+                    })?;
+                let before = crate::trusted(&home, tag, &me)?;
+                let after = if verb == "trust" {
                     crate::joined(&before, &named)
                 } else {
                     crate::parted(&before, &named)
                 };
-                crate::hold(&home, tag, &after)?;
+                crate::trust(&home, tag, &after)?;
                 Ok((crate::lines(&after), Clean::Yes))
             }
             ("assign", [claim, machine]) => {

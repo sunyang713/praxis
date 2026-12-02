@@ -244,16 +244,17 @@ pub fn reconcile(
         .filter(|action| !removed.contains(&action.id))
         .flat_map(|action| match &action.act {
             Act::Assign { claim, machine } => {
-                let held: Vec<String> = leading(&moved, machine)
+                let trusted: Vec<String> = leading(&moved, machine)
                     .into_iter()
                     .filter(|candidate| machines.contains(candidate))
                     .collect();
                 leading(&revised, claim)
                     .into_iter()
                     .flat_map(|claim| {
-                        held.iter()
+                        trusted
+                            .iter()
                             .filter(|candidate| {
-                                !held.iter().any(|other| {
+                                !trusted.iter().any(|other| {
                                     moved.contains(&(other.clone(), (*candidate).clone()))
                                         && !moved.contains(&((*candidate).clone(), other.clone()))
                                 })

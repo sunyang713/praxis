@@ -27,14 +27,14 @@ fn accepted_is_the_least_set_through_and_and_or() {
     let not = claim(&mut store, &gives(&[&a, &c], None));
     accept(&mut store, &[&and, &or, &not], &calculator);
     accept(&mut store, &[&a], &person);
-    let held = [&person, &calculator];
+    let trusted = [&person, &calculator];
     assert_eq!(
-        accepted(&now(&store, &held, &[&writer], SystemTime::now)),
+        accepted(&now(&store, &trusted, &[&writer], SystemTime::now)),
         set(&[&a, &and, &or, &not]),
         "an AND with one premise accepted concludes nothing"
     );
     accept(&mut store, &[&d], &person);
-    let read = now(&store, &held, &[&writer], SystemTime::now);
+    let read = now(&store, &trusted, &[&writer], SystemTime::now);
     assert_eq!(accepted(&read), set(&[&a, &c, &d, &and, &or, &not]));
     assert_eq!(
         ask(&read, &format!("(accepted (union \"{a}\" \"{c}\"))")),
@@ -52,7 +52,7 @@ fn accepted_is_the_least_set_through_and_and_or() {
         "the NOT and each of its premises are accepted"
     );
     sign(&mut store, &d, &calculator, Verdict::Reject, &writer);
-    let read = now(&store, &held, &[&writer], SystemTime::now);
+    let read = now(&store, &trusted, &[&writer], SystemTime::now);
     assert_eq!(
         ask(
             &read,
@@ -64,12 +64,12 @@ fn accepted_is_the_least_set_through_and_and_or() {
     assert_eq!(
         accepted(&now(&store, &[&calculator], &[&writer], SystemTime::now)),
         set(&[&and, &or, &not]),
-        "a signed verdict counts only where its machine is held"
+        "a signed verdict counts only where its machine is trusted"
     );
     assert_eq!(
-        accepted(&now(&store, &held, &[&key(2)], SystemTime::now)),
+        accepted(&now(&store, &trusted, &[&key(2)], SystemTime::now)),
         BTreeSet::new(),
-        "a signed verdict counts only where its key is held"
+        "a signed verdict counts only where its key is trusted"
     );
     assert_eq!(
         accepted(&now(&store, &[], &[], SystemTime::now)),
@@ -82,54 +82,54 @@ fn a_revision_replaces_a_claim_by_the_five_cases() {
     let mut store = store("reconcile-revise", std::process::id());
     let (writer, other) = (writer(), key(2));
     let person = machine("person");
-    let held = [&writer];
-    let current = |store: &Store, held: &[&Keyed], of: &[&String]| -> BTreeSet<String> {
-        &ask(&now(store, &[&person], held, SystemTime::now), CURRENT) & &set(of)
+    let trusted = [&writer];
+    let current = |store: &Store, trusted: &[&Keyed], of: &[&String]| -> BTreeSet<String> {
+        &ask(&now(store, &[&person], trusted, SystemTime::now), CURRENT) & &set(of)
     };
 
     let a = claim(&mut store, &stated("candidate a"));
     accept(&mut store, &[&a], &person);
     let b = revise(&mut store, &stated("candidate b"), &[&a], &writer);
-    assert_eq!(current(&store, &held, &[&a, &b]), set(&[&a, &b]));
+    assert_eq!(current(&store, &trusted, &[&a, &b]), set(&[&a, &b]));
     accept(&mut store, &[&b], &person);
-    assert_eq!(current(&store, &held, &[&a, &b]), set(&[&b]));
+    assert_eq!(current(&store, &trusted, &[&a, &b]), set(&[&b]));
 
     let a = claim(&mut store, &stated("unseen a"));
     accept(&mut store, &[&a], &person);
     let b = revise(&mut store, &stated("unseen b"), &[&a], &writer);
     let c = revise(&mut store, &stated("unseen c"), &[&a], &writer);
     accept(&mut store, &[&b, &c], &person);
-    assert_eq!(current(&store, &held, &[&a, &b, &c]), set(&[&b, &c]));
+    assert_eq!(current(&store, &trusted, &[&a, &b, &c]), set(&[&b, &c]));
     let d = revise(&mut store, &stated("unseen d"), &[&b, &c], &writer);
     accept(&mut store, &[&d], &person);
-    assert_eq!(current(&store, &held, &[&a, &b, &c, &d]), set(&[&d]));
+    assert_eq!(current(&store, &trusted, &[&a, &b, &c, &d]), set(&[&d]));
 
     let a = claim(&mut store, &stated("chain a"));
     accept(&mut store, &[&a], &person);
     let b = revise(&mut store, &stated("chain b"), &[&a], &writer);
     let c = revise(&mut store, &stated("chain c"), &[&b], &writer);
-    assert_eq!(current(&store, &held, &[&a, &b, &c]), set(&[&a, &c]));
+    assert_eq!(current(&store, &trusted, &[&a, &b, &c]), set(&[&a, &c]));
     accept(&mut store, &[&c], &person);
-    assert_eq!(current(&store, &held, &[&a, &b, &c]), set(&[&c]));
+    assert_eq!(current(&store, &trusted, &[&a, &b, &c]), set(&[&c]));
 
     let a = claim(&mut store, &stated("restated a"));
     let b = revise(&mut store, &stated("restated b"), &[&a], &writer);
     accept(&mut store, &[&a], &person);
-    assert_eq!(current(&store, &held, &[&a, &b]), set(&[&a, &b]));
+    assert_eq!(current(&store, &trusted, &[&a, &b]), set(&[&a, &b]));
     revise(&mut store, &stated("restated a"), &[&b], &writer);
     assert_eq!(
-        current(&store, &held, &[&a, &b]),
+        current(&store, &trusted, &[&a, &b]),
         set(&[&a]),
         "the claim that is not accepted is replaced"
     );
     accept(&mut store, &[&b], &person);
-    assert_eq!(current(&store, &held, &[&a, &b]), set(&[&a, &b]));
+    assert_eq!(current(&store, &trusted, &[&a, &b]), set(&[&a, &b]));
 
     let a = claim(&mut store, &stated("another's a"));
     accept(&mut store, &[&a], &person);
     let b = revise(&mut store, &stated("another's b"), &[&a], &other);
     accept(&mut store, &[&b], &person);
-    assert_eq!(current(&store, &held, &[&a, &b]), set(&[&a, &b]));
+    assert_eq!(current(&store, &trusted, &[&a, &b]), set(&[&a, &b]));
     assert_eq!(current(&store, &[&writer, &other], &[&a, &b]), set(&[&b]));
 }
 
@@ -193,7 +193,7 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
     let writer = writer();
     let (person, second, calculator) =
         (machine("person"), machine("second"), machine("calculator"));
-    let held = [&person, &calculator];
+    let trusted = [&person, &calculator];
     let keys = [&writer];
     let [hundred, rate, capacity, peak, serves] = [
         "The fleet has 100 nodes",
@@ -211,14 +211,14 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
     accept(&mut store, &[&hundred, &rate, &peak], &person);
     accept(&mut store, &[&serves], &second);
     accept(&mut store, &[&product, &margin], &calculator);
-    let t0 = now(&store, &held, &keys, SystemTime::now)
+    let t0 = now(&store, &trusted, &keys, SystemTime::now)
         .actions
         .last()
         .unwrap()
         .id
         .clone();
     assert_eq!(
-        accepted(&now(&store, &held, &keys, SystemTime::now)),
+        accepted(&now(&store, &trusted, &keys, SystemTime::now)),
         set(&[
             &hundred, &rate, &capacity, &peak, &serves, &product, &margin
         ])
@@ -232,7 +232,7 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
     );
     accept(&mut store, &[&ten], &person);
     let again = gives(&[&ten, &rate], Some(&capacity)).id();
-    let t1 = now(&store, &held, &keys, SystemTime::now);
+    let t1 = now(&store, &trusted, &keys, SystemTime::now);
     assert_eq!(accepted(&t1), set(&[&ten, &rate, &peak, &product, &margin]));
     assert_eq!(ask(&t1, UNSIGNED), set(&[&again]));
     assert_eq!(
@@ -258,7 +258,7 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
     );
     accept(&mut store, &[&smaller], &calculator);
     let short = gives(&[&less, &peak], Some(&serves)).id();
-    let t2 = now(&store, &held, &keys, SystemTime::now);
+    let t2 = now(&store, &trusted, &keys, SystemTime::now);
     assert_eq!(
         accepted(&t2),
         set(&[&ten, &rate, &less, &peak, &smaller, &margin])
@@ -283,8 +283,8 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
         )
         .unwrap()
     };
-    let before = at(&held);
-    let t3 = now(&store, &held, &keys, SystemTime::now);
+    let before = at(&trusted);
+    let t3 = now(&store, &trusted, &keys, SystemTime::now);
     let worse = crate::diff(&before, &t3);
     assert_eq!(
         worse
@@ -342,7 +342,7 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
             machine: id(&person),
             key: writer.id.clone()
         }])),
-        "what no longer holding a key costs"
+        "what no longer trusting a key costs"
     );
     let broke = crate::diff(&at(&with), &believed);
     assert_eq!(contradicted(&broke), set(&[&less, &peak, &serves]));

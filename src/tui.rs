@@ -58,7 +58,7 @@ pub enum Effect {
     Write(Write),
     Assign(Vec<String>, String),
     Work(Vec<String>),
-    Hold(Vec<String>),
+    Trust(Vec<String>),
     Judge(String),
     Quit,
 }
@@ -200,7 +200,7 @@ enum Purpose {
     Search,
     Claim,
     Revise { claim: String },
-    Hold,
+    Trust,
     Assign,
 }
 
@@ -886,8 +886,8 @@ const KEYS: &[Binding] = &[
         codes: &[KeyCode::Char('D')],
         control: false,
         label: "D",
-        help: "hold machines in the tag, by path",
-        act: |state| state.live(|state| state.prompted(Purpose::Hold, String::new())),
+        help: "trust machines in the tag, by path",
+        act: |state| state.live(|state| state.prompted(Purpose::Trust, String::new())),
     },
     Binding {
         codes: &[KeyCode::Char('M')],
@@ -1189,9 +1189,9 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                                 vec![Effect::Assign(chosen, text), Effect::Read(Time::Live)],
                             )
                         }
-                        (KeyCode::Enter, _, false, Purpose::Hold) => (
+                        (KeyCode::Enter, _, false, Purpose::Trust) => (
                             normal,
-                            vec![Effect::Hold(
+                            vec![Effect::Trust(
                                 text.split_whitespace().map(str::to_owned).collect(),
                             )],
                         ),

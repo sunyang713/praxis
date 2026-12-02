@@ -661,7 +661,7 @@ impl Widget for &State {
                         Purpose::Revise { claim } => {
                             format!("revise {}", crate::label(graph, claim))
                         }
-                        Purpose::Hold => "machine files, by path".to_owned(),
+                        Purpose::Trust => "machine files, by path".to_owned(),
                         Purpose::Assign => "assign to the machine file, by path".to_owned(),
                     }
                 ))

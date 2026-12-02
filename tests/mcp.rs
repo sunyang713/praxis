@@ -162,7 +162,7 @@ fn the_protocol_answers_requests_and_not_notifications() {
 }
 
 #[test]
-fn a_session_claims_assigns_holds_works_and_revises() {
+fn a_session_claims_assigns_trusts_works_and_revises() {
     let (mut store, dir) = store("session");
     std::fs::write(dir.join("accepts"), "#!/bin/sh\nexit 0\n").unwrap();
     let machine = praxis_core::hash(b"#!/bin/sh\nexit 0\n");
@@ -193,18 +193,18 @@ fn a_session_claims_assigns_holds_works_and_revises() {
     assert_eq!(
         body(&none),
         ["nothing"],
-        "the tag does not hold the machine"
+        "the tag does not trust the machine"
     );
     let (s, idle) = ok(&mut store, s, "mutate", &json!({"work": "*"}));
     assert_eq!(
         idle.lines().next(),
         Some("nothing to work"),
-        "a worker runs no machine it does not hold"
+        "a worker runs no machine it does not trust"
     );
-    let (s, held) = ok(&mut store, s, "mutate", &json!({"hold": ["accepts"]}));
+    let (s, trusted) = ok(&mut store, s, "mutate", &json!({"trust": ["accepts"]}));
     assert_eq!(
-        held.lines().next(),
-        Some("the tag default holds 2 machines and 1 keys")
+        trusted.lines().next(),
+        Some("the tag default trusts 2 machines and 1 keys")
     );
     let (s, unsigned) = ok(&mut store, s, "query", &json!({"q": "unsigned"}));
     assert_eq!(body(&unsigned), ["px-1 [not accepted, unsigned] a"]);
@@ -285,17 +285,17 @@ fn a_session_claims_assigns_holds_works_and_revises() {
         &mut store,
         s,
         "mutate",
-        &json!({"unhold": [me.id, format!("key:{}", me.key), "accepts"], "tag": "nobody"}),
+        &json!({"distrust": [me.id, format!("key:{}", me.key), "accepts"], "tag": "nobody"}),
     );
     assert_eq!(
         emptied.lines().next(),
-        Some("the tag nobody holds 0 machines and 0 keys")
+        Some("the tag nobody trusts 0 machines and 0 keys")
     );
     let (s, unread) = ok(&mut store, s, "query", &json!({"q": "accepted"}));
     assert_eq!(
         (s.tag.as_str(), body(&unread)),
         ("nobody", vec!["nothing"]),
-        "a reconciliation that holds no machine and no key reads no claim as accepted"
+        "a reconciliation that trusts no machine and no key reads no claim as accepted"
     );
     let (_, fresh) = ok(
         &mut store,
@@ -345,12 +345,7 @@ fn each_refusal_names_the_fix() {
         &json!({"statement": "a"}),
     );
     assert_eq!(
-        refused(
-            &mut store,
-            s.clone(),
-            "mutate",
-            json!({"work": "(foo *)"})
-        ),
+        refused(&mut store, s.clone(), "mutate", json!({"work": "(foo *)"})),
         "expected union, intersect, minus, image, accepted, or match, found `foo` at 1"
     );
     let keyless = Session {
@@ -358,12 +353,7 @@ fn each_refusal_names_the_fix() {
         ..s
     };
     assert_eq!(
-        refused(
-            &mut store,
-            keyless,
-            "mutate",
-            json!({"statement": "b"})
-        ),
+        refused(&mut store, keyless, "mutate", json!({"statement": "b"})),
         "no SSH public key"
     );
     assert_eq!(

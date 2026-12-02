@@ -99,10 +99,10 @@ fn store(name: &str, premises: usize) -> (Store, PathBuf) {
         .unwrap();
     assert_eq!(keyed.code(), Some(0));
     let me = tester(&dir);
-    praxis::hold(
+    praxis::trust(
         &dir.join("home"),
         praxis::TAG,
-        &praxis::Held {
+        &praxis::Trusted {
             machines: BTreeSet::from([me.id.clone(), praxis::id(&another())]),
             keys: BTreeSet::from([me.key.clone()]),
         },

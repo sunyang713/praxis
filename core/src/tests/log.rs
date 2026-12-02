@@ -250,7 +250,7 @@ fn an_assignment_made_again_after_a_withdraw_is_in_force() {
     assert_eq!(
         now(&store, &[&judge], &[], SystemTime::now).assignment,
         BTreeSet::new(),
-        "an assign counts only where its key is held"
+        "an assign counts only where its key is trusted"
     );
     by(&other, |by| {
         crate::withdraw(&mut store, std::slice::from_ref(&first), by)
@@ -259,7 +259,7 @@ fn an_assignment_made_again_after_a_withdraw_is_in_force() {
     assert_eq!(
         now(&store, &[&judge], &[&writer], SystemTime::now).assignment,
         pair,
-        "a withdraw under a key the reader does not hold removes nothing"
+        "a withdraw under a key the reader does not trust removes nothing"
     );
     assert_eq!(
         now(&store, &[&judge], &[&writer, &other], SystemTime::now).assignment,

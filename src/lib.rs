@@ -55,7 +55,7 @@ pub const VOCABULARY: [(&str, &str); 8] = [
 ];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Held {
+pub struct Trusted {
     pub machines: BTreeSet<String>,
     pub keys: BTreeSet<String>,
 }
@@ -113,14 +113,14 @@ fn key_id(line: &str) -> Result<String, ssh_key::Error> {
         .map(|key| praxis_core::hex(key.fingerprint(HashAlg::Sha256).as_bytes()))
 }
 
-pub fn member(text: &str, start: &Path) -> Result<Held, String> {
-    let machine = |hash: String| Held {
+pub fn member(text: &str, start: &Path) -> Result<Trusted, String> {
+    let machine = |hash: String| Trusted {
         machines: BTreeSet::from([hash]),
-        ..Held::default()
+        ..Trusted::default()
     };
-    let key = |id: String| Held {
+    let key = |id: String| Trusted {
         keys: BTreeSet::from([id]),
-        ..Held::default()
+        ..Trusted::default()
     };
     match text.strip_prefix("key:") {
         Some(id) => hashed(id)
@@ -145,31 +145,36 @@ pub fn member(text: &str, start: &Path) -> Result<Held, String> {
     }
 }
 
-pub fn joined(held: &Held, other: &Held) -> Held {
-    Held {
-        machines: &held.machines | &other.machines,
-        keys: &held.keys | &other.keys,
+pub fn joined(trusted: &Trusted, other: &Trusted) -> Trusted {
+    Trusted {
+        machines: &trusted.machines | &other.machines,
+        keys: &trusted.keys | &other.keys,
     }
 }
 
-pub fn parted(held: &Held, other: &Held) -> Held {
-    Held {
-        machines: &held.machines - &other.machines,
-        keys: &held.keys - &other.keys,
+pub fn parted(trusted: &Trusted, other: &Trusted) -> Trusted {
+    Trusted {
+        machines: &trusted.machines - &other.machines,
+        keys: &trusted.keys - &other.keys,
     }
 }
 
-pub fn lines(held: &Held) -> Vec<String> {
-    held.machines
+pub fn lines(trusted: &Trusted) -> Vec<String> {
+    trusted
+        .machines
         .iter()
         .map(|machine| format!("machine {machine}"))
-        .chain(held.keys.iter().map(|key| format!("key {key}")))
+        .chain(trusted.keys.iter().map(|key| format!("key {key}")))
         .collect()
 }
 
-pub fn read(store: &Store, at: &At<'_>, held: &Held) -> Result<Reconciliation, Box<dyn Error>> {
+pub fn read(
+    store: &Store,
+    at: &At<'_>,
+    trusted: &Trusted,
+) -> Result<Reconciliation, Box<dyn Error>> {
     VOCABULARY.iter().try_fold(
-        reconcile(store, at, &held.machines, &held.keys)?,
+        reconcile(store, at, &trusted.machines, &trusted.keys)?,
         |read, (name, text)| {
             let members = query(&read, &text.parse::<Term>()?)?.into_iter().collect();
             Ok(Reconciliation {
@@ -261,20 +266,20 @@ type Worked = (String, String, String);
 
 pub fn worked(
     store: &mut Store,
-    held: &Held,
+    trusted: &Trusted,
     term: &Term,
     worker: &Worker<'_>,
 ) -> Result<Vec<String>, Box<dyn Error>> {
-    let held = joined(
-        held,
-        &Held {
+    let trusted = joined(
+        trusted,
+        &Trusted {
             keys: BTreeSet::from([worker.me.key.clone()]),
-            ..Held::default()
+            ..Trusted::default()
         },
     );
     match std::iter::repeat(()).try_fold(Vec::new(), |done: Vec<Worked>, ()| {
         let step = (|| -> Result<Option<Worked>, Box<dyn Error>> {
-            let read = read(store, &At::Now(worker.clock), &held)?;
+            let read = read(store, &At::Now(worker.clock), &trusted)?;
             let named: BTreeSet<String> = query(&read, term)?.into_iter().collect();
             let ready = read.sets.get("ready");
             let next = read
@@ -361,29 +366,28 @@ fn tagged(home: &Path, tag: &str) -> Result<PathBuf, String> {
         .map_err(|e| format!("a tag is a name: {e}"))
 }
 
-pub fn held(home: &Path, tag: &str, me: &Result<Person, String>) -> Result<Held, String> {
+pub fn trusted(home: &Path, tag: &str, me: &Result<Person, String>) -> Result<Trusted, String> {
     let file = tagged(home, tag)?;
     match std::fs::read_to_string(&file) {
-        Ok(text) => {
-            text.lines()
-                .try_fold(Held::default(), |held, line| match line.split_once(' ') {
-                    Some(("machine", hash)) => Ok(Held {
-                        machines: &held.machines | &BTreeSet::from([hash.to_owned()]),
-                        ..held
-                    }),
-                    Some(("key", id)) => Ok(Held {
-                        keys: &held.keys | &BTreeSet::from([id.to_owned()]),
-                        ..held
-                    }),
-                    _ => Err(format!(
-                        "{}: {line:?} is neither `machine <hash>` nor `key <id>`",
-                        file.display()
-                    )),
-                })
-        }
+        Ok(text) => text.lines().try_fold(Trusted::default(), |trusted, line| {
+            match line.split_once(' ') {
+                Some(("machine", hash)) => Ok(Trusted {
+                    machines: &trusted.machines | &BTreeSet::from([hash.to_owned()]),
+                    ..trusted
+                }),
+                Some(("key", id)) => Ok(Trusted {
+                    keys: &trusted.keys | &BTreeSet::from([id.to_owned()]),
+                    ..trusted
+                }),
+                _ => Err(format!(
+                    "{}: {line:?} is neither `machine <hash>` nor `key <id>`",
+                    file.display()
+                )),
+            }
+        }),
         Err(e) if e.kind() == ErrorKind::NotFound => me
             .as_ref()
-            .map(|me| Held {
+            .map(|me| Trusted {
                 machines: BTreeSet::from([me.id.clone()]),
                 keys: BTreeSet::from([me.key.clone()]),
             })
@@ -392,14 +396,14 @@ pub fn held(home: &Path, tag: &str, me: &Result<Person, String>) -> Result<Held,
     }
 }
 
-pub fn hold(home: &Path, tag: &str, held: &Held) -> Result<(), String> {
+pub fn trust(home: &Path, tag: &str, trusted: &Trusted) -> Result<(), String> {
     let file = tagged(home, tag)?;
     file.parent()
         .map_or(Ok(()), std::fs::create_dir_all)
         .and_then(|()| {
             std::fs::write(
                 &file,
-                lines(held)
+                lines(trusted)
                     .iter()
                     .map(|line| format!("{line}\n"))
                     .collect::<String>(),

@@ -115,7 +115,7 @@ fn a_person_claims_then_a_assigns_the_persons_machine_and_sends_the_claim_to_wor
     assert_eq!(
         state.graph().machines,
         BTreeSet::from([me.id.clone()]),
-        "the first set holds the person's machine"
+        "the first tag trusts the person's machine"
     );
     let state = press(
         &mut store,
@@ -230,10 +230,10 @@ fn m_assigns_the_focused_claims_and_w_sends_the_claims_on_screen_to_work() {
         "{}",
         screen(&state)
     );
-    let held = praxis::held(&dir.join("home"), praxis::TAG, &shell.person).unwrap();
+    let trusted = praxis::trusted(&dir.join("home"), praxis::TAG, &shell.person).unwrap();
     let lines = praxis::worked(
         &mut store,
-        &held,
+        &trusted,
         &"*".parse::<Term>().unwrap(),
         &praxis::Worker {
             name: "test",
@@ -323,10 +323,10 @@ fn e_reads_in_the_next_tag() {
     );
     let claim = praxis::named(state.graph(), "px-1").unwrap();
     judged(&mut store, &me, &claim, Verdict::Accept);
-    praxis::hold(
+    praxis::trust(
         &dir.join("home"),
         "other",
-        &praxis::Held {
+        &praxis::Trusted {
             machines: BTreeSet::from([praxis_core::hash(b"somebody else")]),
             keys: BTreeSet::new(),
         },
