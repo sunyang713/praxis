@@ -73,6 +73,7 @@ pub fn run(
     context: Vec<u8>,
     limit: Duration,
     terminal: Option<&File>,
+    lease: &File,
 ) -> std::io::Result<Ran> {
     let template = CString::new(dir.join("run.XXXXXX").into_os_string().into_vec())?.into_raw();
     let made = unsafe { libc::mkdtemp(template) };
@@ -84,6 +85,7 @@ pub fn run(
     }?;
     let path = scratch.join("machine");
     let tty = terminal.map(AsRawFd::as_raw_fd);
+    let held = lease.as_raw_fd();
     let ran = OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -97,17 +99,18 @@ pub fn run(
                     .stdout(Stdio::null())
                     .stderr(Stdio::piped())
                     .pre_exec(move || {
-                        let led = match tty {
-                            Some(fd) => {
-                                libc::setpgid(0, 0) == 0 && {
-                                    libc::signal(libc::SIGTTOU, libc::SIG_IGN);
-                                    let given = libc::tcsetpgrp(fd, libc::getpid());
-                                    libc::signal(libc::SIGTTOU, libc::SIG_DFL);
-                                    given == 0
+                        let led = libc::fcntl(held, libc::F_SETFD, 0) != -1
+                            && match tty {
+                                Some(fd) => {
+                                    libc::setpgid(0, 0) == 0 && {
+                                        libc::signal(libc::SIGTTOU, libc::SIG_IGN);
+                                        let given = libc::tcsetpgrp(fd, libc::getpid());
+                                        libc::signal(libc::SIGTTOU, libc::SIG_DFL);
+                                        given == 0
+                                    }
                                 }
-                            }
-                            None => libc::setsid() != -1,
-                        };
+                                None => libc::setsid() != -1,
+                            };
                         led.then_some(()).ok_or_else(std::io::Error::last_os_error)
                     })
                     .spawn()

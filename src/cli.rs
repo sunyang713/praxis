@@ -1,12 +1,13 @@
 use crate::Worker;
-use praxis_core::{At, Cause, Place, Reason, Reconciliation, Term, assign, diff, open};
+use praxis_core::{
+    Cause, Place, Reason, Reconciliation, Term, action, assign, diff, last, leases, open,
+};
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::error::Error;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::time::SystemTime;
 
 const USAGE: &str = "usage: praxis work [--store DIR] [--tag TAG] [QUERY]
        praxis diff [--store DIR] [--tag TAG] [--with TAG] [<first action> [<second action>]]
@@ -99,10 +100,8 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                     &crate::trusted(&home, tag, &me)?,
                     &term,
                     &Worker {
-                        name: &format!("praxis work {}", std::process::id()),
                         me: &me.clone()?,
                         terminal: terminal.as_ref(),
-                        clock: SystemTime::now,
                     },
                 )?;
                 Ok((
@@ -123,20 +122,21 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                             .map(|other| crate::joined(&trusted, &other))
                     },
                 )?;
-                let first = crate::read(
-                    &store,
-                    &actions
-                        .first()
-                        .map_or(At::Now(SystemTime::now), |action| At::Action(action)),
-                    &trusted,
-                )?;
-                let second = crate::read(
-                    &store,
-                    &actions
-                        .get(1)
-                        .map_or(At::Now(SystemTime::now), |action| At::Action(action)),
-                    &wider,
-                )?;
+                let read = |given: Option<&String>,
+                            trusted: &crate::Trusted|
+                 -> Result<Reconciliation, Box<dyn Error>> {
+                    match given {
+                        None => crate::read(&store, &last(&store)?, &leases(&store)?, trusted),
+                        Some(prefix) => crate::read(
+                            &store,
+                            &BTreeSet::from([action(&store, prefix)?]),
+                            &BTreeSet::new(),
+                            trusted,
+                        ),
+                    }
+                };
+                let first = read(actions.first(), &trusted)?;
+                let second = read(actions.get(1), &wider)?;
                 let worse = diff(&first, &second);
                 let stated = |claim: &String| {
                     if second.claims.contains_key(claim) {

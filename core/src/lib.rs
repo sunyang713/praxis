@@ -14,12 +14,10 @@ pub use act::{Key, Machine, Revision, Wrote, assign, claim, revise, sign, withdr
 pub use context::context;
 pub use entry::{Action, Claim, Type, Verdict};
 pub use query::{Name, Order, Relation, Set, Term, Unknown, query};
-pub use reconcile::{
-    At, Cause, Provenance, Reason, Reconciliation, Worse, accepted, diff, reconcile,
-};
+pub use reconcile::{Cause, Provenance, Reason, Reconciliation, Worse, accepted, diff, reconcile};
 pub use store::cas::{hash, hex};
-pub use store::live::{Clock, Leased, lease};
-pub use store::{Place, Store, open};
+pub use store::live::{Lease, lease, leases};
+pub use store::{Place, Store, action, last, open};
 
 #[derive(Debug)]
 pub enum Error {

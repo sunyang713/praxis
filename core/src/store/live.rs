@@ -1,65 +1,67 @@
-use super::{Conn, Store, log};
+use super::{Store, log};
 use crate::{Error, Result};
-use rusqlite::{OptionalExtension, params};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use rusqlite::params;
+use std::collections::BTreeSet;
+use std::fs::{File, OpenOptions, TryLockError};
+use std::path::{Path, PathBuf};
 
-pub type Clock = fn() -> SystemTime;
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Leased {
-    Token(i64),
-    Worker(String),
+#[derive(Debug)]
+pub struct Lease {
+    pub file: File,
+    pub token: i64,
 }
 
-pub(crate) fn moment(clock: Clock) -> Result<f64> {
-    clock()
-        .duration_since(UNIX_EPOCH)
-        .map(|since| since.as_secs_f64())
-        .map_err(|e| Error::Io(std::io::Error::other(e)))
+fn locked(dir: &Path, claim: &str, machine: &str) -> PathBuf {
+    dir.join("lease").join(format!("{claim}-{machine}"))
 }
 
-pub fn lease(
-    store: &mut Store,
-    claim: &str,
-    machine: &str,
-    worker: &str,
-    period: Duration,
-    clock: Clock,
-) -> Result<Leased> {
-    store.write(|conn| {
-        let claim = log::resolve(&log::read(conn)?, claim)
-            .ok_or_else(|| Error::NoClaim(claim.to_owned()))?;
-        let now = moment(clock)?;
-        conn.0
-            .query_row(
-                "INSERT INTO lease (claim, machine, worker, token, expires)
-                 VALUES (?1, ?2, ?3, 1, ?4 + ?5)
-                 ON CONFLICT (claim, machine) DO UPDATE
-                   SET token = lease.token + (lease.expires <= ?4),
-                       worker = excluded.worker, expires = excluded.expires
-                   WHERE lease.expires <= ?4 OR lease.worker = excluded.worker
-                 RETURNING token",
-                params![claim, machine, worker, now, period.as_secs_f64()],
-                |r| r.get(0),
-            )
-            .optional()?
-            .map_or_else(
-                || {
-                    leases(conn, now)?
-                        .into_iter()
-                        .find(|(on, by, _)| (on, by.as_str()) == (&claim, machine))
-                        .map(|(_, _, worker)| Leased::Worker(worker))
-                        .ok_or_else(|| Error::Malformed(format!("the lease of {claim}")))
-                },
-                |token| Ok(Leased::Token(token)),
-            )
-    })
+pub fn lease(store: &mut Store, claim: &str, machine: &str) -> Result<Lease> {
+    let claim = store.read(|conn| {
+        log::resolve(&log::read(conn)?, claim).ok_or_else(|| Error::NoClaim(claim.to_owned()))
+    })?;
+    let path = locked(&store.dir, &claim, machine);
+    std::fs::create_dir_all(store.dir.join("lease"))?;
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)?;
+    file.lock()?;
+    store
+        .write(|conn| {
+            conn.0
+                .query_row(
+                    "INSERT INTO fence (claim, machine, token) VALUES (?1, ?2, 1)
+                     ON CONFLICT (claim, machine) DO UPDATE SET token = fence.token + 1
+                     RETURNING token",
+                    params![claim, machine],
+                    |r| r.get(0),
+                )
+                .map_err(Error::from)
+        })
+        .map(|token| Lease { file, token })
 }
 
-pub(crate) fn leases(conn: Conn<'_>, now: f64) -> Result<Vec<(String, String, String)>> {
-    conn.0
-        .prepare("SELECT claim, machine, worker FROM lease WHERE expires > ?1")?
-        .query_map([now], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-        .collect::<rusqlite::Result<_>>()
-        .map_err(Error::from)
+pub fn leases(store: &Store) -> Result<BTreeSet<(String, String)>> {
+    store
+        .read(|conn| {
+            conn.0
+                .prepare("SELECT claim, machine FROM fence")?
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<rusqlite::Result<Vec<(String, String)>>>()
+                .map_err(Error::from)
+        })?
+        .into_iter()
+        .filter_map(|(claim, machine)| {
+            match File::open(locked(&store.dir, &claim, &machine))
+                .map_err(TryLockError::Error)
+                .and_then(|file| file.try_lock_shared())
+            {
+                Ok(()) => None,
+                Err(TryLockError::WouldBlock) => Some(Ok((claim, machine))),
+                Err(TryLockError::Error(e)) => Some(Err(Error::from(e))),
+            }
+        })
+        .collect()
 }

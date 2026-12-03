@@ -4,8 +4,8 @@ pub mod tui;
 pub mod work;
 
 use praxis_core::{
-    At, Clock, Key, Leased, Machine, Name, Reconciliation, Store, Term, Verdict, context, lease,
-    query, reconcile, sign,
+    Key, Machine, Name, Reconciliation, Store, Term, Verdict, context, last, lease, leases, query,
+    reconcile, sign,
 };
 use ssh_key::{HashAlg, PublicKey};
 use std::collections::BTreeSet;
@@ -16,7 +16,7 @@ use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
-use work::{End, GRACE};
+use work::End;
 
 pub const LIMIT: Duration = Duration::from_secs(90 * 60);
 
@@ -170,11 +170,12 @@ pub fn lines(trusted: &Trusted) -> Vec<String> {
 
 pub fn read(
     store: &Store,
-    at: &At<'_>,
+    at: &BTreeSet<String>,
+    leases: &BTreeSet<(String, String)>,
     trusted: &Trusted,
 ) -> Result<Reconciliation, Box<dyn Error>> {
     VOCABULARY.iter().try_fold(
-        reconcile(store, at, &trusted.machines, &trusted.keys)?,
+        reconcile(store, at, leases, &trusted.machines, &trusted.keys)?,
         |read, (name, text)| {
             let members = query(&read, &text.parse::<Term>()?)?.into_iter().collect();
             Ok(Reconciliation {
@@ -256,10 +257,8 @@ pub fn by<T>(me: &Person, act: impl FnOnce(&Key<'_>) -> T) -> T {
 
 #[derive(Clone, Copy)]
 pub struct Worker<'a> {
-    pub name: &'a str,
     pub me: &'a Person,
     pub terminal: Option<&'a File>,
-    pub clock: Clock,
 }
 
 type Worked = (String, String, String);
@@ -279,7 +278,7 @@ pub fn worked(
     );
     match std::iter::repeat(()).try_fold(Vec::new(), |done: Vec<Worked>, ()| {
         let step = (|| -> Result<Option<Worked>, Box<dyn Error>> {
-            let read = read(store, &At::Now(worker.clock), &trusted)?;
+            let read = read(store, &last(store)?, &leases(store)?, &trusted)?;
             let named: BTreeSet<String> = query(&read, term)?.into_iter().collect();
             let ready = read.sets.get("ready");
             let next = read
@@ -309,17 +308,21 @@ pub fn worked(
                 context(&read.claims, &claim).ok_or_else(|| format!("no claim {claim}"))?;
             let outcome = match read.bytes.get(&machine) {
                 None => "no verdict, the store holds no bytes of the machine".to_owned(),
-                Some(bytes) => match lease(
-                    store,
-                    &claim,
-                    &machine,
-                    worker.name,
-                    (LIMIT + GRACE) * 2,
-                    worker.clock,
-                )? {
-                    Leased::Worker(other) => format!("leased by {other}"),
-                    Leased::Token(_) => {
-                        let ran = work::run(&store.dir, bytes, stated, LIMIT, worker.terminal)?;
+                Some(bytes) => {
+                    let held = lease(store, &claim, &machine)?;
+                    let again = crate::read(store, &last(store)?, &BTreeSet::new(), &trusted)?;
+                    let pair = (claim.clone(), machine.clone());
+                    if again.accept.contains(&pair) || again.reject.contains(&pair) {
+                        "signed while it waited for its lease".to_owned()
+                    } else {
+                        let ran = work::run(
+                            &store.dir,
+                            bytes,
+                            stated,
+                            LIMIT,
+                            worker.terminal,
+                            &held.file,
+                        )?;
                         let signed = |store: &mut Store, verdict: Verdict| {
                             by(worker.me, |by| {
                                 sign(store, &claim, &Machine::Hash(machine.clone()), verdict, by)
@@ -343,7 +346,7 @@ pub fn worked(
                             format!("{said}\n{}", trace.trim_end())
                         }
                     }
-                },
+                }
             };
             let line = format!("{} {}: {outcome}", label(&read, &claim), short(&machine));
             Ok(Some((claim, machine, line)))

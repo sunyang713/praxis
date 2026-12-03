@@ -3,7 +3,6 @@ use super::{
 };
 use crate::{Claim, Error, Key, Refusal, Revision, Store, Type, Verdict};
 use std::collections::BTreeSet;
-use std::time::SystemTime;
 
 #[test]
 fn an_entrys_id_is_the_hash_of_its_form() {
@@ -21,7 +20,7 @@ fn an_entrys_id_is_the_hash_of_its_form() {
     );
     let again = by(&writer, |by| crate::claim(&mut store, &stated("a"), by)).unwrap();
     assert_eq!((again.action, again.id), (None, a.clone()));
-    let actions = now(&store, &[], &[], SystemTime::now).actions;
+    let actions = now(&store, &[], &[]).actions;
     let [first, second] = [0, 1].map(|at| actions.get(at).unwrap());
     let form = format!(
         "type claim\nclaim {a}\nkey {}\nsignature {}\n",
@@ -108,7 +107,7 @@ fn the_log_refuses_what_breaks_an_entrys_shape() {
         revised(&mut store, &Revision::Machine(b"#!/bin/sh\n".to_vec()), &a),
         refused(Refusal::RevisionAcrossKinds(a.clone()))
     );
-    let made = now(&store, &[], &[], SystemTime::now).actions;
+    let made = now(&store, &[], &[]).actions;
     let first = made.first().unwrap().id.clone();
     assert_eq!(
         by(&writer, |by| crate::withdraw(
@@ -121,7 +120,7 @@ fn the_log_refuses_what_breaks_an_entrys_shape() {
         refused(Refusal::NotAnAssign(first))
     );
     assert_eq!(
-        now(&store, &[], &[], SystemTime::now).actions.len(),
+        now(&store, &[], &[]).actions.len(),
         made.len(),
         "a refused act writes nothing"
     );
@@ -172,7 +171,7 @@ fn the_log_writes_no_action_its_key_did_not_sign() {
         matches!(&unarmored, Err(e) if e.contains("no signature of the key")),
         "{unarmored:?}"
     );
-    assert_eq!(now(&store, &[], &[], SystemTime::now).actions.len(), 0);
+    assert_eq!(now(&store, &[], &[]).actions.len(), 0);
     assert_eq!(
         by(&writer, |by| claimed(&mut store, by)),
         Ok(stated("a").id())
@@ -212,9 +211,9 @@ fn a_key_signs_one_verdict_of_a_machine_on_a_claim_under_an_assignment() {
     );
     signed(&mut store, Verdict::Accept, &other).unwrap();
     let pair = BTreeSet::from([(a.clone(), id(&judge))]);
-    let read = now(&store, &[&judge], &[&writer], SystemTime::now);
+    let read = now(&store, &[&judge], &[&writer]);
     assert_eq!((read.accept, read.reject), (BTreeSet::new(), pair.clone()));
-    let both = now(&store, &[&judge], &[&writer, &other], SystemTime::now);
+    let both = now(&store, &[&judge], &[&writer, &other]);
     assert_eq!(
         (both.accept, both.reject),
         (pair.clone(), pair),
@@ -243,12 +242,9 @@ fn an_assignment_made_again_after_a_withdraw_is_in_force() {
     let a = claim(&mut store, &stated("a"));
     let pair = BTreeSet::from([(a.clone(), id(&judge))]);
     let first = assign(&mut store, &a, &judge);
+    assert_eq!(now(&store, &[&judge], &[&writer]).assignment, pair);
     assert_eq!(
-        now(&store, &[&judge], &[&writer], SystemTime::now).assignment,
-        pair
-    );
-    assert_eq!(
-        now(&store, &[&judge], &[], SystemTime::now).assignment,
+        now(&store, &[&judge], &[]).assignment,
         BTreeSet::new(),
         "an assign counts only where its key is trusted"
     );
@@ -257,17 +253,17 @@ fn an_assignment_made_again_after_a_withdraw_is_in_force() {
     })
     .unwrap();
     assert_eq!(
-        now(&store, &[&judge], &[&writer], SystemTime::now).assignment,
+        now(&store, &[&judge], &[&writer]).assignment,
         pair,
         "a withdraw under a key the reader does not trust removes nothing"
     );
     assert_eq!(
-        now(&store, &[&judge], &[&writer, &other], SystemTime::now).assignment,
+        now(&store, &[&judge], &[&writer, &other]).assignment,
         BTreeSet::new()
     );
     let second = assign(&mut store, &a, &judge);
     assert_ne!(first, second);
-    let read = now(&store, &[&judge], &[&writer, &other], SystemTime::now);
+    let read = now(&store, &[&judge], &[&writer, &other]);
     assert_eq!(read.assignment, pair);
     assert!(
         matches!(
@@ -278,8 +274,5 @@ fn an_assignment_made_again_after_a_withdraw_is_in_force() {
         read.actions.last()
     );
     sign(&mut store, &a, &judge, Verdict::Accept, &writer);
-    assert_eq!(
-        now(&store, &[&judge], &[&writer], SystemTime::now).accept,
-        pair
-    );
+    assert_eq!(now(&store, &[&judge], &[&writer]).accept, pair);
 }

@@ -2,7 +2,6 @@ use super::{ask, claim, gives, machine, now, set as ids, sign, stated, store, wr
 use crate::query::{Error, Found, Name, NotAName, Set, Term, Unknown};
 use crate::{Claim, Reconciliation, Verdict};
 use std::collections::BTreeSet;
-use std::time::SystemTime;
 
 fn order(read: &Reconciliation, text: &str) -> Vec<String> {
     crate::query(read, &text.parse().unwrap()).unwrap()
@@ -119,7 +118,7 @@ fn a_querys_value_is_a_sequence_of_claims_and_machines() {
         &writer(),
     );
     let [person, calculator] = [&person, &calculator].map(super::id);
-    let read = now(&store, &[], &[], SystemTime::now);
+    let read = now(&store, &[], &[]);
     let read = Reconciliation {
         machines: BTreeSet::from([person.clone(), calculator.clone()]),
         accept: BTreeSet::from([
@@ -248,7 +247,7 @@ fn match_reads_each_claims_id_number_and_statement_ignoring_case() {
             ..Claim::default()
         },
     );
-    let read = now(&store, &[], &[], SystemTime::now);
+    let read = now(&store, &[], &[]);
     assert_eq!(ask(&read, "(match \"tui\")"), ids(&[&ship, &blob]));
     assert_eq!(ask(&read, "(match \"SHIP\")"), ids(&[&ship]));
     assert_eq!(ask(&read, &format!("(match \"{docs}\")")), ids(&[&docs]));

@@ -1,7 +1,7 @@
 use praxis::tui::shell::{Shell, perform, read};
 use praxis::tui::{Input, State, Time};
 use praxis_core::{
-    Action, At, Claim, Machine, Name, Place, Revision, Set, Store, Term, Type, Verdict,
+    Action, Claim, Machine, Name, Place, Reconciliation, Revision, Set, Store, Term, Type, Verdict,
 };
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ModifierKeyCode};
@@ -12,12 +12,18 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::mpsc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 const TABS: &str = " conclusion  premise   ";
 
-fn fixed() -> SystemTime {
-    UNIX_EPOCH
+fn now(conn: &Store) -> Reconciliation {
+    praxis_core::reconcile(
+        conn,
+        &praxis_core::last(conn).unwrap(),
+        &BTreeSet::new(),
+        &BTreeSet::new(),
+        &BTreeSet::new(),
+    )
+    .unwrap()
 }
 
 fn area(width: u16) -> Rect {
@@ -76,9 +82,7 @@ fn judged(conn: &mut Store, dir: &Path, claim: &str, machine: &Machine, verdict:
 }
 
 fn actions(conn: &Store) -> Vec<Action> {
-    praxis_core::reconcile(conn, &At::Now(fixed), &BTreeSet::new(), &BTreeSet::new())
-        .unwrap()
-        .actions
+    now(conn).actions
 }
 
 fn written(conn: &mut Store, me: &praxis::Person, entry: &Claim) -> String {
@@ -131,14 +135,11 @@ fn store(name: &str, premises: usize) -> (Store, PathBuf) {
 }
 
 fn id(conn: &Store, name: &str) -> String {
-    praxis_core::query(
-        &praxis_core::reconcile(conn, &At::Now(fixed), &BTreeSet::new(), &BTreeSet::new()).unwrap(),
-        &Term::Set(Set::Literal(name.to_owned())),
-    )
-    .unwrap()
-    .into_iter()
-    .next()
-    .unwrap()
+    praxis_core::query(&now(conn), &Term::Set(Set::Literal(name.to_owned())))
+        .unwrap()
+        .into_iter()
+        .next()
+        .unwrap()
 }
 
 fn shell(dir: &Path, work: mpsc::Sender<Vec<String>>) -> Shell {
@@ -148,7 +149,6 @@ fn shell(dir: &Path, work: mpsc::Sender<Vec<String>>) -> Shell {
         home: dir.join("home"),
         start: dir.to_owned(),
         person: praxis::person(&dir.join("home")),
-        clock: fixed,
         work,
     }
 }

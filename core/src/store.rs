@@ -4,6 +4,7 @@ pub(crate) mod log;
 
 use crate::{Error, Result};
 use rusqlite::{Connection, TransactionBehavior};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 pub struct Store {
@@ -45,6 +46,17 @@ pub fn open(place: Place<'_>) -> Result<Store> {
             .map(|()| Store { conn, dir })
             .map_err(Error::from),
     }
+}
+
+pub fn last(store: &Store) -> Result<BTreeSet<String>> {
+    store.read(log::read).map(|log| log::last(&log.actions))
+}
+
+pub fn action(store: &Store, prefix: &str) -> Result<String> {
+    store.read(log::read).and_then(|log| {
+        log::unique(log.actions.iter().map(|action| &action.id), prefix)
+            .ok_or_else(|| Error::NoAction(prefix.to_owned()))
+    })
 }
 
 impl Store {

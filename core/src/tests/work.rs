@@ -1,15 +1,8 @@
 use super::{assign, claim, gives, id, machine, now, sign, stated, store, writer};
-use crate::{Leased, Machine, Verdict};
+use crate::{Machine, Place, Verdict};
 use std::collections::{BTreeMap, BTreeSet};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
-
-fn early() -> SystemTime {
-    UNIX_EPOCH + Duration::from_secs(1_000)
-}
-
-fn late() -> SystemTime {
-    UNIX_EPOCH + Duration::from_secs(2_000)
-}
+use std::sync::mpsc;
+use std::time::Duration;
 
 #[test]
 fn a_claims_context_is_its_statements_as_length_prefixed_records() {
@@ -23,7 +16,7 @@ fn a_claims_context_is_its_statements_as_length_prefixed_records() {
     } else {
         ["Peak load is 60,000", "Capacity is 10,000"]
     };
-    let read = now(&store, &[], &[], SystemTime::now);
+    let read = now(&store, &[], &[]);
     assert_eq!(
         crate::context(&read.claims, &margin).map(String::from_utf8),
         Some(Ok(format!(
@@ -53,7 +46,7 @@ fn a_reconciliation_gives_the_bytes_of_the_machines_its_reader_trusts() {
         panic!("{trusted:?}")
     };
     assert_eq!(
-        now(&store, &[&trusted, &unseen], &[], SystemTime::now).bytes,
+        now(&store, &[&trusted, &unseen], &[]).bytes,
         BTreeMap::from([(id(&trusted), bytes.clone())]),
         "the store holds no bytes of a machine named by its hash alone, and gives none of a \
          machine the reader does not trust"
@@ -61,32 +54,41 @@ fn a_reconciliation_gives_the_bytes_of_the_machines_its_reader_trusts() {
 }
 
 #[test]
-fn a_lease_has_one_holder_until_it_lapses_and_its_token_only_grows() {
+fn a_lease_has_one_holder_who_waits_and_its_token_only_grows() {
     let mut store = store("work-lease", std::process::id());
     let judge = machine("judge");
     let a = claim(&mut store, &stated("a"));
-    let minute = Duration::from_secs(60);
     let pair = BTreeSet::from([(a.clone(), id(&judge))]);
-    let leased = |store: &mut crate::Store, worker: &str, clock: crate::Clock| {
-        crate::lease(store, "px-1", &id(&judge), worker, minute, clock).unwrap()
-    };
-    assert_eq!(leased(&mut store, "first", early), Leased::Token(1));
-    assert_eq!(leased(&mut store, "first", early), Leased::Token(1));
+    let first = crate::lease(&mut store, "px-1", &id(&judge)).unwrap();
+    assert_eq!(first.token, 1);
+    assert_eq!(crate::leases(&store).unwrap(), pair);
+    assert_eq!(now(&store, &[], &[]).lease, pair);
+    let root = store.dir.parent().unwrap().to_owned();
+    let machine = id(&judge);
+    let (took, taken) = mpsc::channel();
+    let waiter = std::thread::spawn(move || {
+        let mut other = crate::open(Place::At(&root)).unwrap();
+        took.send(crate::lease(&mut other, "px-1", &machine).unwrap().token)
+            .unwrap();
+    });
     assert_eq!(
-        leased(&mut store, "second", early),
-        Leased::Worker("first".to_owned())
+        taken.recv_timeout(Duration::from_millis(300)),
+        Err(mpsc::RecvTimeoutError::Timeout),
+        "a second taker waits while the first holds the lease"
     );
-    assert_eq!(now(&store, &[], &[], early).lease, pair);
-    assert_eq!(now(&store, &[], &[], late).lease, BTreeSet::new());
-    assert_eq!(leased(&mut store, "second", late), Leased::Token(2));
+    drop(first);
     assert_eq!(
-        leased(&mut store, "first", late),
-        Leased::Worker("second".to_owned())
+        taken.recv_timeout(Duration::from_secs(10)),
+        Ok(2),
+        "the kernel frees the lock when its holder lets go, and the token grows"
     );
-    assert_eq!(now(&store, &[], &[], late).lease, pair);
+    waiter.join().unwrap();
+    assert_eq!(crate::leases(&store).unwrap(), BTreeSet::new());
+    let held = crate::lease(&mut store, "px-1", &id(&judge)).unwrap();
+    assert_eq!(held.token, 3);
     sign(&mut store, &a, &judge, Verdict::Accept, &writer());
     assert_eq!(
-        now(&store, &[], &[], late).lease,
+        now(&store, &[], &[]).lease,
         BTreeSet::new(),
         "a signed verdict ends the lease, since the assignment is unsigned no longer"
     );

@@ -1,15 +1,11 @@
 use praxis::work::{End, run};
-use praxis_core::{At, Claim, Machine, Place, Revision, Store, Verdict};
+use praxis_core::{Claim, Machine, Place, Revision, Store, Verdict};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 const LIMIT: Duration = Duration::from_secs(10);
-
-fn fixed() -> SystemTime {
-    UNIX_EPOCH
-}
 
 fn keyed(home: &Path) -> praxis::Person {
     std::fs::create_dir_all(home.join(".ssh")).unwrap();
@@ -68,7 +64,8 @@ fn claim(store: &mut Store, me: &praxis::Person, entry: &Claim) -> String {
 fn accepts(store: &Store, machine: &str, key: &str) -> BTreeSet<(String, String)> {
     praxis_core::reconcile(
         store,
-        &At::Now(fixed),
+        &praxis_core::last(store).unwrap(),
+        &BTreeSet::new(),
         &BTreeSet::from([machine.to_owned()]),
         &BTreeSet::from([key.to_owned()]),
     )
@@ -77,13 +74,11 @@ fn accepts(store: &Store, machine: &str, key: &str) -> BTreeSet<(String, String)
 }
 
 fn last(store: &Store) -> String {
-    praxis_core::reconcile(store, &At::Now(fixed), &BTreeSet::new(), &BTreeSet::new())
+    praxis_core::last(store)
         .unwrap()
-        .actions
-        .last()
+        .into_iter()
+        .next()
         .unwrap()
-        .id
-        .clone()
 }
 
 #[test]
@@ -170,7 +165,8 @@ fn trust_assign_and_work_find_the_store_from_where_they_start() {
     );
     let read = praxis_core::reconcile(
         &store,
-        &At::Now(fixed),
+        &praxis_core::last(&store).unwrap(),
+        &BTreeSet::new(),
         &BTreeSet::from([rejecting.clone(), silent.clone()]),
         &BTreeSet::from([me.key.clone()]),
     )
@@ -273,7 +269,10 @@ fn a_persons_machine_carries_the_key_id_and_asks_at_a_terminal() {
     })
     .unwrap();
     let context = b"statement 23\nThe fleet has 100 nodes\n".to_vec();
-    let alone = run(&store.dir, bytes, context, LIMIT, None).unwrap();
+    let alone = {
+        let held = praxis_core::lease(&mut store, &first, &me.id).unwrap();
+        run(&store.dir, bytes, context, LIMIT, None, &held.file).unwrap()
+    };
     assert_eq!(
         alone.end,
         End::Exit(2),
@@ -320,4 +319,48 @@ fn a_store_of_an_earlier_schema_is_refused_and_left_unwritten() {
     assert_eq!((out.as_str(), code), ("", Some(1)), "{err}");
     assert!(err.contains("earlier schema"), "{err}");
     assert_eq!(std::fs::read(&db).unwrap(), before);
+}
+
+#[test]
+fn a_run_holds_its_lease_after_its_worker_is_killed() {
+    let root = root("orphan");
+    let me = keyed(&root.join("home"));
+    let mut store = praxis_core::open(Place::At(&root)).unwrap();
+    let first = claim(&mut store, &me, &stated("The fleet has 100 nodes"));
+    let script = "#!/bin/sh\ncat >/dev/null\ntouch started\nsleep 3\n";
+    std::fs::write(root.join("sleeps"), script).unwrap();
+    let (_, err, code) = praxis(&root, &root, &["trust", "sleeps"]);
+    assert_eq!(code, Some(0), "{err}");
+    let (_, err, code) = praxis(&root, &root, &["assign", "px-1", "sleeps"]);
+    assert_eq!(code, Some(0), "{err}");
+    let pair = BTreeSet::from([(first, praxis_core::hash(script.as_bytes()))]);
+    let mut worker = Command::new(env!("CARGO_BIN_EXE_praxis"))
+        .args(["work", "--store"])
+        .arg(&root)
+        .current_dir(&root)
+        .env("HOME", root.join("home"))
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let within = |done: &dyn Fn() -> bool| {
+        std::iter::repeat_with(|| {
+            std::thread::sleep(Duration::from_millis(50));
+            done()
+        })
+        .take(200)
+        .any(|done| done)
+    };
+    assert!(within(&|| root.join("started").exists()), "the run starts");
+    worker.kill().unwrap();
+    worker.wait().unwrap();
+    assert_eq!(
+        praxis_core::leases(&store).unwrap(),
+        pair,
+        "the run holds the lease after its worker is killed"
+    );
+    assert!(
+        within(&|| praxis_core::leases(&store).unwrap().is_empty()),
+        "the lease ends when the run ends"
+    );
 }

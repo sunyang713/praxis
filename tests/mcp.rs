@@ -3,7 +3,6 @@ use praxis_core::{Place, Store};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::UNIX_EPOCH;
 
 const ABBREV: &str = "3f9a2c";
 
@@ -27,8 +26,6 @@ fn session(dir: &Path) -> Session {
         home: dir.join("home"),
         start: dir.to_owned(),
         abbrev: ABBREV.to_owned(),
-        worker: "praxis mcp test".to_owned(),
-        clock: || UNIX_EPOCH,
     }
 }
 

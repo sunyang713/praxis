@@ -1,6 +1,6 @@
 use praxis::tui::shell::{Shell, perform, read};
 use praxis::tui::{Input, State, Time};
-use praxis_core::{Clock, Name, Place, Store, Term, Type, Verdict};
+use praxis_core::{Name, Place, Store, Term, Type, Verdict};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
@@ -9,7 +9,6 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::mpsc;
-use std::time::SystemTime;
 
 const AREA: Rect = Rect {
     x: 0,
@@ -44,14 +43,13 @@ fn store(name: &str) -> (Store, PathBuf) {
     (praxis_core::open(Place::At(&dir)).unwrap(), dir)
 }
 
-fn shell(dir: &Path, work: mpsc::Sender<Vec<String>>, clock: Clock) -> Shell {
+fn shell(dir: &Path, work: mpsc::Sender<Vec<String>>) -> Shell {
     Shell {
         praxis: Path::new(env!("CARGO_BIN_EXE_praxis")).to_owned(),
         root: dir.to_owned(),
         home: dir.join("home"),
         start: dir.to_owned(),
         person: praxis::person(&dir.join("home")),
-        clock,
         work,
     }
 }
@@ -109,7 +107,7 @@ fn press(store: &mut Store, shell: &Shell, state: State, keys: &[K]) -> State {
 fn a_person_claims_then_a_assigns_the_persons_machine_and_sends_the_claim_to_work() {
     let (mut store, dir) = store("first");
     let (work, worked) = mpsc::channel();
-    let shell = shell(&dir, work, SystemTime::now);
+    let shell = shell(&dir, work);
     let me = praxis::person(&dir.join("home")).unwrap();
     let state = opened(&store, &shell);
     assert_eq!(
@@ -182,7 +180,7 @@ fn m_picks_the_machine_for_the_focused_claims_and_w_sends_the_claims_on_screen_t
     let script = "#!/bin/sh\ncat >/dev/null\nprintf 'said' >&2\n";
     std::fs::write(dir.join("say"), script).unwrap();
     let (work, worked) = mpsc::channel();
-    let shell = shell(&dir, work, SystemTime::now);
+    let shell = shell(&dir, work);
     let me = praxis::person(&dir.join("home")).unwrap();
     let machine = praxis_core::hash(script.as_bytes());
     let state = opened(&store, &shell);
@@ -292,10 +290,8 @@ fn m_picks_the_machine_for_the_focused_claims_and_w_sends_the_claims_on_screen_t
         &trusted,
         &"*".parse::<Term>().unwrap(),
         &praxis::Worker {
-            name: "test",
             me: &me,
             terminal: None,
-            clock: SystemTime::now,
         },
     )
     .unwrap();
@@ -324,7 +320,7 @@ fn m_picks_the_machine_for_the_focused_claims_and_w_sends_the_claims_on_screen_t
 #[test]
 fn brackets_step_back_through_the_actions_and_forward_to_live() {
     let (mut store, dir) = store("time");
-    let shell = shell(&dir, mpsc::channel().0, SystemTime::now);
+    let shell = shell(&dir, mpsc::channel().0);
     let state = opened(&store, &shell);
     let state = press(
         &mut store,
@@ -364,7 +360,7 @@ fn brackets_step_back_through_the_actions_and_forward_to_live() {
 #[test]
 fn e_reads_in_the_next_tag() {
     let (mut store, dir) = store("tags");
-    let shell = shell(&dir, mpsc::channel().0, SystemTime::now);
+    let shell = shell(&dir, mpsc::channel().0);
     let me = praxis::person(&dir.join("home")).unwrap();
     let state = opened(&store, &shell);
     let state = press(

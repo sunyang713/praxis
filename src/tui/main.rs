@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, mpsc};
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
 const TICK: Duration = Duration::from_secs(1);
 
@@ -54,7 +54,6 @@ pub fn main(args: &[String]) -> ExitCode {
             home: home.clone(),
             start: start.clone(),
             person: crate::person(&home),
-            clock: SystemTime::now,
             work,
         };
         let first = State::new(

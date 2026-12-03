@@ -2,9 +2,8 @@ use super::{
     CURRENT, Keyed, UNSIGNED, ask, assign, by, claim, gives, id, key, machine, now, revise, set,
     sign, stated, store, writer,
 };
-use crate::{At, Cause, Error, Machine, Reason, Reconciliation, Revision, Store, Verdict};
+use crate::{Cause, Error, Machine, Reason, Reconciliation, Revision, Store, Verdict};
 use std::collections::BTreeSet;
-use std::time::SystemTime;
 
 fn accepted(read: &Reconciliation) -> BTreeSet<String> {
     ask(read, &format!("(accepted {CURRENT})"))
@@ -29,12 +28,12 @@ fn accepted_is_the_least_set_through_and_and_or() {
     accept(&mut store, &[&a], &person);
     let trusted = [&person, &calculator];
     assert_eq!(
-        accepted(&now(&store, &trusted, &[&writer], SystemTime::now)),
+        accepted(&now(&store, &trusted, &[&writer])),
         set(&[&a, &and, &or, &not]),
         "an AND with one premise accepted concludes nothing"
     );
     accept(&mut store, &[&d], &person);
-    let read = now(&store, &trusted, &[&writer], SystemTime::now);
+    let read = now(&store, &trusted, &[&writer]);
     assert_eq!(accepted(&read), set(&[&a, &c, &d, &and, &or, &not]));
     assert_eq!(
         ask(&read, &format!("(accepted (union \"{a}\" \"{c}\"))")),
@@ -52,7 +51,7 @@ fn accepted_is_the_least_set_through_and_and_or() {
         "the NOT and each of its premises are accepted"
     );
     sign(&mut store, &d, &calculator, Verdict::Reject, &writer);
-    let read = now(&store, &trusted, &[&writer], SystemTime::now);
+    let read = now(&store, &trusted, &[&writer]);
     assert_eq!(
         ask(
             &read,
@@ -62,19 +61,16 @@ fn accepted_is_the_least_set_through_and_and_or() {
         set(&[&d])
     );
     assert_eq!(
-        accepted(&now(&store, &[&calculator], &[&writer], SystemTime::now)),
+        accepted(&now(&store, &[&calculator], &[&writer])),
         set(&[&and, &or, &not]),
         "a signed verdict counts only where its machine is trusted"
     );
     assert_eq!(
-        accepted(&now(&store, &trusted, &[&key(2)], SystemTime::now)),
+        accepted(&now(&store, &trusted, &[&key(2)])),
         BTreeSet::new(),
         "a signed verdict counts only where its key is trusted"
     );
-    assert_eq!(
-        accepted(&now(&store, &[], &[], SystemTime::now)),
-        BTreeSet::new()
-    );
+    assert_eq!(accepted(&now(&store, &[], &[])), BTreeSet::new());
 }
 
 #[test]
@@ -84,7 +80,7 @@ fn a_revision_replaces_a_claim_by_the_five_cases() {
     let person = machine("person");
     let trusted = [&writer];
     let current = |store: &Store, trusted: &[&Keyed], of: &[&String]| -> BTreeSet<String> {
-        &ask(&now(store, &[&person], trusted, SystemTime::now), CURRENT) & &set(of)
+        &ask(&now(store, &[&person], trusted), CURRENT) & &set(of)
     };
 
     let a = claim(&mut store, &stated("candidate a"));
@@ -160,20 +156,20 @@ fn an_assignment_follows_the_revisions_of_its_claim_and_its_machine() {
             .map(|claim| ((*claim).clone(), id(machine)))
             .collect()
     };
-    let alone = now(&store, &[&first], &[&writer], SystemTime::now);
+    let alone = now(&store, &[&first], &[&writer]);
     assert_eq!(alone.assignment, pairs(&[&a, &b], &first));
     assert_eq!(
         (accepted(&alone), ask(&alone, UNSIGNED)),
         (set(&[&a]), set(&[&b]))
     );
-    let both = now(&store, &[&first, &second], &[&writer], SystemTime::now);
+    let both = now(&store, &[&first, &second], &[&writer]);
     assert_eq!(both.assignment, pairs(&[&a, &b], &second));
     assert_eq!(
         (accepted(&both), ask(&both, UNSIGNED)),
         (set(&[&a]), set(&[&a, &b])),
         "the revision owes a verdict on every claim assigned to the machine it supersedes"
     );
-    let later = now(&store, &[&second], &[&writer], SystemTime::now);
+    let later = now(&store, &[&second], &[&writer]);
     assert_eq!(later.assignment, pairs(&[&a, &b], &second));
     assert_eq!(accepted(&later), BTreeSet::new());
     by(&writer, |by| {
@@ -181,7 +177,7 @@ fn an_assignment_follows_the_revisions_of_its_claim_and_its_machine() {
     })
     .unwrap();
     assert_eq!(
-        accepted(&now(&store, &[&second], &[&writer], SystemTime::now)),
+        accepted(&now(&store, &[&second], &[&writer])),
         set(&[&b]),
         "a sign is under the assign of the machine and the claim that its own revise"
     );
@@ -211,14 +207,14 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
     accept(&mut store, &[&hundred, &rate, &peak], &person);
     accept(&mut store, &[&serves], &second);
     accept(&mut store, &[&product, &margin], &calculator);
-    let t0 = now(&store, &trusted, &keys, SystemTime::now)
+    let t0 = now(&store, &trusted, &keys)
         .actions
         .last()
         .unwrap()
         .id
         .clone();
     assert_eq!(
-        accepted(&now(&store, &trusted, &keys, SystemTime::now)),
+        accepted(&now(&store, &trusted, &keys)),
         set(&[
             &hundred, &rate, &capacity, &peak, &serves, &product, &margin
         ])
@@ -232,7 +228,7 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
     );
     accept(&mut store, &[&ten], &person);
     let again = gives(&[&ten, &rate], Some(&capacity)).id();
-    let t1 = now(&store, &trusted, &keys, SystemTime::now);
+    let t1 = now(&store, &trusted, &keys);
     assert_eq!(accepted(&t1), set(&[&ten, &rate, &peak, &product, &margin]));
     assert_eq!(ask(&t1, UNSIGNED), set(&[&again]));
     assert_eq!(
@@ -258,7 +254,7 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
     );
     accept(&mut store, &[&smaller], &calculator);
     let short = gives(&[&less, &peak], Some(&serves)).id();
-    let t2 = now(&store, &trusted, &keys, SystemTime::now);
+    let t2 = now(&store, &trusted, &keys);
     assert_eq!(
         accepted(&t2),
         set(&[&ten, &rate, &less, &peak, &smaller, &margin])
@@ -277,14 +273,15 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
     let at = |machines: &[&Machine]| {
         crate::reconcile(
             &store,
-            &At::Action(&t0),
+            &BTreeSet::from([t0.clone()]),
+            &BTreeSet::new(),
             &machines.iter().map(|machine| id(machine)).collect(),
             &BTreeSet::from([writer.id.clone()]),
         )
         .unwrap()
     };
     let before = at(&trusted);
-    let t3 = now(&store, &trusted, &keys, SystemTime::now);
+    let t3 = now(&store, &trusted, &keys);
     let worse = crate::diff(&before, &t3);
     assert_eq!(
         worse
@@ -311,7 +308,7 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
     assert_eq!(crate::diff(&t3, &t3), []);
 
     let with = [&person, &second, &calculator];
-    let believed = now(&store, &with, &keys, SystemTime::now);
+    let believed = now(&store, &with, &keys);
     let contradicted = |worse: &[crate::Worse]| -> BTreeSet<String> {
         worse
             .iter()
@@ -331,7 +328,7 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
         }])),
         "what believing the second person's machine costs"
     );
-    let unkeyed = crate::diff(&believed, &now(&store, &with, &[], SystemTime::now));
+    let unkeyed = crate::diff(&believed, &now(&store, &with, &[]));
     assert_eq!(
         unkeyed
             .iter()
@@ -367,12 +364,21 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
     assert_eq!(
         crate::reconcile(
             &store,
-            &At::Action("no such action"),
+            &BTreeSet::from(["no such action".to_owned()]),
+            &BTreeSet::new(),
             &BTreeSet::new(),
             &BTreeSet::new()
         )
         .map(|read| read.actions.len())
         .map_err(|e| e.to_string()),
+        Err(Error::NoAction("no such action".to_owned()).to_string())
+    );
+    assert_eq!(
+        crate::action(&store, &t0[..8]).map_err(|e| e.to_string()),
+        Ok(t0)
+    );
+    assert_eq!(
+        crate::action(&store, "no such action").map_err(|e| e.to_string()),
         Err(Error::NoAction("no such action".to_owned()).to_string())
     );
 }

@@ -1,6 +1,7 @@
 use super::{Effect, Input, Read, State, Time, Write, update};
 use crate::Person;
-use praxis_core::{At, Claim, Clock, Revision, Store, assign, claim, reconcile, revise};
+use praxis_core::{Claim, Revision, Store, assign, claim, last, leases, reconcile, revise};
+use std::collections::BTreeSet;
 use std::error::Error;
 use std::ops::ControlFlow;
 use std::path::PathBuf;
@@ -12,24 +13,25 @@ pub struct Shell {
     pub home: PathBuf,
     pub start: PathBuf,
     pub person: Result<Person, String>,
-    pub clock: Clock,
     pub work: Sender<Vec<String>>,
 }
 
 pub fn read(store: &Store, shell: &Shell, tag: &str, time: &Time) -> Result<Read, Box<dyn Error>> {
-    let at = match time {
-        Time::Live => At::Now(shell.clock),
-        Time::At(action) => At::Action(action),
+    let (at, leased) = match time {
+        Time::Live => (last(store)?, leases(store)?),
+        Time::At(action) => (BTreeSet::from([action.clone()]), BTreeSet::new()),
     };
     let reconciliation = crate::read(
         store,
         &at,
+        &leased,
         &crate::trusted(&shell.home, tag, &shell.person)?,
     )?;
     let person = shell.person.as_ref().ok().map(|me| me.id.clone());
     let wide = reconcile(
         store,
         &at,
+        &leased,
         &reconciliation
             .order
             .iter()

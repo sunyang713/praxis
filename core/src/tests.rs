@@ -3,9 +3,7 @@ mod query;
 mod reconcile;
 mod work;
 
-use crate::{
-    At, Claim, Clock, Error, Key, Machine, Place, Reconciliation, Refusal, Revision, Store, Verdict,
-};
+use crate::{Claim, Error, Key, Machine, Place, Reconciliation, Refusal, Revision, Store, Verdict};
 use ssh_key::private::Ed25519Keypair;
 use ssh_key::{HashAlg, LineEnding, PrivateKey};
 use std::collections::BTreeSet;
@@ -122,10 +120,11 @@ fn sign(
     .id
 }
 
-fn now(store: &Store, machines: &[&Machine], keys: &[&Keyed], clock: Clock) -> Reconciliation {
+fn now(store: &Store, machines: &[&Machine], keys: &[&Keyed]) -> Reconciliation {
     crate::reconcile(
         store,
-        &At::Now(clock),
+        &crate::last(store).unwrap(),
+        &crate::leases(store).unwrap(),
         &machines.iter().map(|machine| id(machine)).collect(),
         &keys.iter().map(|key| key.id.clone()).collect(),
     )

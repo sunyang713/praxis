@@ -1,7 +1,7 @@
 use crate::{Person, Worker};
 use praxis_core::{
-    At, Claim, Clock, Place, Reconciliation, Revision, Store, Term, Type, Verdict, assign, claim,
-    open, query, revise,
+    Claim, Place, Reconciliation, Revision, Store, Term, Type, Verdict, assign, claim, last,
+    leases, open, query, revise,
 };
 use serde::Deserialize;
 use serde_json::error::Category;
@@ -10,7 +10,6 @@ use std::collections::BTreeSet;
 use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::SystemTime;
 use std::{env, fs};
 
 type Failure = Box<dyn std::error::Error>;
@@ -47,8 +46,6 @@ pub struct Session {
     pub home: PathBuf,
     pub start: PathBuf,
     pub abbrev: String,
-    pub worker: String,
-    pub clock: Clock,
 }
 
 const READ: &str = "a query takes exactly one of `q` (a query: its claims and machines, one line \
@@ -63,7 +60,8 @@ const WRITE: &str = "a mutation is exactly one act: `statement`, or `premises` w
 fn read(store: &Store, session: &Session) -> Result<Reconciliation, Failure> {
     crate::read(
         store,
-        &At::Now(session.clock),
+        &last(store)?,
+        &leases(store)?,
         &crate::trusted(&session.home, &session.tag, &session.person)?,
     )
 }
@@ -376,10 +374,8 @@ pub fn mutate(
                     &crate::trusted(&session.home, &session.tag, &session.person)?,
                     &text.parse::<Term>()?,
                     &Worker {
-                        name: &session.worker,
                         me: &me()?,
                         terminal: None,
-                        clock: session.clock,
                     },
                 )?;
                 (
@@ -452,10 +448,8 @@ pub fn main(_: &[String]) -> ExitCode {
             tag: crate::TAG.to_owned(),
             person: crate::person(&home),
             abbrev: crate::abbrev(&fs::read(env::current_exe()?)?),
-            worker: format!("praxis mcp {}", std::process::id()),
             home,
             start,
-            clock: SystemTime::now,
         };
         io::stdin()
             .lock()

@@ -1,5 +1,4 @@
 use crate::entry::{Action, Claim, Type, Verdict};
-use crate::store::live::{self, Clock};
 use crate::store::{Store, cas, log};
 use crate::{Error, Result};
 use std::cmp::Reverse;
@@ -39,12 +38,6 @@ impl Reconciliation {
         .find(|(named, _)| *named == name)
         .map(|(_, relation)| relation)
     }
-}
-
-#[derive(Clone, Copy, Debug)]
-pub enum At<'a> {
-    Now(Clock),
-    Action(&'a str),
 }
 
 pub(crate) fn fixpoint<T: PartialEq + Clone>(start: T, step: impl Fn(&T) -> T) -> T {
@@ -100,11 +93,12 @@ pub fn accepted(reconciliation: &Reconciliation, among: &BTreeSet<String>) -> BT
 
 pub fn reconcile(
     store: &Store,
-    at: &At<'_>,
+    at: &BTreeSet<String>,
+    leases: &BTreeSet<(String, String)>,
     machines: &BTreeSet<String>,
     keys: &BTreeSet<String>,
 ) -> Result<Reconciliation> {
-    let (log, bytes, leased) = store.read(|conn| {
+    let (log, bytes) = store.read(|conn| {
         Ok((
             log::read(conn)?,
             machines
@@ -116,27 +110,17 @@ pub fn reconcile(
                 .into_iter()
                 .flatten()
                 .collect::<BTreeMap<String, Vec<u8>>>(),
-            match at {
-                At::Now(clock) => live::leases(conn, live::moment(*clock)?)?
-                    .into_iter()
-                    .map(|(claim, machine, _)| (claim, machine))
-                    .collect(),
-                At::Action(_) => BTreeSet::new(),
-            },
         ))
     })?;
-    let last = match at {
-        At::Now(_) => log::last(&log.actions),
-        At::Action(prefix) => log::unique(log.actions.iter().map(|action| &action.id), prefix)
-            .map(|last| BTreeSet::from([last]))
-            .ok_or_else(|| Error::NoAction((*prefix).to_owned()))?,
-    };
     let named: BTreeMap<&String, &Action> = log
         .actions
         .iter()
         .map(|action| (&action.id, action))
         .collect();
-    let heights: BTreeMap<String, usize> = std::iter::successors(Some(last), |frontier| {
+    at.iter()
+        .find(|id| !named.contains_key(id))
+        .map_or(Ok(()), |id| Err(Error::NoAction(id.clone())))?;
+    let heights: BTreeMap<String, usize> = std::iter::successors(Some(at.clone()), |frontier| {
         let before: BTreeSet<String> = frontier
             .iter()
             .filter_map(|id| named.get(id))
@@ -343,7 +327,7 @@ pub fn reconcile(
         assignment,
         reject: signed(Verdict::Reject),
         accept,
-        lease: &leased - &spoken,
+        lease: leases - &spoken,
         sets: BTreeMap::new(),
         claims,
         actions,

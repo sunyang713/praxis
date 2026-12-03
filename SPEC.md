@@ -667,7 +667,7 @@ A lease therefore takes one of two forms, by where its workers run, and the desi
 
 | Form | Its workers | The holder is found dead | Clock |
 |---|---|---|---|
-| A lock held by the worker's process | On the store's host | When the process ends, by the kernel | None |
+| A lock held by the worker's process and the run it starts | On the store's host | When both have ended, by the kernel | None |
 | A lock held for a period | On hosts that share the store | When its period passes with no renewal | The store's one clock |
 
 In the second form, the worker calls `lease` with the period within which it will call again, and each later call that shows the lease's fencing token renews it. The period is the worker's argument, since only the worker knows how long a step of its work takes.
@@ -749,7 +749,7 @@ Every `sign` is under an assignment (The log), so no verdict stands apart from a
 A worker is an interface, and its loop is its own:
 
 1. Read a reconciliation of the store as it is, with the worker's machines and keys, the worker's own key among them. Take an unsigned assignment in the worker's query whose claim has every premise accepted. If there is none, stop.
-2. Take the lease of the claim and the machine, or go to 1 when another worker holds it.
+2. Take the lease of the claim and the machine, waiting while another worker holds it, and go to 1 when the assignment is unsigned no longer.
 3. Do the work, holding the lease, and `sign` the verdict with the worker's key.
 4. Go to 1.
 
@@ -861,8 +861,8 @@ Each interface translates its own protocol into `core`'s functions and reaches n
 | `assign` | a claim, and a machine by its hash or its bytes | the assignment |
 | `withdraw` | the `assign` actions to remove | — |
 | `sign` | a claim, a machine, and a verdict | the signed verdict |
-| `lease` | a claim, a machine, the worker, the period, and a clock | the fencing token, or the worker that holds the lease |
-| `reconcile` | a store as it is, or a store and one of its actions, for that action and every action before it; and the machines and the keys a reader trusts | the reconciliation: each claim with its statement, its premises, its conclusion, and its `px-N`, each trusted machine with its bytes where the store has them, the relations a query reads, and `accepted` |
+| `lease` | a claim and a machine; the second form adds the period | the lease, once held, with its fencing token |
+| `reconcile` | a store and a set of its actions, for those actions and every action before them; the leases held now, or none for the store's past; and the machines and the keys a reader trusts | the reconciliation: each claim with its statement, its premises, its conclusion, and its `px-N`, each trusted machine with its bytes where the store has them, the relations a query reads, and `accepted` |
 | `query` | a reconciliation and a term | a sequence of claims and machines |
 | `diff` | two reconciliations | the claims no longer accepted and the claims newly in a contradiction, each with its provenance and its cause |
 
