@@ -659,7 +659,18 @@ The log refuses a claim that breaks a claim's shape (A claim's entry), a premise
 
 ### The lease
 
-A lease is a mutex on one claim and one machine, with one holder and no roles, and its holder is a worker. Work is outside the core, so the worker takes the lease: before it works, it calls `lease` with the period within which it will call again, each later call by the same worker renews the lease, and a lease not renewed within its period lapses, on the store's one clock and on any host. The period is the worker's argument, since only the worker knows how long a step of its work takes. Nothing releases a lease: it lapses, or its assignment gains a signed verdict and is unsigned no longer. Two machines can be worked on one claim at once, each under its own lease, and one signed verdict counts in every reconciliation that trusts its machine and its key, so an assignment is worked once however many readers trust both.
+A lease is a mutex on one claim and one machine, with one holder and no roles, and its holder is a worker. Work is outside the core, so the worker takes the lease before it works. A lease ends when its holder is found dead, or when its assignment gains a signed verdict and is unsigned no longer, and nothing else releases it. Two machines can be worked on one claim at once, each under its own lease, and one signed verdict counts in every reconciliation that trusts its machine and its key, so an assignment is worked once however many readers trust both.
+
+Every property of a system is the intersection of a safety property, that nothing bad happens, and a liveness property, that something good eventually happens [6]. The lease's safety is that one worker at a time works one claim for one machine, and it needs no clock: the fencing token gives it at the resource, and possession gives it across stores (Many stores). The lease's liveness is that the work of a worker that died is taken up again, and it needs a failure detector, a means of finding the holder dead [8]. On one kernel the detector is exact, since the kernel sees a process end and frees what the process held. Between hosts no detector is exact: with no bound on how long a step or a message takes, a host that crashed cannot be told from one that is slow, and every protocol for agreement can fail to end, even with only one faulty process [7]. Partial synchrony, a bound that holds from some unknown time on, "lies between the cases of a synchronous system and an asynchronous system" [9], and under it a period with no word from the holder stands for the holder's death. A lease in the literature is a lock granted for such a period [10], and between hosts a file lock is one too: "The purpose of a lease is to allow a server to remove stale locks that are held by a client that has crashed or is otherwise unreachable" [11].
+
+A lease therefore takes one of two forms, by where its workers run, and the design holds both:
+
+| Form | Its workers | The holder is found dead | Clock |
+|---|---|---|---|
+| A lock held by the worker's process | On the store's host | When the process ends, by the kernel | None |
+| A lock held for a period | On hosts that share the store | When its period passes with no renewal | The store's one clock |
+
+In the second form, the worker calls `lease` with the period within which it will call again, and each later call that shows the lease's fencing token renews it. The period is the worker's argument, since only the worker knows how long a step of its work takes.
 
 Each taking of a lease on a claim and a machine carries a number that only grows, a fencing token: "a fencing token is simply a number that increases (e.g. incremented by the lock service)" [1]. `lease` gives the token to the worker, and the worker shows it to the resource it acts on, which checks it, since "this requires the storage server to take an active role in checking tokens, and rejecting any writes on which the token has gone backwards" [1]. The log never checks a lease: `sign` takes a verdict whatever became of its worker's lease. A person present takes no lease.
 
@@ -696,7 +707,7 @@ A machine reaches its verdict by computing, by asking a model, or by asking a pe
 | exit 1 | a verdict of reject, which whoever ran the machine signs |
 | any other exit, a signal, or the time limit | no verdict: nothing is signed, and the assignment is unsigned still |
 
-Whoever runs a machine bounds the run. The machine leads its own process group, and when it exits, whatever it left in its group is killed. A run has a time limit, which is the runner's: at the limit, SIGTERM goes to the group, then SIGKILL after a grace.
+Whoever runs a machine bounds the run. The machine leads its own process group, and when it exits, whatever it left in its group is killed. A run has a time limit, which is the runner's, since whether a machine ever ends cannot be decided [12]: at the limit, SIGTERM goes to the group, then SIGKILL after a grace.
 
 A person's machine shows the claim and asks the person, as `follows` asks a model. It holds no key and checks no signature: a verdict is a person's by the key that signs it. A machine meant for one person carries that person's name, the id of the person's key, in its bytes, so it is another machine than every other person's, and an assignment to it says who is to judge. Anyone can run it, and its verdict counts for a reader only under a key the reader trusts. A person who changes keys revises their machine, and the revision carries their assignments forward.
 
@@ -739,7 +750,7 @@ A worker is an interface, and its loop is its own:
 
 1. Read a reconciliation of the store as it is, with the worker's machines and keys, the worker's own key among them. Take an unsigned assignment in the worker's query whose claim has every premise accepted. If there is none, stop.
 2. Take the lease of the claim and the machine, or go to 1 when another worker holds it.
-3. Do the work, renewing the lease, and `sign` the verdict with the worker's key.
+3. Do the work, holding the lease, and `sign` the verdict with the worker's key.
 4. Go to 1.
 
 The readings do not depend on the order of the signed verdicts, so a worker takes assignments in any order. Each pass reads the store again, so an assignment that a signed verdict makes ready is also worked. In one pass a worker does not run again a machine that gave no verdict on a claim, since a pass has to end. A machine that asks a person asks whoever is at the worker's terminal, so a person works their own unsigned assignments by starting a worker. The core starts no worker; when to work, and how much, belongs to whoever starts one.
@@ -906,3 +917,10 @@ A store is found as git finds `.git`: a command opens the nearest store up from 
 [3] [Hellerstein and Alvaro, "Keeping CALM: When Distributed Consistency Is Easy"](https://arxiv.org/abs/1901.01930)
 [4] `test(1)`, EXIT STATUS, in the macOS manual at `/usr/share/man/man1/test.1` (no URL)
 [5] `ssh-keygen(1)`, `-Y sign`, in the macOS manual at `/usr/share/man/man1/ssh-keygen.1` (no URL)
+[6] [Alpern and Schneider, "Defining Liveness"](https://doi.org/10.1016/0020-0190(85)90056-0)
+[7] [Fischer, Lynch, and Paterson, "Impossibility of Distributed Consensus with One Faulty Process"](https://doi.org/10.1145/3149.214121)
+[8] [Chandra and Toueg, "Unreliable Failure Detectors for Reliable Distributed Systems"](https://doi.org/10.1145/226643.226647)
+[9] [Dwork, Lynch, and Stockmeyer, "Consensus in the Presence of Partial Synchrony"](https://doi.org/10.1145/42282.42283)
+[10] [Gray and Cheriton, "Leases: An Efficient Fault-Tolerant Mechanism for Distributed File Cache Consistency"](https://doi.org/10.1145/74850.74870)
+[11] [Haynes and Noveck, eds., "Network File System (NFS) Version 4 Protocol", RFC 7530, section 9.5](https://www.rfc-editor.org/rfc/rfc7530#section-9.5)
+[12] [Turing, "On Computable Numbers, with an Application to the Entscheidungsproblem"](https://doi.org/10.1112/plms/s2-42.1.230)
