@@ -32,8 +32,8 @@ pub fn lease(store: &mut Store, claim: &str, machine: &str) -> Result<Lease> {
         .write(|conn| {
             conn.0
                 .query_row(
-                    "INSERT INTO fence (claim, machine, token) VALUES (?1, ?2, 1)
-                     ON CONFLICT (claim, machine) DO UPDATE SET token = fence.token + 1
+                    "INSERT INTO lease (claim, machine, token) VALUES (?1, ?2, 1)
+                     ON CONFLICT (claim, machine) DO UPDATE SET token = lease.token + 1
                      RETURNING token",
                     params![claim, machine],
                     |r| r.get(0),
@@ -47,7 +47,7 @@ pub fn leases(store: &Store) -> Result<BTreeSet<(String, String)>> {
     store
         .read(|conn| {
             conn.0
-                .prepare("SELECT claim, machine FROM fence")?
+                .prepare("SELECT claim, machine FROM lease")?
                 .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
                 .collect::<rusqlite::Result<Vec<(String, String)>>>()
                 .map_err(Error::from)
