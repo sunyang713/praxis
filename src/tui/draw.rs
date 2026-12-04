@@ -1,11 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Drawing {
-    Tree,
-    Layers,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Row {
     pub claim: String,

@@ -86,9 +86,7 @@ fn actions(conn: &Store) -> Vec<Action> {
 }
 
 fn written(conn: &mut Store, me: &praxis::Person, entry: &Claim) -> String {
-    praxis::by(me, |by| praxis_core::claim(conn, entry, by))
-        .unwrap()
-        .id
+    praxis::by(me, |by| praxis_core::claim(conn, entry, by)).unwrap()
 }
 
 fn store(name: &str, premises: usize) -> (Store, PathBuf) {
@@ -263,7 +261,7 @@ fn time_mode_prints_the_action_read_beside_the_query() {
     .unwrap();
     let line: Vec<String> = actions(&conn)
         .iter()
-        .map(|action| praxis::short(&action.id))
+        .map(|action| praxis::abbrev(&action.id))
         .collect();
     let live = line.last().cloned().unwrap();
     let at = |n: usize| format!("at {} of {live}, read-only", line.get(n).unwrap());
@@ -280,7 +278,7 @@ fn time_mode_prints_the_action_read_beside_the_query() {
         shown.contains(&format!(
             "{} sign px-2 {} accepted",
             at(6),
-            praxis::short(&tester(&dir).id)
+            praxis::abbrev(&tester(&dir).id)
         )),
         "{shown}"
     );
@@ -610,12 +608,12 @@ fn a_meaning_word_takes_its_states_color_and_the_rest_stays_plain() {
         ("claim    px-1".to_owned(), 0, Color::Reset),
         ("sign     px-1".to_owned(), 0, Color::Reset),
         (
-            format!("{}  accepted", praxis::short(&tester(&dir).id)),
+            format!("{}  accepted", praxis::abbrev(&tester(&dir).id)),
             10,
             Color::Green,
         ),
         (
-            format!("{}  rejected", praxis::short(&praxis::id(&another()))),
+            format!("{}  rejected", praxis::abbrev(&praxis::id(&another()))),
             10,
             Color::Red,
         ),
@@ -647,7 +645,7 @@ fn the_bar_names_the_open_store_when_it_fits() {
     let (conn, dir) = store("named", 0);
     let tail = format!(
         "tag default · live {}",
-        praxis::short(&actions(&conn).last().unwrap().id)
+        praxis::abbrev(&actions(&conn).last().unwrap().id)
     );
     let state = home(&conn, &dir);
     let wide = bar(&state, 120);

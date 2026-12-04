@@ -56,9 +56,7 @@ fn gives(premises: &[&String], conclusion: Option<&String>) -> Claim {
 }
 
 fn claim(store: &mut Store, me: &praxis::Person, entry: &Claim) -> String {
-    praxis::by(me, |by| praxis_core::claim(store, entry, by))
-        .unwrap()
-        .id
+    praxis::by(me, |by| praxis_core::claim(store, entry, by)).unwrap()
 }
 
 fn accepts(store: &Store, machine: &str, key: &str) -> BTreeSet<(String, String)> {
@@ -217,8 +215,7 @@ fn diff_prints_each_claim_made_worse_with_its_reason_and_its_cause() {
             by,
         )
     })
-    .unwrap()
-    .id;
+    .unwrap();
     accept(&mut store, &ten);
     let after = last(&store);
     let (printed, err, code) = praxis(&root, &root, &["diff", &before, &after]);

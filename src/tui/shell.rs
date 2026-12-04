@@ -84,13 +84,13 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                 .and_then(|me| match write {
                     Write::Claim(statement) => {
                         crate::by(&me, |by| claim(store, &stated(statement), by))
-                            .map(|wrote| Some(wrote.id))
+                            .map(Some)
                             .map_err(|e| e.to_string())
                     }
                     Write::Revise { of, statement } => crate::by(&me, |by| {
                         revise(store, &Revision::Claim(stated(statement)), &[of], by)
                     })
-                    .map(|wrote| Some(wrote.id))
+                    .map(Some)
                     .map_err(|e| e.to_string()),
                 })
                 .map_or_else(
@@ -120,7 +120,7 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                                 .map(|claim| crate::label(&state.read.reconciliation, claim))
                                 .collect::<Vec<_>>()
                                 .join(" "),
-                            crate::short(&machine),
+                            crate::abbrev(&machine),
                             if state.read.reconciliation.machines.contains(&machine) {
                                 String::new()
                             } else {

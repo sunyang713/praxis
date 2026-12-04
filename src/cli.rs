@@ -59,7 +59,7 @@ fn options(args: &[String], parsed: Options) -> Options {
 
 fn statement(read: &Reconciliation, claim: &str) -> String {
     read.claims.get(claim).map_or_else(
-        || crate::short(claim),
+        || crate::abbrev(claim),
         |entry| {
             if entry.premises.is_empty() {
                 String::from_utf8_lossy(&entry.statement).into_owned()
@@ -167,7 +167,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                                 Cause::Verdict { claim, machine }
                                 | Cause::Machine { claim, machine }
                                 | Cause::Key { claim, machine, .. } => {
-                                    (stated(claim), Some(crate::short(machine)))
+                                    (stated(claim), Some(crate::abbrev(machine)))
                                 }
                             })
                             .fold(BTreeMap::new(), |causes, (claim, machine)| {
@@ -230,8 +230,8 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
             }
             ("assign", [claim, machine]) => {
                 let machine = crate::machine(machine, &start)?;
-                let wrote = crate::by(&me?, |by| assign(&mut store, claim, &machine, by))?;
-                Ok((vec![wrote.id], Clean::Yes))
+                let assigned = crate::by(&me?, |by| assign(&mut store, claim, &machine, by))?;
+                Ok((vec![assigned], Clean::Yes))
             }
             _ => Err(USAGE.into()),
         }

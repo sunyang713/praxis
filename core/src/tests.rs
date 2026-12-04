@@ -81,9 +81,7 @@ fn gives(premises: &[&String], conclusion: Option<&String>) -> Claim {
 }
 
 fn claim(store: &mut Store, entry: &Claim) -> String {
-    by(&writer(), |by| crate::claim(store, entry, by))
-        .unwrap()
-        .id
+    by(&writer(), |by| crate::claim(store, entry, by)).unwrap()
 }
 
 fn revise(store: &mut Store, entry: &Claim, supersedes: &[&String], key: &Keyed) -> String {
@@ -92,13 +90,10 @@ fn revise(store: &mut Store, entry: &Claim, supersedes: &[&String], key: &Keyed)
         crate::revise(store, &Revision::Claim(entry.clone()), &supersedes, by)
     })
     .unwrap()
-    .id
 }
 
 fn assign(store: &mut Store, claim: &str, machine: &Machine) -> String {
-    by(&writer(), |by| crate::assign(store, claim, machine, by))
-        .unwrap()
-        .id
+    by(&writer(), |by| crate::assign(store, claim, machine, by)).unwrap()
 }
 
 fn sign(
@@ -114,10 +109,9 @@ fn sign(
             assign(store, claim, machine);
             signed(store)
         }
-        wrote => wrote,
+        signed => signed,
     }
     .unwrap()
-    .id
 }
 
 fn now(store: &Store, machines: &[&Machine], keys: &[&Keyed]) -> Reconciliation {

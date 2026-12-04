@@ -58,10 +58,10 @@ pub(crate) fn read(conn: Conn<'_>) -> Result<Log> {
     })
 }
 
-pub(crate) fn append(conn: Conn<'_>, written: &[(Action, Option<Claim>)]) -> Result<()> {
-    written
+pub(crate) fn append(conn: Conn<'_>, actions: &[Action], entries: &[Claim]) -> Result<()> {
+    actions
         .iter()
-        .map(|(action, entry)| {
+        .map(|action| {
             conn.0.execute(
                 "INSERT INTO action (id, entry) VALUES (?1, ?2)",
                 params![
@@ -73,21 +73,17 @@ pub(crate) fn append(conn: Conn<'_>, written: &[(Action, Option<Claim>)]) -> Res
                         &action.signature
                     )
                 ],
-            )?;
-            entry
-                .iter()
-                .map(|entry| {
-                    conn.0.execute(
-                        "INSERT INTO claim (id, entry) VALUES (?1, ?2) ON CONFLICT DO NOTHING",
-                        params![entry.id(), entry.form()],
-                    )
-                })
-                .collect::<rusqlite::Result<Vec<usize>>>()
-                .map(drop)
-                .map_err(Error::from)
+            )
         })
-        .collect::<Result<Vec<()>>>()
+        .chain(entries.iter().map(|entry| {
+            conn.0.execute(
+                "INSERT INTO claim (id, entry) VALUES (?1, ?2) ON CONFLICT DO NOTHING",
+                params![entry.id(), entry.form()],
+            )
+        }))
+        .collect::<rusqlite::Result<Vec<usize>>>()
         .map(drop)
+        .map_err(Error::from)
 }
 
 pub(crate) fn last(actions: &[Action]) -> BTreeSet<String> {
@@ -115,7 +111,7 @@ pub(crate) fn unique<'a>(
         .map(|id| (*id).clone())
 }
 
-pub(crate) fn resolve(log: &Log, name: &str) -> Option<String> {
+pub(crate) fn resolve(log: &Log, name: &str) -> Result<String> {
     name.strip_prefix("px-")
         .and_then(|n| n.parse::<usize>().ok())
         .and_then(|n| {
@@ -126,4 +122,5 @@ pub(crate) fn resolve(log: &Log, name: &str) -> Option<String> {
         })
         .or_else(|| Some(name.to_owned()))
         .filter(|id| log.claims.contains_key(id))
+        .ok_or_else(|| Error::NoClaim(name.to_owned()))
 }

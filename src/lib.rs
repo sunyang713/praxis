@@ -60,18 +60,14 @@ pub struct Trusted {
     pub keys: BTreeSet<String>,
 }
 
-pub fn abbrev(executable: &[u8]) -> String {
-    praxis_core::hash(executable).chars().take(6).collect()
-}
-
-pub fn short(id: &str) -> String {
-    id.chars().take(8).collect()
+pub fn abbrev(id: &str) -> String {
+    format!("{id:.8}")
 }
 
 pub fn label(read: &Reconciliation, id: &str) -> String {
     read.numbers
         .get(id)
-        .map_or_else(|| short(id), |n| format!("px-{n}"))
+        .map_or_else(|| abbrev(id), |n| format!("px-{n}"))
 }
 
 pub fn named(read: &Reconciliation, name: &str) -> Result<String, String> {
@@ -348,7 +344,7 @@ pub fn worked(
                     }
                 }
             };
-            let line = format!("{} {}: {outcome}", label(&read, &claim), short(&machine));
+            let line = format!("{} {}: {outcome}", label(&read, &claim), abbrev(&machine));
             Ok(Some((claim, machine, line)))
         })();
         match step {

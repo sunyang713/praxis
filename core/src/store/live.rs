@@ -16,9 +16,7 @@ fn locked(dir: &Path, claim: &str, machine: &str) -> PathBuf {
 }
 
 pub fn lease(store: &mut Store, claim: &str, machine: &str) -> Result<Lease> {
-    let claim = store.read(|conn| {
-        log::resolve(&log::read(conn)?, claim).ok_or_else(|| Error::NoClaim(claim.to_owned()))
-    })?;
+    let claim = store.read(|conn| log::resolve(&log::read(conn)?, claim))?;
     let path = locked(&store.dir, &claim, machine);
     std::fs::create_dir_all(store.dir.join("lease"))?;
     let file = OpenOptions::new()

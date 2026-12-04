@@ -10,7 +10,7 @@ mod store;
 #[cfg(test)]
 mod tests;
 
-pub use act::{Key, Machine, Revision, Wrote, assign, claim, revise, sign, withdraw};
+pub use act::{Key, Machine, Revision, assign, claim, revise, sign, withdraw};
 pub use context::context;
 pub use entry::{Action, Claim, Type, Verdict};
 pub use query::{Name, Order, Relation, Set, Term, Unknown, query};

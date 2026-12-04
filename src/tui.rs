@@ -4,7 +4,7 @@ mod main;
 pub mod shell;
 mod view;
 
-use draw::{Drawing, Row};
+use draw::Row;
 use layer::{Layers, Toward};
 pub use main::main;
 use praxis_core::{Name, Reconciliation, Relation, Set, Term, query};
@@ -88,7 +88,7 @@ enum Way {
 struct Shape {
     name: &'static str,
     way: Way,
-    drawing: Drawing,
+    draw: fn(&Reconciliation, &[String]) -> Drawn,
     forward: &'static str,
     backward: &'static str,
 }
@@ -97,14 +97,58 @@ const SHAPES: [Shape; 2] = [
     Shape {
         name: "conclusion",
         way: Way::Up,
-        drawing: Drawing::Tree,
+        draw: |reconciliation, order| {
+            Drawn::Rows(draw::rows(
+                order,
+                &reconciliation
+                    .conclusion
+                    .iter()
+                    .map(|(claim, conclusion)| (conclusion.clone(), claim.clone()))
+                    .collect(),
+            ))
+        },
         forward: "conclusion",
         backward: "concluded by",
     },
     Shape {
         name: "premise",
         way: Way::Down,
-        drawing: Drawing::Layers,
+        draw: |reconciliation, order| {
+            let ids: BTreeMap<String, &String> = order
+                .iter()
+                .map(|claim| (crate::label(reconciliation, claim), claim))
+                .collect();
+            let labels: Vec<String> = order
+                .iter()
+                .map(|claim| crate::label(reconciliation, claim))
+                .collect();
+            let layers = layer::layout(
+                &labels,
+                &reconciliation
+                    .premise
+                    .iter()
+                    .map(|(a, b)| {
+                        (
+                            crate::label(reconciliation, a),
+                            crate::label(reconciliation, b),
+                        )
+                    })
+                    .collect(),
+            );
+            Drawn::Layers(Layers {
+                placed: layers
+                    .placed
+                    .into_iter()
+                    .map(|placed| layer::Placed {
+                        claim: ids
+                            .get(&placed.claim)
+                            .map_or_else(|| placed.claim.clone(), |id| (*id).clone()),
+                        ..placed
+                    })
+                    .collect(),
+                lines: layers.lines,
+            })
+        },
         forward: "premises",
         backward: "premise of",
     },
@@ -540,58 +584,7 @@ fn screen(state: &State) -> Screen {
         .and_then(|order| {
             active(state)
                 .ok_or_else(|| "no relation to draw".to_owned())
-                .map(|(_, name, shape)| {
-                    let pairs = state
-                        .read
-                        .reconciliation
-                        .relation(&name.to_string())
-                        .cloned()
-                        .unwrap_or_default();
-                    let edges = match shape.way {
-                        Way::Down => pairs,
-                        Way::Up => pairs.into_iter().map(|(a, b)| (b, a)).collect(),
-                    };
-                    match shape.drawing {
-                        Drawing::Tree => Drawn::Rows(draw::rows(&order, &edges)),
-                        Drawing::Layers => {
-                            let reconciliation = &state.read.reconciliation;
-                            let ids: BTreeMap<String, &String> = order
-                                .iter()
-                                .map(|claim| (crate::label(reconciliation, claim), claim))
-                                .collect();
-                            let labels: Vec<String> = order
-                                .iter()
-                                .map(|claim| crate::label(reconciliation, claim))
-                                .collect();
-                            let layers = layer::layout(
-                                &labels,
-                                &edges
-                                    .iter()
-                                    .map(|(a, b)| {
-                                        (
-                                            crate::label(reconciliation, a),
-                                            crate::label(reconciliation, b),
-                                        )
-                                    })
-                                    .collect(),
-                            );
-                            Drawn::Layers(Layers {
-                                placed: layers
-                                    .placed
-                                    .into_iter()
-                                    .map(|placed| layer::Placed {
-                                        claim: ids.get(&placed.claim).map_or_else(
-                                            || placed.claim.clone(),
-                                            |id| (*id).clone(),
-                                        ),
-                                        ..placed
-                                    })
-                                    .collect(),
-                                lines: layers.lines,
-                            })
-                        }
-                    }
-                })
+                .map(|(_, _, shape)| (shape.draw)(&state.read.reconciliation, &order))
         })
         .unwrap_or_else(Drawn::Failed);
     let nodes: Vec<(usize, String)> = match &drawn {

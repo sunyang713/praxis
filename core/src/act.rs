@@ -18,24 +18,11 @@ pub enum Revision {
     Machine(Vec<u8>),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Wrote {
-    pub action: Option<String>,
-    pub id: String,
-}
-
 #[derive(Clone, Copy)]
 pub struct Key<'a> {
     pub id: &'a str,
     pub signature: &'a dyn Fn(&[u8]) -> std::io::Result<Vec<u8>>,
 }
-
-enum Named {
-    Entry(String),
-    Action,
-}
-
-type Written = Vec<(Type, Option<Claim>)>;
 
 fn hash(conn: Conn<'_>, machine: &Machine) -> Result<String> {
     match machine {
@@ -49,58 +36,88 @@ fn hash(conn: Conn<'_>, machine: &Machine) -> Result<String> {
     }
 }
 
-fn acted(
+fn sealed(by: &Key<'_>, after: BTreeSet<String>, r#type: Type) -> Result<Action> {
+    let refused = |why: String| {
+        Error::Refused(Refusal::Signature {
+            key: by.id.to_owned(),
+            why,
+        })
+    };
+    let lines = entry::lines(&after, &r#type, by.id);
+    let signature =
+        SshSig::from_pem((by.signature)(lines.as_bytes())?).map_err(|e| refused(e.to_string()))?;
+    let public = signature.public_key();
+    (cas::hex(public.fingerprint(HashAlg::Sha256).as_bytes()) == by.id)
+        .then_some(())
+        .ok_or_else(|| refused("the signature is another key's".to_owned()))
+        .and_then(|()| {
+            PublicKey::from(public.clone())
+                .verify("praxis", lines.as_bytes(), &signature)
+                .map_err(|e| refused(e.to_string()))
+        })?;
+    let bytes = signature.encode_vec().map_err(|e| refused(e.to_string()))?;
+    Ok(Action::new(
+        after,
+        r#type,
+        by.id.to_owned(),
+        cas::hex(&bytes),
+    ))
+}
+
+fn acted<T>(
     store: &mut Store,
     by: &Key<'_>,
-    act: impl FnOnce(Conn<'_>, &Log) -> Result<(Written, Named)>,
-) -> Result<Wrote> {
+    act: impl FnOnce(Conn<'_>, &Log) -> Result<(T, Vec<Type>, Vec<Claim>)>,
+) -> Result<T> {
     store.write(|conn| {
         let log = log::read(conn)?;
-        let (written, named) = act(conn, &log)?;
-        let refused = |why: String| {
-            Error::Refused(Refusal::Signature {
-                key: by.id.to_owned(),
-                why,
-            })
-        };
-        let written = written.into_iter().try_fold(
-            Vec::new(),
-            |written: Vec<(Action, Option<Claim>)>, (r#type, entry)| -> Result<_> {
-                let after = written.last().map_or_else(
-                    || log::last(&log.actions),
-                    |(action, _)| BTreeSet::from([action.id.clone()]),
-                );
-                let lines = entry::lines(&after, &r#type, by.id);
-                let signature = SshSig::from_pem((by.signature)(lines.as_bytes())?)
-                    .map_err(|e| refused(e.to_string()))?;
-                let public = signature.public_key();
-                (cas::hex(public.fingerprint(HashAlg::Sha256).as_bytes()) == by.id)
-                    .then_some(())
-                    .ok_or_else(|| refused("the signature is another key's".to_owned()))
-                    .and_then(|()| {
-                        PublicKey::from(public.clone())
-                            .verify("praxis", lines.as_bytes(), &signature)
-                            .map_err(|e| refused(e.to_string()))
-                    })?;
-                let bytes = signature.encode_vec().map_err(|e| refused(e.to_string()))?;
-                let action = Action::new(after, r#type, by.id.to_owned(), cas::hex(&bytes));
-                Ok(written.into_iter().chain([(action, entry)]).collect())
+        let (made, types, entries) = act(conn, &log)?;
+        let (actions, _, _) = types.into_iter().try_fold(
+            (
+                Vec::new(),
+                log::last(&log.actions),
+                log.claims.keys().cloned().collect::<BTreeSet<String>>(),
+            ),
+            |(actions, after, known): (Vec<Action>, BTreeSet<String>, BTreeSet<String>),
+             r#type|
+             -> Result<_> {
+                let named: BTreeSet<String> = match &r#type {
+                    Type::Claim { claim } => BTreeSet::from([claim.clone()]),
+                    Type::Revise { .. }
+                    | Type::Assign { .. }
+                    | Type::Withdraw { .. }
+                    | Type::Sign { .. } => BTreeSet::new(),
+                };
+                if named.is_subset(&known) && !named.is_empty() {
+                    Ok((actions, after, known))
+                } else {
+                    sealed(by, after, r#type)
+                        .map(|action| {
+                            (
+                                BTreeSet::from([action.id.clone()]),
+                                actions.into_iter().chain([action]).collect(),
+                            )
+                        })
+                        .map(|(after, actions)| (actions, after, &known | &named))
+                }
             },
         )?;
-        log::append(conn, &written)?;
-        let action = written.last().map(|(action, _)| action.id.clone());
-        Ok(Wrote {
-            id: match named {
-                Named::Entry(id) => id,
-                Named::Action => action.clone().unwrap_or_default(),
-            },
-            action,
-        })
+        log::append(conn, &actions, &entries)?;
+        Ok(made)
     })
 }
 
-fn claimed(log: &Log, name: &str) -> Result<String> {
-    log::resolve(log, name).ok_or_else(|| Error::NoClaim(name.to_owned()))
+fn one(
+    store: &mut Store,
+    by: &Key<'_>,
+    act: impl FnOnce(Conn<'_>, &Log) -> Result<Type>,
+) -> Result<String> {
+    store.write(|conn| {
+        let log = log::read(conn)?;
+        let action = sealed(by, log::last(&log.actions), act(conn, &log)?)?;
+        log::append(conn, std::slice::from_ref(&action), &[])?;
+        Ok(action.id)
+    })
 }
 
 fn shaped(log: &Log, entry: &Claim) -> Result<Claim> {
@@ -109,12 +126,12 @@ fn shaped(log: &Log, entry: &Claim) -> Result<Claim> {
         premises: entry
             .premises
             .iter()
-            .map(|premise| claimed(log, premise))
+            .map(|premise| log::resolve(log, premise))
             .collect::<Result<_>>()?,
         conclusion: entry
             .conclusion
             .as_deref()
-            .map(|conclusion| claimed(log, conclusion))
+            .map(|conclusion| log::resolve(log, conclusion))
             .transpose()?,
     };
     match (
@@ -141,27 +158,12 @@ fn shaped(log: &Log, entry: &Claim) -> Result<Claim> {
     .map(|()| entry)
 }
 
-fn made(claims: &BTreeMap<String, Claim>, entry: &Claim) -> Written {
-    let id = entry.id();
-    if claims.contains_key(&id) {
-        Vec::new()
-    } else {
-        vec![(Type::Claim { claim: id }, Some(entry.clone()))]
-    }
-}
-
-pub fn claim(store: &mut Store, entry: &Claim, by: &Key<'_>) -> Result<Wrote> {
+pub fn claim(store: &mut Store, entry: &Claim, by: &Key<'_>) -> Result<String> {
     acted(store, by, |_, log| {
         let entry = shaped(log, entry)?;
-        Ok((made(&log.claims, &entry), Named::Entry(entry.id())))
+        let id = entry.id();
+        Ok((id.clone(), vec![Type::Claim { claim: id }], vec![entry]))
     })
-}
-
-struct Built {
-    frontier: Vec<(String, BTreeSet<String>)>,
-    claims: BTreeMap<String, Claim>,
-    superseded: BTreeSet<String>,
-    written: Written,
 }
 
 fn led(log: &Log) -> BTreeSet<(String, String)> {
@@ -190,7 +192,7 @@ pub fn revise(
     revision: &Revision,
     supersedes: &[String],
     by: &Key<'_>,
-) -> Result<Wrote> {
+) -> Result<String> {
     acted(store, by, |conn, log| {
         let machines: BTreeSet<&String> = log
             .actions
@@ -220,124 +222,124 @@ pub fn revise(
                 let of: BTreeSet<String> = supersedes
                     .iter()
                     .map(|name| {
-                        log::resolve(log, name).ok_or_else(|| {
+                        log::resolve(log, name).map_err(|e| {
                             if machines.contains(name) {
                                 Error::Refused(Refusal::RevisionAcrossKinds(name.clone()))
                             } else {
-                                Error::NoClaim(name.clone())
+                                e
                             }
                         })
                     })
                     .collect::<Result<_>>()?;
                 itself(&id, &of)?;
-                let start = Built {
-                    frontier: vec![(id.clone(), of.clone())],
-                    claims: log
-                        .claims
+                let start = (
+                    vec![(id.clone(), of.clone())],
+                    log.claims
                         .iter()
                         .map(|(claim, named)| (claim.clone(), named.clone()))
                         .chain([(id.clone(), entry.clone())])
-                        .collect(),
-                    superseded: led(log)
+                        .collect::<BTreeMap<String, Claim>>(),
+                    led(log)
                         .into_iter()
                         .map(|(_, superseded)| superseded)
                         .chain(of.iter().cloned())
-                        .collect(),
-                    written: made(&log.claims, &entry)
-                        .into_iter()
-                        .chain([(
-                            Type::Revise {
-                                revision: id.clone(),
-                                supersedes: of,
-                            },
-                            None,
-                        )])
-                        .collect(),
-                };
-                let written = std::iter::successors(Some(start), |built| {
-                    (!built.frontier.is_empty()).then(|| {
-                        built.frontier.iter().fold(
-                            Built {
-                                frontier: Vec::new(),
-                                claims: built.claims.clone(),
-                                superseded: built.superseded.clone(),
-                                written: built.written.clone(),
-                            },
-                            |step, (revision, of)| {
-                                step.claims.clone().into_iter().fold(
-                                    step,
-                                    |step, (claim, named)| {
-                                        if claim == *revision
-                                            || named.premises.is_disjoint(of)
-                                            || step.superseded.contains(&claim)
-                                        {
-                                            step
-                                        } else {
-                                            let again = Claim {
-                                                premises: named
-                                                    .premises
-                                                    .iter()
-                                                    .map(|premise| {
-                                                        if of.contains(premise) {
-                                                            revision.clone()
-                                                        } else {
-                                                            premise.clone()
-                                                        }
-                                                    })
-                                                    .collect(),
-                                                ..named
-                                            };
-                                            let again_id = again.id();
-                                            Built {
-                                                frontier: step
-                                                    .frontier
-                                                    .into_iter()
-                                                    .chain([(
-                                                        again_id.clone(),
-                                                        BTreeSet::from([claim.clone()]),
-                                                    )])
-                                                    .collect(),
-                                                written: step
-                                                    .written
-                                                    .into_iter()
-                                                    .chain(made(&step.claims, &again))
-                                                    .chain([(
-                                                        Type::Revise {
-                                                            revision: again_id.clone(),
-                                                            supersedes: BTreeSet::from([
-                                                                claim.clone()
-                                                            ]),
-                                                        },
-                                                        None,
-                                                    )])
-                                                    .collect(),
-                                                claims: step
-                                                    .claims
-                                                    .into_iter()
-                                                    .chain([(again_id, again)])
-                                                    .collect(),
-                                                superseded: step
-                                                    .superseded
-                                                    .into_iter()
-                                                    .chain([claim])
-                                                    .collect(),
+                        .collect::<BTreeSet<String>>(),
+                    vec![
+                        Type::Claim { claim: id.clone() },
+                        Type::Revise {
+                            revision: id.clone(),
+                            supersedes: of,
+                        },
+                    ],
+                    vec![entry],
+                );
+                let (types, entries) = std::iter::successors(
+                    Some(start),
+                    |(frontier, claims, superseded, types, entries)| {
+                        (!frontier.is_empty()).then(|| {
+                            frontier.iter().fold(
+                                (
+                                    Vec::new(),
+                                    claims.clone(),
+                                    superseded.clone(),
+                                    types.clone(),
+                                    entries.clone(),
+                                ),
+                                |(frontier, claims, superseded, types, entries), (revision, of)| {
+                                    claims.clone().into_iter().fold(
+                                        (frontier, claims, superseded, types, entries),
+                                        |(frontier, claims, superseded, types, entries),
+                                         (claim, named)| {
+                                            if claim == *revision
+                                                || named.premises.is_disjoint(of)
+                                                || superseded.contains(&claim)
+                                            {
+                                                (frontier, claims, superseded, types, entries)
+                                            } else {
+                                                let again = Claim {
+                                                    premises: named
+                                                        .premises
+                                                        .iter()
+                                                        .map(|premise| {
+                                                            if of.contains(premise) {
+                                                                revision.clone()
+                                                            } else {
+                                                                premise.clone()
+                                                            }
+                                                        })
+                                                        .collect(),
+                                                    ..named
+                                                };
+                                                let again_id = again.id();
+                                                (
+                                                    frontier
+                                                        .into_iter()
+                                                        .chain([(
+                                                            again_id.clone(),
+                                                            BTreeSet::from([claim.clone()]),
+                                                        )])
+                                                        .collect(),
+                                                    claims
+                                                        .into_iter()
+                                                        .chain([(again_id.clone(), again.clone())])
+                                                        .collect(),
+                                                    superseded
+                                                        .into_iter()
+                                                        .chain([claim.clone()])
+                                                        .collect(),
+                                                    types
+                                                        .into_iter()
+                                                        .chain([
+                                                            Type::Claim {
+                                                                claim: again_id.clone(),
+                                                            },
+                                                            Type::Revise {
+                                                                revision: again_id,
+                                                                supersedes: BTreeSet::from([claim]),
+                                                            },
+                                                        ])
+                                                        .collect(),
+                                                    entries.into_iter().chain([again]).collect(),
+                                                )
                                             }
-                                        }
-                                    },
-                                )
-                            },
-                        )
-                    })
-                })
-                .fold(Vec::new(), |_, built| built.written);
-                Ok((written, Named::Entry(id)))
+                                        },
+                                    )
+                                },
+                            )
+                        })
+                    },
+                )
+                .fold((Vec::new(), Vec::new()), |_, (_, _, _, types, entries)| {
+                    (types, entries)
+                });
+                Ok((id, types, entries))
             }
             Revision::Machine(command) => {
                 let id = cas::put(conn, command)?;
                 let of: BTreeSet<String> = supersedes
                     .iter()
                     .map(|name| {
-                        if log::resolve(log, name).is_some() {
+                        if log::resolve(log, name).is_ok() {
                             Err(Error::Refused(Refusal::RevisionAcrossKinds(name.clone())))
                         } else {
                             hash(conn, &Machine::Hash(name.clone()))
@@ -346,58 +348,44 @@ pub fn revise(
                     .collect::<Result<_>>()?;
                 itself(&id, &of)?;
                 Ok((
-                    vec![(
-                        Type::Revise {
-                            revision: id.clone(),
-                            supersedes: of,
-                        },
-                        None,
-                    )],
-                    Named::Entry(id),
+                    id.clone(),
+                    vec![Type::Revise {
+                        revision: id,
+                        supersedes: of,
+                    }],
+                    Vec::new(),
                 ))
             }
         }
     })
 }
 
-pub fn assign(store: &mut Store, claim: &str, machine: &Machine, by: &Key<'_>) -> Result<Wrote> {
-    acted(store, by, |conn, log| {
-        Ok((
-            vec![(
-                Type::Assign {
-                    claim: claimed(log, claim)?,
-                    machine: hash(conn, machine)?,
-                },
-                None,
-            )],
-            Named::Action,
-        ))
+pub fn assign(store: &mut Store, claim: &str, machine: &Machine, by: &Key<'_>) -> Result<String> {
+    one(store, by, |conn, log| {
+        Ok(Type::Assign {
+            claim: log::resolve(log, claim)?,
+            machine: hash(conn, machine)?,
+        })
     })
 }
 
-pub fn withdraw(store: &mut Store, assigns: &[String], by: &Key<'_>) -> Result<Wrote> {
-    acted(store, by, |_, log| {
+pub fn withdraw(store: &mut Store, assigns: &[String], by: &Key<'_>) -> Result<String> {
+    one(store, by, |_, log| {
         let assigned: Vec<&String> = log
             .actions
             .iter()
             .filter(|action| matches!(action.r#type, Type::Assign { .. }))
             .map(|action| &action.id)
             .collect();
-        Ok((
-            vec![(
-                Type::Withdraw {
-                    assigns: assigns
-                        .iter()
-                        .map(|assign| {
-                            log::unique(assigned.iter().copied(), assign)
-                                .ok_or_else(|| Error::Refused(Refusal::NotAnAssign(assign.clone())))
-                        })
-                        .collect::<Result<_>>()?,
-                },
-                None,
-            )],
-            Named::Action,
-        ))
+        Ok(Type::Withdraw {
+            assigns: assigns
+                .iter()
+                .map(|assign| {
+                    log::unique(assigned.iter().copied(), assign)
+                        .ok_or_else(|| Error::Refused(Refusal::NotAnAssign(assign.clone())))
+                })
+                .collect::<Result<_>>()?,
+        })
     })
 }
 
@@ -407,9 +395,9 @@ pub fn sign(
     machine: &Machine,
     verdict: Verdict,
     by: &Key<'_>,
-) -> Result<Wrote> {
-    acted(store, by, |conn, log| {
-        let claim = claimed(log, claim)?;
+) -> Result<String> {
+    one(store, by, |conn, log| {
+        let claim = log::resolve(log, claim)?;
         let machine = hash(conn, machine)?;
         let signed = log.actions.iter().any(|action| {
             action.key == by.id
@@ -446,17 +434,11 @@ pub fn sign(
                 claim,
             })),
             (false, false) => Err(Error::Refused(Refusal::NoAssign { machine, claim })),
-            (false, true) => Ok((
-                vec![(
-                    Type::Sign {
-                        claim,
-                        machine,
-                        verdict,
-                    },
-                    None,
-                )],
-                Named::Action,
-            )),
+            (false, true) => Ok(Type::Sign {
+                claim,
+                machine,
+                verdict,
+            }),
         }
     })
 }

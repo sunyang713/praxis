@@ -19,7 +19,7 @@ fn an_entrys_id_is_the_hash_of_its_form() {
         crate::hash(format!("claim {}\0{lines}", lines.len()).as_bytes())
     );
     let again = by(&writer, |by| crate::claim(&mut store, &stated("a"), by)).unwrap();
-    assert_eq!((again.action, again.id), (None, a.clone()));
+    assert_eq!(again, a);
     let actions = now(&store, &[], &[]).actions;
     let [first, second] = [0, 1].map(|at| actions.get(at).unwrap());
     let form = format!(
@@ -46,9 +46,7 @@ fn the_log_refuses_what_breaks_an_entrys_shape() {
     let none = "0".repeat(64);
     let refused = |refusal: Refusal| Err(refusal.to_string());
     let claimed = |store: &mut Store, entry: &Claim| {
-        by(&writer, |by| crate::claim(store, entry, by))
-            .map(|wrote| wrote.id)
-            .map_err(|e| e.to_string())
+        by(&writer, |by| crate::claim(store, entry, by)).map_err(|e| e.to_string())
     };
     assert_eq!(
         claimed(&mut store, &Claim::default()),
@@ -83,16 +81,13 @@ fn the_log_refuses_what_breaks_an_entrys_shape() {
         Err(Error::NoClaim(none.clone()).to_string())
     );
     assert_eq!(
-        by(&writer, |by| crate::assign(&mut store, &none, &judge, by))
-            .map(|wrote| wrote.id)
-            .map_err(|e| e.to_string()),
+        by(&writer, |by| crate::assign(&mut store, &none, &judge, by)).map_err(|e| e.to_string()),
         Err(Error::NoClaim(none.clone()).to_string())
     );
     let revised = |store: &mut Store, revision: &Revision, of: &String| {
         by(&writer, |by| {
             crate::revise(store, revision, std::slice::from_ref(of), by)
         })
-        .map(|wrote| wrote.id)
         .map_err(|e| e.to_string())
     };
     assert_eq!(
@@ -115,7 +110,6 @@ fn the_log_refuses_what_breaks_an_entrys_shape() {
             std::slice::from_ref(&first),
             by
         ))
-        .map(|wrote| wrote.id)
         .map_err(|e| e.to_string()),
         refused(Refusal::NotAnAssign(first))
     );
@@ -131,9 +125,7 @@ fn the_log_writes_no_action_its_key_did_not_sign() {
     let mut store = store("log-signature", std::process::id());
     let (writer, other) = (writer(), key(2));
     let claimed = |store: &mut Store, by: &Key<'_>| {
-        crate::claim(store, &stated("a"), by)
-            .map(|wrote| wrote.id)
-            .map_err(|e| e.to_string())
+        crate::claim(store, &stated("a"), by).map_err(|e| e.to_string())
     };
     assert_eq!(
         claimed(
@@ -185,9 +177,7 @@ fn a_key_signs_one_verdict_of_a_machine_on_a_claim_under_an_assignment() {
     let judge = machine("judge");
     let a = claim(&mut store, &stated("a"));
     let signed = |store: &mut Store, verdict: Verdict, key: &Keyed| {
-        by(key, |by| crate::sign(store, &a, &judge, verdict, by))
-            .map(|wrote| wrote.id)
-            .map_err(|e| e.to_string())
+        by(key, |by| crate::sign(store, &a, &judge, verdict, by)).map_err(|e| e.to_string())
     };
     assert_eq!(
         signed(&mut store, Verdict::Reject, &writer),

@@ -124,7 +124,7 @@ fn header(read: &Reconciliation, session: &Session) -> String {
         "at {} in the tag {}, {} machines and {} keys",
         read.actions.last().map_or_else(
             || "the empty log".to_owned(),
-            |action| crate::short(&action.id)
+            |action| crate::abbrev(&action.id)
         ),
         session.tag,
         read.machines.len(),
@@ -219,7 +219,7 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
                                 Verdict::Accept => "accept",
                                 Verdict::Reject => "reject",
                             },
-                            crate::short(machine),
+                            crate::abbrev(machine),
                             if read.machines.contains(machine) && read.keys.contains(&action.key) {
                                 ""
                             } else {
@@ -228,7 +228,7 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
                         )
                     }),
                     Type::Assign { claim: on, machine } => {
-                        (on == claim).then(|| format!("assign, machine {}", crate::short(machine)))
+                        (on == claim).then(|| format!("assign, machine {}", crate::abbrev(machine)))
                     }
                     Type::Withdraw { assigns: removed } => removed
                         .iter()
@@ -238,8 +238,8 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
                 .map(|said| {
                     format!(
                         "{} {said}, signed by the key {}",
-                        crate::short(&action.id),
-                        crate::short(&action.key)
+                        crate::abbrev(&action.id),
+                        crate::abbrev(&action.key)
                     )
                 })
             })
@@ -253,7 +253,7 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
         };
         let machines: Vec<String> = related(&read.assignment, true)
             .iter()
-            .map(|machine| crate::short(machine))
+            .map(|machine| crate::abbrev(machine))
             .collect();
         format!(
             "{}\n{} [{}]\nid: {claim}\npremises: {}\nconclusion: {}\npremise of: {}\nconcluded by: {}\nrevision of: {}\nrevised by: {}\nassigned to: {}\nstatement:\n{}\nhistory:\n{}",
@@ -283,12 +283,6 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
         (Some(_), Some(_)) | (None, None) => Err(READ.into()),
     });
     (session, answered)
-}
-
-enum Touched {
-    Claim(String),
-    On(String),
-    Nothing,
 }
 
 pub fn mutate(
@@ -326,7 +320,7 @@ pub fn mutate(
         let machined = |text: &String| crate::machine(text, &session.start);
         let tagged = |change: &dyn Fn(&Trusted, &Trusted) -> Trusted,
                       texts: &[String]|
-         -> Result<(String, Touched), Failure> {
+         -> Result<(String, BTreeSet<String>), Failure> {
             let named = texts.iter().try_fold(Trusted::default(), |named, text| {
                 crate::member(text, &session.start).map(|member| crate::joined(&named, &member))
             })?;
@@ -345,28 +339,19 @@ pub fn mutate(
                     after.machines.len(),
                     after.keys.len()
                 ),
-                Touched::Nothing,
+                BTreeSet::new(),
             ))
-        };
-        let written = |wrote: praxis_core::Wrote| {
-            wrote.action.map_or_else(
-                || "nothing written: the entry is already in the log".to_owned(),
-                |action| format!("action {action}"),
-            )
         };
         let (said, touched) = match (
             stated, supersedes, id, work, machine, trust, distrust, assigns,
         ) {
             (true, None, None, None, None, None, None, None) => {
-                let wrote = crate::by(&me()?, |by| claim(store, &entry, by))?;
-                let made = wrote.id.clone();
-                (written(wrote), Touched::Claim(made))
+                let made = crate::by(&me()?, |by| claim(store, &entry, by))?;
+                (format!("claim {made}"), BTreeSet::from([made]))
             }
             (true, Some(of), None, None, None, None, None, None) => {
-                let wrote =
-                    crate::by(&me()?, |by| revise(store, &Revision::Claim(entry), &of, by))?;
-                let made = wrote.id.clone();
-                (written(wrote), Touched::Claim(made))
+                let made = crate::by(&me()?, |by| revise(store, &Revision::Claim(entry), &of, by))?;
+                (format!("claim {made}"), BTreeSet::from([made]))
             }
             (false, None, None, Some(text), None, None, None, None) => {
                 let lines = crate::worked(
@@ -384,14 +369,14 @@ pub fn mutate(
                     } else {
                         lines.join("\n")
                     },
-                    Touched::Nothing,
+                    BTreeSet::new(),
                 )
             }
             (false, None, Some(id), None, Some(machine), None, None, None) => {
                 let on = crate::named(&before, &id)?;
                 let machine = machined(&machine)?;
-                let wrote = crate::by(&me()?, |by| assign(store, &on, &machine, by))?;
-                (written(wrote), Touched::On(on))
+                let assigned = crate::by(&me()?, |by| assign(store, &on, &machine, by))?;
+                (format!("action {assigned}"), BTreeSet::from([on]))
             }
             (false, Some(of), None, None, Some(machine), None, None, None) => {
                 let command = match machined(&machine)? {
@@ -400,10 +385,10 @@ pub fn mutate(
                         Err("a machine's revision is its bytes: a file")
                     }
                 }?;
-                let wrote = crate::by(&me()?, |by| {
+                let revised = crate::by(&me()?, |by| {
                     revise(store, &Revision::Machine(command), &of, by)
                 })?;
-                (format!("machine {}", wrote.id), Touched::Nothing)
+                (format!("machine {revised}"), BTreeSet::new())
             }
             (false, None, None, None, None, Some(texts), None, None) => {
                 tagged(&crate::joined, &texts)?
@@ -412,8 +397,8 @@ pub fn mutate(
                 tagged(&crate::parted, &texts)?
             }
             (false, None, None, None, None, None, None, Some(assigns)) => {
-                let wrote = crate::by(&me()?, |by| praxis_core::withdraw(store, &assigns, by))?;
-                (written(wrote), Touched::Nothing)
+                let withdrawn = crate::by(&me()?, |by| praxis_core::withdraw(store, &assigns, by))?;
+                (format!("action {withdrawn}"), BTreeSet::new())
             }
             _ => Err(WRITE)?,
         };
@@ -421,13 +406,9 @@ pub fn mutate(
         let members: Vec<String> = after
             .order
             .iter()
-            .filter(|id| match &touched {
-                Touched::Claim(made) => {
-                    *id == made
-                        || (after.claims.contains_key(*id) && !before.claims.contains_key(*id))
-                }
-                Touched::On(claim) => *id == claim,
-                Touched::Nothing => false,
+            .filter(|id| {
+                touched.contains(*id)
+                    || (after.claims.contains_key(*id) && !before.claims.contains_key(*id))
             })
             .cloned()
             .collect();
@@ -444,7 +425,7 @@ pub fn main(_: &[String]) -> ExitCode {
         let first = Session {
             tag: crate::TAG.to_owned(),
             person: crate::person(&home),
-            abbrev: crate::abbrev(&fs::read(env::current_exe()?)?),
+            abbrev: format!("{:.6}", praxis_core::hash(&fs::read(env::current_exe()?)?)),
             home,
             start,
         };

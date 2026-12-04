@@ -128,7 +128,7 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
                 .then(|| Span::raw(" · ").dark_gray())
                 .into_iter()
                 .chain([
-                    Span::raw(format!("{} ", crate::short(&pair.1))),
+                    Span::raw(format!("{} ", crate::abbrev(&pair.1))),
                     word(signed(reconciliation, pair).to_owned(), Style::new()),
                 ])
         })
@@ -228,7 +228,7 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
             })
             .map(|action| {
                 text(Line::from(vec![
-                    Span::raw(format!("{} ", crate::short(&action.id))).dark_gray(),
+                    Span::raw(format!("{} ", crate::abbrev(&action.id))).dark_gray(),
                     word(format!("{:<9}", action.r#type.word()), Style::new()),
                     Span::raw(change(reconciliation, action)),
                 ]))
@@ -246,9 +246,9 @@ pub(crate) fn detail(state: &State, claim: &str) -> Vec<Detail> {
                     machine,
                     verdict,
                 } if on == claim => Some(text(Line::from(vec![
-                    Span::raw(format!("{}  ", crate::short(machine))),
+                    Span::raw(format!("{}  ", crate::abbrev(machine))),
                     word(ended(*verdict).to_owned(), Style::new()),
-                    Span::raw(format!("  key {}", crate::short(&action.key))).dark_gray(),
+                    Span::raw(format!("  key {}", crate::abbrev(&action.key))).dark_gray(),
                     if reconciliation.machines.contains(machine)
                         && reconciliation.keys.contains(&action.key)
                     {
@@ -329,17 +329,17 @@ fn change(reconciliation: &Reconciliation, action: &Action) -> String {
         } => format!(
             "{} {} {}",
             crate::label(reconciliation, claim),
-            crate::short(machine),
+            crate::abbrev(machine),
             ended(*verdict)
         ),
         Type::Assign { claim, machine } => format!(
             "{} to {}",
             crate::label(reconciliation, claim),
-            crate::short(machine)
+            crate::abbrev(machine)
         ),
         Type::Withdraw { assigns } => assigns
             .iter()
-            .map(|assign| crate::short(assign))
+            .map(|assign| crate::abbrev(assign))
             .collect::<Vec<_>>()
             .join(" "),
     }
@@ -426,15 +426,15 @@ impl Widget for &State {
                 reconciliation
                     .actions
                     .last()
-                    .map_or_else(|| "empty".to_owned(), |action| crate::short(&action.id))
+                    .map_or_else(|| "empty".to_owned(), |action| crate::abbrev(&action.id))
             ))
             .dark_gray(),
             Time::At(action) => Span::raw(format!(
                 "{tag} · at {} of {}, read-only",
-                crate::short(action),
+                crate::abbrev(action),
                 self.actions
                     .last()
-                    .map_or_else(String::new, |last| crate::short(last))
+                    .map_or_else(String::new, |last| crate::abbrev(last))
             ))
             .black()
             .on_yellow(),
@@ -517,7 +517,7 @@ impl Widget for &State {
                             ),
                             Style::new(),
                         ),
-                        Span::raw(format!(" {}  ", crate::short(machine))),
+                        Span::raw(format!(" {}  ", crate::abbrev(machine))),
                         Span::raw(format!(
                             "{} · {} · {}",
                             counted(of(&wide.assignment), "claim"),
@@ -716,7 +716,7 @@ impl Widget for &State {
                 [
                     line(Line::from(
                         [
-                            Some(Span::raw(crate::short(machine)).bold()),
+                            Some(Span::raw(crate::abbrev(machine)).bold()),
                             Some(Span::raw("  ")),
                             Some(if reconciliation.machines.contains(machine) {
                                 word("trusted".to_owned(), Style::new())
