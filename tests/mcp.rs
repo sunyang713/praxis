@@ -1,5 +1,5 @@
 use praxis::mcp::{Session, respond};
-use praxis_core::{Place, Store};
+use praxis_core::Store;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -16,7 +16,7 @@ fn store(name: &str) -> (Store, PathBuf) {
         .status()
         .unwrap();
     assert_eq!(keyed.code(), Some(0));
-    (praxis_core::open(Place::At(&dir)).unwrap(), dir)
+    (praxis_core::open(&dir).unwrap(), dir)
 }
 
 fn session(dir: &Path) -> Session {

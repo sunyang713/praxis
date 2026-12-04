@@ -1,7 +1,7 @@
 use crate::{Person, Worker};
 use praxis_core::{
-    Claim, Place, Reconciliation, Revision, Store, Term, Type, Verdict, assign, claim, last,
-    leases, open, query, revise,
+    Claim, Reconciliation, Revision, Store, Term, Type, Verdict, assign, claim, last, leases, open,
+    query, revise,
 };
 use serde::Deserialize;
 use serde_json::error::Category;
@@ -440,10 +440,7 @@ pub fn main(_: &[String]) -> ExitCode {
     let ran = (|| -> Result<(), Failure> {
         let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
         let start = env::current_dir()?;
-        let mut store = open(Place::Nearest {
-            start: &start,
-            home: &home,
-        })?;
+        let mut store = open(praxis_core::discover(&start, &home))?;
         let first = Session {
             tag: crate::TAG.to_owned(),
             person: crate::person(&home),

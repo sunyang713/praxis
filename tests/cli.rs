@@ -1,5 +1,5 @@
 use praxis::work::{End, run};
-use praxis_core::{Claim, Machine, Place, Revision, Store, Verdict};
+use praxis_core::{Claim, Machine, Revision, Store, Verdict};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -88,7 +88,7 @@ fn trust_assign_and_work_find_the_store_from_where_they_start() {
     let project = root.join("project");
     let deep = project.join("a/b");
     std::fs::create_dir_all(&deep).unwrap();
-    let mut store = praxis_core::open(Place::At(&project)).unwrap();
+    let mut store = praxis_core::open(&project).unwrap();
     let [first, second, third] = ["Peak load is 60,000", "Capacity is 100,000", "2 + 2 = 5"]
         .map(|statement| claim(&mut store, &me, &stated(statement)));
     let script = "#!/bin/sh\ncat >/dev/null\nexit 0\n";
@@ -187,7 +187,7 @@ fn trust_assign_and_work_find_the_store_from_where_they_start() {
 fn diff_prints_each_claim_made_worse_with_its_reason_and_its_cause() {
     let root = root("diff");
     let me = keyed(&root.join("home"));
-    let mut store = praxis_core::open(Place::At(&root)).unwrap();
+    let mut store = praxis_core::open(&root).unwrap();
     let accept = |store: &mut Store, id: &String| {
         praxis::by(&me, |by| praxis_core::assign(store, id, &me.machine, by)).unwrap();
         praxis::by(&me, |by| {
@@ -262,7 +262,7 @@ fn a_persons_machine_carries_the_key_id_and_asks_at_a_terminal() {
         Some(me.key.as_bytes()),
         "the person's name, the key's id, ends the machine's bytes"
     );
-    let mut store = praxis_core::open(Place::At(&root)).unwrap();
+    let mut store = praxis_core::open(&root).unwrap();
     let first = claim(&mut store, &me, &stated("The fleet has 100 nodes"));
     praxis::by(&me, |by| {
         praxis_core::assign(&mut store, &first, &me.machine, by)
@@ -325,7 +325,7 @@ fn a_store_of_an_earlier_schema_is_refused_and_left_unwritten() {
 fn a_run_holds_its_lease_after_its_worker_is_killed() {
     let root = root("orphan");
     let me = keyed(&root.join("home"));
-    let mut store = praxis_core::open(Place::At(&root)).unwrap();
+    let mut store = praxis_core::open(&root).unwrap();
     let first = claim(&mut store, &me, &stated("The fleet has 100 nodes"));
     let script = "#!/bin/sh\ncat >/dev/null\ntouch started\nsleep 3\n";
     std::fs::write(root.join("sleeps"), script).unwrap();

@@ -1,6 +1,6 @@
 use super::shell::{Shell, perform, read};
 use super::{Input, State, Time};
-use praxis_core::{Name, Place, open};
+use praxis_core::{Name, open};
 use ratatui::crossterm::event::{
     self, Event, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
     PushKeyboardEnhancementFlags,
@@ -35,11 +35,8 @@ pub fn main(args: &[String]) -> ExitCode {
         let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
         let start = env::current_dir()?;
         let mut store = open(match args {
-            [] => Ok(Place::Nearest {
-                start: &start,
-                home: &home,
-            }),
-            [flag, dir] if flag == "--store" => Ok(Place::At(Path::new(dir))),
+            [] => Ok(praxis_core::discover(&start, &home)),
+            [flag, dir] if flag == "--store" => Ok(Path::new(dir)),
             _ => Err("usage: praxis tui [--store DIR]"),
         }?)?;
         let root = store

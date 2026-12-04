@@ -3,7 +3,7 @@ mod query;
 mod reconcile;
 mod work;
 
-use crate::{Claim, Error, Key, Machine, Place, Reconciliation, Refusal, Revision, Store, Verdict};
+use crate::{Claim, Error, Key, Machine, Reconciliation, Refusal, Revision, Store, Verdict};
 use ssh_key::private::Ed25519Keypair;
 use ssh_key::{HashAlg, LineEnding, PrivateKey};
 use std::collections::BTreeSet;
@@ -24,7 +24,7 @@ struct Keyed {
 fn store(name: &str, pid: u32) -> Store {
     let dir = Path::new(TMP).join(format!("{name}-{pid}"));
     dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
-    crate::open(Place::At(&dir)).unwrap()
+    crate::open(&dir).unwrap()
 }
 
 fn key(seed: u8) -> Keyed {

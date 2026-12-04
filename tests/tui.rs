@@ -1,6 +1,6 @@
 use praxis::tui::shell::{Shell, perform, read};
 use praxis::tui::{Input, State, Time};
-use praxis_core::{Name, Place, Store, Term, Type, Verdict};
+use praxis_core::{Name, Store, Term, Type, Verdict};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
@@ -40,7 +40,7 @@ fn store(name: &str) -> (Store, PathBuf) {
         .status()
         .unwrap();
     assert_eq!(keyed.code(), Some(0));
-    (praxis_core::open(Place::At(&dir)).unwrap(), dir)
+    (praxis_core::open(&dir).unwrap(), dir)
 }
 
 fn shell(dir: &Path, work: mpsc::Sender<Vec<String>>) -> Shell {

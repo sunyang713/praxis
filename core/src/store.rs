@@ -15,21 +15,15 @@ pub struct Store {
 #[derive(Clone, Copy)]
 pub(crate) struct Conn<'a>(&'a Connection);
 
-#[derive(Clone, Copy, Debug)]
-pub enum Place<'a> {
-    Nearest { start: &'a Path, home: &'a Path },
-    At(&'a Path),
+pub fn discover<'a>(start: &'a Path, home: &'a Path) -> &'a Path {
+    start
+        .ancestors()
+        .find(|dir| dir.join(".praxis").join("praxis.db").is_file())
+        .unwrap_or(home)
 }
 
-pub fn open(place: Place<'_>) -> Result<Store> {
-    let dir = match place {
-        Place::Nearest { start, home } => start
-            .ancestors()
-            .find(|dir| dir.join(".praxis").join("praxis.db").is_file())
-            .unwrap_or(home),
-        Place::At(dir) => dir,
-    }
-    .join(".praxis");
+pub fn open(dir: &Path) -> Result<Store> {
+    let dir = dir.join(".praxis");
     std::fs::create_dir_all(&dir)?;
     let conn = Connection::open(dir.join("praxis.db"))?;
     let tables: Vec<String> = conn

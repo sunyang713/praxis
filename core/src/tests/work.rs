@@ -1,5 +1,5 @@
 use super::{assign, claim, gives, id, machine, now, sign, stated, store, writer};
-use crate::{Machine, Place, Verdict};
+use crate::{Machine, Verdict};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -67,7 +67,7 @@ fn a_lease_has_one_holder_who_waits_and_its_token_only_grows() {
     let machine = id(&judge);
     let (took, taken) = mpsc::channel();
     let waiter = std::thread::spawn(move || {
-        let mut other = crate::open(Place::At(&root)).unwrap();
+        let mut other = crate::open(&root).unwrap();
         took.send(crate::lease(&mut other, "px-1", &machine).unwrap().token)
             .unwrap();
     });

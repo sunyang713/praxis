@@ -17,7 +17,7 @@ pub use query::{Name, Order, Relation, Set, Term, Unknown, query};
 pub use reconcile::{Cause, Provenance, Reason, Reconciliation, Worse, accepted, diff, reconcile};
 pub use store::cas::{hash, hex};
 pub use store::live::{Lease, lease, leases};
-pub use store::{Place, Store, action, last, open};
+pub use store::{Store, action, discover, last, open};
 
 #[derive(Debug)]
 pub enum Error {

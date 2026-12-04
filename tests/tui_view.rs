@@ -1,7 +1,7 @@
 use praxis::tui::shell::{Shell, perform, read};
 use praxis::tui::{Input, State, Time};
 use praxis_core::{
-    Action, Claim, Machine, Name, Place, Reconciliation, Revision, Set, Store, Term, Type, Verdict,
+    Action, Claim, Machine, Name, Reconciliation, Revision, Set, Store, Term, Type, Verdict,
 };
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ModifierKeyCode};
@@ -94,7 +94,7 @@ fn written(conn: &mut Store, me: &praxis::Person, entry: &Claim) -> String {
 fn store(name: &str, premises: usize) -> (Store, PathBuf) {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("praxis-tui-view-{name}"));
     dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
-    let mut conn = praxis_core::open(Place::At(&dir)).unwrap();
+    let mut conn = praxis_core::open(&dir).unwrap();
     std::fs::create_dir_all(dir.join("home/.ssh")).unwrap();
     let keyed = Command::new("ssh-keygen")
         .args(["-q", "-t", "ed25519", "-N", "", "-C", "tester", "-f"])

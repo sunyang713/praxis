@@ -1,6 +1,6 @@
 use crate::Worker;
 use praxis_core::{
-    Cause, Place, Reason, Reconciliation, Term, action, assign, diff, last, leases, open,
+    Cause, Reason, Reconciliation, Term, action, assign, diff, discover, last, leases, open,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
@@ -82,13 +82,12 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
         let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
         let start = env::current_dir()?;
         let options = options(args, Options::default());
-        let mut store = open(options.store.as_deref().map_or(
-            Place::Nearest {
-                start: &start,
-                home: &home,
-            },
-            |dir| Place::At(Path::new(dir)),
-        ))?;
+        let mut store = open(
+            options
+                .store
+                .as_deref()
+                .map_or_else(|| discover(&start, &home), Path::new),
+        )?;
         let me = crate::person(&home);
         let tag = options.tag.as_deref().unwrap_or(crate::TAG);
         match (verb, options.rest.as_slice()) {
