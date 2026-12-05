@@ -886,6 +886,7 @@ A store is found as git finds `.git`: a command opens the nearest store up from 
 | A machine's writer or owner |
 | A special machine: one that holds a key, one that checks a signature, or a person apart from the machine that asks the person |
 | A mode on a machine |
+| A kind or a role of machine: one that checks a claim apart from one that makes it so |
 | An assignment to a key, or a `sign` that names no machine |
 | A retry: a second verdict of one machine on one claim under one key |
 | A time in an entry |
