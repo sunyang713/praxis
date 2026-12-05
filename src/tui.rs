@@ -79,15 +79,9 @@ pub enum Write {
     Revise { of: String, statement: String },
 }
 
-#[derive(Clone, Copy, Debug)]
-enum Way {
-    Down,
-    Up,
-}
-
 struct Shape {
     name: &'static str,
-    way: Way,
+    below: fn(Relation) -> Relation,
     draw: fn(&Reconciliation, &[String]) -> Drawn,
     forward: &'static str,
     backward: &'static str,
@@ -96,7 +90,7 @@ struct Shape {
 const SHAPES: [Shape; 2] = [
     Shape {
         name: "conclusion",
-        way: Way::Up,
+        below: |conclusion| Relation::Converse(Box::new(conclusion)),
         draw: |reconciliation, order| {
             Drawn::Rows(draw::rows(
                 order,
@@ -112,7 +106,7 @@ const SHAPES: [Shape; 2] = [
     },
     Shape {
         name: "premise",
-        way: Way::Down,
+        below: std::convert::identity,
         draw: |reconciliation, order| {
             let ids: BTreeMap<String, &String> = order
                 .iter()
@@ -769,16 +763,11 @@ const KEYS: &[Binding] = &[
         act: |state| {
             state.on_claim(|state, x| match active(&state) {
                 Some((_, name, shape)) => {
-                    let named = Relation::Named(name);
-                    let down = match shape.way {
-                        Way::Down => named,
-                        Way::Up => Relation::Converse(Box::new(named)),
-                    };
                     let x = crate::label(&state.read.reconciliation, &x);
                     let base = Set::Union(
                         Box::new(Set::Literal(x.clone())),
                         Box::new(Set::Image(
-                            Relation::Closure(Box::new(down)),
+                            Relation::Closure(Box::new((shape.below)(Relation::Named(name)))),
                             Box::new(Set::Literal(x)),
                         )),
                     );
