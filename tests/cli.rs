@@ -301,6 +301,45 @@ fn a_persons_machine_carries_the_key_id_and_asks_at_a_terminal() {
 }
 
 #[test]
+fn a_hybrid_post_quantum_key_is_chosen_first_and_signs_an_action_the_log_writes() {
+    let root = root("hybrid");
+    let home = root.join("home");
+    let earlier = keyed(&home);
+    let made = Command::new("ssh-keygen")
+        .args([
+            "-q",
+            "-t",
+            "mldsa44-ed25519",
+            "-N",
+            "",
+            "-C",
+            "tester",
+            "-f",
+        ])
+        .arg(home.join(".ssh/id_mldsa44_ed25519"))
+        .output()
+        .unwrap();
+    assert_eq!(
+        made.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&made.stderr)
+    );
+    let me = praxis::person(&home).unwrap();
+    assert_eq!(
+        (me.file.clone(), me.key == earlier.key),
+        (home.join(".ssh/id_mldsa44_ed25519"), false)
+    );
+    let mut store = praxis_core::open(&root).unwrap();
+    let written = claim(&mut store, &me, &stated("Peak load is 60,000"));
+    let (trusted, err, code) = praxis(&root, &root, &["trust", "home/.ssh/id_mldsa44_ed25519.pub"]);
+    assert_eq!(code, Some(0), "{err}");
+    assert!(trusted.contains(&format!("key {}", me.key)), "{trusted}");
+    assert_eq!(written.len(), 64, "{written}");
+    assert_eq!(praxis_core::last(&store).unwrap().len(), 1);
+}
+
+#[test]
 fn a_store_of_an_earlier_schema_is_refused_and_left_unwritten() {
     let root = root("earlier");
     std::fs::create_dir_all(root.join(".praxis")).unwrap();

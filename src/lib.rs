@@ -196,7 +196,12 @@ pub struct Person {
 }
 
 pub fn person(home: &Path) -> Result<Person, String> {
-    let files = ["id_ed25519.pub", "id_ecdsa.pub", "id_rsa.pub"];
+    let files = [
+        "id_mldsa44_ed25519.pub",
+        "id_ed25519.pub",
+        "id_ecdsa.pub",
+        "id_rsa.pub",
+    ];
     let public = files
         .iter()
         .map(|name| home.join(".ssh").join(name))
