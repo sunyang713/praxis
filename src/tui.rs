@@ -79,47 +79,67 @@ pub enum Write {
     Revise { of: String, statement: String },
 }
 
+#[derive(Debug)]
 struct Shape {
     name: &'static str,
     below: fn(Relation) -> Relation,
-    draw: fn(&Reconciliation, &[String]) -> Drawn,
+    opens: &'static str,
     forward: &'static str,
     backward: &'static str,
 }
 
-const SHAPES: [Shape; 2] = [
-    Shape {
-        name: "conclusion",
-        below: |conclusion| Relation::Converse(Box::new(conclusion)),
-        draw: |reconciliation, order| {
-            Drawn::Rows(draw::rows(
-                order,
-                &reconciliation
-                    .conclusion
-                    .iter()
-                    .map(|(claim, conclusion)| (conclusion.clone(), claim.clone()))
-                    .collect(),
-            ))
-        },
-        forward: "conclusion",
-        backward: "concluded by",
+struct Rendering {
+    name: &'static str,
+    draw: fn(&Reconciliation, &[String], &Shape) -> Drawn,
+}
+
+fn edges(reconciliation: &Reconciliation, shape: &Shape) -> BTreeSet<(String, String)> {
+    let pairs = reconciliation
+        .relation(shape.name)
+        .cloned()
+        .unwrap_or_default();
+    match shape
+        .name
+        .parse::<Name>()
+        .map(|name| (shape.below)(Relation::Named(name)))
+    {
+        Ok(Relation::Converse(_)) => pairs.into_iter().map(|(a, b)| (b, a)).collect(),
+        Ok(
+            Relation::Named(_)
+            | Relation::Closure(_)
+            | Relation::Union(..)
+            | Relation::Intersect(_)
+            | Relation::Minus(..),
+        )
+        | Err(_) => pairs,
+    }
+}
+
+const RENDERINGS: [Rendering; 3] = [
+    Rendering {
+        name: "list",
+        draw: |_, order, _| Drawn::Rows(draw::rows(order, &BTreeSet::new())),
     },
-    Shape {
-        name: "premise",
-        below: std::convert::identity,
-        draw: |reconciliation, order| {
+    Rendering {
+        name: "rows",
+        draw: |reconciliation, order, shape| {
+            Drawn::Rows(draw::rows(order, &edges(reconciliation, shape)))
+        },
+    },
+    Rendering {
+        name: "layers",
+        draw: |reconciliation, order, shape| {
             let ids: BTreeMap<String, &String> = order
                 .iter()
-                .map(|claim| (crate::label(reconciliation, claim), claim))
+                .map(|member| (crate::label(reconciliation, member), member))
                 .collect();
             let labels: Vec<String> = order
                 .iter()
-                .map(|claim| crate::label(reconciliation, claim))
+                .map(|member| crate::label(reconciliation, member))
                 .collect();
             let layers = layer::layout(
                 &labels,
-                &reconciliation
-                    .premise
+                &edges(reconciliation, shape)
                     .iter()
                     .map(|(a, b)| {
                         (
@@ -143,13 +163,55 @@ const SHAPES: [Shape; 2] = [
                 lines: layers.lines,
             })
         },
+    },
+];
+
+const SHAPES: [Shape; 2] = [
+    Shape {
+        name: "conclusion",
+        below: |conclusion| Relation::Converse(Box::new(conclusion)),
+        opens: "rows",
+        forward: "conclusion",
+        backward: "concluded by",
+    },
+    Shape {
+        name: "premise",
+        below: std::convert::identity,
+        opens: "layers",
         forward: "premises",
         backward: "premise of",
     },
 ];
 
-fn shapes(reconciliation: &Reconciliation) -> Vec<(Name, &'static Shape)> {
-    SHAPES
+const REVISED: [Shape; 1] = [Shape {
+    name: "revision",
+    below: std::convert::identity,
+    opens: "rows",
+    forward: "supersedes",
+    backward: "superseded by",
+}];
+
+fn rendering(side: &Side, shape: &Shape) -> usize {
+    side.rendering
+        .get(shape.name)
+        .copied()
+        .or_else(|| {
+            RENDERINGS
+                .iter()
+                .position(|rendering| rendering.name == shape.opens)
+        })
+        .unwrap_or(0)
+}
+
+const CLAIMS: &str = "claims";
+const MACHINES: &str = "machines";
+const JOIN: &str = "(union assignment (union accept (union reject lease)))";
+
+fn shapes(
+    shapes: &'static [Shape],
+    reconciliation: &Reconciliation,
+) -> Vec<(Name, &'static Shape)> {
+    shapes
         .iter()
         .filter(|shape| reconciliation.relation(shape.name).is_some())
         .filter_map(|shape| shape.name.parse::<Name>().ok().map(|name| (name, shape)))
@@ -157,12 +219,16 @@ fn shapes(reconciliation: &Reconciliation) -> Vec<(Name, &'static Shape)> {
 }
 
 fn active(state: &State) -> Option<(usize, Name, &'static Shape)> {
-    let shapes = shapes(&state.read.reconciliation);
-    state.relation.checked_rem(shapes.len()).and_then(|index| {
-        shapes
-            .get(index)
-            .map(|(name, shape)| (index, name.clone(), *shape))
-    })
+    let shapes = shapes(state.here.shapes, (state.here.read)(&state.read));
+    state
+        .here
+        .relation
+        .checked_rem(shapes.len())
+        .and_then(|index| {
+            shapes
+                .get(index)
+                .map(|(name, shape)| (index, name.clone(), *shape))
+        })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -246,6 +312,7 @@ impl Query {
 enum Purpose {
     Query,
     Search,
+    Narrow,
     Claim,
     Revise { claim: String },
     Trust,
@@ -269,7 +336,6 @@ enum Mode {
 enum Pane {
     List,
     Detail(usize),
-    Machines,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -277,6 +343,20 @@ enum Shift {
     Unreported,
     Released,
     Held,
+}
+
+#[derive(Clone, Debug)]
+struct Side {
+    name: &'static str,
+    read: fn(&Read) -> &Reconciliation,
+    shapes: &'static [Shape],
+    across: fn(&str) -> String,
+    query: Query,
+    crumbs: Vec<Set>,
+    relation: usize,
+    rendering: BTreeMap<&'static str, usize>,
+    cursor: Option<String>,
+    row: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -288,11 +368,8 @@ pub struct State {
     last: Option<String>,
     tag: String,
     actions: Vec<String>,
-    query: Query,
-    crumbs: Vec<Set>,
-    relation: usize,
-    cursor: Option<String>,
-    machine: Option<String>,
+    here: Side,
+    there: Side,
     assigning: Vec<String>,
     pane: Pane,
     help: bool,
@@ -300,7 +377,6 @@ pub struct State {
     time: Time,
     mode: Mode,
     message: Option<Result<String, String>>,
-    tick: usize,
 }
 
 fn current(reconciliation: &Reconciliation, ids: &BTreeSet<String>) -> BTreeSet<String> {
@@ -308,22 +384,6 @@ fn current(reconciliation: &Reconciliation, ids: &BTreeSet<String>) -> BTreeSet<
         .sets
         .get("current")
         .map_or_else(BTreeSet::new, |current| current & ids)
-}
-
-fn focused(read: Read, focus: &Name, focused: &BTreeSet<String>) -> Read {
-    Read {
-        reconciliation: Reconciliation {
-            sets: read
-                .reconciliation
-                .sets
-                .clone()
-                .into_iter()
-                .chain([(focus.to_string(), current(&read.reconciliation, focused))])
-                .collect(),
-            ..read.reconciliation
-        },
-        ..read
-    }
 }
 
 fn machines(read: &Read) -> Vec<String> {
@@ -341,14 +401,61 @@ fn machines(read: &Read) -> Vec<String> {
         .collect()
 }
 
-fn machine_under(state: &State) -> Option<(usize, String)> {
-    let machines = machines(&state.read);
-    state
-        .machine
-        .as_ref()
-        .and_then(|machine| machines.iter().position(|id| id == machine))
-        .or_else(|| (!machines.is_empty()).then_some(0))
-        .and_then(|at| machines.get(at).map(|machine| (at, machine.clone())))
+fn side(read: &Read, member: &str) -> &'static str {
+    if machines(read).iter().any(|machine| machine == member) {
+        MACHINES
+    } else {
+        CLAIMS
+    }
+}
+
+fn literal(read: &Read, member: &str) -> Set {
+    Set::Literal(
+        read.reconciliation
+            .numbers
+            .get(member)
+            .map_or_else(|| member.to_owned(), |number| format!("px-{number}")),
+    )
+}
+
+fn focused(read: Read, focus: &Name, focused: &BTreeSet<String>) -> Read {
+    let listed = machines(&read);
+    let members: BTreeSet<String> = listed.iter().cloned().collect();
+    let order: Vec<String> = read
+        .wide
+        .order
+        .iter()
+        .filter(|id| read.wide.claims.contains_key(*id))
+        .cloned()
+        .chain(listed)
+        .collect();
+    let added =
+        |reconciliation: Reconciliation, sets: Vec<(String, BTreeSet<String>)>| Reconciliation {
+            sets: reconciliation
+                .sets
+                .clone()
+                .into_iter()
+                .chain(sets)
+                .collect(),
+            ..reconciliation
+        };
+    let chosen = current(&read.reconciliation, focused);
+    let trusted = &members & &read.reconciliation.machines;
+    Read {
+        reconciliation: added(read.reconciliation, vec![(focus.to_string(), chosen)]),
+        wide: Reconciliation {
+            order,
+            ..added(
+                read.wide,
+                vec![
+                    (focus.to_string(), &members & focused),
+                    ("trusted".to_owned(), trusted),
+                    (MACHINES.to_owned(), members),
+                ],
+            )
+        },
+        ..read
+    }
 }
 
 impl State {
@@ -371,22 +478,44 @@ impl State {
             store,
             focus,
             focused: BTreeSet::new(),
-            query: Query {
-                base: "current".parse().unwrap_or(Set::All),
-                narrow: Vec::new(),
-                sort: None,
+            here: Side {
+                name: CLAIMS,
+                read: |read| &read.reconciliation,
+                shapes: &SHAPES,
+                across: |from| format!("(image {JOIN} {from})"),
+                query: Query {
+                    base: "current".parse().unwrap_or(Set::All),
+                    narrow: Vec::new(),
+                    sort: None,
+                },
+                crumbs: Vec::new(),
+                relation: 0,
+                rendering: BTreeMap::new(),
+                cursor: None,
+                row: 0,
             },
-            crumbs: Vec::new(),
-            relation: 0,
-            cursor: None,
-            machine: None,
+            there: Side {
+                name: MACHINES,
+                read: |read| &read.wide,
+                shapes: &REVISED,
+                across: |from| format!("(image (converse {JOIN}) {from})"),
+                query: Query {
+                    base: MACHINES.parse().unwrap_or(Set::All),
+                    narrow: Vec::new(),
+                    sort: None,
+                },
+                crumbs: Vec::new(),
+                relation: 0,
+                rendering: BTreeMap::new(),
+                cursor: None,
+                row: 0,
+            },
             assigning: Vec::new(),
             pane: Pane::List,
             help: false,
             shift: Shift::Unreported,
             time: Time::Live,
             mode: Mode::Normal,
-            tick: 0,
         }
     }
 
@@ -413,7 +542,13 @@ impl State {
     }
 
     fn queried(self, query: Query) -> (Self, Vec<Effect>) {
-        (Self { query, ..self }, Vec::new())
+        (
+            Self {
+                here: Side { query, ..self.here },
+                ..self
+            },
+            Vec::new(),
+        )
     }
 
     fn prompted(self, purpose: Purpose, text: String) -> (Self, Vec<Effect>) {
@@ -432,8 +567,8 @@ impl State {
 
     fn rowed(self, pick: fn(&[usize], usize) -> Option<usize>) -> (Self, Vec<Effect>) {
         let rows = screen(&self)
-            .claim()
-            .map_or_else(Vec::new, |claim| view::detail(&self, &claim));
+            .member()
+            .map_or_else(Vec::new, |member| view::detail(&self, &member));
         let stops: Vec<usize> = rows
             .iter()
             .enumerate()
@@ -445,23 +580,160 @@ impl State {
                 Pane::Detail(pick(&stops, here).unwrap_or(here))
             }),
             Pane::List => Pane::List,
-            Pane::Machines => Pane::Machines,
         };
         (Self { pane, ..self }, Vec::new())
     }
 
-    fn pointed(self, pick: fn(&Screen) -> Option<String>) -> (Self, Vec<Effect>) {
-        let cursor = pick(&screen(&self)).or_else(|| self.cursor.clone());
-        (Self { cursor, ..self }, Vec::new())
+    fn pointed(self, pick: fn(&Screen) -> Option<usize>) -> (Self, Vec<Effect>) {
+        let screen = screen(&self);
+        let (row, cursor) = pick(&screen)
+            .and_then(|at| screen.nodes.get(at).cloned())
+            .map_or_else(
+                || (self.here.row, self.here.cursor.clone()),
+                |(at, member)| (at, Some(member)),
+            );
+        (
+            Self {
+                here: Side {
+                    cursor,
+                    row,
+                    ..self.here
+                },
+                ..self
+            },
+            Vec::new(),
+        )
     }
 
-    fn on_claim(
+    fn rendered(self, step: fn(usize, usize) -> usize) -> (Self, Vec<Effect>) {
+        match active(&self) {
+            Some((_, _, shape)) => {
+                let next = step(rendering(&self.here, shape), RENDERINGS.len())
+                    .checked_rem(RENDERINGS.len())
+                    .unwrap_or(0);
+                (
+                    Self {
+                        here: Side {
+                            rendering: self
+                                .here
+                                .rendering
+                                .clone()
+                                .into_iter()
+                                .chain([(shape.name, next)])
+                                .collect(),
+                            ..self.here
+                        },
+                        ..self
+                    },
+                    Vec::new(),
+                )
+            }
+            None => self.told("no relation to render"),
+        }
+    }
+
+    fn under(&self) -> Option<String> {
+        let listed = screen(self).member();
+        match self.pane {
+            Pane::List => listed,
+            Pane::Detail(row) => listed.map(|member| {
+                let rows = view::detail(self, &member);
+                view::stop(&rows, row)
+                    .and_then(|at| rows.into_iter().nth(at))
+                    .map_or(member.clone(), |row| match row.kind {
+                        view::Kind::Member(referred) => referred,
+                        view::Kind::Gap | view::Kind::Text => member,
+                    })
+            }),
+        }
+    }
+
+    fn on(
         self,
+        name: &'static str,
         then: impl FnOnce(Self, String) -> (Self, Vec<Effect>),
     ) -> (Self, Vec<Effect>) {
-        match screen(&self).claim() {
-            Some(claim) => then(self, claim),
-            None => self.told("no claim under the cursor"),
+        match self
+            .under()
+            .filter(|member| side(&self.read, member) == name)
+        {
+            Some(member) => then(self, member),
+            None => self.told(format!("the cursor is on none of the {name}")),
+        }
+    }
+
+    fn sided(self, name: &str, change: impl FnOnce(Side) -> Side) -> Self {
+        if self.here.name == name {
+            Self {
+                here: change(self.here),
+                ..self
+            }
+        } else {
+            Self {
+                there: change(self.there),
+                ..self
+            }
+        }
+    }
+
+    fn facing(self, name: &str) -> Self {
+        if self.here.name == name {
+            self
+        } else {
+            Self {
+                here: self.there,
+                there: self.here,
+                pane: Pane::List,
+                ..self
+            }
+        }
+    }
+
+    fn crumbed(self, base: Set, cursor: Option<String>) -> Self {
+        Self {
+            pane: Pane::List,
+            here: Side {
+                crumbs: self
+                    .here
+                    .crumbs
+                    .iter()
+                    .cloned()
+                    .chain([self.here.query.base.clone()])
+                    .collect(),
+                query: Query {
+                    base,
+                    ..self.here.query.clone()
+                },
+                cursor: cursor.or_else(|| self.here.cursor.clone()),
+                ..self.here
+            },
+            ..self
+        }
+    }
+
+    fn gone(self, toward: fn(Relation) -> Relation) -> (Self, Vec<Effect>) {
+        match self.under() {
+            None => self.told("nothing under the cursor"),
+            Some(member) => {
+                let name = side(&self.read, &member);
+                let state = self.facing(name);
+                match active(&state) {
+                    Some((_, relation, shape)) => {
+                        let x = literal(&state.read, &member);
+                        let base = Set::Union(
+                            Box::new(x.clone()),
+                            Box::new(Set::Image(
+                                Relation::Closure(Box::new(toward((shape.below)(
+                                    Relation::Named(relation),
+                                )))),
+                                Box::new(x),
+                            )),
+                        );
+                        (state.crumbed(base, Some(member)), Vec::new())
+                    }
+                    None => state.told("no relation to go in by"),
+                }
+            }
         }
     }
 
@@ -487,15 +759,15 @@ impl State {
             .parse::<Set>()
             .map_err(|error| error.to_string())
             .and_then(|term| {
-                query(&self.read.reconciliation, &Term::Set(term.clone()))
+                query((self.here.read)(&self.read), &Term::Set(term.clone()))
                     .map(|_| term)
                     .map_err(|unknown| unknown.to_string())
             }) {
             Ok(term) => {
-                let query = if terms(&self.query.set()).contains(&term) {
-                    self.query.edited(|kept| *kept == term, None)
+                let query = if terms(&self.here.query.set()).contains(&term) {
+                    self.here.query.edited(|kept| *kept == term, None)
                 } else {
-                    self.query.edited(|_| false, Some(term))
+                    self.here.query.edited(|_| false, Some(term))
                 };
                 self.queried(query)
             }
@@ -503,14 +775,45 @@ impl State {
         }
     }
 
-    fn stepped(self, pick: fn(usize, usize) -> usize) -> (Self, Vec<Effect>) {
-        let machines = machines(&self.read);
-        let here = machine_under(&self).map_or(0, |(at, _)| at);
-        let machine = machines
-            .get(pick(here, machines.len()))
-            .cloned()
-            .or_else(|| self.machine.clone());
-        (Self { machine, ..self }, Vec::new())
+    fn tagged(self, step: fn(usize, usize) -> usize) -> (Self, Vec<Effect>) {
+        let tags = &self.read.tags;
+        let next = tags
+            .iter()
+            .position(|tag| *tag == self.tag)
+            .map_or(0, |at| step(at, tags.len()))
+            .checked_rem(tags.len())
+            .and_then(|at| tags.get(at))
+            .cloned();
+        match next {
+            Some(tag) => {
+                let time = self.time.clone();
+                (
+                    Self {
+                        message: Some(Ok(format!("tag {tag}"))),
+                        tag,
+                        ..self
+                    },
+                    vec![Effect::Read(time)],
+                )
+            }
+            None => self.told("no tag"),
+        }
+    }
+
+    fn turned(self, step: fn(usize, usize) -> usize) -> (Self, Vec<Effect>) {
+        let count = shapes(self.here.shapes, (self.here.read)(&self.read)).len();
+        (
+            Self {
+                here: Side {
+                    relation: step(self.here.relation, count)
+                        .checked_rem(count)
+                        .unwrap_or(0),
+                    ..self.here
+                },
+                ..self
+            },
+            Vec::new(),
+        )
     }
 
     fn chosen(&self) -> Vec<String> {
@@ -524,7 +827,10 @@ impl State {
             .cloned()
             .collect();
         if focused.is_empty() {
-            screen(self).claim().into_iter().collect()
+            self.under()
+                .into_iter()
+                .filter(|member| side(&self.read, member) == CLAIMS)
+                .collect()
         } else {
             focused
         }
@@ -544,17 +850,18 @@ struct Screen {
 }
 
 impl Screen {
-    fn claim(&self) -> Option<String> {
+    fn member(&self) -> Option<String> {
         self.selected
             .and_then(|index| self.nodes.get(index))
-            .map(|(_, claim)| claim.clone())
+            .map(|(_, member)| member.clone())
     }
 
-    fn toward(&self, toward: Toward) -> Option<String> {
+    fn toward(&self, toward: Toward) -> Option<usize> {
         match &self.drawn {
             Drawn::Layers(layers) => self
-                .claim()
-                .and_then(|claim| layer::step(layers, &claim, toward)),
+                .member()
+                .and_then(|member| layer::step(layers, &member, toward))
+                .and_then(|member| self.nodes.iter().position(|(_, node)| *node == member)),
             Drawn::Rows(_) | Drawn::Failed(_) => match toward {
                 Toward::Down => Some(1),
                 Toward::Up => Some(-1),
@@ -565,20 +872,23 @@ impl Screen {
                 index
                     .saturating_add_signed(by)
                     .min(self.nodes.len().saturating_sub(1))
-            })
-            .and_then(|index| self.nodes.get(index))
-            .map(|(_, claim)| claim.clone()),
+            }),
         }
     }
 }
 
 fn screen(state: &State) -> Screen {
-    let drawn = query(&state.read.reconciliation, &state.query.term())
+    let reconciliation = (state.here.read)(&state.read);
+    let drawn = query(reconciliation, &state.here.query.term())
         .map_err(|unknown| unknown.to_string())
         .and_then(|order| {
             active(state)
+                .and_then(|(_, _, shape)| {
+                    RENDERINGS
+                        .get(rendering(&state.here, shape))
+                        .map(|rendering| (rendering.draw)(reconciliation, &order, shape))
+                })
                 .ok_or_else(|| "no relation to draw".to_owned())
-                .map(|(_, _, shape)| (shape.draw)(&state.read.reconciliation, &order))
         })
         .unwrap_or_else(Drawn::Failed);
     let nodes: Vec<(usize, String)> = match &drawn {
@@ -593,9 +903,12 @@ fn screen(state: &State) -> Screen {
     .into_iter()
     .enumerate()
     .collect();
+    let pointed = |(_, member): &(usize, String)| Some(member) == state.here.cursor.as_ref();
     let selected = nodes
-        .iter()
-        .position(|(_, claim)| Some(claim) == state.cursor.as_ref())
+        .get(state.here.row)
+        .filter(|node| pointed(node))
+        .map(|(at, _)| *at)
+        .or_else(|| nodes.iter().position(pointed))
         .or_else(|| (!nodes.is_empty()).then_some(0));
     Screen {
         drawn,
@@ -611,6 +924,7 @@ fn write(write: Write) -> Vec<Effect> {
 struct Binding {
     codes: &'static [KeyCode],
     control: bool,
+    shift: bool,
     label: &'static str,
     help: &'static str,
     act: fn(State) -> (State, Vec<Effect>),
@@ -620,213 +934,265 @@ const KEYS: &[Binding] = &[
     Binding {
         codes: &[KeyCode::Char('j'), KeyCode::Down],
         control: false,
+        shift: false,
         label: "j ↓",
-        help: "next claim, row, or machine; in layers, level down",
+        help: "next claim, row, or machine",
         act: |state| match state.pane {
             Pane::List => state.pointed(|screen| screen.toward(Toward::Down)),
             Pane::Detail(_) => {
                 state.rowed(|stops, here| stops.iter().copied().find(|at| *at > here))
             }
-            Pane::Machines => state.stepped(|here, count| (here + 1).min(count.saturating_sub(1))),
         },
     },
     Binding {
         codes: &[KeyCode::Char('k'), KeyCode::Up],
         control: false,
+        shift: false,
         label: "k ↑",
-        help: "previous claim, row, or machine; in layers, level up",
+        help: "previous claim, row, or machine",
         act: |state| match state.pane {
             Pane::List => state.pointed(|screen| screen.toward(Toward::Up)),
             Pane::Detail(_) => {
                 state.rowed(|stops, here| stops.iter().copied().rev().find(|at| *at < here))
             }
-            Pane::Machines => state.stepped(|here, _| here.saturating_sub(1)),
         },
     },
     Binding {
         codes: &[KeyCode::Char('h'), KeyCode::Left],
         control: false,
+        shift: false,
         label: "h ←",
-        help: "in layers, left in the level",
-        act: |state| state.pointed(|screen| screen.toward(Toward::Left)),
+        help: "left in layers; out of the detail pane",
+        act: |state| match state.pane {
+            Pane::List => state.pointed(|screen| screen.toward(Toward::Left)),
+            Pane::Detail(_) => (
+                State {
+                    pane: Pane::List,
+                    ..state
+                },
+                Vec::new(),
+            ),
+        },
     },
     Binding {
         codes: &[KeyCode::Char('l'), KeyCode::Right],
         control: false,
+        shift: false,
         label: "l →",
-        help: "in layers, right in the level",
-        act: |state| state.pointed(|screen| screen.toward(Toward::Right)),
+        help: "right in layers, else into the detail pane",
+        act: |state| match (state.pane, screen(&state).toward(Toward::Right)) {
+            (Pane::List, Some(_)) => state.pointed(|screen| screen.toward(Toward::Right)),
+            (Pane::List, None) => (
+                State {
+                    pane: Pane::Detail(0),
+                    ..state
+                },
+                Vec::new(),
+            ),
+            (Pane::Detail(_), _) => (state, Vec::new()),
+        },
     },
     Binding {
         codes: &[KeyCode::Char('g'), KeyCode::Home],
         control: false,
+        shift: false,
         label: "g Home",
         help: "first claim, row, or machine",
         act: |state| match state.pane {
-            Pane::List => state.pointed(|screen| screen.nodes.first().map(|(_, c)| c.clone())),
+            Pane::List => state.pointed(|screen| screen.nodes.first().map(|(at, _)| *at)),
             Pane::Detail(_) => state.rowed(|stops, _| stops.first().copied()),
-            Pane::Machines => state.stepped(|_, _| 0),
         },
     },
     Binding {
         codes: &[KeyCode::Char('G'), KeyCode::End],
         control: false,
+        shift: false,
         label: "G End",
         help: "last claim, row, or machine",
         act: |state| match state.pane {
-            Pane::List => state.pointed(|screen| screen.nodes.last().map(|(_, c)| c.clone())),
+            Pane::List => state.pointed(|screen| screen.nodes.last().map(|(at, _)| *at)),
             Pane::Detail(_) => state.rowed(|stops, _| stops.last().copied()),
-            Pane::Machines => state.stepped(|_, count| count.saturating_sub(1)),
         },
     },
     Binding {
         codes: &[KeyCode::Tab],
         control: false,
+        shift: false,
         label: "Tab",
-        help: "next relation",
+        help: "across: what these reach on the other side",
         act: |state| {
-            let count = shapes(&state.read.reconciliation).len();
-            (
-                State {
-                    relation: (state.relation + 1).checked_rem(count).unwrap_or(0),
-                    ..state
-                },
-                Vec::new(),
-            )
+            let focused: Vec<String> = (state.here.read)(&state.read)
+                .order
+                .iter()
+                .filter(|id| {
+                    state.focused.contains(*id) && side(&state.read, id) == state.here.name
+                })
+                .cloned()
+                .collect();
+            let from: Vec<String> = if focused.is_empty() {
+                state.under().into_iter().collect()
+            } else {
+                focused
+            };
+            match from.split_first() {
+                None => state.told("nothing under the cursor to cross from"),
+                Some((first, rest)) => {
+                    let (across, to) = if state.here.name == side(&state.read, first) {
+                        (state.here.across, state.there.name)
+                    } else {
+                        (state.there.across, state.here.name)
+                    };
+                    let members = rest.iter().fold(literal(&state.read, first), |union, id| {
+                        Set::Union(Box::new(union), Box::new(literal(&state.read, id)))
+                    });
+                    match across(&members.to_string()).parse::<Set>() {
+                        Ok(base) => (state.facing(to).crumbed(base, None), Vec::new()),
+                        Err(error) => state.failed(error.to_string()),
+                    }
+                }
+            }
         },
     },
     Binding {
         codes: &[KeyCode::BackTab],
         control: false,
+        shift: false,
         label: "Shift-Tab",
-        help: "previous relation",
+        help: "the other side, as it was left",
         act: |state| {
-            let count = shapes(&state.read.reconciliation).len();
-            (
-                State {
-                    relation: (state.relation + count.saturating_sub(1))
-                        .checked_rem(count)
-                        .unwrap_or(0),
-                    ..state
-                },
-                Vec::new(),
-            )
+            let name = state.there.name;
+            (state.facing(name), Vec::new())
+        },
+    },
+    Binding {
+        codes: &[KeyCode::Char('r')],
+        control: false,
+        shift: false,
+        label: "r",
+        help: "next relation",
+        act: |state| state.turned(|at, _| at + 1),
+    },
+    Binding {
+        codes: &[KeyCode::Char('R')],
+        control: false,
+        shift: false,
+        label: "R",
+        help: "previous relation",
+        act: |state| state.turned(|at, count| at + count.saturating_sub(1)),
+    },
+    Binding {
+        codes: &[KeyCode::Char('v')],
+        control: false,
+        shift: false,
+        label: "v",
+        help: "next rendering of the relation",
+        act: |state| state.rendered(|at, _| at + 1),
+    },
+    Binding {
+        codes: &[KeyCode::Char('V')],
+        control: false,
+        shift: false,
+        label: "V",
+        help: "previous rendering of the relation",
+        act: |state| state.rendered(|at, count| at + count.saturating_sub(1)),
+    },
+    Binding {
+        codes: &[KeyCode::Enter],
+        control: false,
+        shift: true,
+        label: "Shift-Enter",
+        help: "in by the converse: it and all above it",
+        act: |state| {
+            state.gone(|relation| match relation {
+                Relation::Converse(inner) => *inner,
+                Relation::Named(_)
+                | Relation::Closure(_)
+                | Relation::Union(..)
+                | Relation::Intersect(_)
+                | Relation::Minus(..) => Relation::Converse(Box::new(relation)),
+            })
         },
     },
     Binding {
         codes: &[KeyCode::Enter],
         control: false,
+        shift: false,
         label: "Enter",
-        help: "into the detail pane's rows; in the machines, assign to the machine",
-        act: |state| match state.pane {
-            Pane::Machines => {
-                state.live(
-                    |state| match (machine_under(&state), state.assigning.is_empty()) {
-                        (None, _) => state.told("no machine under the cursor"),
-                        (Some(_), true) => {
-                            state.told("no claim to assign: M on a claim picks here")
-                        }
-                        (Some((_, machine)), false) => {
-                            let claims = state.assigning.clone();
-                            (
-                                State {
-                                    pane: Pane::List,
-                                    assigning: Vec::new(),
-                                    machine: Some(machine.clone()),
-                                    ..state
-                                },
-                                vec![Effect::Assign(claims, machine)],
-                            )
-                        }
-                    },
-                )
-            }
-            Pane::List | Pane::Detail(_) => state.on_claim(|state, _| {
-                (
-                    State {
-                        pane: match state.pane {
-                            Pane::Detail(row) => Pane::Detail(row),
-                            Pane::List | Pane::Machines => Pane::Detail(0),
-                        },
-                        ..state
-                    },
-                    Vec::new(),
-                )
-            }),
-        },
-    },
-    Binding {
-        codes: &[KeyCode::Char('>')],
-        control: false,
-        label: ">",
-        help: "in: the claim and everything below it",
+        help: "in: it and all below it; or assign to it",
         act: |state| {
-            state.on_claim(|state, x| match active(&state) {
-                Some((_, name, shape)) => {
-                    let x = crate::label(&state.read.reconciliation, &x);
-                    let base = Set::Union(
-                        Box::new(Set::Literal(x.clone())),
-                        Box::new(Set::Image(
-                            Relation::Closure(Box::new((shape.below)(Relation::Named(name)))),
-                            Box::new(Set::Literal(x)),
-                        )),
-                    );
-                    (
-                        State {
-                            crumbs: state
-                                .crumbs
-                                .iter()
-                                .cloned()
-                                .chain([state.query.base.clone()])
-                                .collect(),
-                            query: Query {
-                                base,
-                                ..state.query.clone()
-                            },
-                            ..state
-                        },
-                        Vec::new(),
-                    )
-                }
-                None => state.told("no relation to go in by"),
-            })
+            if state.assigning.is_empty() {
+                state.gone(std::convert::identity)
+            } else {
+                state.live(|state| {
+                    state.on(MACHINES, |state, machine| {
+                        let claims = state.assigning.clone();
+                        (
+                            State {
+                                assigning: Vec::new(),
+                                ..state
+                            }
+                            .facing(CLAIMS),
+                            vec![Effect::Assign(claims, machine)],
+                        )
+                    })
+                })
+            }
         },
     },
     Binding {
         codes: &[KeyCode::Esc],
         control: false,
+        shift: false,
         label: "Esc",
-        help: "out of the pane, else of the last >",
-        act: |state| match (state.pane, state.crumbs.split_last()) {
-            (Pane::Detail(_) | Pane::Machines, _) => (
+        help: "out: of the pane, the assigning, the last in",
+        act: |state| match (
+            state.pane,
+            state.assigning.is_empty(),
+            state.here.crumbs.split_last(),
+        ) {
+            (Pane::Detail(_), _, _) => (
                 State {
                     pane: Pane::List,
+                    ..state
+                },
+                Vec::new(),
+            ),
+            (Pane::List, false, _) => (
+                State {
                     assigning: Vec::new(),
                     ..state
-                },
+                }
+                .facing(CLAIMS),
                 Vec::new(),
             ),
-            (Pane::List, Some((last, rest))) => (
-                State {
-                    query: Query {
-                        base: last.clone(),
-                        ..state.query.clone()
+            (Pane::List, true, Some((last, rest))) => {
+                let (base, crumbs) = (last.clone(), rest.to_vec());
+                (
+                    State {
+                        here: Side {
+                            query: Query {
+                                base,
+                                ..state.here.query.clone()
+                            },
+                            crumbs,
+                            ..state.here
+                        },
+                        ..state
                     },
-                    crumbs: rest.to_vec(),
-                    ..state
-                },
-                Vec::new(),
-            ),
-            (Pane::List, None) => (state, Vec::new()),
+                    Vec::new(),
+                )
+            }
+            (Pane::List, true, None) => (state, Vec::new()),
         },
     },
     Binding {
         codes: &[KeyCode::Char(' ')],
         control: false,
+        shift: false,
         label: "Space",
-        help: "focus or unfocus the claim",
-        act: |state| {
-            state.on_claim(|state, x| {
+        help: "focus or unfocus the claim or machine",
+        act: |state| match state.under() {
+            Some(x) => {
                 let focused = &state.focused ^ &BTreeSet::from([x]);
                 (
                     State {
@@ -836,26 +1202,29 @@ const KEYS: &[Binding] = &[
                     },
                     Vec::new(),
                 )
-            })
+            }
+            None => state.told("nothing under the cursor"),
         },
     },
     Binding {
         codes: &[KeyCode::Char(':')],
         control: false,
+        shift: false,
         label: ":",
         help: "type a query",
         act: |state| {
-            let text = state.query.term().to_string();
+            let text = state.here.query.term().to_string();
             state.prompted(Purpose::Query, text)
         },
     },
     Binding {
         codes: &[KeyCode::Char('/')],
         control: false,
+        shift: false,
         label: "/",
         help: "search: (match \"text\"); empty clears",
         act: |state| {
-            let text = terms(&state.query.set())
+            let text = terms(&state.here.query.set())
                 .into_iter()
                 .find_map(|term| {
                     if let Set::Match(text) = term {
@@ -869,66 +1238,33 @@ const KEYS: &[Binding] = &[
         },
     },
     Binding {
-        codes: &[KeyCode::Char('t')],
+        codes: &[KeyCode::Char('n')],
         control: false,
-        label: "t",
-        help: "only claims not yet accepted, or all",
-        act: |state| state.toggled("(minus * accepted)"),
+        shift: false,
+        label: "n",
+        help: "narrow to a named set or widen; empty clears",
+        act: |state| state.prompted(Purpose::Narrow, String::new()),
     },
     Binding {
-        codes: &[KeyCode::Char('p')],
+        codes: &[KeyCode::Char(',')],
         control: false,
-        label: "p",
-        help: "only claims with an unsigned assignment, or all",
-        act: |state| state.toggled("unsigned"),
+        shift: false,
+        label: ",",
+        help: "previous tag: other machines and keys",
+        act: |state| state.tagged(|at, count| at + count.saturating_sub(1)),
     },
     Binding {
-        codes: &[KeyCode::Char('i')],
+        codes: &[KeyCode::Char('.')],
         control: false,
-        label: "i",
-        help: "only leased claims, or all",
-        act: |state| state.toggled("leased"),
-    },
-    Binding {
-        codes: &[KeyCode::Char('f')],
-        control: false,
-        label: "f",
-        help: "only focused claims, or all",
-        act: |state| state.toggled("focus"),
-    },
-    Binding {
-        codes: &[KeyCode::Char('e')],
-        control: false,
-        label: "e",
-        help: "next tag: another set of machines and keys",
-        act: |state| {
-            let tags = &state.read.tags;
-            let next = tags
-                .iter()
-                .position(|tag| *tag == state.tag)
-                .map_or(0, |at| at + 1)
-                .checked_rem(tags.len())
-                .and_then(|at| tags.get(at))
-                .cloned();
-            match next {
-                Some(tag) => {
-                    let time = state.time.clone();
-                    (
-                        State {
-                            message: Some(Ok(format!("tag {tag}"))),
-                            tag,
-                            ..state
-                        },
-                        vec![Effect::Read(time)],
-                    )
-                }
-                None => state.told("no tag"),
-            }
-        },
+        shift: false,
+        label: ".",
+        help: "next tag: other machines and keys",
+        act: |state| state.tagged(|at, _| at + 1),
     },
     Binding {
         codes: &[KeyCode::Char('C')],
         control: false,
+        shift: false,
         label: "C",
         help: "new claim, on its own",
         act: |state| state.live(|state| state.prompted(Purpose::Claim, String::new())),
@@ -936,11 +1272,12 @@ const KEYS: &[Binding] = &[
     Binding {
         codes: &[KeyCode::Char('E')],
         control: false,
+        shift: false,
         label: "E",
         help: "revise the statement",
         act: |state| {
             state.live(|state| {
-                state.on_claim(|state, x| {
+                state.on(CLAIMS, |state, x| {
                     let premised = state
                         .read
                         .reconciliation
@@ -958,44 +1295,18 @@ const KEYS: &[Binding] = &[
         },
     },
     Binding {
-        codes: &[KeyCode::Char('m')],
-        control: false,
-        label: "m",
-        help: "the machines, or back to the claims",
-        act: |state| {
-            (
-                State {
-                    pane: if state.pane == Pane::Machines {
-                        Pane::List
-                    } else {
-                        Pane::Machines
-                    },
-                    assigning: Vec::new(),
-                    ..state
-                },
-                Vec::new(),
-            )
-        },
-    },
-    Binding {
         codes: &[KeyCode::Char('M')],
         control: false,
+        shift: false,
         label: "M",
-        help: "assign the focused claims, else this one: pick the machine",
+        help: "assign the focused claims, else this one",
         act: |state| {
             state.live(|state| {
                 let assigning = state.chosen();
                 if assigning.is_empty() {
-                    state.told("no claim under the cursor")
+                    state.told("the cursor is on none of the claims")
                 } else {
-                    (
-                        State {
-                            pane: Pane::Machines,
-                            assigning,
-                            ..state
-                        },
-                        Vec::new(),
-                    )
+                    (State { assigning, ..state }.facing(MACHINES), Vec::new())
                 }
             })
         },
@@ -1003,48 +1314,55 @@ const KEYS: &[Binding] = &[
     Binding {
         codes: &[KeyCode::Char('T')],
         control: false,
+        shift: false,
         label: "T",
-        help: "in the machines: trust the machine in the tag, or distrust it",
+        help: "trust the machine in the tag, or distrust it",
         act: |state| {
-            state.live(|state| match (state.pane, machine_under(&state)) {
-                (Pane::Machines, Some((_, machine))) => {
+            state.live(|state| {
+                state.on(MACHINES, |state, machine| {
                     let effect = if state.read.reconciliation.machines.contains(&machine) {
                         Effect::Distrust(machine)
                     } else {
                         Effect::Trust(vec![machine])
                     };
                     (state, vec![effect])
-                }
-                (Pane::Machines, None) => state.told("no machine under the cursor"),
-                (Pane::List | Pane::Detail(_), _) => {
-                    state.told("T trusts a machine in the machines: m opens them")
-                }
+                })
             })
         },
     },
     Binding {
         codes: &[KeyCode::Char('P')],
         control: false,
+        shift: false,
         label: "P",
-        help: "in the machines: a machine's file by its path, to assign, else to trust",
+        help: "a machine's file by path: assign, else trust",
         act: |state| {
-            state.live(|state| match (state.pane, state.assigning.is_empty()) {
-                (Pane::Machines, false) => state.prompted(Purpose::Assign, String::new()),
-                (Pane::Machines, true) => state.prompted(Purpose::Trust, String::new()),
-                (Pane::List | Pane::Detail(_), _) => {
-                    state.told("P takes a machine's file in the machines: m opens them")
-                }
-            })
+            state.live(
+                |state| match (state.here.name == MACHINES, state.assigning.is_empty()) {
+                    (true, false) => state.prompted(Purpose::Assign, String::new()),
+                    (true, true) => state.prompted(Purpose::Trust, String::new()),
+                    (false, _) => state
+                        .told("P takes a machine's file among the machines: Shift-Tab goes there"),
+                },
+            )
         },
     },
     Binding {
         codes: &[KeyCode::Char('W')],
         control: false,
+        shift: false,
         label: "W",
-        help: "work the claims on screen: run their machines and sign the verdicts",
+        help: "work the claims on screen",
         act: |state| {
-            state.live(
-                |state| match query(&state.read.reconciliation, &state.query.term()) {
+            state.live(|state| {
+                match query((state.here.read)(&state.read), &state.here.query.term()).map(
+                    |members| {
+                        members
+                            .into_iter()
+                            .filter(|member| side(&state.read, member) == CLAIMS)
+                            .collect::<Vec<_>>()
+                    },
+                ) {
                     Ok(claims) if claims.is_empty() => state.told("no claims on screen"),
                     Ok(claims) => (
                         State {
@@ -1054,20 +1372,24 @@ const KEYS: &[Binding] = &[
                         vec![Effect::Work(claims)],
                     ),
                     Err(unknown) => state.failed(unknown.to_string()),
-                },
-            )
+                }
+            })
         },
     },
     Binding {
         codes: &[KeyCode::Char('A')],
         control: false,
+        shift: false,
         label: "A",
-        help: "judge the claim yourself: your machine asks you, and your key signs",
-        act: |state| state.live(|state| state.on_claim(|state, x| (state, vec![Effect::Judge(x)]))),
+        help: "judge the claim yourself",
+        act: |state| {
+            state.live(|state| state.on(CLAIMS, |state, x| (state, vec![Effect::Judge(x)])))
+        },
     },
     Binding {
         codes: &[KeyCode::Char('[')],
         control: false,
+        shift: false,
         label: "[",
         help: "time: one action earlier",
         act: |state| {
@@ -1097,6 +1419,7 @@ const KEYS: &[Binding] = &[
     Binding {
         codes: &[KeyCode::Char(']')],
         control: false,
+        shift: false,
         label: "]",
         help: "time: one action later, up to live",
         act: |state| match &state.time {
@@ -1122,6 +1445,7 @@ const KEYS: &[Binding] = &[
     Binding {
         codes: &[KeyCode::Char('?')],
         control: false,
+        shift: false,
         label: "?",
         help: "this pane",
         act: |state| {
@@ -1137,6 +1461,7 @@ const KEYS: &[Binding] = &[
     Binding {
         codes: &[KeyCode::Char('q')],
         control: false,
+        shift: false,
         label: "q",
         help: "quit",
         act: |state| (state, vec![Effect::Quit]),
@@ -1144,6 +1469,7 @@ const KEYS: &[Binding] = &[
     Binding {
         codes: &[KeyCode::Char('c')],
         control: true,
+        shift: false,
         label: "Ctrl-C",
         help: "quit",
         act: |state| (state, vec![Effect::Quit]),
@@ -1154,13 +1480,7 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
     match input {
         Input::Tick => {
             let time = state.time.clone();
-            (
-                State {
-                    tick: state.tick.wrapping_add(1),
-                    ..state
-                },
-                vec![Effect::Read(time)],
-            )
+            (state, vec![Effect::Read(time)])
         }
         Input::Read(read) => {
             let live = state.time == Time::Live;
@@ -1190,10 +1510,12 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
             )
         }
         Input::Created(claim) => (
-            State {
-                cursor: Some(claim),
-                ..state
-            },
+            state
+                .sided(CLAIMS, |side| Side {
+                    cursor: Some(claim),
+                    ..side
+                })
+                .facing(CLAIMS),
             Vec::new(),
         ),
         Input::Told(message) => (
@@ -1205,10 +1527,13 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
         ),
         Input::Machine(machine, message) => (
             State {
-                machine: Some(machine),
                 message: Some(Ok(message)),
                 ..state
-            },
+            }
+            .sided(MACHINES, |side| Side {
+                cursor: Some(machine),
+                ..side
+            }),
             vec![Effect::Read(Time::Live)],
         ),
         Input::Failed(message) => state.failed(message),
@@ -1232,16 +1557,19 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
             let control = key.modifiers.contains(KeyModifiers::CONTROL);
             match (key.kind, state.mode.clone()) {
                 (KeyEventKind::Release, _) => (state, Vec::new()),
-                (KeyEventKind::Press | KeyEventKind::Repeat, Mode::Normal) => match KEYS
-                    .iter()
-                    .find(|entry| entry.control == control && entry.codes.contains(&key.code))
-                {
-                    Some(entry) => (entry.act)(State {
-                        message: None,
-                        ..state
-                    }),
-                    None => (state, Vec::new()),
-                },
+                (KeyEventKind::Press | KeyEventKind::Repeat, Mode::Normal) => {
+                    match KEYS.iter().find(|entry| {
+                        entry.control == control
+                            && entry.codes.contains(&key.code)
+                            && (!entry.shift || key.modifiers.contains(KeyModifiers::SHIFT))
+                    }) {
+                        Some(entry) => (entry.act)(State {
+                            message: None,
+                            ..state
+                        }),
+                        None => (state, Vec::new()),
+                    }
+                }
                 (KeyEventKind::Press | KeyEventKind::Repeat, Mode::Prompt(prompt)) => {
                     let edited = |state: State, text: String| {
                         (
@@ -1263,12 +1591,20 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                     let text = prompt.text.trim().to_owned();
                     let searched = |state: State, text: Option<String>| {
                         let query = state
+                            .here
                             .query
                             .edited(|term| matches!(term, Set::Match(_)), text.map(Set::Match));
                         state.queried(query)
                     };
                     match (key.code, control, text.is_empty(), prompt.purpose.clone()) {
                         (KeyCode::Enter, _, true, Purpose::Search) => searched(normal, None),
+                        (KeyCode::Enter, _, true, Purpose::Narrow) => {
+                            let query = Query {
+                                narrow: Vec::new(),
+                                ..normal.here.query.clone()
+                            };
+                            normal.queried(query)
+                        }
                         (KeyCode::Esc, _, _, _)
                         | (KeyCode::Char('c'), true, _, _)
                         | (KeyCode::Enter, _, true, _) => (normal, Vec::new()),
@@ -1284,7 +1620,7 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                             .parse::<Term>()
                             .map_err(|error| error.to_string())
                             .and_then(|term| {
-                                query(&normal.read.reconciliation, &term)
+                                query((normal.here.read)(&normal.read), &term)
                                     .map(|_| term)
                                     .map_err(|unknown| unknown.to_string())
                             }) {
@@ -1311,6 +1647,18 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                             ),
                         },
                         (KeyCode::Enter, _, false, Purpose::Search) => searched(normal, Some(text)),
+                        (KeyCode::Enter, _, false, Purpose::Narrow) => {
+                            let named: Vec<String> = (normal.here.read)(&normal.read)
+                                .sets
+                                .keys()
+                                .filter(|name| name.starts_with(&text))
+                                .cloned()
+                                .collect();
+                            match <[String; 1]>::try_from(named) {
+                                Ok([name]) => normal.toggled(&name),
+                                Err(_) => normal.toggled(&text),
+                            }
+                        }
                         (KeyCode::Enter, _, false, Purpose::Claim) => {
                             (normal, write(Write::Claim(text)))
                         }
@@ -1325,10 +1673,10 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                             let claims = normal.assigning.clone();
                             (
                                 State {
-                                    pane: Pane::List,
                                     assigning: Vec::new(),
                                     ..normal
-                                },
+                                }
+                                .facing(CLAIMS),
                                 vec![Effect::Assign(claims, text)],
                             )
                         }

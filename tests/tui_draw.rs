@@ -28,6 +28,24 @@ fn boxes(layers: &Layers) -> Vec<(&str, usize, usize, usize, usize)> {
 }
 
 #[test]
+fn rows_draw_a_member_under_each_parent_and_every_member_of_a_loop() {
+    assert_eq!(
+        text(&draw::rows(
+            &claims(&["a", "b", "c"]),
+            &edges(&[("a", "c"), ("b", "c")])
+        )),
+        ["* a", "└─ * c", "* b", "└─ * c"]
+    );
+    assert_eq!(
+        text(&draw::rows(
+            &claims(&["a", "b", "c"]),
+            &edges(&[("a", "b"), ("b", "c"), ("c", "a"), ("c", "c")])
+        )),
+        ["* a", "└─ * b", "   └─ * c"]
+    );
+}
+
+#[test]
 fn a_forest_draws_each_root_then_what_is_below_it() {
     let below = edges(&[("a", "b"), ("a", "c"), ("c", "d")]);
     assert_eq!(

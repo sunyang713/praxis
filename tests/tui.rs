@@ -163,8 +163,8 @@ fn a_person_claims_then_a_assigns_the_persons_machine_and_sends_the_claim_to_wor
         screen(&state)
     );
     assert!(
-        screen(&state).contains("accepted px-1 a claim")
-            && screen(&state).contains("\n         px-2 another"),
+        screen(&state).contains(&format!("\n{:<14}{:9}px-1 a claim", "accepted", ""))
+            && screen(&state).contains(&format!("\n{:23}px-2 another", "")),
         "{}",
         screen(&state)
     );
@@ -203,7 +203,9 @@ fn m_picks_the_machine_for_the_focused_claims_and_w_sends_the_claims_on_screen_t
     assert!(
         screen(&state).contains("Enter assigns px-1 px-2")
             && screen(&state).contains(&format!(
-                "trusted  {}  0 claims · 0 accepts · 0 rejects · no bytes  yours",
+                "\n{:<14}{:<9}{} yours 0 claims 0 accepts 0 rejects",
+                "trusted",
+                "no bytes",
                 &me.id[..8]
             )),
         "{}",
@@ -224,12 +226,19 @@ fn m_picks_the_machine_for_the_focused_claims_and_w_sends_the_claims_on_screen_t
         screen(&state)
     );
     assert_eq!(state.reconciliation().assignment, BTreeSet::new());
-    let state = press(&mut store, &shell, state, &[K::Text("mT")]);
+    let state = press(
+        &mut store,
+        &shell,
+        state,
+        &[K::Code(KeyCode::BackTab), K::Text("T")],
+    );
     assert!(
         screen(&state).contains(&format!(
-            "trusted  {}  2 claims · 0 accepts · 0 rejects ",
+            "\n{:<14}{:<9}{} 2 claims 0 accepts 0 rejects ",
+            "trusted",
+            "bytes",
             &machine[..8]
-        )) && screen(&state).contains("the tag default trusts 2 of 2"),
+        )) && screen(&state).contains("the tag default trusts 2 machines"),
         "{}",
         screen(&state)
     );
@@ -238,7 +247,7 @@ fn m_picks_the_machine_for_the_focused_claims_and_w_sends_the_claims_on_screen_t
         &shell,
         state,
         &[
-            K::Code(KeyCode::Esc),
+            K::Code(KeyCode::BackTab),
             K::Text("g "),
             K::Code(KeyCode::Down),
             K::Text(" C"),
@@ -262,7 +271,12 @@ fn m_picks_the_machine_for_the_focused_claims_and_w_sends_the_claims_on_screen_t
         "a machine the store has is assigned with no path typed: {}",
         screen(&state)
     );
-    let state = press(&mut store, &shell, state, &[K::Text("mT")]);
+    let state = press(
+        &mut store,
+        &shell,
+        state,
+        &[K::Code(KeyCode::BackTab), K::Text("T")],
+    );
     assert_eq!(
         state.reconciliation().machines,
         BTreeSet::from([me.id.clone()]),
@@ -273,7 +287,7 @@ fn m_picks_the_machine_for_the_focused_claims_and_w_sends_the_claims_on_screen_t
         &mut store,
         &shell,
         state,
-        &[K::Text("T"), K::Code(KeyCode::Esc)],
+        &[K::Text("T"), K::Code(KeyCode::BackTab)],
     );
     let state = press(&mut store, &shell, state, &[K::Text("W")]);
     assert_eq!(
@@ -358,7 +372,87 @@ fn brackets_step_back_through_the_actions_and_forward_to_live() {
 }
 
 #[test]
-fn e_reads_in_the_next_tag() {
+fn tab_crosses_to_what_a_member_reaches_and_shift_tab_returns_to_the_side_as_it_was() {
+    let (mut store, dir) = store("across");
+    let shell = shell(&dir, mpsc::channel().0);
+    let me = praxis::person(&dir.join("home")).unwrap();
+    let state = opened(&store, &shell);
+    let state = press(
+        &mut store,
+        &shell,
+        state,
+        &[
+            K::Text("C"),
+            K::Text("judged"),
+            K::Code(KeyCode::Enter),
+            K::Text("C"),
+            K::Text("left alone"),
+            K::Code(KeyCode::Enter),
+        ],
+    );
+    let claim = praxis::named(state.reconciliation(), "px-1").unwrap();
+    judged(&mut store, &me, &claim, Verdict::Accept);
+    let state = perform(&mut store, &shell, state, Input::Tick).unwrap();
+    let join = "(union assignment (union accept (union reject lease)))";
+    let bar = |state: &State| screen(state).lines().next().unwrap().to_owned();
+    let across = press(
+        &mut store,
+        &shell,
+        state,
+        &[K::Text("g"), K::Code(KeyCode::Tab)],
+    );
+    assert!(
+        bar(&across).contains(&format!("(image {join} \"px-1\")"))
+            && screen(&across).contains(&format!(
+                "\n{:<14}{:<9}{} yours 1 claim 1 accept 0 rejects",
+                "trusted",
+                "bytes",
+                &me.id[..8]
+            )),
+        "{}",
+        screen(&across)
+    );
+    let back = press(&mut store, &shell, across, &[K::Code(KeyCode::BackTab)]);
+    assert!(
+        bar(&back).contains("   current  ") && screen(&back).contains("1 of 2"),
+        "{}",
+        screen(&back)
+    );
+    let again = press(&mut store, &shell, back, &[K::Code(KeyCode::BackTab)]);
+    assert!(
+        bar(&again).contains(&format!("(image {join} \"px-1\")")),
+        "{}",
+        screen(&again)
+    );
+    let over = press(&mut store, &shell, again, &[K::Code(KeyCode::Tab)]);
+    assert!(
+        bar(&over).contains("(image (converse (union assignment (union accept")
+            && screen(&over).contains("px-1 judged")
+            && !screen(&over).contains("px-2 left alone"),
+        "{}",
+        screen(&over)
+    );
+    let out = press(&mut store, &shell, over, &[K::Code(KeyCode::Esc)]);
+    assert!(
+        bar(&out).contains("   current  ") && screen(&out).contains("px-2 left alone"),
+        "{}",
+        screen(&out)
+    );
+    let none = press(
+        &mut store,
+        &shell,
+        out,
+        &[K::Code(KeyCode::Down), K::Code(KeyCode::Tab)],
+    );
+    assert!(
+        screen(&none).contains("Nothing here"),
+        "px-2 reaches no machine: {}",
+        screen(&none)
+    );
+}
+
+#[test]
+fn a_comma_and_a_period_read_in_the_previous_and_the_next_tag() {
     let (mut store, dir) = store("tags");
     let shell = shell(&dir, mpsc::channel().0);
     let me = praxis::person(&dir.join("home")).unwrap();
@@ -386,14 +480,18 @@ fn e_reads_in_the_next_tag() {
     .unwrap();
     let state = perform(&mut store, &shell, state, Input::Tick).unwrap();
     assert_eq!(members(&state, "accepted").len(), 1);
-    let switched = press(&mut store, &shell, state, &[K::Text("e")]);
+    let switched = press(&mut store, &shell, state, &[K::Text(".")]);
     assert_eq!(
         (switched.tag(), members(&switched, "accepted").len()),
         ("other", 0)
     );
-    let back = press(&mut store, &shell, switched, &[K::Text("e")]);
+    let back = press(&mut store, &shell, switched, &[K::Text(",")]);
     assert_eq!(
         (back.tag(), members(&back, "accepted").len()),
         (praxis::TAG, 1)
     );
+    let around = press(&mut store, &shell, back, &[K::Text(",")]);
+    assert_eq!(around.tag(), "other");
+    let onward = press(&mut store, &shell, around, &[K::Text(".")]);
+    assert_eq!(onward.tag(), praxis::TAG);
 }

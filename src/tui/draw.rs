@@ -29,47 +29,63 @@ pub fn rows(order: &[String], edges: &BTreeSet<(String, String)>) -> Vec<Row> {
         })
         .collect();
     let lower: BTreeSet<&str> = below.values().flatten().copied().collect();
-    std::iter::successors(
-        Some(
-            order
-                .iter()
-                .filter(|claim| !lower.contains(claim.as_str()))
-                .map(|root| {
-                    (
-                        Row {
-                            claim: root.clone(),
-                            before: String::new(),
-                        },
-                        String::new(),
-                    )
+    let under = |root: &String| -> Vec<Row> {
+        std::iter::successors(
+            Some(vec![(
+                Row {
+                    claim: root.clone(),
+                    before: String::new(),
+                },
+                String::new(),
+                vec![root.as_str()],
+            )]),
+            |pending| {
+                pending.split_first().map(|((row, lead, above), rest)| {
+                    let under: Vec<&str> = below
+                        .get(row.claim.as_str())
+                        .map_or(&[][..], Vec::as_slice)
+                        .iter()
+                        .copied()
+                        .filter(|child| !above.contains(child))
+                        .collect();
+                    under
+                        .iter()
+                        .enumerate()
+                        .map(|(index, child)| {
+                            let (mark, carry) = if index + 1 == under.len() {
+                                ("└─ ", "   ")
+                            } else {
+                                ("├─ ", "│  ")
+                            };
+                            (
+                                Row {
+                                    claim: (*child).to_owned(),
+                                    before: format!("{lead}{mark}"),
+                                },
+                                format!("{lead}{carry}"),
+                                above.iter().copied().chain([*child]).collect(),
+                            )
+                        })
+                        .chain(rest.iter().cloned())
+                        .collect()
                 })
-                .collect::<Vec<_>>(),
-        ),
-        |pending| {
-            pending.split_first().map(|((row, lead), rest)| {
-                let under = below.get(row.claim.as_str()).map_or(&[][..], Vec::as_slice);
-                under
-                    .iter()
-                    .enumerate()
-                    .map(|(index, child)| {
-                        let (mark, carry) = if index + 1 == under.len() {
-                            ("└─ ", "   ")
-                        } else {
-                            ("├─ ", "│  ")
-                        };
-                        (
-                            Row {
-                                claim: (*child).to_owned(),
-                                before: format!("{lead}{mark}"),
-                            },
-                            format!("{lead}{carry}"),
-                        )
-                    })
-                    .chain(rest.iter().cloned())
-                    .collect()
-            })
+            },
+        )
+        .filter_map(|pending| pending.first().map(|(row, _, _)| row.clone()))
+        .collect()
+    };
+    order.iter().fold(
+        order
+            .iter()
+            .filter(|claim| !lower.contains(claim.as_str()))
+            .flat_map(&under)
+            .collect::<Vec<Row>>(),
+        |rows, member| {
+            if rows.iter().any(|row| row.claim == *member) {
+                rows
+            } else {
+                rows.into_iter().chain(under(member)).collect()
+            }
         },
     )
-    .filter_map(|pending| pending.first().map(|(row, _)| row.clone()))
-    .collect()
 }

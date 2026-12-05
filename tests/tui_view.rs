@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::mpsc;
 
-const TABS: &str = " conclusion  premise   ";
+const TABS: &str = " claims  machines    conclusion  premise  · rows   ";
 
 fn now(conn: &Store) -> Reconciliation {
     praxis_core::reconcile(
@@ -221,7 +221,10 @@ fn a_claim_not_accepted_takes_no_color() {
         .map(|(x, cell)| (x, cell.fg))
         .collect();
     let row = lines(&buf).get(1).cloned().unwrap();
-    assert!(row.starts_with("         px-1 Ship the TUI"), "{row}");
+    assert!(
+        row.starts_with(&format!("{:23}px-1 Ship the TUI", "")),
+        "{row}"
+    );
     assert_eq!(colored, []);
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -230,9 +233,18 @@ fn a_claim_not_accepted_takes_no_color() {
 fn the_detail_pane_lists_claims_in_creation_order() {
     let (conn, dir) = store("ids", 9);
     let shown = lines(&frame(&home(&conn, &dir), area(200)));
-    assert!(
-        shown.iter().any(|line| line
-            .contains("concluded by px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19")),
+    let listed: Vec<String> = shown
+        .iter()
+        .skip_while(|line| !line.contains("concluded by"))
+        .skip(1)
+        .take(9)
+        .filter_map(|line| line.split('│').nth(1))
+        .filter_map(|row| row.split_whitespace().find(|word| word.starts_with("px-")))
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(
+        listed,
+        (11..20).map(|n| format!("px-{n}")).collect::<Vec<_>>(),
         "{shown:#?}"
     );
     std::fs::remove_dir_all(dir).unwrap();
@@ -411,14 +423,20 @@ fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
             .unwrap()
             .to_owned()
     };
+    let enter = KeyEvent::from(KeyCode::Enter);
+    let esc = KeyEvent::from(KeyCode::Esc);
+    let narrowed = |text: &str| [plain("n"), plain(text), vec![enter]].concat();
     let state = home(&conn, &dir);
     assert_eq!(term(&state), "current");
-    let state = press(&mut conn, &dir, state, &plain("t"));
+    let state = press(&mut conn, &dir, state, &narrowed("(minus * accepted)"));
     assert_eq!(term(&state), "(intersect current (minus * accepted))");
-    let state = press(&mut conn, &dir, state, &plain(" f"));
+    let state = press(
+        &mut conn,
+        &dir,
+        state,
+        &[plain(" "), narrowed("focus")].concat(),
+    );
     assert_eq!(term(&state), "(intersect current (minus * accepted) focus)");
-    let enter = KeyEvent::from(KeyCode::Char('>'));
-    let esc = KeyEvent::from(KeyCode::Esc);
     let state = press(&mut conn, &dir, state, &[enter]);
     assert_eq!(
         term(&state),
@@ -428,22 +446,175 @@ fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
     assert_eq!(term(&state), "(intersect current (minus * accepted) focus)");
     let state = press(&mut conn, &dir, state, &[esc]);
     assert_eq!(term(&state), "(intersect current (minus * accepted) focus)");
-    let state = press(&mut conn, &dir, state, &plain("t"));
+    let state = press(&mut conn, &dir, state, &narrowed("(minus * accepted)"));
     assert_eq!(term(&state), "(intersect current focus)");
     let state = press(
         &mut conn,
         &dir,
         state,
-        &[typed("(intersect (minus * accepted) focus)"), plain("t")].concat(),
+        &[
+            typed("(intersect (minus * accepted) focus)"),
+            narrowed("(minus * accepted)"),
+        ]
+        .concat(),
     );
     assert_eq!(term(&state), "focus");
-    let state = press(&mut conn, &dir, state, &plain("f"));
+    let state = press(&mut conn, &dir, state, &narrowed("fo"));
+    assert_eq!(term(&state), "*");
+    let state = press(
+        &mut conn,
+        &dir,
+        state,
+        &[narrowed("uns"), narrowed("lea")].concat(),
+    );
+    assert_eq!(term(&state), "(intersect unsigned leased)");
+    let state = press(&mut conn, &dir, state, &[plain("n"), vec![enter]].concat());
     assert_eq!(term(&state), "*");
     std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
-fn t_narrows_to_the_claims_not_yet_accepted() {
+fn enter_goes_in_shift_enter_goes_in_by_the_converse_and_a_reference_takes_the_same_keys() {
+    let (mut conn, dir) = store("in", 1);
+    let term = |state: &State| {
+        bar(state, 200)
+            .strip_prefix(TABS)
+            .and_then(|rest| rest.split("  ").next())
+            .unwrap()
+            .to_owned()
+    };
+    let enter = KeyEvent::from(KeyCode::Enter);
+    let esc = KeyEvent::from(KeyCode::Esc);
+    let state = home(&conn, &dir);
+    let state = press(&mut conn, &dir, state, &[enter]);
+    assert_eq!(
+        term(&state),
+        "(union \"px-1\" (image (closure (converse conclusion)) \"px-1\"))"
+    );
+    let state = press(
+        &mut conn,
+        &dir,
+        state,
+        &[esc, KeyEvent::new(KeyCode::Enter, KeyModifiers::SHIFT)],
+    );
+    assert_eq!(
+        term(&state),
+        "(union \"px-1\" (image (closure conclusion) \"px-1\"))"
+    );
+    let state = press(
+        &mut conn,
+        &dir,
+        state,
+        &[vec![esc], plain("ljjj"), vec![enter]].concat(),
+    );
+    assert_eq!(
+        term(&state),
+        "(union \"px-3\" (image (closure (converse conclusion)) \"px-3\"))",
+        "Enter on the row of px-3 in the detail pane of px-1"
+    );
+    let state = press(
+        &mut conn,
+        &dir,
+        state,
+        &[vec![esc], plain("ljjjh")].concat(),
+    );
+    let state = press(&mut conn, &dir, state, &[enter]);
+    assert_eq!(
+        term(&state),
+        "(union \"px-3\" (image (closure (converse conclusion)) \"px-3\"))",
+        "h leaves the detail pane's rows, where the cursor was on px-1"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn v_cycles_the_renderings_and_each_draws_each_relation() {
+    let (mut conn, dir) = store("renderings", 3);
+    let part = id(&conn, "px-2");
+    judged(
+        &mut conn,
+        &dir,
+        &part,
+        &tester(&dir).machine,
+        Verdict::Accept,
+    );
+    let named = |state: &State| {
+        let shown = bar(state, 200);
+        ["list", "rows", "layers"]
+            .into_iter()
+            .find(|name| shown.contains(&format!(" · {name}   ")))
+            .unwrap_or_else(|| panic!("{shown}"))
+    };
+    let state = home(&conn, &dir);
+    let (state, seen) = [
+        ("", "rows", "px-1"),
+        ("v", "layers", "px-1"),
+        ("v", "list", "px-1"),
+        ("v", "rows", "px-1"),
+        ("V", "list", "px-1"),
+        ("r", "layers", "px-1"),
+        ("v", "list", "px-1"),
+        ("v", "rows", "px-1"),
+        ("V", "list", "px-1"),
+        ("r", "list", "px-1"),
+    ]
+    .into_iter()
+    .fold(
+        (state, Vec::new()),
+        |(state, seen): (State, Vec<(&str, bool)>), (keys, _, member)| {
+            let state = press(&mut conn, &dir, state, &plain(keys));
+            let drawn = lines(&frame(&state, area(200)))
+                .iter()
+                .any(|line| line.chars().take(100).collect::<String>().contains(member));
+            let name = named(&state);
+            (state, seen.into_iter().chain([(name, drawn)]).collect())
+        },
+    );
+    assert_eq!(
+        seen,
+        vec![
+            ("rows", true),
+            ("layers", true),
+            ("list", true),
+            ("rows", true),
+            ("list", true),
+            ("layers", true),
+            ("list", true),
+            ("rows", true),
+            ("list", true),
+            ("list", true),
+        ]
+    );
+    let machine = praxis::abbrev(&tester(&dir).id);
+    let across = press(&mut conn, &dir, state, &[KeyEvent::from(KeyCode::BackTab)]);
+    let (_, drawn) = ["", "v", "v", "v"].into_iter().fold(
+        (across, Vec::new()),
+        |(state, drawn): (State, Vec<(&str, bool)>), keys| {
+            let state = press(&mut conn, &dir, state, &plain(keys));
+            let listed = lines(&frame(&state, area(200))).iter().any(|line| {
+                line.chars()
+                    .take(100)
+                    .collect::<String>()
+                    .contains(&machine)
+            });
+            let name = named(&state);
+            (state, drawn.into_iter().chain([(name, listed)]).collect())
+        },
+    );
+    assert_eq!(
+        drawn,
+        vec![
+            ("rows", true),
+            ("layers", true),
+            ("list", true),
+            ("rows", true)
+        ]
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn n_narrows_to_the_claims_not_yet_accepted() {
     let (mut conn, dir) = store("unaccepted", 2);
     let part = id(&conn, "px-2");
     judged(
@@ -459,20 +630,25 @@ fn t_narrows_to_the_claims_not_yet_accepted() {
             .iter()
             .any(|line| line.chars().take(60).collect::<String>().contains(row))
     };
+    let narrowed = [
+        plain("n(minus * accepted)"),
+        vec![KeyEvent::from(KeyCode::Enter)],
+    ]
+    .concat();
     let state = home(&conn, &dir);
     assert!(
-        shows(&state, "accepted px-2 part 0"),
+        shows(&state, &format!("{:<14}{:9}px-2 part 0", "accepted", "")),
         "{:#?}",
         shown(&state)
     );
-    let state = press(&mut conn, &dir, state, &plain("t"));
+    let state = press(&mut conn, &dir, state, &narrowed);
     assert!(!shows(&state, "px-2 part 0"), "{:#?}", shown(&state));
     assert!(
-        shows(&state, "         px-1 Ship") && shows(&state, "px-3 part 1"),
+        shows(&state, &format!("{:23}px-1 Ship", "")) && shows(&state, "px-3 part 1"),
         "{:#?}",
         shown(&state)
     );
-    let state = press(&mut conn, &dir, state, &plain("t"));
+    let state = press(&mut conn, &dir, state, &narrowed);
     assert!(shows(&state, "px-2 part 0"), "{:#?}", shown(&state));
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -537,7 +713,7 @@ fn a_typed_sort_orders_the_list_and_outlasts_a_search() {
     let state = press(&mut conn, &dir, state, &typed("(sort (topo conclusion) *)"));
     let shown = bar(&state, 120);
     assert!(
-        shown.contains("premise   (sort (topo conclusion) *) "),
+        shown.contains("premise  · rows   (sort (topo conclusion) *) "),
         "{shown}"
     );
     let [earlier, later]: [usize; 2] = rows(&state).try_into().unwrap();
@@ -562,7 +738,7 @@ fn a_typed_sort_orders_the_list_and_outlasts_a_search() {
 }
 
 #[test]
-fn a_meaning_word_takes_its_states_color_and_the_rest_stays_plain() {
+fn the_truth_column_takes_its_words_color_and_the_rest_stays_plain() {
     let (mut conn, dir) = store("colors", 0);
     let claim = id(&conn, "px-1");
     judged(
@@ -601,22 +777,13 @@ fn a_meaning_word_takes_its_states_color_and_the_rest_stays_plain() {
         ("minus focus".to_owned(), 6, Color::Reset),
         ("image premise".to_owned(), 6, Color::Reset),
         ("premise accepted".to_owned(), 8, Color::Reset),
-        ("accepted contested px-1".to_owned(), 0, Color::Green),
-        ("accepted contested px-1".to_owned(), 9, Color::Yellow),
-        ("accepted · contested".to_owned(), 0, Color::Green),
-        ("accepted · contested".to_owned(), 11, Color::Yellow),
+        (format!("{:<23}px-1 Ship", "contested"), 0, Color::Yellow),
+        (format!("{:<23}px-1 Ship", "contested"), 23, Color::Reset),
         ("claim    px-1".to_owned(), 0, Color::Reset),
         ("sign     px-1".to_owned(), 0, Color::Reset),
-        (
-            format!("{}  accepted", praxis::abbrev(&tester(&dir).id)),
-            10,
-            Color::Green,
-        ),
-        (
-            format!("{}  rejected", praxis::abbrev(&praxis::id(&another()))),
-            10,
-            Color::Red,
-        ),
+        ("accepted  trusted".to_owned(), 0, Color::Reset),
+        ("accepted  trusted".to_owned(), 10, Color::Reset),
+        ("rejected  trusted".to_owned(), 0, Color::Reset),
     ]
     .into_iter()
     .for_each(|(needle, skip, expected)| {
