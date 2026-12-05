@@ -9,7 +9,7 @@ use ssh_key::{HashAlg, LineEnding, PrivateKey};
 use std::collections::BTreeSet;
 use std::path::Path;
 
-const TMP: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/tmp/praxis-core");
+const TMP: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../target/tmp/praxis-core");
 
 const CURRENT: &str =
     "(minus * (image (minus (closure revision) (converse (closure revision))) *))";
