@@ -13,7 +13,7 @@ use std::sync::mpsc;
 const AREA: Rect = Rect {
     x: 0,
     y: 0,
-    width: 140,
+    width: 200,
     height: 30,
 };
 
@@ -163,8 +163,8 @@ fn a_person_claims_then_a_assigns_the_persons_machine_and_sends_the_claim_to_wor
         screen(&state)
     );
     assert!(
-        screen(&state).contains(&format!("\n{:<14}{:9}px-1 a claim", "accepted", ""))
-            && screen(&state).contains(&format!("\n{:23}px-2 another", "")),
+        screen(&state).contains("\naccepted px-1 a claim")
+            && screen(&state).contains(&format!("\n{:9}px-2 another", "")),
         "{}",
         screen(&state)
     );
@@ -203,9 +203,7 @@ fn m_picks_the_machine_for_the_focused_claims_and_w_sends_the_claims_on_screen_t
     assert!(
         screen(&state).contains("Enter assigns px-1 px-2")
             && screen(&state).contains(&format!(
-                "\n{:<14}{:<9}{} yours 0 claims 0 accepts 0 rejects",
-                "trusted",
-                "no bytes",
+                "\ntrusted no bytes {} yours 0 claims 0 accepts 0 rejects",
                 &me.id[..8]
             )),
         "{}",
@@ -234,7 +232,7 @@ fn m_picks_the_machine_for_the_focused_claims_and_w_sends_the_claims_on_screen_t
     );
     assert!(
         screen(&state).contains(&format!(
-            "\n{:<14}{:<9}{} 2 claims 0 accepts 0 rejects ",
+            "\n{:<8}{:<9}{} 2 claims 0 accepts 0 rejects ",
             "trusted",
             "bytes",
             &machine[..8]
@@ -404,9 +402,7 @@ fn tab_crosses_to_what_a_member_reaches_and_shift_tab_returns_to_the_side_as_it_
     assert!(
         bar(&across).contains(&format!("(image {join} \"px-1\")"))
             && screen(&across).contains(&format!(
-                "\n{:<14}{:<9}{} yours 1 claim 1 accept 0 rejects",
-                "trusted",
-                "bytes",
+                "\ntrusted bytes {} yours 1 claim 1 accept 0 rejects",
                 &me.id[..8]
             )),
         "{}",
@@ -448,6 +444,14 @@ fn tab_crosses_to_what_a_member_reaches_and_shift_tab_returns_to_the_side_as_it_
         screen(&none).contains("Nothing here"),
         "px-2 reaches no machine: {}",
         screen(&none)
+    );
+    let home = press(&mut store, &shell, none, &[K::Code(KeyCode::Tab)]);
+    assert!(
+        bar(&home).contains("   current  ")
+            && screen(&home).contains("2 of 2")
+            && screen(&home).contains("px-2 left alone"),
+        "Tab on the empty side turns back to px-2 among the claims as they were left: {}",
+        screen(&home)
     );
 }
 

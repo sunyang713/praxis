@@ -82,6 +82,7 @@ pub enum Write {
 #[derive(Debug)]
 struct Shape {
     name: &'static str,
+    term: &'static str,
     below: fn(Relation) -> Relation,
     opens: &'static str,
     forward: &'static str,
@@ -90,106 +91,170 @@ struct Shape {
 
 struct Rendering {
     name: &'static str,
-    draw: fn(&Reconciliation, &[String], &Shape) -> Drawn,
+    draw: fn(&Reconciliation, &[String], &Relation) -> Drawn,
 }
 
-fn edges(reconciliation: &Reconciliation, shape: &Shape) -> BTreeSet<(String, String)> {
-    let pairs = reconciliation
-        .relation(shape.name)
-        .cloned()
-        .unwrap_or_default();
-    match shape
-        .name
-        .parse::<Name>()
-        .map(|name| (shape.below)(Relation::Named(name)))
-    {
-        Ok(Relation::Converse(_)) => pairs.into_iter().map(|(a, b)| (b, a)).collect(),
-        Ok(
-            Relation::Named(_)
-            | Relation::Closure(_)
-            | Relation::Union(..)
-            | Relation::Intersect(_)
-            | Relation::Minus(..),
-        )
-        | Err(_) => pairs,
-    }
+fn edges(
+    reconciliation: &Reconciliation,
+    order: &[String],
+    relation: &Relation,
+) -> Result<BTreeSet<(String, String)>, String> {
+    order
+        .iter()
+        .map(|member| {
+            query(
+                reconciliation,
+                &Term::Set(Set::Image(
+                    relation.clone(),
+                    Box::new(Set::Literal(member.clone())),
+                )),
+            )
+            .map(|reached| {
+                reached
+                    .into_iter()
+                    .map(|to| (member.clone(), to))
+                    .collect::<Vec<_>>()
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(|pairs| pairs.into_iter().flatten().collect())
+        .map_err(|unknown| unknown.to_string())
 }
 
-const RENDERINGS: [Rendering; 3] = [
+const RENDERINGS: [Rendering; 6] = [
     Rendering {
-        name: "list",
+        name: "flat",
         draw: |_, order, _| Drawn::Rows(draw::rows(order, &BTreeSet::new())),
     },
     Rendering {
-        name: "rows",
-        draw: |reconciliation, order, shape| {
-            Drawn::Rows(draw::rows(order, &edges(reconciliation, shape)))
-        },
-    },
-    Rendering {
-        name: "layers",
-        draw: |reconciliation, order, shape| {
-            let ids: BTreeMap<String, &String> = order
-                .iter()
-                .map(|member| (crate::label(reconciliation, member), member))
-                .collect();
-            let labels: Vec<String> = order
-                .iter()
-                .map(|member| crate::label(reconciliation, member))
-                .collect();
-            let layers = layer::layout(
-                &labels,
-                &edges(reconciliation, shape)
-                    .iter()
-                    .map(|(a, b)| {
-                        (
-                            crate::label(reconciliation, a),
-                            crate::label(reconciliation, b),
-                        )
-                    })
-                    .collect(),
-            );
-            Drawn::Layers(Layers {
-                placed: layers
-                    .placed
-                    .into_iter()
-                    .map(|placed| layer::Placed {
-                        claim: ids
-                            .get(&placed.claim)
-                            .map_or_else(|| placed.claim.clone(), |id| (*id).clone()),
-                        ..placed
-                    })
-                    .collect(),
-                lines: layers.lines,
+        name: "outline",
+        draw: |reconciliation, order, below| {
+            edges(reconciliation, order, below).map_or_else(Drawn::Failed, |pairs| {
+                Drawn::Rows(draw::rows(order, &pairs))
             })
         },
     },
+    Rendering {
+        name: "layered",
+        draw: |reconciliation, order, below| {
+            edges(reconciliation, order, below).map_or_else(Drawn::Failed, |pairs| {
+                let ids: BTreeMap<String, &String> = order
+                    .iter()
+                    .map(|member| (crate::label(reconciliation, member), member))
+                    .collect();
+                let labels: Vec<String> = order
+                    .iter()
+                    .map(|member| crate::label(reconciliation, member))
+                    .collect();
+                let layers = layer::layout(
+                    &labels,
+                    &pairs
+                        .iter()
+                        .map(|(a, b)| {
+                            (
+                                crate::label(reconciliation, a),
+                                crate::label(reconciliation, b),
+                            )
+                        })
+                        .collect(),
+                );
+                Drawn::Layers(Layers {
+                    placed: layers
+                        .placed
+                        .into_iter()
+                        .map(|placed| layer::Placed {
+                            claim: ids
+                                .get(&placed.claim)
+                                .map_or_else(|| placed.claim.clone(), |id| (*id).clone()),
+                            ..placed
+                        })
+                        .collect(),
+                    lines: layers.lines,
+                })
+            })
+        },
+    },
+    Rendering {
+        name: "matrix",
+        draw: |reconciliation, order, below| {
+            edges(reconciliation, order, below)
+                .map_or_else(Drawn::Failed, |pairs| Drawn::Matrix(order.to_vec(), pairs))
+        },
+    },
+    Rendering {
+        name: "columns",
+        draw: |reconciliation, order, below| {
+            edges(reconciliation, order, below)
+                .and_then(|down| {
+                    edges(
+                        reconciliation,
+                        order,
+                        &Relation::Converse(Box::new(below.clone())),
+                    )
+                    .map(|up| Drawn::Columns(order.to_vec(), down, up))
+                })
+                .unwrap_or_else(Drawn::Failed)
+        },
+    },
+    Rendering {
+        name: "sentence",
+        draw: |_, order, _| Drawn::Said(order.to_vec()),
+    },
 ];
 
-const SHAPES: [Shape; 2] = [
+const SHAPES: [Shape; 4] = [
     Shape {
         name: "conclusion",
+        term: "conclusion",
         below: |conclusion| Relation::Converse(Box::new(conclusion)),
-        opens: "rows",
+        opens: "outline",
         forward: "conclusion",
         backward: "concluded by",
     },
     Shape {
         name: "premise",
+        term: "premise",
         below: std::convert::identity,
-        opens: "layers",
+        opens: "layered",
         forward: "premises",
         backward: "premise of",
     },
+    Shape {
+        name: "derivation",
+        term: "(union (converse conclusion) premise)",
+        below: std::convert::identity,
+        opens: "outline",
+        forward: "derived from",
+        backward: "derives",
+    },
+    Shape {
+        name: "assignment",
+        term: JOIN,
+        below: std::convert::identity,
+        opens: "matrix",
+        forward: "assigned",
+        backward: "assigned to",
+    },
 ];
 
-const REVISED: [Shape; 1] = [Shape {
-    name: "revision",
-    below: std::convert::identity,
-    opens: "rows",
-    forward: "supersedes",
-    backward: "superseded by",
-}];
+const REVISED: [Shape; 2] = [
+    Shape {
+        name: "revision",
+        term: "revision",
+        below: std::convert::identity,
+        opens: "outline",
+        forward: "supersedes",
+        backward: "superseded by",
+    },
+    Shape {
+        name: "assignment",
+        term: "(converse (union assignment (union accept (union reject lease))))",
+        below: std::convert::identity,
+        opens: "matrix",
+        forward: "assigned to",
+        backward: "assigned",
+    },
+];
 
 fn rendering(side: &Side, shape: &Shape) -> usize {
     side.rendering
@@ -210,15 +275,26 @@ const JOIN: &str = "(union assignment (union accept (union reject lease)))";
 fn shapes(
     shapes: &'static [Shape],
     reconciliation: &Reconciliation,
-) -> Vec<(Name, &'static Shape)> {
+) -> Vec<(Relation, &'static Shape)> {
     shapes
         .iter()
-        .filter(|shape| reconciliation.relation(shape.name).is_some())
-        .filter_map(|shape| shape.name.parse::<Name>().ok().map(|name| (name, shape)))
+        .filter_map(|shape| {
+            format!("(image {} *)", shape.term)
+                .parse::<Set>()
+                .ok()
+                .filter(|set| query(reconciliation, &Term::Set(set.clone())).is_ok())
+                .and_then(|set| {
+                    if let Set::Image(relation, _) = set {
+                        Some((relation, shape))
+                    } else {
+                        None
+                    }
+                })
+        })
         .collect()
 }
 
-fn active(state: &State) -> Option<(usize, Name, &'static Shape)> {
+fn active(state: &State) -> Option<(usize, Relation, &'static Shape)> {
     let shapes = shapes(state.here.shapes, (state.here.read)(&state.read));
     state
         .here
@@ -227,7 +303,7 @@ fn active(state: &State) -> Option<(usize, Name, &'static Shape)> {
         .and_then(|index| {
             shapes
                 .get(index)
-                .map(|(name, shape)| (index, name.clone(), *shape))
+                .map(|(relation, shape)| (index, relation.clone(), *shape))
         })
 }
 
@@ -723,9 +799,7 @@ impl State {
                         let base = Set::Union(
                             Box::new(x.clone()),
                             Box::new(Set::Image(
-                                Relation::Closure(Box::new(toward((shape.below)(
-                                    Relation::Named(relation),
-                                )))),
+                                Relation::Closure(Box::new(toward((shape.below)(relation)))),
                                 Box::new(x),
                             )),
                         );
@@ -840,6 +914,13 @@ impl State {
 enum Drawn {
     Rows(Vec<Row>),
     Layers(Layers),
+    Matrix(Vec<String>, BTreeSet<(String, String)>),
+    Columns(
+        Vec<String>,
+        BTreeSet<(String, String)>,
+        BTreeSet<(String, String)>,
+    ),
+    Said(Vec<String>),
     Failed(String),
 }
 
@@ -857,22 +938,47 @@ impl Screen {
     }
 
     fn toward(&self, toward: Toward) -> Option<usize> {
-        match &self.drawn {
-            Drawn::Layers(layers) => self
-                .member()
-                .and_then(|member| layer::step(layers, &member, toward))
-                .and_then(|member| self.nodes.iter().position(|(_, node)| *node == member)),
-            Drawn::Rows(_) | Drawn::Failed(_) => match toward {
-                Toward::Down => Some(1),
-                Toward::Up => Some(-1),
-                Toward::Left | Toward::Right => None,
-            }
-            .zip(self.selected)
-            .map(|(by, index)| {
+        let stepped = |by: isize| {
+            self.selected.map(|index| {
                 index
                     .saturating_add_signed(by)
                     .min(self.nodes.len().saturating_sub(1))
-            }),
+            })
+        };
+        let reached = |pairs: &BTreeSet<(String, String)>| {
+            self.member().and_then(|member| {
+                self.nodes
+                    .iter()
+                    .position(|(_, node)| pairs.contains(&(member.clone(), node.clone())))
+            })
+        };
+        match (&self.drawn, toward) {
+            (Drawn::Layers(layers), toward) => self
+                .member()
+                .and_then(|member| layer::step(layers, &member, toward))
+                .and_then(|member| self.nodes.iter().position(|(_, node)| *node == member)),
+            (Drawn::Columns(_, below, _), Toward::Right) => reached(below),
+            (Drawn::Columns(_, _, above), Toward::Left) => reached(above),
+            (
+                Drawn::Rows(_)
+                | Drawn::Matrix(..)
+                | Drawn::Columns(..)
+                | Drawn::Said(_)
+                | Drawn::Failed(_),
+                Toward::Down,
+            ) => stepped(1),
+            (
+                Drawn::Rows(_)
+                | Drawn::Matrix(..)
+                | Drawn::Columns(..)
+                | Drawn::Said(_)
+                | Drawn::Failed(_),
+                Toward::Up,
+            ) => stepped(-1),
+            (
+                Drawn::Rows(_) | Drawn::Matrix(..) | Drawn::Said(_) | Drawn::Failed(_),
+                Toward::Left | Toward::Right,
+            ) => None,
         }
     }
 }
@@ -883,10 +989,12 @@ fn screen(state: &State) -> Screen {
         .map_err(|unknown| unknown.to_string())
         .and_then(|order| {
             active(state)
-                .and_then(|(_, _, shape)| {
+                .and_then(|(_, relation, shape)| {
                     RENDERINGS
                         .get(rendering(&state.here, shape))
-                        .map(|rendering| (rendering.draw)(reconciliation, &order, shape))
+                        .map(|rendering| {
+                            (rendering.draw)(reconciliation, &order, &(shape.below)(relation))
+                        })
                 })
                 .ok_or_else(|| "no relation to draw".to_owned())
         })
@@ -898,6 +1006,9 @@ fn screen(state: &State) -> Screen {
             .iter()
             .map(|placed| placed.claim.clone())
             .collect(),
+        Drawn::Matrix(members, _) | Drawn::Columns(members, _, _) | Drawn::Said(members) => {
+            members.clone()
+        }
         Drawn::Failed(_) => Vec::new(),
     }
     .into_iter()
@@ -962,7 +1073,7 @@ const KEYS: &[Binding] = &[
         control: false,
         shift: false,
         label: "h ←",
-        help: "left in layers; out of the detail pane",
+        help: "left in layered, columns; out of the detail",
         act: |state| match state.pane {
             Pane::List => state.pointed(|screen| screen.toward(Toward::Left)),
             Pane::Detail(_) => (
@@ -979,7 +1090,7 @@ const KEYS: &[Binding] = &[
         control: false,
         shift: false,
         label: "l →",
-        help: "right in layers, else into the detail pane",
+        help: "right there, else into the detail pane",
         act: |state| match (state.pane, screen(&state).toward(Toward::Right)) {
             (Pane::List, Some(_)) => state.pointed(|screen| screen.toward(Toward::Right)),
             (Pane::List, None) => (
@@ -1035,7 +1146,10 @@ const KEYS: &[Binding] = &[
                 focused
             };
             match from.split_first() {
-                None => state.told("nothing under the cursor to cross from"),
+                None => {
+                    let name = state.there.name;
+                    (state.facing(name), Vec::new())
+                }
                 Some((first, rest)) => {
                     let (across, to) = if state.here.name == side(&state.read, first) {
                         (state.here.across, state.there.name)

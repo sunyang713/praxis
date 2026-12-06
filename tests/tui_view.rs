@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::mpsc;
 
-const TABS: &str = " claims  machines    conclusion  premise  · rows   ";
+const TABS: &str = " claims  machines    conclusion  premise  derivation  assignment  · outline   ";
 
 fn now(conn: &Store) -> Reconciliation {
     praxis_core::reconcile(
@@ -221,10 +221,7 @@ fn a_claim_not_accepted_takes_no_color() {
         .map(|(x, cell)| (x, cell.fg))
         .collect();
     let row = lines(&buf).get(1).cloned().unwrap();
-    assert!(
-        row.starts_with(&format!("{:23}px-1 Ship the TUI", "")),
-        "{row}"
-    );
+    assert!(row.starts_with("px-1 Ship the TUI"), "{row}");
     assert_eq!(colored, []);
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -417,7 +414,7 @@ fn the_help_pane_follows_shift_once_the_terminal_reports_it() {
 fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
     let (mut conn, dir) = store("narrow", 1);
     let term = |state: &State| {
-        bar(state, 200)
+        bar(state, 260)
             .strip_prefix(TABS)
             .and_then(|rest| rest.split("  ").next())
             .unwrap()
@@ -477,7 +474,7 @@ fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
 fn enter_goes_in_shift_enter_goes_in_by_the_converse_and_a_reference_takes_the_same_keys() {
     let (mut conn, dir) = store("in", 1);
     let term = |state: &State| {
-        bar(state, 200)
+        bar(state, 260)
             .strip_prefix(TABS)
             .and_then(|rest| rest.split("  ").next())
             .unwrap()
@@ -538,56 +535,58 @@ fn v_cycles_the_renderings_and_each_draws_each_relation() {
         &tester(&dir).machine,
         Verdict::Accept,
     );
+    let all = [
+        "flat", "outline", "layered", "matrix", "columns", "sentence",
+    ];
     let named = |state: &State| {
         let shown = bar(state, 200);
-        ["list", "rows", "layers"]
-            .into_iter()
+        all.into_iter()
             .find(|name| shown.contains(&format!(" · {name}   ")))
             .unwrap_or_else(|| panic!("{shown}"))
     };
+    let cycle = |opens: &'static str| -> Vec<(&'static str, bool)> {
+        all.into_iter()
+            .cycle()
+            .skip_while(|name| *name != opens)
+            .take(all.len() + 1)
+            .map(|name| (name, true))
+            .collect()
+    };
     let state = home(&conn, &dir);
     let (state, seen) = [
-        ("", "rows", "px-1"),
-        ("v", "layers", "px-1"),
-        ("v", "list", "px-1"),
-        ("v", "rows", "px-1"),
-        ("V", "list", "px-1"),
-        ("r", "layers", "px-1"),
-        ("v", "list", "px-1"),
-        ("v", "rows", "px-1"),
-        ("V", "list", "px-1"),
-        ("r", "list", "px-1"),
+        "", "v", "v", "v", "v", "v", "v", "r", "v", "v", "v", "v", "v", "v", "r", "v", "v", "v",
+        "v", "v", "v", "r", "v", "v", "v", "v", "v", "v",
     ]
     .into_iter()
     .fold(
         (state, Vec::new()),
-        |(state, seen): (State, Vec<(&str, bool)>), (keys, _, member)| {
+        |(state, seen): (State, Vec<(&str, bool)>), keys| {
             let state = press(&mut conn, &dir, state, &plain(keys));
             let drawn = lines(&frame(&state, area(200)))
                 .iter()
-                .any(|line| line.chars().take(100).collect::<String>().contains(member));
+                .any(|line| line.chars().take(100).collect::<String>().contains("px-1"));
             let name = named(&state);
             (state, seen.into_iter().chain([(name, drawn)]).collect())
         },
     );
     assert_eq!(
         seen,
-        vec![
-            ("rows", true),
-            ("layers", true),
-            ("list", true),
-            ("rows", true),
-            ("list", true),
-            ("layers", true),
-            ("list", true),
-            ("rows", true),
-            ("list", true),
-            ("list", true),
-        ]
+        ["outline", "layered", "outline", "matrix"]
+            .into_iter()
+            .flat_map(cycle)
+            .collect::<Vec<_>>()
     );
+    let state = press(&mut conn, &dir, state, &plain("V"));
+    assert_eq!(named(&state), "layered", "V steps back from matrix");
+    let state = press(&mut conn, &dir, state, &plain("R"));
+    assert_eq!(named(&state), "outline", "R turns back to derivation");
     let machine = praxis::abbrev(&tester(&dir).id);
     let across = press(&mut conn, &dir, state, &[KeyEvent::from(KeyCode::BackTab)]);
-    let (_, drawn) = ["", "v", "v", "v"].into_iter().fold(
+    let (_, drawn) = [
+        "", "v", "v", "v", "v", "v", "v", "r", "v", "v", "v", "v", "v", "v",
+    ]
+    .into_iter()
+    .fold(
         (across, Vec::new()),
         |(state, drawn): (State, Vec<(&str, bool)>), keys| {
             let state = press(&mut conn, &dir, state, &plain(keys));
@@ -603,12 +602,10 @@ fn v_cycles_the_renderings_and_each_draws_each_relation() {
     );
     assert_eq!(
         drawn,
-        vec![
-            ("rows", true),
-            ("layers", true),
-            ("list", true),
-            ("rows", true)
-        ]
+        ["outline", "matrix"]
+            .into_iter()
+            .flat_map(cycle)
+            .collect::<Vec<_>>()
     );
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -637,14 +634,17 @@ fn n_narrows_to_the_claims_not_yet_accepted() {
     .concat();
     let state = home(&conn, &dir);
     assert!(
-        shows(&state, &format!("{:<14}{:9}px-2 part 0", "accepted", "")),
+        shows(&state, "accepted px-2 part 0") && shows(&state, &format!("{:9}px-1 Ship", "")),
         "{:#?}",
         shown(&state)
     );
     let state = press(&mut conn, &dir, state, &narrowed);
     assert!(!shows(&state, "px-2 part 0"), "{:#?}", shown(&state));
     assert!(
-        shows(&state, &format!("{:23}px-1 Ship", "")) && shows(&state, "px-3 part 1"),
+        shown(&state)
+            .iter()
+            .any(|line| line.starts_with("px-1 Ship"))
+            && shows(&state, "px-3 part 1"),
         "{:#?}",
         shown(&state)
     );
@@ -711,9 +711,9 @@ fn a_typed_sort_orders_the_list_and_outlasts_a_search() {
     let [earlier, later]: [usize; 2] = rows(&state).try_into().unwrap();
     assert!(earlier < later, "{earlier} {later}");
     let state = press(&mut conn, &dir, state, &typed("(sort (topo conclusion) *)"));
-    let shown = bar(&state, 120);
+    let shown = bar(&state, 160);
     assert!(
-        shown.contains("premise  · rows   (sort (topo conclusion) *) "),
+        shown.contains("assignment  · outline   (sort (topo conclusion) *) "),
         "{shown}"
     );
     let [earlier, later]: [usize; 2] = rows(&state).try_into().unwrap();
@@ -724,7 +724,7 @@ fn a_typed_sort_orders_the_list_and_outlasts_a_search() {
         state,
         &[plain("/p"), vec![KeyEvent::from(KeyCode::Enter)]].concat(),
     );
-    let shown = bar(&state, 120);
+    let shown = bar(&state, 160);
     assert!(
         shown.contains("(sort (topo conclusion) (match \"p\")) "),
         "{shown}"
@@ -777,8 +777,8 @@ fn the_truth_column_takes_its_words_color_and_the_rest_stays_plain() {
         ("minus focus".to_owned(), 6, Color::Reset),
         ("image premise".to_owned(), 6, Color::Reset),
         ("premise accepted".to_owned(), 8, Color::Reset),
-        (format!("{:<23}px-1 Ship", "contested"), 0, Color::Yellow),
-        (format!("{:<23}px-1 Ship", "contested"), 23, Color::Reset),
+        ("contested px-1 Ship".to_owned(), 0, Color::Yellow),
+        ("contested px-1 Ship".to_owned(), 10, Color::Reset),
         ("claim    px-1".to_owned(), 0, Color::Reset),
         ("sign     px-1".to_owned(), 0, Color::Reset),
         ("accepted  trusted".to_owned(), 0, Color::Reset),
@@ -815,7 +815,7 @@ fn the_bar_names_the_open_store_when_it_fits() {
         praxis::abbrev(&actions(&conn).last().unwrap().id)
     );
     let state = home(&conn, &dir);
-    let wide = bar(&state, 120);
+    let wide = bar(&state, 160);
     assert!(
         wide.ends_with(&format!("~/a-test/.praxis  {tail}")),
         "{wide}"
@@ -823,5 +823,219 @@ fn the_bar_names_the_open_store_when_it_fits() {
     let narrow = bar(&state, 40);
     assert!(!narrow.contains("~/a-test"), "{narrow}");
     assert!(narrow.ends_with(&tail), "{narrow}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn the_matrix_puts_members_down_the_side_and_what_they_reach_across_the_top() {
+    let (mut conn, dir) = store("matrix", 2);
+    let part = id(&conn, "px-2");
+    judged(
+        &mut conn,
+        &dir,
+        &part,
+        &tester(&dir).machine,
+        Verdict::Accept,
+    );
+    let machine = praxis::abbrev(&tester(&dir).id);
+    let state = home(&conn, &dir);
+    let state = press(&mut conn, &dir, state, &plain("rrr"));
+    let shown = lines(&frame(&state, area(120)));
+    assert_eq!(
+        shown
+            .iter()
+            .skip(1)
+            .take(3)
+            .map(|line| line.chars().take(32).collect::<String>())
+            .collect::<Vec<_>>(),
+        [
+            format!("{:14}{machine}{:10}", "", ""),
+            format!("{:9}px-1 {:18}", "", ""),
+            format!("accepted px-2 accepted{:10}", ""),
+        ],
+        "a claim's row has SPEC's word under the machine: {shown:#?}"
+    );
+    let state = press(&mut conn, &dir, state, &plain("rvv"));
+    let shown = lines(&frame(&state, area(120)));
+    assert_eq!(
+        shown
+            .iter()
+            .skip(1)
+            .take(2)
+            .map(|line| line.chars().take(24).collect::<String>())
+            .collect::<Vec<_>>(),
+        [
+            format!("{:14}px-4 px-5 ", ""),
+            format!("{:9}px-1 x    x    ", ""),
+        ],
+        "px-1 is concluded by px-4 and by px-5: {shown:#?}"
+    );
+    let narrow = lines(&frame(&state, area(40)));
+    assert!(
+        narrow
+            .get(1)
+            .is_some_and(|line| line.starts_with(&format!("{:14}+2", ""))),
+        "two columns are off a list of 20 columns: {narrow:#?}"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn columns_put_what_reaches_the_cursor_and_what_it_reaches_on_either_side() {
+    let (mut conn, dir) = store("columns", 1);
+    let shown = |state: &State| lines(&frame(state, area(160)));
+    let status = |state: &State| shown(state).last().cloned().unwrap();
+    let state = home(&conn, &dir);
+    let state = press(&mut conn, &dir, state, &plain("vvv"));
+    let rows = shown(&state);
+    assert_eq!(
+        rows.iter()
+            .skip(1)
+            .take(2)
+            .map(|line| line.chars().take(80).collect::<String>())
+            .collect::<Vec<_>>(),
+        [
+            format!(
+                "{:20}│{:38}│{:20}",
+                "conclusion", "conclusion", "concluded by"
+            ),
+            format!(
+                "{:20}│{:38}│{:20}",
+                "", "px-1 Ship the TUI", "px-3 {px-2} ⇒ px-1"
+            ),
+        ],
+        "{rows:#?}"
+    );
+    assert!(status(&state).ends_with("1 of 3"), "{}", status(&state));
+    let state = press(&mut conn, &dir, state, &plain("l"));
+    let rows = shown(&state);
+    assert!(
+        status(&state).ends_with("3 of 3")
+            && rows
+                .get(2)
+                .is_some_and(|line| line.starts_with("px-1 Ship the TUI")),
+        "l steps to px-3, which px-1 reaches, and px-1 is then to its left: {rows:#?}"
+    );
+    let state = press(&mut conn, &dir, state, &plain("h"));
+    assert!(status(&state).ends_with("1 of 3"), "{}", status(&state));
+    let state = press(&mut conn, &dir, state, &plain("jl"));
+    assert!(
+        status(&state).starts_with("j k rows"),
+        "px-2 reaches nothing, so l goes into the detail pane: {}",
+        status(&state)
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_sentence_writes_a_claim_with_premises_in_its_premises_words() {
+    let (mut conn, dir) = store("sentence", 1);
+    let premises = [id(&conn, "px-1"), id(&conn, "px-2")];
+    written(
+        &mut conn,
+        &tester(&dir),
+        &Claim {
+            statement: Vec::new(),
+            premises: premises.into(),
+            conclusion: None,
+        },
+    );
+    let listed = |state: &State, width: u16, rows: usize| -> Vec<String> {
+        lines(&frame(state, area(width)))
+            .iter()
+            .skip(1)
+            .take(rows)
+            .map(|line| {
+                line.chars()
+                    .take(usize::from(width / 2))
+                    .collect::<String>()
+                    .trim_end()
+                    .to_owned()
+            })
+            .collect()
+    };
+    let state = home(&conn, &dir);
+    let state = press(&mut conn, &dir, state, &plain("VV"));
+    assert_eq!(
+        listed(&state, 120, 4),
+        [
+            "px-1 Ship the TUI",
+            "px-2 part 0",
+            "px-3 part 0 give Ship the TUI",
+            "px-4 Ship the TUI and part 0 are not all true",
+        ]
+    );
+    assert_eq!(
+        listed(&state, 40, 7),
+        [
+            "px-1 Ship the TUI",
+            "px-2 part 0",
+            "px-3 part 0 give",
+            "     Ship the TUI",
+            "px-4 Ship the TUI",
+            "     and part 0 are",
+            "     not all true",
+        ],
+        "a sentence wraps under its own words"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn derivation_runs_from_a_conclusion_to_what_concludes_it_and_on_to_the_premises() {
+    let (mut conn, dir) = store("derivation", 1);
+    let term = |state: &State| {
+        bar(state, 260)
+            .strip_prefix(TABS)
+            .and_then(|rest| rest.split("  ").next())
+            .unwrap()
+            .to_owned()
+    };
+    let listed = |state: &State| -> Vec<String> {
+        lines(&frame(state, area(120)))
+            .iter()
+            .skip(1)
+            .take(3)
+            .map(|line| {
+                line.chars()
+                    .take(60)
+                    .collect::<String>()
+                    .trim_end()
+                    .to_owned()
+            })
+            .collect()
+    };
+    let enter = KeyEvent::from(KeyCode::Enter);
+    let state = home(&conn, &dir);
+    let state = press(&mut conn, &dir, state, &plain("rr"));
+    assert_eq!(
+        listed(&state),
+        [
+            "px-1 Ship the TUI",
+            "└─ px-3 {px-2} ⇒ px-1",
+            "   └─ px-2 part 0",
+        ]
+    );
+    let state = press(&mut conn, &dir, state, &[enter]);
+    assert_eq!(
+        term(&state),
+        "(union \"px-1\" (image (closure (union (converse conclusion) premise)) \"px-1\"))"
+    );
+    assert_eq!(
+        listed(&state),
+        [
+            "px-1 Ship the TUI",
+            "└─ px-3 {px-2} ⇒ px-1",
+            "   └─ px-2 part 0",
+        ],
+        "px-1's derivation holds its claim with premises and that claim's premise"
+    );
+    let state = press(
+        &mut conn,
+        &dir,
+        state,
+        &[vec![KeyEvent::from(KeyCode::Esc)], plain("jj"), vec![enter]].concat(),
+    );
+    assert_eq!(listed(&state), ["px-2 part 0", "", ""]);
     std::fs::remove_dir_all(dir).unwrap();
 }
