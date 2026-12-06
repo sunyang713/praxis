@@ -379,7 +379,7 @@ fn brackets_step_back_through_the_actions_and_forward_to_live() {
 }
 
 #[test]
-fn tab_crosses_to_what_a_member_reaches_and_shift_tab_returns_to_the_side_as_it_was() {
+fn tab_and_shift_tab_switch_sides_and_leave_each_sides_query_as_it_was() {
     let (mut store, dir) = store("across");
     let shell = shell(&dir, mpsc::channel().0);
     let me = praxis::person(&dir.join("home")).unwrap();
@@ -400,69 +400,28 @@ fn tab_crosses_to_what_a_member_reaches_and_shift_tab_returns_to_the_side_as_it_
     let claim = praxis::named(state.reconciliation(), "px-1").unwrap();
     judged(&mut store, &me, &claim, Verdict::Accept);
     let state = perform(&mut store, &shell, state, Input::Tick).unwrap();
-    let join = "(union assignment (union accept (union reject lease)))";
     let bar = |state: &State| screen(state).lines().nth(28).unwrap().to_owned();
-    let across = press(
+    let wide = bar(&state);
+    let narrowed = press(
         &mut store,
         &shell,
         state,
-        &[K::Text("g"), K::Code(KeyCode::Tab)],
+        &[K::Text("g"), K::Code(KeyCode::Enter)],
     );
+    let left = screen(&narrowed);
+    assert_ne!(bar(&narrowed), wide, "Enter narrows the query: {left}");
+    let there = press(&mut store, &shell, narrowed, &[K::Code(KeyCode::Tab)]);
+    let machines = screen(&there);
     assert!(
-        bar(&across).contains(&format!("(image {join} \"px-1\")"))
-            && row(
-                &across,
-                &format!(" {} yours 1 claim 1 accept 0 rejects", &me.id[..8])
-            )
-            .is_some_and(|row| row.ends_with(" bytes trusted")),
-        "{}",
-        screen(&across)
+        machines.contains(&format!(" {} yours", &me.id[..8])) && bar(&there) != left.lines().nth(28).unwrap(),
+        "Tab shows the machines under their own query: {machines}"
     );
-    let back = press(&mut store, &shell, across, &[K::Code(KeyCode::BackTab)]);
-    assert!(
-        bar(&back).starts_with(" current ") && screen(&back).contains("1 of 2"),
-        "{}",
-        screen(&back)
-    );
-    let again = press(&mut store, &shell, back, &[K::Code(KeyCode::BackTab)]);
-    assert!(
-        bar(&again).contains(&format!("(image {join} \"px-1\")")),
-        "{}",
-        screen(&again)
-    );
-    let over = press(&mut store, &shell, again, &[K::Code(KeyCode::Tab)]);
-    assert!(
-        bar(&over).contains("(image (converse (union assignment (union accept")
-            && screen(&over).contains("px-1 judged")
-            && !screen(&over).contains("px-2 left alone"),
-        "{}",
-        screen(&over)
-    );
-    let out = press(&mut store, &shell, over, &[K::Code(KeyCode::Esc)]);
-    assert!(
-        bar(&out).starts_with(" current ") && screen(&out).contains("px-2 left alone"),
-        "{}",
-        screen(&out)
-    );
-    let none = press(
-        &mut store,
-        &shell,
-        out,
-        &[K::Code(KeyCode::Down), K::Code(KeyCode::Tab)],
-    );
-    assert!(
-        screen(&none).contains("\n nothing "),
-        "px-2 reaches no machine: {}",
-        screen(&none)
-    );
-    let home = press(&mut store, &shell, none, &[K::Code(KeyCode::Tab)]);
-    assert!(
-        bar(&home).starts_with(" current ")
-            && screen(&home).contains("2 of 2")
-            && screen(&home).contains("px-2 left alone"),
-        "Tab on the empty side turns back to px-2 among the claims as they were left: {}",
-        screen(&home)
-    );
+    let back = press(&mut store, &shell, there, &[K::Code(KeyCode::Tab)]);
+    assert_eq!(screen(&back), left, "Tab returns to the claims as they were left");
+    let shifted = press(&mut store, &shell, back, &[K::Code(KeyCode::BackTab)]);
+    assert_eq!(screen(&shifted), machines, "Shift-Tab is the same switch");
+    let home = press(&mut store, &shell, shifted, &[K::Code(KeyCode::BackTab)]);
+    assert_eq!(screen(&home), left, "and returns the same way");
 }
 
 #[test]

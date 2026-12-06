@@ -457,7 +457,6 @@ struct Side {
     name: &'static str,
     read: fn(&Read) -> &Reconciliation,
     shapes: &'static [Shape],
-    across: fn(&str) -> String,
     query: Query,
     crumbs: Vec<Set>,
     relation: usize,
@@ -595,7 +594,6 @@ impl State {
                 name: CLAIMS,
                 read: |read| &read.reconciliation,
                 shapes: &SHAPES,
-                across: |from| format!("(image {JOIN} {from})"),
                 query: Query {
                     base: "current".parse().unwrap_or(Set::All),
                     narrow: Vec::new(),
@@ -613,7 +611,6 @@ impl State {
                 name: MACHINES,
                 read: |read| &read.wide,
                 shapes: &REVISED,
-                across: |from| format!("(image (converse {JOIN}) {from})"),
                 query: Query {
                     base: MACHINES.parse().unwrap_or(Set::All),
                     narrow: Vec::new(),
@@ -1334,53 +1331,10 @@ const KEYS: &[Binding] = &[
         },
     },
     Binding {
-        codes: &[KeyCode::Tab],
+        codes: &[KeyCode::Tab, KeyCode::BackTab],
         control: false,
         shift: false,
         label: "Tab",
-        group: "dimensions",
-        help: "across: what these reach on the other side",
-        act: |state| {
-            let focused: Vec<String> = (state.here.read)(&state.read)
-                .order
-                .iter()
-                .filter(|id| {
-                    state.focused.contains(*id) && side(&state.read, id) == state.here.name
-                })
-                .cloned()
-                .collect();
-            let from: Vec<String> = if focused.is_empty() {
-                state.under().into_iter().collect()
-            } else {
-                focused
-            };
-            match from.split_first() {
-                None => {
-                    let name = state.there.name;
-                    (state.facing(name), Vec::new())
-                }
-                Some((first, rest)) => {
-                    let (across, to) = if state.here.name == side(&state.read, first) {
-                        (state.here.across, state.there.name)
-                    } else {
-                        (state.there.across, state.here.name)
-                    };
-                    let members = rest.iter().fold(literal(&state.read, first), |union, id| {
-                        Set::Union(Box::new(union), Box::new(literal(&state.read, id)))
-                    });
-                    match across(&members.to_string()).parse::<Set>() {
-                        Ok(base) => (state.facing(to).crumbed(base, None), Vec::new()),
-                        Err(error) => state.failed(error.to_string()),
-                    }
-                }
-            }
-        },
-    },
-    Binding {
-        codes: &[KeyCode::BackTab],
-        control: false,
-        shift: false,
-        label: "Shift-Tab",
         group: "dimensions",
         help: "the other side, as it was left",
         act: |state| {
