@@ -1047,11 +1047,11 @@ fn both_sides_take_one_bar_and_the_query_is_the_list_panes_last_line() {
     assert_eq!(
         [100, 80, 44].map(|width| bar(&state, width).trim_end().to_owned()),
         [
-            " Tab claims machines  r derivation conclusion premise assignment  o of  v outline",
+            " Tab claims machines  r derivation conclusion premise assignment  o of  v flat outline layered …",
             " Tab claims machines  r derivation  o of  v outline",
             " Tab claims  r derivation  o of  v outline"
         ],
-        "a bar too narrow drops the other renderings, then the other relations, then the other side"
+        "a bar too narrow shows the renderings about the current one, then drops the other relations, then the other side"
     );
     let across = press(&mut conn, &dir, state, &[KeyEvent::from(KeyCode::BackTab)]);
     let machines = bar(&across, 120);

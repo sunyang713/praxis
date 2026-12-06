@@ -903,14 +903,24 @@ impl Widget for &State {
                 .chain([Span::raw(" ")])
                 .collect::<Vec<_>>()
         };
-        let valued =
-            |values: Vec<(&'static str, usize)>, current: usize, least: usize, level: usize| {
-                values
-                    .into_iter()
-                    .filter(|(_, at)| level < least || *at == current)
-                    .map(|(name, at)| (name, if at == current { CHOSEN } else { DIM }))
-                    .collect::<Vec<_>>()
-            };
+        let valued = |values: Vec<(&'static str, usize)>, current: usize, count: usize| {
+            let total = values.len();
+            let from = current
+                .saturating_sub(count / 2)
+                .min(total.saturating_sub(count));
+            let to = from.saturating_add(count);
+            [("…", DIM)]
+                .into_iter()
+                .filter(|_| count > 1 && from > 0)
+                .chain(
+                    values
+                        .into_iter()
+                        .filter(|(_, at)| (from..to).contains(at))
+                        .map(|(name, at)| (name, if at == current { CHOSEN } else { DIM })),
+                )
+                .chain([("…", DIM)].into_iter().filter(|_| count > 1 && to < total))
+                .collect::<Vec<_>>()
+        };
         let sides: Vec<&'static str> = BTreeSet::from([self.here.name, self.there.name])
             .into_iter()
             .collect();
@@ -920,7 +930,7 @@ impl Widget for &State {
         } else {
             name.to_owned()
         };
-        let tabs = |level: usize| {
+        let tabs = |(some, relations, renderings): (usize, usize, usize)| {
             Line::from(
                 dimension(
                     "Tab",
@@ -930,8 +940,7 @@ impl Widget for &State {
                             .iter()
                             .position(|name| *name == self.here.name)
                             .unwrap_or(0),
-                        3,
-                        level,
+                        some,
                     ),
                 )
                 .into_iter()
@@ -944,8 +953,7 @@ impl Widget for &State {
                             .zip(0..)
                             .collect(),
                         shown.as_ref().map_or(usize::MAX, |(at, _, _)| *at),
-                        2,
-                        level,
+                        relations,
                     ),
                 ))
                 .chain(dimension(
@@ -961,19 +969,20 @@ impl Widget for &State {
                             .zip(0..)
                             .collect(),
                         self.here.rendering,
-                        1,
-                        level,
+                        renderings,
                     ),
                 ))
                 .collect::<Vec<_>>(),
             )
         };
         let width = |line: &Line| cell(line.width());
-        (0..4)
+        (1..=RENDERINGS.len())
+            .rev()
+            .map(|renderings| (usize::MAX, usize::MAX, renderings))
+            .chain([(usize::MAX, 1, 1)])
             .map(&tabs)
-            .enumerate()
-            .find(|(level, tabs)| *level == 3 || width(tabs) <= bar.width)
-            .map_or_else(Line::default, |(_, tabs)| tabs)
+            .find(|tabs| width(tabs) <= bar.width)
+            .unwrap_or_else(|| tabs((1, 1, 1)))
             .render(bar, buf);
         let clock: Vec<Span<'static>> = [
             Span::styled(" , . tag ", DIM),
