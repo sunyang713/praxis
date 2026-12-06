@@ -205,7 +205,11 @@ fn label(state: &State, member: &str) -> Span<'static> {
     )
 }
 
-fn tail(state: &State, member: &str) -> Vec<Span<'static>> {
+fn tail(
+    state: &State,
+    member: &str,
+    placed: &BTreeSet<(String, String)>,
+) -> Vec<Span<'static>> {
     let reconciliation = &state.read.reconciliation;
     let wide = &state.read.wide;
     let counted = |pairs: &BTreeSet<(String, String)>, noun: &str| {
@@ -242,6 +246,11 @@ fn tail(state: &State, member: &str) -> Vec<Span<'static>> {
                         label(state, id),
                     ]
                 });
+            let put = |other: &String| placed.contains(&(member.to_owned(), other.clone()));
+            let body: Vec<Span<'static>> = premises
+                .filter(|_| !entry.premises.iter().all(put))
+                .collect();
+            let arrow = Span::styled(if body.is_empty() { "→" } else { " →" }, DIM);
             match (entry.premises.is_empty(), &entry.conclusion) {
                 (true, _) => vec![Span::raw(
                     String::from_utf8_lossy(&entry.statement)
@@ -250,10 +259,20 @@ fn tail(state: &State, member: &str) -> Vec<Span<'static>> {
                         .unwrap_or_default()
                         .to_owned(),
                 )],
-                (false, Some(conclusion)) => premises
-                    .chain([Span::styled(" → ", DIM), label(state, conclusion)])
+                (false, Some(conclusion)) => body
+                    .into_iter()
+                    .chain([arrow])
+                    .chain(
+                        Some(conclusion)
+                            .filter(|conclusion| !put(conclusion))
+                            .into_iter()
+                            .flat_map(|conclusion| [Span::raw(" "), label(state, conclusion)]),
+                    )
                     .collect(),
-                (false, None) => premises.chain([Span::styled(" → ⊥", DIM)]).collect(),
+                (false, None) => body
+                    .into_iter()
+                    .chain([arrow, Span::styled(" ⊥", DIM)])
+                    .collect(),
             }
         },
     )
@@ -318,6 +337,7 @@ fn reference(
     room: usize,
     size: (usize, usize),
     pad: usize,
+    placed: &BTreeSet<(String, String)>,
 ) -> Vec<Span<'static>> {
     let name = label(state, member);
     let gap = 1 + pad.saturating_sub(name.content.chars().count());
@@ -332,7 +352,7 @@ fn reference(
             Span::raw(" ".repeat(gap)),
         ]
         .into_iter()
-        .chain(tail(state, member))
+        .chain(tail(state, member, placed))
         .collect(),
         room.saturating_sub(span(&state_words)),
     )
@@ -385,6 +405,7 @@ pub(crate) enum Kind {
 pub(crate) struct Detail {
     label: String,
     lead: Vec<Span<'static>>,
+    trail: Vec<Span<'static>>,
     line: Vec<Span<'static>>,
     pub(crate) kind: Kind,
 }
@@ -394,6 +415,7 @@ fn field(label: String, rows: Vec<Detail>) -> Vec<Detail> {
         vec![Detail {
             label,
             lead: Vec::new(),
+            trail: Vec::new(),
             line: vec![Span::styled("—", DIM)],
             kind: Kind::Gap,
         }]
@@ -418,16 +440,18 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
     let text = |line: Vec<Span<'static>>| Detail {
         label: String::new(),
         lead: Vec::new(),
+        trail: Vec::new(),
         line,
         kind: Kind::Text,
     };
-    let refer = |to: &str, lead: Vec<Span<'static>>| Detail {
+    let refer = |to: &str, lead: Vec<Span<'static>>, trail: Vec<Span<'static>>| Detail {
         label: String::new(),
         lead,
+        trail,
         line: Vec::new(),
         kind: Kind::Member(to.to_owned()),
     };
-    let judged = |pair: &(String, String)| Span::raw(format!("{:<9} ", paired(wide, pair)));
+    let judged = |pair: &(String, String)| Span::raw(format!(" {:<9}", paired(wide, pair)));
     let near = side(&state.read, member);
     let assigns: BTreeSet<String> = reconciliation
         .actions
@@ -440,7 +464,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
         })
         .map(|action| action.id.clone())
         .collect();
-    [refer(member, Vec::new())]
+    [refer(member, Vec::new(), Vec::new())]
         .into_iter()
         .chain(
             reconciliation
@@ -460,6 +484,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
         .chain([Detail {
             label: String::new(),
             lead: Vec::new(),
+            trail: Vec::new(),
             line: Vec::new(),
             kind: Kind::Gap,
         }])
@@ -491,6 +516,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                     let row = |far: &String, pair: (String, String)| {
                         refer(
                             far,
+                            Vec::new(),
                             if within {
                                 Vec::new()
                             } else {
@@ -537,10 +563,13 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                         verdict,
                     } if on == member || machine == member => Some(refer(
                         if on == member { machine } else { on },
+                        vec![Span::styled(
+                            format!("key {} ", crate::abbrev(&action.key)),
+                            DIM,
+                        )],
                         vec![
-                            Span::raw(format!("{:<9} ", ended(*verdict))),
                             Span::raw(format!(
-                                "{:<7}",
+                                " {:<6}",
                                 if reconciliation.machines.contains(machine)
                                     && reconciliation.keys.contains(&action.key)
                                 {
@@ -549,7 +578,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                                     ""
                                 }
                             )),
-                            Span::styled(format!("key {} ", crate::abbrev(&action.key)), DIM),
+                            Span::raw(format!(" {:<9}", ended(*verdict))),
                         ],
                     )),
                     Type::Claim { .. }
@@ -585,6 +614,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                 })
                 .map(|action| Detail {
                     label: String::new(),
+                    trail: Vec::new(),
                     lead: vec![
                         Span::styled(format!("{} ", crate::abbrev(&action.id)), DIM),
                         Span::raw(format!("{:<9}", action.r#type.word())),
@@ -614,7 +644,7 @@ fn change(state: &State, action: &Action) -> Vec<Span<'static>> {
     match &action.r#type {
         Type::Claim { claim } => [label(state, claim), Span::raw(" ")]
             .into_iter()
-            .chain(tail(state, claim))
+            .chain(tail(state, claim, &BTreeSet::new()))
             .collect(),
         Type::Revise {
             revision,
@@ -664,6 +694,10 @@ fn lit(buf: &mut Buffer, rect: Rect, mark: Style) {
         .collect::<Vec<_>>()
         .into_iter()
         .for_each(|at| buf.set_style(Rect::new(at.x, at.y, 1, 1), Style::new().fg(Color::Reset)));
+}
+
+fn top(selected: Option<usize>, height: u16) -> usize {
+    selected.map_or(0, |at| (at + 1).saturating_sub(usize::from(height)))
 }
 
 fn scrolled(
@@ -766,6 +800,19 @@ impl Widget for &State {
             Pane::Detail(_) => AWAY,
         };
         let room = usize::from(list.width);
+        let whole = BTreeSet::new();
+        let drawn: BTreeSet<&String> = screen
+            .nodes
+            .iter()
+            .map(|(_, member)| member)
+            .chain(&screen.columns)
+            .collect();
+        let placed: BTreeSet<(String, String)> = screen
+            .placed
+            .iter()
+            .filter(|(from, to)| drawn.contains(from) && drawn.contains(to))
+            .flat_map(|(from, to)| [(from.clone(), to.clone()), (to.clone(), from.clone())])
+            .collect();
 
         let dimension = |key: &'static str, values: Vec<(&'static str, Style)>| {
             [Span::styled(format!(" {key}"), DIM)]
@@ -973,7 +1020,13 @@ impl Widget for &State {
                     });
             }
             (Drawn::Rows(rows), false) => {
-                let size = widths(self, rows.iter().map(|row| row.claim.as_str()));
+                let size = widths(
+                    self,
+                    rows.iter()
+                        .skip(top(screen.selected, list.height))
+                        .take(usize::from(list.height))
+                        .map(|row| row.claim.as_str()),
+                );
                 let pad = labelled(self, rows.iter().map(|row| row.claim.as_str()));
                 scrolled(
                     rows.iter()
@@ -985,6 +1038,7 @@ impl Widget for &State {
                                 room,
                                 size,
                                 pad,
+                                &placed,
                             ))]
                         })
                         .collect(),
@@ -1011,7 +1065,7 @@ impl Widget for &State {
                             let said = if reconciliation.claims.contains_key(member) {
                                 said(self, member)
                             } else {
-                                tail(self, member)
+                                tail(self, member, &whole)
                             };
                             wrapped(&said, within)
                                 .into_iter()
@@ -1059,13 +1113,7 @@ impl Widget for &State {
                         )
                     })
                     .collect();
-                let least = pad.max(word.chars().count()) + 2;
-                let lead = Some(room / 3)
-                    .filter(|share| {
-                        *share > least
-                            && share + reached.iter().map(|(_, width)| width).sum::<usize>() <= room
-                    })
-                    .unwrap_or(least);
+                let lead = (room * 2 / 5).max(pad.max(word.chars().count()) + 2);
                 let edge = 4;
                 let across = room.saturating_sub(lead);
                 let ending = |from: usize| {
@@ -1142,7 +1190,7 @@ impl Widget for &State {
                                 fitted(
                                     [gutter(self, member), name, Span::raw(" ".repeat(gap))]
                                         .into_iter()
-                                        .chain(tail(self, member))
+                                        .chain(tail(self, member, &placed))
                                         .collect(),
                                     lead.saturating_sub(1),
                                 )
@@ -1218,6 +1266,7 @@ impl Widget for &State {
                                     usize::from(area.width),
                                     (0, 0),
                                     0,
+                                    &placed,
                                 ))
                             })
                             .collect::<Vec<_>>(),
@@ -1228,7 +1277,14 @@ impl Widget for &State {
                 column(below, right, &mut *buf);
                 let inner = block.inner(middle);
                 block.render(middle, buf);
-                let size = widths(self, members.iter().map(String::as_str));
+                let size = widths(
+                    self,
+                    members
+                        .iter()
+                        .skip(top(screen.selected, inner.height))
+                        .take(usize::from(inner.height))
+                        .map(String::as_str),
+                );
                 let pad = labelled(self, members.iter().map(String::as_str));
                 scrolled(
                     members
@@ -1241,6 +1297,7 @@ impl Widget for &State {
                                 usize::from(inner.width),
                                 size,
                                 pad,
+                                &placed,
                             ))]
                         })
                         .collect(),
@@ -1326,9 +1383,10 @@ impl Widget for &State {
                             self,
                             to,
                             "",
-                            (within + 1).saturating_sub(hang),
+                            (within + 1).saturating_sub(hang + span(&row.trail)),
                             widths(self, alike()),
                             labelled(self, alike()),
+                            &whole,
                         );
                         vec![Line::from(
                             entry
@@ -1338,6 +1396,7 @@ impl Widget for &State {
                                 .chain([named])
                                 .chain(row.lead.iter().cloned())
                                 .chain(entry.iter().skip(1).cloned())
+                                .chain(row.trail.iter().cloned())
                                 .collect::<Vec<_>>(),
                         )]
                     }
@@ -1411,7 +1470,7 @@ impl Widget for &State {
                         let from = crate::label(reconciliation, &row);
                         let to = crate::label(reconciliation, column);
                         let rest = if held == word {
-                            tail(self, column)
+                            tail(self, column, &whole)
                                 .iter()
                                 .map(|span| &*span.content)
                                 .collect::<String>()
