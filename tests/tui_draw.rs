@@ -32,14 +32,16 @@ fn rows_draw_a_member_under_each_parent_and_every_member_of_a_loop() {
     assert_eq!(
         text(&draw::rows(
             &claims(&["a", "b", "c"]),
-            &edges(&[("a", "c"), ("b", "c")])
+            &edges(&[("a", "c"), ("b", "c")]),
+            &|_: &str, _: &str| '─'
         )),
         ["* a", "└─ * c", "* b", "└─ * c"]
     );
     assert_eq!(
         text(&draw::rows(
             &claims(&["a", "b", "c"]),
-            &edges(&[("a", "b"), ("b", "c"), ("c", "a"), ("c", "c")])
+            &edges(&[("a", "b"), ("b", "c"), ("c", "a"), ("c", "c")]),
+            &|_: &str, _: &str| '─'
         )),
         ["* a", "└─ * b", "   └─ * c"]
     );
@@ -49,11 +51,11 @@ fn rows_draw_a_member_under_each_parent_and_every_member_of_a_loop() {
 fn a_forest_draws_each_root_then_what_is_below_it() {
     let below = edges(&[("a", "b"), ("a", "c"), ("c", "d")]);
     assert_eq!(
-        text(&draw::rows(&claims(&["a", "b", "c", "d", "e"]), &below)),
+        text(&draw::rows(&claims(&["a", "b", "c", "d", "e"]), &below, &|_: &str, _: &str| '─')),
         ["* a", "├─ * b", "└─ * c", "   └─ * d", "* e"]
     );
     assert_eq!(
-        text(&draw::rows(&claims(&["b", "c", "d"]), &below)),
+        text(&draw::rows(&claims(&["b", "c", "d"]), &below, &|_: &str, _: &str| '─')),
         ["* b", "* c", "└─ * d"]
     );
 }

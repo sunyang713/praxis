@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::mpsc;
 
-const RENDERINGS: [&str; 6] = [
-    "flat", "outline", "layered", "matrix", "columns", "sentence",
+const RENDERINGS: [&str; 8] = [
+    "flat", "outline", "layered", "matrix", "columns", "sentence", "formula", "rails",
 ];
 
 fn now(conn: &Store) -> Reconciliation {
@@ -412,7 +412,7 @@ fn time_mode_prints_the_action_read_on_the_bottom_line() {
     let shown = told(&state, 200);
     assert!(
         shown.contains(&format!(
-            "{} sign px-2 {} accepted",
+            "{} sign px-2 {} accept",
             at(6),
             praxis::abbrev(&tester(&dir).id)
         )),
@@ -649,8 +649,8 @@ fn v_cycles_the_renderings_and_each_draws_each_relation() {
         Verdict::Accept,
     );
     let keys = [
-        "", "v", "v", "v", "v", "v", "v", "r", "v", "v", "v", "v", "v", "v", "r", "v", "v", "v",
-        "v", "v", "v", "r", "v", "v", "v", "v", "v", "v",
+        "", "v", "v", "v", "v", "v", "v", "v", "v", "r", "v", "v", "v", "v", "v", "v", "v", "v",
+        "r", "v", "v", "v", "v", "v", "v", "v", "v", "r", "v", "v", "v", "v", "v", "v", "v", "v",
     ];
     let expected =
         |keys: &[&str], relations: &[&'static str]| -> Vec<(String, &'static str, bool)> {
@@ -706,7 +706,7 @@ fn v_cycles_the_renderings_and_each_draws_each_relation() {
     let machine = praxis::abbrev(&tester(&dir).id);
     let across = press(&mut conn, &dir, state, &[KeyEvent::from(KeyCode::BackTab)]);
     let keys = [
-        "", "v", "v", "v", "v", "v", "v", "r", "v", "v", "v", "v", "v", "v",
+        "", "v", "v", "v", "v", "v", "v", "v", "v", "r", "v", "v", "v", "v", "v", "v", "v", "v",
     ];
     let (across, drawn) = keys.into_iter().fold(
         (across, Vec::new()),
@@ -939,9 +939,9 @@ fn a_label_takes_its_claims_truth_color_and_the_rest_stays_plain() {
         ("claim    px-1".to_owned(), 9, Color::Yellow),
         ("sign     px-1".to_owned(), 0, Color::Reset),
         ("sign     px-1".to_owned(), 9, Color::Yellow),
-        (" counts accepted".to_owned(), 1, Color::Reset),
-        (" counts accepted".to_owned(), 8, Color::Reset),
-        (" counts rejected".to_owned(), 8, Color::Reset),
+        (" counts accept".to_owned(), 1, Color::Reset),
+        (" counts accept".to_owned(), 8, Color::Reset),
+        (" counts reject".to_owned(), 8, Color::Reset),
     ]
     .into_iter()
     .for_each(|(needle, skip, expected)| {
@@ -1024,10 +1024,10 @@ fn both_sides_take_one_bar_and_the_query_is_the_list_panes_last_line() {
         place(&buf, key).and_then(|at| buf.cell(at).map(|cell| cell.fg))
     };
     let state = home(&conn, &dir);
-    let claims = bar(&state, 120);
+    let claims = bar(&state, 140);
     assert_eq!(
         claims.trim_end(),
-        " Tab claims machines  r derivation conclusion premise assignment  o of  v flat outline layered matrix columns sentence",
+        " Tab claims machines  r derivation conclusion premise assignment  o of  v flat outline layered matrix columns sentence formula rails",
         "the bar lists every value of each dimension, the renderings among them"
     );
     assert_eq!(asked(&state), "current");
@@ -1057,7 +1057,7 @@ fn both_sides_take_one_bar_and_the_query_is_the_list_panes_last_line() {
     let machines = bar(&across, 120);
     assert_eq!(
         machines.trim_end(),
-        " Tab claims machines  r revision assignment  o of  v flat outline layered matrix columns sentence"
+        " Tab claims machines  r revision assignment  o of  v flat outline layered matrix columns sentence formula rails"
     );
     assert_eq!(asked(&across), "machines");
     assert_eq!(
@@ -1109,7 +1109,7 @@ fn the_matrix_puts_members_down_the_side_and_what_they_reach_across_the_top() {
         [
             format!("{:24}{machine}{:4}", " assignment", ""),
             format!("{:36}", " px-1 Ship the TUI"),
-            format!("{:24}accepted{:4}", " px-2 part 0", ""),
+            format!("{:24}accept{:6}", " px-2 part 0", ""),
         ],
         "the corner names the relation, and a claim's row has SPEC's word under the machine: {shown:#?}"
     );
@@ -1281,10 +1281,7 @@ fn columns_put_what_reaches_the_cursor_and_what_it_reaches_on_either_side() {
                 "{:20} {:38} {:20}",
                 " derivation of", " the set", " derivation"
             ),
-            format!(
-                "{:20}│{:38}│{:20}",
-                "", " px-1 Ship the TUI", " px-3 →"
-            ),
+            format!("{:20}│{:38}│{:20}", "", " px-1 Ship the TUI", " px-3 →"),
         ],
         "{rows:#?}"
     );
@@ -1345,7 +1342,7 @@ fn a_sentence_writes_a_claim_with_premises_in_its_premises_words() {
             .collect()
     };
     let state = home(&conn, &dir);
-    let state = press(&mut conn, &dir, state, &plain("VV"));
+    let state = press(&mut conn, &dir, state, &plain("VVVV"));
     assert_eq!(
         listed(&state, 120, 4),
         [
@@ -1391,11 +1388,7 @@ fn derivation_runs_from_a_conclusion_to_what_concludes_it_and_on_to_the_premises
     let state = home(&conn, &dir);
     assert_eq!(
         listed(&state),
-        [
-            " px-1 Ship the TUI",
-            " └─ px-3 →",
-            "    └─ px-2 part 0",
-        ]
+        [" px-1 Ship the TUI", " └← px-3", "    └─ px-2 part 0",]
     );
     let state = press(&mut conn, &dir, state, &[enter]);
     assert_eq!(
@@ -1404,11 +1397,7 @@ fn derivation_runs_from_a_conclusion_to_what_concludes_it_and_on_to_the_premises
     );
     assert_eq!(
         listed(&state),
-        [
-            " px-1 Ship the TUI",
-            " └─ px-3 →",
-            "    └─ px-2 part 0",
-        ],
+        [" px-1 Ship the TUI", " └← px-3", "    └─ px-2 part 0",],
         "px-1's derivation holds its claim with premises and that claim's premise"
     );
     let state = press(
@@ -1441,11 +1430,11 @@ fn a_label_inside_a_claim_with_premises_wears_its_claims_truth_color() {
             .ok_or_else(|| lines(&buf).join("\n"))
     };
     assert_eq!(
-        place(&outline, "└─ px-3 →").map(|(x, y)| {
-            [0, 3, 8].map(|skip| outline.cell((x + skip, y)).map(|cell| cell.fg))
+        place(&outline, "└← px-3").map(|(x, y)| {
+            [0, 1, 3].map(|skip| outline.cell((x + skip, y)).map(|cell| cell.fg))
         }),
-        Some([Color::DarkGray, Color::Reset, Color::DarkGray].map(Some)),
-        "in the outline the tree's line and the arrow are dim: {:#?}",
+        Some([Color::DarkGray, Color::DarkGray, Color::Reset].map(Some)),
+        "in the outline the tree's line and the arrow on it are dim: {:#?}",
         lines(&outline)
     );
     [
@@ -1520,7 +1509,7 @@ fn a_focused_row_carries_the_gutter_bar_and_a_bold_label() {
             .take(3)
             .map(|line| line.chars().take(6).collect::<String>())
             .collect::<Vec<_>>(),
-        ["▌px-1 ", " └─ px", "    └─"],
+        ["▌px-1 ", " └← px", "    └─"],
         "{shown:#?}"
     );
     assert_eq!(bold(&buf, 2, 60), "px-1", "the focused label alone is bold");
@@ -1657,7 +1646,7 @@ fn o_turns_the_relation_alone_and_the_caption_says_what_each_rendering_draws() {
             false,
             vec![
                 " px-1 Ship the TUI".to_owned(),
-                " └─ px-3 →".to_owned(),
+                " └← px-3".to_owned(),
                 "    └─ px-2 part 0".to_owned(),
             ]
         )
@@ -1677,8 +1666,8 @@ fn o_turns_the_relation_alone_and_the_caption_says_what_each_rendering_draws() {
             true,
             vec![
                 " px-2 part 0".to_owned(),
-                " └─ px-3 →".to_owned(),
-                "    └─ px-1 Ship the TUI".to_owned(),
+                " └─ px-3".to_owned(),
+                "    └→ px-1 Ship the TUI".to_owned(),
             ],
             "derivation".to_owned(),
             "outline",
@@ -1710,7 +1699,7 @@ fn o_turns_the_relation_alone_and_the_caption_says_what_each_rendering_draws() {
         "(union \"px-1\" (image (closure (union (converse conclusion) premise)) \"px-1\"))",
         "Shift-Enter goes in by the other direction"
     );
-    let captions: Vec<(&str, String, String)> = ["", "v", "v", "v", "v", "v"]
+    let captions: Vec<(&str, String, String)> = ["", "v", "v", "v", "v", "v", "v", "v"]
         .into_iter()
         .fold(
             (state, Vec::new()),
@@ -1746,6 +1735,16 @@ fn o_turns_the_relation_alone_and_the_caption_says_what_each_rendering_draws() {
                 "derivation the set derivation of"
             ),
             ("sentence", "in words", "in words"),
+            (
+                "formula",
+                "each from its derivation",
+                "each to what it is derivation of"
+            ),
+            (
+                "rails",
+                "each above its derivation",
+                "each above what it is derivation of"
+            ),
             ("flat", "in the query's order", "in the query's order"),
         ]
         .map(|(name, forward, back)| (name, forward.to_owned(), back.to_owned()))
@@ -1833,16 +1832,14 @@ fn the_detail_pairs_each_relation_with_its_of_and_a_clause_is_drawn_in_horn_form
         "{machines:#?}"
     );
     assert!(
-        machines
-            .iter()
-            .any(|line| line.contains("assignment of")
-                && line.contains("px-2 part 0")
-                && line.trim_end().ends_with("accepted accepted")),
+        machines.iter().any(|line| line.contains("assignment of")
+            && line.contains("px-2 part 0")
+            && line.trim_end().ends_with("accepted accept")),
         "a machine is the assignment of the claim it judged: {machines:#?}"
     );
     let marks = ["{", "}", "⇒", "give", "are not all true"];
-    let found: Vec<(String, &str, String)> = (0..48)
-        .map(|n| match (n % 6, n % 24) {
+    let found: Vec<(String, &str, String)> = (0..64)
+        .map(|n| match (n % 8, n % 32) {
             (0, 0) => "ov",
             (0, _) => "rv",
             (_, _) => "v",
@@ -1931,7 +1928,7 @@ fn a_geometric_rendering_leaves_out_of_a_clause_what_its_positions_show() {
     assert_eq!(
         seen,
         [
-            ("derivation", vec!["px-4 →"], vec!["px-6 → ⊥"]),
+            ("derivation", vec!["px-4"], vec!["px-6 ⊥"]),
             (
                 "conclusion",
                 vec!["px-4 px-2 →"],
@@ -1989,7 +1986,7 @@ fn a_geometric_rendering_leaves_out_of_a_clause_what_its_positions_show() {
     let wide = lines(&frame(&on, area(160)));
     assert!(
         wide.iter().any(|line| line.contains(" assignment ")
-            && line.trim_end().ends_with("bytes trusted accepted")),
+            && line.trim_end().ends_with("bytes trusted accept")),
         "in px-2's detail its machine's row ends in the machine's words and then the verdict: {wide:#?}"
     );
     let across = press(&mut conn, &dir, on, &[KeyEvent::from(KeyCode::BackTab)]);
@@ -2001,6 +1998,268 @@ fn a_geometric_rendering_leaves_out_of_a_clause_what_its_positions_show() {
             .eq(["trusted", "bytes"])),
         "a machine's row is its label, its counts, and its words at the right: {:#?}",
         listed(&across)
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+fn derived(name: &str) -> (Store, PathBuf) {
+    let (mut conn, dir) = store(name, 2);
+    let premises = [id(&conn, "px-2"), id(&conn, "px-3")];
+    let root = id(&conn, "px-1");
+    written(
+        &mut conn,
+        &tester(&dir),
+        &Claim {
+            statement: Vec::new(),
+            premises: premises.into(),
+            conclusion: Some(root),
+        },
+    );
+    (conn, dir)
+}
+
+fn drawn_rows(state: &State, rows: usize) -> Vec<String> {
+    lines(&frame(state, area(120)))
+        .iter()
+        .skip(2)
+        .take(rows)
+        .map(|line| {
+            line.chars()
+                .take(60)
+                .collect::<String>()
+                .trim_end()
+                .to_owned()
+        })
+        .collect()
+}
+
+#[test]
+fn the_outline_of_derivation_carries_each_operator_on_its_wire() {
+    let (mut conn, dir) = derived("wires");
+    let state = home(&conn, &dir);
+    assert_eq!(
+        drawn_rows(&state, 8),
+        [
+            " px-1 Ship the TUI",
+            " ├← px-4",
+            " │  └─ px-2 part 0",
+            " ├← px-5",
+            " │  └─ px-3 part 1",
+            " └← px-6",
+            "    ├∧ px-2 part 0",
+            "    └∧ px-3 part 1",
+        ],
+        "two ← under px-1 read as OR, two ∧ under px-6 as AND, and a clause's row is its label alone"
+    );
+    let turned = press(&mut conn, &dir, state, &plain("o"));
+    assert_eq!(
+        drawn_rows(&turned, 5),
+        [
+            " px-2 part 0",
+            " ├─ px-4",
+            " │  └→ px-1 Ship the TUI",
+            " └∧ px-6",
+            "    └→ px-1 Ship the TUI",
+        ],
+        "with o the arrowhead points down at the conclusion"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_formula_writes_each_conclusion_as_the_sum_of_its_derivations() {
+    let (mut conn, dir) = derived("formula");
+    let state = home(&conn, &dir);
+    let state = press(&mut conn, &dir, state, &plain("VVV"));
+    assert_eq!(rendering(&state), "formula");
+    assert_eq!(
+        drawn_rows(&state, 6),
+        [
+            " px-1 ← px-2 ∨ px-3 ∨ (px-2 ∧ px-3)",
+            " px-2 part 0",
+            " px-3 part 1",
+            " px-4 ← px-2",
+            " px-5 ← px-3",
+            " px-6 ← px-2 ∧ px-3",
+        ]
+    );
+    let buf = frame(&state, area(120));
+    assert_eq!(
+        place(&buf, "px-6 ← px-2 ∧")
+            .map(|(x, y)| { [5, 7, 12].map(|skip| buf.cell((x + skip, y)).map(|cell| cell.fg)) }),
+        Some([Color::DarkGray, Color::Reset, Color::DarkGray].map(Some)),
+        "the operators are dim and the labels are not"
+    );
+    assert_eq!(
+        lines(&frame(&state, area(40)))
+            .get(2)
+            .map(|line| line.chars().take(20).collect::<String>()),
+        Some(" px-1 ← px-2 ∨ px-3…".to_owned()),
+        "a formula is cut at the pane's edge"
+    );
+    let turned = press(&mut conn, &dir, state, &plain("o"));
+    assert_eq!(
+        drawn_rows(&turned, 2),
+        [" px-1 Ship the TUI", " px-2 → px-1 ∨ px-1"],
+        "with o the arrow turns, and px-2 reaches px-1 by two clauses"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn rails_draw_the_relation_in_lanes_as_git_log_graph_does() {
+    let (mut conn, dir) = store("chain", 1);
+    let state = home(&conn, &dir);
+    let state = press(&mut conn, &dir, state, &plain("VV"));
+    assert_eq!(rendering(&state), "rails");
+    assert_eq!(
+        drawn_rows(&state, 3),
+        [" • px-1 Ship the TUI", " • px-3 →", " • px-2 part 0"],
+        "a chain runs down one lane"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+    let (mut conn, dir) = store("fork", 2);
+    let state = home(&conn, &dir);
+    let state = press(&mut conn, &dir, state, &plain("VV"));
+    assert_eq!(
+        drawn_rows(&state, 5),
+        [
+            " •─╮ px-1 Ship the TUI",
+            " • │ px-4 →",
+            " • │ px-2 part 0",
+            "   • px-5 →",
+            "   • px-3 part 1",
+        ],
+        "a member that reaches two opens a second lane"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+    let (mut conn, dir) = derived("merge");
+    let state = home(&conn, &dir);
+    let state = press(&mut conn, &dir, state, &plain("VVo"));
+    assert_eq!(
+        drawn_rows(&state, 6),
+        [
+            " •─╮     px-2 part 0",
+            " │ │ •─╮ px-3 part 1",
+            " • │ │ │ px-4 →",
+            " │ │ • │ px-5 →",
+            " │ •─┼─╯ px-6 →",
+            " •─┴─╯   px-1 Ship the TUI",
+        ],
+        "lanes that reach one member merge into it"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_machines_verdict_reads_accept_or_reject_on_every_screen() {
+    let (mut conn, dir) = store("verdicts", 1);
+    let part = id(&conn, "px-2");
+    let root = id(&conn, "px-1");
+    let untrusted = Machine::Bytes(b"#!/bin/sh\nexit 0\n".to_vec());
+    judged(&mut conn, &dir, &part, &untrusted, Verdict::Accept);
+    judged(&mut conn, &dir, &root, &another(), Verdict::Reject);
+    let machines = [
+        praxis::abbrev(&praxis::id(&untrusted)),
+        praxis::abbrev(&praxis::id(&another())),
+    ];
+    let cycle = |first: &str| -> Vec<Vec<KeyEvent>> {
+        (0..RENDERINGS.len())
+            .map(|at| plain(if at == 0 { first } else { "v" }))
+            .collect()
+    };
+    let steps: Vec<Vec<KeyEvent>> = [
+        vec![plain("G")],
+        cycle(""),
+        cycle("r"),
+        cycle("r"),
+        cycle("r"),
+        cycle("o"),
+        vec![plain("["), plain("]"), vec![KeyEvent::from(KeyCode::Tab)]],
+        cycle(""),
+        cycle("r"),
+        cycle("o"),
+    ]
+    .concat();
+    let state = home(&conn, &dir);
+    let (_, verdicts, offending) = steps.iter().fold(
+        (state, Vec::new(), Vec::new()),
+        |(state, verdicts, offending): (State, Vec<String>, Vec<String>), keys| {
+            let state = press(&mut conn, &dir, state, keys);
+            let shown = lines(&frame(&state, area(160)));
+            let beside: Vec<String> = shown
+                .iter()
+                .take(29)
+                .flat_map(|line| {
+                    [
+                        line.chars().take(80).collect::<String>(),
+                        line.chars().skip(80).collect(),
+                    ]
+                })
+                .chain(shown.last().cloned())
+                .filter(|line| {
+                    machines
+                        .iter()
+                        .any(|machine| line.contains(machine.as_str()))
+                })
+                .collect();
+            let worded = |words: [&str; 2]| -> Vec<String> {
+                beside
+                    .iter()
+                    .filter(|line| line.split_whitespace().any(|word| words.contains(&word)))
+                    .cloned()
+                    .collect()
+            };
+            (
+                state,
+                verdicts
+                    .into_iter()
+                    .chain(worded(["accept", "reject"]))
+                    .collect(),
+                offending
+                    .into_iter()
+                    .chain(worded(["accepted", "rejected"]))
+                    .collect(),
+            )
+        },
+    );
+    assert!(
+        verdicts.iter().any(|line| line.contains(" accept"))
+            && verdicts.iter().any(|line| line.contains(" reject")),
+        "{verdicts:#?}"
+    );
+    assert_eq!(
+        offending,
+        Vec::<String>::new(),
+        "no machine's verdict is written as a claim's reading"
+    );
+    judged(
+        &mut conn,
+        &dir,
+        &part,
+        &tester(&dir).machine,
+        Verdict::Accept,
+    );
+    let state = home(&conn, &dir);
+    let matrix = press(&mut conn, &dir, state, &plain("rrrvv"));
+    let cells: Vec<Vec<String>> = lines(&frame(&matrix, area(160)))
+        .iter()
+        .map(|line| line.chars().take(80).collect::<String>())
+        .filter(|line| line.starts_with(" px-1 ") || line.starts_with(" px-2 "))
+        .map(|line| {
+            line.split_whitespace()
+                .filter(|word| ["accept", "reject", "accepted", "rejected"].contains(word))
+                .map(str::to_owned)
+                .collect()
+        })
+        .collect();
+    assert_eq!(
+        (rendering(&matrix), cells),
+        (
+            "matrix",
+            vec![vec!["reject".to_owned()], vec!["accept".to_owned()]]
+        ),
+        "the matrix on assignment writes each machine's verdict"
     );
     std::fs::remove_dir_all(dir).unwrap();
 }

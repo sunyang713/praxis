@@ -1,6 +1,6 @@
 use super::{
     CLAIMS, Drawn, FIELDS, KEYS, Mode, Pane, Purpose, RENDERINGS, Shift, State, Time, active,
-    screen, shapes, side,
+    directed, screen, shapes, side,
 };
 use praxis_core::{Action, Reconciliation, Relation, Set, Term, Type, Verdict, query};
 use ratatui::buffer::Buffer;
@@ -26,8 +26,8 @@ const WORK: [&str; 3] = ["leased", "ready", "unsigned"];
 
 fn ended(verdict: Verdict) -> &'static str {
     match verdict {
-        Verdict::Accept => "accepted",
-        Verdict::Reject => "rejected",
+        Verdict::Accept => "accept",
+        Verdict::Reject => "reject",
     }
 }
 
@@ -208,7 +208,7 @@ fn label(state: &State, member: &str) -> Span<'static> {
 fn tail(
     state: &State,
     member: &str,
-    placed: &BTreeSet<(String, String)>,
+    (placed, wired): (&BTreeSet<(String, String)>, &BTreeSet<String>),
 ) -> Vec<Span<'static>> {
     let reconciliation = &state.read.reconciliation;
     let wide = &state.read.wide;
@@ -250,7 +250,9 @@ fn tail(
             let body: Vec<Span<'static>> = premises
                 .filter(|_| !entry.premises.iter().all(put))
                 .collect();
-            let arrow = Span::styled(if body.is_empty() { "→" } else { " →" }, DIM);
+            let wire = wired.contains(member);
+            let arrow =
+                (!wire).then(|| Span::styled(if body.is_empty() { "→" } else { " →" }, DIM));
             match (entry.premises.is_empty(), &entry.conclusion) {
                 (true, _) => vec![Span::raw(
                     String::from_utf8_lossy(&entry.statement)
@@ -261,7 +263,7 @@ fn tail(
                 )],
                 (false, Some(conclusion)) => body
                     .into_iter()
-                    .chain([arrow])
+                    .chain(arrow)
                     .chain(
                         Some(conclusion)
                             .filter(|conclusion| !put(conclusion))
@@ -271,7 +273,8 @@ fn tail(
                     .collect(),
                 (false, None) => body
                     .into_iter()
-                    .chain([arrow, Span::styled(" ⊥", DIM)])
+                    .chain(arrow)
+                    .chain([Span::styled(if wire { "⊥" } else { " ⊥" }, DIM)])
                     .collect(),
             }
         },
@@ -312,6 +315,73 @@ fn said(state: &State, claim: &str) -> Vec<Span<'static>> {
         })
 }
 
+fn expansion(
+    state: &State,
+    (relation, arrow): (&Relation, &'static str),
+    member: &str,
+    path: &BTreeSet<String>,
+    room: usize,
+) -> (Vec<Span<'static>>, usize) {
+    let reconciliation = (state.here.read)(&state.read);
+    let clause = |id: &str| {
+        reconciliation
+            .claims
+            .get(id)
+            .is_some_and(|entry| !entry.premises.is_empty())
+    };
+    let enclosed = |inner: Vec<Span<'static>>| -> Vec<Span<'static>> {
+        [Span::styled("(", DIM)]
+            .into_iter()
+            .chain(inner)
+            .chain([Span::styled(")", DIM)])
+            .collect()
+    };
+    let within: BTreeSet<String> = path.iter().cloned().chain([member.to_owned()]).collect();
+    let joint = if clause(member) { " ∧ " } else { " ∨ " };
+    query(
+        reconciliation,
+        &Term::Set(Set::Image(
+            relation.clone(),
+            Box::new(Set::Literal(member.to_owned())),
+        )),
+    )
+    .into_iter()
+    .flatten()
+    .fold(
+        (Vec::new(), 0),
+        |(spans, count): (Vec<Span<'static>>, usize), far| {
+            if span(&spans) >= room {
+                (spans, count)
+            } else {
+                let (inner, operands) = if within.contains(&far) {
+                    (Vec::new(), 0)
+                } else {
+                    expansion(state, (relation, arrow), &far, &within, room - span(&spans))
+                };
+                let term = match (inner.is_empty(), clause(&far), operands > 1) {
+                    (true, _, _) => vec![label(state, &far)],
+                    (false, true, false) => inner,
+                    (false, true, true) => enclosed(inner),
+                    (false, false, _) => enclosed(
+                        [label(state, &far), Span::styled(format!(" {arrow} "), DIM)]
+                            .into_iter()
+                            .chain(inner)
+                            .collect(),
+                    ),
+                };
+                (
+                    spans
+                        .into_iter()
+                        .chain((count > 0).then(|| Span::styled(joint, DIM)))
+                        .chain(term)
+                        .collect(),
+                    count + 1,
+                )
+            }
+        },
+    )
+}
+
 fn gutter(state: &State, member: &str) -> Span<'static> {
     Span::raw(if state.focused.contains(member) {
         "▌"
@@ -337,7 +407,7 @@ fn reference(
     room: usize,
     size: (usize, usize),
     pad: usize,
-    placed: &BTreeSet<(String, String)>,
+    drawn: (&BTreeSet<(String, String)>, &BTreeSet<String>),
 ) -> Vec<Span<'static>> {
     let name = label(state, member);
     let gap = 1 + pad.saturating_sub(name.content.chars().count());
@@ -352,7 +422,7 @@ fn reference(
             Span::raw(" ".repeat(gap)),
         ]
         .into_iter()
-        .chain(tail(state, member, placed))
+        .chain(tail(state, member, drawn))
         .collect(),
         room.saturating_sub(span(&state_words)),
     )
@@ -361,37 +431,44 @@ fn reference(
     .collect()
 }
 
-fn paired(wide: &Reconciliation, pair: &(String, String)) -> &'static str {
-    match (
-        wide.accept.contains(pair),
-        wide.reject.contains(pair),
-        wide.lease.contains(pair),
-    ) {
-        (true, true, _) => "contested",
-        (true, false, _) => "accepted",
-        (false, true, _) => "rejected",
-        (false, false, true) => "leased",
-        (false, false, false) => "unsigned",
+fn paired(wide: &Reconciliation, pair: &(String, String)) -> String {
+    let signed: Vec<&str> = [
+        (Verdict::Accept, &wide.accept),
+        (Verdict::Reject, &wide.reject),
+    ]
+    .into_iter()
+    .filter(|(_, pairs)| pairs.contains(pair))
+    .map(|(verdict, _)| ended(verdict))
+    .collect();
+    if signed.is_empty() {
+        if wide.lease.contains(pair) {
+            "leased"
+        } else {
+            "unsigned"
+        }
+        .to_owned()
+    } else {
+        signed.join(" ")
     }
 }
 
-fn crossed<'a>(
+fn crossed(
     wide: &Reconciliation,
     pairs: &BTreeSet<(String, String)>,
     from: &str,
     to: &str,
-    word: &'a str,
-) -> &'a str {
+    word: &str,
+) -> String {
     let claimed = |id: &str| wide.claims.contains_key(id);
     match (
         pairs.contains(&(from.to_owned(), to.to_owned())),
         claimed(from),
         claimed(to),
     ) {
-        (false, _, _) => "",
+        (false, _, _) => String::new(),
         (true, true, false) => paired(wide, &(from.to_owned(), to.to_owned())),
         (true, false, true) => paired(wide, &(to.to_owned(), from.to_owned())),
-        (true, true, true) | (true, false, false) => word,
+        (true, true, true) | (true, false, false) => word.to_owned(),
     }
 }
 
@@ -644,7 +721,7 @@ fn change(state: &State, action: &Action) -> Vec<Span<'static>> {
     match &action.r#type {
         Type::Claim { claim } => [label(state, claim), Span::raw(" ")]
             .into_iter()
-            .chain(tail(state, claim, &BTreeSet::new()))
+            .chain(tail(state, claim, (&BTreeSet::new(), &BTreeSet::new())))
             .collect(),
         Type::Revise {
             revision,
@@ -801,6 +878,7 @@ impl Widget for &State {
         };
         let room = usize::from(list.width);
         let whole = BTreeSet::new();
+        let unwired = BTreeSet::new();
         let drawn: BTreeSet<&String> = screen
             .nodes
             .iter()
@@ -953,11 +1031,12 @@ impl Widget for &State {
                 .wrap(Wrap { trim: false })
                 .render(list, buf),
             (
-                Drawn::Rows(_)
+                Drawn::Rows(..)
                 | Drawn::Layers(_)
                 | Drawn::Matrix(..)
                 | Drawn::Columns(..)
-                | Drawn::Said(_),
+                | Drawn::Said(_)
+                | Drawn::Formula(_),
                 true,
             ) => Line::styled(" nothing", DIM).render(list, buf),
             (Drawn::Layers(layers), false) => {
@@ -1019,7 +1098,7 @@ impl Widget for &State {
                         });
                     });
             }
-            (Drawn::Rows(rows), false) => {
+            (Drawn::Rows(rows, wired), false) => {
                 let size = widths(
                     self,
                     rows.iter()
@@ -1038,7 +1117,7 @@ impl Widget for &State {
                                 room,
                                 size,
                                 pad,
-                                &placed,
+                                (&placed, wired),
                             ))]
                         })
                         .collect(),
@@ -1065,7 +1144,7 @@ impl Widget for &State {
                             let said = if reconciliation.claims.contains_key(member) {
                                 said(self, member)
                             } else {
-                                tail(self, member, &whole)
+                                tail(self, member, (&whole, &unwired))
                             };
                             wrapped(&said, within)
                                 .into_iter()
@@ -1085,6 +1164,54 @@ impl Widget for &State {
                                     })
                                 })
                                 .collect()
+                        })
+                        .collect(),
+                    screen.selected,
+                    list,
+                    buf,
+                )
+                .into_iter()
+                .for_each(|row| lit(buf, row, mark));
+            }
+            (Drawn::Formula(members), false) => {
+                let size = widths(self, members.iter().map(String::as_str));
+                let pad = labelled(self, members.iter().map(String::as_str));
+                let arrow = if self.here.of { "→" } else { "←" };
+                scrolled(
+                    members
+                        .iter()
+                        .map(|member| {
+                            let name = label(self, member);
+                            let gap = 1 + pad.saturating_sub(name.content.chars().count());
+                            let lead = vec![gutter(self, member), name, Span::raw(" ".repeat(gap))];
+                            let state_words = ledger(self, member, size);
+                            let within = room.saturating_sub(span(&state_words));
+                            let (operands, _) = shown.as_ref().map_or_else(
+                                || (Vec::new(), 0),
+                                |(_, relation, _)| {
+                                    expansion(
+                                        self,
+                                        (&directed(&self.here, relation.clone()), arrow),
+                                        member,
+                                        &BTreeSet::new(),
+                                        within.saturating_sub(span(&lead)),
+                                    )
+                                },
+                            );
+                            let body: Vec<Span<'static>> = if operands.is_empty() {
+                                tail(self, member, (&whole, &unwired))
+                            } else {
+                                [Span::styled(format!("{arrow} "), DIM)]
+                                    .into_iter()
+                                    .chain(operands)
+                                    .collect()
+                            };
+                            vec![Line::from(
+                                fitted(cut(lead.into_iter().chain(body).collect(), within), within)
+                                    .into_iter()
+                                    .chain(state_words)
+                                    .collect::<Vec<_>>(),
+                            )]
                         })
                         .collect(),
                     screen.selected,
@@ -1190,7 +1317,7 @@ impl Widget for &State {
                                 fitted(
                                     [gutter(self, member), name, Span::raw(" ".repeat(gap))]
                                         .into_iter()
-                                        .chain(tail(self, member, &placed))
+                                        .chain(tail(self, member, (&placed, &unwired)))
                                         .collect(),
                                     lead.saturating_sub(1),
                                 )
@@ -1266,7 +1393,7 @@ impl Widget for &State {
                                     usize::from(area.width),
                                     (0, 0),
                                     0,
-                                    &placed,
+                                    (&placed, &unwired),
                                 ))
                             })
                             .collect::<Vec<_>>(),
@@ -1297,7 +1424,7 @@ impl Widget for &State {
                                 usize::from(inner.width),
                                 size,
                                 pad,
-                                &placed,
+                                (&placed, &unwired),
                             ))]
                         })
                         .collect(),
@@ -1386,7 +1513,7 @@ impl Widget for &State {
                             (within + 1).saturating_sub(hang + span(&row.trail)),
                             widths(self, alike()),
                             labelled(self, alike()),
-                            &whole,
+                            (&whole, &unwired),
                         );
                         vec![Line::from(
                             entry
@@ -1470,12 +1597,12 @@ impl Widget for &State {
                         let from = crate::label(reconciliation, &row);
                         let to = crate::label(reconciliation, column);
                         let rest = if held == word {
-                            tail(self, column, &whole)
+                            tail(self, column, (&whole, &unwired))
                                 .iter()
                                 .map(|span| &*span.content)
                                 .collect::<String>()
                         } else {
-                            held.to_owned()
+                            held.clone()
                         };
                         let said = match (held.is_empty(), self.here.of) {
                             (true, _) => format!("{from}, {to}: no {word}"),

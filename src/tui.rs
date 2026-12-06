@@ -95,22 +95,74 @@ type Pairs = BTreeSet<(String, String)>;
 
 const FORWARD: &[fn(Relation) -> Relation] = &[std::convert::identity];
 
-const RENDERINGS: [Rendering; 6] = [
+const RENDERINGS: [Rendering; 8] = [
     Rendering {
         name: "flat",
         caption: ("in the query's order", "in the query's order"),
         places: &[],
-        draw: |_, order, _| Drawn::Rows(draw::rows(order, &BTreeSet::new())),
+        draw: |_, order, _| {
+            Drawn::Rows(
+                draw::rows(order, &BTreeSet::new(), &|_: &str, _: &str| '─'),
+                BTreeSet::new(),
+            )
+        },
     },
     Rendering {
         name: "outline",
         caption: ("under each, its {}", "under each, what it is {} of"),
         places: FORWARD,
-        draw: |_, order, placed| {
-            Drawn::Rows(draw::rows(
-                order,
-                &placed.iter().flatten().cloned().collect(),
-            ))
+        draw: |reconciliation, order, placed| {
+            let edges: Pairs = placed.iter().flatten().cloned().collect();
+            let drawn: BTreeSet<&str> = order.iter().map(String::as_str).collect();
+            let concludes = |clause: &str, conclusion: &str| {
+                reconciliation.claims.get(clause).is_some_and(|entry| {
+                    !entry.premises.is_empty() && entry.conclusion.as_deref() == Some(conclusion)
+                })
+            };
+            let joins = |clause: &str, premise: &str| {
+                reconciliation.claims.get(clause).is_some_and(|entry| {
+                    entry.premises.len() > 1 && entry.premises.contains(premise)
+                })
+            };
+            let linked = |from: &String, to: &String| {
+                drawn.contains(from.as_str())
+                    && drawn.contains(to.as_str())
+                    && (edges.contains(&(from.clone(), to.clone()))
+                        || edges.contains(&(to.clone(), from.clone())))
+            };
+            Drawn::Rows(
+                draw::rows(order, &edges, &|above: &str, below: &str| {
+                    [
+                        (concludes(below, above), '←'),
+                        (concludes(above, below), '→'),
+                        (joins(above, below) || joins(below, above), '∧'),
+                    ]
+                    .into_iter()
+                    .find(|(held, _)| *held)
+                    .map_or('─', |(_, wire)| wire)
+                }),
+                order
+                    .iter()
+                    .filter(|member| {
+                        reconciliation.claims.get(*member).is_some_and(|entry| {
+                            !entry.premises.is_empty()
+                                && entry
+                                    .premises
+                                    .iter()
+                                    .all(|premise| linked(member, premise))
+                                && entry.conclusion.as_ref().map_or_else(
+                                    || {
+                                        edges.iter().any(|(from, to)| {
+                                            concludes(from, to) || concludes(to, from)
+                                        })
+                                    },
+                                    |conclusion| linked(member, conclusion),
+                                )
+                        })
+                    })
+                    .cloned()
+                    .collect(),
+            )
         },
     },
     Rendering {
@@ -178,6 +230,23 @@ const RENDERINGS: [Rendering; 6] = [
         caption: ("in words", "in words"),
         places: &[],
         draw: |_, order, _| Drawn::Said(order.to_vec()),
+    },
+    Rendering {
+        name: "formula",
+        caption: ("each from its {}", "each to what it is {} of"),
+        places: &[],
+        draw: |_, order, _| Drawn::Formula(order.to_vec()),
+    },
+    Rendering {
+        name: "rails",
+        caption: ("each above its {}", "each above what it is {} of"),
+        places: FORWARD,
+        draw: |_, order, placed| {
+            Drawn::Rows(
+                draw::rails(order, &placed.iter().flatten().cloned().collect()),
+                BTreeSet::new(),
+            )
+        },
     },
 ];
 
@@ -884,11 +953,12 @@ impl State {
 }
 
 enum Drawn {
-    Rows(Vec<Row>),
+    Rows(Vec<Row>, BTreeSet<String>),
     Layers(Layers),
     Matrix(Vec<String>, Pairs),
     Columns(Vec<String>, Pairs, Pairs),
     Said(Vec<String>),
+    Formula(Vec<String>),
     Failed(String),
 }
 
@@ -942,22 +1012,22 @@ impl Screen {
             ),
             (Drawn::Matrix(..), Toward::Left) => self.selected.zip(self.column.checked_sub(1)),
             (
-                Drawn::Rows(_)
+                Drawn::Rows(..)
                 | Drawn::Matrix(..)
                 | Drawn::Columns(..)
-                | Drawn::Said(_)
+                | Drawn::Said(_) | Drawn::Formula(_)
                 | Drawn::Failed(_),
                 Toward::Down,
             ) => stepped(1),
             (
-                Drawn::Rows(_)
+                Drawn::Rows(..)
                 | Drawn::Matrix(..)
                 | Drawn::Columns(..)
-                | Drawn::Said(_)
+                | Drawn::Said(_) | Drawn::Formula(_)
                 | Drawn::Failed(_),
                 Toward::Up,
             ) => stepped(-1),
-            (Drawn::Rows(_) | Drawn::Said(_) | Drawn::Failed(_), Toward::Left | Toward::Right) => {
+            (Drawn::Rows(..) | Drawn::Said(_) | Drawn::Formula(_) | Drawn::Failed(_), Toward::Left | Toward::Right) => {
                 None
             }
         }
@@ -1010,13 +1080,13 @@ fn screen(state: &State) -> Screen {
         })
         .unwrap_or_else(|failed| (Drawn::Failed(failed), BTreeSet::new()));
     let nodes: Vec<(usize, String)> = match &drawn {
-        Drawn::Rows(rows) => rows.iter().map(|row| row.claim.clone()).collect::<Vec<_>>(),
+        Drawn::Rows(rows, _) => rows.iter().map(|row| row.claim.clone()).collect::<Vec<_>>(),
         Drawn::Layers(layers) => layers
             .placed
             .iter()
             .map(|placed| placed.claim.clone())
             .collect(),
-        Drawn::Matrix(members, _) | Drawn::Columns(members, _, _) | Drawn::Said(members) => {
+        Drawn::Matrix(members, _) | Drawn::Columns(members, _, _) | Drawn::Said(members) | Drawn::Formula(members) => {
             members.clone()
         }
         Drawn::Failed(_) => Vec::new(),
@@ -1043,10 +1113,10 @@ fn screen(state: &State) -> Screen {
                 .cloned()
                 .collect()
         }
-        Drawn::Rows(_)
+        Drawn::Rows(..)
         | Drawn::Layers(_)
         | Drawn::Columns(..)
-        | Drawn::Said(_)
+        | Drawn::Said(_) | Drawn::Formula(_)
         | Drawn::Failed(_) => Vec::new(),
     };
     let column = columns
