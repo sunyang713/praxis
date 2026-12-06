@@ -14,6 +14,7 @@ pub struct Shell {
     pub start: PathBuf,
     pub person: Result<Person, String>,
     pub work: Sender<Vec<String>>,
+    pub answer: Sender<String>,
 }
 
 pub fn read(store: &Store, shell: &Shell, tag: &str, time: &Time) -> Result<Read, Box<dyn Error>> {
@@ -180,6 +181,11 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                 .and_then(|()| shell.work.send(vec![claim]).map_err(|e| e.to_string()))
                 .err()
                 .map(Input::Failed),
+            Some(Effect::Answer(text)) => shell
+                .answer
+                .send(text)
+                .err()
+                .map(|e| Input::Failed(e.to_string())),
             Some(Effect::Work(claims)) => shell
                 .work
                 .send(claims)

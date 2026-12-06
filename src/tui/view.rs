@@ -863,6 +863,67 @@ impl Widget for &State {
         .areas(area);
         let [list, side] =
             Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)]).areas(body);
+        let [side, activity] = Layout::vertical([
+            Constraint::Fill(1),
+            Constraint::Length(if self.trace.is_empty() {
+                0
+            } else {
+                side.height.saturating_mul(2) / 5
+            }),
+        ])
+        .areas(side);
+        let traced = Block::new()
+            .borders(Borders::LEFT | Borders::TOP)
+            .border_style(DIM)
+            .title(match self.run() {
+                super::Run::Idle => " activity ",
+                super::Run::Working => " activity: working ",
+                super::Run::Asking => " activity: a accepts, r rejects, Esc gives no verdict ",
+            });
+        let tracing = traced.inner(activity).inner(Margin {
+            horizontal: 1,
+            vertical: 0,
+        });
+        traced.render(activity, buf);
+        let trail: Vec<String> = self
+            .trace
+            .lines()
+            .flat_map(|line| {
+                let room = usize::from(tracing.width).max(1);
+                line.split(' ')
+                    .flat_map(|word| {
+                        let chars: Vec<char> = word.chars().collect();
+                        if chars.is_empty() {
+                            vec![String::new()]
+                        } else {
+                            chars
+                                .chunks(room)
+                                .map(|chunk| chunk.iter().collect::<String>())
+                                .collect()
+                        }
+                    })
+                    .fold(Vec::<String>::new(), |lines, word| {
+                        match lines.split_last() {
+                            Some((last, rest))
+                                if last.chars().count() + 1 + word.chars().count() <= room =>
+                            {
+                                rest.iter()
+                                    .cloned()
+                                    .chain([format!("{last} {word}")])
+                                    .collect()
+                            }
+                            Some(_) | None => lines.into_iter().chain([word]).collect(),
+                        }
+                    })
+            })
+            .collect();
+        trail
+            .iter()
+            .skip(trail.len().saturating_sub(usize::from(tracing.height)))
+            .zip(tracing.y..)
+            .for_each(|(line, y)| {
+                buf.set_line(tracing.x, y, &Line::raw(line.as_str()), tracing.width);
+            });
         let [over, list, foot] = Layout::vertical([
             Constraint::Length(1),
             Constraint::Min(0),

@@ -273,6 +273,7 @@ fn shell(dir: &Path, work: mpsc::Sender<Vec<String>>) -> Shell {
         start: dir.to_owned(),
         person: praxis::person(&dir.join("home")),
         work,
+        answer: mpsc::channel().0,
     }
 }
 

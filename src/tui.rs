@@ -56,6 +56,9 @@ pub enum Input {
     Told(String),
     Machine(String, String),
     Failed(String),
+    Started(Vec<String>),
+    Trace(String),
+    Worked(Result<String, String>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -67,7 +70,15 @@ pub enum Effect {
     Trust(Vec<String>),
     Distrust(String),
     Judge(String),
+    Answer(String),
     Quit,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Run {
+    Idle,
+    Working,
+    Asking,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -146,10 +157,7 @@ const RENDERINGS: [Rendering; 8] = [
                     .filter(|member| {
                         reconciliation.claims.get(*member).is_some_and(|entry| {
                             !entry.premises.is_empty()
-                                && entry
-                                    .premises
-                                    .iter()
-                                    .all(|premise| linked(member, premise))
+                                && entry.premises.iter().all(|premise| linked(member, premise))
                                 && entry.conclusion.as_ref().map_or_else(
                                     || {
                                         edges.iter().any(|(from, to)| {
@@ -485,6 +493,8 @@ pub struct State {
     time: Time,
     mode: Mode,
     message: Option<Result<String, String>>,
+    trace: String,
+    running: bool,
 }
 
 fn current(reconciliation: &Reconciliation, ids: &BTreeSet<String>) -> BTreeSet<String> {
@@ -630,6 +640,16 @@ impl State {
             shift: Shift::Unreported,
             time: Time::Live,
             mode: Mode::Normal,
+            trace: String::new(),
+            running: false,
+        }
+    }
+
+    pub fn run(&self) -> Run {
+        match (self.running, self.trace.ends_with("? ")) {
+            (false, _) => Run::Idle,
+            (true, false) => Run::Working,
+            (true, true) => Run::Asking,
         }
     }
 
@@ -1012,7 +1032,8 @@ impl Screen {
                 Drawn::Rows(..)
                 | Drawn::Matrix(..)
                 | Drawn::Columns(..)
-                | Drawn::Said(_) | Drawn::Formula(_)
+                | Drawn::Said(_)
+                | Drawn::Formula(_)
                 | Drawn::Failed(_),
                 Toward::Down,
             ) => stepped(1),
@@ -1020,13 +1041,15 @@ impl Screen {
                 Drawn::Rows(..)
                 | Drawn::Matrix(..)
                 | Drawn::Columns(..)
-                | Drawn::Said(_) | Drawn::Formula(_)
+                | Drawn::Said(_)
+                | Drawn::Formula(_)
                 | Drawn::Failed(_),
                 Toward::Up,
             ) => stepped(-1),
-            (Drawn::Rows(..) | Drawn::Said(_) | Drawn::Formula(_) | Drawn::Failed(_), Toward::Left | Toward::Right) => {
-                None
-            }
+            (
+                Drawn::Rows(..) | Drawn::Said(_) | Drawn::Formula(_) | Drawn::Failed(_),
+                Toward::Left | Toward::Right,
+            ) => None,
         }
     }
 }
@@ -1083,9 +1106,10 @@ fn screen(state: &State) -> Screen {
             .iter()
             .map(|placed| placed.claim.clone())
             .collect(),
-        Drawn::Matrix(members, _) | Drawn::Columns(members, _, _) | Drawn::Said(members) | Drawn::Formula(members) => {
-            members.clone()
-        }
+        Drawn::Matrix(members, _)
+        | Drawn::Columns(members, _, _)
+        | Drawn::Said(members)
+        | Drawn::Formula(members) => members.clone(),
         Drawn::Failed(_) => Vec::new(),
     }
     .into_iter()
@@ -1113,7 +1137,8 @@ fn screen(state: &State) -> Screen {
         Drawn::Rows(..)
         | Drawn::Layers(_)
         | Drawn::Columns(..)
-        | Drawn::Said(_) | Drawn::Formula(_)
+        | Drawn::Said(_)
+        | Drawn::Formula(_)
         | Drawn::Failed(_) => Vec::new(),
     };
     let column = columns
@@ -1603,7 +1628,12 @@ const KEYS: &[Binding] = &[
         group: "write",
         help: "judge the claim yourself",
         act: |state| {
-            state.live(|state| state.on(CLAIMS, |state, x| (state, vec![Effect::Judge(x)])))
+            state.live(|state| {
+                state.on(CLAIMS, |state, x| match state.run() {
+                    Run::Idle => (state, vec![Effect::Judge(x)]),
+                    Run::Working | Run::Asking => state.told("a run is working already"),
+                })
+            })
         },
     },
     Binding {
@@ -1623,14 +1653,9 @@ const KEYS: &[Binding] = &[
                             .collect::<Vec<_>>()
                     },
                 ) {
+                    Ok(_) if state.run() != Run::Idle => state.told("a run is working already"),
                     Ok(claims) if claims.is_empty() => state.told("no claims on screen"),
-                    Ok(claims) => (
-                        State {
-                            message: Some(Ok("working".to_owned())),
-                            ..state
-                        },
-                        vec![Effect::Work(claims)],
-                    ),
+                    Ok(claims) => (state, vec![Effect::Work(claims)]),
                     Err(unknown) => state.failed(unknown.to_string()),
                 }
             })
@@ -1772,6 +1797,43 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
             vec![Effect::Read(Time::Live)],
         ),
         Input::Failed(message) => state.failed(message),
+        Input::Started(claims) => (
+            State {
+                trace: format!(
+                    "{}work {}\n",
+                    state.trace,
+                    claims
+                        .iter()
+                        .map(|claim| crate::label(&state.read.reconciliation, claim))
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                ),
+                running: true,
+                message: Some(Ok("working".to_owned())),
+                ..state
+            },
+            Vec::new(),
+        ),
+        Input::Trace(text) => (
+            State {
+                trace: state
+                    .trace
+                    .chars()
+                    .chain(text.chars().filter(|c| *c == '\n' || !c.is_control()))
+                    .collect(),
+                ..state
+            },
+            Vec::new(),
+        ),
+        Input::Worked(ended) => (
+            State {
+                trace: format!("{}\n", state.trace.trim_end()),
+                running: false,
+                message: Some(ended),
+                ..state
+            },
+            vec![Effect::Read(Time::Live)],
+        ),
         Input::Key(key) => {
             let state = State {
                 shift: match (
@@ -1792,6 +1854,17 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
             let control = key.modifiers.contains(KeyModifiers::CONTROL);
             match (key.kind, state.mode.clone()) {
                 (KeyEventKind::Release, _) => (state, Vec::new()),
+                (KeyEventKind::Press | KeyEventKind::Repeat, Mode::Normal)
+                    if state.run() == Run::Asking =>
+                {
+                    let answer = match key.code {
+                        KeyCode::Char('a') => vec![Effect::Answer("accept".to_owned())],
+                        KeyCode::Char('r') => vec![Effect::Answer("reject".to_owned())],
+                        KeyCode::Esc => vec![Effect::Answer(String::new())],
+                        _other => Vec::new(),
+                    };
+                    (state, answer)
+                }
                 (KeyEventKind::Press | KeyEventKind::Repeat, Mode::Normal) => {
                     match KEYS.iter().find(|entry| {
                         entry.control == control

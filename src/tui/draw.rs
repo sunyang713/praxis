@@ -143,9 +143,10 @@ pub fn rails(order: &[String], edges: &BTreeSet<(String, String)>) -> Vec<Row> {
                 .filter(|(_, lane)| **lane == Some(*member))
                 .map(|(at, _)| at)
                 .collect();
-            let column = incoming.first().copied().unwrap_or_else(|| {
-                (0..=lanes.len()).find(&free).unwrap_or(lanes.len())
-            });
+            let column = incoming
+                .first()
+                .copied()
+                .unwrap_or_else(|| (0..=lanes.len()).find(&free).unwrap_or(lanes.len()));
             let targets: Vec<&str> = linked
                 .range((*member, "")..)
                 .take_while(|(from, _)| from == member)
@@ -212,7 +213,10 @@ pub fn rails(order: &[String], edges: &BTreeSet<(String, String)>) -> Vec<Row> {
                     ]
                 })
                 .collect();
-            let kept = after.iter().rposition(Option::is_some).map_or(0, |at| at + 1);
+            let kept = after
+                .iter()
+                .rposition(Option::is_some)
+                .map_or(0, |at| at + 1);
             (
                 gutters.into_iter().chain([(*member, gutter)]).collect(),
                 after.into_iter().take(kept).collect(),

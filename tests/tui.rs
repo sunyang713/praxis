@@ -59,7 +59,54 @@ fn shell(dir: &Path, work: mpsc::Sender<Vec<String>>) -> Shell {
         start: dir.to_owned(),
         person: praxis::person(&dir.join("home")),
         work,
+        answer: mpsc::channel().0,
     }
+}
+
+#[test]
+fn a_run_writes_its_trace_in_the_activity_pane_and_takes_a_key_as_the_answer() {
+    let (mut store, dir) = store("activity");
+    let (answer, answers) = mpsc::channel();
+    let shell = Shell {
+        answer,
+        ..shell(&dir, mpsc::channel().0)
+    };
+    let state = opened(&store, &shell);
+    assert!(!screen(&state).contains("activity"), "{}", screen(&state));
+    let asked = [
+        Input::Started(Vec::new()),
+        Input::Trace("judge this claim:\r\n\u{1b}a claim\r\naccept or reject? ".to_owned()),
+    ]
+    .into_iter()
+    .fold(state, |state, input| {
+        perform(&mut store, &shell, state, input).unwrap()
+    });
+    assert!(
+        screen(&asked).contains("activity: a accepts, r rejects")
+            && screen(&asked).contains("accept or reject?")
+            && row(&asked, " px-1").is_none(),
+        "{}",
+        screen(&asked)
+    );
+    let answered = press(&mut store, &shell, asked, &[K::Text("r"), K::Text("a")]);
+    assert_eq!(
+        answers.try_iter().collect::<Vec<_>>(),
+        ["reject".to_owned(), "accept".to_owned()]
+    );
+    let ended = [
+        Input::Trace("accept\r\n".to_owned()),
+        Input::Worked(Ok("worked".to_owned())),
+    ]
+    .into_iter()
+    .fold(answered, |state, input| {
+        perform(&mut store, &shell, state, input).unwrap()
+    });
+    let after = press(&mut store, &shell, ended, &[K::Text("a")]);
+    assert!(
+        answers.try_recv().is_err() && screen(&after).contains(" activity ─"),
+        "{}",
+        screen(&after)
+    );
 }
 
 fn opened(store: &Store, shell: &Shell) -> State {
@@ -413,11 +460,16 @@ fn tab_and_shift_tab_switch_sides_and_leave_each_sides_query_as_it_was() {
     let there = press(&mut store, &shell, narrowed, &[K::Code(KeyCode::Tab)]);
     let machines = screen(&there);
     assert!(
-        machines.contains(&format!(" {} yours", &me.id[..8])) && bar(&there) != left.lines().nth(28).unwrap(),
+        machines.contains(&format!(" {} yours", &me.id[..8]))
+            && bar(&there) != left.lines().nth(28).unwrap(),
         "Tab shows the machines under their own query: {machines}"
     );
     let back = press(&mut store, &shell, there, &[K::Code(KeyCode::Tab)]);
-    assert_eq!(screen(&back), left, "Tab returns to the claims as they were left");
+    assert_eq!(
+        screen(&back),
+        left,
+        "Tab returns to the claims as they were left"
+    );
     let shifted = press(&mut store, &shell, back, &[K::Code(KeyCode::BackTab)]);
     assert_eq!(screen(&shifted), machines, "Shift-Tab is the same switch");
     let home = press(&mut store, &shell, shifted, &[K::Code(KeyCode::BackTab)]);
