@@ -8,7 +8,7 @@ use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Constraint, Layout, Margin, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Paragraph, Widget, Wrap};
+use ratatui::widgets::{Block, BorderType, Borders, Paragraph, Widget, Wrap};
 use std::collections::BTreeSet;
 
 const TRUTH: [(&str, Color); 4] = [
@@ -21,7 +21,7 @@ const DIM: Style = Style::new().fg(Color::DarkGray);
 const CHOSEN: Style = Style::new().add_modifier(Modifier::BOLD);
 const CURSOR: Style = Style::new().add_modifier(Modifier::REVERSED);
 const AWAY: Style = Style::new().bg(Color::DarkGray);
-const ACTIVE: Style = Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD);
+const PHASE: Style = Style::new().add_modifier(Modifier::SLOW_BLINK);
 const FAILED: Style = Style::new().fg(Color::Red);
 const WORK: [&str; 3] = ["leased", "ready", "unsigned"];
 
@@ -398,7 +398,15 @@ fn ledger(state: &State, member: &str, (first, second): (usize, usize)) -> Vec<S
         .into_iter()
         .filter(|(_, width)| *width > 0)
         .skip_while(|(word, _)| word.is_empty())
-        .map(|(word, width)| Span::raw(format!(" {word:<width$}")))
+        .map(|(word, width)| {
+            Span::styled(
+                format!(" {word:<width$}"),
+                match word {
+                    "leased" => PHASE,
+                    _ => Style::new(),
+                },
+            )
+        })
         .collect()
 }
 
@@ -878,9 +886,14 @@ impl Widget for &State {
         .areas(side);
         let traced = Block::new()
             .borders(Borders::LEFT | Borders::TOP)
+            .border_type(match self.run() {
+                super::Run::Asking => BorderType::Thick,
+                super::Run::Idle | super::Run::Working => BorderType::Plain,
+            })
             .border_style(match self.run() {
-                super::Run::Asking => ACTIVE,
-                super::Run::Idle | super::Run::Working => DIM,
+                super::Run::Idle => DIM,
+                super::Run::Working => PHASE,
+                super::Run::Asking => PHASE.add_modifier(Modifier::BOLD),
             })
             .title(match self.run() {
                 super::Run::Idle => " activity ",
@@ -1100,7 +1113,7 @@ impl Widget for &State {
         Line::styled(
             format!(" {captioned}"),
             match (self.run(), &self.pane) {
-                (super::Run::Idle | super::Run::Working, Pane::List) => ACTIVE,
+                (super::Run::Idle | super::Run::Working, Pane::List) => CHOSEN,
                 (super::Run::Asking, _) | (_, Pane::Detail(_)) => DIM,
             },
         )
@@ -1523,8 +1536,12 @@ impl Widget for &State {
 
         let pane = Block::new()
             .borders(Borders::LEFT)
+            .border_type(match (self.run(), &self.pane) {
+                (super::Run::Idle | super::Run::Working, Pane::Detail(_)) => BorderType::Thick,
+                (super::Run::Asking, _) | (_, Pane::List) => BorderType::Plain,
+            })
             .border_style(match (self.run(), &self.pane) {
-                (super::Run::Idle | super::Run::Working, Pane::Detail(_)) => ACTIVE,
+                (super::Run::Idle | super::Run::Working, Pane::Detail(_)) => CHOSEN,
                 (super::Run::Asking, _) | (_, Pane::List) => DIM,
             });
         let ring = pane.inner(side);
