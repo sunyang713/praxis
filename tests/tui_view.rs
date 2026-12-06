@@ -940,9 +940,9 @@ fn a_label_takes_its_claims_truth_color_and_the_rest_stays_plain() {
         ("claim    px-1".to_owned(), 9, Color::Yellow),
         ("sign     px-1".to_owned(), 0, Color::Reset),
         ("sign     px-1".to_owned(), 9, Color::Yellow),
-        (" counts accept".to_owned(), 1, Color::Reset),
-        (" counts accept".to_owned(), 8, Color::Reset),
-        (" counts reject".to_owned(), 8, Color::Reset),
+        (" accept counts".to_owned(), 1, Color::Reset),
+        (" accept counts".to_owned(), 8, Color::Reset),
+        (" reject counts".to_owned(), 8, Color::Reset),
     ]
     .into_iter()
     .for_each(|(needle, skip, expected)| {
@@ -1389,7 +1389,7 @@ fn derivation_runs_from_a_conclusion_to_what_concludes_it_and_on_to_the_premises
     let state = home(&conn, &dir);
     assert_eq!(
         listed(&state),
-        [" px-1 Ship the TUI", " └← px-3", "    └─ px-2 part 0",]
+        [" px-1 Ship the TUI", " └─ ← px-3", "    └─ px-2 part 0",]
     );
     let state = press(&mut conn, &dir, state, &[enter]);
     assert_eq!(
@@ -1398,7 +1398,7 @@ fn derivation_runs_from_a_conclusion_to_what_concludes_it_and_on_to_the_premises
     );
     assert_eq!(
         listed(&state),
-        [" px-1 Ship the TUI", " └← px-3", "    └─ px-2 part 0",],
+        [" px-1 Ship the TUI", " └─ ← px-3", "    └─ px-2 part 0",],
         "px-1's derivation holds its claim with premises and that claim's premise"
     );
     let state = press(
@@ -1431,8 +1431,8 @@ fn a_label_inside_a_claim_with_premises_wears_its_claims_truth_color() {
             .ok_or_else(|| lines(&buf).join("\n"))
     };
     assert_eq!(
-        place(&outline, "└← px-3").map(|(x, y)| {
-            [0, 1, 3].map(|skip| outline.cell((x + skip, y)).map(|cell| cell.fg))
+        place(&outline, "└─ ← px-3").map(|(x, y)| {
+            [0, 3, 5].map(|skip| outline.cell((x + skip, y)).map(|cell| cell.fg))
         }),
         Some([Color::DarkGray, Color::DarkGray, Color::Reset].map(Some)),
         "in the outline the tree's line and the arrow on it are dim: {:#?}",
@@ -1510,7 +1510,7 @@ fn a_focused_row_carries_the_gutter_bar_and_a_bold_label() {
             .take(3)
             .map(|line| line.chars().take(6).collect::<String>())
             .collect::<Vec<_>>(),
-        ["▌px-1 ", " └← px", "    └─"],
+        ["▌px-1 ", " └─ ← ", "    └─"],
         "{shown:#?}"
     );
     assert_eq!(bold(&buf, 2, 60), "px-1", "the focused label alone is bold");
@@ -1548,8 +1548,8 @@ fn a_rows_text_runs_to_the_edge_and_the_detail_keeps_its_columns_and_one_line_fo
     assert_eq!(
         listed,
         [
-            " px-2 a statement long enough to pass the column wh accepted",
-            " px-3 a statement long enough to pass the column where anoth",
+            " px-2 a statement long enough to pass the column w… accepted",
+            " px-3 a statement long enough to pass the column where anot…",
         ],
         "a row clips its text before a word of its own and nowhere else"
     );
@@ -1647,7 +1647,7 @@ fn o_turns_the_relation_alone_and_the_caption_says_what_each_rendering_draws() {
             false,
             vec![
                 " px-1 Ship the TUI".to_owned(),
-                " └← px-3".to_owned(),
+                " └─ ← px-3".to_owned(),
                 "    └─ px-2 part 0".to_owned(),
             ]
         )
@@ -1668,7 +1668,7 @@ fn o_turns_the_relation_alone_and_the_caption_says_what_each_rendering_draws() {
             vec![
                 " px-2 part 0".to_owned(),
                 " └─ px-3".to_owned(),
-                "    └→ px-1 Ship the TUI".to_owned(),
+                "    └─ → px-1 Ship the TUI".to_owned(),
             ],
             "derivation".to_owned(),
             "outline",
@@ -1987,7 +1987,7 @@ fn a_geometric_rendering_leaves_out_of_a_clause_what_its_positions_show() {
     let wide = lines(&frame(&on, area(160)));
     assert!(
         wide.iter().any(|line| line.contains(" assignment ")
-            && line.trim_end().ends_with("bytes trusted accept")),
+            && line.trim_end().ends_with("yours trusted accept")),
         "in px-2's detail its machine's row ends in the machine's words and then the verdict: {wide:#?}"
     );
     let across = press(&mut conn, &dir, on, &[KeyEvent::from(KeyCode::BackTab)]);
@@ -1996,7 +1996,7 @@ fn a_geometric_rendering_leaves_out_of_a_clause_what_its_positions_show() {
             .split_whitespace()
             .rev()
             .take(2)
-            .eq(["trusted", "bytes"])),
+            .eq(["trusted", "yours"])),
         "a machine's row is its label, its counts, and its words at the right: {:#?}",
         listed(&across)
     );
@@ -2042,13 +2042,13 @@ fn the_outline_of_derivation_carries_each_operator_on_its_wire() {
         drawn_rows(&state, 8),
         [
             " px-1 Ship the TUI",
-            " ├← px-4",
+            " ├─ ← px-4",
             " │  └─ px-2 part 0",
-            " ├← px-5",
+            " ├─ ← px-5",
             " │  └─ px-3 part 1",
-            " └← px-6",
-            "    ├∧ px-2 part 0",
-            "    └∧ px-3 part 1",
+            " └─ ← px-6",
+            "    ├─ ∧ px-2 part 0",
+            "    └─ ∧ px-3 part 1",
         ],
         "two ← under px-1 read as OR, two ∧ under px-6 as AND, and a clause's row is its label alone"
     );
@@ -2057,10 +2057,10 @@ fn the_outline_of_derivation_carries_each_operator_on_its_wire() {
         drawn_rows(&turned, 5),
         [
             " px-2 part 0",
-            " ├─ px-4",
-            " │  └→ px-1 Ship the TUI",
-            " └∧ px-6",
-            "    └→ px-1 Ship the TUI",
+            " ├─   px-4",
+            " │  └─ → px-1 Ship the TUI",
+            " └─ ∧ px-6",
+            "    └─ → px-1 Ship the TUI",
         ],
         "with o the arrowhead points down at the conclusion"
     );

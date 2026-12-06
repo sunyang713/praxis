@@ -56,10 +56,13 @@ pub fn rows(
                         .copied()
                         .filter(|child| !above.contains(child))
                         .collect();
+                    let wires: Vec<char> =
+                        under.iter().map(|child| wire(&row.claim, child)).collect();
                     under
                         .iter()
+                        .zip(&wires)
                         .enumerate()
-                        .map(|(index, child)| {
+                        .map(|(index, (child, sign))| {
                             let (mark, carry) = if index + 1 == under.len() {
                                 ('└', "   ")
                             } else {
@@ -68,7 +71,11 @@ pub fn rows(
                             (
                                 Row {
                                     claim: (*child).to_owned(),
-                                    before: format!("{lead}{mark}{} ", wire(&row.claim, child)),
+                                    before: match (wires.iter().all(|wire| *wire == '─'), sign) {
+                                        (true, _) => format!("{lead}{mark}─ "),
+                                        (false, '─') => format!("{lead}{mark}─   "),
+                                        (false, sign) => format!("{lead}{mark}─ {sign} "),
+                                    },
                                 },
                                 format!("{lead}{carry}"),
                                 above.iter().copied().chain([*child]).collect(),

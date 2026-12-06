@@ -58,10 +58,13 @@ fn words(state: &State, member: &str) -> (&'static str, Color, &'static str) {
                 ""
             },
             Color::Reset,
-            if state.read.wide.bytes.contains_key(member) {
-                "bytes"
-            } else {
-                "no bytes"
+            match (
+                state.read.person.as_deref() == Some(member),
+                state.read.wide.bytes.contains_key(member),
+            ) {
+                (true, _) => "yours",
+                (false, true) => "bytes",
+                (false, false) => "no bytes",
             },
         )
     }
@@ -214,21 +217,19 @@ fn tail(
     let wide = &state.read.wide;
     let counted = |pairs: &BTreeSet<(String, String)>, noun: &str| {
         let count = pairs.iter().filter(|(_, by)| by == member).count();
-        if count == 1 {
-            format!("1 {noun}")
-        } else {
-            format!("{count} {noun}s")
-        }
+        format!(
+            "{count:>2} {:<7}",
+            if count == 1 {
+                noun.to_owned()
+            } else {
+                format!("{noun}s")
+            }
+        )
     };
     reconciliation.claims.get(member).map_or_else(
         || {
             vec![Span::raw(format!(
-                "{}{} {} {}",
-                if state.read.person.as_deref() == Some(member) {
-                    "yours "
-                } else {
-                    ""
-                },
+                "{} {} {}",
                 counted(&wide.assignment, "claim"),
                 counted(&wide.accept, "accept"),
                 counted(&wide.reject, "reject")
@@ -415,15 +416,18 @@ fn reference(
         .filter(|words| 1 + name.content.chars().count() + span(words) <= room)
         .unwrap_or_default();
     fitted(
-        [
-            gutter(state, member),
-            Span::styled(before.to_owned(), DIM),
-            name,
-            Span::raw(" ".repeat(gap)),
-        ]
-        .into_iter()
-        .chain(tail(state, member, drawn))
-        .collect(),
+        cut(
+            [
+                gutter(state, member),
+                Span::styled(before.to_owned(), DIM),
+                name,
+                Span::raw(" ".repeat(gap)),
+            ]
+            .into_iter()
+            .chain(tail(state, member, drawn))
+            .collect(),
+            room.saturating_sub(span(&state_words)),
+        ),
         room.saturating_sub(span(&state_words)),
     )
     .into_iter()
@@ -645,17 +649,16 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                             DIM,
                         )],
                         vec![
-                            Span::raw(format!(
-                                " {:<6}",
+                            Span::raw(format!(" {:<6}", ended(*verdict))),
+                            Span::raw(
                                 if reconciliation.machines.contains(machine)
                                     && reconciliation.keys.contains(&action.key)
                                 {
-                                    "counts"
+                                    " counts"
                                 } else {
                                     ""
-                                }
-                            )),
-                            Span::raw(format!(" {:<9}", ended(*verdict))),
+                                },
+                            ),
                         ],
                     )),
                     Type::Claim { .. }
@@ -1462,7 +1465,7 @@ impl Widget for &State {
                                     "",
                                     usize::from(area.width),
                                     (0, 0),
-                                    0,
+                                    labelled(self, pairs.iter().map(|(_, far)| far.as_str())),
                                     (&placed, &unwired),
                                 ))
                             })

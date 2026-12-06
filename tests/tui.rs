@@ -259,9 +259,9 @@ fn m_picks_the_machine_for_the_focused_claims_and_w_sends_the_claims_on_screen_t
         screen(&state).contains("Enter assigns px-1 px-2")
             && row(
                 &state,
-                &format!(" {} yours 0 claims 0 accepts 0 rejects", &me.id[..8])
+                &format!(" {}  0 claims   0 accepts  0 rejects", &me.id[..8])
             )
-            .is_some_and(|row| row.ends_with(" no bytes trusted")),
+            .is_some_and(|row| row.ends_with(" yours trusted")),
         "{}",
         screen(&state)
     );
@@ -289,9 +289,9 @@ fn m_picks_the_machine_for_the_focused_claims_and_w_sends_the_claims_on_screen_t
     assert!(
         row(
             &state,
-            &format!(" {} 2 claims 0 accepts 0 rejects ", &machine[..8])
+            &format!(" {}  2 claims   0 accepts  0 rejects ", &machine[..8])
         )
-        .is_some_and(|row| row.ends_with(" bytes    trusted"))
+        .is_some_and(|row| row.ends_with(" bytes trusted"))
             && screen(&state).contains("the tag default trusts 2 machines"),
         "{}",
         screen(&state)
@@ -460,7 +460,8 @@ fn tab_and_shift_tab_switch_sides_and_leave_each_sides_query_as_it_was() {
     let there = press(&mut store, &shell, narrowed, &[K::Code(KeyCode::Tab)]);
     let machines = screen(&there);
     assert!(
-        machines.contains(&format!(" {} yours", &me.id[..8]))
+        machines.contains(&format!(" {} ", &me.id[..8]))
+            && machines.contains(" yours trusted")
             && bar(&there) != left.lines().nth(28).unwrap(),
         "Tab shows the machines under their own query: {machines}"
     );
