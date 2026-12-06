@@ -30,16 +30,13 @@ fn stated(reconciliation: &Reconciliation, claim: &str) -> String {
                 .filter(|id| entry.premises.contains(*id))
                 .map(|id| crate::label(reconciliation, id))
                 .collect::<Vec<_>>()
-                .join(", ");
+                .join(" ∧ ");
             match (entry.premises.is_empty(), &entry.conclusion) {
                 (true, _) => String::from_utf8_lossy(&entry.statement).into_owned(),
                 (false, Some(conclusion)) => {
-                    format!(
-                        "{{{premises}}} ⇒ {}",
-                        crate::label(reconciliation, conclusion)
-                    )
+                    format!("{premises} → {}", crate::label(reconciliation, conclusion))
                 }
-                (false, None) => format!("{{{premises}}}, no conclusion"),
+                (false, None) => format!("{premises} → ⊥"),
             }
         })
 }
@@ -83,13 +80,13 @@ pub enum Write {
 struct Shape {
     name: &'static str,
     term: &'static str,
-    below: fn(Relation) -> Relation,
-    forward: &'static str,
-    backward: &'static str,
+    from: &'static [&'static str],
+    to: &'static [&'static str],
 }
 
 struct Rendering {
     name: &'static str,
+    caption: (&'static str, &'static str),
     draw: fn(&Reconciliation, &[String], &Relation) -> Drawn,
 }
 
@@ -123,10 +120,12 @@ fn edges(
 const RENDERINGS: [Rendering; 6] = [
     Rendering {
         name: "flat",
+        caption: ("in the query's order", "in the query's order"),
         draw: |_, order, _| Drawn::Rows(draw::rows(order, &BTreeSet::new())),
     },
     Rendering {
         name: "outline",
+        caption: ("under each, its {}", "under each, what it is {} of"),
         draw: |reconciliation, order, below| {
             edges(reconciliation, order, below).map_or_else(Drawn::Failed, |pairs| {
                 Drawn::Rows(draw::rows(order, &pairs))
@@ -135,6 +134,7 @@ const RENDERINGS: [Rendering; 6] = [
     },
     Rendering {
         name: "layered",
+        caption: ("below each, its {}", "below each, what it is {} of"),
         draw: |reconciliation, order, below| {
             edges(reconciliation, order, below).map_or_else(Drawn::Failed, |pairs| {
                 let ids: BTreeMap<String, &String> = order
@@ -175,6 +175,7 @@ const RENDERINGS: [Rendering; 6] = [
     },
     Rendering {
         name: "matrix",
+        caption: ("row's {} is column", "row is {} of column"),
         draw: |reconciliation, order, below| {
             edges(reconciliation, order, below)
                 .map_or_else(Drawn::Failed, |pairs| Drawn::Matrix(order.to_vec(), pairs))
@@ -182,6 +183,7 @@ const RENDERINGS: [Rendering; 6] = [
     },
     Rendering {
         name: "columns",
+        caption: ("{} of · the set · {}", "{} · the set · {} of"),
         draw: |reconciliation, order, below| {
             edges(reconciliation, order, below)
                 .and_then(|down| {
@@ -197,61 +199,55 @@ const RENDERINGS: [Rendering; 6] = [
     },
     Rendering {
         name: "sentence",
+        caption: ("in words", "in words"),
         draw: |_, order, _| Drawn::Said(order.to_vec()),
-    },
-];
-
-const SHAPES: [Shape; 4] = [
-    Shape {
-        name: "conclusion",
-        term: "conclusion",
-        below: |conclusion| Relation::Converse(Box::new(conclusion)),
-        forward: "conclusion",
-        backward: "concluded by",
-    },
-    Shape {
-        name: "premise",
-        term: "premise",
-        below: std::convert::identity,
-        forward: "premises",
-        backward: "premise of",
-    },
-    Shape {
-        name: "derivation",
-        term: "(union (converse conclusion) premise)",
-        below: std::convert::identity,
-        forward: "derived from",
-        backward: "derives",
-    },
-    Shape {
-        name: "assignment",
-        term: JOIN,
-        below: std::convert::identity,
-        forward: "assigned",
-        backward: "assigned to",
-    },
-];
-
-const REVISED: [Shape; 2] = [
-    Shape {
-        name: "revision",
-        term: "revision",
-        below: std::convert::identity,
-        forward: "supersedes",
-        backward: "superseded by",
-    },
-    Shape {
-        name: "assignment",
-        term: "(converse (union assignment (union accept (union reject lease))))",
-        below: std::convert::identity,
-        forward: "assigned to",
-        backward: "assigned",
     },
 ];
 
 const CLAIMS: &str = "claims";
 const MACHINES: &str = "machines";
 const JOIN: &str = "(union assignment (union accept (union reject lease)))";
+
+const CONCLUSION: Shape = Shape {
+    name: "conclusion",
+    term: "conclusion",
+    from: &[CLAIMS],
+    to: &[CLAIMS],
+};
+const PREMISE: Shape = Shape {
+    name: "premise",
+    term: "premise",
+    from: &[CLAIMS],
+    to: &[CLAIMS],
+};
+const REVISION: Shape = Shape {
+    name: "revision",
+    term: "(converse revision)",
+    from: &[CLAIMS, MACHINES],
+    to: &[CLAIMS, MACHINES],
+};
+const ASSIGNMENT: Shape = Shape {
+    name: "assignment",
+    term: JOIN,
+    from: &[CLAIMS],
+    to: &[MACHINES],
+};
+
+const SHAPES: [Shape; 4] = [
+    Shape {
+        name: "derivation",
+        term: "(union (converse conclusion) premise)",
+        from: &[CLAIMS],
+        to: &[CLAIMS],
+    },
+    CONCLUSION,
+    PREMISE,
+    ASSIGNMENT,
+];
+
+const REVISED: [Shape; 2] = [REVISION, ASSIGNMENT];
+
+const FIELDS: [Shape; 4] = [PREMISE, CONCLUSION, REVISION, ASSIGNMENT];
 
 fn shapes(
     shapes: &'static [Shape],
@@ -286,6 +282,14 @@ fn active(state: &State) -> Option<(usize, Relation, &'static Shape)> {
                 .get(index)
                 .map(|(relation, shape)| (index, relation.clone(), *shape))
         })
+}
+
+fn directed(side: &Side, relation: Relation) -> Relation {
+    if side.of {
+        Relation::Converse(Box::new(relation))
+    } else {
+        relation
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -411,6 +415,7 @@ struct Side {
     query: Query,
     crumbs: Vec<Set>,
     relation: usize,
+    of: bool,
     rendering: usize,
     cursor: Option<String>,
     row: usize,
@@ -552,6 +557,7 @@ impl State {
                 },
                 crumbs: Vec::new(),
                 relation: 0,
+                of: false,
                 rendering: outline,
                 cursor: None,
                 row: 0,
@@ -569,6 +575,7 @@ impl State {
                 },
                 crumbs: Vec::new(),
                 relation: 0,
+                of: true,
                 rendering: outline,
                 cursor: None,
                 row: 0,
@@ -777,12 +784,15 @@ impl State {
                 let name = side(&self.read, &member);
                 let state = self.facing(name);
                 match active(&state) {
-                    Some((_, relation, shape)) => {
+                    Some((_, relation, _)) => {
                         let x = literal(&state.read, &member);
                         let base = Set::Union(
                             Box::new(x.clone()),
                             Box::new(Set::Image(
-                                Relation::Closure(Box::new(toward((shape.below)(relation)))),
+                                Relation::Closure(Box::new(toward(directed(
+                                    &state.here,
+                                    relation,
+                                )))),
                                 Box::new(x),
                             )),
                         );
@@ -986,9 +996,9 @@ fn screen(state: &State) -> Screen {
         .map_err(|unknown| unknown.to_string())
         .and_then(|order| {
             active(state)
-                .and_then(|(_, relation, shape)| {
+                .and_then(|(_, relation, _)| {
                     RENDERINGS.get(state.here.rendering).map(|rendering| {
-                        (rendering.draw)(reconciliation, &order, &(shape.below)(relation))
+                        (rendering.draw)(reconciliation, &order, &directed(&state.here, relation))
                     })
                 })
                 .ok_or_else(|| "no relation to draw".to_owned())
@@ -1161,7 +1171,7 @@ const KEYS: &[Binding] = &[
         shift: true,
         label: "Shift-Enter",
         group: "go",
-        help: "in by the converse: it and all above it",
+        help: "in by the other direction: what reaches it",
         act: |state| {
             state.gone(|relation| match relation {
                 Relation::Converse(inner) => *inner,
@@ -1179,7 +1189,7 @@ const KEYS: &[Binding] = &[
         shift: false,
         label: "Enter",
         group: "go",
-        help: "in: it and all below it; or assign to it",
+        help: "in: it and what it reaches; or assign to it",
         act: |state| {
             if state.assigning.is_empty() {
                 state.gone(std::convert::identity)
@@ -1319,6 +1329,30 @@ const KEYS: &[Binding] = &[
         group: "dimensions",
         help: "previous relation",
         act: |state| state.turned(|at, count| at + count.saturating_sub(1)),
+    },
+    Binding {
+        codes: &[KeyCode::Char('o')],
+        control: false,
+        shift: false,
+        label: "o",
+        group: "dimensions",
+        help: "turn the relation: R, or R of",
+        act: |state| {
+            let cursor = screen(&state)
+                .member()
+                .or_else(|| state.here.cursor.clone());
+            (
+                State {
+                    here: Side {
+                        of: !state.here.of,
+                        cursor,
+                        ..state.here
+                    },
+                    ..state
+                },
+                Vec::new(),
+            )
+        },
     },
     Binding {
         codes: &[KeyCode::Char('v')],

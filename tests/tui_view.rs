@@ -111,34 +111,62 @@ fn bold(buf: &Buffer, y: u16, width: u16) -> String {
         .join(" ")
 }
 
+fn chosen(state: &State, names: &[&'static str]) -> Vec<&'static str> {
+    let buf = frame(state, area(200));
+    let shown = lines(&buf).into_iter().next().unwrap();
+    names
+        .iter()
+        .copied()
+        .filter(|name| {
+            shown
+                .find(&format!(" {name} "))
+                .map(|byte| shown.get(..byte).unwrap().chars().count() + 1)
+                .and_then(|x| buf.cell((u16::try_from(x).unwrap(), 0)))
+                .is_some_and(|cell| cell.modifier.contains(Modifier::BOLD))
+        })
+        .collect()
+}
+
 fn rendering(state: &State) -> &'static str {
-    let shown = bar(state, 200);
-    RENDERINGS
+    chosen(state, &RENDERINGS)
         .into_iter()
-        .find(|name| shown.contains(&format!(" v {name} ")))
-        .unwrap_or_else(|| panic!("{shown}"))
+        .next()
+        .unwrap_or_else(|| panic!("{}", bar(state, 200)))
 }
 
 fn relation(state: &State) -> String {
-    let buf = frame(state, area(200));
-    let shown = lines(&buf).into_iter().next().unwrap();
-    [
-        "conclusion",
-        "premise",
-        "derivation",
-        "assignment",
-        "revision",
-    ]
-    .into_iter()
-    .filter(|name| {
-        shown
-            .find(&format!(" {name} "))
-            .map(|byte| shown.get(..byte).unwrap().chars().count() + 1)
-            .and_then(|x| buf.cell((u16::try_from(x).unwrap(), 0)))
-            .is_some_and(|cell| cell.modifier.contains(Modifier::BOLD))
-    })
-    .collect::<Vec<_>>()
+    chosen(
+        state,
+        &[
+            "conclusion",
+            "premise",
+            "derivation",
+            "assignment",
+            "revision",
+        ],
+    )
     .join(" ")
+}
+
+fn caption(state: &State) -> String {
+    lines(&frame(state, area(200)))
+        .get(1)
+        .map(|line| {
+            line.chars()
+                .take(100)
+                .collect::<String>()
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .unwrap()
+}
+
+fn told(state: &State, width: u16) -> String {
+    lines(&frame(state, area(width)))
+        .last()
+        .map(|line| line.trim_end().to_owned())
+        .unwrap()
 }
 
 fn under(state: &State) -> String {
@@ -302,7 +330,7 @@ fn a_claim_not_accepted_takes_no_color() {
     let (conn, dir) = store("plain", 0);
     let buf = frame(&home(&conn, &dir), area(120));
     let colored: Vec<(usize, Color)> = (0..120)
-        .filter_map(|x| buf.cell((x, 1)))
+        .filter_map(|x| buf.cell((x, 2)))
         .enumerate()
         .filter(|(_, cell)| {
             [
@@ -317,7 +345,7 @@ fn a_claim_not_accepted_takes_no_color() {
         })
         .map(|(x, cell)| (x, cell.fg))
         .collect();
-    let row = lines(&buf).get(1).cloned().unwrap();
+    let row = lines(&buf).get(2).cloned().unwrap();
     assert!(row.starts_with(" px-1 Ship the TUI"), "{row}");
     assert_eq!(colored, []);
     std::fs::remove_dir_all(dir).unwrap();
@@ -329,11 +357,14 @@ fn the_detail_pane_lists_claims_in_creation_order() {
     let shown = lines(&frame(&home(&conn, &dir), area(200)));
     let listed: Vec<String> = shown
         .iter()
-        .skip_while(|line| !line.contains("concluded by"))
+        .skip_while(|line| !line.contains("conclusion of"))
         .take(9)
-        .filter_map(|line| line.split('│').nth(1))
-        .filter_map(|row| row.split_whitespace().find(|word| word.starts_with("px-")))
-        .map(str::to_owned)
+        .map(|line| line.chars().skip(101).collect::<String>())
+        .filter_map(|row| {
+            row.split_whitespace()
+                .find(|word| word.starts_with("px-"))
+                .map(str::to_owned)
+        })
         .collect();
     assert_eq!(
         listed,
@@ -344,7 +375,7 @@ fn the_detail_pane_lists_claims_in_creation_order() {
 }
 
 #[test]
-fn time_mode_prints_the_action_read_beside_the_query() {
+fn time_mode_prints_the_action_read_on_the_bottom_line() {
     let (mut conn, dir) = store("time", 2);
     let part = id(&conn, "px-2");
     judged(
@@ -372,13 +403,13 @@ fn time_mode_prints_the_action_read_beside_the_query() {
     let at = |n: usize| format!("at {} of {live}, read-only", line.get(n).unwrap());
     let state = home(&conn, &dir);
     let state = press(&mut conn, &dir, state, &plain("["));
-    let shown = bar(&state, 200);
+    let shown = told(&state, 200);
     assert!(
-        shown.ends_with(&format!("{} claim px-6 Ship the TUI soon", at(7))),
+        shown.contains(&format!("{} claim px-6 Ship the TUI soon", at(7))),
         "{shown}"
     );
     let state = press(&mut conn, &dir, state, &plain("["));
-    let shown = bar(&state, 200);
+    let shown = told(&state, 200);
     assert!(
         shown.contains(&format!(
             "{} sign px-2 {} accepted",
@@ -388,27 +419,27 @@ fn time_mode_prints_the_action_read_beside_the_query() {
         "{shown}"
     );
     let state = press(&mut conn, &dir, state, &plain("["));
-    let shown = bar(&state, 200);
+    let shown = told(&state, 200);
     assert!(
         shown.contains(&format!("{} assign px-2", at(5))),
         "the assign written before the signed verdict it was missing for: {shown}"
     );
     let state = press(&mut conn, &dir, state, &plain("[["));
-    let shown = bar(&state, 200);
+    let shown = told(&state, 200);
     assert!(
-        shown.ends_with(&format!("{} claim px-4 {{px-2}} ⇒ px-1", at(3))),
+        shown.contains(&format!("{} claim px-4 px-2 → px-1", at(3))),
         "{shown}"
     );
-    let narrow = bar(&state, 60);
-    assert!(narrow.ends_with(&at(3)), "{narrow}");
+    let narrow = told(&state, 60);
+    assert!(narrow.contains(&at(3)), "{narrow}");
     let state = press(&mut conn, &dir, state, &plain("[[["));
-    let shown = bar(&state, 200);
+    let shown = told(&state, 200);
     assert!(
-        shown.ends_with(&format!("{} claim px-1 Ship the TUI", at(0))),
+        shown.contains(&format!("{} claim px-1 Ship the TUI", at(0))),
         "{shown}"
     );
     let state = press(&mut conn, &dir, state, &plain("]"));
-    let shown = bar(&state, 200);
+    let shown = told(&state, 200);
     assert!(shown.contains(&at(1)), "{shown}");
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -526,7 +557,7 @@ fn esc_steps_out_of_going_in_and_keeps_the_narrowing() {
     let state = press(&mut conn, &dir, state, &[enter]);
     assert_eq!(
         term(&state),
-        "(intersect (union \"px-1\" (image (closure (converse conclusion)) \"px-1\")) (minus * accepted) focus)"
+        "(intersect (union \"px-1\" (image (closure (union (converse conclusion) premise)) \"px-1\")) (minus * accepted) focus)"
     );
     let state = press(&mut conn, &dir, state, &[esc]);
     assert_eq!(term(&state), "(intersect current (minus * accepted) focus)");
@@ -568,7 +599,7 @@ fn enter_goes_in_shift_enter_goes_in_by_the_converse_and_a_reference_takes_the_s
     let state = press(&mut conn, &dir, state, &[enter]);
     assert_eq!(
         term(&state),
-        "(union \"px-1\" (image (closure (converse conclusion)) \"px-1\"))"
+        "(union \"px-1\" (image (closure (union (converse conclusion) premise)) \"px-1\"))"
     );
     let state = press(
         &mut conn,
@@ -578,7 +609,7 @@ fn enter_goes_in_shift_enter_goes_in_by_the_converse_and_a_reference_takes_the_s
     );
     assert_eq!(
         term(&state),
-        "(union \"px-1\" (image (closure conclusion) \"px-1\"))"
+        "(union \"px-1\" (image (closure (converse (union (converse conclusion) premise))) \"px-1\"))"
     );
     let state = press(
         &mut conn,
@@ -588,7 +619,7 @@ fn enter_goes_in_shift_enter_goes_in_by_the_converse_and_a_reference_takes_the_s
     );
     assert_eq!(
         term(&state),
-        "(union \"px-3\" (image (closure (converse conclusion)) \"px-3\"))",
+        "(union \"px-3\" (image (closure (union (converse conclusion) premise)) \"px-3\"))",
         "Enter on the row of px-3 in the detail pane of px-1"
     );
     let state = press(
@@ -600,8 +631,8 @@ fn enter_goes_in_shift_enter_goes_in_by_the_converse_and_a_reference_takes_the_s
     let state = press(&mut conn, &dir, state, &[enter]);
     assert_eq!(
         term(&state),
-        "(union \"px-3\" (image (closure (converse conclusion)) \"px-3\"))",
-        "h leaves the detail pane's rows, where the cursor was on px-1"
+        "(union \"px-3\" (image (closure (union (converse conclusion) premise)) \"px-3\"))",
+        "h leaves the detail pane's rows, where the cursor was on px-3"
     );
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -656,7 +687,7 @@ fn v_cycles_the_renderings_and_each_draws_each_relation() {
         seen,
         expected(
             &keys,
-            &["conclusion", "premise", "derivation", "assignment"]
+            &["derivation", "conclusion", "premise", "assignment"]
         ),
         "r turns the relation and leaves the rendering; v steps the rendering and leaves the relation"
     );
@@ -669,8 +700,8 @@ fn v_cycles_the_renderings_and_each_draws_each_relation() {
     let state = press(&mut conn, &dir, state, &plain("R"));
     assert_eq!(
         (relation(&state), rendering(&state)),
-        ("derivation".to_owned(), "flat"),
-        "R turns back to derivation and leaves flat"
+        ("premise".to_owned(), "flat"),
+        "R turns back to premise and leaves flat"
     );
     let machine = praxis::abbrev(&tester(&dir).id);
     let across = press(&mut conn, &dir, state, &[KeyEvent::from(KeyCode::BackTab)]);
@@ -702,7 +733,7 @@ fn v_cycles_the_renderings_and_each_draws_each_relation() {
     let back = press(&mut conn, &dir, across, &[KeyEvent::from(KeyCode::BackTab)]);
     assert_eq!(
         (relation(&back), rendering(&back)),
-        ("derivation".to_owned(), "flat"),
+        ("premise".to_owned(), "flat"),
         "the claims side as it was left"
     );
     std::fs::remove_dir_all(dir).unwrap();
@@ -765,12 +796,8 @@ fn n_narrows_to_the_claims_not_yet_accepted() {
     let state = home(&conn, &dir);
     assert!(
         shown(&state).iter().any(|line| {
-            line.starts_with(" px-2 part 0")
-                && line
-                    .chars()
-                    .take(60)
-                    .collect::<String>()
-                    .ends_with(" accepted")
+            let row = line.chars().take(60).collect::<String>();
+            row.contains(" px-2 part 0") && row.ends_with(" accepted")
         }) && shows(&state, " px-1 Ship"),
         "{:#?}",
         shown(&state)
@@ -841,10 +868,16 @@ fn a_typed_sort_orders_the_list_and_outlasts_a_search() {
         let shown = lines(&frame(state, area(120)));
         ["px-1 Ship the TUI", "px-4 part 2"]
             .into_iter()
-            .map(|row| shown.iter().position(|line| line.contains(row)).unwrap())
+            .map(|row| {
+                shown
+                    .iter()
+                    .position(|line| line.chars().take(60).collect::<String>().contains(row))
+                    .unwrap()
+            })
             .collect()
     };
     let state = home(&conn, &dir);
+    let state = press(&mut conn, &dir, state, &plain("V"));
     let [earlier, later]: [usize; 2] = rows(&state).try_into().unwrap();
     assert!(earlier < later, "{earlier} {later}");
     let state = press(&mut conn, &dir, state, &typed("(sort (topo conclusion) *)"));
@@ -867,7 +900,7 @@ fn a_typed_sort_orders_the_list_and_outlasts_a_search() {
 }
 
 #[test]
-fn the_truth_column_takes_its_words_color_and_the_rest_stays_plain() {
+fn a_label_takes_its_claims_truth_color_and_the_rest_stays_plain() {
     let (mut conn, dir) = store("colors", 0);
     let claim = id(&conn, "px-1");
     judged(
@@ -901,7 +934,7 @@ fn the_truth_column_takes_its_words_color_and_the_rest_stays_plain() {
         ("premise accepted".to_owned(), 8, Color::Reset),
         (" px-1 Ship".to_owned(), 1, Color::Yellow),
         (" px-1 Ship".to_owned(), 6, Color::Reset),
-        (" contested ".to_owned(), 1, Color::Yellow),
+        (" contested ".to_owned(), 1, Color::Reset),
         ("claim    px-1".to_owned(), 0, Color::Reset),
         ("claim    px-1".to_owned(), 9, Color::Yellow),
         ("sign     px-1".to_owned(), 0, Color::Reset),
@@ -933,10 +966,10 @@ fn the_truth_column_takes_its_words_color_and_the_rest_stays_plain() {
 }
 
 #[test]
-fn the_detail_pane_names_the_open_store_at_its_foot_and_the_bar_does_not() {
+fn the_detail_pane_names_the_open_store_at_its_foot_and_the_bottom_line_the_tag_and_the_time() {
     let (conn, dir) = store("named", 0);
     let tail = format!(
-        ", . tag default  [ ] live {}",
+        " , . tag default  [ ] live {}",
         praxis::abbrev(&actions(&conn).last().unwrap().id)
     );
     let state = home(&conn, &dir);
@@ -949,8 +982,13 @@ fn the_detail_pane_names_the_open_store_at_its_foot_and_the_bar_does_not() {
     [160, 120, 40].into_iter().for_each(|width| {
         let shown = bar(&state, width);
         assert!(
-            !shown.contains("~/a-test") && shown.ends_with(&tail),
+            !shown.contains("~/a-test") && !shown.contains("tag"),
             "{shown}"
+        );
+        assert!(
+            told(&state, width).starts_with(&tail),
+            "{}",
+            told(&state, width)
         );
         assert!(
             foot(width).ends_with(" ~/a-test/.praxis"),
@@ -958,6 +996,11 @@ fn the_detail_pane_names_the_open_store_at_its_foot_and_the_bar_does_not() {
             foot(width)
         );
     });
+    assert!(
+        told(&state, 120).ends_with("1 of 1 · ? keys"),
+        "{}",
+        told(&state, 120)
+    );
     assert!(foot(30).ends_with("│ …est/.praxis"), "{}", foot(30));
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -966,49 +1009,63 @@ fn the_detail_pane_names_the_open_store_at_its_foot_and_the_bar_does_not() {
 fn both_sides_take_one_bar_and_the_query_is_the_list_panes_last_line() {
     let (mut conn, dir) = store("bars", 1);
     let live = praxis::abbrev(&actions(&conn).last().unwrap().id);
-    let tail = format!(", . tag default  [ ] live {live}");
     let asked = |state: &State| {
         lines(&frame(state, area(120)))
             .get(28)
             .map(|line| line.chars().take(60).collect::<String>().trim().to_owned())
             .unwrap()
     };
-    let chosen = |state: &State| bold(&frame(state, area(120)), 0, 120);
+    let bolded = |state: &State| {
+        let buf = frame(state, area(120));
+        (bold(&buf, 0, 120), bold(&buf, 29, 120))
+    };
     let dim = |state: &State, key: &str| {
         let buf = frame(state, area(120));
         place(&buf, key).and_then(|at| buf.cell(at).map(|cell| cell.fg))
     };
     let state = home(&conn, &dir);
     let claims = bar(&state, 120);
-    assert!(
-        claims.starts_with(
-            " Tab claims machines  r conclusion premise derivation assignment  v outline  "
-        ) && claims.ends_with(&format!("   {tail}"))
-            && !claims.contains("current"),
-        "{claims}"
+    assert_eq!(
+        claims.trim_end(),
+        " Tab claims machines  r derivation conclusion premise assignment  o of  v flat outline layered matrix columns sentence",
+        "the bar lists every value of each dimension, the renderings among them"
     );
     assert_eq!(asked(&state), "current");
     assert_eq!(
-        chosen(&state),
-        format!("claims conclusion outline default live {live}"),
-        "the current value of each dimension is bold"
+        bolded(&state),
+        (
+            "claims derivation outline".to_owned(),
+            format!("default live {live}")
+        ),
+        "the current value of each dimension is bold, and one rendering alone"
     );
     assert_eq!(
-        [" Tab ", " r ", " v ", ", . tag ", "[ ] "].map(|key| dim(&state, key)),
-        [Some(Color::DarkGray); 5],
+        [" Tab ", " r ", " o ", " v ", ", . tag ", "[ ] "].map(|key| dim(&state, key)),
+        [Some(Color::DarkGray); 6],
         "each dimension is led by its key"
+    );
+    assert_eq!(
+        [100, 80, 44].map(|width| bar(&state, width).trim_end().to_owned()),
+        [
+            " Tab claims machines  r derivation conclusion premise assignment  o of  v outline",
+            " Tab claims machines  r derivation  o of  v outline",
+            " Tab claims  r derivation  o of  v outline"
+        ],
+        "a bar too narrow drops the other renderings, then the other relations, then the other side"
     );
     let across = press(&mut conn, &dir, state, &[KeyEvent::from(KeyCode::BackTab)]);
     let machines = bar(&across, 120);
-    assert!(
-        machines.starts_with(" Tab claims machines  r revision assignment  v outline  ")
-            && machines.ends_with(&format!("   {tail}")),
-        "{machines}"
+    assert_eq!(
+        machines.trim_end(),
+        " Tab claims machines  r revision assignment  o of  v flat outline layered matrix columns sentence"
     );
     assert_eq!(asked(&across), "machines");
     assert_eq!(
-        chosen(&across),
-        format!("machines revision outline default live {live}")
+        bolded(&across),
+        (
+            "machines revision of outline".to_owned(),
+            format!("default live {live}")
+        )
     );
     let state = press(
         &mut conn,
@@ -1021,7 +1078,7 @@ fn both_sides_take_one_bar_and_the_query_is_the_list_panes_last_line() {
     );
     assert_eq!(
         asked(&state),
-        "(union \"px-1\" (image (closure (converse conclusion)) \"px-1…",
+        "(union \"px-1\" (image (closure (union (converse conclusion)…",
         "a query longer than the pane is cut, and the cut is marked"
     );
     std::fs::remove_dir_all(dir).unwrap();
@@ -1045,35 +1102,49 @@ fn the_matrix_puts_members_down_the_side_and_what_they_reach_across_the_top() {
     assert_eq!(
         shown
             .iter()
-            .skip(1)
+            .skip(2)
             .take(3)
             .map(|line| line.chars().take(32).collect::<String>())
             .collect::<Vec<_>>(),
         [
-            format!("{:6}{machine}{:18}", "", ""),
-            format!(" px-1{:27}", ""),
-            format!(" px-2 accepted{:18}", ""),
+            format!("{:20}{machine}{:4}", " assignment", ""),
+            format!("{:32}", " px-1 Ship the TUI"),
+            format!("{:20}accepted{:4}", " px-2 part 0", ""),
         ],
-        "a claim's row has SPEC's word under the machine: {shown:#?}"
+        "the corner names the relation, and a claim's row has SPEC's word under the machine: {shown:#?}"
     );
     let state = press(&mut conn, &dir, state, &plain("r"));
     let shown = lines(&frame(&state, area(120)));
     assert_eq!(
         shown
             .iter()
-            .skip(1)
+            .skip(2)
             .take(2)
-            .map(|line| line.chars().take(16).collect::<String>())
+            .map(|line| line.chars().take(56).collect::<String>())
             .collect::<Vec<_>>(),
-        [format!("{:6}px-4 px-5 ", ""), " px-1 x    x    ".to_owned()],
-        "px-1 is concluded by px-4 and by px-5: {shown:#?}"
+        [
+            format!(
+                "{:12}{:11}{:11}{:11}{:11}",
+                " derivation", "px-2", "px-3", "px-4", "px-5"
+            ),
+            format!(
+                "{:12}{:22}{:11}{:11}",
+                " px-1 Ship", "", "derivation", "derivation"
+            ),
+        ],
+        "px-1's derivation is px-4 and px-5, and each cell says so: {shown:#?}"
     );
-    let narrow = lines(&frame(&state, area(24)));
+    assert!(
+        told(&state, 120).ends_with("px-1, px-2: no derivation · 1 of 5 · ? keys"),
+        "{}",
+        told(&state, 120)
+    );
+    let narrow = lines(&frame(&state, area(60)));
     assert!(
         narrow
-            .get(1)
-            .is_some_and(|line| line.starts_with(&format!("{:6}+2", ""))),
-        "two columns are off a list of 12 columns: {narrow:#?}"
+            .get(2)
+            .is_some_and(|line| line.starts_with(&format!("{:12}{:11}+3", " derivation", "px-2"))),
+        "three columns are off a list of 30 columns: {narrow:#?}"
     );
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -1081,88 +1152,100 @@ fn the_matrix_puts_members_down_the_side_and_what_they_reach_across_the_top() {
 #[test]
 fn the_matrix_cursor_moves_by_cell_and_the_columns_scroll_to_keep_it_on_screen() {
     let (mut conn, dir) = store("cells", 6);
-    let shown = |state: &State| lines(&frame(state, area(60)));
+    let shown = |state: &State| lines(&frame(state, area(120)));
     let head = |state: &State| {
         shown(state)
-            .get(1)
+            .get(2)
             .unwrap()
             .chars()
-            .take(30)
+            .take(60)
             .collect::<String>()
+            .trim_end()
+            .to_owned()
     };
-    let status = |state: &State| shown(state).last().unwrap().trim_end().to_owned();
+    let status = |state: &State| told(state, 120);
     let lit = |state: &State, text: &str, y: u16, modifier: Modifier| {
-        let buf = frame(state, area(60));
+        let buf = frame(state, area(120));
         lines(&buf)
             .get(usize::from(y))
             .and_then(|line| line.find(text))
             .and_then(|x| buf.cell((u16::try_from(x).unwrap(), y)))
             .map(|cell| cell.modifier.contains(modifier))
     };
+    let first = format!(
+        "{:12}{:11}{:11}{:11}{:11}+8",
+        " derivation", "px-2", "px-3", "px-4", "px-5"
+    );
     let state = home(&conn, &dir);
     let state = press(&mut conn, &dir, state, &plain("vv"));
-    assert_eq!(head(&state), format!("{:7}px-8 px-9 px-10 +3{:5}", "", ""));
+    assert_eq!(head(&state), first);
     assert!(
-        status(&state).ends_with("px-1 px-8 x · 1 of 13 · ? keys"),
+        status(&state).ends_with("px-1, px-2: no derivation · 1 of 13 · ? keys"),
         "{}",
         status(&state)
     );
     assert_eq!(
         (
-            lit(&state, "px-8", 1, Modifier::BOLD),
-            lit(&state, "px-9", 1, Modifier::BOLD),
-            lit(&state, "px-1", 2, Modifier::BOLD),
-            lit(&state, "px-2", 3, Modifier::BOLD),
-            marked(&frame(&state, area(60)), Modifier::REVERSED)
+            lit(&state, "px-2", 2, Modifier::BOLD),
+            lit(&state, "px-3", 2, Modifier::BOLD),
+            lit(&state, "px-1", 3, Modifier::BOLD),
+            lit(&state, "px-2", 4, Modifier::BOLD),
+            marked(&frame(&state, area(120)), Modifier::REVERSED)
         ),
         (
             Some(true),
             Some(false),
             Some(true),
             Some(false),
-            (7..11).map(|x| (x, 2)).collect()
+            (12..22).map(|x| (x, 3)).collect()
         ),
         "the column's head and the row's label are bold, and the cell alone is reversed: {:#?}",
         shown(&state)
     );
-    let state = press(&mut conn, &dir, state, &plain("lll"));
+    let state = press(&mut conn, &dir, state, &plain("llll"));
     assert_eq!(
         head(&state),
-        format!("{:7}+2  px-10 px-11 +2{:5}", "", ""),
+        format!(
+            "{:12}+2  {:11}{:11}{:11}+7",
+            " derivation", "px-4", "px-5", "px-6"
+        ),
         "the columns scroll, and both edges say how many are off screen"
     );
     assert!(
-        status(&state).ends_with("px-1 px-11 x · 1 of 13 · ? keys"),
+        status(&state).ends_with("px-1, px-6: no derivation · 1 of 13 · ? keys"),
         "{}",
         status(&state)
     );
     assert_eq!(
         (
-            lit(&state, "px-10", 1, Modifier::BOLD),
-            lit(&state, "px-11", 1, Modifier::BOLD)
+            lit(&state, "px-5", 2, Modifier::BOLD),
+            lit(&state, "px-6", 2, Modifier::BOLD)
         ),
         (Some(false), Some(true))
     );
     let state = press(&mut conn, &dir, state, &plain("j"));
     assert!(
-        status(&state).ends_with("px-2 px-11 · 2 of 13 · ? keys"),
+        status(&state).ends_with("px-2, px-6: no derivation · 2 of 13 · ? keys"),
         "{}",
         status(&state)
     );
     let state = press(&mut conn, &dir, state, &plain("kh"));
     assert!(
-        status(&state).ends_with("px-1 px-10 x · 1 of 13 · ? keys"),
+        status(&state).ends_with("px-1, px-5: no derivation · 1 of 13 · ? keys"),
         "{}",
         status(&state)
     );
-    let state = press(&mut conn, &dir, state, &plain("lll"));
+    let state = press(&mut conn, &dir, state, &plain("llllllll"));
     assert_eq!(
         head(&state),
-        format!("{:7}+3  px-11 px-12 px-13 {:1}", "", "")
+        format!(
+            "{:12}+8  {:11}{:11}{:11}px-13",
+            " derivation", "px-10", "px-11", "px-12"
+        )
     );
     assert!(
-        status(&state).ends_with("px-1 px-13 x · 1 of 13 · ? keys"),
-        "{}",
+        status(&state).ends_with("px-1's derivation: px-13 px-7 → px-1 · 1 of 13 · ? keys"),
+        "the pair under the cursor reads as a sentence: {}",
         status(&state)
     );
     let state = press(&mut conn, &dir, state, &plain("l"));
@@ -1173,18 +1256,18 @@ fn the_matrix_cursor_moves_by_cell_and_the_columns_scroll_to_keep_it_on_screen()
     );
     let state = press(&mut conn, &dir, state, &plain("h"));
     assert!(
-        status(&state).ends_with("px-1 px-13 x · 1 of 13 · ? keys"),
+        status(&state).ends_with("px-1's derivation: px-13 px-7 → px-1 · 1 of 13 · ? keys"),
         "{}",
         status(&state)
     );
     let state = press(&mut conn, &dir, state, &plain("G"));
     assert!(
-        status(&state).ends_with("px-13 px-13 · 13 of 13 · ? keys"),
+        status(&state).ends_with("px-13, px-13: no derivation · 13 of 13 · ? keys"),
         "{}",
         status(&state)
     );
-    let state = press(&mut conn, &dir, state, &plain("hhhhhhh"));
-    assert_eq!(head(&state), format!("{:7}px-8 px-9 px-10 +3{:5}", "", ""));
+    let state = press(&mut conn, &dir, state, &plain("hhhhhhhhhhhh"));
+    assert_eq!(head(&state), first);
     std::fs::remove_dir_all(dir).unwrap();
 }
 
@@ -1204,12 +1287,12 @@ fn columns_put_what_reaches_the_cursor_and_what_it_reaches_on_either_side() {
             .collect::<Vec<_>>(),
         [
             format!(
-                "{:20}│{:38}│{:20}",
-                " conclusion", " conclusion", " concluded by"
+                "{:20} {:38} {:20}",
+                " derivation of", " the set", " derivation"
             ),
             format!(
                 "{:20}│{:38}│{:20}",
-                "", " px-1 Ship the TUI", " px-3 {px-2} ⇒ px-1"
+                "", " px-1 Ship the TUI", " px-3 px-2 → px-1"
             ),
         ],
         "{rows:#?}"
@@ -1259,7 +1342,7 @@ fn a_sentence_writes_a_claim_with_premises_in_its_premises_words() {
     let listed = |state: &State, width: u16, rows: usize| -> Vec<String> {
         lines(&frame(state, area(width)))
             .iter()
-            .skip(1)
+            .skip(2)
             .take(rows)
             .map(|line| {
                 line.chars()
@@ -1277,20 +1360,19 @@ fn a_sentence_writes_a_claim_with_premises_in_its_premises_words() {
         [
             " px-1 Ship the TUI",
             " px-2 part 0",
-            " px-3 part 0 give Ship the TUI",
-            " px-4 Ship the TUI and part 0 are not all true",
+            " px-3 part 0 → Ship the TUI",
+            " px-4 Ship the TUI ∧ part 0 → ⊥",
         ]
     );
     assert_eq!(
-        listed(&state, 40, 7),
+        listed(&state, 40, 6),
         [
             " px-1 Ship the TUI",
             " px-2 part 0",
-            " px-3 part 0 give",
-            "      Ship the TUI",
-            " px-4 Ship the TUI",
-            "      and part 0 are",
-            "      not all true",
+            " px-3 part 0 → Ship",
+            "      the TUI",
+            " px-4 Ship the TUI ∧",
+            "      part 0 → ⊥",
         ],
         "a sentence wraps under its own words"
     );
@@ -1303,7 +1385,7 @@ fn derivation_runs_from_a_conclusion_to_what_concludes_it_and_on_to_the_premises
     let listed = |state: &State| -> Vec<String> {
         lines(&frame(state, area(120)))
             .iter()
-            .skip(1)
+            .skip(2)
             .take(3)
             .map(|line| {
                 line.chars()
@@ -1316,12 +1398,11 @@ fn derivation_runs_from_a_conclusion_to_what_concludes_it_and_on_to_the_premises
     };
     let enter = KeyEvent::from(KeyCode::Enter);
     let state = home(&conn, &dir);
-    let state = press(&mut conn, &dir, state, &plain("rr"));
     assert_eq!(
         listed(&state),
         [
             " px-1 Ship the TUI",
-            " └─ px-3 {px-2} ⇒ px-1",
+            " └─ px-3 px-2 → px-1",
             "    └─ px-2 part 0",
         ]
     );
@@ -1334,7 +1415,7 @@ fn derivation_runs_from_a_conclusion_to_what_concludes_it_and_on_to_the_premises
         listed(&state),
         [
             " px-1 Ship the TUI",
-            " └─ px-3 {px-2} ⇒ px-1",
+            " └─ px-3 px-2 → px-1",
             "    └─ px-2 part 0",
         ],
         "px-1's derivation holds its claim with premises and that claim's premise"
@@ -1367,17 +1448,16 @@ fn a_label_inside_a_claim_with_premises_wears_its_claims_truth_color() {
             .ok_or_else(|| lines(&buf).join("\n"))
     };
     [
-        ("└─ px-3 {px-2} ⇒ px-1", 0, Color::DarkGray),
-        ("└─ px-3 {px-2} ⇒ px-1", 3, Color::Reset),
-        ("└─ px-3 {px-2} ⇒ px-1", 8, Color::Reset),
-        ("└─ px-3 {px-2} ⇒ px-1", 9, Color::Green),
-        ("└─ px-3 {px-2} ⇒ px-1", 13, Color::Reset),
-        ("└─ px-3 {px-2} ⇒ px-1", 17, Color::Reset),
+        ("└─ px-3 px-2 → px-1", 0, Color::DarkGray),
+        ("└─ px-3 px-2 → px-1", 3, Color::Reset),
+        ("└─ px-3 px-2 → px-1", 8, Color::Green),
+        ("└─ px-3 px-2 → px-1", 13, Color::DarkGray),
+        ("└─ px-3 px-2 → px-1", 15, Color::Reset),
         (" px-2 part 0", 1, Color::Green),
         (" px-2 part 0", 6, Color::Reset),
-        (" accepted", 1, Color::Green),
-        ("concluded by", 0, Color::DarkGray),
-        ("claim    px-3 {px-2}", 15, Color::Green),
+        (" accepted", 1, Color::Reset),
+        ("conclusion of", 0, Color::DarkGray),
+        ("claim    px-3 px-2", 14, Color::Green),
     ]
     .into_iter()
     .for_each(|(needle, skip, expected)| {
@@ -1393,7 +1473,7 @@ fn one_region_is_reversed_for_the_cursor_and_no_cell_is_underlined() {
     let reversed = |state: &State| marked(&frame(state, area(120)), Modifier::REVERSED);
     assert_eq!(
         reversed(&state),
-        (0..60).map(|x| (x, 1)).collect::<Vec<_>>(),
+        (0..60).map(|x| (x, 2)).collect::<Vec<_>>(),
         "the list's row under the cursor"
     );
     let inside = press(&mut conn, &dir, state, &plain("lj"));
@@ -1406,7 +1486,7 @@ fn one_region_is_reversed_for_the_cursor_and_no_cell_is_underlined() {
     let away = frame(&inside, area(120));
     assert_eq!(
         (0..60)
-            .filter_map(|x| away.cell((x, 1)).map(|cell| cell.bg))
+            .filter_map(|x| away.cell((x, 2)).map(|cell| cell.bg))
             .collect::<Vec<_>>(),
         vec![Color::DarkGray; 60],
         "the list's row is gray while the cursor is in the detail pane"
@@ -1436,16 +1516,16 @@ fn a_focused_row_carries_the_gutter_bar_and_a_bold_label() {
     assert_eq!(
         shown
             .iter()
-            .skip(1)
+            .skip(2)
             .take(3)
             .map(|line| line.chars().take(6).collect::<String>())
             .collect::<Vec<_>>(),
-        ["▌px-1 ", " └─ px", " px-2 "],
+        ["▌px-1 ", " └─ px", "    └─"],
         "{shown:#?}"
     );
-    assert_eq!(bold(&buf, 1, 60), "px-1", "the focused label alone is bold");
+    assert_eq!(bold(&buf, 2, 60), "px-1", "the focused label alone is bold");
     assert_eq!(
-        (bold(&buf, 2, 60), bold(&buf, 3, 60)),
+        (bold(&buf, 3, 60), bold(&buf, 4, 60)),
         ("px-1".to_owned(), String::new()),
         "px-1 is bold where another claim names it, and no other label is"
     );
@@ -1464,7 +1544,7 @@ fn a_rows_text_runs_to_the_edge_and_the_detail_keeps_its_columns_and_one_line_fo
     let state = home(&conn, &dir);
     let listed: Vec<String> = lines(&frame(&state, area(120)))
         .iter()
-        .skip(2)
+        .skip(3)
         .take(2)
         .map(|line| line.chars().take(60).collect::<String>())
         .collect();
@@ -1495,12 +1575,17 @@ fn a_rows_text_runs_to_the_edge_and_the_detail_keeps_its_columns_and_one_line_fo
             .position(|row| row.starts_with(&format!(" {label} ")))
             .unwrap_or_else(|| panic!("no field {label}: {detail:#?}"))
     };
-    let (history, verdicts) = (field("history"), field("signed verdicts"));
+    let history = field("history");
+    let acted = detail
+        .iter()
+        .skip(history)
+        .take_while(|row| !row.is_empty())
+        .count();
     assert_eq!(
         detail
             .iter()
             .skip(history)
-            .take(verdicts - history)
+            .take(acted)
             .zip(["claim", "assign", "sign"])
             .map(|(row, word)| row
                 .split_whitespace()
@@ -1510,7 +1595,7 @@ fn a_rows_text_runs_to_the_edge_and_the_detail_keeps_its_columns_and_one_line_fo
         ["claim", "assign", "sign"],
         "each action of the history is one line: {detail:#?}"
     );
-    assert_eq!(verdicts - history, 3, "{detail:#?}");
+    assert_eq!(acted, 3, "{detail:#?}");
     assert!(
         detail
             .get(history)
@@ -1524,8 +1609,8 @@ fn a_rows_text_runs_to_the_edge_and_the_detail_keeps_its_columns_and_one_line_fo
             .map(|rest| label.chars().count() + rest.chars().take_while(|c| *c == ' ').count())
     };
     assert_eq!(
-        (column("signed verdicts"), column("id"), column("assigned")),
-        (Some(16), Some(16), Some(16)),
+        (column("signed verdict"), column("id"), column("assignment")),
+        (Some(15), Some(15), Some(15)),
         "every value starts one gap after the widest label: {detail:#?}"
     );
     assert!(
@@ -1535,6 +1620,243 @@ fn a_rows_text_runs_to_the_edge_and_the_detail_keeps_its_columns_and_one_line_fo
             .take(2)
             .all(|row| row.starts_with(" px-2 ") || row.starts_with(" a statement")),
         "the head starts at the labels' edge: {detail:#?}"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn o_turns_the_relation_alone_and_the_caption_says_what_each_rendering_draws() {
+    let (mut conn, dir) = store("turn", 1);
+    let listed = |state: &State| -> Vec<String> {
+        lines(&frame(state, area(120)))
+            .iter()
+            .skip(2)
+            .take(3)
+            .map(|line| {
+                line.chars()
+                    .take(60)
+                    .collect::<String>()
+                    .trim_end()
+                    .to_owned()
+            })
+            .collect()
+    };
+    let of = |state: &State| bold(&frame(state, area(200)), 0, 200).contains(" of ");
+    let state = home(&conn, &dir);
+    assert_eq!(
+        (caption(&state), of(&state), listed(&state)),
+        (
+            "under each, its derivation".to_owned(),
+            false,
+            vec![
+                " px-1 Ship the TUI".to_owned(),
+                " └─ px-3 px-2 → px-1".to_owned(),
+                "    └─ px-2 part 0".to_owned(),
+            ]
+        )
+    );
+    let turned = press(&mut conn, &dir, state.clone(), &plain("o"));
+    assert_eq!(
+        (
+            caption(&turned),
+            of(&turned),
+            listed(&turned),
+            relation(&turned),
+            rendering(&turned),
+            under(&turned)
+        ),
+        (
+            "under each, what it is derivation of".to_owned(),
+            true,
+            vec![
+                " px-2 part 0".to_owned(),
+                " └─ px-3 px-2 → px-1".to_owned(),
+                "    └─ px-1 Ship the TUI".to_owned(),
+            ],
+            "derivation".to_owned(),
+            "outline",
+            "px-1".to_owned()
+        ),
+        "o turns the outline over and leaves the relation, the rendering, and the cursor"
+    );
+    let stepped = press(&mut conn, &dir, turned.clone(), &plain("rv"));
+    assert_eq!(
+        (of(&stepped), relation(&stepped), rendering(&stepped)),
+        (true, "conclusion".to_owned(), "layered"),
+        "r and v leave the direction"
+    );
+    let enter = KeyEvent::from(KeyCode::Enter);
+    let inside = press(&mut conn, &dir, turned.clone(), &[enter]);
+    assert_eq!(
+        term(&inside),
+        "(union \"px-1\" (image (closure (converse (union (converse conclusion) premise))) \"px-1\"))",
+        "Enter goes in by the relation as it is shown"
+    );
+    let other = press(
+        &mut conn,
+        &dir,
+        turned,
+        &[KeyEvent::new(KeyCode::Enter, KeyModifiers::SHIFT)],
+    );
+    assert_eq!(
+        term(&other),
+        "(union \"px-1\" (image (closure (union (converse conclusion) premise)) \"px-1\"))",
+        "Shift-Enter goes in by the other direction"
+    );
+    let captions: Vec<(&str, String, String)> = ["", "v", "v", "v", "v", "v"]
+        .into_iter()
+        .fold(
+            (state, Vec::new()),
+            |(state, seen): (State, Vec<(&str, String, String)>), keys| {
+                let state = press(&mut conn, &dir, state, &plain(keys));
+                let turned = press(&mut conn, &dir, state.clone(), &plain("o"));
+                let row = (rendering(&state), caption(&state), caption(&turned));
+                (state, seen.into_iter().chain([row]).collect())
+            },
+        )
+        .1;
+    assert_eq!(
+        captions,
+        [
+            (
+                "outline",
+                "under each, its derivation",
+                "under each, what it is derivation of"
+            ),
+            (
+                "layered",
+                "below each, its derivation",
+                "below each, what it is derivation of"
+            ),
+            (
+                "matrix",
+                "row's derivation is column",
+                "row is derivation of column"
+            ),
+            (
+                "columns",
+                "derivation of the set derivation",
+                "derivation the set derivation of"
+            ),
+            ("sentence", "in words", "in words"),
+            ("flat", "in the query's order", "in the query's order"),
+        ]
+        .map(|(name, forward, back)| (name, forward.to_owned(), back.to_owned()))
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn the_detail_pairs_each_relation_with_its_of_and_a_clause_is_drawn_in_horn_form_everywhere() {
+    let (mut conn, dir) = store("pairs", 1);
+    let premises = [id(&conn, "px-1"), id(&conn, "px-2")];
+    written(
+        &mut conn,
+        &tester(&dir),
+        &Claim {
+            statement: Vec::new(),
+            premises: premises.into(),
+            conclusion: None,
+        },
+    );
+    let part = id(&conn, "px-2");
+    judged(
+        &mut conn,
+        &dir,
+        &part,
+        &tester(&dir).machine,
+        Verdict::Accept,
+    );
+    let labels = |state: &State| -> Vec<String> {
+        lines(&frame(state, area(120)))
+            .iter()
+            .map(|line| line.chars().skip(63).take(14).collect::<String>())
+            .skip_while(|label| !label.starts_with("id "))
+            .map(|label| label.trim().to_owned())
+            .filter(|label| !label.is_empty() && !label.starts_with('~'))
+            .collect()
+    };
+    let state = home(&conn, &dir);
+    let state = press(&mut conn, &dir, state, &plain("j"));
+    assert_eq!(
+        labels(&state),
+        [
+            "id",
+            "premise",
+            "premise of",
+            "conclusion",
+            "conclusion of",
+            "revision",
+            "revision of",
+            "assignment",
+            "signed verdict",
+            "history"
+        ],
+        "{:#?}",
+        lines(&frame(&state, area(120)))
+    );
+    let shown = lines(&frame(&state, area(120)));
+    assert!(
+        shown
+            .iter()
+            .any(|line| line.contains("conclusion of") && line.contains("px-3 px-2 → px-1"))
+            && shown
+                .iter()
+                .any(|line| line.contains("premise of") && line.contains("px-4 px-1 ∧ px-2 → ⊥")),
+        "px-1 is the conclusion of px-3 and a premise of the NOT px-4: {shown:#?}"
+    );
+    let across = press(
+        &mut conn,
+        &dir,
+        state.clone(),
+        &[KeyEvent::from(KeyCode::BackTab)],
+    );
+    let on = across;
+    let machines = lines(&frame(&on, area(120)));
+    assert_eq!(
+        labels(&on),
+        [
+            "id",
+            "revision",
+            "revision of",
+            "assignment of",
+            "signed verdict",
+            "history"
+        ],
+        "{machines:#?}"
+    );
+    assert!(
+        machines
+            .iter()
+            .any(|line| line.contains("assignment of") && line.contains("accepted  px-2 part 0")),
+        "a machine is the assignment of the claim it judged: {machines:#?}"
+    );
+    let marks = ["{", "}", "⇒", "give", "are not all true"];
+    let found: Vec<(String, &str, String)> = (0..48)
+        .map(|n| match (n % 6, n % 24) {
+            (0, 0) => "ov",
+            (0, _) => "rv",
+            (_, _) => "v",
+        })
+        .fold(
+            (state, Vec::new()),
+            |(state, found): (State, Vec<(String, &str, String)>), keys| {
+                let state = press(&mut conn, &dir, state, &plain(keys));
+                let offending: Vec<(String, &str, String)> = lines(&frame(&state, area(120)))
+                    .into_iter()
+                    .skip(1)
+                    .take(28)
+                    .filter(|line| marks.iter().any(|mark| line.contains(mark)))
+                    .map(|line| (relation(&state), rendering(&state), line))
+                    .collect();
+                (state, found.into_iter().chain(offending).collect())
+            },
+        )
+        .1;
+    assert_eq!(
+        found,
+        [],
+        "no rendering of any relation in either direction writes a clause in braces or in words"
     );
     std::fs::remove_dir_all(dir).unwrap();
 }
