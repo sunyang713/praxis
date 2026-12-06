@@ -675,9 +675,7 @@ impl State {
     }
 
     fn rendered(self, step: fn(usize, usize) -> usize) -> (Self, Vec<Effect>) {
-        let cursor = screen(&self)
-            .member()
-            .or_else(|| self.here.cursor.clone());
+        let cursor = screen(&self).member().or_else(|| self.here.cursor.clone());
         (
             Self {
                 here: Side {
@@ -861,9 +859,7 @@ impl State {
 
     fn turned(self, step: fn(usize, usize) -> usize) -> (Self, Vec<Effect>) {
         let count = shapes(self.here.shapes, (self.here.read)(&self.read)).len();
-        let cursor = screen(&self)
-            .member()
-            .or_else(|| self.here.cursor.clone());
+        let cursor = screen(&self).member().or_else(|| self.here.cursor.clone());
         (
             Self {
                 here: Side {
@@ -1060,6 +1056,7 @@ struct Binding {
     control: bool,
     shift: bool,
     label: &'static str,
+    group: &'static str,
     help: &'static str,
     act: fn(State) -> (State, Vec<Effect>),
 }
@@ -1070,6 +1067,7 @@ const KEYS: &[Binding] = &[
         control: false,
         shift: false,
         label: "j ↓",
+        group: "move",
         help: "next claim, row, or machine",
         act: |state| match state.pane {
             Pane::List => state.pointed(|screen| screen.toward(Toward::Down)),
@@ -1083,6 +1081,7 @@ const KEYS: &[Binding] = &[
         control: false,
         shift: false,
         label: "k ↑",
+        group: "move",
         help: "previous claim, row, or machine",
         act: |state| match state.pane {
             Pane::List => state.pointed(|screen| screen.toward(Toward::Up)),
@@ -1096,6 +1095,7 @@ const KEYS: &[Binding] = &[
         control: false,
         shift: false,
         label: "h ←",
+        group: "move",
         help: "left in a rendering; out of the detail",
         act: |state| match state.pane {
             Pane::List => state.pointed(|screen| screen.toward(Toward::Left)),
@@ -1113,6 +1113,7 @@ const KEYS: &[Binding] = &[
         control: false,
         shift: false,
         label: "l →",
+        group: "move",
         help: "right there, else into the detail pane",
         act: |state| match (state.pane, screen(&state).toward(Toward::Right)) {
             (Pane::List, Some(_)) => state.pointed(|screen| screen.toward(Toward::Right)),
@@ -1131,9 +1132,12 @@ const KEYS: &[Binding] = &[
         control: false,
         shift: false,
         label: "g Home",
+        group: "move",
         help: "first claim, row, or machine",
         act: |state| match state.pane {
-            Pane::List => state.pointed(|screen| screen.nodes.first().map(|(at, _)| (*at, screen.column))),
+            Pane::List => {
+                state.pointed(|screen| screen.nodes.first().map(|(at, _)| (*at, screen.column)))
+            }
             Pane::Detail(_) => state.rowed(|stops, _| stops.first().copied()),
         },
     },
@@ -1142,102 +1146,21 @@ const KEYS: &[Binding] = &[
         control: false,
         shift: false,
         label: "G End",
+        group: "move",
         help: "last claim, row, or machine",
         act: |state| match state.pane {
-            Pane::List => state.pointed(|screen| screen.nodes.last().map(|(at, _)| (*at, screen.column))),
+            Pane::List => {
+                state.pointed(|screen| screen.nodes.last().map(|(at, _)| (*at, screen.column)))
+            }
             Pane::Detail(_) => state.rowed(|stops, _| stops.last().copied()),
         },
-    },
-    Binding {
-        codes: &[KeyCode::Tab],
-        control: false,
-        shift: false,
-        label: "Tab",
-        help: "across: what these reach on the other side",
-        act: |state| {
-            let focused: Vec<String> = (state.here.read)(&state.read)
-                .order
-                .iter()
-                .filter(|id| {
-                    state.focused.contains(*id) && side(&state.read, id) == state.here.name
-                })
-                .cloned()
-                .collect();
-            let from: Vec<String> = if focused.is_empty() {
-                state.under().into_iter().collect()
-            } else {
-                focused
-            };
-            match from.split_first() {
-                None => {
-                    let name = state.there.name;
-                    (state.facing(name), Vec::new())
-                }
-                Some((first, rest)) => {
-                    let (across, to) = if state.here.name == side(&state.read, first) {
-                        (state.here.across, state.there.name)
-                    } else {
-                        (state.there.across, state.here.name)
-                    };
-                    let members = rest.iter().fold(literal(&state.read, first), |union, id| {
-                        Set::Union(Box::new(union), Box::new(literal(&state.read, id)))
-                    });
-                    match across(&members.to_string()).parse::<Set>() {
-                        Ok(base) => (state.facing(to).crumbed(base, None), Vec::new()),
-                        Err(error) => state.failed(error.to_string()),
-                    }
-                }
-            }
-        },
-    },
-    Binding {
-        codes: &[KeyCode::BackTab],
-        control: false,
-        shift: false,
-        label: "Shift-Tab",
-        help: "the other side, as it was left",
-        act: |state| {
-            let name = state.there.name;
-            (state.facing(name), Vec::new())
-        },
-    },
-    Binding {
-        codes: &[KeyCode::Char('r')],
-        control: false,
-        shift: false,
-        label: "r",
-        help: "next relation",
-        act: |state| state.turned(|at, _| at + 1),
-    },
-    Binding {
-        codes: &[KeyCode::Char('R')],
-        control: false,
-        shift: false,
-        label: "R",
-        help: "previous relation",
-        act: |state| state.turned(|at, count| at + count.saturating_sub(1)),
-    },
-    Binding {
-        codes: &[KeyCode::Char('v')],
-        control: false,
-        shift: false,
-        label: "v",
-        help: "next rendering",
-        act: |state| state.rendered(|at, _| at + 1),
-    },
-    Binding {
-        codes: &[KeyCode::Char('V')],
-        control: false,
-        shift: false,
-        label: "V",
-        help: "previous rendering",
-        act: |state| state.rendered(|at, count| at + count.saturating_sub(1)),
     },
     Binding {
         codes: &[KeyCode::Enter],
         control: false,
         shift: true,
         label: "Shift-Enter",
+        group: "go",
         help: "in by the converse: it and all above it",
         act: |state| {
             state.gone(|relation| match relation {
@@ -1255,6 +1178,7 @@ const KEYS: &[Binding] = &[
         control: false,
         shift: false,
         label: "Enter",
+        group: "go",
         help: "in: it and all below it; or assign to it",
         act: |state| {
             if state.assigning.is_empty() {
@@ -1281,6 +1205,7 @@ const KEYS: &[Binding] = &[
         control: false,
         shift: false,
         label: "Esc",
+        group: "go",
         help: "out: of the pane, the assigning, the last in",
         act: |state| match (
             state.pane,
@@ -1323,62 +1248,102 @@ const KEYS: &[Binding] = &[
         },
     },
     Binding {
-        codes: &[KeyCode::Char(' ')],
+        codes: &[KeyCode::Tab],
         control: false,
         shift: false,
-        label: "Space",
-        help: "focus or unfocus the claim or machine",
-        act: |state| match state.under() {
-            Some(x) => {
-                let focused = &state.focused ^ &BTreeSet::from([x]);
-                (
-                    State {
-                        read: self::focused(state.read, &state.focus, &focused),
-                        focused,
-                        ..state
-                    },
-                    Vec::new(),
-                )
-            }
-            None => state.told("nothing under the cursor"),
-        },
-    },
-    Binding {
-        codes: &[KeyCode::Char(':')],
-        control: false,
-        shift: false,
-        label: ":",
-        help: "type a query",
+        label: "Tab",
+        group: "dimensions",
+        help: "across: what these reach on the other side",
         act: |state| {
-            let text = state.here.query.term().to_string();
-            state.prompted(Purpose::Query, text)
-        },
-    },
-    Binding {
-        codes: &[KeyCode::Char('/')],
-        control: false,
-        shift: false,
-        label: "/",
-        help: "search: (match \"text\"); empty clears",
-        act: |state| {
-            let text = terms(&state.here.query.set())
-                .into_iter()
-                .find_map(|term| {
-                    if let Set::Match(text) = term {
-                        Some(text)
-                    } else {
-                        None
-                    }
+            let focused: Vec<String> = (state.here.read)(&state.read)
+                .order
+                .iter()
+                .filter(|id| {
+                    state.focused.contains(*id) && side(&state.read, id) == state.here.name
                 })
-                .unwrap_or_default();
-            state.prompted(Purpose::Search, text)
+                .cloned()
+                .collect();
+            let from: Vec<String> = if focused.is_empty() {
+                state.under().into_iter().collect()
+            } else {
+                focused
+            };
+            match from.split_first() {
+                None => {
+                    let name = state.there.name;
+                    (state.facing(name), Vec::new())
+                }
+                Some((first, rest)) => {
+                    let (across, to) = if state.here.name == side(&state.read, first) {
+                        (state.here.across, state.there.name)
+                    } else {
+                        (state.there.across, state.here.name)
+                    };
+                    let members = rest.iter().fold(literal(&state.read, first), |union, id| {
+                        Set::Union(Box::new(union), Box::new(literal(&state.read, id)))
+                    });
+                    match across(&members.to_string()).parse::<Set>() {
+                        Ok(base) => (state.facing(to).crumbed(base, None), Vec::new()),
+                        Err(error) => state.failed(error.to_string()),
+                    }
+                }
+            }
         },
+    },
+    Binding {
+        codes: &[KeyCode::BackTab],
+        control: false,
+        shift: false,
+        label: "Shift-Tab",
+        group: "dimensions",
+        help: "the other side, as it was left",
+        act: |state| {
+            let name = state.there.name;
+            (state.facing(name), Vec::new())
+        },
+    },
+    Binding {
+        codes: &[KeyCode::Char('r')],
+        control: false,
+        shift: false,
+        label: "r",
+        group: "dimensions",
+        help: "next relation",
+        act: |state| state.turned(|at, _| at + 1),
+    },
+    Binding {
+        codes: &[KeyCode::Char('R')],
+        control: false,
+        shift: false,
+        label: "R",
+        group: "dimensions",
+        help: "previous relation",
+        act: |state| state.turned(|at, count| at + count.saturating_sub(1)),
+    },
+    Binding {
+        codes: &[KeyCode::Char('v')],
+        control: false,
+        shift: false,
+        label: "v",
+        group: "dimensions",
+        help: "next rendering",
+        act: |state| state.rendered(|at, _| at + 1),
+    },
+    Binding {
+        codes: &[KeyCode::Char('V')],
+        control: false,
+        shift: false,
+        label: "V",
+        group: "dimensions",
+        help: "previous rendering",
+        act: |state| state.rendered(|at, count| at + count.saturating_sub(1)),
     },
     Binding {
         codes: &[KeyCode::Char('n')],
         control: false,
         shift: false,
         label: "n",
+        group: "dimensions",
         help: "narrow to a named set or widen; empty clears",
         act: |state| state.prompted(Purpose::Narrow, String::new()),
     },
@@ -1387,6 +1352,7 @@ const KEYS: &[Binding] = &[
         control: false,
         shift: false,
         label: ",",
+        group: "dimensions",
         help: "previous tag: other machines and keys",
         act: |state| state.tagged(|at, count| at + count.saturating_sub(1)),
     },
@@ -1395,139 +1361,16 @@ const KEYS: &[Binding] = &[
         control: false,
         shift: false,
         label: ".",
+        group: "dimensions",
         help: "next tag: other machines and keys",
         act: |state| state.tagged(|at, _| at + 1),
-    },
-    Binding {
-        codes: &[KeyCode::Char('C')],
-        control: false,
-        shift: false,
-        label: "C",
-        help: "new claim, on its own",
-        act: |state| state.live(|state| state.prompted(Purpose::Claim, String::new())),
-    },
-    Binding {
-        codes: &[KeyCode::Char('E')],
-        control: false,
-        shift: false,
-        label: "E",
-        help: "revise the statement",
-        act: |state| {
-            state.live(|state| {
-                state.on(CLAIMS, |state, x| {
-                    let premised = state
-                        .read
-                        .reconciliation
-                        .claims
-                        .get(&x)
-                        .is_some_and(|entry| !entry.premises.is_empty());
-                    if premised {
-                        state.told("a claim with premises has no statement to revise")
-                    } else {
-                        let text = stated(&state.read.reconciliation, &x);
-                        state.prompted(Purpose::Revise { claim: x }, text)
-                    }
-                })
-            })
-        },
-    },
-    Binding {
-        codes: &[KeyCode::Char('M')],
-        control: false,
-        shift: false,
-        label: "M",
-        help: "assign the focused claims, else this one",
-        act: |state| {
-            state.live(|state| {
-                let assigning = state.chosen();
-                if assigning.is_empty() {
-                    state.told("the cursor is on none of the claims")
-                } else {
-                    (State { assigning, ..state }.facing(MACHINES), Vec::new())
-                }
-            })
-        },
-    },
-    Binding {
-        codes: &[KeyCode::Char('T')],
-        control: false,
-        shift: false,
-        label: "T",
-        help: "trust the machine in the tag, or distrust it",
-        act: |state| {
-            state.live(|state| {
-                state.on(MACHINES, |state, machine| {
-                    let effect = if state.read.reconciliation.machines.contains(&machine) {
-                        Effect::Distrust(machine)
-                    } else {
-                        Effect::Trust(vec![machine])
-                    };
-                    (state, vec![effect])
-                })
-            })
-        },
-    },
-    Binding {
-        codes: &[KeyCode::Char('P')],
-        control: false,
-        shift: false,
-        label: "P",
-        help: "a machine's file by path: assign, else trust",
-        act: |state| {
-            state.live(
-                |state| match (state.here.name == MACHINES, state.assigning.is_empty()) {
-                    (true, false) => state.prompted(Purpose::Assign, String::new()),
-                    (true, true) => state.prompted(Purpose::Trust, String::new()),
-                    (false, _) => state
-                        .told("P takes a machine's file among the machines: Shift-Tab goes there"),
-                },
-            )
-        },
-    },
-    Binding {
-        codes: &[KeyCode::Char('W')],
-        control: false,
-        shift: false,
-        label: "W",
-        help: "work the claims on screen",
-        act: |state| {
-            state.live(|state| {
-                match query((state.here.read)(&state.read), &state.here.query.term()).map(
-                    |members| {
-                        members
-                            .into_iter()
-                            .filter(|member| side(&state.read, member) == CLAIMS)
-                            .collect::<Vec<_>>()
-                    },
-                ) {
-                    Ok(claims) if claims.is_empty() => state.told("no claims on screen"),
-                    Ok(claims) => (
-                        State {
-                            message: Some(Ok("working".to_owned())),
-                            ..state
-                        },
-                        vec![Effect::Work(claims)],
-                    ),
-                    Err(unknown) => state.failed(unknown.to_string()),
-                }
-            })
-        },
-    },
-    Binding {
-        codes: &[KeyCode::Char('A')],
-        control: false,
-        shift: false,
-        label: "A",
-        help: "judge the claim yourself",
-        act: |state| {
-            state.live(|state| state.on(CLAIMS, |state, x| (state, vec![Effect::Judge(x)])))
-        },
     },
     Binding {
         codes: &[KeyCode::Char('[')],
         control: false,
         shift: false,
         label: "[",
+        group: "dimensions",
         help: "time: one action earlier",
         act: |state| {
             let here = match &state.time {
@@ -1558,6 +1401,7 @@ const KEYS: &[Binding] = &[
         control: false,
         shift: false,
         label: "]",
+        group: "dimensions",
         help: "time: one action later, up to live",
         act: |state| match &state.time {
             Time::Live => state.told("live"),
@@ -1580,11 +1424,199 @@ const KEYS: &[Binding] = &[
         },
     },
     Binding {
+        codes: &[KeyCode::Char(':')],
+        control: false,
+        shift: false,
+        label: ":",
+        group: "query",
+        help: "type a query",
+        act: |state| {
+            let text = state.here.query.term().to_string();
+            state.prompted(Purpose::Query, text)
+        },
+    },
+    Binding {
+        codes: &[KeyCode::Char('/')],
+        control: false,
+        shift: false,
+        label: "/",
+        group: "query",
+        help: "search: (match \"text\"); empty clears",
+        act: |state| {
+            let text = terms(&state.here.query.set())
+                .into_iter()
+                .find_map(|term| {
+                    if let Set::Match(text) = term {
+                        Some(text)
+                    } else {
+                        None
+                    }
+                })
+                .unwrap_or_default();
+            state.prompted(Purpose::Search, text)
+        },
+    },
+    Binding {
+        codes: &[KeyCode::Char(' ')],
+        control: false,
+        shift: false,
+        label: "Space",
+        group: "focus",
+        help: "focus or unfocus the claim or machine",
+        act: |state| match state.under() {
+            Some(x) => {
+                let focused = &state.focused ^ &BTreeSet::from([x]);
+                (
+                    State {
+                        read: self::focused(state.read, &state.focus, &focused),
+                        focused,
+                        ..state
+                    },
+                    Vec::new(),
+                )
+            }
+            None => state.told("nothing under the cursor"),
+        },
+    },
+    Binding {
+        codes: &[KeyCode::Char('C')],
+        control: false,
+        shift: false,
+        label: "C",
+        group: "write",
+        help: "new claim, on its own",
+        act: |state| state.live(|state| state.prompted(Purpose::Claim, String::new())),
+    },
+    Binding {
+        codes: &[KeyCode::Char('E')],
+        control: false,
+        shift: false,
+        label: "E",
+        group: "write",
+        help: "revise the statement",
+        act: |state| {
+            state.live(|state| {
+                state.on(CLAIMS, |state, x| {
+                    let premised = state
+                        .read
+                        .reconciliation
+                        .claims
+                        .get(&x)
+                        .is_some_and(|entry| !entry.premises.is_empty());
+                    if premised {
+                        state.told("a claim with premises has no statement to revise")
+                    } else {
+                        let text = stated(&state.read.reconciliation, &x);
+                        state.prompted(Purpose::Revise { claim: x }, text)
+                    }
+                })
+            })
+        },
+    },
+    Binding {
+        codes: &[KeyCode::Char('M')],
+        control: false,
+        shift: false,
+        label: "M",
+        group: "write",
+        help: "assign the focused claims, else this one",
+        act: |state| {
+            state.live(|state| {
+                let assigning = state.chosen();
+                if assigning.is_empty() {
+                    state.told("the cursor is on none of the claims")
+                } else {
+                    (State { assigning, ..state }.facing(MACHINES), Vec::new())
+                }
+            })
+        },
+    },
+    Binding {
+        codes: &[KeyCode::Char('A')],
+        control: false,
+        shift: false,
+        label: "A",
+        group: "write",
+        help: "judge the claim yourself",
+        act: |state| {
+            state.live(|state| state.on(CLAIMS, |state, x| (state, vec![Effect::Judge(x)])))
+        },
+    },
+    Binding {
+        codes: &[KeyCode::Char('W')],
+        control: false,
+        shift: false,
+        label: "W",
+        group: "write",
+        help: "work the claims on screen",
+        act: |state| {
+            state.live(|state| {
+                match query((state.here.read)(&state.read), &state.here.query.term()).map(
+                    |members| {
+                        members
+                            .into_iter()
+                            .filter(|member| side(&state.read, member) == CLAIMS)
+                            .collect::<Vec<_>>()
+                    },
+                ) {
+                    Ok(claims) if claims.is_empty() => state.told("no claims on screen"),
+                    Ok(claims) => (
+                        State {
+                            message: Some(Ok("working".to_owned())),
+                            ..state
+                        },
+                        vec![Effect::Work(claims)],
+                    ),
+                    Err(unknown) => state.failed(unknown.to_string()),
+                }
+            })
+        },
+    },
+    Binding {
+        codes: &[KeyCode::Char('T')],
+        control: false,
+        shift: false,
+        label: "T",
+        group: "write",
+        help: "trust the machine in the tag, or distrust it",
+        act: |state| {
+            state.live(|state| {
+                state.on(MACHINES, |state, machine| {
+                    let effect = if state.read.reconciliation.machines.contains(&machine) {
+                        Effect::Distrust(machine)
+                    } else {
+                        Effect::Trust(vec![machine])
+                    };
+                    (state, vec![effect])
+                })
+            })
+        },
+    },
+    Binding {
+        codes: &[KeyCode::Char('P')],
+        control: false,
+        shift: false,
+        label: "P",
+        group: "write",
+        help: "a machine's file by path: assign, else trust",
+        act: |state| {
+            state.live(
+                |state| match (state.here.name == MACHINES, state.assigning.is_empty()) {
+                    (true, false) => state.prompted(Purpose::Assign, String::new()),
+                    (true, true) => state.prompted(Purpose::Trust, String::new()),
+                    (false, _) => state
+                        .told("P takes a machine's file among the machines: Shift-Tab goes there"),
+                },
+            )
+        },
+    },
+    Binding {
         codes: &[KeyCode::Char('?')],
         control: false,
         shift: false,
         label: "?",
-        help: "this pane",
+        group: "screen",
+        help: "the keys, or the screen without them",
         act: |state| {
             (
                 State {
@@ -1600,6 +1632,7 @@ const KEYS: &[Binding] = &[
         control: false,
         shift: false,
         label: "q",
+        group: "screen",
         help: "quit",
         act: |state| (state, vec![Effect::Quit]),
     },
@@ -1608,6 +1641,7 @@ const KEYS: &[Binding] = &[
         control: true,
         shift: false,
         label: "Ctrl-C",
+        group: "screen",
         help: "quit",
         act: |state| (state, vec![Effect::Quit]),
     },

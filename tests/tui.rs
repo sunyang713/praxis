@@ -17,6 +17,14 @@ const AREA: Rect = Rect {
     height: 30,
 };
 
+fn row(state: &State, start: &str) -> Option<String> {
+    screen(state)
+        .lines()
+        .find(|line| line.starts_with(start))
+        .and_then(|line| line.split('│').next())
+        .map(|pane| pane.trim_end().to_owned())
+}
+
 fn screen(state: &State) -> String {
     let mut buf = Buffer::empty(AREA);
     state.render(AREA, &mut buf);
@@ -163,8 +171,8 @@ fn a_person_claims_then_a_assigns_the_persons_machine_and_sends_the_claim_to_wor
         screen(&state)
     );
     assert!(
-        screen(&state).contains("\naccepted px-1 a claim")
-            && screen(&state).contains(&format!("\n{:9}px-2 another", "")),
+        row(&state, " px-1 a claim").is_some_and(|row| row.ends_with(" accepted"))
+            && row(&state, " px-2 another").is_some_and(|row| row.ends_with("another")),
         "{}",
         screen(&state)
     );
@@ -202,10 +210,11 @@ fn m_picks_the_machine_for_the_focused_claims_and_w_sends_the_claims_on_screen_t
     );
     assert!(
         screen(&state).contains("Enter assigns px-1 px-2")
-            && screen(&state).contains(&format!(
-                "\ntrusted no bytes {} yours 0 claims 0 accepts 0 rejects",
-                &me.id[..8]
-            )),
+            && row(
+                &state,
+                &format!(" {} yours 0 claims 0 accepts 0 rejects", &me.id[..8])
+            )
+            .is_some_and(|row| row.ends_with(" no bytes trusted")),
         "{}",
         screen(&state)
     );
@@ -231,12 +240,12 @@ fn m_picks_the_machine_for_the_focused_claims_and_w_sends_the_claims_on_screen_t
         &[K::Code(KeyCode::BackTab), K::Text("T")],
     );
     assert!(
-        screen(&state).contains(&format!(
-            "\n{:<8}{:<9}{} 2 claims 0 accepts 0 rejects ",
-            "trusted",
-            "bytes",
-            &machine[..8]
-        )) && screen(&state).contains("the tag default trusts 2 machines"),
+        row(
+            &state,
+            &format!(" {} 2 claims 0 accepts 0 rejects ", &machine[..8])
+        )
+        .is_some_and(|row| row.ends_with(" bytes    trusted"))
+            && screen(&state).contains("the tag default trusts 2 machines"),
         "{}",
         screen(&state)
     );
@@ -401,16 +410,17 @@ fn tab_crosses_to_what_a_member_reaches_and_shift_tab_returns_to_the_side_as_it_
     );
     assert!(
         bar(&across).contains(&format!("(image {join} \"px-1\")"))
-            && screen(&across).contains(&format!(
-                "\ntrusted bytes {} yours 1 claim 1 accept 0 rejects",
-                &me.id[..8]
-            )),
+            && row(
+                &across,
+                &format!(" {} yours 1 claim 1 accept 0 rejects", &me.id[..8])
+            )
+            .is_some_and(|row| row.ends_with(" bytes trusted")),
         "{}",
         screen(&across)
     );
     let back = press(&mut store, &shell, across, &[K::Code(KeyCode::BackTab)]);
     assert!(
-        bar(&back).starts_with("current ") && screen(&back).contains("1 of 2"),
+        bar(&back).starts_with(" current ") && screen(&back).contains("1 of 2"),
         "{}",
         screen(&back)
     );
@@ -430,7 +440,7 @@ fn tab_crosses_to_what_a_member_reaches_and_shift_tab_returns_to_the_side_as_it_
     );
     let out = press(&mut store, &shell, over, &[K::Code(KeyCode::Esc)]);
     assert!(
-        bar(&out).starts_with("current ") && screen(&out).contains("px-2 left alone"),
+        bar(&out).starts_with(" current ") && screen(&out).contains("px-2 left alone"),
         "{}",
         screen(&out)
     );
@@ -441,13 +451,13 @@ fn tab_crosses_to_what_a_member_reaches_and_shift_tab_returns_to_the_side_as_it_
         &[K::Code(KeyCode::Down), K::Code(KeyCode::Tab)],
     );
     assert!(
-        screen(&none).contains("Nothing here"),
+        screen(&none).contains("\n nothing "),
         "px-2 reaches no machine: {}",
         screen(&none)
     );
     let home = press(&mut store, &shell, none, &[K::Code(KeyCode::Tab)]);
     assert!(
-        bar(&home).starts_with("current ")
+        bar(&home).starts_with(" current ")
             && screen(&home).contains("2 of 2")
             && screen(&home).contains("px-2 left alone"),
         "Tab on the empty side turns back to px-2 among the claims as they were left: {}",
