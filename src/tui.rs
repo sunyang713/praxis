@@ -701,7 +701,7 @@ impl State {
                     .and_then(|at| rows.into_iter().nth(at))
                     .map_or(member.clone(), |row| match row.kind {
                         view::Kind::Member(referred) => referred,
-                        view::Kind::Gap | view::Kind::Text => member,
+                        view::Kind::Gap | view::Kind::Text | view::Kind::Action => member,
                     })
             }),
         }

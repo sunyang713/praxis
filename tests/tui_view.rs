@@ -1451,3 +1451,90 @@ fn a_focused_row_carries_the_gutter_bar_and_a_bold_label() {
     );
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn a_rows_text_runs_to_the_edge_and_the_detail_keeps_its_columns_and_one_line_for_each_action() {
+    let (mut conn, dir) = store("edges", 0);
+    let me = tester(&dir);
+    let long = "a statement long enough to pass the column where another row's word begins";
+    let [signed, bare] = [format!("{long}, signed"), format!("{long}, bare")]
+        .map(|statement| written(&mut conn, &me, &stated(&statement)));
+    judged(&mut conn, &dir, &signed, &me.machine, Verdict::Accept);
+    assert_eq!(id(&conn, "px-3"), bare);
+    let state = home(&conn, &dir);
+    let listed: Vec<String> = lines(&frame(&state, area(120)))
+        .iter()
+        .skip(2)
+        .take(2)
+        .map(|line| line.chars().take(60).collect::<String>())
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            " px-2 a statement long enough to pass the column wh accepted",
+            " px-3 a statement long enough to pass the column where anoth",
+        ],
+        "a row clips its text before a word of its own and nowhere else"
+    );
+    let state = press(&mut conn, &dir, state, &typed("\"px-2\""));
+    let shown = lines(&frame(&state, area(120)));
+    let detail: Vec<String> = shown
+        .iter()
+        .filter_map(|line| line.split_once('│'))
+        .map(|(_, row)| {
+            row.chars()
+                .skip(1)
+                .collect::<String>()
+                .trim_end()
+                .to_owned()
+        })
+        .collect();
+    let field = |label: &str| {
+        detail
+            .iter()
+            .position(|row| row.starts_with(&format!(" {label} ")))
+            .unwrap_or_else(|| panic!("no field {label}: {detail:#?}"))
+    };
+    let (history, verdicts) = (field("history"), field("signed verdicts"));
+    assert_eq!(
+        detail
+            .iter()
+            .skip(history)
+            .take(verdicts - history)
+            .zip(["claim", "assign", "sign"])
+            .map(|(row, word)| row
+                .split_whitespace()
+                .find(|part| *part == word)
+                .unwrap_or_default())
+            .collect::<Vec<_>>(),
+        ["claim", "assign", "sign"],
+        "each action of the history is one line: {detail:#?}"
+    );
+    assert_eq!(verdicts - history, 3, "{detail:#?}");
+    assert!(
+        detail
+            .get(history)
+            .is_some_and(|row| row.ends_with('…') && row.chars().count() == 57),
+        "a long action is cut at the pane's edge: {detail:#?}"
+    );
+    let column = |label: &str| {
+        detail
+            .get(field(label))
+            .and_then(|row| row.strip_prefix(&format!(" {label}")).map(str::to_owned))
+            .map(|rest| label.chars().count() + rest.chars().take_while(|c| *c == ' ').count())
+    };
+    assert_eq!(
+        (column("signed verdicts"), column("id"), column("assigned")),
+        (Some(16), Some(16), Some(16)),
+        "every value starts one gap after the widest label: {detail:#?}"
+    );
+    assert!(
+        detail
+            .iter()
+            .skip(1)
+            .take(2)
+            .all(|row| row.starts_with(" px-2 ") || row.starts_with(" a statement")),
+        "the head starts at the labels' edge: {detail:#?}"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}

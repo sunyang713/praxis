@@ -98,6 +98,40 @@ fn fitted(spans: Vec<Span<'static>>, width: usize) -> Vec<Span<'static>> {
         .collect()
 }
 
+fn cut(spans: Vec<Span<'static>>, width: usize) -> Vec<Span<'static>> {
+    if span(&spans) > width {
+        fitted(spans, width.saturating_sub(1))
+            .into_iter()
+            .chain([Span::styled("…", DIM)])
+            .collect()
+    } else {
+        spans
+    }
+}
+
+fn shelved<T>(blocks: Vec<Vec<T>>, height: usize) -> Vec<Vec<T>> {
+    blocks
+        .into_iter()
+        .fold(Vec::new(), |columns: Vec<Vec<T>>, block| {
+            let fits = columns
+                .last()
+                .is_some_and(|last| last.len() + block.len() <= height);
+            let count = columns.len();
+            let (full, open): (Vec<_>, Vec<_>) = columns
+                .into_iter()
+                .enumerate()
+                .partition(|(at, _)| !fits || at + 1 < count);
+            full.into_iter()
+                .map(|(_, column)| column)
+                .chain([open
+                    .into_iter()
+                    .flat_map(|(_, column)| column)
+                    .chain(block)
+                    .collect()])
+                .collect()
+        })
+}
+
 fn wrapped(spans: &[Span<'static>], width: usize) -> Vec<Vec<Span<'static>>> {
     let room = width.max(1);
     let cells: Vec<(char, Style)> = spans
@@ -259,6 +293,7 @@ fn ledger(state: &State, member: &str, (first, second): (usize, usize)) -> Vec<S
     ]
     .into_iter()
     .filter(|(_, width, _)| *width > 0)
+    .skip_while(|(word, _, _)| word.is_empty())
     .map(|(word, width, style)| Span::styled(format!(" {word:<width$}"), style))
     .collect()
 }
@@ -270,12 +305,15 @@ fn reference(
     room: usize,
     size: (usize, usize),
 ) -> Vec<Span<'static>> {
-    let state_words = ledger(state, member, size);
+    let name = label(state, member);
+    let state_words: Vec<Span<'static>> = Some(ledger(state, member, size))
+        .filter(|words| 1 + name.content.chars().count() + span(words) <= room)
+        .unwrap_or_default();
     fitted(
         [
             gutter(state, member),
             Span::styled(before.to_owned(), DIM),
-            label(state, member),
+            name,
             Span::raw(" "),
         ]
         .into_iter()
@@ -324,6 +362,7 @@ fn crossed(
 pub(crate) enum Kind {
     Gap,
     Text,
+    Action,
     Member(String),
 }
 
@@ -367,6 +406,12 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
         lead,
         line: Vec::new(),
         kind: Kind::Member(to.to_owned()),
+    };
+    let acted = |lead: Vec<Span<'static>>, line: Vec<Span<'static>>| Detail {
+        label: "",
+        lead,
+        line,
+        kind: Kind::Action,
     };
     let judged = |pair: &(String, String)| Span::raw(format!("{:<9} ", paired(wide, pair)));
     let head = |stated: Vec<Detail>| {
@@ -484,7 +529,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                         Type::Withdraw { assigns: removed } => !removed.is_disjoint(&assigns),
                     })
                     .map(|action| {
-                        text(
+                        acted(
                             vec![
                                 Span::styled(format!("{} ", crate::abbrev(&action.id)), DIM),
                                 Span::raw(format!("{:<9}", action.r#type.word())),
@@ -666,8 +711,17 @@ impl Widget for &State {
                 .max()
                 .unwrap_or(0)
             + 2;
-        let rows = (KEYS.len() + KEYS.chunk_by(|a, b| a.group == b.group).count())
-            .div_ceil((usize::from(area.width) / column).max(1));
+        let groups = || KEYS.chunk_by(|a, b| a.group == b.group);
+        let rows = (groups().map(|keys| keys.len() + 1).max().unwrap_or(0)..)
+            .find(|height| {
+                shelved(
+                    groups().map(|keys| vec![(); keys.len() + 1]).collect(),
+                    *height,
+                )
+                .len()
+                    <= (usize::from(area.width) / column).max(1)
+            })
+            .unwrap_or(0);
         let [bar, body, help, status] = Layout::vertical([
             Constraint::Length(1),
             Constraint::Min(0),
@@ -825,20 +879,7 @@ impl Widget for &State {
         );
 
         let asked = format!(" {}", self.here.query.term());
-        Line::from(if asked.chars().count() > room {
-            vec![
-                Span::raw(
-                    asked
-                        .chars()
-                        .take(room.saturating_sub(1))
-                        .collect::<String>(),
-                ),
-                Span::styled("…", DIM),
-            ]
-        } else {
-            vec![Span::raw(asked)]
-        })
-        .render(foot, buf);
+        Line::from(cut(vec![Span::raw(asked)], room)).render(foot, buf);
 
         match (&screen.drawn, screen.nodes.is_empty()) {
             (Drawn::Failed(error), _) => Paragraph::new(error.as_str())
@@ -1243,15 +1284,15 @@ impl Widget for &State {
             .iter()
             .filter_map(|row| match &row.kind {
                 Kind::Member(to) => Some(to.as_str()),
-                Kind::Gap | Kind::Text => None,
+                Kind::Gap | Kind::Text | Kind::Action => None,
             })
             .collect();
         let visual: Vec<(usize, Line<'static>)> = details
             .iter()
             .enumerate()
             .flat_map(|(at, row)| {
-                let indent = if at < fields { 0 } else { labels };
-                let hang = indent + 1 + span(&row.lead);
+                let indent = if at < fields { 0 } else { labels + 1 };
+                let hang = 1 + indent + span(&row.lead);
                 let named = Span::styled(format!("{:<indent$}", row.label), DIM);
                 match &row.kind {
                     Kind::Member(to) => {
@@ -1269,20 +1310,30 @@ impl Widget for &State {
                             ),
                         );
                         vec![Line::from(
-                            [named]
-                                .into_iter()
-                                .chain(entry.iter().take(1).cloned())
+                            entry
+                                .iter()
+                                .take(1)
+                                .cloned()
+                                .chain([named])
                                 .chain(row.lead.iter().cloned())
                                 .chain(entry.iter().skip(1).cloned())
                                 .collect::<Vec<_>>(),
                         )]
                     }
+                    Kind::Action => vec![Line::from(cut(
+                        [Span::raw(" "), named]
+                            .into_iter()
+                            .chain(row.lead.iter().cloned())
+                            .chain(row.line.iter().cloned())
+                            .collect(),
+                        within,
+                    ))],
                     Kind::Gap | Kind::Text => wrapped(&row.line, within.saturating_sub(hang))
                         .into_iter()
                         .enumerate()
                         .map(|(line, spans)| {
                             Line::from(if line == 0 {
-                                [named.clone(), Span::raw(" ")]
+                                [Span::raw(" "), named.clone()]
                                     .into_iter()
                                     .chain(row.lead.iter().cloned())
                                     .chain(spans)
@@ -1433,17 +1484,21 @@ impl Widget for &State {
                     }
                 })
                 .collect();
-            let entries: Vec<Line<'static>> = listed
-                .chunk_by(|a, b| a.group == b.group)
-                .flat_map(|keys| {
-                    keys.first()
-                        .map(|key| Line::styled(format!(" {}", key.group), DIM))
-                        .into_iter()
-                        .chain(keys.iter().map(|key| {
-                            Line::from(format!("  {:<label_width$}{}", key.label, key.help))
-                        }))
-                })
-                .collect();
+            let columns: Vec<Vec<Line<'static>>> = shelved(
+                listed
+                    .chunk_by(|a, b| a.group == b.group)
+                    .map(|keys| {
+                        keys.first()
+                            .map(|key| Line::styled(format!(" {}", key.group), DIM))
+                            .into_iter()
+                            .chain(keys.iter().map(|key| {
+                                Line::from(format!("  {:<label_width$}{}", key.label, key.help))
+                            }))
+                            .collect()
+                    })
+                    .collect(),
+                rows,
+            );
             let block =
                 Block::new()
                     .borders(Borders::TOP)
@@ -1455,12 +1510,11 @@ impl Widget for &State {
                     });
             let inner = block.inner(help);
             block.render(help, buf);
-            let columns: Vec<&[Line<'static>]> = entries.chunks(rows.max(1)).collect();
             Layout::horizontal(columns.iter().map(|_| Constraint::Fill(1)))
                 .split(inner)
                 .iter()
                 .zip(columns)
-                .for_each(|(column, lines)| Paragraph::new(lines.to_vec()).render(*column, buf));
+                .for_each(|(column, lines)| Paragraph::new(lines).render(*column, buf));
         }
     }
 }
