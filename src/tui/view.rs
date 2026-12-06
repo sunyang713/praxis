@@ -1,6 +1,6 @@
 use super::{
-    Drawn, KEYS, Mode, Pane, Purpose, RENDERINGS, SHAPES, Shift, State, Time, active, rendering,
-    screen, shapes,
+    Drawn, KEYS, Mode, Pane, Purpose, RENDERINGS, SHAPES, Shift, State, Time, active, screen,
+    shapes,
 };
 use praxis_core::{Action, Reconciliation, Type, Verdict};
 use ratatui::buffer::Buffer;
@@ -165,6 +165,25 @@ fn paired(wide: &Reconciliation, pair: &(String, String)) -> &'static str {
         (false, true, _) => "rejected",
         (false, false, true) => "leased",
         (false, false, false) => "unsigned",
+    }
+}
+
+fn crossed(
+    wide: &Reconciliation,
+    pairs: &BTreeSet<(String, String)>,
+    from: &str,
+    to: &str,
+) -> &'static str {
+    let claimed = |id: &str| wide.claims.contains_key(id);
+    match (
+        pairs.contains(&(from.to_owned(), to.to_owned())),
+        claimed(from),
+        claimed(to),
+    ) {
+        (false, _, _) => "",
+        (true, true, false) => paired(wide, &(from.to_owned(), to.to_owned())),
+        (true, false, true) => paired(wide, &(to.to_owned(), from.to_owned())),
+        (true, true, true) | (true, false, false) => "x",
     }
 }
 
@@ -478,11 +497,13 @@ impl Widget for &State {
         .areas(area);
         let [list, side] =
             Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)]).areas(body);
+        let [list, foot] =
+            Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(list);
         let screen = screen(self);
         let reconciliation = &self.read.reconciliation;
         let shown = active(self);
         let sides: BTreeSet<&str> = [self.here.name, self.there.name].into();
-        let query = Line::from(
+        let tabs = Line::from(
             sides
                 .into_iter()
                 .map(|name| {
@@ -507,18 +528,28 @@ impl Widget for &State {
                             }
                         }),
                 )
-                .chain([
-                    Span::raw(format!(
-                        " · {}   ",
-                        shown
-                            .as_ref()
-                            .and_then(|(_, _, shape)| RENDERINGS.get(rendering(&self.here, shape)))
-                            .map_or("", |rendering| rendering.name)
-                    )),
-                    Span::raw(self.here.query.term().to_string()),
-                ])
+                .chain([Span::raw(format!(
+                    " · {}",
+                    RENDERINGS
+                        .get(self.here.rendering)
+                        .map_or("", |rendering| rendering.name)
+                ))])
                 .collect::<Vec<_>>(),
         );
+        let asked = self.here.query.term().to_string();
+        let room = usize::from(foot.width);
+        Line::from(if asked.chars().count() > room {
+            format!(
+                "{}…",
+                asked
+                    .chars()
+                    .take(room.saturating_sub(1))
+                    .collect::<String>()
+            )
+        } else {
+            asked
+        })
+        .render(foot, buf);
         let tag = format!("tag {}", self.tag);
         let badge = match &self.time {
             Time::Live => Span::raw(format!(
@@ -557,26 +588,12 @@ impl Widget for &State {
                 .collect::<Vec<_>>(),
         );
         let width = |line: &Line| u16::try_from(line.width()).unwrap_or(u16::MAX);
-        let placed = Line::from(
-            std::iter::once(Span::raw(format!("{}  ", self.store)).dark_gray())
-                .chain(clock.spans.iter().cloned())
-                .collect::<Vec<_>>(),
-        );
-        let clock = if width(&query)
-            .saturating_add(1)
-            .saturating_add(width(&placed))
-            <= bar.width
-        {
-            placed
-        } else {
-            clock
-        };
         let start = bar
             .width
             .saturating_sub(width(&clock))
-            .max(width(&query).saturating_add(1))
+            .max(width(&tabs).saturating_add(1))
             .min(bar.width.saturating_sub(width(&Line::from(badge))));
-        query.render(bar, buf);
+        tabs.render(bar, buf);
         clock.render(
             Rect {
                 x: bar.x + start,
@@ -759,20 +776,6 @@ impl Widget for &State {
             (Drawn::Matrix(members, pairs), false) => {
                 let wide = &self.read.wide;
                 let size = widths(self, members.iter().map(String::as_str));
-                let far: BTreeSet<&String> = pairs.iter().map(|(_, to)| to).collect();
-                let cell = |from: &String, to: &String| {
-                    let claimed = |id: &String| wide.claims.contains_key(id);
-                    match (
-                        pairs.contains(&(from.clone(), to.clone())),
-                        claimed(from),
-                        claimed(to),
-                    ) {
-                        (false, _, _) => "",
-                        (true, true, false) => paired(wide, &(from.clone(), to.clone())),
-                        (true, false, true) => paired(wide, &(to.clone(), from.clone())),
-                        (true, true, true) | (true, false, false) => "x",
-                    }
-                };
                 let heads: Vec<Vec<Span<'static>>> = members
                     .iter()
                     .map(|member| head(self, member, "", size))
@@ -782,16 +785,15 @@ impl Widget for &State {
                     .map(|spans| Line::from(spans.clone()).width())
                     .max()
                     .unwrap_or(0);
-                let reached: Vec<(&String, usize)> = wide
-                    .order
+                let reached: Vec<(&String, usize)> = screen
+                    .columns
                     .iter()
-                    .filter(|id| far.contains(id))
                     .map(|id| {
                         (
                             id,
                             members
                                 .iter()
-                                .map(|member| cell(member, id).len())
+                                .map(|member| crossed(wide, pairs, member, id).len())
                                 .chain([crate::label(reconciliation, id).chars().count()])
                                 .max()
                                 .unwrap_or(0)
@@ -799,57 +801,94 @@ impl Widget for &State {
                         )
                     })
                     .collect();
-                let fits = |room: usize| {
-                    (0..=reached.len())
+                let edge = 4;
+                let room = usize::from(list.width).saturating_sub(lead);
+                let ending = |from: usize| {
+                    (from..=reached.len())
                         .rev()
-                        .find(|count| {
+                        .find(|end| {
                             reached
                                 .iter()
-                                .take(*count)
+                                .take(*end)
+                                .skip(from)
                                 .map(|(_, width)| width)
                                 .sum::<usize>()
+                                + if from > 0 { edge } else { 0 }
+                                + if *end < reached.len() { edge } else { 0 }
                                 <= room
                         })
-                        .unwrap_or(0)
+                        .unwrap_or(from)
                 };
-                let room = usize::from(list.width).saturating_sub(lead);
-                let fitted = if fits(room) == reached.len() {
-                    reached.len()
+                let left = (0..=screen.column)
+                    .find(|from| ending(*from) > screen.column)
+                    .unwrap_or(screen.column);
+                let end = ending(left);
+                let across: Vec<(usize, &(&String, usize))> =
+                    reached.iter().enumerate().take(end).skip(left).collect();
+                let before = if left > 0 {
+                    format!("{:<edge$}", format!("+{left}"))
                 } else {
-                    fits(room.saturating_sub(4))
+                    String::new()
                 };
-                let shown: Vec<&(&String, usize)> = reached.iter().take(fitted).collect();
                 let [top, rest] =
                     Layout::vertical([Constraint::Length(1), Constraint::Min(0)]).areas(list);
                 Line::from(
-                    std::iter::once(Span::raw(" ".repeat(lead)))
-                        .chain(shown.iter().flat_map(|(id, width)| {
-                            let label = crate::label(reconciliation, id);
-                            let pad = width.saturating_sub(label.chars().count());
-                            [mark(self, id, label), Span::raw(" ".repeat(pad))]
-                        }))
-                        .chain(
-                            (fitted < reached.len()).then(|| {
-                                Span::raw(format!("+{}", reached.len() - fitted)).dark_gray()
-                            }),
-                        )
-                        .collect::<Vec<_>>(),
+                    [
+                        Span::raw(" ".repeat(lead)),
+                        Span::raw(before.clone()).dark_gray(),
+                    ]
+                    .into_iter()
+                    .chain(across.iter().flat_map(|(at, (id, width))| {
+                        let label = crate::label(reconciliation, id);
+                        let pad = width.saturating_sub(label.chars().count());
+                        let name = mark(self, id, label);
+                        [
+                            if *at == screen.column {
+                                name.reversed()
+                            } else {
+                                name
+                            },
+                            Span::raw(" ".repeat(pad)),
+                        ]
+                    }))
+                    .chain(
+                        (end < reached.len())
+                            .then(|| Span::raw(format!("+{}", reached.len() - end)).dark_gray()),
+                    )
+                    .collect::<Vec<_>>(),
                 )
                 .render(top, buf);
                 StatefulWidget::render(
-                    List::new(members.iter().zip(heads).map(|(member, spans)| {
-                        let used = Line::from(spans.clone()).width();
-                        ListItem::new(Line::from(
-                            spans
-                                .into_iter()
-                                .chain([Span::raw(" ".repeat(lead.saturating_sub(used)))])
-                                .chain(shown.iter().map(|(id, width)| {
-                                    Span::raw(format!("{:<width$}", cell(member, id)))
-                                }))
-                                .collect::<Vec<_>>(),
-                        ))
-                    }))
-                    .highlight_style(lit),
+                    List::new(members.iter().zip(heads).enumerate().map(
+                        |(row, (member, spans))| {
+                            let used = Line::from(spans.clone()).width();
+                            let here = Some(row) == screen.selected;
+                            ListItem::new(Line::from(
+                                spans
+                                    .into_iter()
+                                    .map(|span| if here { span.reversed() } else { span })
+                                    .chain([Span::raw(" ".repeat(
+                                        lead.saturating_sub(used) + before.chars().count(),
+                                    ))])
+                                    .chain(across.iter().flat_map(|(at, (id, width))| {
+                                        let word = Span::raw(format!(
+                                            "{:<1$}",
+                                            crossed(wide, pairs, member, id),
+                                            width.saturating_sub(1)
+                                        ));
+                                        [
+                                            if here && *at == screen.column {
+                                                word.reversed()
+                                            } else {
+                                                word
+                                            },
+                                            Span::raw(" "),
+                                        ]
+                                    }))
+                                    .collect::<Vec<_>>(),
+                            ))
+                        },
+                    )),
                     rest,
                     buf,
                     &mut ListState::default().with_selected(screen.selected),
@@ -931,6 +970,31 @@ impl Widget for &State {
             horizontal: 1,
             vertical: 1,
         });
+        let length = self.store.chars().count();
+        let room = usize::from(inside.width);
+        Line::from(if length > room {
+            format!(
+                "…{}",
+                self.store
+                    .chars()
+                    .skip((length + 1).saturating_sub(room))
+                    .collect::<String>()
+            )
+        } else {
+            self.store.clone()
+        })
+        .dark_gray()
+        .right_aligned()
+        .render(
+            Rect {
+                x: inside.x,
+                y: ring.bottom().saturating_sub(1),
+                width: inside.width,
+                height: 1,
+            }
+            .intersection(ring),
+            buf,
+        );
         let details: Vec<Detail> = screen
             .member()
             .map_or_else(Vec::new, |member| detail(self, &member))
@@ -1067,9 +1131,34 @@ impl Widget for &State {
         }
         .render(status, buf);
         if matches!(self.mode, Mode::Normal) {
-            Line::from(screen.selected.map_or_else(String::new, |at| {
-                format!("{} of {}", at + 1, screen.nodes.len())
-            }))
+            let crossing = if let Drawn::Matrix(_, pairs) = &screen.drawn {
+                screen
+                    .member()
+                    .zip(screen.columns.get(screen.column))
+                    .map(|(row, column)| {
+                        format!(
+                            "{} · ",
+                            [
+                                crate::label(reconciliation, &row),
+                                crate::label(reconciliation, column),
+                                crossed(&self.read.wide, pairs, &row, column).to_owned(),
+                            ]
+                            .into_iter()
+                            .filter(|word| !word.is_empty())
+                            .collect::<Vec<_>>()
+                            .join(" ")
+                        )
+                    })
+            } else {
+                None
+            };
+            Line::from(format!(
+                "{}{}",
+                crossing.unwrap_or_default(),
+                screen.selected.map_or_else(String::new, |at| {
+                    format!("{} of {}", at + 1, screen.nodes.len())
+                })
+            ))
             .dark_gray()
             .right_aligned()
             .render(status, buf);

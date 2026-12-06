@@ -392,7 +392,7 @@ fn tab_crosses_to_what_a_member_reaches_and_shift_tab_returns_to_the_side_as_it_
     judged(&mut store, &me, &claim, Verdict::Accept);
     let state = perform(&mut store, &shell, state, Input::Tick).unwrap();
     let join = "(union assignment (union accept (union reject lease)))";
-    let bar = |state: &State| screen(state).lines().next().unwrap().to_owned();
+    let bar = |state: &State| screen(state).lines().nth(28).unwrap().to_owned();
     let across = press(
         &mut store,
         &shell,
@@ -410,7 +410,7 @@ fn tab_crosses_to_what_a_member_reaches_and_shift_tab_returns_to_the_side_as_it_
     );
     let back = press(&mut store, &shell, across, &[K::Code(KeyCode::BackTab)]);
     assert!(
-        bar(&back).contains("   current  ") && screen(&back).contains("1 of 2"),
+        bar(&back).starts_with("current ") && screen(&back).contains("1 of 2"),
         "{}",
         screen(&back)
     );
@@ -430,7 +430,7 @@ fn tab_crosses_to_what_a_member_reaches_and_shift_tab_returns_to_the_side_as_it_
     );
     let out = press(&mut store, &shell, over, &[K::Code(KeyCode::Esc)]);
     assert!(
-        bar(&out).contains("   current  ") && screen(&out).contains("px-2 left alone"),
+        bar(&out).starts_with("current ") && screen(&out).contains("px-2 left alone"),
         "{}",
         screen(&out)
     );
@@ -447,7 +447,7 @@ fn tab_crosses_to_what_a_member_reaches_and_shift_tab_returns_to_the_side_as_it_
     );
     let home = press(&mut store, &shell, none, &[K::Code(KeyCode::Tab)]);
     assert!(
-        bar(&home).contains("   current  ")
+        bar(&home).starts_with("current ")
             && screen(&home).contains("2 of 2")
             && screen(&home).contains("px-2 left alone"),
         "Tab on the empty side turns back to px-2 among the claims as they were left: {}",
