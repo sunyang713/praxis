@@ -81,6 +81,8 @@ struct Entry {
     dirs: Dirs,
 }
 
+type Net = (usize, usize, Vertex);
+
 fn kahn<T: Copy + Ord>(items: &[T], before: &BTreeSet<(T, T)>) -> Vec<T> {
     let ahead: BTreeMap<T, Vec<T>> = before
         .iter()
@@ -448,27 +450,38 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
                         .map(|(lo, hi)| ((lo, hi, *v), ()))
                 })
                 .collect();
-            runs.into_keys()
-                .fold(
-                    (Vec::<usize>::new(), Vec::new()),
-                    |(ends, assigned), (lo, hi, v)| {
-                        let free = ends.iter().position(|end| end + GAP < lo);
-                        let row = free.unwrap_or(ends.len());
-                        (
-                            (0..ends.len().max(row + 1))
-                                .map(|t| {
-                                    if t == row {
-                                        hi
-                                    } else {
-                                        ends.get(t).copied().unwrap_or(0)
-                                    }
-                                })
-                                .collect(),
-                            assigned.into_iter().chain([(v, row)]).collect(),
-                        )
-                    },
-                )
-                .1
+            let nets: Vec<Net> = runs.into_keys().collect();
+            let before: BTreeSet<(Net, Net)> = nets
+                .iter()
+                .flat_map(|stub| nets.iter().map(move |drop| (*stub, *drop)))
+                .filter(|(stub, drop)| {
+                    stub.2 != drop.2
+                        && lower(drop.2)
+                            .into_iter()
+                            .any(|t| mid(t) == mid(stub.2) && !lower(stub.2).contains(&t))
+                })
+                .collect();
+            kahn(&nets, &before)
+                .into_iter()
+                .fold(Vec::<(Net, usize)>::new(), |assigned, net| {
+                    let floor = assigned
+                        .iter()
+                        .filter(|(above, _)| before.contains(&(*above, net)))
+                        .map(|(_, row)| row + 1)
+                        .max()
+                        .unwrap_or(0);
+                    let row = (floor..)
+                        .find(|row| {
+                            assigned.iter().all(|((lo, hi, _), at)| {
+                                at != row || hi + GAP < net.0 || net.1 + GAP < *lo
+                            })
+                        })
+                        .unwrap_or(floor);
+                    assigned.into_iter().chain([(net, row)]).collect()
+                })
+                .into_iter()
+                .map(|((_, _, v), row)| (v, row))
+                .collect::<Vec<_>>()
         })
         .collect();
     let gap = |g: usize, l: usize| {
@@ -646,7 +659,10 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
                 },
             );
             let joined = here.iter().all(|e| !keys(e).is_disjoint(&reached));
-            let through = here.iter().any(|e| e.dirs.up && e.dirs.down);
+            let through = here.iter().any(|e| e.dirs.up && e.dirs.down)
+                && here
+                    .iter()
+                    .all(|e| !(e.dirs.left || e.dirs.right) || e.dirs.up == e.dirs.down);
             let glyph = match (
                 joined || !through,
                 union.up,
