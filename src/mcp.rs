@@ -417,11 +417,15 @@ pub fn mutate(
     (session, mutated)
 }
 
-pub fn main(_: &[String]) -> ExitCode {
+pub fn main(args: &[String]) -> ExitCode {
     let ran = (|| -> Result<(), Failure> {
         let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
         let start = env::current_dir()?;
-        let mut store = open(praxis_core::discover(&start, &home))?;
+        let mut store = open(match args {
+            [] => Ok(praxis_core::discover(&start, &home)),
+            [flag, dir] if flag == "--store" => Ok(std::path::Path::new(dir)),
+            _ => Err("usage: praxis mcp [--store DIR]"),
+        }?)?;
         let first = Session {
             tag: crate::TAG.to_owned(),
             person: crate::person(&home),
