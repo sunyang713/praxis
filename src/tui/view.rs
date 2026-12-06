@@ -21,6 +21,7 @@ const DIM: Style = Style::new().fg(Color::DarkGray);
 const CHOSEN: Style = Style::new().add_modifier(Modifier::BOLD);
 const CURSOR: Style = Style::new().add_modifier(Modifier::REVERSED);
 const AWAY: Style = Style::new().bg(Color::DarkGray);
+const ACTIVE: Style = Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD);
 const FAILED: Style = Style::new().fg(Color::Red);
 const WORK: [&str; 3] = ["leased", "ready", "unsigned"];
 
@@ -877,7 +878,10 @@ impl Widget for &State {
         .areas(side);
         let traced = Block::new()
             .borders(Borders::LEFT | Borders::TOP)
-            .border_style(DIM)
+            .border_style(match self.run() {
+                super::Run::Asking => ACTIVE,
+                super::Run::Idle | super::Run::Working => DIM,
+            })
             .title(match self.run() {
                 super::Run::Idle => " activity ",
                 super::Run::Working => " activity: working ",
@@ -1093,7 +1097,14 @@ impl Widget for &State {
                 let (forward, turned) = rendering.caption;
                 (if self.here.of { turned } else { forward }).replace("{}", name)
             });
-        Line::styled(format!(" {captioned}"), DIM).render(over, buf);
+        Line::styled(
+            format!(" {captioned}"),
+            match (self.run(), &self.pane) {
+                (super::Run::Idle | super::Run::Working, Pane::List) => ACTIVE,
+                (super::Run::Asking, _) | (_, Pane::Detail(_)) => DIM,
+            },
+        )
+        .render(over, buf);
 
         let asked = format!(" {}", self.here.query.term());
         Line::from(cut(vec![Span::raw(asked)], room)).render(foot, buf);
@@ -1510,7 +1521,12 @@ impl Widget for &State {
             }
         }
 
-        let pane = Block::new().borders(Borders::LEFT).border_style(DIM);
+        let pane = Block::new()
+            .borders(Borders::LEFT)
+            .border_style(match (self.run(), &self.pane) {
+                (super::Run::Idle | super::Run::Working, Pane::Detail(_)) => ACTIVE,
+                (super::Run::Asking, _) | (_, Pane::List) => DIM,
+            });
         let ring = pane.inner(side);
         pane.render(side, buf);
         let inside = ring.inner(Margin {
