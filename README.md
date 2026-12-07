@@ -44,7 +44,7 @@ The command puts `praxis` in `$PREFIX/bin` and the machines `command`, `follows`
 | Requirement | Needed for |
 |---|---|
 | Rust 1.100.1, the version in [`rust-toolchain.toml`](rust-toolchain.toml) | Building |
-| An SSH key in `~/.ssh`: the first of `id_mldsa44_ed25519`, `id_ed25519`, `id_ecdsa`, and `id_rsa` | Signing every action |
+| An SSH key in `~/.ssh`: the first of `id_mldsa44_ed25519`, `id_ed25519`, `id_ecdsa`, and `id_rsa`. Praxis never asks for a passphrase, so a key with one signs while ssh-agent holds it, after `ssh-add` | Signing every action |
 | OpenSSH 10.6 or later first on `PATH` | Signing with an `ssh-mldsa44-ed25519` key |
 | Claude Code's `claude` on `PATH` | `follows`, `oracle`, and `git` on a claim with premises, which ask a model |
 | `git` and `sh` on `PATH` | `git` and `command` |

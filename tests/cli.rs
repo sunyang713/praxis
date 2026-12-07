@@ -340,6 +340,52 @@ fn a_hybrid_post_quantum_key_is_chosen_first_and_signs_an_action_the_log_writes(
 }
 
 #[test]
+fn a_key_with_a_passphrase_signs_through_ssh_agent_and_never_asks_for_it() {
+    let root = root("passphrase");
+    let key = root.join("home/.ssh/id_ed25519");
+    std::fs::create_dir_all(key.parent().unwrap()).unwrap();
+    let made = Command::new("ssh-keygen")
+        .args(["-q", "-t", "ed25519", "-N", "secret", "-C", "tester", "-f"])
+        .arg(&key)
+        .status()
+        .unwrap();
+    assert_eq!(made.code(), Some(0));
+    praxis_core::open(&root).unwrap();
+    let claim = format!(
+        "spawn {} claim --store {} \"The fleet has 100 nodes\"",
+        env!("CARGO_BIN_EXE_praxis"),
+        root.display()
+    );
+    let signed = Command::new("ssh-agent")
+        .args(["-a", "agent.sock", "expect", "-c"])
+        .arg(format!(
+            "set timeout 20\n\
+             {claim}\nexpect {{\n\"Enter passphrase\" {{exit 3}}\ntimeout {{exit 4}}\neof\n}}\n\
+             puts \"\\nbefore ssh-add: [lindex [wait] 3]\"\n\
+             spawn ssh-add {}\nexpect \"passphrase\"\nsend \"secret\\r\"\nexpect eof\nwait\n\
+             {claim}\nexpect {{\ntimeout {{exit 4}}\neof\n}}\n\
+             puts \"\\nafter ssh-add: [lindex [wait] 3]\"\n",
+            key.display()
+        ))
+        .current_dir(&root)
+        .env("HOME", root.join("home"))
+        .output()
+        .unwrap();
+    let shown = String::from_utf8_lossy(&signed.stdout);
+    assert!(
+        signed.status.success()
+            && shown.contains("before ssh-add: 1")
+            && shown.contains(&format!(
+                "A key with a passphrase signs through ssh-agent, after `ssh-add {}`",
+                key.display()
+            ))
+            && shown.contains("after ssh-add: 0"),
+        "{shown}{}",
+        String::from_utf8_lossy(&signed.stderr)
+    );
+}
+
+#[test]
 fn a_store_of_an_earlier_schema_is_refused_and_left_unwritten() {
     let root = root("earlier");
     std::fs::create_dir_all(root.join(".praxis")).unwrap();

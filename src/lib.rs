@@ -160,9 +160,8 @@ pub fn counted(read: &Reconciliation, machine: &str) -> String {
             .collect()
     };
     let (accepts, rejects) = (by(&read.accept), by(&read.reject));
-    let counted = |count: usize, noun: &str| {
-        format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
-    };
+    let counted =
+        |count: usize, noun: &str| format!("{count} {noun}{}", if count == 1 { "" } else { "s" });
     format!(
         "{}, {}, and {} on contested claims",
         counted(accepts.len(), "accept"),
@@ -373,7 +372,7 @@ pub fn by<T>(me: &Person, act: impl FnOnce(&Key<'_>) -> T) -> T {
         id: &me.key,
         signature: &|lines| {
             let mut keygen = Command::new("ssh-keygen")
-                .args(["-Y", "sign", "-n", "praxis", "-f"])
+                .args(["-Y", "sign", "-n", "praxis", "-P", "", "-f"])
                 .arg(&me.file)
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
@@ -389,8 +388,9 @@ pub fn by<T>(me: &Person, act: impl FnOnce(&Key<'_>) -> T) -> T {
                 Ok(ended.stdout)
             } else {
                 Err(std::io::Error::other(format!(
-                    "ssh-keygen -Y sign: {}",
-                    String::from_utf8_lossy(&ended.stderr).trim()
+                    "ssh-keygen -Y sign: {}. A key with a passphrase signs through ssh-agent, after `ssh-add {}`",
+                    String::from_utf8_lossy(&ended.stderr).trim(),
+                    me.file.display()
                 )))
             }
         },
