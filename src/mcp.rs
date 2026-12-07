@@ -68,14 +68,14 @@ fn read(store: &Store, session: &Session) -> Result<Reconciliation, Failure> {
 
 fn header(read: &Reconciliation, session: &Session) -> String {
     format!(
-        "at {} in the tag {}, {} machines and {} keys",
+        "at {} in the tag {}, {} and {}",
         read.actions.last().map_or_else(
             || "the empty log".to_owned(),
             |action| crate::abbrev(&action.id)
         ),
         session.tag,
-        read.machines.len(),
-        read.keys.len()
+        crate::plural(read.machines.len(), "machine"),
+        crate::plural(read.keys.len(), "key")
     )
 }
 
@@ -320,10 +320,10 @@ pub fn mutate(
             crate::trust(&session.home, &session.tag, &after)?;
             Ok((
                 format!(
-                    "the tag {} trusts {} machines and {} keys",
+                    "the tag {} trusts {} and {}",
                     session.tag,
-                    after.machines.len(),
-                    after.keys.len()
+                    crate::plural(after.machines.len(), "machine"),
+                    crate::plural(after.keys.len(), "key")
                 ),
                 BTreeSet::new(),
             ))

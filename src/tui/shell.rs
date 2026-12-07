@@ -65,10 +65,10 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
         let tagged = |trusted: &crate::Trusted| {
             crate::trust(&shell.home, &state.tag, trusted).map(|()| {
                 format!(
-                    "the tag {} trusts {} machines and {} keys",
+                    "the tag {} trusts {} and {}",
                     state.tag,
-                    trusted.machines.len(),
-                    trusted.keys.len()
+                    crate::plural(trusted.machines.len(), "machine"),
+                    crate::plural(trusted.keys.len(), "key")
                 )
             })
         };

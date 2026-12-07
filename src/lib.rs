@@ -160,17 +160,19 @@ pub fn counted(read: &Reconciliation, machine: &str) -> String {
             .collect()
     };
     let (accepts, rejects) = (by(&read.accept), by(&read.reject));
-    let counted =
-        |count: usize, noun: &str| format!("{count} {noun}{}", if count == 1 { "" } else { "s" });
     format!(
         "{}, {}, and {} on contested claims",
-        counted(accepts.len(), "accept"),
-        counted(rejects.len(), "reject"),
-        counted(
+        plural(accepts.len(), "accept"),
+        plural(rejects.len(), "reject"),
+        plural(
             accepts.intersection(&contested).count() + rejects.intersection(&contested).count(),
             "verdict"
         )
     )
+}
+
+pub fn plural(count: usize, noun: &str) -> String {
+    format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
 }
 
 pub fn labels<'a>(read: &Reconciliation, ids: impl IntoIterator<Item = &'a String>) -> String {

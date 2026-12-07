@@ -168,7 +168,7 @@ fn a_session_claims_assigns_trusts_works_and_revises() {
     assert_eq!(
         empty.lines().collect::<Vec<_>>(),
         [
-            "at the empty log in the tag default, 1 machines and 1 keys",
+            "at the empty log in the tag default, 1 machine and 1 key",
             "nothing"
         ]
     );
@@ -201,7 +201,7 @@ fn a_session_claims_assigns_trusts_works_and_revises() {
     let (s, trusted) = ok(&mut store, s, "mutate", &json!({"trust": ["accepts"]}));
     assert_eq!(
         trusted.lines().next(),
-        Some("the tag default trusts 2 machines and 1 keys")
+        Some("the tag default trusts 2 machines and 1 key")
     );
     let (s, unsigned) = ok(&mut store, s, "query", &json!({"q": "unsigned"}));
     assert_eq!(body(&unsigned), ["px-1 [not accepted, unsigned] a"]);
