@@ -1,5 +1,92 @@
 # Praxis
 
+Praxis keeps a graph of claims and a signed record of which programs judged each one. A claim is a statement that is true or false, and it can name other claims as its premises. A machine is any executable that reads a claim and exits 0 to accept it or 1 to reject it: a test suite, a calculator, a model, or a prompt that asks you. Every verdict is signed with an SSH key and kept forever, and whether a claim reads as accepted depends on which machines and keys you trust. A store is a `.praxis/` directory, found the way git finds `.git`.
+
+```mermaid
+flowchart LR
+  you["You, a model's session, or a script"]
+  store[(".praxis/: the log of signed actions")]
+  worker["praxis work"]
+  machine["A machine: a claim in, exit 0 or 1 out"]
+  read["A reading with the machines and keys you trust"]
+  you -- "claims and assignments" --> store
+  store -- "claims waiting for a machine" --> worker
+  worker -- "a claim on stdin" --> machine
+  machine -- "its verdict" --> worker
+  worker -- "the verdict, signed" --> store
+  store --> read
+```
+
+## An example
+
+A claim says that the tests of a repository pass, and its premise says that master has reached commit A. A machine that runs the tests at commit A accepts the claim, so it reads as accepted. When master moves to commit B, git's hook writes "master has reached commit B" as a revision of the premise. The claim no longer reads as accepted until the test machine accepts it again at commit B, and the earlier verdict stays on record as true of commit A.
+
+A ticket tracker's ideas map onto the same graph:
+
+| A ticket tracker | Praxis |
+|---|---|
+| A ticket | A claim |
+| Blocked by | A premise |
+| An assignee | A machine assigned to the claim, such as one that asks a person |
+| To do, in progress, done | Read from the verdicts and never set: unsigned, leased, accepted |
+| A board | A query |
+
+## Install
+
+Praxis builds from source:
+
+```sh
+make install PREFIX="$HOME/.local"
+```
+
+The command puts `praxis` in `$PREFIX/bin` and the machines `command`, `follows`, `git`, `oracle`, and `what-if` in `$PREFIX/libexec/praxis/`.
+
+| Requirement | Needed for |
+|---|---|
+| Rust 1.100.1, the version in [`rust-toolchain.toml`](rust-toolchain.toml) | Building |
+| An SSH key in `~/.ssh`: the first of `id_mldsa44_ed25519`, `id_ed25519`, `id_ecdsa`, and `id_rsa` | Signing every action |
+| OpenSSH 10.6 or later first on `PATH` | Signing with an `ssh-mldsa44-ed25519` key |
+| Claude Code's `claude` on `PATH` | `follows`, `oracle`, and `git` on a claim with premises, which ask a model |
+| `git` and `sh` on `PATH` | `git` and `command` |
+
+## Use
+
+A command opens the nearest `.praxis/` above the directory it runs in, or `~/.praxis/` when there is none. `--store DIR` opens `DIR/.praxis/` and creates it on first use. A claim is named by its number in the store, such as `px-3`, or by its hash.
+
+| Command | Does |
+|---|---|
+| `praxis tui` | Opens the terminal interface, where `?` shows the keys |
+| `praxis claim "<statement>"` | Writes a claim |
+| `praxis claim --premise <claim>... --conclusion <claim>` | Writes a claim that its premises give its conclusion |
+| `praxis claim --premise <claim>...` | Writes a claim that its premises are not all true |
+| `praxis revise ... --supersedes <claim>...` | Writes a revision of a claim or a machine |
+| `praxis assign <claim> <machine>` | Assigns a machine to judge a claim |
+| `praxis work [QUERY]` | Runs each trusted machine on the claims ready for it, and signs the verdicts with your key |
+| `praxis query '<query>'` | Reads the store, such as `'(accepted *)'` |
+| `praxis diff` | Shows what one reading has made worse than another |
+| `praxis trust` and `praxis distrust` | Change which machines and keys a tag trusts |
+| `praxis hook <machine> <repository> <branch>` | Writes a revision when the branch reaches a new commit |
+| `praxis mcp` | Serves the store to a model's session over MCP |
+
+`praxis` with no command prints every option. A tag is a file in `~/.config/praxis/tags/` that lists machines and keys. Without one, the tag `default` trusts your own key and the machine that asks you.
+
+## With Claude Code or Codex
+
+```sh
+claude mcp add praxis -- praxis mcp
+codex mcp add praxis -- praxis mcp
+```
+
+The server offers two tools: `query` reads the store, and `mutate` writes to it.
+
+## Further reading
+
+| File | Holds |
+|---|---|
+| [SPEC.md](SPEC.md) | The design, derived from nine statements |
+| [AGENTS.md](AGENTS.md) | Instructions for a coding agent that works on Praxis |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | What an outside contribution needs |
+
 ## License
 
 Licensed under AGPL-3.0-only. See [LICENSE](LICENSE).
