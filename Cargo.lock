@@ -1445,6 +1445,10 @@ dependencies = [
 [[package]]
 name = "praxis-machines"
 version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "primefield"
