@@ -594,6 +594,7 @@ A claim about a source carries the source's own number for the thing, and the so
 |---|---|---|---|
 | Code | At commit A, the function `run` of `src/work.rs` reads `…` | git | the commit |
 | A wiki | At revision 7, the section "On call" of page 12 reads `…` | the wiki | the revision |
+| A conversation | In session S, the person wrote in message 14 `…` | the transcript | the message |
 | Metrology | The gauge read within tolerance at calibration 13 | the calibration record | the calibration |
 | Nautical charts | The chart is corrected through notice 23 | the notices | the notice |
 | Land title | Parcel 12 is held under instrument 8841 | the recorder's index | the recording |
@@ -710,7 +711,7 @@ A verdict covers what its machine read. A claim's premises are what a revision r
 | Machine | It reaches its verdict by | It exits |
 |---|---|---|
 | a calculator | computing | 0 when the claim's arithmetic holds, 1 when it does not |
-| `follows` | asking a model whether a claim's premises give its conclusion | 0 on the model's yes, 1 on its no, more than 1 when the model says neither or the claim has no premises |
+| `follows` | asking a model whether a claim's premises give its conclusion | 0 on the model's yes, 1 on its no or when the model says neither, more than 1 when no model answers or the claim has no premises |
 | a person's machine | showing the claim to a person and asking | 0 on the person's accept, 1 on the person's reject, more than 1 when no person answers |
 | the what-if machine | nothing: it reads nothing | 0 |
 
@@ -719,6 +720,8 @@ A verdict covers what its machine read. A claim's premises are what a revision r
 | exit 0 | a verdict of accept, which whoever ran the machine signs |
 | exit 1 | a verdict of reject, which whoever ran the machine signs |
 | any other exit, a signal, or the time limit | no verdict: nothing is signed, and the assignment is unsigned still |
+
+An exit above 1 says that a run failed, and never that a machine was unsure. A machine that is unsure rejects, since a reject states only that its machine did not accept the claim, and a machine run again until it is sure would be a retry.
 
 Whoever runs a machine bounds the run. The machine leads its own process group, and when it exits, whatever it left in its group is killed. A run has a time limit, which is the runner's, since whether a machine ever ends cannot be decided [12]: at the limit, SIGTERM goes to the group, then SIGKILL after a grace.
 
