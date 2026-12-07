@@ -41,7 +41,7 @@ Each notion of a ticket tracker has a counterpart in the graph:
 make install PREFIX="$HOME/.local"
 ```
 
-The install puts `praxis` in `$PREFIX/bin` and the machines `command`, `follows`, `git`, `oracle`, and `what-if` in `$PREFIX/libexec/praxis/`. A machine is its bytes, and the same source built with the same toolchain gives the same bytes. An install that replaces a machine with other bytes adds the new machine to each tag that trusts the replaced machine. The replaced machine's verdicts therefore keep counting and its assignments stand, and a new assignment goes to the new machine.
+The install puts `praxis` in `$PREFIX/bin` and the machines `command`, `follows`, `git`, `oracle`, and `what-if` in `$PREFIX/libexec/praxis/`. A machine is its bytes, and the same source built with the same toolchain gives the same bytes. An install changes no store and no tag. A machine with other bytes is another machine, and `praxis revise --machine <file> --supersedes <the earlier machine's hash>` writes it as a revision of the earlier one. A tag that trusts both then counts the earlier machine's verdicts, and reads the new machine as assigned to each claim the earlier one was assigned, with no verdict yet.
 
 | Requirement | Needed for |
 |---|---|
