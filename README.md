@@ -70,6 +70,21 @@ A command opens the nearest `.praxis/` above the directory it runs in, or `~/.pr
 
 `praxis` with no command prints every option. A tag is a file in `~/.config/praxis/tags/` that lists machines and keys. Without one, the tag `default` trusts your own key and the machine that asks you.
 
+## A sample
+
+[`sample/Makefile`](sample/Makefile) writes SPEC's fleet into an empty store, assigns the what-if machine to its statements and `follows` to its two claims with premises, and makes a tag that trusts both. The tag holds the what-if machine, so what it reads as accepted is supposed, not known.
+
+```sh
+make -C sample store STORE=/tmp/fleet TAG=fleet
+praxis work --store /tmp/fleet --tag fleet
+praxis query --store /tmp/fleet --tag fleet accepted
+make -C sample change STORE=/tmp/fleet TAG=fleet
+praxis work --store /tmp/fleet --tag fleet
+praxis diff --store /tmp/fleet --tag fleet <revise action>
+```
+
+The change revises "The fleet has 100 nodes" to 10 nodes, `follows` rejects the claim built again from it, and the diff shows the capacity and the peak load no longer following, with the revision as the cause. The revise action is the one that the history of px-10 names, in `praxis tui --store /tmp/fleet`.
+
 ## Git's hook and a command machine
 
 A repository enters a store as one claim, "<branch> of <repository> has reached commit <hash>", which git's machine judges, where the repository is the path that `git rev-parse --path-format=absolute --git-common-dir` prints. Git's hook is the file [`git/reference-transaction`](git/reference-transaction): copied into the repository's `hooks/` folder, with `git config praxis.store <store>` and `git config praxis.machine $PREFIX/libexec/praxis/git`, it revises that claim each time the branch moves, through `praxis query` and `praxis revise`.
