@@ -97,18 +97,18 @@ Each word below names one thing, in this file and in every interface. A thing wi
 | reading | current | a claim that is not replaced |
 | reading | accepted | among a set of claims: a claim of the set that has an accept, or that follows |
 | reading | follows | a claim follows when it is the conclusion of an accepted claim whose premises are all accepted |
-| reading | rests on | a claim rests on another when it would not be accepted if the other were not |
 | reading | contested | a claim that has an accept and a reject |
 | reading | contradiction | accepts that cannot all stand: a NOT is accepted, and so is every one of its premises. It is read and never an entry; each of those premises is in the contradiction |
 | reading | reconciliation | the reading of a set of actions with the machines and the keys a reader trusts, which `reconcile` gives |
 | reading | diff | the claims that one reconciliation reads worse than another: claims no longer accepted, and claims newly in a contradiction |
-| reading | provenance | the claims a claim rests on, followed down its premises to the claims a signed verdict accepted |
+| reading | provenance | the accepted claims that conclude a claim, with their premises, followed down to the claims a signed verdict accepted |
 | reading | change | one revision and the work it starts |
 | outside | work | getting a verdict: one run of a machine on a claim |
 | outside | worker | a process that reads the unsigned assignments, does their work, signs the verdicts, and holds its leases |
+| outside | author | an interface that writes claims and assignments and accepts nothing: a person, a model's session, or a script (An author's loop) |
 | outside | the what-if machine | a machine that reads nothing and accepts |
 
-There is one kind of claim. "A claim with premises" and "NOT" say whether a claim has premises and whether it has a conclusion, and nothing else in a claim says which it is. The machines and the keys a reader trusts take no noun: they are what a reconciliation trusts, and `prod` or a what-if is a tag an interface keeps for them. A machine's trace is its stderr (Machines), and provenance is the word for the path from a claim to what it rests on. Truth maintenance systems hold the same structure under other names: lecture notes on the field say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." [2] Praxis keeps its own words, and "a claim with premises" stands where that field says "justification".
+There is one kind of claim. "A claim with premises" and "NOT" say whether a claim has premises and whether it has a conclusion, and nothing else in a claim says which it is. The machines and the keys a reader trusts take no noun: they are what a reconciliation trusts, and `prod` or a what-if is a tag an interface keeps for them. A machine's trace is its stderr (Machines), and provenance is the word for the path from a claim down to the accepts under it. Truth maintenance systems hold the same structure under other names: lecture notes on the field say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." [2] Praxis keeps its own words, and "a claim with premises" stands where that field says "justification".
 
 #### A claim's entry
 
@@ -183,7 +183,7 @@ A loop of claims, (1) ⇒ (2) ⇒ (3) ⇒ (1), states an equivalence: nothing on
 
 `premise (claim, premise)` and `conclusion (claim, conclusion)` are relations read from each claim's entry. A claim that is some claim's conclusion may also be accepted by a signed verdict on it.
 
-Each arc of a system design is a claim of its own, such as writes(runner, token) in a lease's design, so each arc is accepted, revised, and a premise as any claim is, and a machine checks it apart from the design's other arcs. The words of a statement are read by machines only, so one set of bytes is one claim whichever interface writes it: a precise statement is its author's work, checked by machines, not reconciled after the fact. A system design rests on a library of claims made before it, about servers, hardware limits, distributed messaging, and the speed of light, which its claims reach as premises.
+Each arc of a system design is a claim of its own, such as writes(runner, token) in a lease's design, so each arc is accepted, revised, and a premise as any claim is, and a machine checks it apart from the design's other arcs. The words of a statement are read by machines only, so one set of bytes is one claim whichever interface writes it: a precise statement is its author's work, checked by machines, not reconciled after the fact. A system design names, as premises, a library of claims made before it, about servers, hardware limits, distributed messaging, and the speed of light.
 
 #### A NOT and a contradiction
 
@@ -236,7 +236,7 @@ Accepted is one word, and it takes a set of claims. In a reconciliation, `(accep
 
 Each reading looks only at the one before it: the accepts give `(accepted *)`, the revisions and `(accepted *)` give the current claims (Truth over time), and the current claims give the accepted among them. Where this file says a claim is accepted and names no set, the set is the current claims.
 
-A signed verdict counts where the reader trusts that exact machine and that exact key, so a claim is accepted relative to what a reader trusts, never absolutely: a faulty machine's accepts stop counting for whoever stops trusting the machine, and so does every verdict under a key for whoever stops trusting the key. Praxis ranks no machine above another by its kind, since a machine's kind is its user's meaning. How a claim is accepted, by which machines or from which premises, is data that an interface shows. Followed down through premises, a conclusion ends at the accepts it rests on, such as a person's for a hypothesis or a proof checker's.
+A signed verdict counts where the reader trusts that exact machine and that exact key, so a claim is accepted relative to what a reader trusts, never absolutely: a faulty machine's accepts stop counting for whoever stops trusting the machine, and so does every verdict under a key for whoever stops trusting the key. Praxis ranks no machine above another by its kind, since a machine's kind is its user's meaning. How a claim is accepted, by which machines or from which premises, is data that an interface shows beside the claim: the machines and the keys of the accepts in its provenance, the length of its longest chain of premises, and the contested claims in it. Followed down through premises, a conclusion ends at the accepts under it, such as a person's for a hypothesis or a proof checker's.
 
 A claim is accepted for one of two reasons, and only the second can stop among the current claims:
 
@@ -255,7 +255,7 @@ A machine's context holds statements only: those of the claim, its premises, and
 
 A claim is contested when it has an accept and a reject. The two are by two machines, or by one machine under two keys, since a machine that asks a model or a person can give two verdicts on one claim; nothing resolves the two. Contested is read from the signed verdicts alone, and no claim records it. Signed verdicts on a claim and on its revision are signed verdicts on two claims. A contradiction is a separate reading, from an accepted NOT and its premises: a claim may be contested with no NOT that names it, and a contradiction may stand among claims that no machine rejected. A reject states only that its machine did not accept the claim, which is less than a NOT. Two machines on one claim that disagree show a disagreement in the world: the deployer's machine accepts "commit A runs", and a health check's machine that rejects it leaves it contested. A claim that another party rejected reads contested in the reconciliation that trusts both parties' machines and keys and in neither party's alone. Every signed verdict stands forever, on the exact claim it names, and no reading picks a latest one. What a truth depends on is a premise: "the tests pass" is the conclusion of a claim whose premise is "the code is at commit A", and the test machine accepts that claim. When the code changes, the premise is replaced by a revision and the conclusion no longer follows, while the signed verdict stays true of commit A. A claim with no premises that a machine accepts stays accepted, so a statement that does not pin itself is its author's work to make precise, with what its source names for the thing, such as a commit's hash or a release's number.
 
-A claim reads one of three ways: not accepted; accepted; or accepted and resting on a contested claim, when it would not be accepted if the contested claims were not. Resting on a contradiction is read the same way from the premises of each contradiction, and is a second reading beside the first. An interface raises a contested claim as it sees fit, and in the simplest interface it is a line of text an LLM shows a person. An interface shows, from any claim, the contested claims and the contradictions it rests on, with the machine and the key of each signed verdict, so that a person decides at the exact place. Praxis decides nothing there.
+A claim reads one of three ways: not accepted; accepted; or accepted and not accepted without the contested claims. What a claim is not accepted without is read by taking a thing away and reading again: without a claim x, it is the claims of `(minus (accepted S) (accepted (minus S "x")))`; without a machine or a key, it is the diff of the reconciliation that trusts it and the one that does not. A claim that is not accepted without the premises of a contradiction is read the same way, and is a second reading beside the first. An interface raises a contested claim as it sees fit, and in the simplest interface it is a line of text an LLM shows a person. An interface shows, from any claim, the contested claims and the contradictions it is not accepted without, with the machine and the key of each signed verdict, so that a person decides at the exact place. Praxis decides nothing there.
 
 #### Truth over time
 
@@ -279,7 +279,7 @@ A machine is revised the same way. An edit to a machine's bytes makes another ma
 
 A revision starts work, and a change is one revision with the work it starts. In the act that writes a revision of a claim, each claim that names the superseded claim as a premise, and that no claim supersedes, is built again: a new claim with the revision in that premise's place and the same conclusion, and a `revise` action in which it supersedes the claim it was built from. Every assignment of the claim it was built from applies to it, and it has no signed verdict yet, so each of those assignments is unsigned. A machine accepts it or rejects it, and a machine writes no claim. A claim that the work calls for, such as a revision of the conclusion or a NOT, comes through an interface: a person or a worker writes it. A revision of a conclusion starts the same work one claim further on, and the change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.
 
-A claim about a source that can become untrue again is kept current by an interface to that source. The interface reads the claims assigned to the source's machine, asks the source about each, and where one is no longer so, writes the claim that is so now as its revision. Every assignment of the earlier claim applies to the revision, so the machine that judged the one judges the other. Such an interface writes revisions only, so a source moves only what the graph already holds. The statement of such a claim carries what the source itself names for the thing, such as a commit's hash or a release's number. An event in the source starts the interface, or whoever runs it does.
+A claim about a source states a question the source answers, the answer, and the source's own number for the version that gave it, such as a commit's hash or a release's number: "At commit A, the function `run` of `src/work.rs` reads …". The question's form is the language of the machine that asks the source. That machine accepts the claim when the source, at that number, gives that answer, so every runner gets one verdict, and the claim stays true. What can become untrue is that the answer is the source's answer now, and an interface to the source keeps that current. The interface reads the claims assigned to the source's machine and asks the source each claim's question again. Where the answer is the same, it writes nothing, so the source's next number alone moves no claim. Where the answer differs, it writes the claim with the answer and the number that are so now, as a revision. Every assignment of the earlier claim applies to the revision, so the machine that judged the one judges the other. An answer that returns to an earlier one is a new claim, since its number is new. Such an interface writes revisions only, so a source moves only what the graph already holds. A question asks for the smallest thing the source's machine can ask for, such as a function and not the file that holds it, and a machine that asks for a smaller thing is a revision of the machine before it. An event in the source starts the interface, or whoever runs it does.
 
 #### Assignments and what a reader trusts
 
@@ -319,7 +319,7 @@ A person's accept counts in every reconciliation that trusts the person's machin
 
 The graph starts nothing, and the core starts no work. A worker reads a reconciliation, takes an unsigned assignment whose claim has every premise accepted, runs the machine on the claim, and signs the verdict (Work). Realizing and a what-if are the same work read in two sets of machines: one that has the machines of those who act on the world, so that a claim not yet accepted becomes accepted, and one that also has the what-if machine, assigned to each claim to be supposed. No set a person acts on has the what-if machine; that is the protocol of the people who keep the sets, as the what-if machine is no special machine but one that reads nothing and accepts.
 
-In a what-if, the what-if machine accepts each supposed claim, the claims that rest on it become work for the machines that judge them, and the reconciliation that trusts the what-if machine shows what the supposition leads to. A revision or an assignment made for the what-if is signed by a key kept for the what-if and trusted only where the what-if machine is trusted, so a reconciliation without that key reads none of it. The diff of the reconciliation without the what-if machine and the one with it is the what-if's result. A contradiction under the what-if is found by the one rule, and its provenance ends at the claim the what-if machine accepted. Every accept the what-if gains from another machine stands, on its exact claim, and counts in any reconciliation that trusts that machine, so realizing the supposition later takes only the work that acts.
+In a what-if, the what-if machine accepts each supposed claim, the claims that name it as a premise become work for the machines that judge them, and the reconciliation that trusts the what-if machine shows what the supposition leads to. A revision or an assignment made for the what-if is signed by a key kept for the what-if and trusted only where the what-if machine is trusted, so a reconciliation without that key reads none of it. The diff of the reconciliation without the what-if machine and the one with it is the what-if's result. A contradiction under the what-if is found by the one rule, and its provenance ends at the claim the what-if machine accepted. Every accept the what-if gains from another machine stands, on its exact claim, and counts in any reconciliation that trusts that machine, so realizing the supposition later takes only the work that acts.
 
 A hospital asks what would follow if it prescribed aspirin to a patient on warfarin, with the NOT {the patient takes warfarin, the patient takes high-dose aspirin} in the graph and the pharmacy's interaction table assigned to it:
 
@@ -511,7 +511,7 @@ flowchart TB
   classDef bad fill:#f8d7da
 ```
 
-Red is the claim of the diff, green is accepted, and yellow is the cause; each arrow runs from a claim to what it rests on. A contradiction does not single out any premise of its NOT, so the diff holds each premise that was accepted in the first reconciliation. An interface prints the contradiction once, under one of those premises, and lists the others on its line of reason; the interface chooses which premise, and a person's narrowing can set it. When that claim was only ever a conclusion, its provenance at t0 runs through the capacity to "the fleet has 100 nodes", the claim the person's revision replaced, so the cause is the same.
+Red is the claim of the diff, green is accepted, and yellow is the cause; each arrow runs from a claim down its provenance. A contradiction does not single out any premise of its NOT, so the diff holds each premise that was accepted in the first reconciliation. An interface prints the contradiction once, under one of those premises, and lists the others on its line of reason; the interface chooses which premise, and a person's narrowing can set it. When that claim was only ever a conclusion, its provenance at t0 runs through the capacity to "the fleet has 100 nodes", the claim the person's revision replaced, so the cause is the same.
 
 #### What a person sees
 
@@ -592,7 +592,8 @@ A claim about a source carries the source's own number for the thing, and the so
 
 | Field | The claim the graph holds | Its machine asks | The source's own number |
 |---|---|---|---|
-| Code | `SPEC.md` on master is blob H | git | the blob's hash |
+| Code | At commit A, the function `run` of `src/work.rs` reads `…` | git | the commit |
+| A wiki | At revision 7, the section "On call" of page 12 reads `…` | the wiki | the revision |
 | Metrology | The gauge read within tolerance at calibration 13 | the calibration record | the calibration |
 | Nautical charts | The chart is corrected through notice 23 | the notices | the notice |
 | Land title | Parcel 12 is held under instrument 8841 | the recorder's index | the recording |
@@ -704,10 +705,12 @@ The exit codes are those of `test`, which "exits with one of the following value
 
 A machine reaches its verdict by computing, by asking a model, by asking a person, or by acting on the world, and Praxis reads its exit code and nothing else of how. A machine names every setting in its own bytes, such as its model and its prompt, so a change to a setting makes another machine. A machine writes nothing to the graph: it is handed a claim's context and no store, and whoever ran it signs its verdict. A machine that acts on the world gives a verdict and nothing else, so what its work makes, such as a commit or a sent message, stays in the world. A claim states what is to be so and never names a thing its work has yet to make, and such a thing enters the graph only as a claim that an interface writes after it looks at the world.
 
+A verdict covers what its machine read. A claim's premises are what a revision reaches, so when a machine reads a thing that no premise names and that thing changes, no revision reaches the verdict. `follows` therefore reads its context and nothing else, and a machine that asks a source judges a claim that carries the source's number (Truth over time). A machine that acts on the world looks afterward, and its exit code is what it finds.
+
 | Machine | It reaches its verdict by | It exits |
 |---|---|---|
 | a calculator | computing | 0 when the claim's arithmetic holds, 1 when it does not |
-| `follows` | asking a model whether a claim's premises give its conclusion | 0 on the model's yes, 1 on its no, more than 1 when the model says neither |
+| `follows` | asking a model whether a claim's premises give its conclusion | 0 on the model's yes, 1 on its no, more than 1 when the model says neither or the claim has no premises |
 | a person's machine | showing the claim to a person and asking | 0 on the person's accept, 1 on the person's reject, more than 1 when no person answers |
 | the what-if machine | nothing: it reads nothing | 0 |
 
@@ -764,6 +767,24 @@ A worker is an interface, and its loop is its own:
 4. Go to 1.
 
 The readings do not depend on the order of the signed verdicts, so a worker takes assignments in any order. Each pass reads the store again, so an assignment that a signed verdict makes ready is also worked. In one pass a worker does not run again a machine that gave no verdict on a claim, since a pass has to end. A machine that asks a person asks whoever is at the worker's terminal, so a person works their own unsigned assignments by starting a worker. The core starts no worker; when to work, and how much, belongs to whoever starts one.
+
+### An author's loop
+
+An author is an interface, and its loop is its own. An author writes claims and assignments and accepts nothing: a claim it writes is accepted only by a machine assigned to it. So a person, a model's session, and a script author alike, and a wrong proposal is a claim that stays not accepted.
+
+1. Take a claim that is not accepted. The first is a claim a person acts on, which the person writes.
+2. Search the store for a claim that states it, and for claims that give it.
+3. Propose premises that give the claim, write the claim with those premises and that conclusion, and assign a machine to it.
+4. Take each premise in turn. A claim the store holds is named as it is. A question a source answers is written with its answer and assigned to the source's machine (Truth over time). A statement a person is to judge is assigned to that person's machine. Any other premise is not accepted, and step 1 takes it.
+5. Where a claim just written cannot stand with claims the store holds, write the NOT of them and assign a machine to it.
+
+The loop runs backward from what is to be shown. Every claim it writes is therefore a premise under a claim a person acts on, and a premise that is not accepted is work still to do: the claims a loop has not finished are its plan. A claim is divided until a machine judges each part from its context, and a claim has no smaller unit than that. A source's text enters as the answer to a question that a premise poses.
+
+A new claim joins the claims a store holds in one of three ways: as a premise beside others, which is AND; as the premise of a second claim with the same conclusion, which is OR; or under a NOT. A claim that joins in none of them is not written. Two statements of one meaning are two claims, and a claim with premises each way states that they are equivalent (Premises and a conclusion).
+
+A statement stands alone. A machine is handed statements only, so a statement names each thing it speaks of and is read with no other text. It states one proposition, as a claim has one conclusion.
+
+The search is the author's own, as a worker's query is a worker's, and so is how much of a store an author sets a claim against: every pair of claims in a small store, or the claims that share a premise in a large one. A search that misses leaves one meaning in two claims, or a NOT unwritten, and never an accept. Which machine an author assigns is the author's choice also: any machine may be assigned to any claim, and a second machine assigned to the claims a first one judged is compared with it where the two leave a claim contested.
 
 ## Many stores
 
@@ -846,6 +867,7 @@ Each adjective of this file is a query. A capital letter stands for the query of
 | C, current | `(minus * replaced)` |
 | A, accepted as a person sees it | `(accepted C)` |
 | not accepted | `(minus C A)` |
+| accepted, and not accepted without x | `(minus A (accepted (minus C "x")))` |
 | contested | `(intersect (image (converse accept) (image accept *)) (image (converse reject) (image reject *)))` |
 | in a contradiction | `(image premise (minus (intersect N A) (image (converse premise) (minus * A))))` |
 | O, a relation: the unsigned assignments | `(minus assignment (union accept reject))` |
