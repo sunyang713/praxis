@@ -51,11 +51,19 @@ fn rows_draw_a_member_under_each_parent_and_every_member_of_a_loop() {
 fn a_forest_draws_each_root_then_what_is_below_it() {
     let below = edges(&[("a", "b"), ("a", "c"), ("c", "d")]);
     assert_eq!(
-        text(&draw::rows(&claims(&["a", "b", "c", "d", "e"]), &below, &|_: &str, _: &str| '─')),
+        text(&draw::rows(
+            &claims(&["a", "b", "c", "d", "e"]),
+            &below,
+            &|_: &str, _: &str| '─'
+        )),
         ["* a", "├─ * b", "└─ * c", "   └─ * d", "* e"]
     );
     assert_eq!(
-        text(&draw::rows(&claims(&["b", "c", "d"]), &below, &|_: &str, _: &str| '─')),
+        text(&draw::rows(
+            &claims(&["b", "c", "d"]),
+            &below,
+            &|_: &str, _: &str| '─'
+        )),
         ["* b", "* c", "└─ * d"]
     );
 }

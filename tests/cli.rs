@@ -402,19 +402,91 @@ fn a_run_holds_its_lease_after_its_worker_is_killed() {
 }
 
 #[test]
-fn hook_revises_the_claim_of_a_branchs_commit_that_is_assigned_to_the_machine() {
+fn claim_revise_withdraw_and_query_are_the_logs_acts_and_a_read_at_the_command_line() {
+    let root = root("acts");
+    keyed(&root.join("home"));
+    let project = root.join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    praxis_core::open(&project).unwrap();
+    let run = |args: &[&str]| {
+        let (out, err, code) = praxis(&root, &project, args);
+        assert_eq!(code, Some(0), "{args:?}: {err}");
+        out.trim_end().to_owned()
+    };
+    let hashed = |id: &str| id.len() == 64 && id.bytes().all(|byte| byte.is_ascii_hexdigit());
+    assert!(
+        [
+            run(&["claim", "The fleet has 100 nodes"]),
+            run(&["claim", "Capacity is 100,000"]),
+            run(&["claim", "--premise", "px-1", "--conclusion", "px-2"]),
+        ]
+        .iter()
+        .all(|id| hashed(id))
+    );
+    assert_eq!(
+        run(&["query", "*"]),
+        "px-1 [not accepted] The fleet has 100 nodes\n\
+         px-2 [not accepted] Capacity is 100,000\n\
+         px-3 [not accepted] {px-1} ⇒ px-2"
+    );
+    assert!(hashed(&run(&[
+        "revise",
+        "The fleet has 10 nodes",
+        "--supersedes",
+        "px-1"
+    ])));
+    assert_eq!(
+        run(&["query", "current"]),
+        "px-2 [not accepted] Capacity is 100,000\n\
+         px-4 [not accepted] The fleet has 10 nodes\n\
+         px-5 [not accepted] {px-4} ⇒ px-2",
+        "the revision replaces the claim it supersedes, and the claim that named it is built again"
+    );
+    let script = "#!/bin/sh\nexit 0\n";
+    std::fs::write(project.join("accepts"), script).unwrap();
+    run(&["trust", "accepts"]);
+    let assigned = run(&["assign", "px-4", "accepts"]);
+    assert_eq!(
+        run(&["query", "(image assignment \"px-4\")"]),
+        format!("machine {}", praxis_core::hash(script.as_bytes()))
+    );
+    assert!(hashed(&run(&["withdraw", &assigned])));
+    assert_eq!(run(&["query", "(image assignment \"px-4\")"]), "");
+    let (_, err, code) = praxis(&root, &project, &["revise", "The fleet has 5 nodes"]);
+    assert!(
+        code == Some(1) && err.contains("usage: praxis claim"),
+        "a revision names what it supersedes: {err}"
+    );
+}
+
+#[test]
+fn gits_hook_file_revises_the_claim_of_a_branchs_commit_assigned_to_gits_machine() {
     let root = root("hook");
     let me = keyed(&root.join("home"));
     let project = root.join("project");
     let repository = root.join("repository");
     std::fs::create_dir_all(&project).unwrap();
     std::fs::create_dir_all(&repository).unwrap();
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_praxis"), bin.join("praxis")).unwrap();
+    let searched = std::env::join_paths(
+        std::iter::once(bin).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
+    )
+    .unwrap();
     let git = |args: &[&str]| -> String {
         let ran = Command::new("git")
             .arg("-C")
             .arg(&repository)
-            .args(["-c", "user.name=praxis", "-c", "user.email=praxis@example.com"])
+            .args([
+                "-c",
+                "user.name=praxis",
+                "-c",
+                "user.email=praxis@example.com",
+            ])
             .args(args)
+            .env("HOME", root.join("home"))
+            .env("PATH", &searched)
             .output()
             .unwrap();
         assert!(ran.status.success(), "git {args:?}: {ran:?}");
@@ -423,13 +495,9 @@ fn hook_revises_the_claim_of_a_branchs_commit_that_is_assigned_to_the_machine() 
     git(&["init", "-q", "-b", "master"]);
     git(&["commit", "-q", "--allow-empty", "-m", "first"]);
     let first = git(&["rev-parse", "HEAD"]);
+    let common = git(&["rev-parse", "--path-format=absolute", "--git-common-dir"]);
     let mut store = praxis_core::open(&project).unwrap();
-    let reaching = |commit: &str| {
-        format!(
-            "master of {} has reached commit {commit}",
-            repository.display()
-        )
-    };
+    let reaching = |commit: &str| format!("master of {common} has reached commit {commit}");
     let reached = claim(&mut store, &me, &stated(&reaching(&first)));
     let unassigned = claim(&mut store, &me, &stated(&reaching(&"0".repeat(40))));
     let conclusion = claim(&mut store, &me, &stated("run takes no lease"));
@@ -441,23 +509,21 @@ fn hook_revises_the_claim_of_a_branchs_commit_that_is_assigned_to_the_machine() 
     assert_eq!(code, Some(0), "{err}");
     let (_, err, code) = praxis(&root, &project, &["assign", &reached, "git"]);
     assert_eq!(code, Some(0), "{err}");
-    let hook = |root: &Path| {
-        praxis(
-            root,
-            &project,
-            &["hook", "git", &repository.display().to_string(), "master"],
-        )
-    };
-    assert_eq!(
-        hook(&root),
-        ("nothing to revise\n".to_owned(), String::new(), Some(0)),
-        "the store already holds master's commit"
-    );
+    let hook = Path::new(&common).join("hooks/reference-transaction");
+    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    std::fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("git/reference-transaction"),
+        &hook,
+    )
+    .unwrap();
+    git(&["config", "praxis.store", &project.display().to_string()]);
+    git(&[
+        "config",
+        "praxis.machine",
+        &project.join("git").display().to_string(),
+    ]);
     git(&["commit", "-q", "--allow-empty", "-m", "second"]);
     let second = git(&["rev-parse", "HEAD"]);
-    let (made, err, code) = hook(&root);
-    assert_eq!(code, Some(0), "{err}");
-    let made = made.trim().to_owned();
     let read = praxis_core::reconcile(
         &store,
         &praxis_core::last(&store).unwrap(),
@@ -466,21 +532,31 @@ fn hook_revises_the_claim_of_a_branchs_commit_that_is_assigned_to_the_machine() 
         &BTreeSet::from([me.key.clone()]),
     )
     .unwrap();
-    assert_eq!(
-        read.claims[&made].statement,
-        reaching(&second).into_bytes(),
-        "the revision states the branch's new commit"
-    );
+    let made: Vec<&String> = read
+        .claims
+        .iter()
+        .filter(|(_, entry)| entry.statement == reaching(&second).into_bytes())
+        .map(|(id, _)| id)
+        .collect();
+    let [made] = made.as_slice() else {
+        panic!("one claim states the second commit: {made:?}")
+    };
     assert!(
-        read.revision.contains(&(made.clone(), reached.clone()))
-            && !read.revision.contains(&(made.clone(), unassigned.clone())),
-        "the revision supersedes the claim of an earlier commit assigned to the machine alone: {:?}",
+        read.revision.contains(&((*made).clone(), reached.clone()))
+            && !read
+                .revision
+                .contains(&((*made).clone(), unassigned.clone())),
+        "the revision supersedes the claim assigned to git's machine alone: {:?}",
         read.revision
     );
     assert!(
-        read.premise.iter().any(|(claim, premise)| *premise == made && *claim != premised),
+        read.premise
+            .iter()
+            .any(|(claim, premise)| premise == *made && *claim != premised),
         "the claim that named the earlier commit is built again with the revision"
     );
-    assert!(read.assignment.contains(&(made.clone(), machine.clone())));
-    assert_eq!(hook(&root).0, "nothing to revise\n");
+    assert!(
+        read.assignment
+            .contains(&((*made).clone(), machine.clone()))
+    );
 }

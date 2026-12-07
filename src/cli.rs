@@ -1,27 +1,34 @@
 use crate::Worker;
 use praxis_core::{
-    Cause, Claim, Reason, Reconciliation, Revision, Term, action, assign, diff, discover, last,
-    leases, open, query, revise,
+    Cause, Claim, Reason, Reconciliation, Revision, Term, action, assign, claim, diff, discover,
+    last, leases, open, query, revise, withdraw,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::error::Error;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::ExitCode;
 
-const USAGE: &str = "usage: praxis work [--store DIR] [--tag TAG] [QUERY]
+const USAGE: &str = "usage: praxis claim [--store DIR] (<statement> | --premise <claim>... [--conclusion <claim>])
+       praxis revise [--store DIR] (<statement> | --premise <claim>... [--conclusion <claim>] | --machine <file>) --supersedes <claim or machine>...
+       praxis assign [--store DIR] <claim> <machine file or hash>
+       praxis withdraw [--store DIR] <assign action>...
+       praxis query [--store DIR] [--tag TAG] <query>
+       praxis work [--store DIR] [--tag TAG] [QUERY]
        praxis diff [--store DIR] [--tag TAG] [--with TAG] [<first action> [<second action>]]
        praxis trust [--tag TAG] <machine file, machine hash, key file, or key:ID>...
-       praxis distrust [--tag TAG] <machine file, machine hash, key file, or key:ID>...
-       praxis assign [--store DIR] <claim> <machine file or hash>
-       praxis hook [--store DIR] [--tag TAG] <machine file or hash> <repository> <branch>";
+       praxis distrust [--tag TAG] <machine file, machine hash, key file, or key:ID>...";
 
 #[derive(Clone, Debug, Default)]
 struct Options {
     store: Option<String>,
     tag: Option<String>,
     with: Option<String>,
+    premises: Vec<String>,
+    conclusion: Option<String>,
+    supersedes: Vec<String>,
+    machine: Option<String>,
     rest: Vec<String>,
 }
 
@@ -45,6 +52,44 @@ fn options(args: &[String], parsed: Options) -> Options {
             rest,
             Options {
                 with: Some(value.clone()),
+                ..parsed
+            },
+        ),
+        [flag, value, rest @ ..] if flag == "--premise" => options(
+            rest,
+            Options {
+                premises: parsed
+                    .premises
+                    .iter()
+                    .cloned()
+                    .chain([value.clone()])
+                    .collect(),
+                ..parsed
+            },
+        ),
+        [flag, value, rest @ ..] if flag == "--conclusion" => options(
+            rest,
+            Options {
+                conclusion: Some(value.clone()),
+                ..parsed
+            },
+        ),
+        [flag, value, rest @ ..] if flag == "--supersedes" => options(
+            rest,
+            Options {
+                supersedes: parsed
+                    .supersedes
+                    .iter()
+                    .cloned()
+                    .chain([value.clone()])
+                    .collect(),
+                ..parsed
+            },
+        ),
+        [flag, value, rest @ ..] if flag == "--machine" => options(
+            rest,
+            Options {
+                machine: Some(value.clone()),
                 ..parsed
             },
         ),
@@ -92,7 +137,56 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
         )?;
         let me = crate::person(&home);
         let tag = options.tag.as_deref().unwrap_or(crate::TAG);
+        let entry = |rest: &[String]| -> Result<Claim, Box<dyn Error>> {
+            match rest {
+                [] => Ok(String::new()),
+                [statement] => Ok(statement.clone()),
+                _ => Err(USAGE.into()),
+            }
+            .map(|statement| Claim {
+                statement: statement.into_bytes(),
+                premises: options.premises.iter().cloned().collect(),
+                conclusion: options.conclusion.clone(),
+            })
+        };
         match (verb, options.rest.as_slice()) {
+            ("claim", rest) => {
+                let entry = entry(rest)?;
+                let made = crate::by(&me?, |by| claim(&mut store, &entry, by))?;
+                Ok((vec![made], Clean::Yes))
+            }
+            ("revise", rest) if !options.supersedes.is_empty() => {
+                let revision = match (&options.machine, rest, options.premises.is_empty()) {
+                    (Some(file), [], true) => std::fs::read(start.join(file))
+                        .map(Revision::Machine)
+                        .map_err(Into::into),
+                    (None, _, _) => entry(rest).map(Revision::Claim),
+                    (Some(_), _, _) => Err(USAGE.into()),
+                }?;
+                let made = crate::by(&me?, |by| {
+                    revise(&mut store, &revision, &options.supersedes, by)
+                })?;
+                Ok((vec![made], Clean::Yes))
+            }
+            ("withdraw", assigns @ [_, ..]) => {
+                let made = crate::by(&me?, |by| withdraw(&mut store, assigns, by))?;
+                Ok((vec![made], Clean::Yes))
+            }
+            ("query", [text]) => {
+                let read = crate::read(
+                    &store,
+                    &last(&store)?,
+                    &leases(&store)?,
+                    &crate::trusted(&home, tag, &me)?,
+                )?;
+                Ok((
+                    query(&read, &text.parse::<Term>()?)?
+                        .iter()
+                        .map(|id| crate::listed(&read, id))
+                        .collect(),
+                    Clean::Yes,
+                ))
+            }
             ("work", rest @ ([] | [_])) => {
                 let term: Term = rest.first().map_or("*", String::as_str).parse()?;
                 let terminal = crate::work::terminal()?;
@@ -234,63 +328,6 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 let machine = crate::machine(machine, &start)?;
                 let assigned = crate::by(&me?, |by| assign(&mut store, claim, &machine, by))?;
                 Ok((vec![assigned], Clean::Yes))
-            }
-            ("hook", [machine, repository, branch]) => {
-                let machine = crate::id(&crate::machine(machine, &start)?);
-                let tip = format!("refs/heads/{branch}");
-                let head = Command::new("git")
-                    .args(["-C", repository, "rev-parse", "--verify", "--end-of-options"])
-                    .arg(format!("{tip}^{{commit}}"))
-                    .output()?;
-                let commit = head
-                    .status
-                    .success()
-                    .then(|| String::from_utf8_lossy(&head.stdout).trim().to_owned())
-                    .ok_or_else(|| {
-                        format!(
-                            "git rev-parse {tip}: {}",
-                            String::from_utf8_lossy(&head.stderr).trim()
-                        )
-                    })?;
-                let stated = format!("{branch} of {repository} has reached commit ");
-                let read = crate::read(
-                    &store,
-                    &last(&store)?,
-                    &leases(&store)?,
-                    &crate::trusted(&home, tag, &me)?,
-                )?;
-                let earlier: Vec<String> = query(
-                    &read,
-                    &format!("(intersect current (image (converse assignment) \"{machine}\"))")
-                        .parse::<Term>()?,
-                )?
-                .into_iter()
-                .filter(|id| {
-                    read.claims.get(id).is_some_and(|entry| {
-                        entry.premises.is_empty()
-                            && entry
-                                .statement
-                                .strip_prefix(stated.as_bytes())
-                                .is_some_and(|named| named != commit.as_bytes())
-                    })
-                })
-                .collect();
-                if earlier.is_empty() {
-                    Ok((vec!["nothing to revise".to_owned()], Clean::Yes))
-                } else {
-                    let made = crate::by(&me?, |by| {
-                        revise(
-                            &mut store,
-                            &Revision::Claim(Claim {
-                                statement: format!("{stated}{commit}").into_bytes(),
-                                ..Claim::default()
-                            }),
-                            &earlier,
-                            by,
-                        )
-                    })?;
-                    Ok((vec![made], Clean::Yes))
-                }
             }
             _ => Err(USAGE.into()),
         }

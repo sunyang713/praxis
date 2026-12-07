@@ -78,6 +78,89 @@ pub fn named(read: &Reconciliation, name: &str) -> Result<String, String> {
         .ok_or_else(|| format!("no claim {name}"))
 }
 
+pub fn reading(read: &Reconciliation, id: &str) -> String {
+    let within = |set: &str| {
+        read.sets
+            .get(set)
+            .is_some_and(|members| members.contains(id))
+    };
+    if within("replaced") {
+        read.revision
+            .iter()
+            .find(|(revision, superseded)| {
+                superseded == id
+                    && !read
+                        .revision
+                        .contains(&(superseded.clone(), revision.clone()))
+            })
+            .map_or_else(
+                || "replaced".to_owned(),
+                |(revision, _)| format!("replaced by {}", label(read, revision)),
+            )
+    } else {
+        [
+            Some(if within("accepted") {
+                "accepted"
+            } else {
+                "not accepted"
+            }),
+            within("contested").then_some("contested"),
+            within("contradiction").then_some("in a contradiction"),
+            within("unsigned").then_some("unsigned"),
+            within("leased").then_some("leased"),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(", ")
+    }
+}
+
+pub fn labels<'a>(read: &Reconciliation, ids: impl IntoIterator<Item = &'a String>) -> String {
+    let labels: Vec<String> = ids
+        .into_iter()
+        .map(|id| (read.numbers.get(id), id))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .map(|(_, id)| label(read, id))
+        .collect();
+    if labels.is_empty() {
+        "—".to_owned()
+    } else {
+        labels.join(", ")
+    }
+}
+
+pub fn listed(read: &Reconciliation, id: &str) -> String {
+    read.claims.get(id).map_or_else(
+        || format!("machine {id}"),
+        |entry| {
+            format!(
+                "{} [{}] {}",
+                label(read, id),
+                reading(read, id),
+                match (entry.premises.is_empty(), &entry.conclusion) {
+                    (true, _) => {
+                        let text = String::from_utf8_lossy(&entry.statement);
+                        text.trim_end().split_once('\n').map_or_else(
+                            || text.trim_end().to_owned(),
+                            |(line, _)| format!("{line} …"),
+                        )
+                    }
+                    (false, Some(conclusion)) => format!(
+                        "{{{}}} ⇒ {}",
+                        labels(read, &entry.premises),
+                        label(read, conclusion)
+                    ),
+                    (false, None) => {
+                        format!("{{{}}}, no conclusion", labels(read, &entry.premises))
+                    }
+                }
+            )
+        },
+    )
+}
+
 fn hashed(text: &str) -> Option<String> {
     (text.len() == 64
         && text

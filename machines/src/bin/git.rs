@@ -1,32 +1,18 @@
 use std::io::Read;
-use std::process::{Command, ExitCode, Stdio};
+use std::process::{Command, ExitCode};
 
 const JUDGES: &str = "git judges \"<branch> of <repository> has reached commit <hash>\", or a \
                       claim with premises that names one such claim";
 
-fn reached(statement: &[u8]) -> Option<(String, String, String)> {
-    let text = std::str::from_utf8(statement).ok()?;
-    let (named, commit) = text.rsplit_once(" has reached commit ")?;
-    let (branch, repository) = named.split_once(" of ")?;
-    ([40, 64].contains(&commit.len())
-        && commit
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-        && !branch.is_empty()
-        && !branch.contains(char::is_whitespace)
-        && !repository.is_empty())
-    .then(|| (branch.to_owned(), repository.to_owned(), commit.to_owned()))
-}
-
 fn main() -> ExitCode {
-    let temporary = std::env::temp_dir();
+    let dir = std::env::temp_dir().join(format!("praxis-git-{}", std::process::id()));
     let (code, trace) = std::io::stdin()
         .lock()
         .bytes()
         .collect::<std::io::Result<Vec<u8>>>()
         .and_then(|context| match praxis_machines::context(&context) {
             Some(claim) if claim.premises.is_empty() && claim.conclusion.is_none() => {
-                match reached(&claim.statement) {
+                match praxis_machines::reached(&claim.statement) {
                     Some((branch, repository, commit)) => {
                         let tip = format!("refs/heads/{branch}");
                         let ended = Command::new("git")
@@ -53,7 +39,9 @@ fn main() -> ExitCode {
                 let commits: Vec<_> = claim
                     .premises
                     .iter()
-                    .filter_map(|premise| reached(premise).map(|named| (premise, named)))
+                    .filter_map(|premise| {
+                        praxis_machines::reached(premise).map(|named| (premise, named))
+                    })
                     .collect();
                 match commits.as_slice() {
                     [(premise, (_, repository, commit))] => {
@@ -89,43 +77,15 @@ fn main() -> ExitCode {
                                 )
                             },
                         );
-                        let dir = temporary.join(format!("praxis-git-{}", std::process::id()));
-                        std::fs::create_dir(&dir)?;
-                        let judged = (|| -> std::io::Result<(u8, String)> {
-                            let mut archive = Command::new("git")
-                                .args(["-C", repository, "archive", "--format=tar", commit])
-                                .stdout(Stdio::piped())
-                                .stderr(Stdio::piped())
-                                .spawn()?;
-                            let unpacked = Command::new("tar")
-                                .args(["-x", "-f", "-", "-C"])
-                                .arg(&dir)
-                                .stdin(archive.stdout.take().ok_or_else(|| {
-                                    std::io::Error::other("git archive spawned without a pipe")
-                                })?)
-                                .status()?;
-                            let archived = archive.wait_with_output()?;
-                            if archived.status.success() && unpacked.success() {
-                                praxis_machines::ask(
-                                    "claude-opus-5-5",
-                                    "max",
-                                    "Read,Grep,Glob",
-                                    &dir,
-                                    &asked,
-                                )
-                            } else {
-                                Ok((
-                                    2,
-                                    format!(
-                                        "{}git archive {commit}: {}; tar: {unpacked}",
-                                        String::from_utf8_lossy(&archived.stderr),
-                                        archived.status
-                                    ),
-                                ))
-                            }
-                        })();
-                        let removed = std::fs::remove_dir_all(&dir);
-                        judged.and_then(|judged| removed.map(|()| judged))
+                        praxis_machines::checkout(&dir, repository, commit, |dir| {
+                            praxis_machines::ask(
+                                "claude-opus-5-5",
+                                "max",
+                                "Read,Grep,Glob",
+                                dir,
+                                &asked,
+                            )
+                        })
                     }
                     _ => Ok((2, JUDGES.to_owned())),
                 }

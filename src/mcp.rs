@@ -1,4 +1,4 @@
-use crate::{Person, Worker};
+use crate::{Person, Worker, labels, reading};
 use praxis_core::{
     Claim, Reconciliation, Revision, Store, Term, Type, Verdict, assign, claim, last, leases, open,
     query, revise,
@@ -66,59 +66,6 @@ fn read(store: &Store, session: &Session) -> Result<Reconciliation, Failure> {
     )
 }
 
-fn reading(read: &Reconciliation, id: &str) -> String {
-    let within = |set: &str| {
-        read.sets
-            .get(set)
-            .is_some_and(|members| members.contains(id))
-    };
-    if within("replaced") {
-        read.revision
-            .iter()
-            .find(|(revision, superseded)| {
-                superseded == id
-                    && !read
-                        .revision
-                        .contains(&(superseded.clone(), revision.clone()))
-            })
-            .map_or_else(
-                || "replaced".to_owned(),
-                |(revision, _)| format!("replaced by {}", crate::label(read, revision)),
-            )
-    } else {
-        [
-            Some(if within("accepted") {
-                "accepted"
-            } else {
-                "not accepted"
-            }),
-            within("contested").then_some("contested"),
-            within("contradiction").then_some("in a contradiction"),
-            within("unsigned").then_some("unsigned"),
-            within("leased").then_some("leased"),
-        ]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join(", ")
-    }
-}
-
-fn labels<'a>(read: &Reconciliation, ids: impl IntoIterator<Item = &'a String>) -> String {
-    let labels: Vec<String> = ids
-        .into_iter()
-        .map(|id| (read.numbers.get(id), id))
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .map(|(_, id)| crate::label(read, id))
-        .collect();
-    if labels.is_empty() {
-        "—".to_owned()
-    } else {
-        labels.join(", ")
-    }
-}
-
 fn header(read: &Reconciliation, session: &Session) -> String {
     format!(
         "at {} in the tag {}, {} machines and {} keys",
@@ -137,41 +84,7 @@ fn list(read: &Reconciliation, session: &Session, members: &[String]) -> String 
         .chain(if members.is_empty() {
             vec!["nothing".to_owned()]
         } else {
-            members
-                .iter()
-                .map(|id| {
-                    read.claims.get(id).map_or_else(
-                        || format!("machine {id}"),
-                        |entry| {
-                            format!(
-                                "{} [{}] {}",
-                                crate::label(read, id),
-                                reading(read, id),
-                                match (entry.premises.is_empty(), &entry.conclusion) {
-                                    (true, _) => {
-                                        let text = String::from_utf8_lossy(&entry.statement);
-                                        text.trim_end().split_once('\n').map_or_else(
-                                            || text.trim_end().to_owned(),
-                                            |(line, _)| format!("{line} …"),
-                                        )
-                                    }
-                                    (false, Some(conclusion)) => format!(
-                                        "{{{}}} ⇒ {}",
-                                        labels(read, &entry.premises),
-                                        crate::label(read, conclusion)
-                                    ),
-                                    (false, None) => {
-                                        format!(
-                                            "{{{}}}, no conclusion",
-                                            labels(read, &entry.premises)
-                                        )
-                                    }
-                                }
-                            )
-                        },
-                    )
-                })
-                .collect()
+            members.iter().map(|id| crate::listed(read, id)).collect()
         })
         .collect::<Vec<_>>()
         .join("\n")

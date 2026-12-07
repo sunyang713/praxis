@@ -63,6 +63,61 @@ pub fn context(bytes: &[u8]) -> Option<Context> {
         })
 }
 
+pub fn reached(statement: &[u8]) -> Option<(String, String, String)> {
+    let text = std::str::from_utf8(statement).ok()?;
+    let (named, commit) = text.rsplit_once(" has reached commit ")?;
+    let (branch, repository) = named.split_once(" of ")?;
+    ([40, 64].contains(&commit.len())
+        && commit
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        && !branch.is_empty()
+        && !branch.contains(char::is_whitespace)
+        && !repository.is_empty())
+    .then(|| (branch.to_owned(), repository.to_owned(), commit.to_owned()))
+}
+
+pub fn checkout(
+    dir: &Path,
+    repository: &str,
+    commit: &str,
+    then: impl FnOnce(&Path) -> std::io::Result<(u8, String)>,
+) -> std::io::Result<(u8, String)> {
+    std::fs::create_dir(dir)?;
+    let judged = (|| -> std::io::Result<(u8, String)> {
+        let mut archive = Command::new("git")
+            .args(["-C", repository, "archive", "--format=tar", commit])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        let unpacked = Command::new("tar")
+            .args(["-x", "-f", "-", "-C"])
+            .arg(dir)
+            .stdin(
+                archive
+                    .stdout
+                    .take()
+                    .ok_or_else(|| std::io::Error::other("git archive spawned without a pipe"))?,
+            )
+            .status()?;
+        let archived = archive.wait_with_output()?;
+        if archived.status.success() && unpacked.success() {
+            then(dir)
+        } else {
+            Ok((
+                2,
+                format!(
+                    "{}git archive {commit}: {}; tar: {unpacked}",
+                    String::from_utf8_lossy(&archived.stderr),
+                    archived.status
+                ),
+            ))
+        }
+    })();
+    let removed = std::fs::remove_dir_all(dir);
+    judged.and_then(|judged| removed.map(|()| judged))
+}
+
 pub fn premised(claim: &Context) -> Option<String> {
     let premises: String = claim
         .premises

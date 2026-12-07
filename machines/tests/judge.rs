@@ -9,6 +9,8 @@ const ORACLE: &str = env!("CARGO_BIN_EXE_oracle");
 
 const GIT: &str = env!("CARGO_BIN_EXE_git");
 
+const COMMAND: &str = env!("CARGO_BIN_EXE_command");
+
 const GIVES: &str = "statement 0\n\npremise 23\nThe fleet has 100 nodes\n\
                      premise 22\nEach node serves 1,000\nconclusion 19\nCapacity is 100,000\n";
 
@@ -320,4 +322,52 @@ fn git_gives_no_verdict_on_a_claim_with_premises_that_names_no_commit() {
         Some(2)
     );
     assert!(!unasked.join("asked").exists());
+}
+
+#[test]
+fn command_runs_the_command_its_file_ends_with_in_the_files_of_the_premises_commit() {
+    let path = std::env::var_os("PATH").unwrap();
+    let (dir, [first, second, _]) = repository("command");
+    let leases = Path::new(env!("CARGO_TARGET_TMPDIR")).join("praxis-command-leases");
+    std::fs::write(
+        &leases,
+        [
+            std::fs::read(COMMAND).unwrap(),
+            b"\ncommand: grep -q lease work.rs\n".to_vec(),
+        ]
+        .concat(),
+    )
+    .unwrap();
+    std::fs::set_permissions(&leases, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let machine = leases.to_str().unwrap();
+    let context = |commit: &str| {
+        [
+            record("statement", ""),
+            record(
+                "premise",
+                &format!("master of {} has reached commit {commit}", dir.display()),
+            ),
+            record("conclusion", "run takes a lease"),
+        ]
+        .concat()
+    };
+    assert_eq!(run(machine, &path, &context(&second)).0, Some(0));
+    let (code, trace) = run(machine, &path, &context(&first));
+    assert!(
+        code == Some(1) && trace.ends_with(&format!("at {first}: exit status: 1\n")),
+        "{code:?} {trace}"
+    );
+    assert_eq!(
+        run(COMMAND, &path, &context(&second)),
+        (
+            Some(2),
+            "command holds no command: its file ends with no line \"command: <command>\"\n"
+                .to_owned()
+        ),
+        "the file as built holds no command"
+    );
+    assert_eq!(
+        run(machine, &path, &record("statement", "run takes a lease")).0,
+        Some(2)
+    );
 }
