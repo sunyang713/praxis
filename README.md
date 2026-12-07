@@ -36,7 +36,7 @@ The install puts the `praxis` command, which serves the command line, the termin
 | Claude Code's `claude` on `PATH` | The machines `follows` and `oracle`, and `git` on a claim with premises, which ask a model |
 | `git` and `sh` on `PATH` | The machines `git` and `command` |
 
-A machine is its bytes, and the same source built with the same toolchain gives the same bytes. An install that replaces a machine with other bytes adds the new machine to each tag that trusts the replaced machine, so the replaced machine's verdicts keep counting.
+A machine is its bytes, and the same source built with the same toolchain gives the same bytes. An install changes no store and no tag. A machine with other bytes is another machine, and `praxis revise --machine <file> --supersedes <the earlier machine's hash>` writes it as a revision of the earlier one. A tag that trusts both then counts the earlier machine's verdicts, and reads the new machine as assigned to each claim the earlier one was assigned, with no verdict yet.
 
 ## A first store at the command line
 
