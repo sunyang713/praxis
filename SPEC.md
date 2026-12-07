@@ -107,7 +107,6 @@ Each word below names one thing, in this file and in every interface. A thing wi
 | outside | work | getting a verdict: one run of a machine on a claim |
 | outside | worker | a process that reads the unsigned assignments, does their work, signs the verdicts, and holds its leases |
 | outside | the what-if machine | a machine that reads nothing and accepts |
-| outside | ingest | an interface that takes plain language and writes claims |
 
 There is one kind of claim. "A claim with premises" and "NOT" say whether a claim has premises and whether it has a conclusion, and nothing else in a claim says which it is. The machines and the keys a reader trusts take no noun: they are what a reconciliation trusts, and `prod` or a what-if is a tag an interface keeps for them. A machine's trace is its stderr (Machines), and provenance is the word for the path from a claim to what it rests on. Truth maintenance systems hold the same structure under other names: lecture notes on the field say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." [2] Praxis keeps its own words, and "a claim with premises" stands where that field says "justification".
 
@@ -278,7 +277,7 @@ Restating an earlier claim gives that earlier claim, so a way back that leaves t
 
 A machine is revised the same way. An edit to a machine's bytes makes another machine with another hash, and a `revise` action names the new machine and the one it supersedes. A `sign` names the exact machine that judged, so a revision of a machine leaves every signed verdict as it stands. A machine's revision carries its assignments forward and does nothing else (Assignments and what a reader trusts). An assignment is no entry and has no revision: an `assign` puts it in force and a `withdraw` removes it.
 
-A revision starts work, and a change is one revision with the work it starts. In the act that writes a revision of a claim, each claim that names the superseded claim as a premise, and that no claim supersedes, is built again: a new claim with the revision in that premise's place and the same conclusion, and a `revise` action in which it supersedes the claim it was built from. Every assignment of the claim it was built from applies to it, and it has no signed verdict yet, so each of those assignments is unsigned. A machine accepts it or rejects it, and a machine writes no claim. A claim that the work calls for, such as a revision of the conclusion or a NOT, comes through an interface: a person, a worker, or the ingest writes it. A revision of a conclusion starts the same work one claim further on, and the change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.
+A revision starts work, and a change is one revision with the work it starts. In the act that writes a revision of a claim, each claim that names the superseded claim as a premise, and that no claim supersedes, is built again: a new claim with the revision in that premise's place and the same conclusion, and a `revise` action in which it supersedes the claim it was built from. Every assignment of the claim it was built from applies to it, and it has no signed verdict yet, so each of those assignments is unsigned. A machine accepts it or rejects it, and a machine writes no claim. A claim that the work calls for, such as a revision of the conclusion or a NOT, comes through an interface: a person or a worker writes it. A revision of a conclusion starts the same work one claim further on, and the change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.
 
 #### Assignments and what a reader trusts
 
@@ -334,7 +333,7 @@ Where the world can be copied, as code can, a what-if may also be done in fact: 
 
 An act that cannot be repeated, such as a sent message or a deploy, is kept to once by three things. The first is Praxis's: one key signs one verdict of a machine on a claim, so an assignment with a signed verdict is never unsigned again for a reader who trusts its key, and a new claim, such as a claim built again, is the only new work. The second is the lease, under which one worker at a time works on one claim for one machine (The lease). The third is the worker's: a claim states what is so and never an instruction, so a worker that acts looks first and acts only when the claim is not yet true. Praxis cannot hold a worker to that, since the graph reads no statement. Work that ends with no verdict leaves no `sign`, so its assignment is unsigned still.
 
-The ingest is an interface: plain language goes in, from a chat window or a stream, and it writes claims. It reads nothing out of the graph on its own, and no change runs it.
+A claim about a source that can become untrue again is kept current by an interface to that source. The interface reads the claims assigned to the source's machine, asks the source about each, and where one is no longer so, writes the claim that is so now as its revision. Every assignment of the earlier claim applies to the revision, so the machine that judged the one judges the other. Such an interface writes a revision only, never a claim that supersedes nothing, so a source moves only what the graph already holds. The statement of such a claim carries what the source itself names for the thing, such as a commit's hash or a release's number, and no time of the interface's own. The graph starts no interface: an event in the source does, or whoever runs it.
 
 #### A change in the fleet
 
@@ -516,7 +515,7 @@ Red is the claim of the diff, green is accepted, and yellow is the cause; each a
 
 #### What a person sees
 
-The reading before a change is taken as it stands, so an interface shows nothing that is accepted and unchanged. A person speaks in plain language through the ingest and sees what a change disturbs, and never a premise, a conclusion, or a NOT. The three screens below are illustrations.
+The reading before a change is taken as it stands, so an interface shows nothing that is accepted and unchanged. A person speaks in plain language to an interface and sees what a change disturbs, and never a premise, a conclusion, or a NOT. The three screens below are illustrations.
 
 A what-if:
 
@@ -588,6 +587,17 @@ Approvals are claims and people judge through machines, so the controls that mat
 | The same approval again in each environment | none: a person's accept counts in every reconciliation that trusts the person's machine and key |
 
 Shipping code is the same act everywhere. "Commit A runs" is one claim, assigned to the machine of beta's deployer, to the machine of prod's, and to the machine of a health check, and a reader trusts the three with their keys. Prod's deployer makes the claim so, its machine accepts, and the deployer's key signs the verdict; the health check's machine finds the claim so or not and accepts or rejects, and its worker's key signs. When the two disagree, the claim is contested, and that is a broken release read directly, with no state of its own. The way back is a new claim that pins the release, such as "release 8 runs commit Z", and not a restatement of the earlier claim: restating "commit Z runs" gives that earlier claim, on which the machine of prod's deployer already has a signed verdict, so its assignment is not unsigned and there is no work. A claim about the world that can become untrue again pins itself, as a premise pins the code at a commit.
+
+A claim about a source carries the source's own number for the thing, and the source's machine asks the source:
+
+| Field | The claim the graph holds | Its machine asks | The source's own number |
+|---|---|---|---|
+| Code | `SPEC.md` on master is blob H | git | the blob's hash |
+| Metrology | The gauge read within tolerance at calibration 13 | the calibration record | the calibration |
+| Nautical charts | The chart is corrected through notice 23 | the notices | the notice |
+| Land title | Parcel 12 is held under instrument 8841 | the recorder's index | the recording |
+| Manufacturing | Lot 7 meets its specification | the lot's test record | the lot |
+| Service health | 99.99% of release 8's requests are OK and under 100ms | the metrics | the release |
 
 A difference between two sets of machines is always a difference in their machines:
 
