@@ -704,7 +704,7 @@ A machine is one executable: its bytes, named by their hash, which whoever does 
 | stderr | the trace |
 | exit code | 0 accepts; 1 rejects; any other code is no verdict |
 
-The exit codes are those of `test`, which "exits with one of the following values": 0, "expression evaluated to true"; 1, "expression evaluated to false or expression was missing"; and more than 1, "An error occurred" [4].
+The exit codes are those of `test`, for which POSIX states "The following exit values shall be returned": 0, "expression evaluated to true"; 1, "expression evaluated to false or expression was missing"; and more than 1, "An error occurred" [4].
 
 A machine reaches its verdict by computing, by asking a model, by asking a person, or by acting on the world, and Praxis reads its exit code and nothing else of how. A machine names every setting in its own bytes, such as its model and its prompt, so a change to a setting makes another machine. A machine writes nothing to the graph: it is handed a claim's context and no store, and whoever ran it signs its verdict. A machine that acts on the world gives a verdict and nothing else, so what its work makes, such as a commit or a sent message, stays in the world. A claim states what is to be so and never names a thing its work has yet to make, and such a thing enters the graph only as a claim that an interface writes after it looks at the world.
 
@@ -950,8 +950,8 @@ A store is found as git finds `.git`: a command opens the nearest store up from 
 [1] [Kleppmann, "How to do distributed locking"](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)
 [2] [Lecture notes on truth maintenance systems](https://cis.temple.edu/~giorgio/cis587/readings/tms.html)
 [3] [Hellerstein and Alvaro, "Keeping CALM: When Distributed Consistency Is Easy"](https://arxiv.org/abs/1901.01930)
-[4] `test(1)`, EXIT STATUS, in the macOS manual at `/usr/share/man/man1/test.1` (no URL)
-[5] `ssh-keygen(1)`, `-Y sign`, in the macOS manual at `/usr/share/man/man1/ssh-keygen.1` (no URL)
+[4] [`test`, EXIT STATUS, in POSIX.1-2024 (IEEE Std 1003.1-2024)](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/test.html)
+[5] [`ssh-keygen(1)`, `-Y sign`, in the OpenBSD manual](https://man.openbsd.org/ssh-keygen.1)
 [6] [Alpern and Schneider, "Defining Liveness"](https://doi.org/10.1016/0020-0190(85)90056-0)
 [7] [Fischer, Lynch, and Paterson, "Impossibility of Distributed Consensus with One Faulty Process"](https://doi.org/10.1145/3149.214121)
 [8] [Chandra and Toueg, "Unreliable Failure Detectors for Reliable Distributed Systems"](https://doi.org/10.1145/226643.226647)
