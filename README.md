@@ -39,7 +39,7 @@ Praxis builds from source:
 make install PREFIX="$HOME/.local"
 ```
 
-The command puts `praxis` in `$PREFIX/bin` and the machines `command`, `follows`, `git`, `oracle`, and `what-if` in `$PREFIX/libexec/praxis/`.
+The command puts `praxis` in `$PREFIX/bin` and the machines `command`, `follows`, `git`, `oracle`, and `what-if` in `$PREFIX/libexec/praxis/`. A machine is its bytes, and the same source built with the same toolchain gives the same bytes. When an install replaces a machine with other bytes, each tag in `~/.config/praxis/tags/` that trusts the replaced machine also trusts the new one, so the replaced machine's verdicts keep counting, the claims assigned to it stay with it, and a new assignment goes to the new one.
 
 | Requirement | Needed for |
 |---|---|
