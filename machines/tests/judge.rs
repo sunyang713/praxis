@@ -7,6 +7,8 @@ const FOLLOWS: &str = env!("CARGO_BIN_EXE_follows");
 
 const ORACLE: &str = env!("CARGO_BIN_EXE_oracle");
 
+const GIT: &str = env!("CARGO_BIN_EXE_git");
+
 const GIVES: &str = "statement 0\n\npremise 23\nThe fleet has 100 nodes\n\
                      premise 22\nEach node serves 1,000\nconclusion 19\nCapacity is 100,000\n";
 
@@ -20,7 +22,8 @@ fn model(name: &str, reply: &str) -> PathBuf {
         format!(
             "#!/bin/sh\ndir=\"$(/usr/bin/dirname \"$0\")\"\n\
              for arg in \"$@\"; do echo \"$arg\"; done >\"$dir/args\"\n\
-             /bin/cat >\"$dir/asked\"\n{reply}\n"
+             /bin/cat >\"$dir/asked\"\n/bin/pwd >\"$dir/cwd\"\n\
+             [ -f work.rs ] && /bin/cat work.rs >\"$dir/seen\"\n{reply}\n"
         ),
     )
     .unwrap();
@@ -35,7 +38,7 @@ fn replied(verdict: &str) -> String {
     )
 }
 
-fn run(machine: &str, path: &Path, context: &str) -> (Option<i32>, String) {
+fn run(machine: &str, path: impl AsRef<std::ffi::OsStr>, context: &str) -> (Option<i32>, String) {
     let mut ran = Command::new(machine)
         .env("PATH", path)
         .stdin(Stdio::piped())
@@ -77,7 +80,7 @@ fn follows_asks_the_model_with_no_tools_and_reads_the_verdict_from_the_replys_sc
     assert_eq!(
         named,
         "-p\n--model\nclaude-opus-5-5\n--effort\nmax\n--system-prompt\n\n--tools\n\n\
-         --safe-mode\n--setting-sources\n\n--strict-mcp-config\n--no-session-persistence\n\
+         --restricted\n--safe-mode\n--setting-sources\n\n--strict-mcp-config\n--no-session-persistence\n\
          --output-format\njson\n"
     );
     assert_eq!(
@@ -137,7 +140,7 @@ fn a_run_whose_model_gives_no_verdict_field_gives_no_verdict() {
     ]
     .iter()
     .for_each(|(name, reply)| {
-        let (code, trace) = run(FOLLOWS, &model(name, reply), GIVES);
+        let (code, trace) = run(FOLLOWS, model(name, reply), GIVES);
         assert!(
             code == Some(2) && trace.contains("no verdict: claude"),
             "{name}: {code:?} {trace}"
@@ -164,7 +167,7 @@ fn oracle_asks_the_model_with_no_tools_of_a_claim_with_a_statement() {
     assert!(
         std::fs::read_to_string(accepts.join("args"))
             .unwrap()
-            .contains("\n--tools\n\n--safe-mode\n")
+            .contains("\n--tools\n\n--restricted\n--safe-mode\n")
     );
     assert_eq!(run(ORACLE, &accepts, GIVES).0, Some(0));
     assert_eq!(
@@ -174,4 +177,147 @@ fn oracle_asks_the_model_with_no_tools_of_a_claim_with_a_statement() {
             "oracle judges a statement, premises with a conclusion, or a NOT\n".to_owned()
         )
     );
+}
+
+fn record(kind: &str, value: &str) -> String {
+    format!("{kind} {}\n{value}\n", value.len())
+}
+
+fn repository(name: &str) -> (PathBuf, [String; 3]) {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("praxis-repository-{name}"));
+    dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
+    std::fs::create_dir_all(&dir).unwrap();
+    let git = |args: &[&str]| -> String {
+        let ran = Command::new("git")
+            .arg("-C")
+            .arg(&dir)
+            .args([
+                "-c",
+                "user.name=praxis",
+                "-c",
+                "user.email=praxis@example.com",
+            ])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(ran.status.success(), "git {args:?}: {ran:?}");
+        String::from_utf8(ran.stdout).unwrap().trim().to_owned()
+    };
+    let committed = |text: &str| {
+        std::fs::write(dir.join("work.rs"), text).unwrap();
+        git(&["add", "work.rs"]);
+        git(&["commit", "-q", "-m", text]);
+        git(&["rev-parse", "HEAD"])
+    };
+    git(&["init", "-q", "-b", "master"]);
+    let first = committed("fn run() {}\n");
+    let second = committed("fn run() { lease(); }\n");
+    git(&["checkout", "-q", "-b", "side"]);
+    let side = committed("fn run() { never(); }\n");
+    git(&["checkout", "-q", "master"]);
+    (dir, [first, second, side])
+}
+
+fn searched(fake: &Path, path: &std::ffi::OsStr) -> std::ffi::OsString {
+    std::env::join_paths(
+        std::iter::once(fake.to_path_buf())
+            .chain(std::env::split_paths(path)),
+    )
+    .unwrap()
+}
+
+#[test]
+fn git_judges_that_a_branch_has_reached_a_commit_by_the_branchs_history() {
+    let path = std::env::var_os("PATH").unwrap();
+    let (dir, [first, second, side]) = repository("reached");
+    let unasked = model("reached", &replied("accept"));
+    let reached = |commit: &str| {
+        run(
+            GIT,
+            searched(&unasked, &path),
+            &record(
+                "statement",
+                &format!("master of {} has reached commit {commit}", dir.display()),
+            ),
+        )
+        .0
+    };
+    assert_eq!(
+        [&first, &second, &side, &"0".repeat(40)].map(|commit| reached(commit)),
+        [Some(0), Some(0), Some(1), Some(2)],
+        "an ancestor of master accepts, a commit off master rejects, an unknown one gives none"
+    );
+    assert_eq!(
+        run(
+            GIT,
+            searched(&unasked, &path),
+            &record("statement", &format!("master has reached commit {first}"))
+        )
+        .0,
+        Some(2)
+    );
+    assert!(
+        !unasked.join("asked").exists(),
+        "no model is asked of a commit"
+    );
+}
+
+#[test]
+fn git_asks_the_model_of_the_code_at_the_premises_commit_in_a_folder_it_then_removes() {
+    let path = std::env::var_os("PATH").unwrap();
+    let (dir, [first, _, _]) = repository("premised");
+    let accepts = model("premised", &replied("accept"));
+    let commit = format!("master of {} has reached commit {first}", dir.display());
+    assert_eq!(
+        run(
+            GIT,
+            searched(&accepts, &path),
+            &[
+                record("statement", ""),
+                record("premise", &commit),
+                record("conclusion", "run takes no lease"),
+            ]
+            .concat()
+        ),
+        (Some(0), "3 and 4 share no factor\naccept\n".to_owned())
+    );
+    assert_eq!(
+        std::fs::read_to_string(accepts.join("seen")).unwrap(),
+        "fn run() {}\n",
+        "the model's folder holds the files of the premise's commit, not of master"
+    );
+    let folder = std::fs::read_to_string(accepts.join("cwd")).unwrap();
+    assert!(!Path::new(folder.trim()).exists(), "{folder}");
+    let args = std::fs::read_to_string(accepts.join("args")).unwrap();
+    assert!(
+        args.contains("\n--tools\nRead,Grep,Glob\n--restricted\n"),
+        "{args}"
+    );
+    let asked = std::fs::read_to_string(accepts.join("asked")).unwrap();
+    assert!(
+        asked.contains(&format!("files of commit {first}"))
+            && asked.ends_with("\n\nConclusion: run takes no lease\n"),
+        "{asked}"
+    );
+}
+
+#[test]
+fn git_gives_no_verdict_on_a_claim_with_premises_that_names_no_commit() {
+    let path = std::env::var_os("PATH").unwrap();
+    let unasked = model("uncommitted", &replied("accept"));
+    assert_eq!(
+        run(
+            GIT,
+            searched(&unasked, &path),
+            &[
+                record("statement", ""),
+                record("premise", "run takes a lease"),
+                record("conclusion", "run is safe"),
+            ]
+            .concat()
+        )
+        .0,
+        Some(2)
+    );
+    assert!(!unasked.join("asked").exists());
 }

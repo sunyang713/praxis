@@ -1,5 +1,6 @@
 use serde::Deserialize;
 use std::io::Write;
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 pub struct Context {
@@ -89,6 +90,70 @@ pub fn premised(claim: &Context) -> Option<String> {
     })
 }
 
+pub fn ask(
+    model: &str,
+    effort: &str,
+    tools: &str,
+    dir: &Path,
+    asked: &str,
+) -> std::io::Result<(u8, String)> {
+    let schema = serde_json::json!({
+        "type": "object",
+        "properties": {
+            "reasons": {"type": "string"},
+            "verdict": {"enum": VERDICTS.map(|(word, _)| word)},
+        },
+        "required": ["reasons", "verdict"],
+        "additionalProperties": false,
+    });
+    let mut claude = Command::new("claude")
+        .current_dir(dir)
+        .args(["-p", "--model", model, "--effort", effort])
+        .args(["--system-prompt", "", "--tools", tools, "--restricted"])
+        .args(["--safe-mode", "--setting-sources", "", "--strict-mcp-config"])
+        .args(["--no-session-persistence", "--output-format", "json"])
+        .args(["--json-schema", &schema.to_string()])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()?;
+    claude
+        .stdin
+        .take()
+        .ok_or_else(|| std::io::Error::other("claude spawned without a stdin pipe"))?
+        .write_all(asked.as_bytes())?;
+    let ended = claude.wait_with_output()?;
+    let reply = serde_json::from_slice::<Reply>(&ended.stdout);
+    Ok(reply
+        .as_ref()
+        .ok()
+        .filter(|reply| ended.status.success() && !reply.is_error)
+        .and_then(|reply| {
+            VERDICTS
+                .iter()
+                .find(|(word, _)| *word == reply.structured_output.verdict)
+                .map(|(word, code)| {
+                    (
+                        *code,
+                        format!("{}\n{word}", reply.structured_output.reasons),
+                    )
+                })
+        })
+        .unwrap_or_else(|| {
+            (
+                2,
+                format!(
+                    "{}\nno verdict: claude {}, {}",
+                    String::from_utf8_lossy(&ended.stdout),
+                    ended.status,
+                    reply.as_ref().map_or_else(
+                        |e| e.to_string(),
+                        |reply| format!("is_error {}", reply.is_error)
+                    )
+                ),
+            )
+        }))
+}
+
 pub fn judge(
     context: &[u8],
     model: &str,
@@ -97,62 +162,7 @@ pub fn judge(
     judges: &str,
 ) -> std::io::Result<(u8, String)> {
     match self::context(context).as_ref().and_then(question) {
-        Some(asked) => {
-            let schema = serde_json::json!({
-                "type": "object",
-                "properties": {
-                    "reasons": {"type": "string"},
-                    "verdict": {"enum": VERDICTS.map(|(word, _)| word)},
-                },
-                "required": ["reasons", "verdict"],
-                "additionalProperties": false,
-            });
-            let mut claude = Command::new("claude")
-                .args(["-p", "--model", model, "--effort", effort])
-                .args(["--system-prompt", "", "--tools", "", "--safe-mode"])
-                .args(["--setting-sources", "", "--strict-mcp-config"])
-                .args(["--no-session-persistence", "--output-format", "json"])
-                .args(["--json-schema", &schema.to_string()])
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .spawn()?;
-            claude
-                .stdin
-                .take()
-                .ok_or_else(|| std::io::Error::other("claude spawned without a stdin pipe"))?
-                .write_all(asked.as_bytes())?;
-            let ended = claude.wait_with_output()?;
-            let reply = serde_json::from_slice::<Reply>(&ended.stdout);
-            Ok(reply
-                .as_ref()
-                .ok()
-                .filter(|reply| ended.status.success() && !reply.is_error)
-                .and_then(|reply| {
-                    VERDICTS
-                        .iter()
-                        .find(|(word, _)| *word == reply.structured_output.verdict)
-                        .map(|(word, code)| {
-                            (
-                                *code,
-                                format!("{}\n{word}", reply.structured_output.reasons),
-                            )
-                        })
-                })
-                .unwrap_or_else(|| {
-                    (
-                        2,
-                        format!(
-                            "{}\nno verdict: claude {}, {}",
-                            String::from_utf8_lossy(&ended.stdout),
-                            ended.status,
-                            reply.as_ref().map_or_else(
-                                |e| e.to_string(),
-                                |reply| format!("is_error {}", reply.is_error)
-                            )
-                        ),
-                    )
-                }))
-        }
+        Some(asked) => ask(model, effort, "", Path::new("."), &asked),
         None => Ok((2, judges.to_owned())),
     }
 }

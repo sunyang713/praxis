@@ -1,5 +1,5 @@
 CARGO := cargo
-MACHINES := follows oracle what-if
+MACHINES := follows git oracle what-if
 
 test:
 	$(CARGO) nextest run --release --workspace

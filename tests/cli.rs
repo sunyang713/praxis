@@ -400,3 +400,87 @@ fn a_run_holds_its_lease_after_its_worker_is_killed() {
         "the lease ends when the run ends"
     );
 }
+
+#[test]
+fn hook_revises_the_claim_of_a_branchs_commit_that_is_assigned_to_the_machine() {
+    let root = root("hook");
+    let me = keyed(&root.join("home"));
+    let project = root.join("project");
+    let repository = root.join("repository");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::create_dir_all(&repository).unwrap();
+    let git = |args: &[&str]| -> String {
+        let ran = Command::new("git")
+            .arg("-C")
+            .arg(&repository)
+            .args(["-c", "user.name=praxis", "-c", "user.email=praxis@example.com"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(ran.status.success(), "git {args:?}: {ran:?}");
+        String::from_utf8(ran.stdout).unwrap().trim().to_owned()
+    };
+    git(&["init", "-q", "-b", "master"]);
+    git(&["commit", "-q", "--allow-empty", "-m", "first"]);
+    let first = git(&["rev-parse", "HEAD"]);
+    let mut store = praxis_core::open(&project).unwrap();
+    let reaching = |commit: &str| {
+        format!(
+            "master of {} has reached commit {commit}",
+            repository.display()
+        )
+    };
+    let reached = claim(&mut store, &me, &stated(&reaching(&first)));
+    let unassigned = claim(&mut store, &me, &stated(&reaching(&"0".repeat(40))));
+    let conclusion = claim(&mut store, &me, &stated("run takes no lease"));
+    let premised = claim(&mut store, &me, &gives(&[&reached], Some(&conclusion)));
+    let script = "#!/bin/sh\nexit 0\n";
+    std::fs::write(project.join("git"), script).unwrap();
+    let machine = praxis_core::hash(script.as_bytes());
+    let (_, err, code) = praxis(&root, &project, &["trust", "git"]);
+    assert_eq!(code, Some(0), "{err}");
+    let (_, err, code) = praxis(&root, &project, &["assign", &reached, "git"]);
+    assert_eq!(code, Some(0), "{err}");
+    let hook = |root: &Path| {
+        praxis(
+            root,
+            &project,
+            &["hook", "git", &repository.display().to_string(), "master"],
+        )
+    };
+    assert_eq!(
+        hook(&root),
+        ("nothing to revise\n".to_owned(), String::new(), Some(0)),
+        "the store already holds master's commit"
+    );
+    git(&["commit", "-q", "--allow-empty", "-m", "second"]);
+    let second = git(&["rev-parse", "HEAD"]);
+    let (made, err, code) = hook(&root);
+    assert_eq!(code, Some(0), "{err}");
+    let made = made.trim().to_owned();
+    let read = praxis_core::reconcile(
+        &store,
+        &praxis_core::last(&store).unwrap(),
+        &BTreeSet::new(),
+        &BTreeSet::from([machine.clone()]),
+        &BTreeSet::from([me.key.clone()]),
+    )
+    .unwrap();
+    assert_eq!(
+        read.claims[&made].statement,
+        reaching(&second).into_bytes(),
+        "the revision states the branch's new commit"
+    );
+    assert!(
+        read.revision.contains(&(made.clone(), reached.clone()))
+            && !read.revision.contains(&(made.clone(), unassigned.clone())),
+        "the revision supersedes the claim of an earlier commit assigned to the machine alone: {:?}",
+        read.revision
+    );
+    assert!(
+        read.premise.iter().any(|(claim, premise)| *premise == made && *claim != premised),
+        "the claim that named the earlier commit is built again with the revision"
+    );
+    assert!(read.assignment.contains(&(made.clone(), machine.clone())));
+    assert_eq!(hook(&root).0, "nothing to revise\n");
+}

@@ -1,19 +1,21 @@
 use crate::Worker;
 use praxis_core::{
-    Cause, Reason, Reconciliation, Term, action, assign, diff, discover, last, leases, open,
+    Cause, Claim, Reason, Reconciliation, Revision, Term, action, assign, diff, discover, last,
+    leases, open, query, revise,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::error::Error;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::process::ExitCode;
+use std::process::{Command, ExitCode};
 
 const USAGE: &str = "usage: praxis work [--store DIR] [--tag TAG] [QUERY]
        praxis diff [--store DIR] [--tag TAG] [--with TAG] [<first action> [<second action>]]
        praxis trust [--tag TAG] <machine file, machine hash, key file, or key:ID>...
        praxis distrust [--tag TAG] <machine file, machine hash, key file, or key:ID>...
-       praxis assign [--store DIR] <claim> <machine file or hash>";
+       praxis assign [--store DIR] <claim> <machine file or hash>
+       praxis hook [--store DIR] [--tag TAG] <machine file or hash> <repository> <branch>";
 
 #[derive(Clone, Debug, Default)]
 struct Options {
@@ -232,6 +234,63 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 let machine = crate::machine(machine, &start)?;
                 let assigned = crate::by(&me?, |by| assign(&mut store, claim, &machine, by))?;
                 Ok((vec![assigned], Clean::Yes))
+            }
+            ("hook", [machine, repository, branch]) => {
+                let machine = crate::id(&crate::machine(machine, &start)?);
+                let tip = format!("refs/heads/{branch}");
+                let head = Command::new("git")
+                    .args(["-C", repository, "rev-parse", "--verify", "--end-of-options"])
+                    .arg(format!("{tip}^{{commit}}"))
+                    .output()?;
+                let commit = head
+                    .status
+                    .success()
+                    .then(|| String::from_utf8_lossy(&head.stdout).trim().to_owned())
+                    .ok_or_else(|| {
+                        format!(
+                            "git rev-parse {tip}: {}",
+                            String::from_utf8_lossy(&head.stderr).trim()
+                        )
+                    })?;
+                let stated = format!("{branch} of {repository} has reached commit ");
+                let read = crate::read(
+                    &store,
+                    &last(&store)?,
+                    &leases(&store)?,
+                    &crate::trusted(&home, tag, &me)?,
+                )?;
+                let earlier: Vec<String> = query(
+                    &read,
+                    &format!("(intersect current (image (converse assignment) \"{machine}\"))")
+                        .parse::<Term>()?,
+                )?
+                .into_iter()
+                .filter(|id| {
+                    read.claims.get(id).is_some_and(|entry| {
+                        entry.premises.is_empty()
+                            && entry
+                                .statement
+                                .strip_prefix(stated.as_bytes())
+                                .is_some_and(|named| named != commit.as_bytes())
+                    })
+                })
+                .collect();
+                if earlier.is_empty() {
+                    Ok((vec!["nothing to revise".to_owned()], Clean::Yes))
+                } else {
+                    let made = crate::by(&me?, |by| {
+                        revise(
+                            &mut store,
+                            &Revision::Claim(Claim {
+                                statement: format!("{stated}{commit}").into_bytes(),
+                                ..Claim::default()
+                            }),
+                            &earlier,
+                            by,
+                        )
+                    })?;
+                    Ok((vec![made], Clean::Yes))
+                }
             }
             _ => Err(USAGE.into()),
         }

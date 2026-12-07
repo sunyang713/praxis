@@ -8,6 +8,7 @@ const USAGE: &str = "usage: praxis tui [--store DIR]
        praxis trust [--tag TAG] <machine file, machine hash, key file, or key:ID>...
        praxis distrust [--tag TAG] <machine file, machine hash, key file, or key:ID>...
        praxis assign [--store DIR] <claim> <machine file or hash>
+       praxis hook [--store DIR] [--tag TAG] <machine file or hash> <repository> <branch>
 ";
 
 fn main() -> ExitCode {
@@ -19,6 +20,7 @@ fn main() -> ExitCode {
         ("trust", |args| cli::main("trust", args)),
         ("distrust", |args| cli::main("distrust", args)),
         ("assign", |args| cli::main("assign", args)),
+        ("hook", |args| cli::main("hook", args)),
     ];
     let args: Vec<String> = std::env::args().skip(1).collect();
     args.split_first()
