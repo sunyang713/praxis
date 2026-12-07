@@ -83,13 +83,14 @@ claude mcp add praxis -- praxis mcp
 codex mcp add praxis -- praxis mcp
 ```
 
-The server offers two tools: `query` reads the store, and `mutate` writes to it. The folder [`plugin/`](plugin) is a Claude Code plugin whose skill `praxis:author` has a session write claims by SPEC's author's loop: `claude --plugin-dir plugin`.
+The server offers two tools: `query` reads the store, and `mutate` writes to it. The folder [`plugin/`](plugin) is a Claude Code plugin that starts this server and whose skill `praxis:author` has a session write claims by SPEC's author's loop: `claude --plugin-dir plugin`.
 
 ## Further reading
 
 | File | Holds |
 |---|---|
 | [SPEC.md](SPEC.md) | The design, derived from nine statements |
+| [vectors/](vectors) | Claims and signed actions, each in a file named by its id, the SHA-256 of the file's bytes, and `key.pub`, the key that signed the actions |
 | [AGENTS.md](AGENTS.md) | Instructions for a coding agent that works on Praxis |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | What an outside contribution needs |
 
