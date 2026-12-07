@@ -4,6 +4,9 @@ MACHINES := follows git oracle what-if
 test:
 	$(CARGO) nextest run --release --workspace
 
+licenses:
+	$(CARGO) deny --workspace check licenses
+
 toolchain:
 	@$(CARGO) -vV
 	@$(CARGO) nextest --version
@@ -23,4 +26,4 @@ install: target/release/praxis
 	done
 
 .FORCE:
-.PHONY: test toolchain install .FORCE
+.PHONY: test licenses toolchain install .FORCE
