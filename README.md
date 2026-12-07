@@ -61,14 +61,20 @@ A command opens the nearest `.praxis/` above the directory it runs in, or `~/.pr
 | `praxis claim --premise <claim>...` | Writes a claim that its premises are not all true |
 | `praxis revise ... --supersedes <claim>...` | Writes a revision of a claim or a machine |
 | `praxis assign <claim> <machine>` | Assigns a machine to judge a claim |
+| `praxis withdraw <assign action>...` | Removes those assignments |
 | `praxis work [QUERY]` | Runs each trusted machine on the claims ready for it, and signs the verdicts with your key |
 | `praxis query '<query>'` | Reads the store, such as `'(accepted *)'` |
 | `praxis diff` | Shows what one reading has made worse than another |
 | `praxis trust` and `praxis distrust` | Change which machines and keys a tag trusts |
-| `praxis hook <machine> <repository> <branch>` | Writes a revision when the branch reaches a new commit |
 | `praxis mcp` | Serves the store to a model's session over MCP |
 
 `praxis` with no command prints every option. A tag is a file in `~/.config/praxis/tags/` that lists machines and keys. Without one, the tag `default` trusts your own key and the machine that asks you.
+
+## Git's hook and a command machine
+
+A repository enters a store as one claim, "<branch> of <repository> has reached commit <hash>", which git's machine judges, where the repository is the path that `git rev-parse --path-format=absolute --git-common-dir` prints. Git's hook is the file [`git/reference-transaction`](git/reference-transaction): copied into the repository's `hooks/` folder, with `git config praxis.store <store>` and `git config praxis.machine $PREFIX/libexec/praxis/git`, it revises that claim each time the branch moves, through `praxis query` and `praxis revise`.
+
+A command machine is a copy of `$PREFIX/libexec/praxis/command` whose last line is `command: <command>`. It judges a claim whose one premise is a repository's commit claim by running the command in the files of that commit, and it accepts when the command exits 0.
 
 ## With Claude Code or Codex
 
@@ -77,7 +83,7 @@ claude mcp add praxis -- praxis mcp
 codex mcp add praxis -- praxis mcp
 ```
 
-The server offers two tools: `query` reads the store, and `mutate` writes to it.
+The server offers two tools: `query` reads the store, and `mutate` writes to it. The folder [`plugin/`](plugin) is a Claude Code plugin whose skill `praxis:author` has a session write claims by SPEC's author's loop: `claude --plugin-dir plugin`.
 
 ## Further reading
 

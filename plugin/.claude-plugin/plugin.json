@@ -1,0 +1,6 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "praxis",
+  "version": "0.0.0",
+  "description": "Write claims and assignments into a Praxis store as its author, through the store's MCP server."
+}
