@@ -4,11 +4,11 @@ pub mod tui;
 pub mod work;
 
 use praxis_core::{
-    Cause, Key, Machine, Name, Reason, Reconciliation, Store, Term, Verdict, context, diff, last,
-    lease, leases, query, reconcile, sign,
+    Key, Machine, Name, Reconciliation, Store, Term, Verdict, context, last, lease, leases, query,
+    reconcile, sign,
 };
 use ssh_key::{HashAlg, PublicKey};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::error::Error;
 use std::fs::File;
 use std::io::{ErrorKind, Write};
@@ -21,8 +21,6 @@ use work::End;
 pub const LIMIT: Duration = Duration::from_secs(90 * 60);
 
 pub const TAG: &str = "default";
-
-pub const UNCHANGED: &str = "nothing made worse";
 
 const PERSON: &[u8] = include_bytes!(env!("PRAXIS_PERSON"));
 
@@ -171,90 +169,6 @@ pub fn counted(read: &Reconciliation, machine: &str) -> String {
             "verdict"
         )
     )
-}
-
-pub fn worse(first: &Reconciliation, second: &Reconciliation) -> Vec<String> {
-    let worse = diff(first, second);
-    let stated = |claim: &String| {
-        let read = if second.claims.contains_key(claim) {
-            second
-        } else {
-            first
-        };
-        read.claims.get(claim).map_or_else(
-            || abbrev(claim),
-            |entry| {
-                if entry.premises.is_empty() {
-                    String::from_utf8_lossy(&entry.statement).into_owned()
-                } else {
-                    label(read, claim)
-                }
-            },
-        )
-    };
-    worse
-        .iter()
-        .filter(|one| match &one.reason {
-            Reason::NoLongerAccepted => true,
-            Reason::Contradiction { not, .. } => worse
-                .iter()
-                .filter(|other| {
-                    matches!(&other.reason, Reason::Contradiction { not: same, .. } if same == not)
-                })
-                .max_by_key(|other| {
-                    second.order.iter().position(|id| *id == other.claim)
-                })
-                .is_some_and(|shown| shown.claim == one.claim),
-        })
-        .flat_map(|one| {
-            let causes: BTreeMap<String, BTreeSet<String>> = one
-                .cause
-                .iter()
-                .map(|cause| match cause {
-                    Cause::Revision { revision, .. } => (stated(revision), None),
-                    Cause::Verdict { claim, machine }
-                    | Cause::Machine { claim, machine }
-                    | Cause::Key { claim, machine, .. } => {
-                        (stated(claim), Some(abbrev(machine)))
-                    }
-                })
-                .fold(BTreeMap::new(), |causes, (claim, machine)| {
-                    let machines: BTreeSet<String> = causes
-                        .get(&claim)
-                        .into_iter()
-                        .flatten()
-                        .cloned()
-                        .chain(machine)
-                        .collect();
-                    causes.into_iter().chain([(claim, machines)]).collect()
-                });
-            [
-                stated(&one.claim),
-                match &one.reason {
-                    Reason::NoLongerAccepted => "  no longer follows".to_owned(),
-                    Reason::Contradiction { with, .. } => format!(
-                        "  cannot stand with: {}",
-                        with.iter().map(stated).collect::<Vec<_>>().join(" · ")
-                    ),
-                },
-                format!(
-                    "  cause: {}",
-                    causes
-                        .iter()
-                        .map(|(claim, machines)| if machines.is_empty() {
-                            claim.clone()
-                        } else {
-                            format!(
-                                "{claim} (accepted by {})",
-                                machines.iter().cloned().collect::<Vec<_>>().join(", ")
-                            )
-                        })
-                        .collect::<Vec<_>>()
-                        .join(" · ")
-                ),
-            ]
-        })
-        .collect()
 }
 
 pub fn plural(count: usize, noun: &str) -> String {

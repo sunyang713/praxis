@@ -42,8 +42,6 @@ Every claim with no premises that the loop writes, other than the claim the pers
 
 The author writes a revision, `mutate` with `supersedes`, only where the person says what moved, or where a machine rejected a claim with premises because a section now states other propositions. Git's hook alone revises a repository's commit claim.
 
-Each reply of `mutate` ends with what its act made worse in the session's tag: each claim no longer accepted or newly in a contradiction, with its reason and its cause, or `nothing made worse`. The author tells the person each claim a reply names.
-
 ## A repository
 
 A repository enters the store as one claim, `<branch> of <repository> has reached commit <hash>`, where `<repository>` is what `git -C <folder> rev-parse --path-format=absolute --git-common-dir` prints and `<hash>` is what `git -C <folder> rev-parse <branch>` prints. Before writing one, the author searches with `query {q: "(intersect current (match \"<branch> of <repository> has reached commit\"))"}` and names the claim the store holds, since git's hook revises that claim when the branch moves. The author writes a new one only where the store holds none, and assigns git's machine to it.
