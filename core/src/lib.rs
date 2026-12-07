@@ -14,7 +14,9 @@ pub use act::{Key, Machine, Revision, assign, claim, revise, sign, withdraw};
 pub use context::context;
 pub use entry::{Action, Claim, Type, Verdict};
 pub use query::{Name, Order, Relation, Set, Term, Unknown, query};
-pub use reconcile::{Cause, Provenance, Reason, Reconciliation, Worse, accepted, diff, reconcile};
+pub use reconcile::{
+    Cause, Provenance, Reason, Reconciliation, Worse, accepted, diff, provenance, reconcile,
+};
 pub use store::cas::{hash, hex};
 pub use store::live::{Lease, lease, leases};
 pub use store::{Store, action, discover, last, open};

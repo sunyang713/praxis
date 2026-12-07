@@ -678,6 +678,73 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                 })
                 .collect(),
         ))
+        .chain({
+            let accepted = reconciliation
+                .sets
+                .get("accepted")
+                .cloned()
+                .unwrap_or_default();
+            match (
+                reconciliation.claims.contains_key(member),
+                accepted.contains(member),
+            ) {
+                (true, true) => {
+                    let held = praxis_core::provenance(reconciliation, &accepted, member);
+                    field(
+                        "accepted by".to_owned(),
+                        held.keys
+                            .iter()
+                            .map(|(on, machine, key)| {
+                                refer(
+                                    on,
+                                    vec![Span::styled(format!("key {} ", crate::abbrev(key)), DIM)],
+                                    vec![Span::raw(format!(" by {}", crate::abbrev(machine)))],
+                                )
+                            })
+                            .collect(),
+                    )
+                    .into_iter()
+                    .chain(field(
+                        "longest chain".to_owned(),
+                        vec![text(vec![Span::raw(held.chain.to_string())])],
+                    ))
+                    .chain(field(
+                        "contested".to_owned(),
+                        held.contested
+                            .iter()
+                            .map(|claim| refer(claim, Vec::new(), Vec::new()))
+                            .collect(),
+                    ))
+                    .chain(field(
+                        "depends on".to_owned(),
+                        crate::without(reconciliation, member)
+                            .into_iter()
+                            .flat_map(|(which, claims)| {
+                                claims
+                                    .into_iter()
+                                    .map(|claim| {
+                                        refer(
+                                            &claim,
+                                            vec![Span::styled(format!("{which} "), DIM)],
+                                            Vec::new(),
+                                        )
+                                    })
+                                    .collect::<Vec<_>>()
+                            })
+                            .collect(),
+                    ))
+                    .collect::<Vec<_>>()
+                }
+                (true, false) => Vec::new(),
+                (false, _) => field(
+                    "verdicts".to_owned(),
+                    vec![text(vec![Span::raw(crate::counted(
+                        reconciliation,
+                        member,
+                    ))])],
+                ),
+            }
+        })
         .chain(field(
             "history".to_owned(),
             reconciliation

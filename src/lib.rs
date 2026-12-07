@@ -98,22 +98,80 @@ pub fn reading(read: &Reconciliation, id: &str) -> String {
                 |(revision, _)| format!("replaced by {}", label(read, revision)),
             )
     } else {
-        [
-            Some(if within("accepted") {
+        std::iter::once(Some(
+            if within("accepted") {
                 "accepted"
             } else {
                 "not accepted"
-            }),
-            within("contested").then_some("contested"),
-            within("contradiction").then_some("in a contradiction"),
-            within("unsigned").then_some("unsigned"),
-            within("leased").then_some("leased"),
-        ]
-        .into_iter()
+            }
+            .to_owned(),
+        ))
+        .chain(without(read, id).into_iter().map(|(which, claims)| {
+            Some(format!(
+                "not accepted without {which} {}",
+                labels(read, &claims)
+            ))
+        }))
+        .chain([
+            within("contested").then(|| "contested".to_owned()),
+            within("contradiction").then(|| "in a contradiction".to_owned()),
+            within("unsigned").then(|| "unsigned".to_owned()),
+            within("leased").then(|| "leased".to_owned()),
+        ])
         .flatten()
         .collect::<Vec<_>>()
         .join(", ")
     }
+}
+
+pub fn without(read: &Reconciliation, id: &str) -> Vec<(&'static str, BTreeSet<String>)> {
+    let set = |name: &str| read.sets.get(name).cloned().unwrap_or_default();
+    let accepted = set("accepted");
+    let held = praxis_core::provenance(read, &accepted, id);
+    let itself = BTreeSet::from([id.to_owned()]);
+    let reached: BTreeSet<String> = held
+        .rests
+        .iter()
+        .flat_map(|(at, to)| [at.clone(), to.clone()])
+        .collect();
+    [
+        ("the contested", &held.contested - &itself),
+        (
+            "the contradiction's",
+            &(&reached & &set("contradiction")) - &itself,
+        ),
+    ]
+    .into_iter()
+    .filter(|(_, claims)| {
+        accepted.contains(id)
+            && !claims.is_empty()
+            && !praxis_core::accepted(read, &(&set("current") - claims)).contains(id)
+    })
+    .collect()
+}
+
+pub fn counted(read: &Reconciliation, machine: &str) -> String {
+    let contested = read.sets.get("contested").cloned().unwrap_or_default();
+    let by = |verdicts: &BTreeSet<(String, String)>| -> BTreeSet<String> {
+        verdicts
+            .iter()
+            .filter(|(_, judge)| judge == machine)
+            .map(|(claim, _)| claim.clone())
+            .collect()
+    };
+    let (accepts, rejects) = (by(&read.accept), by(&read.reject));
+    let counted = |count: usize, noun: &str| {
+        format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
+    };
+    format!(
+        "{}, {}, and {} on contested claims",
+        counted(accepts.len(), "accept"),
+        counted(rejects.len(), "reject"),
+        counted(
+            accepts.intersection(&contested).count() + rejects.intersection(&contested).count(),
+            "verdict"
+        )
+    )
 }
 
 pub fn labels<'a>(read: &Reconciliation, ids: impl IntoIterator<Item = &'a String>) -> String {

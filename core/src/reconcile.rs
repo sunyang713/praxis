@@ -374,6 +374,9 @@ pub struct Provenance {
     pub rests: BTreeSet<(String, String)>,
     pub ends: BTreeSet<String>,
     pub accepts: BTreeSet<(String, String)>,
+    pub keys: BTreeSet<(String, String, String)>,
+    pub chain: usize,
+    pub contested: BTreeSet<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -411,7 +414,29 @@ pub struct Worse {
     pub cause: BTreeSet<Cause>,
 }
 
-fn provenance(
+fn chain(
+    rests: &BTreeSet<(String, String)>,
+    premise: &BTreeSet<(String, String)>,
+    from: &str,
+    seen: &BTreeSet<String>,
+) -> usize {
+    rests
+        .iter()
+        .filter(|(at, to)| at == from && !seen.contains(to))
+        .map(|(at, to)| {
+            usize::from(premise.contains(&(at.clone(), to.clone())))
+                + chain(
+                    rests,
+                    premise,
+                    to,
+                    &seen.iter().cloned().chain([to.clone()]).collect(),
+                )
+        })
+        .max()
+        .unwrap_or(0)
+}
+
+pub fn provenance(
     reconciliation: &Reconciliation,
     accepted: &BTreeSet<String>,
     claim: &str,
@@ -456,6 +481,39 @@ fn provenance(
     });
     let rests = rests_of(&reached);
     Provenance {
+        keys: reconciliation
+            .actions
+            .iter()
+            .filter_map(|action| match &action.r#type {
+                Type::Sign {
+                    claim,
+                    machine,
+                    verdict: Verdict::Accept,
+                } => (reached.contains(claim)
+                    && reconciliation.machines.contains(machine)
+                    && reconciliation.keys.contains(&action.key))
+                .then(|| (claim.clone(), machine.clone(), action.key.clone())),
+                Type::Sign { .. }
+                | Type::Claim { .. }
+                | Type::Revise { .. }
+                | Type::Assign { .. }
+                | Type::Withdraw { .. } => None,
+            })
+            .collect(),
+        chain: chain(
+            &rests,
+            &reconciliation.premise,
+            claim,
+            &BTreeSet::from([claim.to_owned()]),
+        ),
+        contested: reached
+            .iter()
+            .filter(|claim| {
+                reconciliation.accept.iter().any(|(on, _)| on == *claim)
+                    && reconciliation.reject.iter().any(|(on, _)| on == *claim)
+            })
+            .cloned()
+            .collect(),
         ends: reached
             .iter()
             .filter(|claim| signed.contains(claim) && !rests.iter().any(|(from, _)| from == *claim))

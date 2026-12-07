@@ -382,3 +382,51 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
         Err(Error::NoAction("no such action".to_owned()).to_string())
     );
 }
+
+#[test]
+fn a_provenance_holds_the_keys_of_its_accepts_its_longest_chain_and_its_contested_claims() {
+    let mut store = store("reconcile-provenance", std::process::id());
+    let writer = writer();
+    let (person, calculator) = (machine("person"), machine("calculator"));
+    let [a, b, c, d] = ["a", "b", "c", "d"].map(|text| claim(&mut store, &stated(text)));
+    let first = claim(&mut store, &gives(&[&a], Some(&b)));
+    let second = claim(&mut store, &gives(&[&b, &d], Some(&c)));
+    accept(&mut store, &[&first, &second], &calculator);
+    accept(&mut store, &[&a, &d], &person);
+    let read = now(&store, &[&person, &calculator], &[&writer]);
+    let held = crate::provenance(&read, &accepted(&read), &c);
+    assert_eq!(
+        (held.chain, held.contested.clone()),
+        (2, BTreeSet::new()),
+        "the chain under c runs through b down to a, two premises long"
+    );
+    assert_eq!(
+        held.keys,
+        [
+            (&a, &person),
+            (&d, &person),
+            (&first, &calculator),
+            (&second, &calculator)
+        ]
+        .into_iter()
+        .map(|(claim, machine)| (claim.clone(), id(machine), writer.id.clone()))
+        .collect()
+    );
+    sign(&mut store, &a, &calculator, Verdict::Reject, &writer);
+    let read = now(&store, &[&person, &calculator], &[&writer]);
+    assert_eq!(
+        crate::provenance(&read, &accepted(&read), &c).contested,
+        set(&[&a])
+    );
+    assert_eq!(
+        crate::provenance(&read, &accepted(&read), &first).chain,
+        1,
+        "the provenance of a claim with premises runs down to its premises"
+    );
+    let unsupported = claim(&mut store, &stated("e"));
+    let read = now(&store, &[&person, &calculator], &[&writer]);
+    assert_eq!(
+        crate::provenance(&read, &accepted(&read), &unsupported),
+        crate::Provenance::default()
+    );
+}

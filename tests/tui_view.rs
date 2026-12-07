@@ -1828,6 +1828,7 @@ fn the_detail_pairs_each_relation_with_its_of_and_a_clause_is_drawn_in_horn_form
             "revision of",
             "assignment of",
             "signed verdict",
+            "verdicts",
             "history"
         ],
         "{machines:#?}"

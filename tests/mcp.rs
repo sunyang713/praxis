@@ -304,6 +304,94 @@ fn a_session_claims_assigns_trusts_works_and_revises() {
 }
 
 #[test]
+fn a_claim_shows_its_provenance_and_what_it_is_not_accepted_without() {
+    let (mut store, dir) = store("provenance");
+    std::fs::write(dir.join("accepts"), "#!/bin/sh\nexit 0\n").unwrap();
+    std::fs::write(dir.join("rejects"), "#!/bin/sh\nexit 1\n").unwrap();
+    let accepts = praxis_core::hash(b"#!/bin/sh\nexit 0\n");
+    let rejects = praxis_core::hash(b"#!/bin/sh\nexit 1\n");
+    let me = praxis::person(&dir.join("home")).unwrap();
+    let s = [
+        json!({"statement": "a"}),
+        json!({"statement": "b"}),
+        json!({"premises": ["px-1"], "conclusion": "px-2"}),
+        json!({"id": "px-1", "machine": "accepts"}),
+        json!({"id": "px-1", "machine": "rejects"}),
+        json!({"id": "px-3", "machine": "accepts"}),
+        json!({"trust": ["accepts", "rejects"]}),
+        json!({"work": "*"}),
+    ]
+    .iter()
+    .fold(session(&dir), |s, arguments| {
+        ok(&mut store, s, "mutate", arguments).0
+    });
+    let (s, all) = ok(&mut store, s, "query", &json!({"q": "*"}));
+    assert_eq!(
+        body(&all),
+        [
+            "px-1 [accepted, contested] a",
+            "px-2 [accepted, not accepted without the contested px-1] b",
+            "px-3 [accepted] {px-1} ⇒ px-2",
+        ],
+        "b follows only through a, which is contested; the claim with premises has its own accept"
+    );
+    let (_, shown) = ok(&mut store, s, "query", &json!({"id": "px-2"}));
+    let line = |label: &str| {
+        shown
+            .lines()
+            .find_map(|line| line.strip_prefix(label))
+            .unwrap_or_else(|| panic!("no {label}: {shown}"))
+            .to_owned()
+    };
+    let by = |machine: &str| {
+        format!(
+            "by the machine {} under the key {}",
+            &machine[..8],
+            &me.key[..8]
+        )
+    };
+    assert_eq!(
+        line("accepted by: ")
+            .split("; ")
+            .map(str::to_owned)
+            .collect::<std::collections::BTreeSet<_>>(),
+        [
+            format!("px-1 {}", by(&accepts)),
+            format!("px-3 {}", by(&accepts))
+        ]
+        .into_iter()
+        .collect()
+    );
+    assert_eq!(line("longest chain of premises: "), "1");
+    assert_eq!(
+        line("contested in its provenance: ")
+            .strip_prefix("px-1 (")
+            .and_then(|verdicts| verdicts.strip_suffix(')'))
+            .map(|verdicts| verdicts
+                .split(", ")
+                .map(str::to_owned)
+                .collect::<std::collections::BTreeSet<_>>()),
+        Some(
+            [
+                format!("accept {}", by(&accepts)),
+                format!("reject {}", by(&rejects))
+            ]
+            .into_iter()
+            .collect()
+        ),
+        "each contested claim is shown with the machine and the key of each of its verdicts"
+    );
+    assert_eq!(
+        line("machines in its provenance: "),
+        format!(
+            "{}, 2 accepts, 0 rejects, and 1 verdict on contested claims",
+            &accepts[..8]
+        ),
+        "a machine's counts are shown beside the claim, and no machine is ranked"
+    );
+}
+
+#[test]
 fn each_refusal_names_the_fix() {
     let (mut store, dir) = store("refusals");
     let refused = |store: &mut Store, session: Session, tool: &str, arguments: Value| {

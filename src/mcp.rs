@@ -168,8 +168,81 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
             .iter()
             .map(|machine| crate::abbrev(machine))
             .collect();
+        let held = praxis_core::provenance(
+            read,
+            &read.sets.get("accepted").cloned().unwrap_or_default(),
+            claim,
+        );
+        let listed = |lines: Vec<String>| {
+            if lines.is_empty() {
+                "—".to_owned()
+            } else {
+                lines.join("; ")
+            }
+        };
+        let judges: BTreeSet<&String> = held.accepts.iter().map(|(_, machine)| machine).collect();
+        let provenance = format!(
+            "accepted by: {}\nlongest chain of premises: {}\ncontested in its provenance: {}\nmachines in its provenance: {}",
+            listed(
+                held.keys
+                    .iter()
+                    .map(|(on, machine, key)| format!(
+                        "{} by the machine {} under the key {}",
+                        crate::label(read, on),
+                        crate::abbrev(machine),
+                        crate::abbrev(key)
+                    ))
+                    .collect()
+            ),
+            held.chain,
+            listed(
+                held.contested
+                    .iter()
+                    .map(|contested| format!(
+                        "{} ({})",
+                        crate::label(read, contested),
+                        read.actions
+                            .iter()
+                            .filter_map(|action| match &action.r#type {
+                                Type::Sign {
+                                    claim: on,
+                                    machine,
+                                    verdict,
+                                } => (on == contested
+                                    && read.machines.contains(machine)
+                                    && read.keys.contains(&action.key))
+                                .then(|| format!(
+                                    "{} by the machine {} under the key {}",
+                                    match verdict {
+                                        Verdict::Accept => "accept",
+                                        Verdict::Reject => "reject",
+                                    },
+                                    crate::abbrev(machine),
+                                    crate::abbrev(&action.key)
+                                )),
+                                Type::Claim { .. }
+                                | Type::Revise { .. }
+                                | Type::Assign { .. }
+                                | Type::Withdraw { .. } => None,
+                            })
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ))
+                    .collect()
+            ),
+            listed(
+                judges
+                    .iter()
+                    .map(|machine| format!(
+                        "{}, {}",
+                        crate::abbrev(machine),
+                        crate::counted(read, machine)
+                    ))
+                    .collect()
+            ),
+        );
         format!(
-            "{}\n{} [{}]\nid: {claim}\npremises: {}\nconclusion: {}\npremise of: {}\nconcluded by: {}\nrevision of: {}\nrevised by: {}\nassigned to: {}\nstatement:\n{}\nhistory:\n{}",
+            "{}\n{} [{}]\nid: {claim}\npremises: {}\nconclusion: {}\npremise of: {}\nconcluded by: {}\nrevision of: {}\nrevised by: {}\nassigned to: {}\n{provenance}\nstatement:\n{}\nhistory:\n{}",
             header(read, &session),
             crate::label(read, claim),
             reading(read, claim),
