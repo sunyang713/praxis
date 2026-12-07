@@ -10,7 +10,7 @@ fn main() -> ExitCode {
             praxis_machines::judge(
                 &context,
                 "claude-opus-5-5",
-                "max",
+                "low",
                 praxis_machines::premised,
                 "follows judges a claim with premises",
             )

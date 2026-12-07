@@ -80,7 +80,7 @@ fn main() -> ExitCode {
                         praxis_machines::checkout(&dir, repository, commit, |dir| {
                             praxis_machines::ask(
                                 "claude-opus-5-5",
-                                "max",
+                                "low",
                                 "Read,Grep,Glob",
                                 dir,
                                 &asked,

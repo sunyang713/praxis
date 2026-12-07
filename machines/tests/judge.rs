@@ -35,7 +35,7 @@ fn model(name: &str, reply: &str) -> PathBuf {
 
 fn replied(verdict: &str) -> String {
     format!(
-        "echo '{{\"is_error\":false,\"structured_output\":\
+        "echo '{{\"is_error\":false,\"duration_ms\":1300,\"num_turns\":2,\"structured_output\":\
          {{\"reasons\":\"3 and 4 share no factor\",\"verdict\":\"{verdict}\"}}}}'"
     )
 }
@@ -65,7 +65,7 @@ fn follows_asks_the_model_with_no_tools_and_reads_the_verdict_from_the_replys_sc
     let accepts = model("accepts", &replied("accept"));
     assert_eq!(
         run(FOLLOWS, &accepts, GIVES),
-        (Some(0), "3 and 4 share no factor\naccept\n".to_owned()),
+        (Some(0), "3 and 4 share no factor\naccept\nclaude-opus-5-5 at low effort: 1300 ms, turns 2\n".to_owned()),
         "the model's reasons are the machine's trace"
     );
     let asked = std::fs::read_to_string(accepts.join("asked")).unwrap();
@@ -81,7 +81,7 @@ fn follows_asks_the_model_with_no_tools_and_reads_the_verdict_from_the_replys_sc
     let (named, schema) = args.rsplit_once("--json-schema\n").unwrap();
     assert_eq!(
         named,
-        "-p\n--model\nclaude-opus-5-5\n--effort\nmax\n--system-prompt\n\n--tools\n\n\
+        "-p\n--model\nclaude-opus-5-5\n--effort\nlow\n--system-prompt\n\n--tools\n\n\
          --restricted\n--safe-mode\n--setting-sources\n\n--strict-mcp-config\n--no-session-persistence\n\
          --output-format\njson\n"
     );
@@ -134,7 +134,7 @@ fn a_run_whose_model_gives_no_verdict_field_gives_no_verdict() {
         ("exited", format!("{}\nexit 1", replied("accept"))),
         (
             "erred",
-            "echo '{\"is_error\":true,\"structured_output\":\
+            "echo '{\"is_error\":true,\"duration_ms\":28,\"num_turns\":1,\"structured_output\":\
              {\"reasons\":\"r\",\"verdict\":\"reject\"}}'"
                 .to_owned(),
         ),
@@ -281,7 +281,7 @@ fn git_asks_the_model_of_the_code_at_the_premises_commit_in_a_folder_it_then_rem
             ]
             .concat()
         ),
-        (Some(0), "3 and 4 share no factor\naccept\n".to_owned())
+        (Some(0), "3 and 4 share no factor\naccept\nclaude-opus-5-5 at low effort: 1300 ms, turns 2\n".to_owned())
     );
     assert_eq!(
         std::fs::read_to_string(accepts.join("seen")).unwrap(),

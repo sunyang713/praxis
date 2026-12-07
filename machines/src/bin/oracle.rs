@@ -10,7 +10,7 @@ fn main() -> ExitCode {
             praxis_machines::judge(
                 &context,
                 "claude-opus-5-5",
-                "max",
+                "low",
                 |claim| {
                     praxis_machines::premised(claim).or_else(|| {
                         (claim.premises.is_empty()

@@ -17,6 +17,8 @@ const VERDICTS: [(&str, u8); 2] = [("accept", 0), ("reject", 1)];
 #[derive(Deserialize)]
 struct Reply {
     is_error: bool,
+    duration_ms: u64,
+    num_turns: u64,
     structured_output: Judged,
 }
 
@@ -189,7 +191,10 @@ pub fn ask(
                 .map(|(word, code)| {
                     (
                         *code,
-                        format!("{}\n{word}", reply.structured_output.reasons),
+                        format!(
+                            "{}\n{word}\n{model} at {effort} effort: {} ms, turns {}",
+                            reply.structured_output.reasons, reply.duration_ms, reply.num_turns
+                        ),
                     )
                 })
         })
