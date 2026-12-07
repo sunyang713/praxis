@@ -50,7 +50,7 @@ The code's structure holds each rule: a name, a type, a module's privacy, or a t
 | The license check | `make licenses`, which checks every dependency's license with cargo-deny |
 | An install | `make install PREFIX=<directory>` |
 
-[`tests/cli.rs`](tests/cli.rs) needs `ssh-keygen`, `sqlite3`, and `expect` on `PATH`. A check against a scratch store passes `--store`, since a command otherwise opens the nearest `.praxis/` or `~/.praxis/`.
+[`tests/cli.rs`](tests/cli.rs) needs `ssh-keygen`, `ssh-agent`, `sqlite3`, and `expect` on `PATH`. A check against a scratch store passes `--store`, since a command otherwise opens the nearest `.praxis/` or `~/.praxis/`.
 
 ## Commits and prose
 
