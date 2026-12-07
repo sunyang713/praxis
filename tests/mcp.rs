@@ -173,7 +173,7 @@ fn a_session_claims_assigns_trusts_works_and_revises() {
         ]
     );
     let (s, a) = ok(&mut store, s, "mutate", &json!({"statement": "a"}));
-    assert_eq!(body(&a), ["px-1 [not accepted] a"]);
+    assert_eq!(body(&a), ["px-1 [not accepted] a", "nothing made worse"]);
     let (s, assigned) = ok(
         &mut store,
         s,
@@ -247,7 +247,10 @@ fn a_session_claims_assigns_trusts_works_and_revises() {
         "mutate",
         &json!({"premises": ["px-1"], "conclusion": "px-2"}),
     );
-    assert_eq!(body(&k), ["px-3 [not accepted] {px-1} ⇒ px-2"]);
+    assert_eq!(
+        body(&k),
+        ["px-3 [not accepted] {px-1} ⇒ px-2", "nothing made worse"]
+    );
     let (s, assigned) = ok(
         &mut store,
         s,
@@ -270,7 +273,8 @@ fn a_session_claims_assigns_trusts_works_and_revises() {
         body(&rebuilt),
         [
             "px-4 [not accepted, unsigned] a, revised",
-            "px-5 [not accepted, unsigned] {px-4} ⇒ px-2"
+            "px-5 [not accepted, unsigned] {px-4} ⇒ px-2",
+            "nothing made worse"
         ],
         "the revision is owed the verdict of the machine that judged the claim it supersedes, \
          and the claim built again has the assignment of the claim it was built from"
@@ -301,6 +305,45 @@ fn a_session_claims_assigns_trusts_works_and_revises() {
         &json!({"q": "accepted"}),
     );
     assert_eq!(body(&fresh), ["px-1 [accepted] a"]);
+}
+
+#[test]
+fn a_mutations_reply_ends_with_what_its_act_made_worse() {
+    let (mut store, dir) = store("worse");
+    std::fs::write(dir.join("accepts"), "#!/bin/sh\nexit 0\n").unwrap();
+    let machine = praxis_core::hash(b"#!/bin/sh\nexit 0\n");
+    let (s, _) = ok(
+        &mut store,
+        session(&dir),
+        "mutate",
+        &json!({"statement": "a"}),
+    );
+    let (s, _) = ok(&mut store, s, "mutate", &json!({"trust": ["accepts"]}));
+    let (s, _) = ok(
+        &mut store,
+        s,
+        "mutate",
+        &json!({"id": "px-1", "machine": "accepts"}),
+    );
+    let (s, worked) = ok(&mut store, s, "mutate", &json!({"work": "*"}));
+    assert_eq!(
+        worked.lines().last(),
+        Some("nothing made worse"),
+        "{worked}"
+    );
+    let (_, distrusted) = ok(&mut store, s, "mutate", &json!({"distrust": ["accepts"]}));
+    assert_eq!(
+        distrusted
+            .lines()
+            .skip_while(|line| *line != "a")
+            .collect::<Vec<_>>(),
+        [
+            "a",
+            "  no longer follows",
+            &format!("  cause: a (accepted by {})", &machine[..8])
+        ],
+        "{distrusted}"
+    );
 }
 
 #[test]

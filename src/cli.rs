@@ -1,9 +1,9 @@
 use crate::Worker;
 use praxis_core::{
-    Cause, Claim, Reason, Reconciliation, Revision, Term, action, assign, claim, diff, discover,
-    last, leases, open, query, revise, withdraw,
+    Claim, Reconciliation, Revision, Term, action, assign, claim, discover, last, leases, open,
+    query, revise, withdraw,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::env;
 use std::error::Error;
 use std::io::{self, Write};
@@ -102,19 +102,6 @@ fn options(args: &[String], parsed: Options) -> Options {
         ),
         [] => parsed,
     }
-}
-
-fn statement(read: &Reconciliation, claim: &str) -> String {
-    read.claims.get(claim).map_or_else(
-        || crate::abbrev(claim),
-        |entry| {
-            if entry.premises.is_empty() {
-                String::from_utf8_lossy(&entry.statement).into_owned()
-            } else {
-                crate::label(read, claim)
-            }
-        },
-    )
 }
 
 enum Clean {
@@ -232,79 +219,9 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 };
                 let first = read(actions.first(), &trusted)?;
                 let second = read(actions.get(1), &wider)?;
-                let worse = diff(&first, &second);
-                let stated = |claim: &String| {
-                    if second.claims.contains_key(claim) {
-                        statement(&second, claim)
-                    } else {
-                        statement(&first, claim)
-                    }
-                };
-                let lines: Vec<String> = worse
-                    .iter()
-                    .filter(|one| match &one.reason {
-                        Reason::NoLongerAccepted => true,
-                        Reason::Contradiction { not, .. } => worse
-                            .iter()
-                            .filter(|other| {
-                                matches!(&other.reason, Reason::Contradiction { not: same, .. } if same == not)
-                            })
-                            .max_by_key(|other| {
-                                second.order.iter().position(|id| *id == other.claim)
-                            })
-                            .is_some_and(|shown| shown.claim == one.claim),
-                    })
-                    .flat_map(|one| {
-                        let causes: BTreeMap<String, BTreeSet<String>> = one
-                            .cause
-                            .iter()
-                            .map(|cause| match cause {
-                                Cause::Revision { revision, .. } => (stated(revision), None),
-                                Cause::Verdict { claim, machine }
-                                | Cause::Machine { claim, machine }
-                                | Cause::Key { claim, machine, .. } => {
-                                    (stated(claim), Some(crate::abbrev(machine)))
-                                }
-                            })
-                            .fold(BTreeMap::new(), |causes, (claim, machine)| {
-                                let machines: BTreeSet<String> = causes
-                                    .get(&claim)
-                                    .into_iter()
-                                    .flatten()
-                                    .cloned()
-                                    .chain(machine)
-                                    .collect();
-                                causes.into_iter().chain([(claim, machines)]).collect()
-                            });
-                        [
-                            stated(&one.claim),
-                            match &one.reason {
-                                Reason::NoLongerAccepted => "  no longer follows".to_owned(),
-                                Reason::Contradiction { with, .. } => format!(
-                                    "  cannot stand with: {}",
-                                    with.iter().map(stated).collect::<Vec<_>>().join(" · ")
-                                ),
-                            },
-                            format!(
-                                "  cause: {}",
-                                causes
-                                    .iter()
-                                    .map(|(claim, machines)| if machines.is_empty() {
-                                        claim.clone()
-                                    } else {
-                                        format!(
-                                            "{claim} (accepted by {})",
-                                            machines.iter().cloned().collect::<Vec<_>>().join(", ")
-                                        )
-                                    })
-                                    .collect::<Vec<_>>()
-                                    .join(" · ")
-                            ),
-                        ]
-                    })
-                    .collect();
+                let lines = crate::worse(&first, &second);
                 Ok(if lines.is_empty() {
-                    (vec!["nothing made worse".to_owned()], Clean::Yes)
+                    (vec![crate::UNCHANGED.to_owned()], Clean::Yes)
                 } else {
                     (lines, Clean::No)
                 })
