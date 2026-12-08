@@ -42,69 +42,24 @@ Every section of this file is derived from these statements, and where a section
 
 | Principle | Rule |
 |---|---|
-| Bytes only | Praxis stores, hashes, and hands on bytes: a claim's statement and a machine. Files, repositories, and version control belong to the workers. |
+| Bytes only | Praxis stores, hashes, and hands on bytes, which are a claim's statement and a machine, and it leaves files, repositories, and version control to the workers. |
 | No approval gates | No human gate stands between a machine's verdict and the `sign` that records it. |
-| A machine judges and a key signs | A machine is an executable that, fed a claim, gives a verdict, by computing, by asking a model, by asking a person, or by acting on the world. A key signs actions. Neither does the other's work: no machine holds a key or checks a signature, and nothing is assigned to a key. No machine is special and none has a mode: what a machine does is its bytes, and which claims it judges are its assignments. |
-| Signed testimony | Every action carries its key's signature, and Praxis checks the signature, so a record is what its key's holder says and answers for. A signed verdict says that a machine gave a verdict on a claim, and whether to believe it is the reader's: the reader trusts its machine and its key, or does not. A reader who doubts a verdict runs the machine and signs a verdict of its own. |
-| Work outside the log | Work is getting a verdict: one run of a machine on a claim. The core runs no machine and starts nothing: whoever does the work runs the machine and signs the verdict, and the log records the `sign` and nothing of the run. |
-| One verdict from each key | One key signs one verdict of one machine on one claim, and the log refuses a second. No retry exists, since a machine asked again until it accepts would accept anything: a machine that judges wrongly is revised. Another key's verdict of the same machine on the same claim is another signed verdict, and where the two differ the claim is contested. |
-| The promise | Praxis represents the verdicts its keys signed for its machines, never the world itself. A claim is accepted only because a signed verdict accepts that exact claim, or because it follows from accepted claims. Every signed verdict is kept forever, and the graph says nothing beyond that. |
-| The reader's machines and keys | The log is shared testimony, and which machines and which keys to believe is the reader's: accepted has no absolute form, the machines and the keys are arguments of `reconcile`, and no action writes them. |
-| The logic is the graph's | How accepted flows through premises (AND) and through several claims with one conclusion (OR), modus ponens, and the reading of a contradiction are fixed. Each claim written in that logic, a claim with premises or a NOT, is a claim a machine accepts. |
-| No order beside what actions name | Every reading is a function of a set of actions. An order comes only from what an action names: the actions it was written after, the claims a revision supersedes, the `assign` actions a `withdraw` removes. No reading depends on the order in which actions arrived. |
-| Closed actions, open readings | The log's actions are a closed set of five. Every reading is a function of them, and no reading adds an action. Truth is monotone: among every claim, accepted reads no revision and no assignment, and it never shrinks as actions, machines, or keys are added. |
-| Each change at its own rate | An assignment changes as intent changes; which worker works on what, and when, changes as fast as work does and lives in the lease and in the query a worker reads, never in the log. |
-| No names | Every reference is a hash, or a store's own number for a claim. A machine is the hash of its bytes, so an edit makes another machine, which a revision relates to the first. A key is the hash of its public key, and that hash is the one name of a person, a worker, or a deployer. Nothing is found by a file's name. |
-| Nothing kept by hand | No file, folder, or configuration of a store is edited by a person or an LLM. Everything a store holds enters through an act of an interface. |
+| A machine judges and a key signs | A machine judges a claim and a key signs actions, and neither does the other's work: no machine holds a key or checks a signature, nothing is assigned to a key, and no machine is special or has a mode, since what a machine does is its bytes and which claims it judges are its assignments. |
+| Signed testimony | Every action carries its key's signature, which Praxis checks, so a record is what its key's holder says and answers for, and whether to believe it is left to the reader. |
+| Work outside the log | Work is one run of a machine on a claim, and the core runs no machine and starts nothing: whoever does the work runs the machine and signs the verdict, and the log records the `sign` and nothing of the run. |
+| One verdict from each key | One key signs one verdict of one machine on one claim, and the log refuses a second, because a machine that could be asked again until it accepted would accept anything. |
+| The promise | Praxis represents the verdicts its keys signed for its machines, never the world itself: a claim is accepted only because a signed verdict accepts that exact claim or because it follows from accepted claims, and every signed verdict is kept forever. |
+| The reader's machines and keys | The log is shared testimony, and which machines and which keys to believe is the reader's, so accepted has no absolute form: the machines and the keys are arguments of `reconcile`, and no action writes them. |
+| The logic is the graph's | How accepted flows through premises (AND) and through several claims with one conclusion (OR), modus ponens, and the reading of a contradiction are fixed, and each claim written in that logic, a claim with premises or a NOT, is a claim a machine accepts. |
+| No order beside what actions name | Every reading is a function of a set of actions, so no reading depends on the order in which actions arrived, and an order comes only from what an action names: the actions it was written after, the claims a revision supersedes, and the `assign` actions a `withdraw` removes. |
+| Closed actions, open readings | The log's actions are a closed set of five, and every reading is a function of them that adds no action; truth is monotone, since accepted among every claim reads no revision and no assignment and never shrinks as actions, machines, or keys are added. |
+| Each change at its own rate | An assignment changes as intent changes, while which worker works on what, and when, changes as fast as work does, so it lives in the lease and in the query a worker reads, never in the log. |
+| No names | Every reference is a hash, or a store's own number for a claim, and nothing is found by a file's name: a machine is the hash of its bytes, so an edit makes another machine, and a key is the hash of its public key, which is the one name of a person, a worker, or a deployer. |
+| Nothing kept by hand | No file, folder, or configuration of a store is edited by a person or an LLM, since everything a store holds enters through an act of an interface. |
 | Each object in its own shape | A machine's context is length-prefixed records, a machine is a command, a query is an s-expression, and configuration is arguments. |
 | Structure in words and arguments | A distinction is a word or an argument, never a turn of English: accepted is one word that takes a set of claims, and no second word or tense stands for a second scope. |
-| Extractable and flat | No path leaves Praxis. An interface reaches `core` only and names no other interface. `core` shows its acts and reads, each whole and callable alone, and each of the log, the live state, and the CAS is reached by one module of `core` alone. |
-| Fix forward | The log only grows. A correction is a new action beside the old one. |
-| Structure, not checks | A structural property is held by the code's structure, such as a module's privacy or a type, and nothing reads the source's text to check a rule. A test runs the real program against a real boundary: a process, a signal, the clock. |
-| Derived or asked | A choice is derived from a source or a need, or asked. No constant without a derivation; no code without a caller. A run checks a property already derived and never finds the design. |
-| Prose, not a formal model | The design is this file's prose, and it restates known literature. No formal model is written. |
-
-## The words
-
-Each word below names one thing, in this file and in every interface. A thing with no word here is described in these words and takes no noun of its own. The words lie in four layers: entries, which are nouns; actions, which are imperatives; readings; and what is outside the core.
-
-| Layer | Word | Meaning |
-|---|---|---|
-| entry | entry | a claim or an action, named by the hash of its bytes |
-| entry | claim | an entry of a statement, premises, and a conclusion: a thing that is true or false |
-| entry | statement | a claim's bytes, which machines read and the graph does not |
-| entry | premise | a claim that another claim names as an input |
-| entry | conclusion | the claim that a claim with premises names as its output |
-| entry | NOT | a claim with premises and no conclusion: its premises are not all true |
-| entry | machine | an executable that, fed a claim, gives a verdict, named by the hash of its bytes (A machine) |
-| entry | verdict | what a machine gives on a claim: accept or reject. A run that gives neither gives no verdict |
-| action | action | one entry of the log, done by being written. It names the actions it was written after, its type in the imperative present, `claim`, `revise`, `assign`, `withdraw`, or `sign`, and its key, and it carries the key's signature |
-| action | key | what signs an action, named by the hash of its public key (The log) |
-| action | signature | a key's signature over an action's lines, which Praxis checks |
-| action | log | a store's set of actions, in which nothing changes |
-| reading | signed verdict | what a `sign` action records: a claim, a machine, and the machine's verdict, under the action's key |
-| reading | counts | an action counts in a reconciliation that trusts its key, and a `sign` counts when the reconciliation also trusts its machine |
-| reading | accept | a signed verdict of accept that counts |
-| reading | reject | a signed verdict of reject that counts |
-| reading | assignment | a claim and a machine that an `assign` action names and no `withdraw` action removes: the machine is to judge the claim |
-| reading | unsigned | an assignment whose machine has neither an accept nor a reject on its claim |
-| reading | revision | a claim or a machine that a `revise` action names as superseding another |
-| reading | replaced | a claim that a revision supersedes and that does not supersede that revision in turn: at once when the claim is not accepted, and otherwise once the revision is accepted |
-| reading | current | a claim that is not replaced |
-| reading | accepted | among a set of claims: a claim of the set that has an accept, or that follows |
-| reading | follows | a claim follows when it is the conclusion of an accepted claim whose premises are all accepted |
-| reading | contested | a claim that has an accept and a reject |
-| reading | contradiction | accepts that cannot all stand: a NOT is accepted, and so is every one of its premises. It is read and never an entry; each of those premises is in the contradiction |
-| reading | reconciliation | the reading of a set of actions with the machines and the keys a reader trusts, which `reconcile` gives |
-| reading | diff | the claims that one reconciliation reads worse than another: claims no longer accepted, and claims newly in a contradiction |
-| reading | provenance | the accepted claims that conclude a claim, with their premises, followed down to the claims a signed verdict accepted |
-| reading | change | one revision and the work it starts |
-| outside | work | getting a verdict: one run of a machine on a claim |
-| outside | worker | a process that reads the unsigned assignments, does their work, signs the verdicts, and holds its leases |
-| outside | author | an interface that writes claims and assignments and accepts nothing: a person, a model's session, or a script (An author's loop) |
-| outside | the what-if machine | a machine that reads nothing and accepts |
-
-There is one kind of claim. "A claim with premises" and "NOT" say whether a claim has premises and whether it has a conclusion, and nothing else in a claim says which it is. The machines and the keys a reader trusts take no noun: they are what a reconciliation trusts, and `prod` or a what-if is a tag an interface keeps for them. A machine's trace is its stderr (A machine), and provenance is the word for the path from a claim down to the accepts under it. Truth maintenance systems hold the same structure under other names: lecture notes on the field say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." [2] Praxis keeps its own words, and "a claim with premises" stands where that field says "justification".
+| Fix forward | The log only grows, so a correction is a new action beside the old one. |
+| Prose, not a formal model | The design is this file's prose, which restates known literature, and no formal model is written. |
 
 ## What is written
 
@@ -1052,9 +1007,23 @@ Each adjective of this file is a query. A capital letter stands for the query of
 | the machines that accepted x | `(image accept "x")` |
 ## Interfaces
 
-Each interface translates its own protocol into `core`'s functions and reaches nothing past `core`: a person's keystrokes, an LLM session's tool calls, a script's arguments, a worker's loop, a source's event. Every write is one of the log's actions, so the log's refusals hold for every interface. A claim is named by its `px-N` or by its id in each of them, and every function of `core` that takes a claim takes either. An interface's own state, such as a person's selection of claims, its tags for the machines and the keys a person trusts, and the person's machine and key, belongs to the interface and enters no store. A reconciliation that trusts no machine and no key reads no claim as accepted and has no assignment: an interface offers a first tag that trusts the person's own machine and key.
+Each interface translates its own protocol into `core`'s functions and reaches nothing past `core`: a person's keystrokes, an LLM session's tool calls, a script's arguments, a worker's loop, a source's event. Every write is one of the log's actions, so the log's refusals hold for every interface.
 
-`core`'s functions are the acts and reads this file names, each whole and callable alone. Each act that writes also takes the key that signs: the key's id, and a function that signs an action's lines. The lines hold the store's last action and are known only in the act, so the act asks for each signature, and the private key stays at the interface's boundary.
+A claim is named by its `px-N` or by its id in each interface, and every function of `core` that takes a claim takes either.
+
+### An interface's own state
+
+An interface's own state belongs to the interface and enters no store: a person's selection of claims, its tags for the machines and the keys a person trusts, and the person's machine and key.
+
+A reconciliation that trusts no machine and no key reads no claim as accepted and has no assignment. So an interface offers a first tag that trusts the person's own machine and key.
+
+### `core`'s functions
+
+`core`'s functions are the acts and reads this file names, each whole and callable alone.
+
+No path leaves Praxis. An interface reaches `core` only and names no other interface, and each of the log, the live state, and the CAS is reached by one module of `core` alone.
+
+Each act that writes also takes the key that signs: the key's id, and a function that signs an action's lines. The lines hold the store's last action and are known only in the act, so the act asks for each signature, and the private key stays at the interface's boundary.
 
 | Function | Takes | Gives |
 |---|---|---|
@@ -1069,48 +1038,116 @@ Each interface translates its own protocol into `core`'s functions and reaches n
 | `query` | a reconciliation and a term | a sequence of claims and machines |
 | `diff` | two reconciliations | the claims no longer accepted and the claims newly in a contradiction, each with its provenance and its cause |
 
-A store is found as git finds `.git`: a command opens the nearest store up from the directory it starts in, and with none, the home directory's. Each command reads its environment variables, its directory, and its arguments once, at its boundary, and hands the paths down; no function below the boundary reads them.
+### Where a store is found
+
+A store is found as git finds `.git`: a command opens the nearest store up from the directory it starts in, and with none, the home directory's.
+
+Each command reads its environment variables, its directory, and its arguments once, at its boundary, and hands the paths down. No function below the boundary reads them.
 
 ## Not in Praxis
 
+### Machines
+
 | Absent |
 |---|
-| Human approval gates |
 | Counterparts to linters, typesetting, and toolchains: Praxis calls them as machines |
-| s-expressions outside the query |
-| Context files, folders, a workspace lifecycle, `publish` |
-| Git or any version control inside Praxis |
-| CAS manifests and file trees |
-| Capability tokens and roles |
-| A state machine over steps, or a queue that an act writes |
-| Work that the core starts, or a worker that the core starts |
 | A machine that the core runs, or that anything runs a second time to check a record |
 | An input to a machine beside a claim's context |
 | A machine's writer or owner |
 | A special machine: one that holds a key, one that checks a signature, or a person apart from the machine that asks the person |
 | A mode on a machine |
 | A kind or a role of machine: one that checks a claim apart from one that makes it so |
-| An assignment to a key, or a `sign` that names no machine |
-| A retry: a second verdict of one machine on one claim under one key |
+| A trace's format read by Praxis, or a trace kept in an entry |
+
+### The log and its entries
+
+| Absent |
+|---|
+| Git or any version control inside Praxis |
+| CAS manifests and file trees |
+| Context files, folders, a workspace lifecycle, `publish` |
+| Capability tokens and roles |
 | A time in an entry |
 | A reader's machines or keys written to the log, named in a claim, or named in an assignment |
 | A condition on an assignment: an assignment is a claim and a machine and nothing more |
+| An assignment to a key, or a `sign` that names no machine |
+| A retry: a second verdict of one machine on one claim under one key |
+| A second action that records a verdict beside `sign` |
+| An action added for one reading |
+| A branch head, or any name for a line of the log, held by the store |
+| A name that finds a machine or a claim, beside its hash and a store's `px-N` |
+| A file, folder, or configuration of a store kept by hand |
+
+### Readings
+
+| Absent |
+|---|
 | A reading that depends on the order in which actions arrived |
 | A reading of truth that reads a revision or an assignment |
 | A second word, or a tense, for accepted in a second set of claims |
-| A branch head, or any name for a line of the log, held by the store |
-| A worker, or a schedule of who works on what, held in the log |
-| An order of sets of machines, such as beta before prod, held by Praxis |
-| An action added for one reading |
 | A rule that resolves two parties' beliefs |
+| An order of sets of machines, such as beta before prod, held by Praxis |
 | A claim's material, or its projections: a rendering of claims is no part of the graph |
-| A trace's format read by Praxis, or a trace kept in an entry |
-| A file, folder, or configuration of a store kept by hand |
-| A name that finds a machine or a claim, beside its hash and a store's `px-N` |
+| s-expressions outside the query |
+
+### Work
+
+| Absent |
+|---|
+| Human approval gates |
+| A state machine over steps, or a queue that an act writes |
+| Work that the core starts, or a worker that the core starts |
+| A worker, or a schedule of who works on what, held in the log |
 | The log reading the live state |
+
+### Interfaces
+
+| Absent |
+|---|
 | A second door into `core` beside its functions |
-| A second action that records a verdict beside `sign` |
 | An interface that reaches another |
+
+## The words
+
+Each word below names one thing, in this file and in every interface. A thing with no word here is described in these words and takes no noun of its own. The words lie in four layers: entries, which are nouns; actions, which are imperatives; readings; and what is outside the core.
+
+| Layer | Word | Meaning |
+|---|---|---|
+| entry | entry | a claim or an action, named by the hash of its bytes |
+| entry | claim | an entry of a statement, premises, and a conclusion: a thing that is true or false |
+| entry | statement | a claim's bytes, which machines read and the graph does not |
+| entry | premise | a claim that another claim names as an input |
+| entry | conclusion | the claim that a claim with premises names as its output |
+| entry | NOT | a claim with premises and no conclusion: its premises are not all true |
+| entry | machine | an executable that, fed a claim, gives a verdict, named by the hash of its bytes (A machine) |
+| entry | verdict | what a machine gives on a claim: accept or reject. A run that gives neither gives no verdict |
+| action | action | one entry of the log, done by being written. It names the actions it was written after, its type in the imperative present, `claim`, `revise`, `assign`, `withdraw`, or `sign`, and its key, and it carries the key's signature |
+| action | key | what signs an action, named by the hash of its public key (The log) |
+| action | signature | a key's signature over an action's lines, which Praxis checks |
+| action | log | a store's set of actions, in which nothing changes |
+| reading | signed verdict | what a `sign` action records: a claim, a machine, and the machine's verdict, under the action's key |
+| reading | counts | an action counts in a reconciliation that trusts its key, and a `sign` counts when the reconciliation also trusts its machine |
+| reading | accept | a signed verdict of accept that counts |
+| reading | reject | a signed verdict of reject that counts |
+| reading | assignment | a claim and a machine that an `assign` action names and no `withdraw` action removes: the machine is to judge the claim |
+| reading | unsigned | an assignment whose machine has neither an accept nor a reject on its claim |
+| reading | revision | a claim or a machine that a `revise` action names as superseding another |
+| reading | replaced | a claim that a revision supersedes and that does not supersede that revision in turn: at once when the claim is not accepted, and otherwise once the revision is accepted |
+| reading | current | a claim that is not replaced |
+| reading | accepted | among a set of claims: a claim of the set that has an accept, or that follows |
+| reading | follows | a claim follows when it is the conclusion of an accepted claim whose premises are all accepted |
+| reading | contested | a claim that has an accept and a reject |
+| reading | contradiction | accepts that cannot all stand: a NOT is accepted, and so is every one of its premises. It is read and never an entry; each of those premises is in the contradiction |
+| reading | reconciliation | the reading of a set of actions with the machines and the keys a reader trusts, which `reconcile` gives |
+| reading | diff | the claims that one reconciliation reads worse than another: claims no longer accepted, and claims newly in a contradiction |
+| reading | provenance | the accepted claims that conclude a claim, with their premises, followed down to the claims a signed verdict accepted |
+| reading | change | one revision and the work it starts |
+| outside | work | getting a verdict: one run of a machine on a claim |
+| outside | worker | a process that reads the unsigned assignments, does their work, signs the verdicts, and holds its leases |
+| outside | author | an interface that writes claims and assignments and accepts nothing: a person, a model's session, or a script (An author's loop) |
+| outside | the what-if machine | a machine that reads nothing and accepts |
+
+There is one kind of claim. "A claim with premises" and "NOT" say whether a claim has premises and whether it has a conclusion, and nothing else in a claim says which it is. The machines and the keys a reader trusts take no noun: they are what a reconciliation trusts, and `prod` or a what-if is a tag an interface keeps for them. A machine's trace is its stderr (A machine), and provenance is the word for the path from a claim down to the accepts under it. Truth maintenance systems hold the same structure under other names: lecture notes on the field say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." [2] Praxis keeps its own words, and "a claim with premises" stands where that field says "justification".
 
 ---
 
