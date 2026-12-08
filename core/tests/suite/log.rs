@@ -1,7 +1,7 @@
 use super::{
     Keyed, armored, assign, by, claim, gives, id, key, machine, now, sign, stated, store, writer,
 };
-use crate::{Claim, Error, Key, Refusal, Revision, Store, Type, Verdict};
+use praxis_core::{Claim, Error, Key, Refusal, Revision, Store, Type, Verdict};
 use std::collections::BTreeSet;
 
 #[test]
@@ -11,14 +11,17 @@ fn an_entrys_id_is_the_hash_of_its_form() {
     let a = claim(&mut store, &stated("a"));
     let b = claim(&mut store, &stated("b"));
     let c = claim(&mut store, &stated("c"));
-    assert_eq!(a, crate::hash(b"claim 2\0\na"));
+    assert_eq!(a, praxis_core::hash(b"claim 2\0\na"));
     let (low, high) = (a.clone().min(b.clone()), a.clone().max(b.clone()));
     let lines = format!("premise {low}\npremise {high}\nconclusion {c}\n\n");
     assert_eq!(
         claim(&mut store, &gives(&[&a, &b], Some(&c))),
-        crate::hash(format!("claim {}\0{lines}", lines.len()).as_bytes())
+        praxis_core::hash(format!("claim {}\0{lines}", lines.len()).as_bytes())
     );
-    let again = by(&writer, |by| crate::claim(&mut store, &stated("a"), by)).unwrap();
+    let again = by(&writer, |by| {
+        praxis_core::claim(&mut store, &stated("a"), by)
+    })
+    .unwrap();
     assert_eq!(again, a);
     let actions = now(&store, &[], &[]).actions;
     let [first, second] = [0, 1].map(|at| actions.get(at).unwrap());
@@ -28,7 +31,7 @@ fn an_entrys_id_is_the_hash_of_its_form() {
     );
     assert_eq!(
         first.id,
-        crate::hash(format!("action {}\0{form}", form.len()).as_bytes())
+        praxis_core::hash(format!("action {}\0{form}", form.len()).as_bytes())
     );
     assert_eq!(second.after, BTreeSet::from([first.id.clone()]));
     assert_eq!(actions.len(), 4);
@@ -46,7 +49,7 @@ fn the_log_refuses_what_breaks_an_entrys_shape() {
     let none = "0".repeat(64);
     let refused = |refusal: Refusal| Err(refusal.to_string());
     let claimed = |store: &mut Store, entry: &Claim| {
-        by(&writer, |by| crate::claim(store, entry, by)).map_err(|e| e.to_string())
+        by(&writer, |by| praxis_core::claim(store, entry, by)).map_err(|e| e.to_string())
     };
     assert_eq!(
         claimed(&mut store, &Claim::default()),
@@ -81,12 +84,15 @@ fn the_log_refuses_what_breaks_an_entrys_shape() {
         Err(Error::NoClaim(none.clone()).to_string())
     );
     assert_eq!(
-        by(&writer, |by| crate::assign(&mut store, &none, &judge, by)).map_err(|e| e.to_string()),
+        by(&writer, |by| praxis_core::assign(
+            &mut store, &none, &judge, by
+        ))
+        .map_err(|e| e.to_string()),
         Err(Error::NoClaim(none.clone()).to_string())
     );
     let revised = |store: &mut Store, revision: &Revision, of: &String| {
         by(&writer, |by| {
-            crate::revise(store, revision, std::slice::from_ref(of), by)
+            praxis_core::revise(store, revision, std::slice::from_ref(of), by)
         })
         .map_err(|e| e.to_string())
     };
@@ -105,7 +111,7 @@ fn the_log_refuses_what_breaks_an_entrys_shape() {
     let made = now(&store, &[], &[]).actions;
     let first = made.first().unwrap().id.clone();
     assert_eq!(
-        by(&writer, |by| crate::withdraw(
+        by(&writer, |by| praxis_core::withdraw(
             &mut store,
             std::slice::from_ref(&first),
             by
@@ -125,7 +131,7 @@ fn the_log_writes_no_action_its_key_did_not_sign() {
     let mut store = store("log-signature", std::process::id());
     let (writer, other) = (writer(), key(2));
     let claimed = |store: &mut Store, by: &Key<'_>| {
-        crate::claim(store, &stated("a"), by).map_err(|e| e.to_string())
+        praxis_core::claim(store, &stated("a"), by).map_err(|e| e.to_string())
     };
     assert_eq!(
         claimed(
@@ -177,7 +183,7 @@ fn a_key_signs_one_verdict_of_a_machine_on_a_claim_under_an_assignment() {
     let judge = machine("judge");
     let a = claim(&mut store, &stated("a"));
     let signed = |store: &mut Store, verdict: Verdict, key: &Keyed| {
-        by(key, |by| crate::sign(store, &a, &judge, verdict, by)).map_err(|e| e.to_string())
+        by(key, |by| praxis_core::sign(store, &a, &judge, verdict, by)).map_err(|e| e.to_string())
     };
     assert_eq!(
         signed(&mut store, Verdict::Reject, &writer),
@@ -210,7 +216,7 @@ fn a_key_signs_one_verdict_of_a_machine_on_a_claim_under_an_assignment() {
         "two keys' verdicts of one machine that differ leave the claim contested"
     );
     by(&writer, |by| {
-        crate::withdraw(&mut store, std::slice::from_ref(&assigned), by)
+        praxis_core::withdraw(&mut store, std::slice::from_ref(&assigned), by)
     })
     .unwrap();
     assert_eq!(
@@ -239,7 +245,7 @@ fn an_assignment_made_again_after_a_withdraw_is_in_force() {
         "an assign counts only where its key is trusted"
     );
     by(&other, |by| {
-        crate::withdraw(&mut store, std::slice::from_ref(&first), by)
+        praxis_core::withdraw(&mut store, std::slice::from_ref(&first), by)
     })
     .unwrap();
     assert_eq!(

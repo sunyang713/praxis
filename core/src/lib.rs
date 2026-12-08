@@ -7,8 +7,6 @@ mod entry;
 mod query;
 mod reconcile;
 mod store;
-#[cfg(test)]
-mod tests;
 
 pub use act::{Key, Machine, Revision, assign, claim, revise, sign, withdraw};
 pub use context::context;

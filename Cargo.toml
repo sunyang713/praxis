@@ -11,6 +11,17 @@ name = "praxis"
 edition = "2024"
 license = "AGPL-3.0-only"
 
+[lib]
+test = false
+
+[[bin]]
+name = "praxis"
+test = false
+
+[[bin]]
+name = "person"
+test = false
+
 [dependencies]
 libc = "0.2"
 praxis-core = { path = "core" }

@@ -1,10 +1,9 @@
 use super::{ask, claim, gives, machine, now, set as ids, sign, stated, store, writer};
-use crate::query::{Error, Found, Name, NotAName, Set, Term, Unknown};
-use crate::{Claim, Reconciliation, Verdict};
+use praxis_core::{Claim, Name, Reconciliation, Set, Term, Unknown, Verdict};
 use std::collections::BTreeSet;
 
 fn order(read: &Reconciliation, text: &str) -> Vec<String> {
-    crate::query(read, &text.parse().unwrap()).unwrap()
+    praxis_core::query(read, &text.parse().unwrap()).unwrap()
 }
 
 #[test]
@@ -42,18 +41,16 @@ fn print_and_parse_are_inverse() {
 
 #[test]
 fn the_grammar_refuses_what_it_does_not_derive() {
-    let at = |at: usize, text: &str| Found::Token {
-        at,
-        text: text.to_owned(),
-    };
-    let syntax = |expected: &'static str, found: Found| Error::Syntax { expected, found };
+    let at = |at: usize, text: &str| format!("`{text}` at {at}");
+    let end = || "the end of the query".to_owned();
+    let syntax = |expected: &str, found: String| format!("expected {expected}, found {found}");
     let sets = "union, intersect, minus, image, accepted, or match";
     let relations = "converse, closure, union, intersect, or minus";
     [
-        ("", syntax("a set", Found::End)),
+        ("", syntax("a set", end())),
         ("(union *)", syntax("a set", at(8, ")"))),
         ("(union * * *)", syntax(")", at(11, "*"))),
-        ("(intersect * focus", syntax("a set or )", Found::End)),
+        ("(intersect * focus", syntax("a set or )", end())),
         ("(intersect * Part)", syntax("a set", at(13, "Part"))),
         ("(foo *)", syntax(sets, at(1, "foo"))),
         ("(accepted)", syntax("a set", at(9, ")"))),
@@ -73,22 +70,42 @@ fn the_grammar_refuses_what_it_does_not_derive() {
         ("Part", syntax("a set", at(0, "Part"))),
         ("* *", syntax("the end of the query", at(2, "*"))),
         (")", syntax("a set", at(0, ")"))),
-        ("(image premise \"px-1", Error::Unclosed { at: 15 }),
+        (
+            "(image premise \"px-1",
+            "the literal at 15 is not closed".to_owned(),
+        ),
     ]
     .into_iter()
-    .for_each(|(text, error)| assert_eq!(text.parse::<Set>(), Err(error), "{text}"));
+    .for_each(|(text, error)| {
+        assert_eq!(
+            text.parse::<Set>().map_err(|e| e.to_string()),
+            Err(error),
+            "{text}"
+        );
+    });
     [
         ("(sort *)", syntax("created or (topo R)", at(6, "*"))),
         ("(sort (topo) *)", syntax("a relation", at(11, ")"))),
-        ("(sort created *", syntax(")", Found::End)),
+        ("(sort created *", syntax(")", end())),
         ("(sort created * *)", syntax(")", at(16, "*"))),
         ("(union (sort created *) *)", syntax(sets, at(8, "sort"))),
     ]
     .into_iter()
-    .for_each(|(text, error)| assert_eq!(text.parse::<Term>(), Err(error), "{text}"));
+    .for_each(|(text, error)| {
+        assert_eq!(
+            text.parse::<Term>().map_err(|e| e.to_string()),
+            Err(error),
+            "{text}"
+        );
+    });
     ["", "Part", "1a", "a b", "*", "-a"]
         .into_iter()
-        .for_each(|text| assert_eq!(text.parse::<Name>(), Err(NotAName(text.to_owned()))));
+        .for_each(|text| {
+            assert_eq!(
+                text.parse::<Name>().map_err(|e| e.to_string()),
+                Err(format!("not a name: {text:?}"))
+            );
+        });
     assert_eq!(
         ["a", "focus", "my-set2"]
             .into_iter()
@@ -164,11 +181,11 @@ fn a_querys_value_is_a_sequence_of_claims_and_machines() {
     );
     let focus: Name = "focus".parse().unwrap();
     assert_eq!(
-        crate::query(&read, &"(minus focus *)".parse().unwrap()),
+        praxis_core::query(&read, &"(minus focus *)".parse().unwrap()),
         Err(Unknown::Set(focus.clone()))
     );
     assert_eq!(
-        crate::query(&read, &"(image focus *)".parse().unwrap()),
+        praxis_core::query(&read, &"(image focus *)".parse().unwrap()),
         Err(Unknown::Relation(focus))
     );
     let focused = Reconciliation {

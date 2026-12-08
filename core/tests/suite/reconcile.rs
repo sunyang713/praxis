@@ -2,7 +2,7 @@ use super::{
     CURRENT, Keyed, UNSIGNED, ask, assign, by, claim, gives, id, key, machine, now, revise, set,
     sign, stated, store, writer,
 };
-use crate::{Cause, Error, Machine, Reason, Reconciliation, Revision, Store, Verdict};
+use praxis_core::{Cause, Error, Machine, Reason, Reconciliation, Revision, Store, Verdict};
 use std::collections::BTreeSet;
 
 fn accepted(read: &Reconciliation) -> BTreeSet<String> {
@@ -142,7 +142,7 @@ fn an_assignment_follows_the_revisions_of_its_claim_and_its_machine() {
         panic!("{second:?}")
     };
     by(&writer, |by| {
-        crate::revise(
+        praxis_core::revise(
             &mut store,
             &Revision::Machine(command.clone()),
             &[id(&first)],
@@ -173,7 +173,7 @@ fn an_assignment_follows_the_revisions_of_its_claim_and_its_machine() {
     assert_eq!(later.assignment, pairs(&[&a, &b], &second));
     assert_eq!(accepted(&later), BTreeSet::new());
     by(&writer, |by| {
-        crate::sign(&mut store, &b, &second, Verdict::Accept, by)
+        praxis_core::sign(&mut store, &b, &second, Verdict::Accept, by)
     })
     .unwrap();
     assert_eq!(
@@ -271,7 +271,7 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
     assign(&mut store, &not, &calculator);
     accept(&mut store, &[&not], &calculator);
     let at = |machines: &[&Machine]| {
-        crate::reconcile(
+        praxis_core::reconcile(
             &store,
             &BTreeSet::from([t0.clone()]),
             &BTreeSet::new(),
@@ -282,7 +282,7 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
     };
     let before = at(&trusted);
     let t3 = now(&store, &trusted, &keys);
-    let worse = crate::diff(&before, &t3);
+    let worse = praxis_core::diff(&before, &t3);
     assert_eq!(
         worse
             .iter()
@@ -305,11 +305,11 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
         worse.first().map(|worse| worse.provenance.ends.clone()),
         Some(set(&[&hundred, &rate, &peak]))
     );
-    assert_eq!(crate::diff(&t3, &t3), []);
+    assert_eq!(praxis_core::diff(&t3, &t3), []);
 
     let with = [&person, &second, &calculator];
     let believed = now(&store, &with, &keys);
-    let contradicted = |worse: &[crate::Worse]| -> BTreeSet<String> {
+    let contradicted = |worse: &[praxis_core::Worse]| -> BTreeSet<String> {
         worse
             .iter()
             .filter(|worse| {
@@ -318,7 +318,7 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
             .map(|worse| worse.claim.clone())
             .collect()
     };
-    let costs = crate::diff(&t3, &believed);
+    let costs = praxis_core::diff(&t3, &believed);
     assert_eq!(contradicted(&costs), set(&[&less, &peak, &serves]));
     assert_eq!(
         costs.first().map(|worse| worse.cause.clone()),
@@ -328,7 +328,7 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
         }])),
         "what believing the second person's machine costs"
     );
-    let unkeyed = crate::diff(&believed, &now(&store, &with, &[]));
+    let unkeyed = praxis_core::diff(&believed, &now(&store, &with, &[]));
     assert_eq!(
         unkeyed
             .iter()
@@ -341,7 +341,7 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
         }])),
         "what no longer trusting a key costs"
     );
-    let broke = crate::diff(&at(&with), &believed);
+    let broke = praxis_core::diff(&at(&with), &believed);
     assert_eq!(contradicted(&broke), set(&[&less, &peak, &serves]));
     assert_eq!(
         broke
@@ -362,7 +362,7 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
         ))
     );
     assert_eq!(
-        crate::reconcile(
+        praxis_core::reconcile(
             &store,
             &BTreeSet::from(["no such action".to_owned()]),
             &BTreeSet::new(),
@@ -374,11 +374,11 @@ fn a_change_in_the_fleet_reads_as_its_diff() {
         Err(Error::NoAction("no such action".to_owned()).to_string())
     );
     assert_eq!(
-        crate::action(&store, &t0[..8]).map_err(|e| e.to_string()),
+        praxis_core::action(&store, &t0[..8]).map_err(|e| e.to_string()),
         Ok(t0)
     );
     assert_eq!(
-        crate::action(&store, "no such action").map_err(|e| e.to_string()),
+        praxis_core::action(&store, "no such action").map_err(|e| e.to_string()),
         Err(Error::NoAction("no such action".to_owned()).to_string())
     );
 }
@@ -394,7 +394,7 @@ fn a_provenance_holds_the_keys_of_its_accepts_its_longest_chain_and_its_conteste
     accept(&mut store, &[&first, &second], &calculator);
     accept(&mut store, &[&a, &d], &person);
     let read = now(&store, &[&person, &calculator], &[&writer]);
-    let held = crate::provenance(&read, &accepted(&read), &c);
+    let held = praxis_core::provenance(&read, &accepted(&read), &c);
     assert_eq!(
         (held.chain, held.contested.clone()),
         (2, BTreeSet::new()),
@@ -415,18 +415,18 @@ fn a_provenance_holds_the_keys_of_its_accepts_its_longest_chain_and_its_conteste
     sign(&mut store, &a, &calculator, Verdict::Reject, &writer);
     let read = now(&store, &[&person, &calculator], &[&writer]);
     assert_eq!(
-        crate::provenance(&read, &accepted(&read), &c).contested,
+        praxis_core::provenance(&read, &accepted(&read), &c).contested,
         set(&[&a])
     );
     assert_eq!(
-        crate::provenance(&read, &accepted(&read), &first).chain,
+        praxis_core::provenance(&read, &accepted(&read), &first).chain,
         1,
         "the provenance of a claim with premises runs down to its premises"
     );
     let unsupported = claim(&mut store, &stated("e"));
     let read = now(&store, &[&person, &calculator], &[&writer]);
     assert_eq!(
-        crate::provenance(&read, &accepted(&read), &unsupported),
-        crate::Provenance::default()
+        praxis_core::provenance(&read, &accepted(&read), &unsupported),
+        praxis_core::Provenance::default()
     );
 }

@@ -3,7 +3,7 @@ mod query;
 mod reconcile;
 mod work;
 
-use crate::{Claim, Error, Key, Machine, Reconciliation, Refusal, Revision, Store, Verdict};
+use praxis_core::{Claim, Error, Key, Machine, Reconciliation, Refusal, Revision, Store, Verdict};
 use ssh_key::private::Ed25519Keypair;
 use ssh_key::{HashAlg, LineEnding, PrivateKey};
 use std::collections::BTreeSet;
@@ -24,13 +24,13 @@ struct Keyed {
 fn store(name: &str, pid: u32) -> Store {
     let dir = Path::new(TMP).join(format!("{name}-{pid}"));
     dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
-    crate::open(&dir).unwrap()
+    praxis_core::open(&dir).unwrap()
 }
 
 fn key(seed: u8) -> Keyed {
     let private = PrivateKey::from(Ed25519Keypair::from_seed(&[seed; 32]));
     Keyed {
-        id: crate::hex(private.public_key().fingerprint(HashAlg::Sha256).as_bytes()),
+        id: praxis_core::hex(private.public_key().fingerprint(HashAlg::Sha256).as_bytes()),
         private,
     }
 }
@@ -61,7 +61,7 @@ fn machine(name: &str) -> Machine {
 fn id(machine: &Machine) -> String {
     match machine {
         Machine::Hash(hash) => hash.clone(),
-        Machine::Bytes(bytes) => crate::hash(bytes),
+        Machine::Bytes(bytes) => praxis_core::hash(bytes),
     }
 }
 
@@ -81,19 +81,22 @@ fn gives(premises: &[&String], conclusion: Option<&String>) -> Claim {
 }
 
 fn claim(store: &mut Store, entry: &Claim) -> String {
-    by(&writer(), |by| crate::claim(store, entry, by)).unwrap()
+    by(&writer(), |by| praxis_core::claim(store, entry, by)).unwrap()
 }
 
 fn revise(store: &mut Store, entry: &Claim, supersedes: &[&String], key: &Keyed) -> String {
     let supersedes: Vec<String> = supersedes.iter().map(|id| (*id).clone()).collect();
     by(key, |by| {
-        crate::revise(store, &Revision::Claim(entry.clone()), &supersedes, by)
+        praxis_core::revise(store, &Revision::Claim(entry.clone()), &supersedes, by)
     })
     .unwrap()
 }
 
 fn assign(store: &mut Store, claim: &str, machine: &Machine) -> String {
-    by(&writer(), |by| crate::assign(store, claim, machine, by)).unwrap()
+    by(&writer(), |by| {
+        praxis_core::assign(store, claim, machine, by)
+    })
+    .unwrap()
 }
 
 fn sign(
@@ -103,7 +106,11 @@ fn sign(
     verdict: Verdict,
     key: &Keyed,
 ) -> String {
-    let signed = |store: &mut Store| by(key, |by| crate::sign(store, claim, machine, verdict, by));
+    let signed = |store: &mut Store| {
+        by(key, |by| {
+            praxis_core::sign(store, claim, machine, verdict, by)
+        })
+    };
     match signed(store) {
         Err(Error::Refused(Refusal::NoAssign { .. })) => {
             assign(store, claim, machine);
@@ -115,10 +122,10 @@ fn sign(
 }
 
 fn now(store: &Store, machines: &[&Machine], keys: &[&Keyed]) -> Reconciliation {
-    crate::reconcile(
+    praxis_core::reconcile(
         store,
-        &crate::last(store).unwrap(),
-        &crate::leases(store).unwrap(),
+        &praxis_core::last(store).unwrap(),
+        &praxis_core::leases(store).unwrap(),
         &machines.iter().map(|machine| id(machine)).collect(),
         &keys.iter().map(|key| key.id.clone()).collect(),
     )
@@ -126,7 +133,7 @@ fn now(store: &Store, machines: &[&Machine], keys: &[&Keyed]) -> Reconciliation 
 }
 
 fn ask(reconciliation: &Reconciliation, query: &str) -> BTreeSet<String> {
-    crate::query(reconciliation, &query.parse().unwrap())
+    praxis_core::query(reconciliation, &query.parse().unwrap())
         .unwrap()
         .into_iter()
         .collect()
