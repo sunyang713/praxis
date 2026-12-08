@@ -73,5 +73,5 @@ px-2 7778955c: rejected
 |---|---|
 | [docs/](docs/README.md) | The command line, git's hook, Claude Code and Codex, and a larger sample |
 | [SPEC.md](SPEC.md) | The design of Praxis |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Contributing, and the agreement a contributor signs |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Where to report a defect or ask a question |
 Praxis is at version 0.0.0, and its license is [AGPL-3.0-only](LICENSE).
