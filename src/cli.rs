@@ -16,7 +16,7 @@ const USAGE: &str = "usage: praxis claim [--store DIR] [--key FILE] (<statement>
        praxis withdraw [--store DIR] [--key FILE] <assign action>...
        praxis query [--store DIR] [--key FILE] [--tag TAG] <query>
        praxis work [--store DIR] [--key FILE] [--tag TAG] [QUERY]
-       praxis diff [--store DIR] [--key FILE] [--tag TAG] [--with TAG] [<first action> [<second action>]]
+       praxis diff [--store DIR] [--key FILE] [--tag TAG] [--with TAG] [--narrow QUERY] [<first action> [<second action>]]
        praxis trust [--key FILE] [--tag TAG] <machine file, machine hash, key file, or key:ID>...
        praxis distrust [--key FILE] [--tag TAG] <machine file, machine hash, key file, or key:ID>...";
 
@@ -26,6 +26,7 @@ struct Options {
     key: Option<String>,
     tag: Option<String>,
     with: Option<String>,
+    narrow: Option<String>,
     premises: Vec<String>,
     conclusion: Option<String>,
     supersedes: Vec<String>,
@@ -60,6 +61,13 @@ fn options(args: &[String], parsed: Options) -> Options {
             rest,
             Options {
                 with: Some(value.clone()),
+                ..parsed
+            },
+        ),
+        [flag, value, rest @ ..] if flag == "--narrow" => options(
+            rest,
+            Options {
+                narrow: Some(value.clone()),
                 ..parsed
             },
         ),
@@ -245,7 +253,15 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 };
                 let first = read(actions.first(), &trusted)?;
                 let second = read(actions.get(1), &wider)?;
-                let worse = diff(&first, &second);
+                let narrowed: Term = options.narrow.as_deref().unwrap_or("*").parse()?;
+                let chosen: BTreeSet<String> = query(&first, &narrowed)?
+                    .into_iter()
+                    .chain(query(&second, &narrowed)?)
+                    .collect();
+                let worse: Vec<_> = diff(&first, &second)
+                    .into_iter()
+                    .filter(|one| chosen.contains(&one.claim))
+                    .collect();
                 let stated = |claim: &String| {
                     if second.claims.contains_key(claim) {
                         statement(&second, claim)
@@ -312,6 +328,31 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                                     })
                                     .collect::<Vec<_>>()
                                     .join(" · ")
+                            ),
+                            format!(
+                                "  provenance: {}",
+                                match &one.reason {
+                                    Reason::NoLongerAccepted => &first,
+                                    Reason::Contradiction { .. } => &second,
+                                }
+                                .order
+                                .iter()
+                                .filter(|claim| {
+                                    one.provenance.accepts.iter().any(|(on, _)| on == *claim)
+                                })
+                                .map(|claim| format!(
+                                    "{} (accepted by {})",
+                                    stated(claim),
+                                    one.provenance
+                                        .accepts
+                                        .iter()
+                                        .filter(|(on, _)| on == claim)
+                                        .map(|(_, machine)| crate::abbrev(machine))
+                                        .collect::<Vec<_>>()
+                                        .join(", ")
+                                ))
+                                .collect::<Vec<_>>()
+                                .join(" · ")
                             ),
                         ]
                     })

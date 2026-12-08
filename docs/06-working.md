@@ -63,7 +63,7 @@ Your verdict stands. To say later that a claim is untrue, write its revision, or
 
 ## What a change made worse
 
-SPEC's diff is "the claims that one reconciliation reads worse than another: claims no longer accepted, and claims newly in a contradiction." `praxis diff` prints each such claim with its reason and its cause, and exits 1 when it prints any:
+SPEC's diff is "the claims that one reconciliation reads worse than another: claims no longer accepted, and claims newly in a contradiction." `praxis diff` prints each such claim with its reason, its cause, and its provenance, and exits 1 when it prints any:
 
 ```sh
 praxis diff <action>
@@ -73,6 +73,7 @@ praxis diff <action>
 Capacity is 100,000
   no longer follows
   cause: The fleet has 10 nodes
+  provenance: The fleet has 100 nodes (accepted by 09049738) · px-3 (accepted by 09049738)
 ```
 
-With nothing made worse it prints `nothing made worse` and exits 0. [The command line](04-command-line.md#reading) lists the forms of `praxis diff`, and [the fleet sample](10-fleet.md) runs one from start to end.
+The provenance is each claim under the one printed, down to the claims a signed verdict accepted, with the machines that accepted it; a claim with premises is printed as its number in the store. With nothing made worse `praxis diff` prints `nothing made worse` and exits 0. [The command line](04-command-line.md#reading) lists the forms of `praxis diff`, and [the fleet sample](10-fleet.md) runs one from start to end.

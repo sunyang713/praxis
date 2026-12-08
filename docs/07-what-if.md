@@ -39,6 +39,7 @@ praxis diff --with supposed
 Capacity is 100,000
   no longer follows
   cause: The fleet has 10 nodes
+  provenance: The fleet has 100 nodes (accepted by 09049738) · px-3 (accepted by 09049738)
 ```
 
 The diff is the what-if's result. Your own tag reads the supposed claim as one more claim that is not accepted, and reads no revision: the claim it would supersede stays current and accepted.

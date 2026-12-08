@@ -219,22 +219,32 @@ fn diff_prints_each_claim_made_worse_with_its_reason_and_its_cause() {
     accept(&mut store, &ten);
     let after = last(&store);
     let (printed, err, code) = praxis(&root, &root, &["diff", &before, &after]);
+    let by = format!("(accepted by {:.8})", me.id);
+    let capacity_worse = format!(
+        "Capacity is 100,000\n  no longer follows\n  cause: The fleet has 10 nodes\n  \
+         provenance: The fleet has 100 nodes {by} · Each node serves 1,000 {by} · \
+         px-6 {by}\n"
+    );
+    let serves_worse = format!(
+        "The fleet serves peak load\n  no longer follows\n  cause: The fleet has 10 nodes\n  \
+         provenance: The fleet has 100 nodes {by} · Each node serves 1,000 {by} · \
+         Peak load is 60,000 {by} · px-6 {by} · px-7 {by}\n"
+    );
     assert_eq!(
-        (printed.lines().collect::<BTreeSet<_>>(), code),
-        (
-            [
-                "Capacity is 100,000",
-                "The fleet serves peak load",
-                "  no longer follows",
-                "  cause: The fleet has 10 nodes",
-            ]
-            .into_iter()
-            .collect(),
-            Some(1)
-        ),
+        (printed.as_str(), code),
+        (format!("{capacity_worse}{serves_worse}").as_str(), Some(1)),
         "{err}"
     );
-    assert_eq!(printed.lines().count(), 6);
+    let (narrowed, err, code) = praxis(
+        &root,
+        &root,
+        &["diff", "--narrow", "\"px-3\"", &before, &after],
+    );
+    assert_eq!(
+        (narrowed, code),
+        (capacity_worse, Some(1)),
+        "a person narrows what is shown to chosen claims: {err}"
+    );
     let (to_now, _, _) = praxis(&root, &root, &["diff", &before]);
     assert_eq!(to_now, printed);
     let (none, _, code) = praxis(&root, &root, &["diff", &after, &after]);

@@ -33,6 +33,7 @@ The `praxis` command writes claims and assignments, does work, and reads a store
 | `praxis diff <action>` | The claims that the store now reads worse than it did at that action: no longer accepted, or newly in a contradiction |
 | `praxis diff <first action> <second action>` | The same, from the store at the first action to the store at the second |
 | `praxis diff --with TAG` | The same, from the reading with the command's tag to the reading with that tag's and `TAG`'s machines and keys together |
+| `praxis diff --narrow '<query>'` | The same, for the query's claims alone |
 | `praxis mcp` | Nothing: it serves the store to a model's session over MCP, the Model Context Protocol |
 
 [The query](../SPEC.md#the-query) in SPEC gives the query's grammar and the query for each reading.
