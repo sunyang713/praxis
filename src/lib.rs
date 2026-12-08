@@ -281,8 +281,14 @@ pub fn unaccepted(read: &Reconciliation, tag: &str, id: &str) -> Vec<String> {
                         && !read.machines.contains(machine))
                     .then(|| {
                         format!(
-                            "the tag {tag} does not trust the machine {}, which is assigned to it",
-                            abbrev(machine)
+                            "the tag {tag} does not trust the machine {}, which is assigned to \
+                             it; the person trusts it with `praxis trust{} {machine}`",
+                            abbrev(machine),
+                            if tag == TAG {
+                                String::new()
+                            } else {
+                                format!(" --tag {tag}")
+                            }
                         )
                     }),
                     Type::Claim { .. }

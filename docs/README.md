@@ -7,7 +7,7 @@ Each page covers one task or one topic, and [SPEC.md](../SPEC.md) holds the desi
 | Page | Covers |
 |---|---|
 | [Installing](01-install.md) | Homebrew, a build from source, and what Praxis needs at run time |
-| [A first store](02-first-store.md) | The sums example, command by command |
+| [A first store](02-first-store.md) | The sums example, command by command, and the store in the terminal interface |
 | [How Praxis reads a store](03-reading.md) | The log, machines, `reconcile`, tags, and a claim about code as the code changes |
 | [The command line](04-command-line.md) | Every command, and how a command finds its store, tag, and key |
 | [Machines](05-machines.md) | The machines an install holds, trusting and assigning one, a machine of your own, and a changed machine |

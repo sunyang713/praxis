@@ -60,4 +60,4 @@ The machines are files in the install's folder `libexec/praxis/`, and `mutate {i
 | `oracle` | `libexec/praxis/oracle` | a claim with no premises, from its statement alone; it rejects what it cannot tell |
 | the person's machine | none: the hash in each reply's first line | any claim, by showing the claim to the person at a terminal and asking |
 
-A command machine runs its command on the worker's computer, so the author makes one only for a command the person names. An assignment to a machine that the person's tag does not trust is written, the reply says that the tag does not trust the machine, and a worker runs that machine only once the person trusts it with `praxis trust`.
+A command machine runs its command on the worker's computer, so the author makes one only for a command the person names. An assignment to a machine that the person's tag does not trust is written, and the reply says so and gives the `praxis trust` command. A worker runs that machine only once the person has run that command, and the author's report gives it to the person.

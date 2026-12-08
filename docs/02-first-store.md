@@ -51,3 +51,41 @@ statement 9
 ```
 
 The machine exits 0 to accept, 1 to reject, and 2 for a statement that is no sum, which leaves the assignment of px-3 unsigned. [SPEC's section on machines](../SPEC.md#a-machine) states the whole contract.
+
+## The store in the terminal
+
+`praxis tui` opens the same store in the terminal. The left pane lists the claims with how each reads, and the right pane shows the claim under the cursor in full. The screen below is cut to twelve of its lines and narrowed to fit:
+
+```text
+ Tab claims machines  r derivation conclusion premise assignment  o of  v flat outline …
+ under each, its derivation              │
+ px-1 2 + 2 = 4                  accepted│  px-1 2 + 2 = 4                       accepted
+ px-2 2 + 2 = 5                          │  2 + 2 = 4
+ px-3 The sky is green      ready        │
+                                         │  assignment     7778955c  3 clai… bytes trusted accept
+                                         │  signed verdict key df50f73c 7778955c  3 c… accept counts
+                                         │  history        2a8a01c0 claim    px-1 2 + 2 = 4
+                                         │                 8086f465 assign   px-1 to 7778955c
+                                         │                 7f9d80bd sign     px-1 7778955c accept
+ current                                 │
+ , . tag default  [ ] live 3a17da2a                                     1 of 3 · ? keys
+```
+
+px-1 reads accepted. px-2 has no word beside it: `sum` rejected it, and the list has no word for a claim that is only not accepted. px-3 reads ready, since its assignment has no verdict and a worker would take it up. The history lines are the actions that name the claim, each by the first digits of its id; the ids of your actions and of your key differ from these, since your key signs them.
+
+The line above the last names the query, here `current`, and the last line names the tag and the action the store is read at. Ten keys are enough to start:
+
+| Key | Does |
+|---|---|
+| `j`, `k` | Moves the cursor down and up |
+| `Enter` | Goes in: the list becomes the claim and what it reaches, and `Esc` comes back out |
+| `Tab` | Crosses to the machines, and back to the claims |
+| `n` | Narrows the list to a named set, such as `unsigned` or `accepted` |
+| `C` | Writes a new claim |
+| `M` | Assigns a machine to the claim |
+| `A` | Has you judge the claim yourself |
+| `W` | Runs a worker on the claims on screen |
+| `?` | Lists every key |
+| `q` | Quits |
+
+On the machines' side, each line is a machine by the first digits of its hash, with its claims and its verdicts. `yours` marks your own machine, `bytes` a machine whose bytes the store holds, and `trusted` a machine the tag trusts.
