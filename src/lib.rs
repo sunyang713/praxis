@@ -4,8 +4,8 @@ pub mod tui;
 pub mod work;
 
 use praxis_core::{
-    Key, Machine, Name, Reconciliation, Store, Term, Verdict, context, last, lease, leases, query,
-    reconcile, sign,
+    Key, Machine, Name, Reconciliation, Store, Term, Type, Verdict, context, last, lease, leases,
+    query, reconcile, sign,
 };
 use ssh_key::{HashAlg, PublicKey};
 use std::collections::BTreeSet;
@@ -218,6 +218,118 @@ pub fn listed(read: &Reconciliation, id: &str) -> String {
             )
         },
     )
+}
+
+pub fn unaccepted(read: &Reconciliation, tag: &str, id: &str) -> Vec<String> {
+    let within = |set: &str, id: &str| {
+        read.sets
+            .get(set)
+            .is_some_and(|members| members.contains(id))
+    };
+    let awaited = |ids: Vec<&String>| {
+        let missing: Vec<&String> = ids
+            .into_iter()
+            .filter(|id| !within("accepted", id))
+            .collect();
+        (!missing.is_empty()).then(|| {
+            format!(
+                "{} {} accepted",
+                labels(read, missing.iter().copied()),
+                if missing.len() == 1 { "is" } else { "are" }
+            )
+        })
+    };
+    let Some(entry) = read
+        .claims
+        .get(id)
+        .filter(|_| !within("accepted", id) && !within("replaced", id))
+    else {
+        return Vec::new();
+    };
+    let removed: BTreeSet<&String> = read
+        .actions
+        .iter()
+        .flat_map(|action| match &action.r#type {
+            Type::Withdraw { assigns } => assigns.iter().collect(),
+            Type::Claim { .. } | Type::Revise { .. } | Type::Assign { .. } | Type::Sign { .. } => {
+                Vec::new()
+            }
+        })
+        .collect();
+    let judges: Vec<String> = read
+        .assignment
+        .iter()
+        .filter(|(on, _)| on == id)
+        .map(|pair| {
+            format!(
+                "the machine {} {} it",
+                abbrev(&pair.1),
+                if read.reject.contains(pair) {
+                    "rejected"
+                } else {
+                    "has not judged"
+                }
+            )
+        })
+        .chain(
+            read.actions
+                .iter()
+                .filter(|action| !removed.contains(&action.id))
+                .filter_map(|action| match &action.r#type {
+                    Type::Assign { claim, machine } => (claim == id
+                        && !read.machines.contains(machine))
+                    .then(|| {
+                        format!(
+                            "the tag {tag} does not trust the machine {}, which is assigned to it",
+                            abbrev(machine)
+                        )
+                    }),
+                    Type::Claim { .. }
+                    | Type::Revise { .. }
+                    | Type::Withdraw { .. }
+                    | Type::Sign { .. } => None,
+                }),
+        )
+        .collect();
+    let follows: Vec<String> = if entry.premises.is_empty() {
+        let concluding: Vec<String> = read
+            .conclusion
+            .iter()
+            .filter(|(claim, concluded)| concluded == id && !within("replaced", claim))
+            .filter_map(|(claim, _)| {
+                awaited(
+                    std::iter::once(claim)
+                        .chain(
+                            read.premise
+                                .iter()
+                                .filter(|(of, _)| of == claim)
+                                .map(|(_, premise)| premise),
+                        )
+                        .collect(),
+                )
+            })
+            .map(|awaited| format!("it follows once {awaited}"))
+            .collect();
+        if concluding.is_empty() {
+            vec!["no claim concludes it".to_owned()]
+        } else {
+            concluding
+        }
+    } else {
+        awaited(entry.premises.iter().collect())
+            .filter(|_| !judges.is_empty())
+            .map(|awaited| format!("a worker takes it up once {awaited}"))
+            .into_iter()
+            .collect()
+    };
+    if judges.is_empty() {
+        vec!["no machine is assigned to it".to_owned()]
+    } else {
+        judges
+    }
+    .into_iter()
+    .chain(follows)
+    .collect()
 }
 
 fn hashed(text: &str) -> Option<String> {

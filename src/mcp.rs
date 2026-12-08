@@ -1,4 +1,4 @@
-use crate::{Person, Worker, labels, reading};
+use crate::{Person, labels, reading};
 use praxis_core::{
     Claim, Reconciliation, Revision, Store, Term, Type, Verdict, assign, claim, last, leases, open,
     query, revise,
@@ -31,13 +31,7 @@ pub struct Mutation {
     conclusion: Option<String>,
     supersedes: Option<Vec<String>>,
     id: Option<String>,
-    work: Option<String>,
     machine: Option<String>,
-    trust: Option<Vec<String>>,
-    distrust: Option<Vec<String>>,
-    withdraw: Option<Vec<String>>,
-    tag: Option<String>,
-    key: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -53,10 +47,10 @@ const READ: &str = "a query takes exactly one of `q` (a query: its claims and ma
                     each) or `id` (one claim, in full), and at most a `tag`";
 
 const WRITE: &str = "a mutation is exactly one act: `statement`, or `premises` with at most one \
-                     `conclusion` (claim); the same with `supersedes` (revise: a revision of \
-                     those claims); `id` with `machine` (assign); `machine` with `supersedes` \
-                     (revise those machines); `withdraw`; `work` (run trusted machines on the \
-                     claims of a query and sign their verdicts); `trust`; or `distrust`";
+                     `conclusion` (a claim); the same with `supersedes` (a revision of those \
+                     claims); or `id` with `machine` (an assignment). A worker, a tag, a key, and \
+                     a withdrawal are the command line's: `praxis work`, `praxis trust`, `--key`, \
+                     and `praxis withdraw`";
 
 fn read(store: &Store, session: &Session) -> Result<Reconciliation, Failure> {
     crate::read(
@@ -247,10 +241,14 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
             ),
         );
         format!(
-            "{}\n{} [{}]\nid: {claim}\npremises: {}\nconclusion: {}\npremise of: {}\nconcluded by: {}\nrevision of: {}\nrevised by: {}\nassigned to: {}\n{provenance}\nstatement:\n{}\nhistory:\n{}",
+            "{}\n{} [{}]{}\nid: {claim}\npremises: {}\nconclusion: {}\npremise of: {}\nconcluded by: {}\nrevision of: {}\nrevised by: {}\nassigned to: {}\n{provenance}\nstatement:\n{}\nhistory:\n{}",
             header(read, &session),
             crate::label(read, claim),
             reading(read, claim),
+            crate::unaccepted(read, &session.tag, claim)
+                .iter()
+                .map(|line| format!("\n  {line}"))
+                .collect::<String>(),
             labels(read, &related(&read.premise, true)),
             labels(read, &related(&read.conclusion, true)),
             labels(read, &related(&read.premise, false)),
@@ -287,20 +285,9 @@ pub fn mutate(
         conclusion,
         supersedes,
         id,
-        work,
         machine,
-        trust,
-        distrust,
-        withdraw: assigns,
-        tag,
-        key,
     } = mutation;
-    let session = Session {
-        tag: tag.unwrap_or(session.tag),
-        ..session
-    };
     let mutated = (|| -> Result<String, Failure> {
-        use crate::Trusted;
         let before = read(store, &session)?;
         let stated = statement.is_some() || !premises.is_empty() || conclusion.is_some();
         let entry = Claim {
@@ -308,117 +295,45 @@ pub fn mutate(
             premises: premises.into_iter().collect(),
             conclusion,
         };
-        let me = || {
-            key.as_ref()
-                .map_or_else(
-                    || session.person.clone(),
-                    |file| crate::holder(&session.start.join(file)),
-                )
-                .map_err(Failure::from)
-        };
-        let machined =
-            |text: &String| crate::machine(store, &session.person, text, &session.start);
-        let tagged = |change: &dyn Fn(&Trusted, &Trusted) -> Trusted,
-                      texts: &[String]|
-         -> Result<(String, BTreeSet<String>), Failure> {
-            let named = texts.iter().try_fold(Trusted::default(), |named, text| {
-                crate::member(text, &session.start).map(|member| crate::joined(&named, &member))
-            })?;
-            let after = change(
-                &Trusted {
-                    machines: before.machines.clone(),
-                    keys: before.keys.clone(),
-                },
-                &named,
-            );
-            crate::trust(&session.home, &session.tag, &after)?;
-            Ok((
-                format!(
-                    "the tag {} trusts {} and {}",
-                    session.tag,
-                    crate::plural(after.machines.len(), "machine"),
-                    crate::plural(after.keys.len(), "key")
-                ),
-                BTreeSet::new(),
-            ))
-        };
-        let (said, touched) = match (
-            stated, supersedes, id, work, machine, trust, distrust, assigns,
-        ) {
-            (true, None, None, None, None, None, None, None) => {
+        let me = || session.person.clone().map_err(Failure::from);
+        let (said, touched) = match (stated, supersedes, id, machine) {
+            (true, None, None, None) => {
                 let made = crate::by(&me()?, |by| claim(store, &entry, by))?;
                 (format!("claim {made}"), BTreeSet::from([made]))
             }
-            (true, Some(of), None, None, None, None, None, None) => {
+            (true, Some(of), None, None) => {
                 let made = crate::by(&me()?, |by| revise(store, &Revision::Claim(entry), &of, by))?;
                 (format!("claim {made}"), BTreeSet::from([made]))
             }
-            (false, None, None, Some(text), None, None, None, None) => {
-                let lines = crate::worked(
-                    store,
-                    &crate::trusted(&session.home, &session.tag, &session.person)?,
-                    &text.parse::<Term>()?,
-                    &Worker {
-                        me: &me()?,
-                        terminal: None,
-                    },
-                )?;
-                (
-                    if lines.is_empty() {
-                        "nothing to work".to_owned()
-                    } else {
-                        lines.join("\n")
-                    },
-                    BTreeSet::new(),
-                )
-            }
-            (false, None, Some(id), None, Some(machine), None, None, None) => {
+            (false, None, Some(id), Some(machine)) => {
                 let on = crate::named(&before, &id)?;
-                let machine = machined(&machine)?;
+                let machine = crate::machine(store, &session.person, &machine, &session.start)?;
                 let assigned = crate::by(&me()?, |by| assign(store, &on, &machine, by))?;
                 (format!("action {assigned}"), BTreeSet::from([on]))
-            }
-            (false, Some(of), None, None, Some(machine), None, None, None) => {
-                let command = match machined(&machine)? {
-                    praxis_core::Machine::Bytes(command) => Ok(command),
-                    praxis_core::Machine::Hash(_) => {
-                        Err("a machine's revision is its bytes: a file")
-                    }
-                }?;
-                let signer = me()?;
-                let revised = crate::by(&signer, |by| {
-                    revise(store, &Revision::Machine(command), &of, by)
-                })?;
-                let moved: String =
-                    crate::moved(&session.home, &session.person, &signer.key, &of, &revised)?
-                        .iter()
-                        .map(|tag| format!("\nthe tag {tag} trusts it"))
-                        .collect();
-                (format!("machine {revised}{moved}"), BTreeSet::new())
-            }
-            (false, None, None, None, None, Some(texts), None, None) => {
-                tagged(&crate::joined, &texts)?
-            }
-            (false, None, None, None, None, None, Some(texts), None) => {
-                tagged(&crate::parted, &texts)?
-            }
-            (false, None, None, None, None, None, None, Some(assigns)) => {
-                let withdrawn = crate::by(&me()?, |by| praxis_core::withdraw(store, &assigns, by))?;
-                (format!("action {withdrawn}"), BTreeSet::new())
             }
             _ => Err(WRITE)?,
         };
         let after = read(store, &session)?;
-        let members: Vec<String> = after
-            .order
-            .iter()
-            .filter(|id| {
-                touched.contains(*id)
-                    || (after.claims.contains_key(*id) && !before.claims.contains_key(*id))
-            })
-            .cloned()
-            .collect();
-        Ok(format!("{said}\n{}", list(&after, &session, &members)))
+        Ok(std::iter::once(said)
+            .chain([header(&after, &session)])
+            .chain(
+                after
+                    .order
+                    .iter()
+                    .filter(|id| {
+                        touched.contains(*id)
+                            || (after.claims.contains_key(*id) && !before.claims.contains_key(*id))
+                    })
+                    .flat_map(|id| {
+                        std::iter::once(crate::listed(&after, id)).chain(
+                            crate::unaccepted(&after, &session.tag, id)
+                                .into_iter()
+                                .map(|line| format!("  {line}")),
+                        )
+                    }),
+            )
+            .collect::<Vec<_>>()
+            .join("\n"))
     })();
     (session, mutated)
 }
@@ -476,7 +391,7 @@ fn failure(id: &Value, code: i64, message: &str) -> Value {
 
 const QUERY: &str = "A query: an s-expression whose value is a sequence of claims and machines, read from the store as it is, with the machines and the keys this session's tag trusts. The reply's first line names the store's last action, the tag, and your machine, the machine that asks you, by its hash; then one line per member, in creation order unless sorted: a claim as px-N, [how it reads], and its statement's first line, or for a claim with premises `{premises} ⇒ conclusion` or `{premises}, no conclusion` (a NOT); a machine as its hash.\n\nquery = S | (sort created S) | (sort (topo R) S)\nset = * | \"px-N\" | name | (union S S) | (intersect S ...) | (minus S S) | (image R S) | (accepted S) | (match \"text\")\nrelation = name | (converse R) | (closure R) | (union R R) | (intersect R ...) | (minus R R)\n\n`*` is every claim, replaced ones too. (accepted S) is the claims of S accepted among S: a claim with an accept, which is a signed verdict of accept whose machine and whose key the tag trusts, or the conclusion of an accepted claim whose premises are all accepted. Relations: premise, conclusion, revision (claim to the claim it supersedes), each claim to claim; assignment, accept, reject, lease, each claim to machine. (image R S) is one step of R from S; (closure R) is R one or more times; (match \"t\") is the claims whose id, px-N, or statement contains t, ignoring case. A sort is outermost.\n\nNamed sets, each a query already made: replaced; current, (minus * replaced); accepted, (accepted current); contested, an accept and a reject; contradiction, the premises of an accepted NOT whose premises are all accepted; unsigned, an assignment whose machine has no accept and no reject on the claim; ready, unsigned, current, and every premise accepted; leased.\n\nThe current claims: current. Not accepted: (minus current accepted). Premises of x: (image premise \"x\"). What concludes x: (image (converse conclusion) \"x\"). The machines that accepted x: (image accept \"x\"). Assigned to a machine: (image (converse assignment) \"<hash>\").";
 
-const MUTATE: &str = "Writes to the Praxis log, after the store's last action. Each call is exactly one act, picked by the fields given; the log only grows and no entry changes. Every action is signed with your SSH key, or with the key whose file `key` names on that call, and the log checks the signature. A revision or an assignment made for a what-if is signed by a key kept for the what-if, which only the what-if's tag trusts, so a tag without that key reads none of it. A reference to a claim is its px-N or its id; a machine is a file's path, read as its bytes, or the 64-hex hash of your machine or of a machine the store holds the bytes of.\n- {statement}: a claim that states those words.\n- {premises, conclusion}: a claim that its premises give its conclusion. It has no statement, and its conclusion has no premises of its own.\n- {premises}: a NOT, the claim that its premises are not all true.\n- any of those with {supersedes}: a revision that supersedes those claims. Each claim that names a superseded claim as a premise is built again with the revision as that premise, and every assignment of the claim it was built from applies to it.\n- {id, machine}: an assignment, a standing order that the machine judge the claim and each revision of it. A claim the person is to judge is assigned to your machine, by the hash each reply's first line names.\n- {withdraw: [assign actions]}: removes those assignments.\n- {work: query}: does the work of the query's claims. For each unsigned assignment of a trusted machine whose claim is current and has every premise accepted, it runs the machine once on the claim and signs the verdict, accept or reject, with your key; a run that gives neither signs nothing. The reply has one line for each assignment worked, then the machine's trace. A machine that asks a person has no terminal here and gives no verdict: a person works their own assignments with `praxis work` in a terminal. No act signs a verdict that no machine gave, and no act withdraws an accept: to say a claim c is untrue, assign and work the NOT of c, {premises: [c]}.\n- {machine, supersedes}: a revision of those machines to a file's bytes. Each of your tags that trusts a superseded machine and the signing key then trusts the revision too, so the earlier machine's verdicts still count and the revision owes a verdict on each claim assigned to the earlier one.\n- {trust: [members]} or {distrust: [members]}: adds machines and keys to this session's tag, or takes them out. A member is a machine's file or hash, a public key's file, or `key:` and a key's id. A tag is the machines and the keys whose signed verdicts count for you; it is yours and is no part of the log. Without a tag's file, the tag trusts your machine and your key.\n`tag` on any call picks the tag this session reads in from then on.\nThe same statement, premises, and conclusion are the same claim, so writing one that exists returns it.";
+const MUTATE: &str = "Writes to the Praxis log, after the store's last action. Each call is exactly one act, picked by the fields given; the log only grows and no entry changes. Every action is signed with your SSH key, and the log checks the signature. A reference to a claim is its px-N or its id.\n- {statement}: a claim that states those words.\n- {premises, conclusion}: a claim that its premises give its conclusion. It has no statement, and its conclusion has no premises of its own.\n- {premises}: a NOT, the claim that its premises are not all true.\n- any of those with {supersedes}: a revision that supersedes those claims. Each claim that names a superseded claim as a premise is built again with the revision as that premise, and every assignment of the claim it was built from applies to it.\n- {id, machine}: an assignment, a standing order that the machine judge the claim and each revision of it. A machine is a file's path, read as its bytes, or the 64-hex hash of your machine or of a machine the store holds the bytes of. A claim the person is to judge is assigned to your machine, by the hash each reply's first line names.\nNo act here accepts a claim, runs a machine, or changes what a tag trusts. The reply names each claim the act wrote or touched with how it reads, and under a claim that is not accepted, what it waits for.\nThe same statement, premises, and conclusion are the same claim, so writing one that exists returns it.";
 
 pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Option<Value>) {
     match Some(line)
@@ -547,15 +462,9 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                                     "statement": {"type": "string", "description": "What the claim states. Absent for a claim with premises."},
                                     "premises": {"type": "array", "items": {"type": "string"}, "description": "The claims this claim names as its premises."},
                                     "conclusion": {"type": "string", "description": "The claim the premises give. Absent for a NOT."},
-                                    "supersedes": {"type": "array", "items": {"type": "string"}, "description": "The claims, or with `machine` the machines, this one supersedes."},
+                                    "supersedes": {"type": "array", "items": {"type": "string"}, "description": "The claims this one supersedes."},
                                     "id": {"type": "string", "description": "The claim a machine is assigned to."},
-                                    "work": {"type": "string", "description": "A query: the claims whose unsigned assignments to work."},
-                                    "machine": {"type": "string", "description": "A machine: a file's path or a hash."},
-                                    "trust": {"type": "array", "items": {"type": "string"}, "description": "Machines and keys to add to the tag: a machine's file or hash, a public key's file, or `key:` and a key's id."},
-                                    "distrust": {"type": "array", "items": {"type": "string"}, "description": "Machines and keys to take out of the tag, named as for `trust`."},
-                                    "withdraw": {"type": "array", "items": {"type": "string"}, "description": "The assign actions whose assignments to remove."},
-                                    "tag": {"type": "string", "description": "A tag's name; this session reads in it from then on."},
-                                    "key": {"type": "string", "description": "The file of the key that signs this one act in place of yours: a private key, or a public key whose private half ssh-agent holds."}
+                                    "machine": {"type": "string", "description": "A machine: a file's path or a hash."}
                                 },
                                 "additionalProperties": false
                             },
@@ -573,7 +482,7 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                             },
                             "mutate" => match serde_json::from_value(arguments) {
                                 Ok(mutation) => mutate(store, session, mutation),
-                                Err(e) => (session, Err(Failure::from(e))),
+                                Err(e) => (session, Err(format!("{WRITE}: {e}").into())),
                             },
                             other => (
                                 session,

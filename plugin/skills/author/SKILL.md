@@ -5,7 +5,7 @@ description: Write claims and assignments into a Praxis store as its author, thr
 
 # The author's loop
 
-An author writes claims and assignments and accepts nothing: a claim it writes is accepted only when a machine assigned to it accepts it, or when it follows from accepted claims. The author works backward from the claim the person acts on, writes premises that give it, and assigns each claim a machine that can judge it, so the claims that no machine has accepted are the work still to do. A worker does that work, and the person starts the worker: the author never calls `mutate` with `work`, `trust`, or `distrust`.
+An author writes claims and assignments and accepts nothing: a claim it writes is accepted only when a machine assigned to it accepts it, or when it follows from accepted claims. The author works backward from the claim the person acts on, writes premises that give it, and assigns each claim a machine that can judge it, so the claims that no machine has accepted are the work still to do. A worker does that work, and the person starts the worker with `praxis work`. `mutate` has no act that runs a machine or changes what a tag trusts.
 
 ```mermaid
 flowchart TD
@@ -60,4 +60,4 @@ The machines are files in the folder `libexec/praxis/` beside the `bin/` folder 
 | `oracle` | `libexec/praxis/oracle` | a claim with no premises, from its statement alone; it rejects what it cannot tell |
 | the person's machine | none: the hash in each reply's first line | any claim, by showing the claim to the person at a terminal and asking |
 
-A command machine runs its command on the worker's computer, so the author makes one only for a command the person names. An assignment to a machine that the person's tag does not trust is written, and a worker runs that machine only once the person trusts it.
+A command machine runs its command on the worker's computer, so the author makes one only for a command the person names. An assignment to a machine that the person's tag does not trust is written, the reply says that the tag does not trust the machine, and a worker runs that machine only once the person trusts it with `praxis trust`.
