@@ -72,7 +72,7 @@ flowchart BT
 Green is accepted, white is not accepted, and yellow is supposed by the what-if machine. A tag lists what one reader trusts:
 
 ```text
-machine 7778955c3d647eb393effc2678fe9f52e6148cce8b45b18d2f74f70744f7e72
+machine <the SHA-256 of a machine's bytes>
 key <the SHA-256 of a public key>
 ```
 

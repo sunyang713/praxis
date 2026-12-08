@@ -4,9 +4,20 @@ A person revises a fleet's size from 100 nodes to 10, and the store shows what t
 
 ## The change
 
-The example is a fleet whose size a person revises from 100 nodes to 10. In its graphs a rounded box is a claim with premises. The calculator is a machine that computes and is assigned to each claim with premises; the person's machine is assigned to the fleet's size; and the reader trusts both machines, the person's key, and the worker's key. A worker runs the calculator on each of its unsigned assignments whose premises are accepted, and signs each verdict. Each of t0 to t3 is the store after the actions its sentence names, and each reading is among the current claims.
+The fleet's graph has five statements and two claims with premises, which the diagrams draw as rounded boxes. Two machines judge:
 
-At t0, before the change, every claim is accepted.
+| Machine | Assigned to |
+|---|---|
+| The calculator, a machine that computes | Each claim with premises |
+| The person's machine, which asks the person | The fleet's size |
+
+The reader trusts both machines, the person's key, and the worker's key. A worker runs the calculator on each of its unsigned assignments whose premises are accepted, and signs each verdict.
+
+Each of t0 to t3 is the store after the actions its step names, and each reading is among the current claims.
+
+### t0: before the change
+
+Every claim is accepted.
 
 ```mermaid
 flowchart LR
@@ -28,7 +39,18 @@ flowchart LR
 
 Green is accepted.
 
-At t1, the person writes "the fleet has 10 nodes" as a revision that supersedes "the fleet has 100 nodes", and accepts it. The revision is accepted, so it counts, and the earlier claim is replaced. In the same act the claim that named the earlier claim is built again with the revision; the calculator's assignment applies to it, and it has no signed verdict, so the assignment is unsigned. The claim it was built from is still current, since its revision is not accepted, and concludes nothing, since its premise "the fleet has 100 nodes" is replaced. No claim beyond it is accepted among the current claims any longer; among every claim, each is accepted as before.
+### t1: the person revises the fleet's size
+
+The person writes "the fleet has 10 nodes" as a revision that supersedes "the fleet has 100 nodes", and accepts it. In the same act, the claim with premises that named the earlier claim is built again with the revision.
+
+| Claim | Reads | Because |
+|---|---|---|
+| "The fleet has 100 nodes" | Replaced | Its revision is accepted, so the revision counts |
+| The claim with premises that named it | Current, and concludes nothing | Its own revision is not accepted yet, and its premise is replaced |
+| That claim, built again with "10 nodes" | Unsigned | The calculator's assignment applies to it, and it has no signed verdict |
+| "Capacity is 100,000" and "The fleet serves peak load" | Not accepted | No claim that concludes them has all its premises accepted |
+
+Among every claim, each is accepted as before.
 
 ```mermaid
 flowchart LR
@@ -55,7 +77,13 @@ flowchart LR
 
 Green is accepted, gray is not accepted, and yellow has an unsigned assignment. A dashed arrow is the conclusion of a claim that is not accepted.
 
-At t2, the calculator judges the claim built again and rejects it, since 10 × 1,000 is not 100,000. A person or a worker writes "capacity is 10,000" as a revision of the conclusion, with the claim with premises that concludes it, a revision of the rejected claim, and the calculator accepts that claim. The claim accepted at t0 now has an accepted revision, through the rejected one, and is replaced. The next claim named the earlier capacity, so it is built again, and its assignment is unsigned.
+### t2: the capacity is revised
+
+The calculator judges the claim built again and rejects it, since 10 × 1,000 is not 100,000.
+
+A person or a worker then writes two claims: "capacity is 10,000", as a revision of the conclusion, and the claim with premises that concludes it, as a revision of the rejected claim. The calculator accepts that claim with premises.
+
+The claim with premises accepted at t0 now has an accepted revision, through the rejected one, and is replaced. The next claim with premises named the earlier capacity, so it is built again, and its assignment is unsigned.
 
 ```mermaid
 flowchart LR
@@ -79,7 +107,11 @@ flowchart LR
 
 Green is accepted, gray is not accepted, and yellow has an unsigned assignment.
 
-At t3, the calculator judges that claim. 10,000 is below 60,000, so it rejects the claim. A person or a worker writes the NOT of the capacity, the peak load, and "the fleet serves peak load", since the three are not all true, and assigns the calculator to it. When "the fleet serves peak load" was only ever a conclusion, it is no longer accepted, so no worker takes up the NOT: the NOT has no verdict, and the reconciliation has no contradiction. No unsigned assignment has every premise accepted, and the change has ended.
+### t3: the change ends
+
+The calculator judges that claim and rejects it, since 10,000 is below 60,000. A person or a worker writes the NOT of the capacity, the peak load, and "the fleet serves peak load", since the three are not all true, and assigns the calculator to it.
+
+The reading then depends on whether a machine ever accepted "the fleet serves peak load" itself. The first case is that it was only ever a conclusion. It is no longer accepted, so no worker takes up the NOT: the NOT has no verdict, and the reconciliation has no contradiction. No unsigned assignment has every premise accepted, and the change has ended.
 
 ```mermaid
 flowchart LR
@@ -106,7 +138,7 @@ flowchart LR
 
 Green is accepted and gray is not accepted. A dashed arrow is the conclusion of a claim that is not accepted.
 
-When the person has also accepted "the fleet serves peak load" through their own machine, it stays accepted from t0 to t3. Every premise of the NOT is then accepted, so a worker takes up its assignment, the calculator accepts it, and the reconciliation has a contradiction.
+The second case is that the person has also accepted "the fleet serves peak load" through their own machine. It then stays accepted from t0 to t3. Every premise of the NOT is then accepted, so a worker takes up its assignment, the calculator accepts it, and the reconciliation has a contradiction.
 
 ```mermaid
 flowchart LR
@@ -136,6 +168,8 @@ flowchart LR
 
 Green is accepted, gray is not accepted, and red is the contradiction.
 
+### Before and after
+
 | Claim | t0 | t3, a conclusion only | t3, also accepted by the person |
 |---|---|---|---|
 | The fleet has 100 nodes | accepted | replaced by its revision | replaced by its revision |
@@ -144,7 +178,7 @@ Green is accepted, gray is not accepted, and red is the contradiction.
 
 ## The diff's provenance
 
-For the fleet, with the claim also accepted by the person, the provenance ends at four claims, and "the fleet has 10 nodes" is the revision the person made at t1.
+The diff of the store at t0 and at t3 holds "the fleet serves peak load", and the claim's provenance leads from it down to the cause. With the claim also accepted by the person, the provenance ends at four claims, and "the fleet has 10 nodes" is the revision the person made at t1.
 
 ```mermaid
 flowchart TB
@@ -168,7 +202,9 @@ flowchart TB
   classDef bad fill:#f8d7da
 ```
 
-Red is the claim of the diff, green is accepted, and yellow is the cause; each arrow runs from a claim down its provenance. When that claim was only ever a conclusion, its provenance at t0 runs through the capacity to "the fleet has 100 nodes", the claim the person's revision replaced, so the cause is the same.
+Red is the claim of the diff, green is accepted, and yellow is the cause; each arrow runs from a claim down its provenance.
+
+When that claim was only ever a conclusion, its provenance at t0 runs through the capacity to "the fleet has 100 nodes", the claim the person's revision replaced, so the cause is the same.
 
 ## What a person sees
 
