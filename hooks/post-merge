@@ -1,4 +1,0 @@
-#!/usr/bin/env sh
-set -eu
-git -c core.sshCommand='ssh -o BatchMode=yes' push --follow-tags git@github.com:sunyang713/praxis.git master
-make install PREFIX="$HOME/workspace"
