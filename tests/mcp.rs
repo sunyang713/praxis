@@ -507,6 +507,17 @@ fn each_refusal_names_the_fix() {
         refused(&mut store, s.clone(), "mutate", json!({"work": "(foo *)"})),
         "expected union, intersect, minus, image, accepted, or match, found `foo` at 1"
     );
+    let absent = "0".repeat(64);
+    assert_eq!(
+        refused(
+            &mut store,
+            s.clone(),
+            "mutate",
+            json!({"id": "px-1", "machine": absent})
+        ),
+        format!("the store holds no bytes of the machine {absent}: name the machine's file"),
+        "a hash that names no machine the store holds, such as one copied wrongly, is refused"
+    );
     let keyless = Session {
         person: Err("no SSH public key".to_owned()),
         ..s

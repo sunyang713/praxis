@@ -228,15 +228,39 @@ fn hashed(text: &str) -> Option<String> {
     .then(|| text.to_owned())
 }
 
-pub fn machine(text: &str, start: &Path) -> Result<Machine, String> {
-    hashed(text).map_or_else(
-        || {
-            std::fs::read(start.join(text))
-                .map(Machine::Bytes)
-                .map_err(|e| format!("{text}: {e}"))
+pub fn machine(
+    store: &Store,
+    me: &Result<Person, String>,
+    text: &str,
+    start: &Path,
+) -> Result<Machine, Box<dyn Error>> {
+    match hashed(text) {
+        None => std::fs::read(start.join(text))
+            .map(Machine::Bytes)
+            .map_err(|e| format!("{text}: {e}").into()),
+        Some(hash) => match me.as_ref().ok().filter(|me| me.id == hash) {
+            Some(me) => Ok(me.machine.clone()),
+            None => {
+                if reconcile(
+                    store,
+                    &last(store)?,
+                    &BTreeSet::new(),
+                    &BTreeSet::from([hash.clone()]),
+                    &BTreeSet::new(),
+                )?
+                .bytes
+                .contains_key(&hash)
+                {
+                    Ok(Machine::Hash(hash))
+                } else {
+                    Err(format!(
+                        "the store holds no bytes of the machine {hash}: name the machine's file"
+                    )
+                    .into())
+                }
+            }
         },
-        |hash| Ok(Machine::Hash(hash)),
-    )
+    }
 }
 
 pub fn id(machine: &Machine) -> String {

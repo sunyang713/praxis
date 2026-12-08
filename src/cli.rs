@@ -336,7 +336,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 Ok((crate::lines(&after), Clean::Yes))
             }
             ("assign", [claim, machine]) => {
-                let machine = crate::machine(machine, &start)?;
+                let machine = crate::machine(&store, &me, machine, &start)?;
                 let assigned = crate::by(&me?, |by| assign(&mut store, claim, &machine, by))?;
                 Ok((vec![assigned], Clean::Yes))
             }

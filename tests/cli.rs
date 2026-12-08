@@ -556,6 +556,48 @@ fn a_revision_signed_by_a_key_kept_for_a_what_if_counts_only_where_that_key_is_t
 }
 
 #[test]
+fn an_assignment_by_hash_names_the_callers_machine_or_one_the_store_holds() {
+    let root = root("held");
+    let me = keyed(&root.join("home"));
+    let store = praxis_core::open(&root).unwrap();
+    let script = "#!/bin/sh\nexit 0\n";
+    std::fs::write(root.join("accepts"), script).unwrap();
+    let accepts = praxis_core::hash(script.as_bytes());
+    let run = |args: &[&str]| {
+        let (out, err, code) = praxis(&root, &root, args);
+        assert_eq!(code, Some(0), "{args:?}: {err}");
+        out.trim_end().to_owned()
+    };
+    run(&["claim", "The fleet has 100 nodes"]);
+    let (_, err, code) = praxis(&root, &root, &["assign", "px-1", &accepts]);
+    assert_eq!(
+        (err, code),
+        (
+            format!(
+                "praxis: the store holds no bytes of the machine {accepts}: name the machine's file\n"
+            ),
+            Some(1)
+        )
+    );
+    run(&["assign", "px-1", &me.id]);
+    assert!(
+        praxis_core::reconcile(
+            &store,
+            &praxis_core::last(&store).unwrap(),
+            &BTreeSet::new(),
+            &BTreeSet::from([me.id.clone()]),
+            &BTreeSet::new(),
+        )
+        .unwrap()
+        .bytes
+        .contains_key(&me.id),
+        "the caller's machine is assigned with its bytes, so a worker can run it"
+    );
+    run(&["assign", "px-1", "accepts"]);
+    run(&["assign", "px-1", &accepts]);
+}
+
+#[test]
 fn a_key_in_a_file_of_any_name_signs_and_reads_when_the_file_is_named() {
     let root = root("named-key");
     std::fs::create_dir_all(root.join("home")).unwrap();

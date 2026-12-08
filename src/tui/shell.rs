@@ -103,7 +103,9 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                     .person
                     .clone()
                     .and_then(|me| {
-                        let machine = crate::machine(&text, &shell.start)?;
+                        let machine =
+                            crate::machine(store, &shell.person, &text, &shell.start)
+                                .map_err(|e| e.to_string())?;
                         claims
                             .iter()
                             .try_for_each(|claim| {
