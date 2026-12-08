@@ -1,21 +1,31 @@
 # Praxis
 
-Praxis is the language of knowledge and work. A claim in Praxis is a proposition and a task at once: it is true or false, such as "the tests pass at commit A" or "Bob approved payment P", and it is to do until a machine assigned to it gives a verdict. A machine is any executable that judges a claim, by computing, by asking a model, by asking a person, or by acting on the world, and it exits 0 for accept, 1 for reject, or any other code for no verdict. Whoever runs a machine signs its verdict with a key, and the store keeps every signed verdict. Whether a claim is accepted is a reading: each reader chooses which machines and keys to believe, and a claim reads as accepted when a trusted machine accepted it under a trusted key, or when it follows from accepted claims. The same graph holds work in code and outside it, such as tests and deploys, approvals, and the tickets of a tracker. People, models' sessions, scripts, and sources such as git reach the graph through interfaces, and the `praxis` command is one of them.
+Praxis is the language of knowledge and work. A claim in Praxis is a proposition and a task at once: "Alice meets the client in New York on Tuesday" and "Bob approved payment P" are each true or false, and each is to do until a machine assigned to it gives a verdict. Meetings, approvals, releases, and the tickets of a tracker are all claims of this kind. A person, a model's session, a script, or a source such as git writes and reads claims through an interface: the command line, the terminal interface, the MCP server, or git's hook.
 
 ```mermaid
-flowchart LR
-  author["An author: a person, a model's session, or a script"]
-  store[(".praxis/: the log of signed actions")]
-  worker["A worker: runs machines and signs their verdicts"]
-  machine["A machine: a claim in, exit 0 or 1 out"]
-  read["A reading with the machines and keys of a tag"]
-  author -- "claims and assignments" --> store
-  store -- "unsigned assignments" --> worker
-  worker -- "a claim on stdin" --> machine
-  machine -- "its verdict" --> worker
-  worker -- "the verdict, signed" --> store
-  store --> read
+flowchart BT
+  NY["Alice is in New York on Tuesday"]
+  LDN["Alice is in London on Tuesday"]
+  R4["Room 4 in New York is booked for Tuesday"]
+  R5["Room 5 in New York is booked for Tuesday"]
+  ROOM["A room in New York is booked for Tuesday"]
+  MEET["Alice meets the client in New York on Tuesday"]
+  g1(["⇒"])
+  g2(["⇒"])
+  g3(["⇒"])
+  n1(["NOT"])
+  NY -- "and" --> g1
+  ROOM -- "and" --> g1
+  g1 --> MEET
+  R4 --> g2
+  R5 --> g3
+  g2 -- "or" --> ROOM
+  g3 -- "or" --> ROOM
+  NY --> n1
+  LDN --> n1
 ```
+
+Each box is a claim, and each ⇒ is a claim that its premises give its conclusion. Two premises into one ⇒ are an AND: Alice meets the client when she is in New York and a room there is booked. Two ⇒ with one conclusion are an OR: a booking of room 4 or of room 5 is a booked room. A NOT states that its premises are not all true: Alice is not in both New York and London on Tuesday. Each claim is also a task, so until a machine accepts that a room is booked, booking one is work to do. A machine judges every claim, each ⇒ and NOT included, such as a calendar, a booking system, or a program that asks Alice, and Praxis computes what follows. Planning already uses this logic, mostly unwritten, and Praxis writes it down.
 
 ## Install
 
@@ -25,7 +35,7 @@ flowchart LR
 make install PREFIX="$HOME/.local"
 ```
 
-The install puts the `praxis` command, which serves the command line, the terminal interface, and the MCP server, in `$PREFIX/bin` and the machines `command`, `follows`, `git`, `oracle`, and `what-if` in `$PREFIX/libexec/praxis/`.
+The install puts the `praxis` command, which serves the command line, the terminal interface, and the MCP server, in `$PREFIX/bin` and the machines `command`, `follows`, `git`, `oracle`, and `what-if` in `$PREFIX/libexec/praxis/`. An install changes no store and no tag.
 
 | Requirement | Needed for |
 |---|---|
@@ -35,8 +45,6 @@ The install puts the `praxis` command, which serves the command line, the termin
 | OpenSSH 10.6 or later first on `PATH` | Signing with an `ssh-mldsa44-ed25519` key |
 | Claude Code's `claude` on `PATH` | The machines `follows` and `oracle`, and `git` on a claim with premises, which ask a model |
 | `git` and `sh` on `PATH` | The machines `git` and `command` |
-
-A machine is its bytes, and the same source built with the same toolchain gives the same bytes. An install changes no store and no tag. A machine with other bytes is another machine, and `praxis revise --machine <file> --supersedes <the earlier machine's hash>` writes it as a revision of the earlier one. A tag that trusts both then counts the earlier machine's verdicts, and reads the new machine as assigned to each claim the earlier one was assigned, with no verdict yet.
 
 ## A first store at the command line
 
@@ -67,48 +75,119 @@ px-2 7778955c: rejected
 px-3 7778955c: no verdict, exit 2
 ```
 
-The first command's `--store .` creates `.praxis/` in the directory, and every later command finds that store the way git finds `.git`. The machine reads the statement from the second line of its context, exits 2 for a statement that is no sum, and otherwise exits with the code of `test`. `praxis trust sum` adds the machine to the tag `default`, which already trusts the key in `~/.ssh`. During `praxis work`, the machine accepts px-1, rejects px-2, and gives no verdict on px-3, and the command signs the two verdicts with the key in `~/.ssh`. `praxis query accepted` prints `px-1 [accepted] 2 + 2 = 4` alone, and the assignment of px-3 stays unsigned. A machine that runs a test suite, one that asks a model, and one that asks a person keep the same exit codes, and [SPEC's section on machines](SPEC.md#machines) states the whole contract.
+Each command writes actions to the log, changes the reader's tag, or reads:
 
-## How it works
+| Command | Writes | Result |
+|---|---|---|
+| `praxis claim --store . "2 + 2 = 4"` | A `claim` action | `.praxis/` in the directory, and the claim px-1; every later command finds this store the way git finds `.git` |
+| `praxis claim`, twice more | Two `claim` actions | px-2 and px-3 |
+| `praxis assign`, three times | Three `assign` actions | `sum` is to judge each claim |
+| `praxis trust sum` | The tag `default`, outside the store | The tag trusts `sum` and the key in `~/.ssh` |
+| `praxis work` | Two `sign` actions | `sum` accepts px-1 and rejects px-2, and gives no verdict on px-3, so nothing is signed for px-3 |
+| `praxis query accepted` | Nothing | `px-1 [accepted] 2 + 2 = 4` |
 
-An author writes claims and assignments to a store, a worker runs each assigned machine and signs its verdicts, and a reader reads the store with the machines and keys of a tag.
+The machine reads the statement from the second line of its context and exits 2 for a statement that is no sum, which leaves the assignment of px-3 unsigned. [SPEC's section on machines](SPEC.md#machines) states the whole contract.
 
-| Word | Meaning |
+## Fundamentals
+
+Praxis has three fundamentals, and one equation relates them:
+
+```text
+accepted = reconcile(actions, machines, keys)
+                     │        │         │
+                     │        │         └── the keys this reader trusts
+                     │        └──────────── the machines this reader trusts
+                     └───────────────────── every claim, assignment, and signed verdict, from every writer
+```
+
+The actions are the store's log, and every reader reads the same log. The machines and keys are each reader's own choice, kept in a tag outside the store. Two readers who trust different machines or keys get different readings of one log, and neither reading changes the log.
+
+### The log
+
+A store is a log of signed actions, and the log is the store's only state. Every action carries the signature of the SSH key that wrote it, and the log checks the signature before it adds the action. An action is added once and never edited, and a correction is a new action. The log has five kinds of action:
+
+| Action | Records |
 |---|---|
-| Claim | A statement that is true or false, named by the SHA-256 of its entry |
-| Premises and a conclusion | A claim with premises states that its premises give its conclusion; with no conclusion, it states that its premises are not all true |
-| Machine | An executable, named by the hash of its bytes, so an edit makes another machine |
-| Assignment | A standing order that a machine judge a claim |
-| Signed verdict | A machine's accept or reject on a claim, signed by the key of whoever ran the machine |
-| Tag | The machines and keys that one reading trusts, kept in `~/.config/praxis/tags/` |
-| Revision | A new claim that supersedes an earlier one, since no entry in a store changes |
-| Store | A `.praxis/` directory, found the way git finds `.git` |
+| `claim` | A new claim |
+| `revise` | A revision of a claim or a machine, with what it supersedes |
+| `assign` | A standing order that a machine judge a claim |
+| `withdraw` | The end of one or more assignments |
+| `sign` | A machine's verdict on a claim, signed by whoever ran the machine |
 
-A claim about code names the commit it was judged at. The claim "the tests of praxis pass" is the conclusion of a claim with premises whose one premise is "master of praxis has reached commit A". A test machine runs the tests at commit A and accepts the claim with premises, git's machine accepts the premise, and the conclusion follows. When master moves to commit B, git's hook writes "master of praxis has reached commit B" as a revision of the premise, and the revision builds the claim with premises again with commit B in the premise's place. Once git's machine accepts the new premise, the conclusion no longer follows until the test machine accepts the new claim with premises. The verdict on commit A stays on record.
+A query, a diff, and the terminal interface each compute what they show from the set of actions.
 
-Each notion of a ticket tracker has a counterpart in the same graph:
+### Machines
 
-| A ticket tracker | Praxis |
-|---|---|
-| A ticket | A claim |
-| Blocked by | A premise |
-| An assignee | A machine assigned to the claim, such as one that asks a person |
-| To do, in progress, done | Read from the verdicts and never set: unsigned, leased, accepted |
-| A board | A query |
+A machine is any executable. It reads a claim's context on stdin and gives its verdict as an exit code: 0 accepts, 1 rejects, and any other code gives no verdict. Praxis names a machine by the SHA-256 of its bytes, so an edited script is a different machine, and `praxis revise --machine <file> --supersedes <hash>` records the edit as a revision that takes over the earlier machine's assignments. The context of the claim "2 + 2 = 4" is two lines:
 
-## Principles
+```text
+statement 9
+2 + 2 = 4
+```
 
-[SPEC.md](SPEC.md), the design, derives Praxis from nine statements and states its principles. Seven of the principles decide what a person meets first:
+### Reconcile
 
-| Principle | In Praxis |
-|---|---|
-| The promise | Praxis represents the verdicts its keys signed for its machines, never the world itself, and every signed verdict is kept forever |
-| Signed testimony | Every action carries its key's signature, so a record is what its key's holder says and answers for |
-| The reader's machines and keys | Which machines and keys to believe is the reader's choice, so accepted has no absolute form |
-| No approval gates | No human gate stands between a machine's verdict and the record of it; an approval is a claim, and a person judges it through the person's own machine |
-| Work outside the log | Praxis runs no machine and starts no worker; whoever does the work runs the machine and signs the verdict |
-| Fix forward | The log only grows, and a correction is a new action beside the old one |
-| No names | Every reference is a hash or a store's own `px-N`, so two stores merge by the union of their actions |
+`reconcile` computes which claims are accepted from three inputs: the set of actions, the machines the reader trusts, and the keys the reader trusts. A signed verdict counts only when the reader trusts both its machine and its key. A claim is accepted when a verdict that counts accepts it, or when it is the conclusion of an accepted claim whose premises are all accepted. A claim with an accept and a reject that both count is contested.
+
+One part of the meeting's graph reads two ways. A reader who trusts the calendar and the booking system reads Alice's trip as accepted and the room as work to do. A reader who trusts the what-if machine, which accepts every claim, reads the whole plan as supposed:
+
+```mermaid
+flowchart BT
+  subgraph known["Read with the calendar and the booking system"]
+    k1["Alice is in New York on Tuesday<br/>accepted"]:::accepted
+    k2["A room in New York is booked for Tuesday<br/>to do"]:::todo
+    k3["Alice meets the client in New York on Tuesday<br/>not accepted"]:::todo
+    k1 --> k3
+    k2 --> k3
+  end
+  subgraph supposed["Read with the what-if machine"]
+    s1["Alice is in New York on Tuesday<br/>supposed"]:::supposed
+    s2["A room in New York is booked for Tuesday<br/>supposed"]:::supposed
+    s3["Alice meets the client in New York on Tuesday<br/>supposed"]:::supposed
+    s1 --> s3
+    s2 --> s3
+  end
+  classDef accepted fill:#d4edda
+  classDef todo fill:#ffffff
+  classDef supposed fill:#fff3cd
+```
+
+Green is accepted, white is not accepted, and yellow is supposed by the what-if machine. A tag lists what one reader trusts:
+
+```text
+machine 7778955c3d647eb393effc2678fe9f52e6148cce8b45b18d2f74f70744f7e72
+key <the SHA-256 of a public key>
+```
+
+## Truth over time
+
+A claim about code names the commit it was judged at, so a new commit starts the judgment again. The claim "the tests of praxis pass" is the conclusion of a claim with premises whose one premise is "master of praxis has reached commit A". Git's machine judges the premise, and a test machine judges the claim with premises.
+
+| Event | Actions written | Does "the tests of praxis pass" follow? |
+|---|---|---|
+| Git's machine accepts the premise, and the test machine accepts the claim with premises | Two `sign` actions | Yes |
+| Master moves to commit B, and git's hook revises the premise to "master of praxis has reached commit B" | `revise` actions for the premise and for the claim with premises, which is built again with the new premise | Yes, from commit A, until the new premise is accepted |
+| Git's machine accepts the new premise | A `sign` action | No: the premise at commit A is replaced, and the new claim with premises has no verdict |
+| The test machine accepts the new claim with premises | A `sign` action | Yes |
+
+The verdicts on commit A stay in the log.
+
+## Prior art
+
+Praxis builds on earlier systems:
+
+| Earlier system | What Praxis keeps | What Praxis changes |
+|---|---|---|
+| [Horn clauses](https://en.wikipedia.org/wiki/Horn_clause), as in Prolog and Datalog | A rule has premises and at most one conclusion: the premises of one rule are an AND, rules with one conclusion are an OR, and a rule with no conclusion is a constraint | Prolog takes a rule as given, and Praxis takes a claim with premises as a claim that a machine accepts, so a conclusion follows only through a claim with premises that a machine accepted |
+| [Event sourcing](https://martinfowler.com/eaaDev/EventSourcing.html) | Each change is an appended record, and state is computed from the records | The log is a set, and no reading depends on the order in which actions arrived |
+| [CQRS](https://martinfowler.com/bliki/CQRS.html) | Writes and reads are separate: five acts write the log, and every read computes from it | A read takes the reader's trusted machines and keys as inputs, so each reader has its own read model |
+| [Git's objects](https://git-scm.com/book/en/v2/Git-Internals-Git-Objects) | An entry has git's object form, a kind, a length, and the content, named by its hash; a store is found the way git finds `.git` | A store has no branches or refs, and two stores merge by the union of their actions |
+| [Truth maintenance systems](https://cis.temple.edu/~giorgio/cis587/readings/tms.html) | A justification links premises to a conclusion, and the conclusion is believed while every premise is | The base beliefs are machines' signed verdicts, and a premise is replaced by a revision, not retracted |
+| [The CALM theorem](https://arxiv.org/abs/1901.01930) | A program in monotonic logic stays consistent without coordination | `(accepted *)` only grows as actions are added, so a merge of two stores cannot fail |
+| [PGP's web of trust](https://en.wikipedia.org/wiki/Web_of_trust) | Each person decides whose signatures count | A verdict counts only when the reader trusts both the key that signed it and the machine that gave it |
+| [Terraform's plan and apply](https://developer.hashicorp.com/terraform/cli/commands/plan) | A person reads the plan before applying it | The plan is a reading that trusts the what-if machine, which accepts every claim, and `praxis diff` shows what the change would break |
+| [`test`](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/test.html) | 0 for true, 1 for false, above 1 for an error | Above 1 is no verdict, and the assignment stays unsigned |
+| Ticket trackers | A ticket is a claim, a blocker is a premise, an assignee is a machine assigned to the claim, such as one that asks a person, and a board is a query | To do, in progress, and done are computed and never set: an unsigned assignment, a leased one, and an accepted claim |
 
 ## Not in Praxis
 
@@ -128,7 +207,7 @@ Praxis is at version 0.0.0, and its author is its one maintainer. It builds from
 
 ## Interfaces
 
-Each interface translates its own protocol into the same core functions and reaches nothing past them, so a claim written through one interface reads the same through every other. Today's interfaces are the command line, the terminal interface, the MCP server for a model's session, and git's hook.
+Each interface translates its own protocol into calls to the same core functions, so a claim written through one interface reads the same through every other. Praxis has four interfaces today: the command line, the terminal interface, the MCP server for a model's session, and git's hook.
 
 ### The command line
 
@@ -197,19 +276,6 @@ The `change` target revises "The fleet has 100 nodes" to "The fleet has 10 nodes
 | [Machines](SPEC.md#machines) | A machine's context, exit codes, and trace |
 | [The query](SPEC.md#the-query) | The query's grammar and its derived vocabulary |
 | [vectors/](vectors) | Claims and signed actions, each in a file named by its id, the SHA-256 of the file's bytes; the folder's `key.pub` is the key that signed the actions |
-
-## Related work
-
-Praxis restates known structures, and SPEC names each one where the design uses it:
-
-| Work | What Praxis takes from it |
-|---|---|
-| [Truth maintenance systems](https://cis.temple.edu/~giorgio/cis587/readings/tms.html) | A justification with premises in and one conclusion out, which Praxis calls a claim with premises |
-| [Git's objects](https://git-scm.com/book/en/v2/Git-Internals-Git-Objects) | An entry's form, a kind, a length, and the bytes, named by their hash |
-| [W3C PROV's `wasRevisionOf`](https://www.w3.org/TR/prov-o/#wasRevisionOf) | A revision that names what it supersedes |
-| [Hellerstein and Alvaro, "Keeping CALM"](https://arxiv.org/abs/1901.01930) | Readings in monotonic logic, which no order of arrival changes |
-| [Gray and Cheriton, "Leases"](https://doi.org/10.1145/74850.74870) and [Kleppmann, "How to do distributed locking"](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html) | A worker's lease and its fencing token |
-| `test(1)` | A machine's exit codes: 0 for true, 1 for false, and above 1 for an error |
 
 ## Contributing
 
