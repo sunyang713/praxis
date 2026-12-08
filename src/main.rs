@@ -29,15 +29,21 @@ fn main() -> ExitCode {
         ("assign", |args| cli::main("assign", args)),
     ];
     let args: Vec<String> = std::env::args().skip(1).collect();
-    args.split_first()
-        .and_then(|(command, rest)| {
-            commands
-                .iter()
-                .find(|(name, _)| name == command)
-                .map(|(_, start)| start(rest))
-        })
-        .unwrap_or_else(|| {
-            eprint!("{USAGE}");
-            ExitCode::FAILURE
-        })
+    match args.split_first() {
+        Some((command, _)) if ["help", "--help", "-h"].contains(&command.as_str()) => {
+            print!("{USAGE}");
+            ExitCode::SUCCESS
+        }
+        named => named
+            .and_then(|(command, rest)| {
+                commands
+                    .iter()
+                    .find(|(name, _)| name == command)
+                    .map(|(_, start)| start(rest))
+            })
+            .unwrap_or_else(|| {
+                eprint!("{USAGE}");
+                ExitCode::FAILURE
+            }),
+    }
 }

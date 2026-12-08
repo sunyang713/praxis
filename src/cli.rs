@@ -34,7 +34,7 @@ struct Options {
     rest: Vec<String>,
 }
 
-fn options(args: &[String], parsed: Options) -> Options {
+fn options(args: &[String], parsed: Options) -> Result<Options, String> {
     match args {
         [flag, value, rest @ ..] if flag == "--store" => options(
             rest,
@@ -109,6 +109,13 @@ fn options(args: &[String], parsed: Options) -> Options {
                 ..parsed
             },
         ),
+        [flag, rest @ ..] if flag == "--" => Ok(Options {
+            rest: parsed.rest.iter().chain(rest).cloned().collect(),
+            ..parsed
+        }),
+        [flag, ..] if flag.len() > 1 && flag.starts_with('-') => Err(format!(
+            "no option {flag}; a statement that begins with `-` follows `--`\n{USAGE}"
+        )),
         [arg, rest @ ..] => options(
             rest,
             Options {
@@ -116,7 +123,7 @@ fn options(args: &[String], parsed: Options) -> Options {
                 ..parsed
             },
         ),
-        [] => parsed,
+        [] => Ok(parsed),
     }
 }
 
@@ -144,7 +151,14 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
     let ran = (|| -> Ran {
         let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
         let start = env::current_dir()?;
-        let options = options(args, Options::default());
+        if args
+            .iter()
+            .take_while(|arg| *arg != "--")
+            .any(|arg| arg == "--help" || arg == "-h")
+        {
+            return Ok((vec![USAGE.to_owned()], Clean::Yes));
+        }
+        let options = options(args, Options::default())?;
         let mut store = open(
             options
                 .store

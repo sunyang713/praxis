@@ -1,6 +1,6 @@
 # The command line
 
-The `praxis` command writes claims and assignments, does work, and reads a store. `praxis` with no command prints every command with its options.
+The `praxis` command writes claims and assignments, does work, and reads a store. `praxis help` prints every command with its options, and `--help` after any command prints the same and writes nothing. A statement that begins with `-` follows `--`, as in `praxis claim -- "-40 is where Celsius meets Fahrenheit"`, and any other argument that begins with `-` and is no option is refused.
 
 ## Writing
 
