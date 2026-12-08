@@ -29,13 +29,21 @@ Each box is a claim, and each ⇒ is a claim that its premises give its conclusi
 
 ## Install
 
-`make install` builds Praxis from source:
+[Homebrew](https://brew.sh) builds Praxis from the formula in this repository, [`Formula/praxis.rb`](Formula/praxis.rb):
+
+```sh
+brew tap sunyang713/praxis https://github.com/sunyang713/praxis
+brew trust sunyang713/praxis
+brew install sunyang713/praxis/praxis
+```
+
+`make install` builds Praxis from a clone of this repository:
 
 ```sh
 make install PREFIX="$HOME/.local"
 ```
 
-The install puts the `praxis` command, which serves the command line, the terminal interface, and the MCP server, in `$PREFIX/bin` and the machines `command`, `follows`, `git`, `oracle`, and `what-if` in `$PREFIX/libexec/praxis/`. An install changes no store and no tag.
+With Homebrew, `$PREFIX` is the directory that `brew --prefix praxis` prints. The install puts the `praxis` command, which serves the command line, the terminal interface, and the MCP server, in `$PREFIX/bin` and the machines `command`, `follows`, `git`, `oracle`, and `what-if` in `$PREFIX/libexec/praxis/`. An install changes no store and no tag.
 
 | Requirement | Needed for |
 |---|---|
