@@ -127,7 +127,7 @@ statement 9
 
 ### Reconcile
 
-`reconcile` computes which claims are accepted from three inputs: the set of actions, the machines the reader trusts, and the keys the reader trusts. A signed verdict counts only when the reader trusts both its machine and its key. A claim is accepted when a verdict that counts accepts it, or when it is the conclusion of an accepted claim whose premises are all accepted. A claim with an accept and a reject that both count is contested.
+`reconcile` computes which claims are accepted from three inputs: the set of actions, the machines the reader trusts, and the keys the reader trusts. A signed verdict counts only when the reader trusts both its machine and its key. A claim is accepted when a verdict that counts accepts it, or when it is the conclusion of an accepted claim whose premises are all accepted. A claim with an accept and a reject that both count is contested. A ticket tracker's states are readings of this kind, computed and never set: a ticket is a claim, a blocker a premise, and an assignee a machine assigned to the claim, and a ticket is to do while its assignment has no verdict and done once its claim is accepted.
 
 One part of the meeting's graph reads two ways. A reader who trusts the calendar and the booking system reads Alice's trip as accepted and the room as work to do. A reader who trusts the what-if machine, which accepts every claim, reads the whole plan as supposed:
 
@@ -174,20 +174,31 @@ The verdicts on commit A stay in the log.
 
 ## Prior art
 
-Praxis builds on earlier systems:
+Each part of Praxis's design takes a result from logic, from provenance, or from the theory of distributed systems, and [SPEC](SPEC.md) cites each result where the design uses it. The graph has the shape of the rules of logic programming; a reading needs no coordination, because the logic it is built of is monotonic; a change to a claim is a new claim; a machine's exit code is that of `test`; and the lease follows the theory of failure detectors.
 
-| Earlier system | What Praxis keeps | What Praxis changes |
-|---|---|---|
-| [Horn clauses](https://en.wikipedia.org/wiki/Horn_clause), as in Prolog and Datalog | A rule has premises and at most one conclusion: the premises of one rule are an AND, rules with one conclusion are an OR, and a rule with no conclusion is a constraint | Prolog takes a rule as given, and Praxis takes a claim with premises as a claim that a machine accepts, so a conclusion follows only through a claim with premises that a machine accepted |
-| [Event sourcing](https://martinfowler.com/eaaDev/EventSourcing.html) | Each change is an appended record, and state is computed from the records | The log is a set, and no reading depends on the order in which actions arrived |
-| [CQRS](https://martinfowler.com/bliki/CQRS.html) | Writes and reads are separate: five acts write the log, and every read computes from it | A read takes the reader's trusted machines and keys as inputs, so each reader has its own read model |
-| [Git's objects](https://git-scm.com/book/en/v2/Git-Internals-Git-Objects) | An entry has git's object form, a kind, a length, and the content, named by its hash; a store is found the way git finds `.git` | A store has no branches or refs, and two stores merge by the union of their actions |
-| [Truth maintenance systems](https://cis.temple.edu/~giorgio/cis587/readings/tms.html) | A justification links premises to a conclusion, and the conclusion is believed while every premise is | The base beliefs are machines' signed verdicts, and a premise is replaced by a revision, not retracted |
-| [The CALM theorem](https://arxiv.org/abs/1901.01930) | A program in monotonic logic stays consistent without coordination | `(accepted *)` only grows as actions are added, so a merge of two stores cannot fail |
-| [PGP's web of trust](https://en.wikipedia.org/wiki/Web_of_trust) | Each person decides whose signatures count | A verdict counts only when the reader trusts both the key that signed it and the machine that gave it |
-| [Terraform's plan and apply](https://developer.hashicorp.com/terraform/cli/commands/plan) | A person reads the plan before applying it | The plan is a reading that trusts the what-if machine, which accepts every claim, and `praxis diff` shows what the change would break |
-| [`test`](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/test.html) | 0 for true, 1 for false, above 1 for an error | Above 1 is no verdict, and the assignment stays unsigned |
-| Ticket trackers | A ticket is a claim, a blocker is a premise, an assignee is a machine assigned to the claim, such as one that asks a person, and a board is a query | To do, in progress, and done are computed and never set: an unsigned assignment, a leased one, and an accepted claim |
+### Logic programming and truth maintenance
+
+A claim with premises has the shape of a Horn clause, the rule of Prolog and Datalog. The premises of one claim are an AND, the claims with one conclusion are an OR, and a claim with premises and no conclusion is a constraint, as `:- a, b.` is in Datalog, which Praxis calls a NOT. Praxis departs from Prolog in what a rule needs before it counts: a claim with premises gives its conclusion only once a machine accepts it, since a claim with premises can be untrue, and one accepted by no machine would let any writer make any conclusion follow.
+
+Truth maintenance systems keep the same structure. [Doyle's truth maintenance system](https://dspace.mit.edu/handle/1721.1/5733) serves reasoning programs that must "revise their beliefs when discoveries contradict these assumptions", and it does so "by recording and maintaining the reasons for program beliefs". [Lecture notes on the field](https://cis.temple.edu/~giorgio/cis587/readings/tms.html) say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." A claim with premises stands where that field says "justification", and the beliefs at the base are machines' signed verdicts.
+
+### Monotonic logic
+
+A reading of a store needs no coordination among the store's writers. `accepted` is built of AND and OR alone, and adding an accept never removes one, so no reading depends on the order in which machines ran or in which actions arrived. The CALM theorem, in [Hellerstein and Alvaro's statement](https://arxiv.org/abs/1901.01930), gives the general form: "the programs that have consistent, coordination-free distributed implementations are exactly the programs that can be expressed in monotonic logic". The order of the signed verdicts changes when a reading arrives and what work is spent, and never what the reading is.
+
+### Content addressing and provenance
+
+A claim is named by its content, so a change to a claim is a new claim. Every entry, a claim or an action, takes the form of a git object, whose header [Pro Git](https://git-scm.com/book/en/v2/Git-Internals-Git-Objects) describes as the object's type, "a space followed by the size in bytes of the content", and "a final null byte"; an entry's id is the SHA-256 of that form. A `revise` action names a revision and each claim it supersedes, after `wasRevisionOf` in [W3C's PROV data model](https://www.w3.org/TR/prov-dm/#concept-revision), where "A revision is a derivation for which the resulting entity is a revised version of some original." The earlier claim keeps its verdicts, so an accept of a claim about commit A stays true of commit A.
+
+### Exit codes, signatures, and termination
+
+A machine's contract and an action's signature come from existing standards. A machine's exit codes are those of `test`, for which [POSIX](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/test.html) states "The following exit values shall be returned": 0, "expression evaluated to true"; 1, "expression evaluated to false or expression was missing"; and more than 1, "An error occurred". Praxis reads more than 1 as no verdict. Whether a machine ever ends cannot be decided in general, a consequence of [Turing's "On Computable Numbers"](https://doi.org/10.1112/plms/s2-42.1.230), so whoever runs a machine sets its time limit. Every action carries an SSH signature in the namespace `praxis`, made as [`ssh-keygen -Y sign`](https://man.openbsd.org/ssh-keygen.1) makes one, which the manual describes as "Cryptographically sign a file or some data using an SSH key".
+
+### Leases and failure detection
+
+A worker takes a lease on a claim and a machine before it works, so that two workers do not do the same work twice, and the lease's design follows the theory of distributed systems. [Alpern and Schneider](https://doi.org/10.1016/0020-0190(85)90056-0) showed that every property of a system is the intersection of a safety property, that nothing bad happens, and a liveness property, that something good eventually happens. The lease's safety, one worker at a time on one claim for one machine, needs no clock: each taking of a lease carries a fencing token, which [Kleppmann](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html) describes as "simply a number that increases (e.g. incremented by the lock service)", and the resource the worker acts on checks the token.
+
+The lease's liveness, taking up the work of a worker that died, needs a failure detector, in the sense of [Chandra and Toueg](https://doi.org/10.1145/226643.226647). On one host the kernel sees a process end, so the detector is exact. Between hosts no detector is exact: with no bound on how long a step or a message takes, [Fischer, Lynch, and Paterson](https://doi.org/10.1145/3149.214121) showed that every protocol for agreement can fail to end, even with one faulty process. Under the partial synchrony of [Dwork, Lynch, and Stockmeyer](https://doi.org/10.1145/42282.42283), a period with no word from the holder stands for the holder's death, so SPEC's lease between hosts, which is not yet built, is a lock granted for a period, as in [Gray and Cheriton](https://doi.org/10.1145/74850.74870) and in [NFSv4](https://www.rfc-editor.org/rfc/rfc7530#section-9.5): "The purpose of a lease is to allow a server to remove stale locks that are held by a client that has crashed or is otherwise unreachable".
 
 ## Not in Praxis
 
