@@ -1,4 +1,4 @@
-# <picture><source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-dark.svg"><img src="brand/wordmark.svg" alt="Praxis" height="56"></picture>
+# <picture><source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-dark.svg"><img src="brand/wordmark.svg" alt="Praxis" height="36"></picture>
 
 Praxis is the language of knowledge and work. A claim is true or false, and until something checks it, it is a task. Praxis records claims, has a machine judge each one, and computes what follows.
 
