@@ -9,4 +9,10 @@ This plugin connects a session of Claude Code or Codex to a [Praxis](../README.m
 
 The plugin holds no program of its own. It runs the `praxis` command, which must be installed and on `PATH` first; [Installing](../docs/01-install.md) gives the three Homebrew commands.
 
-[Claude Code and Codex](../docs/09-agents.md) gives the commands that install the plugin.
+In a session of Claude Code, one line installs the plugin:
+
+```text
+/plugin install praxis --marketplace sunyang713/praxis
+```
+
+[Claude Code and Codex](../docs/09-agents.md) gives the commands for a shell and for Codex.

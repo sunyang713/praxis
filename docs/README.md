@@ -1,5 +1,7 @@
 # Praxis's documentation
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="../brand/hero-dark.svg"><img src="../brand/hero.svg" alt="Praxis: the language of knowledge and work"></picture>
+
 Each page covers one task or one topic, and [SPEC.md](../SPEC.md) holds the design.
 
 | Page | Covers |
