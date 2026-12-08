@@ -1,0 +1,213 @@
+# A change in the fleet
+
+A person revises a fleet's size from 100 nodes to 10, and the store shows what the change breaks, step by step, in the words of [SPEC](../SPEC.md). [The fleet sample](fleet.md) runs the same change at the command line.
+
+## The change
+
+The example is a fleet whose size a person revises from 100 nodes to 10. In its graphs a rounded box is a claim with premises. The calculator is a machine that computes and is assigned to each claim with premises; the person's machine is assigned to the fleet's size; and the reader trusts both machines, the person's key, and the worker's key. A worker runs the calculator on each of its unsigned assignments whose premises are accepted, and signs each verdict. Each of t0 to t3 is the store after the actions its sentence names, and each reading is among the current claims.
+
+At t0, before the change, every claim is accepted.
+
+```mermaid
+flowchart LR
+  N["The fleet has 100 nodes"]:::acc
+  R["Each node serves 1,000 requests a second"]:::acc
+  K1(["claim with premises: accepted by the calculator"]):::acc
+  C["Capacity is 100,000"]:::acc
+  P["Peak load is 60,000"]:::acc
+  K2(["claim with premises: accepted by the calculator"]):::acc
+  H["The fleet serves peak load"]:::acc
+  N --> K1
+  R --> K1
+  K1 --> C
+  C --> K2
+  P --> K2
+  K2 --> H
+  classDef acc fill:#d4edda
+```
+
+Green is accepted.
+
+At t1, the person writes "the fleet has 10 nodes" as a revision that supersedes "the fleet has 100 nodes", and accepts it. The revision is accepted, so it counts, and the earlier claim is replaced. In the same act the claim that named the earlier claim is built again with the revision; the calculator's assignment applies to it, and it has no signed verdict, so the assignment is unsigned. The claim it was built from is still current, since its revision is not accepted, and concludes nothing, since its premise "the fleet has 100 nodes" is replaced. No claim beyond it is accepted among the current claims any longer; among every claim, each is accepted as before.
+
+```mermaid
+flowchart LR
+  N["The fleet has 10 nodes: the person's revision"]:::acc
+  R["Each node serves 1,000 requests a second"]:::acc
+  K1(["claim with premises: accepted by the calculator, its premise '100 nodes' replaced"]):::acc
+  K1b(["built again with '10 nodes': unsigned"]):::que
+  C["Capacity is 100,000"]:::off
+  P["Peak load is 60,000"]:::acc
+  K2(["claim with premises: accepted by the calculator"]):::acc
+  H["The fleet serves peak load"]:::off
+  R --> K1
+  K1 --> C
+  N --> K1b
+  R --> K1b
+  K1b -.-> C
+  C --> K2
+  P --> K2
+  K2 --> H
+  classDef acc fill:#d4edda
+  classDef off fill:#e2e3e5
+  classDef que fill:#fff3cd
+```
+
+Green is accepted, gray is not accepted, and yellow has an unsigned assignment. A dashed arrow is the conclusion of a claim that is not accepted.
+
+At t2, the calculator judges the claim built again and rejects it, since 10 × 1,000 is not 100,000. A person or a worker writes "capacity is 10,000" as a revision of the conclusion, with the claim with premises that concludes it, a revision of the rejected claim, and the calculator accepts that claim. The claim accepted at t0 now has an accepted revision, through the rejected one, and is replaced. The next claim named the earlier capacity, so it is built again, and its assignment is unsigned.
+
+```mermaid
+flowchart LR
+  N["The fleet has 10 nodes: the person's revision"]:::acc
+  R["Each node serves 1,000 requests a second"]:::acc
+  K1(["claim with premises: accepted by the calculator"]):::acc
+  C["Capacity is 10,000: a revision"]:::acc
+  P["Peak load is 60,000"]:::acc
+  K2(["built again with 'capacity is 10,000': unsigned"]):::que
+  H["The fleet serves peak load"]:::off
+  N --> K1
+  R --> K1
+  K1 --> C
+  C --> K2
+  P --> K2
+  K2 --> H
+  classDef acc fill:#d4edda
+  classDef off fill:#e2e3e5
+  classDef que fill:#fff3cd
+```
+
+Green is accepted, gray is not accepted, and yellow has an unsigned assignment.
+
+At t3, the calculator judges that claim. 10,000 is below 60,000, so it rejects the claim. A person or a worker writes the NOT of the capacity, the peak load, and "the fleet serves peak load", since the three are not all true, and assigns the calculator to it. When "the fleet serves peak load" was only ever a conclusion, it is no longer accepted, so no worker takes up the NOT: the NOT has no verdict, and the reconciliation has no contradiction. No unsigned assignment has every premise accepted, and the change has ended.
+
+```mermaid
+flowchart LR
+  N["The fleet has 10 nodes: the person's revision"]:::acc
+  R["Each node serves 1,000 requests a second"]:::acc
+  K1(["claim with premises: accepted by the calculator"]):::acc
+  C["Capacity is 10,000: a revision"]:::acc
+  P["Peak load is 60,000"]:::acc
+  K2(["built again: rejected by the calculator"]):::off
+  H["The fleet serves peak load"]:::off
+  X(["the NOT of the three: no verdict"]):::off
+  N --> K1
+  R --> K1
+  K1 --> C
+  C --> K2
+  P --> K2
+  K2 -.-> H
+  C --> X
+  P --> X
+  H --> X
+  classDef acc fill:#d4edda
+  classDef off fill:#e2e3e5
+```
+
+Green is accepted and gray is not accepted. A dashed arrow is the conclusion of a claim that is not accepted.
+
+When the person has also accepted "the fleet serves peak load" through their own machine, it stays accepted from t0 to t3. Every premise of the NOT is then accepted, so a worker takes up its assignment, the calculator accepts it, and the reconciliation has a contradiction.
+
+```mermaid
+flowchart LR
+  N["The fleet has 10 nodes: the person's revision"]:::acc
+  R["Each node serves 1,000 requests a second"]:::acc
+  K1(["claim with premises: accepted by the calculator"]):::acc
+  C["Capacity is 10,000: a revision"]:::acc
+  P["Peak load is 60,000"]:::acc
+  K2(["built again: rejected by the calculator"]):::off
+  H["The fleet serves peak load: accepted by the person"]:::acc
+  X(["the NOT of the three: accepted by the calculator"]):::acc
+  Z["contradiction: read, not stored"]:::bad
+  N --> K1
+  R --> K1
+  K1 --> C
+  C --> K2
+  P --> K2
+  K2 -.-> H
+  C --> X
+  P --> X
+  H --> X
+  X -.-> Z
+  classDef acc fill:#d4edda
+  classDef off fill:#e2e3e5
+  classDef bad fill:#f8d7da
+```
+
+Green is accepted, gray is not accepted, and red is the contradiction.
+
+| Claim | t0 | t3, a conclusion only | t3, also accepted by the person |
+|---|---|---|---|
+| The fleet has 100 nodes | accepted | replaced by its revision | replaced by its revision |
+| Capacity is 100,000 | accepted | replaced by its revision | replaced by its revision |
+| The fleet serves peak load | accepted | not accepted | accepted, in a contradiction |
+
+## The diff's provenance
+
+For the fleet, with the claim also accepted by the person, the provenance ends at four claims, and "the fleet has 10 nodes" is the revision the person made at t1.
+
+```mermaid
+flowchart TB
+  Z["in the diff: The fleet serves peak load"]:::bad
+  X(["the NOT of the three: accepted by the calculator"]):::acc
+  H["The fleet serves peak load: accepted by the person"]:::acc
+  P["Peak load is 60,000"]:::acc
+  C["Capacity is 10,000: a conclusion"]:::acc
+  K1(["claim with premises: accepted by the calculator"]):::acc
+  R["Each node serves 1,000 requests a second"]:::acc
+  N["The fleet has 10 nodes: revised at t1"]:::chg
+  Z --> X
+  X --> H
+  X --> P
+  X --> C
+  C --> K1
+  K1 --> R
+  K1 --> N
+  classDef acc fill:#d4edda
+  classDef chg fill:#fff3cd
+  classDef bad fill:#f8d7da
+```
+
+Red is the claim of the diff, green is accepted, and yellow is the cause; each arrow runs from a claim down its provenance. When that claim was only ever a conclusion, its provenance at t0 runs through the capacity to "the fleet has 100 nodes", the claim the person's revision replaced, so the cause is the same.
+
+## What a person sees
+
+A person speaks in plain language to an interface and sees what a change disturbs. The three screens below are illustrations.
+
+A what-if:
+
+```text
+> what if we cut the fleet to 10 nodes?
+
+1 contradiction
+  The fleet serves peak load
+    cannot stand with: Capacity is 10,000 · Peak load is 60,000
+    cause: The fleet has 10 nodes   (your what-if)
+
+1 claim would change
+  Capacity is 100,000  ->  Capacity is 10,000
+```
+
+The what-if, changed until the diff is empty:
+
+```text
+> and if each node also served 8,000?
+
+nothing made worse
+
+2 claims would change
+  Capacity is 100,000  ->  Capacity is 80,000
+  Each node serves 1,000  ->  Each node serves 8,000
+
+1 claim not yet accepted in the world
+  Each node serves 8,000   (your what-if)
+```
+
+The what-if made real:
+
+```text
+> do it
+
+The fleet has 10 nodes        accepted by: the scaling crew
+Each node serves 8,000        rejected by: the load test
+```

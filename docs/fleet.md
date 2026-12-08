@@ -1,6 +1,6 @@
 # The fleet sample
 
-[`sample/Makefile`](../sample/Makefile) writes SPEC's example fleet into an empty store, changes the fleet's size, and lets the diff show what the change broke.
+[`sample/Makefile`](../sample/Makefile) writes the fleet of [A change in the fleet](change.md) into an empty store, changes the fleet's size, and lets the diff show what the change broke.
 
 ## The store
 

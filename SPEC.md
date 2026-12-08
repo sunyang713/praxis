@@ -323,159 +323,9 @@ The graph starts nothing, and the core starts no work. A worker reads a reconcil
 
 In a what-if, the what-if machine accepts each supposed claim, the claims that name it as a premise become work for the machines that judge them, and the reconciliation that trusts the what-if machine shows what the supposition leads to. A revision or an assignment made for the what-if is signed by a key kept for the what-if and trusted only where the what-if machine is trusted, so a reconciliation without that key reads none of it. The diff of the reconciliation without the what-if machine and the one with it is the what-if's result. A contradiction under the what-if is found by the one rule, and its provenance ends at the claim the what-if machine accepted. Every accept the what-if gains from another machine stands, on its exact claim, and counts in any reconciliation that trusts that machine, so realizing the supposition later takes only the work that acts.
 
-A hospital asks what would follow if it prescribed aspirin to a patient on warfarin, with the NOT {the patient takes warfarin, the patient takes high-dose aspirin} in the graph and the pharmacy's interaction table assigned to it:
-
-| Step | In the set that has the what-if machine | Accepted there | Reading |
-|---|---|---|---|
-| 0 | the pharmacist's accept of "the patient takes warfarin" counts | warfarin | nothing |
-| 1 | the what-if machine accepts "the patient takes high-dose aspirin" | warfarin, aspirin | nothing: the NOT has no verdict |
-| 2 | every premise of the NOT is accepted, so a worker takes up its assignment, and the interaction table accepts it | warfarin, aspirin, the NOT | a contradiction |
-
-The set the hospital acts on never has the what-if machine, so in it the aspirin is not accepted, and nothing is prescribed.
-
 Where the world can be copied, as code can, a what-if may also be done in fact: in a copy of the world that holds a store of its own, such as a git worktree with its own store. A command opens the store nearest the directory it starts in, so a worker started in the copy acts on the copy and signs its verdicts in the copy's store.
 
 An act that cannot be repeated, such as a sent message or a deploy, is kept to once by three things. The first is Praxis's: one key signs one verdict of a machine on a claim, so an assignment with a signed verdict is never unsigned again for a reader who trusts its key, and a new claim, such as a claim built again, is the only new work. The second is the lease, under which one worker at a time works on one claim for one machine (The lease). The third is the worker's: a claim states what is so and never an instruction, so a worker that acts looks first and acts only when the claim is not yet true. Praxis cannot hold a worker to that, since the graph reads no statement. Work that ends with no verdict leaves no `sign`, so its assignment is unsigned still.
-
-#### A change in the fleet
-
-The example is a fleet whose size a person revises from 100 nodes to 10. In its graphs a rounded box is a claim with premises. The calculator is a machine that computes and is assigned to each claim with premises; the person's machine is assigned to the fleet's size; and the reader trusts both machines, the person's key, and the worker's key. A worker runs the calculator on each of its unsigned assignments whose premises are accepted, and signs each verdict. Each of t0 to t3 is the store after the actions its sentence names, and each reading is among the current claims.
-
-At t0, before the change, every claim is accepted.
-
-```mermaid
-flowchart LR
-  N["The fleet has 100 nodes"]:::acc
-  R["Each node serves 1,000 requests a second"]:::acc
-  K1(["claim with premises: accepted by the calculator"]):::acc
-  C["Capacity is 100,000"]:::acc
-  P["Peak load is 60,000"]:::acc
-  K2(["claim with premises: accepted by the calculator"]):::acc
-  H["The fleet serves peak load"]:::acc
-  N --> K1
-  R --> K1
-  K1 --> C
-  C --> K2
-  P --> K2
-  K2 --> H
-  classDef acc fill:#d4edda
-```
-
-Green is accepted.
-
-At t1, the person writes "the fleet has 10 nodes" as a revision that supersedes "the fleet has 100 nodes", and accepts it. The revision is accepted, so it counts, and the earlier claim is replaced. In the same act the claim that named the earlier claim is built again with the revision; the calculator's assignment applies to it, and it has no signed verdict, so the assignment is unsigned. The claim it was built from is still current, since its revision is not accepted, and concludes nothing, since its premise "the fleet has 100 nodes" is replaced. No claim beyond it is accepted among the current claims any longer; among every claim, each is accepted as before.
-
-```mermaid
-flowchart LR
-  N["The fleet has 10 nodes: the person's revision"]:::acc
-  R["Each node serves 1,000 requests a second"]:::acc
-  K1(["claim with premises: accepted by the calculator, its premise '100 nodes' replaced"]):::acc
-  K1b(["built again with '10 nodes': unsigned"]):::que
-  C["Capacity is 100,000"]:::off
-  P["Peak load is 60,000"]:::acc
-  K2(["claim with premises: accepted by the calculator"]):::acc
-  H["The fleet serves peak load"]:::off
-  R --> K1
-  K1 --> C
-  N --> K1b
-  R --> K1b
-  K1b -.-> C
-  C --> K2
-  P --> K2
-  K2 --> H
-  classDef acc fill:#d4edda
-  classDef off fill:#e2e3e5
-  classDef que fill:#fff3cd
-```
-
-Green is accepted, gray is not accepted, and yellow has an unsigned assignment. A dashed arrow is the conclusion of a claim that is not accepted.
-
-At t2, the calculator judges the claim built again and rejects it, since 10 × 1,000 is not 100,000. A person or a worker writes "capacity is 10,000" as a revision of the conclusion, with the claim with premises that concludes it, a revision of the rejected claim, and the calculator accepts that claim. The claim accepted at t0 now has an accepted revision, through the rejected one, and is replaced. The next claim named the earlier capacity, so it is built again, and its assignment is unsigned.
-
-```mermaid
-flowchart LR
-  N["The fleet has 10 nodes: the person's revision"]:::acc
-  R["Each node serves 1,000 requests a second"]:::acc
-  K1(["claim with premises: accepted by the calculator"]):::acc
-  C["Capacity is 10,000: a revision"]:::acc
-  P["Peak load is 60,000"]:::acc
-  K2(["built again with 'capacity is 10,000': unsigned"]):::que
-  H["The fleet serves peak load"]:::off
-  N --> K1
-  R --> K1
-  K1 --> C
-  C --> K2
-  P --> K2
-  K2 --> H
-  classDef acc fill:#d4edda
-  classDef off fill:#e2e3e5
-  classDef que fill:#fff3cd
-```
-
-Green is accepted, gray is not accepted, and yellow has an unsigned assignment.
-
-At t3, the calculator judges that claim. 10,000 is below 60,000, so it rejects the claim. A person or a worker writes the NOT of the capacity, the peak load, and "the fleet serves peak load", since the three are not all true, and assigns the calculator to it. When "the fleet serves peak load" was only ever a conclusion, it is no longer accepted, so no worker takes up the NOT: the NOT has no verdict, and the reconciliation has no contradiction. No unsigned assignment has every premise accepted, and the change has ended.
-
-```mermaid
-flowchart LR
-  N["The fleet has 10 nodes: the person's revision"]:::acc
-  R["Each node serves 1,000 requests a second"]:::acc
-  K1(["claim with premises: accepted by the calculator"]):::acc
-  C["Capacity is 10,000: a revision"]:::acc
-  P["Peak load is 60,000"]:::acc
-  K2(["built again: rejected by the calculator"]):::off
-  H["The fleet serves peak load"]:::off
-  X(["the NOT of the three: no verdict"]):::off
-  N --> K1
-  R --> K1
-  K1 --> C
-  C --> K2
-  P --> K2
-  K2 -.-> H
-  C --> X
-  P --> X
-  H --> X
-  classDef acc fill:#d4edda
-  classDef off fill:#e2e3e5
-```
-
-Green is accepted and gray is not accepted. A dashed arrow is the conclusion of a claim that is not accepted.
-
-When the person has also accepted "the fleet serves peak load" through their own machine, it stays accepted from t0 to t3. Every premise of the NOT is then accepted, so a worker takes up its assignment, the calculator accepts it, and the reconciliation has a contradiction.
-
-```mermaid
-flowchart LR
-  N["The fleet has 10 nodes: the person's revision"]:::acc
-  R["Each node serves 1,000 requests a second"]:::acc
-  K1(["claim with premises: accepted by the calculator"]):::acc
-  C["Capacity is 10,000: a revision"]:::acc
-  P["Peak load is 60,000"]:::acc
-  K2(["built again: rejected by the calculator"]):::off
-  H["The fleet serves peak load: accepted by the person"]:::acc
-  X(["the NOT of the three: accepted by the calculator"]):::acc
-  Z["contradiction: read, not stored"]:::bad
-  N --> K1
-  R --> K1
-  K1 --> C
-  C --> K2
-  P --> K2
-  K2 -.-> H
-  C --> X
-  P --> X
-  H --> X
-  X -.-> Z
-  classDef acc fill:#d4edda
-  classDef off fill:#e2e3e5
-  classDef bad fill:#f8d7da
-```
-
-Green is accepted, gray is not accepted, and red is the contradiction.
-
-| Claim | t0 | t3, a conclusion only | t3, also accepted by the person |
-|---|---|---|---|
-| The fleet has 100 nodes | accepted | replaced by its revision | replaced by its revision |
-| Capacity is 100,000 | accepted | replaced by its revision | replaced by its revision |
-| The fleet serves peak load | accepted | not accepted | accepted, in a contradiction |
 
 #### The diff and its provenance
 
@@ -489,73 +339,13 @@ A reconciliation is a set of actions read with the machines and the keys a reade
 
 The diff is the one reading of something made worse, and it names two kinds of claim, each read among the current claims: a claim that was accepted in the first reconciliation, while neither it nor a revision of it is accepted in the second; and a claim that is in a contradiction in the second and was not in the first. A claim replaced by an accepted revision has changed and is in no diff. The contradictions of one reconciliation are its diff from the reconciliation of no actions. An interface prints each claim of a diff plainly, with a line of reason, that the claim no longer follows or that it cannot stand with the claims named, and shows its provenance. A person may narrow what is shown to chosen claims.
 
-Provenance follows premises downward: from a contradiction to its NOT's premises, and from a claim to the accepted claim that concludes it and on to that claim's premises, until every branch ends at a claim a signed verdict accepted. For a claim newly in a contradiction, the provenance is the contradiction's, read in the second reconciliation. For a claim no longer accepted, it is the claim's own, read in the first, where the claim was accepted. The cause is the part of that provenance that the two reconciliations do not share: a revision that counts in one and not in the other, a signed verdict that one has and the other lacks, or a machine or a key that one trusts and the other does not. Across a change, the cause is the revision that started the change, as against the revisions its work brings. The provenance also lists each claim with each machine that accepted it, so a person can follow a diff down to a claim and a machine. For the fleet, with the claim also accepted by the person, the provenance ends at four claims, and "the fleet has 10 nodes" is the revision the person made at t1.
+Provenance follows premises downward: from a contradiction to its NOT's premises, and from a claim to the accepted claim that concludes it and on to that claim's premises, until every branch ends at a claim a signed verdict accepted. For a claim newly in a contradiction, the provenance is the contradiction's, read in the second reconciliation. For a claim no longer accepted, it is the claim's own, read in the first, where the claim was accepted. The cause is the part of that provenance that the two reconciliations do not share: a revision that counts in one and not in the other, a signed verdict that one has and the other lacks, or a machine or a key that one trusts and the other does not. Across a change, the cause is the revision that started the change, as against the revisions its work brings. The provenance also lists each claim with each machine that accepted it, so a person can follow a diff down to a claim and a machine.
 
-```mermaid
-flowchart TB
-  Z["in the diff: The fleet serves peak load"]:::bad
-  X(["the NOT of the three: accepted by the calculator"]):::acc
-  H["The fleet serves peak load: accepted by the person"]:::acc
-  P["Peak load is 60,000"]:::acc
-  C["Capacity is 10,000: a conclusion"]:::acc
-  K1(["claim with premises: accepted by the calculator"]):::acc
-  R["Each node serves 1,000 requests a second"]:::acc
-  N["The fleet has 10 nodes: revised at t1"]:::chg
-  Z --> X
-  X --> H
-  X --> P
-  X --> C
-  C --> K1
-  K1 --> R
-  K1 --> N
-  classDef acc fill:#d4edda
-  classDef chg fill:#fff3cd
-  classDef bad fill:#f8d7da
-```
-
-Red is the claim of the diff, green is accepted, and yellow is the cause; each arrow runs from a claim down its provenance. A contradiction does not single out any premise of its NOT, so the diff holds each premise that was accepted in the first reconciliation. An interface prints the contradiction once, under one of those premises, and lists the others on its line of reason; the interface chooses which premise, and a person's narrowing can set it. When that claim was only ever a conclusion, its provenance at t0 runs through the capacity to "the fleet has 100 nodes", the claim the person's revision replaced, so the cause is the same.
+A contradiction does not single out any premise of its NOT, so the diff holds each premise that was accepted in the first reconciliation. An interface prints the contradiction once, under one of those premises, and lists the others on its line of reason; the interface chooses which premise, and a person's narrowing can set it.
 
 #### What a person sees
 
-The reading before a change is taken as it stands, so an interface shows nothing that is accepted and unchanged. A person speaks in plain language to an interface and sees what a change disturbs, and never a premise, a conclusion, or a NOT. The three screens below are illustrations.
-
-A what-if:
-
-```text
-> what if we cut the fleet to 10 nodes?
-
-1 contradiction
-  The fleet serves peak load
-    cannot stand with: Capacity is 10,000 · Peak load is 60,000
-    cause: The fleet has 10 nodes   (your what-if)
-
-1 claim would change
-  Capacity is 100,000  ->  Capacity is 10,000
-```
-
-The what-if, changed until the diff is empty:
-
-```text
-> and if each node also served 8,000?
-
-nothing made worse
-
-2 claims would change
-  Capacity is 100,000  ->  Capacity is 80,000
-  Each node serves 1,000  ->  Each node serves 8,000
-
-1 claim not yet accepted in the world
-  Each node serves 8,000   (your what-if)
-```
-
-The what-if made real:
-
-```text
-> do it
-
-The fleet has 10 nodes        accepted by: the scaling crew
-Each node serves 8,000        rejected by: the load test
-```
+The reading before a change is taken as it stands, so an interface shows nothing that is accepted and unchanged. A person speaks in plain language to an interface and sees what a change disturbs, and never a premise, a conclusion, or a NOT.
 
 | Shown | Meaning |
 |---|---|
@@ -565,65 +355,6 @@ Each node serves 8,000        rejected by: the load test
 | contested claims | where signed verdicts differ, each machine and key named |
 
 Each line opens into its provenance, down to the machines, and under a what-if the what-if machine is among them.
-
-#### Case studies
-
-The same structure holds work in code and outside it. Each case below uses only the words above.
-
-A NOT is written where an incompatibility is known before the work that would meet it:
-
-| Field | NOT | Its machine | The contradiction arrives when |
-|---|---|---|---|
-| Law | {the firm represents A, the firm represents B}, A suing B | the conflict-of-interest check | intake accepts the second client |
-| Medicine | {the patient takes warfarin, the patient takes high-dose aspirin} | the pharmacy's interaction table | the second prescription is accepted |
-| Accounting | {Bob requested payment P, Bob approved payment P} | the separation-of-duties rule | Bob's approval is accepted |
-| Calendars | {Alice is in New York at 3pm, Alice is in London at 3pm} | a calendar | the second booking is accepted |
-| Capacity | {capacity is 10,000, peak load is 60,000, the fleet serves peak load} | a calculator | all three are accepted, as in the fleet |
-
-Approvals are claims and people judge through machines, so the controls that matter need no gate, and the one that does not has no place:
-
-| Practice | In Praxis |
-|---|---|
-| Separation of duties: the person who requests is not the one who approves | the NOT {Bob requested P, Bob approved P} |
-| Dual control: two people both accept | two people's machines assigned to one claim, both trusted with their keys, both accepting |
-| The same approval again in each environment | none: a person's accept counts in every reconciliation that trusts the person's machine and key |
-
-Shipping code is the same act everywhere. "Commit A runs" is one claim, assigned to the machine of beta's deployer, to the machine of prod's, and to the machine of a health check, and a reader trusts the three with their keys. Prod's deployer makes the claim so, its machine accepts, and the deployer's key signs the verdict; the health check's machine finds the claim so or not and accepts or rejects, and its worker's key signs. When the two disagree, the claim is contested, and that is a broken release read directly, with no state of its own. The way back is a new claim that pins the release, such as "release 8 runs commit Z", and not a restatement of the earlier claim: restating "commit Z runs" gives that earlier claim, on which the machine of prod's deployer already has a signed verdict, so its assignment is not unsigned and there is no work. A claim about the world that can become untrue again pins itself, as a premise pins the code at a commit.
-
-A claim about a source names the source's own number, in a premise or in its own statement, and the source's machine asks the source:
-
-| Field | The claim the graph holds | Its machine asks | The source's own number |
-|---|---|---|---|
-| Code | {master of praxis has reached commit A} ⇒ `run` takes a lease before it runs a machine | git | the commit |
-| A wiki | {page 12 has reached revision 7} ⇒ the on-call engineer is paged within five minutes | the wiki | the revision |
-| A conversation | {session S has reached message 14} ⇒ the person asked that the release wait | the transcript | the message |
-| Metrology | The gauge read within tolerance at calibration 13 | the calibration record | the calibration |
-| Nautical charts | The chart is corrected through notice 23 | the notices | the notice |
-| Land title | Parcel 12 is held under instrument 8841 | the recorder's index | the recording |
-| Manufacturing | Lot 7 meets its specification | the lot's test record | the lot |
-| Service health | 99.99% of release 8's requests are OK and under 100ms | the metrics | the release |
-
-A difference between two sets of machines is always a difference in their machines:
-
-| Wanted | In Praxis |
-|---|---|
-| A load test in staging and not in prod | prod's set does not have the load tester's machine |
-| A deploy to us-west and to us-east | two deployers, each with a machine and a key |
-| A deploy in two waves | a worker that works a query for the first wave, and later a query for the second |
-| A scanner that judges a claim in beta and not in prod, while prod trusts the scanner for other claims | a second scanner, whose bytes skip that check, in prod's set |
-
-Work across a company is the same graph, with people among its machines:
-
-| A tracker's notion | In Praxis |
-|---|---|
-| A ticket | a claim |
-| Blocked by | a premise |
-| Assignee | an assignment of the claim to the person's machine |
-| To do, in progress, done | unsigned, leased, accepted: read, never set |
-| Assigned to me | the claims assigned to my machine |
-| A board | a query on a reconciliation |
-
-Dispatch by hand and dispatch without end are one loop. A person reads a reconciliation, the unsigned assignments and a what-if's diff, as a plan is read before it is applied, and then works a query of one claim or a selection. A worker that works without end works the query `*` each time actions arrive, as a controller reconciles in a loop. Neither puts a schedule in the log.
 
 ### The log
 

@@ -11,5 +11,7 @@ Each page covers one task or one topic, and [SPEC.md](../SPEC.md) holds the desi
 | [Git](git.md) | Git's hook and a command machine |
 | [Claude Code and Codex](agents.md) | The MCP server and the plugin |
 | [The fleet sample](fleet.md) | A larger store, a change to it, and the diff |
+| [A change in the fleet](change.md) | The same change in SPEC's words, step by step, with its diff, its provenance, and what a person sees |
+| [Case studies](case-studies.md) | The graph in law, medicine, accounting, deploys, sources, and a tracker |
 | [Prior art](prior-art.md) | The results from logic, provenance, and distributed systems that the design takes |
 | [core/vectors/](../core/vectors) | Claims and signed actions, each in a file named by its id, the SHA-256 of the file's bytes; the folder's `key.pub` is the key that signed the actions |
