@@ -65,7 +65,11 @@ fn follows_asks_the_model_with_no_tools_and_reads_the_verdict_from_the_replys_sc
     let accepts = model("accepts", &replied("accept"));
     assert_eq!(
         run(FOLLOWS, &accepts, GIVES),
-        (Some(0), "3 and 4 share no factor\naccept\nclaude-opus-5-5 at low effort: 1300 ms, turns 2\n".to_owned()),
+        (
+            Some(0),
+            "3 and 4 share no factor\naccept\nclaude-opus-5-5 at low effort: 1300 ms, turns 2\n"
+                .to_owned()
+        ),
         "the model's reasons are the machine's trace"
     );
     let asked = std::fs::read_to_string(accepts.join("asked")).unwrap();
@@ -200,6 +204,7 @@ fn repository(name: &str) -> (PathBuf, [String; 3]) {
                 "user.email=praxis@example.com",
             ])
             .args(args)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .output()
             .unwrap();
         assert!(ran.status.success(), "git {args:?}: {ran:?}");
@@ -221,11 +226,8 @@ fn repository(name: &str) -> (PathBuf, [String; 3]) {
 }
 
 fn searched(fake: &Path, path: &std::ffi::OsStr) -> std::ffi::OsString {
-    std::env::join_paths(
-        std::iter::once(fake.to_path_buf())
-            .chain(std::env::split_paths(path)),
-    )
-    .unwrap()
+    std::env::join_paths(std::iter::once(fake.to_path_buf()).chain(std::env::split_paths(path)))
+        .unwrap()
 }
 
 #[test]
@@ -281,7 +283,11 @@ fn git_asks_the_model_of_the_code_at_the_premises_commit_in_a_folder_it_then_rem
             ]
             .concat()
         ),
-        (Some(0), "3 and 4 share no factor\naccept\nclaude-opus-5-5 at low effort: 1300 ms, turns 2\n".to_owned())
+        (
+            Some(0),
+            "3 and 4 share no factor\naccept\nclaude-opus-5-5 at low effort: 1300 ms, turns 2\n"
+                .to_owned()
+        )
     );
     assert_eq!(
         std::fs::read_to_string(accepts.join("seen")).unwrap(),
