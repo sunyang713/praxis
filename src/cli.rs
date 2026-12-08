@@ -174,9 +174,11 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                     (None, _, _) => entry(rest).map(Revision::Claim),
                     (Some(_), _, _) => Err(USAGE.into()),
                 }?;
-                let made = crate::by(&me?, |by| {
+                let signer = me.clone()?;
+                let made = crate::by(&signer, |by| {
                     revise(&mut store, &revision, &options.supersedes, by)
                 })?;
+                crate::moved(&home, &me, &signer.key, &options.supersedes, &made)?;
                 Ok((vec![made], Clean::Yes))
             }
             ("withdraw", assigns @ [_, ..]) => {

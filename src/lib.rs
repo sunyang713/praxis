@@ -610,6 +610,38 @@ pub fn trust(home: &Path, tag: &str, trusted: &Trusted) -> Result<(), String> {
         .map_err(|e| format!("{}: {e}", file.display()))
 }
 
+pub fn moved(
+    home: &Path,
+    person: &Result<Person, String>,
+    key: &str,
+    superseded: &[String],
+    revision: &str,
+) -> Result<Vec<String>, String> {
+    tags(home).into_iter().try_fold(Vec::new(), |moved, tag| {
+        let before = trusted(home, &tag, person)?;
+        if before.keys.contains(key)
+            && superseded
+                .iter()
+                .any(|machine| before.machines.contains(machine))
+        {
+            trust(
+                home,
+                &tag,
+                &joined(
+                    &before,
+                    &Trusted {
+                        machines: BTreeSet::from([revision.to_owned()]),
+                        ..Trusted::default()
+                    },
+                ),
+            )?;
+            Ok(moved.into_iter().chain([tag]).collect())
+        } else {
+            Ok(moved)
+        }
+    })
+}
+
 pub fn tags(home: &Path) -> Vec<String> {
     std::fs::read_dir(home.join(".config/praxis/tags"))
         .into_iter()

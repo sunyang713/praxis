@@ -30,7 +30,7 @@ A query, a diff, and the terminal interface each compute what they show from the
 
 A machine is any executable. It reads a claim's context on stdin and gives its verdict as an exit code: 0 accepts, 1 rejects, and any other code gives no verdict.
 
-Praxis names a machine by the SHA-256 of its bytes, so an edited script is a different machine. `praxis revise --machine <file> --supersedes <hash>` records the edit as a revision that takes over the earlier machine's assignments.
+Praxis names a machine by the SHA-256 of its bytes, so an edited script is a different machine. `praxis revise --machine <file> --supersedes <hash>` records the edit as a revision that takes over the earlier machine's assignments, and each tag that trusts the earlier machine then trusts the new one too.
 
 ## Reconcile
 

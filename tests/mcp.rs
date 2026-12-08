@@ -343,6 +343,40 @@ fn a_session_assigns_the_persons_machine_by_the_hash_each_reply_names() {
 }
 
 #[test]
+fn a_machines_revision_through_a_session_moves_the_tag_that_trusts_the_earlier_machine() {
+    let (mut store, dir) = store("tag-moves");
+    let earlier = "#!/bin/sh\nexit 0\n";
+    let later = "#!/bin/sh\n\nexit 0\n";
+    std::fs::write(dir.join("judge"), earlier).unwrap();
+    let s = [
+        json!({"statement": "a"}),
+        json!({"id": "px-1", "machine": "judge"}),
+        json!({"trust": ["judge"]}),
+        json!({"work": "*"}),
+    ]
+    .iter()
+    .fold(session(&dir), |s, arguments| {
+        ok(&mut store, s, "mutate", arguments).0
+    });
+    std::fs::write(dir.join("judge"), later).unwrap();
+    let (s, revised) = ok(
+        &mut store,
+        s,
+        "mutate",
+        &json!({"machine": "judge", "supersedes": [praxis_core::hash(earlier.as_bytes())]}),
+    );
+    assert_eq!(
+        revised.lines().take(2).collect::<Vec<_>>(),
+        [
+            format!("machine {}", praxis_core::hash(later.as_bytes())).as_str(),
+            "the tag default trusts it"
+        ]
+    );
+    let (_, owed) = ok(&mut store, s, "query", &json!({"q": "unsigned"}));
+    assert_eq!(body(&owed), ["px-1 [accepted, unsigned] a"]);
+}
+
+#[test]
 fn a_mutation_names_the_key_that_signs_its_one_act() {
     let (mut store, dir) = store("key");
     let made = Command::new("ssh-keygen")

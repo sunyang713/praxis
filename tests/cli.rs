@@ -598,6 +598,47 @@ fn an_assignment_by_hash_names_the_callers_machine_or_one_the_store_holds() {
 }
 
 #[test]
+fn a_machines_revision_moves_each_tag_that_trusts_the_earlier_machine() {
+    let root = root("tag-moves");
+    keyed(&root.join("home"));
+    praxis_core::open(&root).unwrap();
+    let earlier = "#!/bin/sh\nexit 0\n";
+    let later = "#!/bin/sh\n\nexit 0\n";
+    std::fs::write(root.join("judge"), earlier).unwrap();
+    let run = |args: &[&str]| {
+        let (out, err, code) = praxis(&root, &root, args);
+        assert_eq!(code, Some(0), "{args:?}: {err}");
+        out.trim_end().to_owned()
+    };
+    run(&["claim", "The fleet has 100 nodes"]);
+    run(&["assign", "px-1", "judge"]);
+    run(&["trust", "judge"]);
+    run(&["trust", "--tag", "second", "judge"]);
+    run(&["trust", "--tag", "third", "home/.ssh/id_ed25519.pub"]);
+    run(&["work"]);
+    std::fs::write(root.join("judge"), later).unwrap();
+    assert_eq!(run(&["work"]), "nothing to work");
+    let revision = run(&[
+        "revise",
+        "--machine",
+        "judge",
+        "--supersedes",
+        &praxis_core::hash(earlier.as_bytes()),
+    ]);
+    assert_eq!(revision, praxis_core::hash(later.as_bytes()));
+    let owed = "px-1 [accepted, unsigned] The fleet has 100 nodes";
+    assert_eq!(
+        (
+            run(&["query", "unsigned"]),
+            run(&["query", "--tag", "second", "unsigned"]),
+            run(&["query", "--tag", "third", "unsigned"]),
+        ),
+        (owed.to_owned(), owed.to_owned(), String::new()),
+        "each tag that trusted the earlier machine trusts its revision, whose verdict is owed, and a tag that did not is left as it was"
+    );
+}
+
+#[test]
 fn a_key_in_a_file_of_any_name_signs_and_reads_when_the_file_is_named() {
     let root = root("named-key");
     std::fs::create_dir_all(root.join("home")).unwrap();

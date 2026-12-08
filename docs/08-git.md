@@ -70,11 +70,10 @@ The hook writes revisions and starts no worker. After a commit, each claim about
 
 ## After an upgrade of Praxis
 
-The hook finds a repository's commit claims by the hash of the file that `praxis.machine` names. A later release of Praxis installs git's machine with other bytes, so the hook finds no claim and writes nothing until the new machine is a revision of the earlier one that the tag trusts:
+The hook finds a repository's commit claims by the hash of the file that `praxis.machine` names. A later release of Praxis installs git's machine with other bytes, so the hook finds no claim and writes nothing until the new machine is a revision of the earlier one, which each tag that trusts the earlier one then trusts too:
 
 ```sh
 praxis revise --store <store> --machine $PREFIX/libexec/praxis/git --supersedes <the earlier machine's hash>
-praxis trust $PREFIX/libexec/praxis/git
 ```
 
 [A changed machine](05-machines.md#a-changed-machine) shows how to find the earlier machine's hash and what each tag then reads.

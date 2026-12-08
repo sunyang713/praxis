@@ -57,8 +57,9 @@ Praxis names a machine by the SHA-256 of its bytes, so an edited file, or the sa
 
 ```sh
 praxis revise --machine ./mine --supersedes <the earlier machine's hash>
-praxis trust ./mine
 ```
+
+SPEC says "An interface moves a person's tag along a machine's revisions", so the command also adds the new machine to each of your tags that trusts the earlier machine and your key. A tag that does not trust the earlier machine is left as it is.
 
 `praxis query '(image assignment *)'` prints the hash of each machine that has an assignment, and `shasum -a 256 <file>` prints a file's hash. The earlier machine's hash is the one to note before an upgrade of Praxis, since the upgrade replaces the installed files.
 
@@ -66,8 +67,8 @@ SPEC says of a machine's revision that "Nothing is grandfathered", and what a ta
 
 | The tag trusts | Counts | Work to do |
 |---|---|---|
-| The earlier machine alone | The earlier machine's verdicts | None |
-| Both | Both machines' verdicts | The new machine judges every claim assigned to the earlier one, and each such claim reads `unsigned` until it does |
+| Both, as a revision leaves a tag | Both machines' verdicts | The new machine judges every claim assigned to the earlier one, and each such claim reads `unsigned` until it does |
+| The earlier machine alone, after `praxis distrust <the new machine's hash>` | The earlier machine's verdicts | None |
 | The new machine alone, after `praxis distrust <the earlier machine's hash>` | The new machine's verdicts | The same |
 
 A machine that is to start with no history is assigned as a new machine and is no revision.
