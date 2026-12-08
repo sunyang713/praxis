@@ -506,6 +506,86 @@ fn claim_revise_withdraw_and_query_are_the_logs_acts_and_a_read_at_the_command_l
 }
 
 #[test]
+fn a_revision_signed_by_a_key_kept_for_a_what_if_counts_only_where_that_key_is_trusted() {
+    let root = root("what-if-key");
+    keyed(&root.join("home"));
+    let project = root.join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    praxis_core::open(&project).unwrap();
+    let made = Command::new("ssh-keygen")
+        .args(["-q", "-t", "ed25519", "-N", "", "-C", "what-if", "-f"])
+        .arg(project.join("supposing"))
+        .status()
+        .unwrap();
+    assert_eq!(made.code(), Some(0));
+    std::fs::write(project.join("accepts"), "#!/bin/sh\nexit 0\n").unwrap();
+    let run = |args: &[&str]| {
+        let (out, err, code) = praxis(&root, &project, args);
+        assert_eq!(code, Some(0), "{args:?}: {err}");
+        out.trim_end().to_owned()
+    };
+    run(&["claim", "The fleet has 100 nodes"]);
+    run(&["assign", "px-1", "accepts"]);
+    run(&["trust", "accepts"]);
+    assert_eq!(
+        run(&["work"]),
+        format!(
+            "px-1 {:.8}: accepted",
+            praxis_core::hash(b"#!/bin/sh\nexit 0\n")
+        )
+    );
+    run(&[
+        "revise",
+        "--key",
+        "supposing",
+        "The fleet has 10 nodes",
+        "--supersedes",
+        "px-1",
+    ]);
+    assert_eq!(
+        run(&["query", "(union unsigned replaced)"]),
+        "",
+        "a tag without the what-if's key reads no revision made under it, and no assignment through one"
+    );
+    run(&["trust", "--tag", "supposed", "accepts", "supposing.pub"]);
+    assert_eq!(
+        run(&["query", "--tag", "supposed", "unsigned"]),
+        "px-2 [not accepted, unsigned] The fleet has 10 nodes",
+        "where the what-if's key is trusted, the revision counts and has the machine of the claim it supersedes"
+    );
+}
+
+#[test]
+fn a_key_in_a_file_of_any_name_signs_and_reads_when_the_file_is_named() {
+    let root = root("named-key");
+    std::fs::create_dir_all(root.join("home")).unwrap();
+    praxis_core::open(&root).unwrap();
+    let made = Command::new("ssh-keygen")
+        .args(["-q", "-t", "ed25519", "-N", "", "-C", "worker", "-f"])
+        .arg(root.join("worker"))
+        .status()
+        .unwrap();
+    assert_eq!(made.code(), Some(0));
+    let (_, err, code) = praxis(&root, &root, &["claim", "Peak load is 60,000"]);
+    assert!(
+        code == Some(1) && err.starts_with("praxis: no SSH public key"),
+        "{err}"
+    );
+    let (id, err, code) = praxis(
+        &root,
+        &root,
+        &["claim", "--key", "worker", "Peak load is 60,000"],
+    );
+    assert_eq!((id.trim_end().len(), code), (64, Some(0)), "{err}");
+    let (read, err, code) = praxis(&root, &root, &["query", "--key", "worker.pub", "*"]);
+    assert_eq!(
+        (read.as_str(), code),
+        ("px-1 [not accepted] Peak load is 60,000\n", Some(0)),
+        "{err}"
+    );
+}
+
+#[test]
 fn gits_hook_file_revises_the_claim_of_a_branchs_commit_assigned_to_gits_machine() {
     let root = root("hook");
     let me = keyed(&root.join("home"));

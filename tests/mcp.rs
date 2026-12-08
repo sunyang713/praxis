@@ -343,6 +343,41 @@ fn a_session_assigns_the_persons_machine_by_the_hash_each_reply_names() {
 }
 
 #[test]
+fn a_mutation_names_the_key_that_signs_its_one_act() {
+    let (mut store, dir) = store("key");
+    let made = Command::new("ssh-keygen")
+        .args(["-q", "-t", "ed25519", "-N", "", "-C", "what-if", "-f"])
+        .arg(dir.join("supposing"))
+        .status()
+        .unwrap();
+    assert_eq!(made.code(), Some(0));
+    let signers = [
+        praxis::holder(&dir.join("supposing")).unwrap().key,
+        praxis::person(&dir.join("home")).unwrap().key,
+    ];
+    let (s, _) = ok(
+        &mut store,
+        session(&dir),
+        "mutate",
+        &json!({"statement": "a", "key": "supposing"}),
+    );
+    let (s, _) = ok(&mut store, s, "mutate", &json!({"statement": "b"}));
+    let (s, first) = ok(&mut store, s, "query", &json!({"id": "px-1"}));
+    let (_, second) = ok(&mut store, s, "query", &json!({"id": "px-2"}));
+    assert_eq!(
+        [first, second]
+            .iter()
+            .zip(&signers)
+            .map(|(shown, key)| shown
+                .lines()
+                .any(|line| line.ends_with(&format!("claim, signed by the key {}", &key[..8]))))
+            .collect::<Vec<_>>(),
+        [true, true],
+        "the first act is signed by the key its call names, and the next by the session's own"
+    );
+}
+
+#[test]
 fn a_claim_shows_its_provenance_and_what_it_is_not_accepted_without() {
     let (mut store, dir) = store("provenance");
     std::fs::write(dir.join("accepts"), "#!/bin/sh\nexit 0\n").unwrap();

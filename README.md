@@ -230,7 +230,7 @@ Each interface translates its own protocol into calls to the same core functions
 
 ### The command line
 
-Each command opens the nearest `.praxis/` above the directory it runs in, or `~/.praxis/` when there is none. `--store DIR` opens `DIR/.praxis/` and creates the directory on first use. Commands name a claim by its number in the store, such as `px-3`, or by its hash. `--tag TAG` reads with a tag's machines and keys, and a command that names no tag reads with the tag `default`. A tag with no file trusts the signing key in `~/.ssh` and the machine that asks the key's holder.
+Each command opens the nearest `.praxis/` above the directory it runs in, or `~/.praxis/` when there is none. `--store DIR` opens `DIR/.praxis/` and creates the directory on first use. Commands name a claim by its number in the store, such as `px-3`, or by its hash. `--tag TAG` reads with a tag's machines and keys, and a command that names no tag reads with the tag `default`. `--key FILE` names the key that signs, by a private key's file or by a public key's file whose private half ssh-agent holds, and a command that names no key signs with the first key in `~/.ssh`. A tag with no file trusts the signing key and the machine that asks the key's holder.
 
 | Command | Does |
 |---|---|

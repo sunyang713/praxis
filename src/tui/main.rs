@@ -13,7 +13,7 @@ use std::io::{self, Read, Write};
 use std::ops::ControlFlow;
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::process::CommandExt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, mpsc};
@@ -56,6 +56,10 @@ fn work(
         Command::new(&shell.praxis)
             .arg("work")
             .args(["--store", &shell.root.display().to_string()])
+            .args(shell.person.as_ref().map_or_else(
+                |_| Vec::new(),
+                |me| vec!["--key".to_owned(), me.file.display().to_string()],
+            ))
             .args([
                 "--tag",
                 tag,
@@ -110,11 +114,8 @@ pub fn main(args: &[String]) -> ExitCode {
         )?;
         let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
         let start = env::current_dir()?;
-        let mut store = open(match args {
-            [] => Ok(praxis_core::discover(&start, &home)),
-            [flag, dir] if flag == "--store" => Ok(Path::new(dir)),
-            _ => Err("usage: praxis tui [--store DIR]"),
-        }?)?;
+        let (dir, person) = crate::started("tui", args, &home, &start)?;
+        let mut store = open(&dir)?;
         let root = store
             .dir
             .parent()
@@ -128,7 +129,7 @@ pub fn main(args: &[String]) -> ExitCode {
             root,
             home: home.clone(),
             start: start.clone(),
-            person: crate::person(&home),
+            person,
             work: work_to,
             answer,
         };

@@ -355,6 +355,17 @@ pub fn person(home: &Path) -> Result<Person, String> {
                 home.join(".ssh").display()
             )
         })?;
+    holder(&public)
+}
+
+pub fn holder(file: &Path) -> Result<Person, String> {
+    let public = if file.extension().is_some_and(|extension| extension == "pub") {
+        file.to_owned()
+    } else {
+        PathBuf::from(
+            [file.as_os_str(), std::ffi::OsStr::new(".pub")].join(std::ffi::OsStr::new("")),
+        )
+    };
     let key = std::fs::read_to_string(&public)
         .map_err(|e| e.to_string())
         .and_then(|line| key_id(&line).map_err(|e| e.to_string()))
@@ -367,6 +378,22 @@ pub fn person(home: &Path) -> Result<Person, String> {
         file: if private.is_file() { private } else { public },
         key,
     })
+}
+
+pub fn started(
+    verb: &str,
+    args: &[String],
+    home: &Path,
+    start: &Path,
+) -> Result<(PathBuf, Result<Person, String>), String> {
+    args.chunks(2).try_fold(
+        (praxis_core::discover(start, home).to_owned(), person(home)),
+        |(dir, me), pair| match pair {
+            [flag, dir] if flag == "--store" => Ok((PathBuf::from(dir), me)),
+            [flag, file] if flag == "--key" => Ok((dir, holder(&start.join(file)))),
+            _ => Err(format!("usage: praxis {verb} [--store DIR] [--key FILE]")),
+        },
+    )
 }
 
 pub fn by<T>(me: &Person, act: impl FnOnce(&Key<'_>) -> T) -> T {

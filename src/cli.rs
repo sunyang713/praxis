@@ -10,19 +10,20 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: praxis claim [--store DIR] (<statement> | --premise <claim>... [--conclusion <claim>])
-       praxis revise [--store DIR] (<statement> | --premise <claim>... [--conclusion <claim>] | --machine <file>) --supersedes <claim or machine>...
-       praxis assign [--store DIR] <claim> <machine file or hash>
-       praxis withdraw [--store DIR] <assign action>...
-       praxis query [--store DIR] [--tag TAG] <query>
-       praxis work [--store DIR] [--tag TAG] [QUERY]
-       praxis diff [--store DIR] [--tag TAG] [--with TAG] [<first action> [<second action>]]
-       praxis trust [--tag TAG] <machine file, machine hash, key file, or key:ID>...
-       praxis distrust [--tag TAG] <machine file, machine hash, key file, or key:ID>...";
+const USAGE: &str = "usage: praxis claim [--store DIR] [--key FILE] (<statement> | --premise <claim>... [--conclusion <claim>])
+       praxis revise [--store DIR] [--key FILE] (<statement> | --premise <claim>... [--conclusion <claim>] | --machine <file>) --supersedes <claim or machine>...
+       praxis assign [--store DIR] [--key FILE] <claim> <machine file or hash>
+       praxis withdraw [--store DIR] [--key FILE] <assign action>...
+       praxis query [--store DIR] [--key FILE] [--tag TAG] <query>
+       praxis work [--store DIR] [--key FILE] [--tag TAG] [QUERY]
+       praxis diff [--store DIR] [--key FILE] [--tag TAG] [--with TAG] [<first action> [<second action>]]
+       praxis trust [--key FILE] [--tag TAG] <machine file, machine hash, key file, or key:ID>...
+       praxis distrust [--key FILE] [--tag TAG] <machine file, machine hash, key file, or key:ID>...";
 
 #[derive(Clone, Debug, Default)]
 struct Options {
     store: Option<String>,
+    key: Option<String>,
     tag: Option<String>,
     with: Option<String>,
     premises: Vec<String>,
@@ -38,6 +39,13 @@ fn options(args: &[String], parsed: Options) -> Options {
             rest,
             Options {
                 store: Some(value.clone()),
+                ..parsed
+            },
+        ),
+        [flag, value, rest @ ..] if flag == "--key" => options(
+            rest,
+            Options {
+                key: Some(value.clone()),
                 ..parsed
             },
         ),
@@ -135,7 +143,10 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 .as_deref()
                 .map_or_else(|| discover(&start, &home), Path::new),
         )?;
-        let me = crate::person(&home);
+        let me = options.key.as_deref().map_or_else(
+            || crate::person(&home),
+            |file| crate::holder(&start.join(file)),
+        );
         let tag = options.tag.as_deref().unwrap_or(crate::TAG);
         let entry = |rest: &[String]| -> Result<Claim, Box<dyn Error>> {
             match rest {

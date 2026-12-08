@@ -1,17 +1,17 @@
 use praxis::{cli, mcp, tui};
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: praxis tui [--store DIR]
-       praxis mcp
-       praxis claim [--store DIR] (<statement> | --premise <claim>... [--conclusion <claim>])
-       praxis revise [--store DIR] (<statement> | --premise <claim>... [--conclusion <claim>] | --machine <file>) --supersedes <claim or machine>...
-       praxis assign [--store DIR] <claim> <machine file or hash>
-       praxis withdraw [--store DIR] <assign action>...
-       praxis query [--store DIR] [--tag TAG] <query>
-       praxis work [--store DIR] [--tag TAG] [QUERY]
-       praxis diff [--store DIR] [--tag TAG] [--with TAG] [<first action> [<second action>]]
-       praxis trust [--tag TAG] <machine file, machine hash, key file, or key:ID>...
-       praxis distrust [--tag TAG] <machine file, machine hash, key file, or key:ID>...
+const USAGE: &str = "usage: praxis tui [--store DIR] [--key FILE]
+       praxis mcp [--store DIR] [--key FILE]
+       praxis claim [--store DIR] [--key FILE] (<statement> | --premise <claim>... [--conclusion <claim>])
+       praxis revise [--store DIR] [--key FILE] (<statement> | --premise <claim>... [--conclusion <claim>] | --machine <file>) --supersedes <claim or machine>...
+       praxis assign [--store DIR] [--key FILE] <claim> <machine file or hash>
+       praxis withdraw [--store DIR] [--key FILE] <assign action>...
+       praxis query [--store DIR] [--key FILE] [--tag TAG] <query>
+       praxis work [--store DIR] [--key FILE] [--tag TAG] [QUERY]
+       praxis diff [--store DIR] [--key FILE] [--tag TAG] [--with TAG] [<first action> [<second action>]]
+       praxis trust [--key FILE] [--tag TAG] <machine file, machine hash, key file, or key:ID>...
+       praxis distrust [--key FILE] [--tag TAG] <machine file, machine hash, key file, or key:ID>...
 ";
 
 fn main() -> ExitCode {
