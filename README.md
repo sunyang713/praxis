@@ -37,7 +37,7 @@ Planning already uses this logic, mostly unwritten, and Praxis writes it down.
 ```sh
 brew tap sunyang713/praxis https://github.com/sunyang713/praxis
 brew trust sunyang713/praxis
-brew install sunyang713/praxis/praxis
+brew install --HEAD sunyang713/praxis/praxis
 ```
 
 Praxis signs every action with an SSH key in `~/.ssh`. [Installing](docs/01-install.md) covers a build from source and the other requirements.

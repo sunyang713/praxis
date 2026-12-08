@@ -47,10 +47,10 @@ praxis assign --store <store> <the claim> $PREFIX/libexec/praxis/git
 praxis trust $PREFIX/libexec/praxis/git
 git config praxis.store <store>
 git config praxis.machine $PREFIX/libexec/praxis/git
-cp machines/git/reference-transaction "$(git rev-parse --git-common-dir)/hooks/reference-transaction"
+cp $PREFIX/share/praxis/git/reference-transaction "$(git rev-parse --git-common-dir)/hooks/reference-transaction"
 ```
 
-`<the claim>` is the commit claim's number in the store, such as `px-1`. `praxis trust` adds git's machine to the tag `default`; a tag that does not trust the machine reads none of its assignments, so the hook finds no claim to revise and `praxis work` judges none. With `praxis.tag` set, the same command takes `--tag` and that tag's name. The hook file is [`machines/git/reference-transaction`](../machines/git/reference-transaction) in a clone of Praxis, and git runs it only when it is executable.
+`<the claim>` is the commit claim's number in the store, such as `px-1`. `praxis trust` adds git's machine to the tag `default`; a tag that does not trust the machine reads none of its assignments, so the hook finds no claim to revise and `praxis work` judges none. With `praxis.tag` set, the same command takes `--tag` and that tag's name. An install holds the hook file at `$PREFIX/share/praxis/git/reference-transaction`, a copy of [`machines/git/reference-transaction`](../machines/git/reference-transaction), and git runs it only when it is executable.
 
 | Setting | Holds | Without it |
 |---|---|---|

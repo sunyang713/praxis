@@ -50,7 +50,7 @@ A document in a repository, such as SPEC.md, enters one section at a time. The c
 
 ## The machines
 
-The machines are files in the folder `libexec/praxis/` beside the `bin/` folder that holds `praxis`, and `mutate {id, machine}` takes a machine's absolute path. The person's machine has no file, and `mutate {id, machine}` takes its hash.
+The machines are files in the install's folder `libexec/praxis/`, and `mutate {id, machine}` takes a machine's absolute path. That folder is beside the `bin/` folder of the file that `praxis` on `PATH` resolves to, and `praxis` on `PATH` is a link where Homebrew installed it: `brew --prefix praxis` prints the install's folder there, and `realpath "$(command -v praxis)"` prints the file anywhere. The person's machine has no file, and `mutate {id, machine}` takes its hash.
 
 | Machine | Its file | It judges |
 |---|---|---|

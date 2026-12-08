@@ -349,7 +349,14 @@ pub fn machine(
     match hashed(text) {
         None => std::fs::read(start.join(text))
             .map(Machine::Bytes)
-            .map_err(|e| format!("{text}: {e}").into()),
+            .map_err(|e| {
+                format!(
+                    "{}: {e}. A machine is a file's path, or the 64-hex hash of your machine or \
+                     of a machine the store holds the bytes of",
+                    start.join(text).display()
+                )
+                .into()
+            }),
         Some(hash) => match me.as_ref().ok().filter(|me| me.id == hash) {
             Some(me) => Ok(me.machine.clone()),
             None => {
@@ -486,9 +493,10 @@ pub fn person(home: &Path) -> Result<Person, String> {
         .find(|path| path.is_file())
         .ok_or_else(|| {
             format!(
-                "no SSH public key: {} in {}",
-                files.join(", "),
-                home.join(".ssh").display()
+                "Praxis signs every action with an SSH key, and {} holds none of {}. \
+                 `ssh-keygen -t ed25519` makes one, and `--key FILE` names a key kept elsewhere",
+                home.join(".ssh").display(),
+                files.join(", ")
             )
         })?;
     holder(&public)
