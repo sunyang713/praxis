@@ -44,12 +44,13 @@ The hook revises a commit claim that the store already holds, so the first commi
 ```sh
 praxis claim --store <store> "master of $(git rev-parse --path-format=absolute --git-common-dir) has reached commit $(git rev-parse master)"
 praxis assign --store <store> <the claim> $PREFIX/libexec/praxis/git
+praxis trust $PREFIX/libexec/praxis/git
 git config praxis.store <store>
 git config praxis.machine $PREFIX/libexec/praxis/git
 cp machines/git/reference-transaction "$(git rev-parse --git-common-dir)/hooks/reference-transaction"
 ```
 
-`<the claim>` is the commit claim's number in the store, such as `px-1`. The hook file is [`machines/git/reference-transaction`](../machines/git/reference-transaction) in a clone of Praxis, and git runs it only when it is executable.
+`<the claim>` is the commit claim's number in the store, such as `px-1`. `praxis trust` adds git's machine to the tag `default`; a tag that does not trust the machine reads none of its assignments, so the hook finds no claim to revise and `praxis work` judges none. With `praxis.tag` set, the same command takes `--tag` and that tag's name. The hook file is [`machines/git/reference-transaction`](../machines/git/reference-transaction) in a clone of Praxis, and git runs it only when it is executable.
 
 | Setting | Holds | Without it |
 |---|---|---|
@@ -64,6 +65,19 @@ Git runs the hook after each change to a branch. For each branch that moved, the
 The hook writes no first claim and no assignment. A branch with no commit claim in the store, or with one that is not assigned to git's machine, is left alone.
 
 [Truth over time](reading.md#truth-over-time) shows what a reader sees as the branch moves.
+
+The hook writes revisions and starts no worker. After a commit, each claim about the code is built again and has no verdict, and [`praxis work`](working.md) judges it.
+
+## After an upgrade of Praxis
+
+The hook finds a repository's commit claims by the hash of the file that `praxis.machine` names. A later release of Praxis installs git's machine with other bytes, so the hook finds no claim and writes nothing until the new machine is a revision of the earlier one that the tag trusts:
+
+```sh
+praxis revise --store <store> --machine $PREFIX/libexec/praxis/git --supersedes <the earlier machine's hash>
+praxis trust $PREFIX/libexec/praxis/git
+```
+
+[A changed machine](machines.md#a-changed-machine) shows how to find the earlier machine's hash and what each tag then reads.
 
 ## A command machine
 

@@ -32,3 +32,16 @@ codex mcp add praxis -- praxis mcp
 ```
 
 The server has two tools: `query` reads the store, and `mutate` writes actions to the store.
+
+## What a session does
+
+SPEC's author "writes claims and assignments and accepts nothing", and a session with the skill is an author:
+
+| The session | Does |
+|---|---|
+| Writes | The claim you act on, in your words, the premises that give it, and an assignment of each claim to a machine that can judge it |
+| Signs | With your key, since it runs as you |
+| Assigns your machine | To each statement that only you can judge, by the hash that the first line of each reply names as your machine |
+| Leaves to you | Trusting a machine, and starting a worker |
+
+A claim the session writes is accepted only when a machine assigned to it accepts it, so a wrong proposal stays not accepted. [Doing the work](working.md) covers the worker and the claims that wait for you, and [Machines](machines.md#trusting-a-machine) covers trust.

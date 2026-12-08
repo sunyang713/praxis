@@ -1,0 +1,78 @@
+# Doing the work
+
+Work is one run of a machine on a claim, and Praxis starts none: a claim is judged when someone starts a worker. A worker judges the claims that are ready, a person judges through the machine that asks them, and a diff shows what a change made worse.
+
+## A worker
+
+SPEC's worker "reads a reconciliation, takes an unsigned assignment whose claim has every premise accepted, runs the machine on the claim, and signs the verdict." `praxis work` is that worker, and it signs with your key:
+
+```sh
+praxis work
+```
+
+```text
+px-1 7778955c: accepted
+px-2 7778955c: rejected
+```
+
+Each line is a claim, the first eight digits of the machine's hash, and what the run gave. The worker runs only machines that the tag trusts, makes one pass, and stops when no assignment is ready; with none ready it prints `nothing to work`.
+
+| Command | Does |
+|---|---|
+| `praxis work` | Works every ready claim |
+| `praxis work '<query>'` | Works the ready claims among the query's claims, such as `praxis work '"px-3"'` for one claim |
+| `praxis query ready` | Lists the claims a worker would take: unsigned, current, and every premise accepted |
+| `praxis query unsigned` | Lists every claim with an assignment that has no verdict |
+
+Three events leave claims for a worker:
+
+| Event | Leaves |
+|---|---|
+| A new assignment | The claim, unsigned |
+| A revision of a claim | The revision, and each claim built again with it, unsigned for each machine that was assigned to the claim it came from |
+| A commit, in a repository with [git's hook](git.md) | The commit claim's revision and each claim about the code, built again |
+
+One key signs one verdict of one machine on one claim, and the log refuses a second, so a worker never judges a claim twice. A machine that judges wrongly is [revised](machines.md#a-changed-machine).
+
+## Judging a claim yourself
+
+SPEC says "a claim that a person is to judge is assigned to that person's machine, and the person sees it among their unsigned assignments." Your machine is part of `praxis`, and it carries the id of your key. It is assigned in one of two ways:
+
+| Where | How |
+|---|---|
+| `praxis tui` | `A` on a claim assigns your machine to it and asks you at once |
+| A model's session | The session assigns your machine by the hash that its replies name, as [Claude Code and Codex](agents.md) describes |
+
+`praxis work` in a terminal then asks you about each such claim that is ready:
+
+```text
+Praxis asks the holder of the key 4287a675… to judge this claim:
+
+The fleet has 100 nodes
+
+accept or reject?
+```
+
+| Answer | Verdict |
+|---|---|
+| `accept` or `a` | Accept, signed with your key |
+| `reject` or `r` | Reject, signed with your key |
+| Anything else | None, and the claim is asked again at the next `praxis work` |
+
+Your verdict stands. To say later that a claim is untrue, write its revision, or write the NOT whose one premise is the claim and judge that.
+
+## What a change made worse
+
+SPEC's diff is "the claims that one reconciliation reads worse than another: claims no longer accepted, and claims newly in a contradiction." `praxis diff` prints each such claim with its reason and its cause, and exits 1 when it prints any:
+
+```sh
+praxis diff <action>
+```
+
+```text
+Capacity is 100,000
+  no longer follows
+  cause: The fleet has 10 nodes
+```
+
+With nothing made worse it prints `nothing made worse` and exits 0. [The command line](command-line.md#reading) lists the forms of `praxis diff`, and [the fleet sample](fleet.md) runs one from start to end.

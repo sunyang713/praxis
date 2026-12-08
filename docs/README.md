@@ -8,6 +8,9 @@ Each page covers one task or one topic, and [SPEC.md](../SPEC.md) holds the desi
 | [A first store](first-store.md) | The sums example, command by command |
 | [How Praxis reads a store](reading.md) | The log, machines, `reconcile`, tags, and a claim about code as the code changes |
 | [The command line](command-line.md) | Every command, and how a command finds its store, tag, and key |
+| [Machines](machines.md) | The machines an install holds, trusting and assigning one, a machine of your own, and a changed machine |
+| [Doing the work](working.md) | A worker, judging a claim yourself, and what a change made worse |
+| [A what-if](what-if.md) | Supposing a claim or a revision, in a second tag |
 | [Git](git.md) | Git's hook and a command machine |
 | [Claude Code and Codex](agents.md) | The MCP server and the plugin |
 | [The fleet sample](fleet.md) | A larger store, a change to it, and the diff |

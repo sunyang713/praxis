@@ -29,6 +29,10 @@ make install PREFIX="$HOME/.local"
 
 With Homebrew, `$PREFIX` is the directory that `brew --prefix praxis` prints.
 
+## Upgrading
+
+An upgrade replaces the files above and changes no store and no tag. A store keeps the bytes of each machine it was given, so the earlier machines keep their assignments and their verdicts, and the new files judge nothing until each is written as a revision. Before an upgrade, `shasum -a 256 $PREFIX/libexec/praxis/*` prints the hash of each installed machine, and [A changed machine](machines.md#a-changed-machine) gives the two commands that follow it.
+
 ## Requirements
 
 | Requirement | Needed for |
