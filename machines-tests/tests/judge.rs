@@ -3,19 +3,30 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const FOLLOWS: &str = env!("CARGO_BIN_EXE_follows");
+const FOLLOWS: &str = "follows";
 
-const ORACLE: &str = env!("CARGO_BIN_EXE_oracle");
+const ORACLE: &str = "oracle";
 
-const GIT: &str = env!("CARGO_BIN_EXE_git");
+const GIT: &str = "git";
 
-const COMMAND: &str = env!("CARGO_BIN_EXE_command");
+const COMMAND: &str = "command";
 
 const GIVES: &str = "statement 0\n\npremise 23\nThe fleet has 100 nodes\n\
                      premise 22\nEach node serves 1,000\nconclusion 19\nCapacity is 100,000\n";
 
+fn built(machine: &str) -> PathBuf {
+    std::fs::canonicalize(Path::new("../target/release").join(machine)).expect("the built machine")
+}
+
+fn scratch(name: &str) -> PathBuf {
+    std::fs::canonicalize("../target")
+        .expect("the target directory")
+        .join("tmp")
+        .join(name)
+}
+
 fn model(name: &str, reply: &str) -> PathBuf {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("praxis-judge-{name}"));
+    let dir = scratch(&format!("praxis-judge-{name}"));
     dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
     std::fs::create_dir_all(&dir).unwrap();
     let claude = dir.join("claude");
@@ -41,7 +52,7 @@ fn replied(verdict: &str) -> String {
 }
 
 fn run(machine: &str, path: impl AsRef<std::ffi::OsStr>, context: &str) -> (Option<i32>, String) {
-    let mut ran = Command::new(machine)
+    let mut ran = Command::new(built(machine))
         .env("PATH", path)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
@@ -190,7 +201,7 @@ fn record(kind: &str, value: &str) -> String {
 }
 
 fn repository(name: &str) -> (PathBuf, [String; 3]) {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("praxis-repository-{name}"));
+    let dir = scratch(&format!("praxis-repository-{name}"));
     dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
     std::fs::create_dir_all(&dir).unwrap();
     let git = |args: &[&str]| -> String {
@@ -334,11 +345,11 @@ fn git_gives_no_verdict_on_a_claim_with_premises_that_names_no_commit() {
 fn command_runs_the_command_its_file_ends_with_in_the_files_of_the_premises_commit() {
     let path = std::env::var_os("PATH").unwrap();
     let (dir, [first, second, _]) = repository("command");
-    let leases = Path::new(env!("CARGO_TARGET_TMPDIR")).join("praxis-command-leases");
+    let leases = scratch("praxis-command-leases");
     std::fs::write(
         &leases,
         [
-            std::fs::read(COMMAND).unwrap(),
+            std::fs::read(built(COMMAND)).unwrap(),
             b"\ncommand: grep -q lease work.rs\n".to_vec(),
         ]
         .concat(),

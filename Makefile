@@ -2,6 +2,7 @@ CARGO := cargo
 MACHINES := command follows git oracle what-if
 
 test:
+	$(CARGO) build --release --locked --workspace
 	$(CARGO) nextest run --release --workspace
 
 licenses:
