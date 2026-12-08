@@ -277,24 +277,27 @@ pub fn unaccepted(read: &Reconciliation, tag: &str, id: &str) -> Vec<String> {
                 .iter()
                 .filter(|action| !removed.contains(&action.id))
                 .filter_map(|action| match &action.r#type {
-                    Type::Assign { claim, machine } => (claim == id
-                        && !read.machines.contains(machine))
-                    .then(|| {
-                        format!(
-                            "the tag {tag} does not trust the machine {}, which is assigned to \
-                             it; the person trusts it with `praxis trust{} {machine}`",
-                            abbrev(machine),
-                            if tag == TAG {
-                                String::new()
-                            } else {
-                                format!(" --tag {tag}")
-                            }
-                        )
-                    }),
+                    Type::Assign { claim, machine } => {
+                        (claim == id && !read.machines.contains(machine)).then_some(machine)
+                    }
                     Type::Claim { .. }
                     | Type::Revise { .. }
                     | Type::Withdraw { .. }
                     | Type::Sign { .. } => None,
+                })
+                .collect::<BTreeSet<&String>>()
+                .into_iter()
+                .map(|machine| {
+                    format!(
+                        "the tag {tag} does not trust the machine {}, which is assigned to it; \
+                         the person trusts it with `praxis trust{} {machine}`",
+                        abbrev(machine),
+                        if tag == TAG {
+                            String::new()
+                        } else {
+                            format!(" --tag {tag}")
+                        }
+                    )
                 }),
         )
         .collect();
