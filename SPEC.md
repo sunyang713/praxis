@@ -752,11 +752,54 @@ The reading before a change is taken as it stands, so an interface shows nothing
 
 Each line opens into its provenance, down to the machines, and under a what-if the what-if machine is among them.
 
-## The lease
+## Work
 
-A lease is a mutex on one claim and one machine, with one holder and no roles, and its holder is a worker. Work is outside the core, so the worker takes the lease before it works. A lease ends when its holder is found dead, or when its assignment gains a signed verdict and is unsigned no longer, and nothing else releases it. Two machines can be worked on one claim at once, each under its own lease, and one signed verdict counts in every reconciliation that trusts its machine and its key, so an assignment is worked once however many readers trust both.
+Work is getting a verdict: one run of a machine on a claim's context. The graph starts nothing, and the core starts no work. Whoever trusts the machine does the work, outside the core, and it writes nothing.
 
-Every property of a system is the intersection of a safety property, that nothing bad happens, and a liveness property, that something good eventually happens [6]. The lease's safety is that one worker at a time works one claim for one machine, and it needs no clock: the fencing token gives it at the resource, and possession gives it across stores (Many stores). The lease's liveness is that the work of a worker that died is taken up again, and it needs a failure detector, a means of finding the holder dead [8]. On one kernel the detector is exact, since the kernel sees a process end and frees what the process held. Between hosts no detector is exact: with no bound on how long a step or a message takes, a host that crashed cannot be told from one that is slow, and every protocol for agreement can fail to end, even with only one faulty process [7]. Partial synchrony, a bound that holds from some unknown time on, "lies between the cases of a synchronous system and an asynchronous system" [9], and under it a period with no word from the holder stands for the holder's death. A lease in the literature is a lock granted for such a period [10], and between hosts a file lock is one too: "The purpose of a lease is to allow a server to remove stale locks that are held by a client that has crashed or is otherwise unreachable" [11].
+### Unsigned assignments
+
+An assignment is unsigned in a reconciliation when it is in the reconciliation's assignments (Assignments and what a reader trusts) and its machine has neither an accept nor a reject on its claim. Unsigned is a reading of the log, as accepted is, and nothing writes it: no queue exists.
+
+A worker takes up an unsigned assignment whose claim is current and has every premise accepted, which is a query (Derived vocabulary). An unsigned assignment under a live lease is leased.
+
+The log refuses no `sign` for coming early. An accept of a claim whose premises are not yet accepted stands and waits, since no reading depends on the order of the signed verdicts.
+
+### Work and its `sign`
+
+`sign (claim, machine, verdict)` records the verdict and runs nothing, so work and its `sign` are done in order by whoever works:
+
+1. Build the context from the claim.
+2. Run the machine's bytes on the context, under a time limit.
+3. On exit 0 or 1, call `sign` with the verdict, under the runner's key. On any other end, sign nothing.
+
+A runner runs only a machine it trusts: a reconciliation gives the bytes of each machine its reader trusts, where the store has them, and the bytes of no other.
+
+Every `sign` is under an assignment (The log), so no verdict stands apart from a standing order. A claim built again from a judged claim is unsigned for each machine that judged it, a person's among them. To judge a claim that no `assign` gives to a machine, an interface writes the `assign` and then does the work.
+
+### The lease
+
+A lease is a mutex on one claim and one machine, with one holder and no roles, and its holder is a worker. Work is outside the core, so the worker takes the lease before it works.
+
+A lease ends when its holder is found dead, or when its assignment gains a signed verdict and is unsigned no longer, and nothing else releases it.
+
+Two machines can be worked on one claim at once, each under its own lease. One signed verdict counts in every reconciliation that trusts its machine and its key, so an assignment is worked once however many readers trust both.
+
+#### Safety and liveness
+
+Every property of a system is the intersection of a safety property, that nothing bad happens, and a liveness property, that something good eventually happens [6].
+
+| Property | For the lease | Needs |
+|---|---|---|
+| Safety | One worker at a time works one claim for one machine | No clock: the fencing token gives it at the resource, and possession gives it across stores (Many stores) |
+| Liveness | The work of a worker that died is taken up again | A failure detector, a means of finding the holder dead [8] |
+
+On one kernel the detector is exact, since the kernel sees a process end and frees what the process held.
+
+Between hosts no detector is exact. With no bound on how long a step or a message takes, a host that crashed cannot be told from one that is slow, and every protocol for agreement can fail to end, even with only one faulty process [7].
+
+Partial synchrony, a bound that holds from some unknown time on, "lies between the cases of a synchronous system and an asynchronous system" [9], and under it a period with no word from the holder stands for the holder's death. A lease in the literature is a lock granted for such a period [10], and between hosts a file lock is one too: "The purpose of a lease is to allow a server to remove stale locks that are held by a client that has crashed or is otherwise unreachable" [11].
+
+#### The two forms
 
 A lease therefore takes one of two forms, by where its workers run, and the design holds both:
 
@@ -767,27 +810,38 @@ A lease therefore takes one of two forms, by where its workers run, and the desi
 
 In the second form, the worker calls `lease` with the period within which it will call again, and each later call that shows the lease's fencing token renews it. The period is the worker's argument, since only the worker knows how long a step of its work takes.
 
-Each taking of a lease on a claim and a machine carries a number that only grows, a fencing token: "a fencing token is simply a number that increases (e.g. incremented by the lock service)" [1]. `lease` gives the token to the worker, and the worker shows it to the resource it acts on, which checks it, since "this requires the storage server to take an active role in checking tokens, and rejecting any writes on which the token has gone backwards" [1]. The log never checks a lease: `sign` takes a verdict whatever became of its worker's lease. A person present takes no lease.
+#### The fencing token
 
-The lease serves planning, the avoiding of work done twice, and truth needs none. Signed verdicts only accumulate. Of two workers under one key that work one assignment, the first `sign` is written and the second is refused; two workers under two keys both sign, and where their verdicts differ the claim is contested. A lease, or an authority that assigns claims (Many stores), keeps the cost of the same work from being paid twice, and whoever works chooses to hold one or not. Without one, an act on the world may be done twice, and that is accepted. The leases are live state outside the log, and the log reads none.
+Each taking of a lease on a claim and a machine carries a number that only grows, a fencing token: "a fencing token is simply a number that increases (e.g. incremented by the lock service)" [1].
 
-## Work
+`lease` gives the token to the worker, and the worker shows it to the resource it acts on, which checks it, since "this requires the storage server to take an active role in checking tokens, and rejecting any writes on which the token has gone backwards" [1].
 
-### Unsigned assignments
+The log never checks a lease: `sign` takes a verdict whatever became of its worker's lease. A person present takes no lease.
 
-An assignment is unsigned in a reconciliation when it is in the reconciliation's assignments (Assignments and what a reader trusts) and its machine has neither an accept nor a reject on its claim. Unsigned is a reading of the log, as accepted is, and nothing writes it: no queue exists. A worker takes up an unsigned assignment whose claim is current and has every premise accepted, which is a query (Derived vocabulary), and the log refuses no `sign` for coming early: an accept of a claim whose premises are not yet accepted stands and waits, since no reading depends on the order of the signed verdicts. An unsigned assignment under a live lease is leased.
+#### What the lease is for
 
-### Work and its `sign`
+The lease serves planning, the avoiding of work done twice, and truth needs none. Signed verdicts only accumulate.
 
-Work is getting a verdict: one run of a machine on a claim's context. Whoever trusts the machine does it, outside the core, and it writes nothing. `sign (claim, machine, verdict)` records the verdict and runs nothing, so the two are done in order by whoever works:
+| Two workers on one assignment | The log |
+|---|---|
+| under one key | writes the first `sign` and refuses the second |
+| under two keys | writes both, and where their verdicts differ the claim is contested |
 
-1. Build the context from the claim.
-2. Run the machine's bytes on the context, under a time limit.
-3. On exit 0 or 1, call `sign` with the verdict, under the runner's key. On any other end, sign nothing.
+A lease, or an authority that assigns claims (Many stores), keeps the cost of the same work from being paid twice, and whoever works chooses to hold one or not. Without one, an act on the world may be done twice, and that is accepted.
 
-A runner runs only a machine it trusts: a reconciliation gives the bytes of each machine its reader trusts, where the store has them, and the bytes of no other.
+The leases are live state outside the log, and the log reads none.
 
-Every `sign` is under an assignment (The log), so no verdict stands apart from a standing order, and a claim built again from a judged claim is unsigned for each machine that judged it, a person's among them. To judge a claim that no `assign` gives to a machine, an interface writes the `assign` and then does the work.
+### An act done once
+
+An act that cannot be repeated, such as a sent message or a deploy, is kept to once by three things:
+
+| Kept by | How |
+|---|---|
+| Praxis | One key signs one verdict of a machine on a claim, so an assignment with a signed verdict is never unsigned again for a reader who trusts its key, and a new claim, such as a claim built again, is the only new work |
+| The lease | One worker at a time works on one claim for one machine |
+| The worker | A claim states what is so and never an instruction, so a worker that acts looks first and acts only when the claim is not yet true |
+
+Praxis cannot hold a worker to the third, since the graph reads no statement. Work that ends with no verdict leaves no `sign`, so its assignment is unsigned still.
 
 ### A worker's loop
 
@@ -798,7 +852,11 @@ A worker is an interface, and its loop is its own:
 3. Do the work, holding the lease, and `sign` the verdict with the worker's key.
 4. Go to 1.
 
-The readings do not depend on the order of the signed verdicts, so a worker takes assignments in any order. Each pass reads the store again, so an assignment that a signed verdict makes ready is also worked. In one pass a worker does not run again a machine that gave no verdict on a claim, since a pass has to end. A machine that asks a person asks whoever is at the worker's terminal, so a person works their own unsigned assignments by starting a worker. The core starts no worker; when to work, and how much, belongs to whoever starts one.
+The readings do not depend on the order of the signed verdicts, so a worker takes assignments in any order. Each pass reads the store again, so an assignment that a signed verdict makes ready is also worked. In one pass a worker does not run again a machine that gave no verdict on a claim, since a pass has to end.
+
+A machine that asks a person asks whoever is at the worker's terminal, so a person works their own unsigned assignments by starting a worker.
+
+The core starts no worker. When to work, and how much, belongs to whoever starts one.
 
 ### An author's loop
 
@@ -807,37 +865,109 @@ An author is an interface, and its loop is its own. An author writes claims and 
 1. Take a claim that is not accepted. The first is a claim a person acts on, which the person writes.
 2. Search the store for a claim that states it, and for claims that give it.
 3. Propose premises that give the claim, write the claim with those premises and that conclusion, and assign a machine to it.
-4. Take each premise in turn. A claim the store holds is named as it is. A proposition about a source is written as the conclusion of a claim with premises whose premise is the claim with the source's latest number, and that claim with premises is assigned to the source's machine (Truth over time). A statement a person is to judge is assigned to that person's machine. Any other premise is not accepted, and step 1 takes it.
+4. Take each premise in turn, as the table below gives it.
 5. Where a claim just written cannot stand with claims the store holds, write the NOT of them and assign a machine to it.
+
+| A premise that is | Is handled by |
+|---|---|
+| a claim the store holds | naming it as it is |
+| a proposition about a source | writing it as the conclusion of a claim with premises whose premise is the claim with the source's latest number, and assigning that claim with premises to the source's machine (Truth over time) |
+| a statement a person is to judge | assigning it to that person's machine |
+| any other | leaving it not accepted, for step 1 to take |
 
 The loop runs backward from what is to be shown, so a premise that is not accepted is work still to do: the claims a loop has not finished are its plan. A claim is divided until a machine judges each part from its context, and a claim has no smaller unit than that. A source enters as its number alone, in the premise of each claim about it.
 
-A source of prose, such as a wiki, is brought in by the same loop. For each section, the claim a person acts on is that what the section says is so: "What the section 'On call' of page 12 says is so". Its premises are the claim with the page's number, such as "page 12 has reached revision 7", and each proposition the section states. Whether those propositions are what the section states at that revision is a claim a machine judges, as any claim is, and the loop takes each proposition in turn, to another source or to a person. A source just brought in therefore reads not accepted, and each proposition is work still to do. When the page has a later revision, the interface to the source writes the claim with that number as a revision, and the claim with premises is built again with the new number and the earlier propositions. What the section says is so no longer follows until a machine accepts that claim, or, where the section now states other propositions and a machine rejects it, until an author writes a revision of it with the new propositions and a machine accepts the revision.
-
-The claim a person acts on is written whether or not it joins any claim the store holds. Every other claim with no premises that the loop writes joins the claims a store holds in one of three ways: as a premise of a claim with premises, which is AND; as the premise of a second claim with the same conclusion, which is OR; or under a NOT. A claim that joins in none of them is not written. Two statements of one meaning are two claims, and a claim with premises each way states that they are equivalent (Premises and a conclusion).
+#### A statement
 
 A statement stands alone. A machine is handed statements only, so a statement names each thing it speaks of and is read with no other text. It states one proposition, as a claim has one conclusion.
 
-The search is the author's own, as a worker's query is a worker's, and so is how much of a store an author sets a claim against: every pair of claims in a small store, or the claims that share a premise in a large one. A search that misses leaves one meaning in two claims, or a NOT unwritten, and never an accept. Which machine an author assigns is the author's choice also: any machine may be assigned to any claim, and a second machine assigned to the claims a first one judged is compared with it where the two leave a claim contested.
+#### Where a claim joins
+
+The claim a person acts on is written whether or not it joins any claim the store holds. Every other claim with no premises that the loop writes joins the claims a store holds in one of three ways:
+
+- As a premise of a claim with premises, which is AND.
+- As the premise of a second claim with the same conclusion, which is OR.
+- Under a NOT.
+
+A claim that joins in none of them is not written. Two statements of one meaning are two claims, and a claim with premises each way states that they are equivalent (Premises and a conclusion).
+
+#### The author's own choices
+
+The search is the author's own, as a worker's query is a worker's, and so is how much of a store an author sets a claim against: every pair of claims in a small store, or the claims that share a premise in a large one. A search that misses leaves one meaning in two claims, or a NOT unwritten, and never an accept.
+
+Which machine an author assigns is the author's choice also. Any machine may be assigned to any claim, and a second machine assigned to the claims a first one judged is compared with it where the two leave a claim contested.
+
+#### A source of prose
+
+A source of prose, such as a wiki, is brought in by the same loop. For each section, the claim a person acts on is that what the section says is so: "What the section 'On call' of page 12 says is so". Its premises are the claim with the page's number, such as "page 12 has reached revision 7", and each proposition the section states.
+
+Whether those propositions are what the section states at that revision is a claim a machine judges, as any claim is, and the loop takes each proposition in turn, to another source or to a person. A source just brought in therefore reads not accepted, and each proposition is work still to do.
+
+When the page has a later revision, the interface to the source writes the claim with that number as a revision, and the claim with premises is built again with the new number and the earlier propositions. What the section says is so no longer follows until one of two things happens:
+
+- A machine accepts the claim built again.
+- Where the section now states other propositions and a machine rejects that claim, an author writes a revision of it with the new propositions, and a machine accepts the revision.
 
 ### A what-if
 
-The graph starts nothing, and the core starts no work. A worker reads a reconciliation, takes an unsigned assignment whose claim has every premise accepted, runs the machine on the claim, and signs the verdict (Work). Realizing and a what-if are the same work read in two sets of machines: one that has the machines of those who act on the world, so that a claim not yet accepted becomes accepted, and one that also has the what-if machine, assigned to each claim to be supposed. No set a person acts on has the what-if machine; that is the protocol of the people who keep the sets, as the what-if machine is no special machine but one that reads nothing and accepts.
+Realizing and a what-if are the same work read in two sets of machines:
 
-In a what-if, the what-if machine accepts each supposed claim, the claims that name it as a premise become work for the machines that judge them, and the reconciliation that trusts the what-if machine shows what the supposition leads to. A revision or an assignment made for the what-if is signed by a key kept for the what-if and trusted only where the what-if machine is trusted, so a reconciliation without that key reads none of it. The diff of the reconciliation without the what-if machine and the one with it is the what-if's result. A contradiction under the what-if is found by the one rule, and its provenance ends at the claim the what-if machine accepted. Every accept the what-if gains from another machine stands, on its exact claim, and counts in any reconciliation that trusts that machine, so realizing the supposition later takes only the work that acts.
+| Set of machines | Has | So |
+|---|---|---|
+| The set a person acts on | The machines of those who act on the world | A claim not yet accepted becomes accepted |
+| The what-if's set | Those machines and the what-if machine, assigned to each claim to be supposed | A supposed claim reads accepted, and what follows from it is worked |
 
-Where the world can be copied, as code can, a what-if may also be done in fact: in a copy of the world that holds a store of its own, such as a git worktree with its own store. A command opens the store nearest the directory it starts in, so a worker started in the copy acts on the copy and signs its verdicts in the copy's store.
+No set a person acts on has the what-if machine. That is the protocol of the people who keep the sets, as the what-if machine is no special machine but one that reads nothing and accepts.
 
-An act that cannot be repeated, such as a sent message or a deploy, is kept to once by three things. The first is Praxis's: one key signs one verdict of a machine on a claim, so an assignment with a signed verdict is never unsigned again for a reader who trusts its key, and a new claim, such as a claim built again, is the only new work. The second is the lease, under which one worker at a time works on one claim for one machine (The lease). The third is the worker's: a claim states what is so and never an instruction, so a worker that acts looks first and acts only when the claim is not yet true. Praxis cannot hold a worker to that, since the graph reads no statement. Work that ends with no verdict leaves no `sign`, so its assignment is unsigned still.
+#### What a what-if shows
+
+In a what-if, the what-if machine accepts each supposed claim, the claims that name it as a premise become work for the machines that judge them, and the reconciliation that trusts the what-if machine shows what the supposition leads to.
+
+The diff of the reconciliation without the what-if machine and the one with it is the what-if's result. A contradiction under the what-if is found by the one rule, and its provenance ends at the claim the what-if machine accepted.
+
+A revision or an assignment made for the what-if is signed by a key kept for the what-if and trusted only where the what-if machine is trusted, so a reconciliation without that key reads none of it.
+
+#### What a what-if leaves
+
+Every accept the what-if gains from another machine stands, on its exact claim, and counts in any reconciliation that trusts that machine, so realizing the supposition later takes only the work that acts.
 
 Work built on a premise that may never be accepted, such as P ≠ NP, is read in a set of machines in which the what-if machine accepts that premise, and every accept such work gains stands, on its exact claim, for any reconciliation that trusts the same machine and key.
 
+#### A what-if done in fact
+
+Where the world can be copied, as code can, a what-if may also be done in fact: in a copy of the world that holds a store of its own, such as a git worktree with its own store. A command opens the store nearest the directory it starts in, so a worker started in the copy acts on the copy and signs its verdicts in the copy's store.
+
 ## Many stores
 
-Praxis is many stores that sync, not one store with many workers. One store is the case of one, and one source of truth remains possible under many stores. A store's log is a set of actions, and a merge of two stores is the union of the two sets, so a merge cannot fail and takes no judgment: every reference is a hash, and two writes never meet in one name.
-`(accepted *)` only grows under a merge. A merge can make a claim follow that neither store held, from one store's premise and the other's claim with premises, and it can show a contradiction, a contested claim, or two current revisions of one claim; each is a reading of the merged set, and none is a failure. A merge of logs is no merge of beliefs: one set of actions reads three ways, with one party's machines and keys, with the other's, and with the union of the two, and the diff of those reconciliations is where the two parties disagree, each down to a claim and its machines. Praxis merges without judgment and never resolves: no neutral rule picks which belief to drop.
+Praxis is many stores that sync, not one store with many workers. One store is the case of one, and one source of truth remains possible under many stores.
 
-Praxis serves central planning and competition from the same core. Under central planning, everyone reads with one set of machines and keys, and an authority gives each unsigned assignment to a worker by a lease, which is scheduling and changes as fast as work does; a worker is kept off a claim by never holding it, the authority leaving the claim out of the worker's store. The lease's fencing token lets the resource a worker acts on refuse a worker whose lease another has since taken (The lease). Under competition, each party reads with its own machines and keys, workers work with no lease, every signed verdict stands, and an act done twice is accepted.
+### A merge
+
+A store's log is a set of actions, and a merge of two stores is the union of the two sets. So a merge cannot fail and takes no judgment: every reference is a hash, and two writes never meet in one name.
+
+`(accepted *)` only grows under a merge. A merge can also show something neither store held, and each is a reading of the merged set, and none is a failure:
+
+- A claim that follows from one store's premise and the other's claim with premises.
+- A contradiction.
+- A contested claim.
+- Two current revisions of one claim.
+
+A merge of logs is no merge of beliefs. One set of actions reads three ways: with one party's machines and keys, with the other's, and with the union of the two. The diff of those reconciliations is where the two parties disagree, each down to a claim and its machines.
+
+Praxis merges without judgment and never resolves: no neutral rule picks which belief to drop.
+
+### Central planning and competition
+
+Praxis serves central planning and competition from the same core.
+
+| | Central planning | Competition |
+|---|---|---|
+| Machines and keys | Everyone reads with one set | Each party reads with its own |
+| Who works what | An authority gives each unsigned assignment to a worker by a lease, which is scheduling and changes as fast as work does | Workers work with no lease |
+| The same work done twice | Kept from happening | Accepted, and every signed verdict stands |
+
+Under central planning, a worker is kept off a claim by never holding it, the authority leaving the claim out of the worker's store. The lease's fencing token lets the resource a worker acts on refuse a worker whose lease another has since taken (The lease).
+
 ## The query
 
 ### Grammar
