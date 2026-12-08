@@ -510,6 +510,7 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                             "protocolVersion": "2025-03-26",
                             "capabilities": {"tools": {}},
                             "serverInfo": {"name": "praxis", "version": version},
+                            "instructions": "Praxis is the language of knowledge and work. Its graph is made of claims, and a claim is a proposition and a task at once: a claim that no machine has accepted is work to do. A machine judges a claim and gives a verdict, a key signs the verdict into a log, and every reading is a function of the log and of the machines and the keys a reader trusts.\n\nYou are an author here. You write claims and assignments and accept nothing: a claim you write is accepted only when a machine assigned to it accepts it, or when it follows from accepted claims. A wrong proposal is a claim that stays not accepted.\n\n`query` reads what is accepted, what is not yet accepted, what is contested, what is in a contradiction, and what waits for the person to judge. `mutate` writes a claim, a claim with premises, a NOT, a revision, or an assignment.",
                         })),
                     )
                 }

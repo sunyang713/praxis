@@ -33,6 +33,8 @@ codex mcp add praxis -- praxis mcp
 
 The server has two tools: `query` reads the store, and `mutate` writes actions to the store.
 
+At a session's start the server also sends three short paragraphs of instructions, which Claude Code and Codex give to the model: what Praxis is, that a session writes claims and assignments and accepts nothing, and what the two tools read and write.
+
 ## What a session does
 
 SPEC's author "writes claims and assignments and accepts nothing", and a session with the skill is an author:

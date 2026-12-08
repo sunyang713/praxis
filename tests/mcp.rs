@@ -96,6 +96,20 @@ fn the_protocol_answers_requests_and_not_notifications() {
         )
     );
     assert_eq!(
+        at(init.as_ref(), "/result/instructions")
+            .as_ref()
+            .and_then(Value::as_str)
+            .and_then(|text| text.split("\n\n").next()),
+        Some(
+            "Praxis is the language of knowledge and work. Its graph is made of claims, and a \
+             claim is a proposition and a task at once: a claim that no machine has accepted is \
+             work to do. A machine judges a claim and gives a verdict, a key signs the verdict \
+             into a log, and every reading is a function of the log and of the machines and the \
+             keys a reader trusts."
+        ),
+        "the server tells a model's session what Praxis is, in a first paragraph that stands alone"
+    );
+    assert_eq!(
         send(
             &mut store,
             &json!({"jsonrpc": "2.0", "method": "notifications/initialized"})
