@@ -1,0 +1,35 @@
+name: test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Fetch the commit
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git fetch --quiet --depth 1 origin "${{ github.sha }}"
+          git checkout --quiet FETCH_HEAD
+          git config --global user.name "Praxis CI"
+          git config --global user.email "ci@praxis.invalid"
+      - name: Install OpenSSH and cargo-nextest
+        run: |
+          brew install openssh cargo-nextest
+          echo "$(brew --prefix openssh)/bin" >> "$GITHUB_PATH"
+      - name: Show the toolchain
+        run: |
+          ssh -V
+          make toolchain
+      - name: Build
+        run: cargo build --release --locked --workspace
+      - name: Test
+        run: make test
