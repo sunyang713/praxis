@@ -44,7 +44,7 @@ A store keeps the bytes of each machine it is given, and a worker runs the store
 
 ## A machine of your own
 
-[A first store](first-store.md) writes a machine of one line, and [SPEC's section on machines](../SPEC.md#machines) states the whole contract: the context on stdin, the trace on stderr, and the exit code. A machine of your own is trusted and assigned by its file, as the installed ones are:
+[A first store](first-store.md) writes a machine of one line, and [SPEC's section on machines](../SPEC.md#a-machine) states the whole contract: the context on stdin, the trace on stderr, and the exit code. A machine of your own is trusted and assigned by its file, as the installed ones are:
 
 ```sh
 praxis trust ./mine

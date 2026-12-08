@@ -49,4 +49,4 @@ statement 9
 2 + 2 = 4
 ```
 
-The machine exits 0 to accept, 1 to reject, and 2 for a statement that is no sum, which leaves the assignment of px-3 unsigned. [SPEC's section on machines](../SPEC.md#machines) states the whole contract.
+The machine exits 0 to accept, 1 to reject, and 2 for a statement that is no sum, which leaves the assignment of px-3 unsigned. [SPEC's section on machines](../SPEC.md#a-machine) states the whole contract.
