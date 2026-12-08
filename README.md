@@ -40,7 +40,7 @@ brew trust sunyang713/praxis
 brew install sunyang713/praxis/praxis
 ```
 
-Praxis signs every action with an SSH key in `~/.ssh`. [Installing](docs/install.md) covers a build from source and the other requirements.
+Praxis signs every action with an SSH key in `~/.ssh`. [Installing](docs/01-install.md) covers a build from source and the other requirements.
 
 ## Try it
 
@@ -65,7 +65,7 @@ px-1 7778955c: accepted
 px-2 7778955c: rejected
 ```
 
-`praxis tui` shows the store. [A first store](docs/first-store.md) explains each command.
+`praxis tui` shows the store. [A first store](docs/02-first-store.md) explains each command.
 
 ## Learn more
 

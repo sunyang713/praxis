@@ -28,7 +28,7 @@ The commit claim's statement has one form, and the machines read it:
 
 ## Git's machine
 
-Git's machine is `$PREFIX/libexec/praxis/git`, where `$PREFIX` is [the install's directory](install.md#what-an-install-holds). It judges two kinds of claim:
+Git's machine is `$PREFIX/libexec/praxis/git`, where `$PREFIX` is [the install's directory](01-install.md#what-an-install-holds). It judges two kinds of claim:
 
 | Claim | The machine | Accepts when |
 |---|---|---|
@@ -64,9 +64,9 @@ Git runs the hook after each change to a branch. For each branch that moved, the
 
 The hook writes no first claim and no assignment. A branch with no commit claim in the store, or with one that is not assigned to git's machine, is left alone.
 
-[Truth over time](reading.md#truth-over-time) shows what a reader sees as the branch moves.
+[Truth over time](03-reading.md#truth-over-time) shows what a reader sees as the branch moves.
 
-The hook writes revisions and starts no worker. After a commit, each claim about the code is built again and has no verdict, and [`praxis work`](working.md) judges it.
+The hook writes revisions and starts no worker. After a commit, each claim about the code is built again and has no verdict, and [`praxis work`](06-working.md) judges it.
 
 ## After an upgrade of Praxis
 
@@ -77,7 +77,7 @@ praxis revise --store <store> --machine $PREFIX/libexec/praxis/git --supersedes 
 praxis trust $PREFIX/libexec/praxis/git
 ```
 
-[A changed machine](machines.md#a-changed-machine) shows how to find the earlier machine's hash and what each tag then reads.
+[A changed machine](05-machines.md#a-changed-machine) shows how to find the earlier machine's hash and what each tag then reads.
 
 ## A command machine
 

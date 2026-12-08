@@ -12,7 +12,7 @@ A NOT is written where an incompatibility is known before the work that would me
 | Medicine | {the patient takes warfarin, the patient takes high-dose aspirin} | The pharmacy's interaction table | The second prescription is accepted |
 | Accounting | {Bob requested payment P, Bob approved payment P} | The separation-of-duties rule | Bob's approval is accepted |
 | Calendars | {Alice is in New York at 3pm, Alice is in London at 3pm} | A calendar | The second booking is accepted |
-| Capacity | {capacity is 10,000, peak load is 60,000, the fleet serves peak load} | A calculator | All three are accepted, as in [A change in the fleet](change.md) |
+| Capacity | {capacity is 10,000, peak load is 60,000, the fleet serves peak load} | A calculator | All three are accepted, as in [A change in the fleet](11-change.md) |
 
 ## A what-if in a hospital
 

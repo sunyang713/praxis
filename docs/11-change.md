@@ -1,6 +1,6 @@
 # A change in the fleet
 
-A person revises a fleet's size from 100 nodes to 10, and the store shows what the change breaks, step by step, in the words of [SPEC](../SPEC.md). [The fleet sample](fleet.md) runs the same change at the command line.
+A person revises a fleet's size from 100 nodes to 10, and the store shows what the change breaks, step by step, in the words of [SPEC](../SPEC.md). [The fleet sample](10-fleet.md) runs the same change at the command line.
 
 ## The change
 

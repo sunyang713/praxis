@@ -30,9 +30,9 @@ Three events leave claims for a worker:
 |---|---|
 | A new assignment | The claim, unsigned |
 | A revision of a claim | The revision, and each claim built again with it, unsigned for each machine that was assigned to the claim it came from |
-| A commit, in a repository with [git's hook](git.md) | The commit claim's revision and each claim about the code, built again |
+| A commit, in a repository with [git's hook](08-git.md) | The commit claim's revision and each claim about the code, built again |
 
-One key signs one verdict of one machine on one claim, and the log refuses a second, so a worker never judges a claim twice. A machine that judges wrongly is [revised](machines.md#a-changed-machine).
+One key signs one verdict of one machine on one claim, and the log refuses a second, so a worker never judges a claim twice. A machine that judges wrongly is [revised](05-machines.md#a-changed-machine).
 
 ## Judging a claim yourself
 
@@ -41,7 +41,7 @@ SPEC says "a claim that a person is to judge is assigned to that person's machin
 | Where | How |
 |---|---|
 | `praxis tui` | `A` on a claim assigns your machine to it and asks you at once |
-| A model's session | The session assigns your machine by the hash that its replies name, as [Claude Code and Codex](agents.md) describes |
+| A model's session | The session assigns your machine by the hash that its replies name, as [Claude Code and Codex](09-agents.md) describes |
 
 `praxis work` in a terminal then asks you about each such claim that is ready:
 
@@ -75,4 +75,4 @@ Capacity is 100,000
   cause: The fleet has 10 nodes
 ```
 
-With nothing made worse it prints `nothing made worse` and exits 0. [The command line](command-line.md#reading) lists the forms of `praxis diff`, and [the fleet sample](fleet.md) runs one from start to end.
+With nothing made worse it prints `nothing made worse` and exits 0. [The command line](04-command-line.md#reading) lists the forms of `praxis diff`, and [the fleet sample](10-fleet.md) runs one from start to end.

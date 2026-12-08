@@ -44,4 +44,4 @@ SPEC's author "writes claims and assignments and accepts nothing", and a session
 | Assigns your machine | To each statement that only you can judge, by the hash that the first line of each reply names as your machine |
 | Leaves to you | Trusting a machine, and starting a worker |
 
-A claim the session writes is accepted only when a machine assigned to it accepts it, so a wrong proposal stays not accepted. [Doing the work](working.md) covers the worker and the claims that wait for you, and [Machines](machines.md#trusting-a-machine) covers trust.
+A claim the session writes is accepted only when a machine assigned to it accepts it, so a wrong proposal stays not accepted. [Doing the work](06-working.md) covers the worker and the claims that wait for you, and [Machines](05-machines.md#trusting-a-machine) covers trust.

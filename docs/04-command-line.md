@@ -44,6 +44,6 @@ The `praxis` command writes claims and assignments, does work, and reads a store
 | Its store | `--store DIR`, which opens `DIR/.praxis/` and creates the directory on first use | The nearest `.praxis/` above the directory it runs in, or `~/.praxis/` when there is none |
 | A claim | Its number in the store, such as `px-3`, or its hash | |
 | Its tag | `--tag TAG`, which reads with that tag's machines and keys | The tag `default` |
-| Its key | `--key FILE`, a private key's file or a public key's file whose private half ssh-agent holds | The first key in `~/.ssh` that [Installing](install.md#requirements) lists |
+| Its key | `--key FILE`, a private key's file or a public key's file whose private half ssh-agent holds | The first key in `~/.ssh` that [Installing](01-install.md#requirements) lists |
 
 A tag with no file trusts the signing key and the machine that asks the key's holder.

@@ -4,15 +4,15 @@ A machine is any executable that reads a claim's context and exits 0 to accept, 
 
 ## The machines an install holds
 
-Each is a file in `$PREFIX/libexec/praxis/`, where `$PREFIX` is [the install's directory](install.md#what-an-install-holds):
+Each is a file in `$PREFIX/libexec/praxis/`, where `$PREFIX` is [the install's directory](01-install.md#what-an-install-holds):
 
 | Machine | Judges | By |
 |---|---|---|
 | `follows` | A claim with premises, and a NOT | Asking a model whether the premises give the conclusion, from the statements alone |
-| `git` | A commit claim, and a claim with premises one of which is a commit claim | Asking git, and asking a model that reads the files of the commit; [Git](git.md) covers it |
-| `command` | A claim with a conclusion whose one premise is a commit claim | Running one command in the files of the commit; [Git](git.md#a-command-machine) covers it |
+| `git` | A commit claim, and a claim with premises one of which is a commit claim | Asking git, and asking a model that reads the files of the commit; [Git](08-git.md) covers it |
+| `command` | A claim with a conclusion whose one premise is a commit claim | Running one command in the files of the commit; [Git](08-git.md#a-command-machine) covers it |
 | `oracle` | A claim with no premises | Asking a model, from the statement alone; it rejects what it cannot tell |
-| `what-if` | Any claim | Nothing: it reads nothing and accepts; [A what-if](what-if.md) covers it |
+| `what-if` | Any claim | Nothing: it reads nothing and accepts; [A what-if](07-what-if.md) covers it |
 
 ## Trusting a machine
 
@@ -44,7 +44,7 @@ A store keeps the bytes of each machine it is given, and a worker runs the store
 
 ## A machine of your own
 
-[A first store](first-store.md) writes a machine of one line, and [SPEC's section on machines](../SPEC.md#a-machine) states the whole contract: the context on stdin, the trace on stderr, and the exit code. A machine of your own is trusted and assigned by its file, as the installed ones are:
+[A first store](02-first-store.md) writes a machine of one line, and [SPEC's section on machines](../SPEC.md#a-machine) states the whole contract: the context on stdin, the trace on stderr, and the exit code. A machine of your own is trusted and assigned by its file, as the installed ones are:
 
 ```sh
 praxis trust ./mine
