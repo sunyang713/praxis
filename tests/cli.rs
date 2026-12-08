@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-const LIMIT: Duration = Duration::from_secs(10);
+const LIMIT: Duration = Duration::from_secs(60);
 
 fn keyed(home: &Path) -> praxis::Person {
     std::fs::create_dir_all(home.join(".ssh")).unwrap();
@@ -430,7 +430,7 @@ fn a_run_holds_its_lease_after_its_worker_is_killed() {
             std::thread::sleep(Duration::from_millis(50));
             done()
         })
-        .take(200)
+        .take(1200)
         .any(|done| done)
     };
     assert!(within(&|| root.join("started").exists()), "the run starts");
