@@ -1,7 +1,7 @@
 use std::process::Command;
 
 fn main() -> std::io::Result<()> {
-    let source = "machines/src/bin/person.rs";
+    let source = "src/bin/person.rs";
     let person = std::env::current_exe()?.with_file_name("person");
     println!("cargo::rerun-if-changed={source}");
     println!("cargo::rustc-env=PRAXIS_PERSON={}", person.display());

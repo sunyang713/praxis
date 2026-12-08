@@ -680,7 +680,7 @@ fn gits_hook_file_revises_the_claim_of_a_branchs_commit_assigned_to_gits_machine
     let hook = Path::new(&common).join("hooks/reference-transaction");
     std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
     std::fs::copy(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("git/reference-transaction"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("machines/git/reference-transaction"),
         &hook,
     )
     .unwrap();

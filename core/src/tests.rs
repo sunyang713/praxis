@@ -1,7 +1,6 @@
 mod log;
 mod query;
 mod reconcile;
-mod vectors;
 mod work;
 
 use crate::{Claim, Error, Key, Machine, Reconciliation, Refusal, Revision, Store, Verdict};

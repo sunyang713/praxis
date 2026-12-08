@@ -253,7 +253,7 @@ Each command opens the nearest `.praxis/` above the directory it runs in, or `~/
 
 Git's hook keeps a repository's commit claim current in a store, and a command machine judges claims about that commit by running a command in its files. A repository enters a store as one claim, "<branch> of <repository> has reached commit <hash>", and git's machine judges that claim. The repository in the statement is the path that `git rev-parse --path-format=absolute --git-common-dir` prints. Git's hook, the file [`git/reference-transaction`](git/reference-transaction), revises the claim through `praxis query` and `praxis revise` each time the branch moves. Three steps install the hook in a repository:
 
-1. Copy `git/reference-transaction` into the repository's `hooks/` folder.
+1. Copy `machines/git/reference-transaction` into the repository's `hooks/` folder.
 2. Run `git config praxis.store <store>`.
 3. Run `git config praxis.machine $PREFIX/libexec/praxis/git`.
 
@@ -308,7 +308,7 @@ The `change` target revises "The fleet has 100 nodes" to "The fleet has 10 nodes
 | [Case studies](SPEC.md#case-studies) | The graph in law, medicine, accounting, deploys, and a tracker |
 | [Machines](SPEC.md#machines) | A machine's context, exit codes, and trace |
 | [The query](SPEC.md#the-query) | The query's grammar and its derived vocabulary |
-| [vectors/](vectors) | Claims and signed actions, each in a file named by its id, the SHA-256 of the file's bytes; the folder's `key.pub` is the key that signed the actions |
+| [core/vectors/](core/vectors) | Claims and signed actions, each in a file named by its id, the SHA-256 of the file's bytes; the folder's `key.pub` is the key that signed the actions |
 
 ## Contributing
 
