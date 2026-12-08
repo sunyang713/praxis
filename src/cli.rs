@@ -10,16 +10,6 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: praxis claim [--store DIR] [--key FILE] (<statement> | --premise <claim>... [--conclusion <claim>])
-       praxis revise [--store DIR] [--key FILE] (<statement> | --premise <claim>... [--conclusion <claim>] | --machine <file>) --supersedes <claim or machine>...
-       praxis assign [--store DIR] [--key FILE] <claim> <machine file or hash>
-       praxis withdraw [--store DIR] [--key FILE] <assign action>...
-       praxis query [--store DIR] [--key FILE] [--tag TAG] <query>
-       praxis work [--store DIR] [--key FILE] [--tag TAG] [QUERY]
-       praxis diff [--store DIR] [--key FILE] [--tag TAG] [--with TAG] [--narrow QUERY] [<first action> [<second action>]]
-       praxis trust [--key FILE] [--tag TAG] <machine file, machine hash, key file, or key:ID>...
-       praxis distrust [--key FILE] [--tag TAG] <machine file, machine hash, key file, or key:ID>...";
-
 #[derive(Clone, Debug, Default)]
 struct Options {
     store: Option<String>,
@@ -114,7 +104,8 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
             ..parsed
         }),
         [flag, ..] if flag.len() > 1 && flag.starts_with('-') => Err(format!(
-            "no option {flag}; a statement that begins with `-` follows `--`\n{USAGE}"
+            "no option {flag}; a statement that begins with `-` follows `--`\n{}",
+            crate::manual::usage().trim_end()
         )),
         [arg, rest @ ..] => options(
             rest,
@@ -151,12 +142,13 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
     let ran = (|| -> Ran {
         let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
         let start = env::current_dir()?;
+        let usage = crate::manual::usage().trim_end().to_owned();
         if args
             .iter()
             .take_while(|arg| *arg != "--")
             .any(|arg| arg == "--help" || arg == "-h")
         {
-            return Ok((vec![USAGE.to_owned()], Clean::Yes));
+            return Ok((vec![usage], Clean::Yes));
         }
         let options = options(args, Options::default())?;
         let mut store = open(
@@ -174,7 +166,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
             match rest {
                 [] => Ok(String::new()),
                 [statement] => Ok(statement.clone()),
-                _ => Err(USAGE.into()),
+                _ => Err(usage.clone().into()),
             }
             .map(|statement| Claim {
                 statement: statement.into_bytes(),
@@ -194,7 +186,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                         .map(Revision::Machine)
                         .map_err(Into::into),
                     (None, _, _) => entry(rest).map(Revision::Claim),
-                    (Some(_), _, _) => Err(USAGE.into()),
+                    (Some(_), _, _) => Err(usage.clone().into()),
                 }?;
                 let signer = me.clone()?;
                 let made = crate::by(&signer, |by| {
@@ -397,7 +389,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 let assigned = crate::by(&me?, |by| assign(&mut store, claim, &machine, by))?;
                 Ok((vec![assigned], Clean::Yes))
             }
-            _ => Err(USAGE.into()),
+            _ => Err(usage.into()),
         }
     })();
     let (code, out, err) = ran.map_or_else(

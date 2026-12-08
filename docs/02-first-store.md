@@ -33,6 +33,7 @@ Each command writes actions to the log, changes the reader's tag, or reads:
 
 | Command | Writes | Result |
 |---|---|---|
+| `cat > sum` and `chmod +x sum` | The file `sum`, outside any store | A machine: `cat` writes the script, and `chmod +x` lets the system run it |
 | `praxis claim --store . "2 + 2 = 4"` | A `claim` action | `.praxis/` in the directory, and the claim px-1; every later command finds this store the way git finds `.git` |
 | `praxis claim`, twice more | Two `claim` actions | px-2 and px-3 |
 | `praxis assign`, three times | Three `assign` actions | `sum` is to judge each claim |

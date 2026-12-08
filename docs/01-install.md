@@ -28,6 +28,7 @@ make install PREFIX="$HOME/.local"
 |---|---|
 | `$PREFIX/bin/praxis` | The `praxis` command, which serves the command line, the terminal interface, and the MCP server |
 | `$PREFIX/libexec/praxis/` | The machines `command`, `follows`, `git`, `oracle`, and `what-if` |
+| `$PREFIX/share/man/man1/praxis.1` | The manual page, which `man praxis` shows |
 | `$PREFIX/share/praxis/git/reference-transaction` | [Git's hook](08-git.md#setting-up-a-repository), which a repository's `hooks/` folder takes a copy of |
 
 With Homebrew, `$PREFIX` is the directory that `brew --prefix praxis` prints. Homebrew links `bin/praxis` onto `PATH` and leaves `libexec/` and `share/praxis/` under that directory alone.

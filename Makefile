@@ -17,9 +17,11 @@ target/release/praxis: .FORCE
 
 install: target/release/praxis
 	@test -n "$(PREFIX)" || { echo "make install PREFIX=<directory>" >&2; exit 2; }
-	mkdir -p $(PREFIX)/bin $(PREFIX)/libexec/praxis $(PREFIX)/share/praxis/git
+	mkdir -p $(PREFIX)/bin $(PREFIX)/libexec/praxis $(PREFIX)/share/praxis/git $(PREFIX)/share/man/man1
 	cp target/release/praxis $(PREFIX)/bin/praxis.tmp
 	mv -f $(PREFIX)/bin/praxis.tmp $(PREFIX)/bin/praxis
+	target/release/praxis help --roff > $(PREFIX)/share/man/man1/praxis.1.tmp
+	mv -f $(PREFIX)/share/man/man1/praxis.1.tmp $(PREFIX)/share/man/man1/praxis.1
 	cp machines/git/reference-transaction $(PREFIX)/share/praxis/git/reference-transaction.tmp
 	mv -f $(PREFIX)/share/praxis/git/reference-transaction.tmp $(PREFIX)/share/praxis/git/reference-transaction
 	for machine in $(MACHINES); do \

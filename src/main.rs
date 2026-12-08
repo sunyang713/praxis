@@ -1,18 +1,5 @@
-use praxis::{cli, mcp, tui};
+use praxis::{cli, manual, mcp, tui};
 use std::process::ExitCode;
-
-const USAGE: &str = "usage: praxis tui [--store DIR] [--key FILE]
-       praxis mcp [--store DIR] [--key FILE]
-       praxis claim [--store DIR] [--key FILE] (<statement> | --premise <claim>... [--conclusion <claim>])
-       praxis revise [--store DIR] [--key FILE] (<statement> | --premise <claim>... [--conclusion <claim>] | --machine <file>) --supersedes <claim or machine>...
-       praxis assign [--store DIR] [--key FILE] <claim> <machine file or hash>
-       praxis withdraw [--store DIR] [--key FILE] <assign action>...
-       praxis query [--store DIR] [--key FILE] [--tag TAG] <query>
-       praxis work [--store DIR] [--key FILE] [--tag TAG] [QUERY]
-       praxis diff [--store DIR] [--key FILE] [--tag TAG] [--with TAG] [--narrow QUERY] [<first action> [<second action>]]
-       praxis trust [--key FILE] [--tag TAG] <machine file, machine hash, key file, or key:ID>...
-       praxis distrust [--key FILE] [--tag TAG] <machine file, machine hash, key file, or key:ID>...
-";
 
 fn main() -> ExitCode {
     let commands = [
@@ -30,9 +17,35 @@ fn main() -> ExitCode {
     ];
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.split_first() {
-        Some((command, _)) if ["help", "--help", "-h"].contains(&command.as_str()) => {
-            print!("{USAGE}");
-            ExitCode::SUCCESS
+        Some((command, rest)) if ["help", "--help", "-h"].contains(&command.as_str()) => {
+            let described = match rest {
+                [] => Some(manual::usage()),
+                [roff] if roff == "--roff" => Some(manual::page()),
+                [name] => manual::COMMANDS
+                    .iter()
+                    .find(|(command, ..)| command == name)
+                    .map(|(name, arguments, text)| {
+                        format!(
+                            "usage: praxis {name} {arguments}\n\n{text}\n{}",
+                            manual::OPTIONS
+                                .iter()
+                                .filter(|(option, _)| arguments.contains(option))
+                                .map(|(option, text)| format!("\n{option}\n{text}\n"))
+                                .collect::<String>()
+                        )
+                    }),
+                _ => None,
+            };
+            match described {
+                Some(text) => {
+                    print!("{text}");
+                    ExitCode::SUCCESS
+                }
+                None => {
+                    eprint!("{}", manual::usage());
+                    ExitCode::FAILURE
+                }
+            }
         }
         named => named
             .and_then(|(command, rest)| {
@@ -42,7 +55,7 @@ fn main() -> ExitCode {
                     .map(|(_, start)| start(rest))
             })
             .unwrap_or_else(|| {
-                eprint!("{USAGE}");
+                eprint!("{}", manual::usage());
                 ExitCode::FAILURE
             }),
     }
