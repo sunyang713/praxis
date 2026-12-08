@@ -268,7 +268,14 @@ claude mcp add praxis -- praxis mcp
 codex mcp add praxis -- praxis mcp
 ```
 
-The server has two tools: `query` reads the store, and `mutate` writes actions to the store. The folder [`plugin/`](plugin) is a Claude Code plugin that starts the server. The plugin's skill `praxis:author` has a session write claims by the author's loop in SPEC, and `claude --plugin-dir plugin` loads the plugin.
+The server has two tools: `query` reads the store, and `mutate` writes actions to the store. The folder [`plugin/`](plugin) is a Claude Code plugin that starts the server. The plugin's skill `praxis:author` has a session write claims by the author's loop in SPEC. The plugin needs the `praxis` command on `PATH`, and two commands install the plugin from this repository:
+
+```sh
+claude plugin marketplace add sunyang713/praxis
+claude plugin install praxis@praxis
+```
+
+In a clone of this repository, `claude --plugin-dir plugin` loads the plugin without an install.
 
 ## The fleet sample
 

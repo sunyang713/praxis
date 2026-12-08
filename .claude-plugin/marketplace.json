@@ -1,0 +1,14 @@
+{
+  "name": "praxis",
+  "description": "Praxis's plugin for Claude Code.",
+  "owner": {
+    "name": "Jonathan Sun"
+  },
+  "plugins": [
+    {
+      "name": "praxis",
+      "source": "./plugin",
+      "description": "Write claims and assignments into a Praxis store as its author, through the store's MCP server."
+    }
+  ]
+}

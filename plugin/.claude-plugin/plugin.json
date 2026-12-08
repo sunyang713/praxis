@@ -2,5 +2,11 @@
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "praxis",
   "version": "0.0.0",
-  "description": "Write claims and assignments into a Praxis store as its author, through the store's MCP server."
+  "description": "Write claims and assignments into a Praxis store as its author, through the store's MCP server.",
+  "author": {
+    "name": "Jonathan Sun"
+  },
+  "homepage": "https://github.com/sunyang713/praxis",
+  "repository": "https://github.com/sunyang713/praxis",
+  "license": "AGPL-3.0-only"
 }
