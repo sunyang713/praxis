@@ -168,7 +168,11 @@ fn a_session_claims_assigns_trusts_works_and_revises() {
     assert_eq!(
         empty.lines().collect::<Vec<_>>(),
         [
-            "at the empty log in the tag default, 1 machine and 1 key",
+            format!(
+                "at the empty log in the tag default, 1 machine and 1 key; your machine is {}",
+                me.id
+            )
+            .as_str(),
             "nothing"
         ]
     );
@@ -301,6 +305,41 @@ fn a_session_claims_assigns_trusts_works_and_revises() {
         &json!({"q": "accepted"}),
     );
     assert_eq!(body(&fresh), ["px-1 [accepted] a"]);
+}
+
+#[test]
+fn a_session_assigns_the_persons_machine_by_the_hash_each_reply_names() {
+    let (mut store, dir) = store("person");
+    let (s, a) = ok(
+        &mut store,
+        session(&dir),
+        "mutate",
+        &json!({"statement": "a"}),
+    );
+    let mine = a
+        .lines()
+        .find_map(|line| line.split_once("; your machine is "))
+        .map(|(_, hash)| hash.to_owned())
+        .unwrap();
+    let (s, _) = ok(
+        &mut store,
+        s,
+        "mutate",
+        &json!({"id": "px-1", "machine": mine}),
+    );
+    let (s, assigned) = ok(
+        &mut store,
+        s,
+        "query",
+        &json!({"q": format!("(image (converse assignment) \"{mine}\")")}),
+    );
+    assert_eq!(body(&assigned), ["px-1 [not accepted, unsigned] a"]);
+    let (_, worked) = ok(&mut store, s, "mutate", &json!({"work": "*"}));
+    assert_eq!(
+        worked.lines().next(),
+        Some(format!("px-1 {}: no verdict, exit 2", &mine[..8]).as_str()),
+        "the store holds the machine's bytes, so a worker runs it, and with no terminal it asks no one"
+    );
 }
 
 #[test]

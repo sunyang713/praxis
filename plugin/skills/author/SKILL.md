@@ -28,11 +28,11 @@ flowchart TD
 4. Take each premise in turn:
    - A claim the store holds is named by its px-N.
    - A proposition about a repository's code is the conclusion of a claim with premises whose one premise is the repository's commit claim, and git's machine is assigned to that claim with premises.
-   - A statement that only the person can judge is listed for the person, who assigns their own machine to it with `A` in `praxis tui`.
+   - A statement that only the person can judge is assigned to the person's machine with `mutate {id, machine}`, where `machine` is the hash that each reply's first line gives after "your machine is". The person judges it with `praxis work` in a terminal.
    - Any other premise is not accepted, and step 1 takes it.
 5. Where a claim just written cannot stand with claims the store holds, write the NOT of them with `mutate {premises: [...]}` and assign `follows` to it.
 
-The loop ends when each premise it wrote is a claim the store held, a claim about a source, or a statement listed for the person. The author then reports the claims it wrote and the ones still not accepted.
+The loop ends when each premise it wrote is a claim the store held, a claim about a source, or a statement assigned to the person's machine. The author then reports the claims it wrote, the ones still not accepted, and the ones the person is to judge.
 
 ## A statement
 
@@ -50,7 +50,7 @@ A document in a repository, such as SPEC.md, enters one section at a time. The c
 
 ## The machines
 
-The machines are files in the folder `libexec/praxis/` beside the `bin/` folder that holds `praxis`, and `mutate {id, machine}` takes a machine's absolute path.
+The machines are files in the folder `libexec/praxis/` beside the `bin/` folder that holds `praxis`, and `mutate {id, machine}` takes a machine's absolute path. The person's machine has no file, and `mutate {id, machine}` takes its hash.
 
 | Machine | Its file | It judges |
 |---|---|---|
@@ -58,5 +58,6 @@ The machines are files in the folder `libexec/praxis/` beside the `bin/` folder 
 | git's machine | `libexec/praxis/git` | a repository's commit claim, and a claim with premises that names one commit claim, by reading the files of that commit |
 | a command machine | a copy of `libexec/praxis/command` whose last line is `command: <command>` | a claim with premises whose one premise is a commit claim, by running its command in the files of that commit; exit 0 accepts |
 | `oracle` | `libexec/praxis/oracle` | a claim with no premises, from its statement alone; it rejects what it cannot tell |
+| the person's machine | none: the hash in each reply's first line | any claim, by showing the claim to the person at a terminal and asking |
 
 A command machine runs its command on the worker's computer, so the author makes one only for a command the person names. An assignment to a machine that the person's tag does not trust is written, and a worker runs that machine only once the person trusts it.
