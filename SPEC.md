@@ -44,7 +44,7 @@ Every section of this file is derived from these statements, and where a section
 |---|---|
 | Bytes only | Praxis stores, hashes, and hands on bytes, which are a claim's statement and a machine, and it leaves files, repositories, and version control to the workers. |
 | No approval gates | No human gate stands between a machine's verdict and the `sign` that records it. |
-| A machine judges and a key signs | A machine judges a claim and a key signs actions, and neither does the other's work: no machine holds a key or checks a signature, nothing is assigned to a key, and no machine is special or has a mode, since what a machine does is its bytes and which claims it judges are its assignments. |
+| A machine judges and a key signs | A machine judges a claim and a key signs actions, and neither does the other's work: no machine holds a key or checks an action's signature, nothing is assigned to a key, and no machine is special or has a mode, since what a machine does is its bytes and which claims it judges are its assignments. |
 | Signed testimony | Every action carries its key's signature, which Praxis checks, so a record is what its key's holder says and answers for, and whether to believe it is left to the reader. |
 | Work outside the log | Work is one run of a machine on a claim, and the core runs no machine and starts nothing: whoever does the work runs the machine and signs the verdict, and the log records the `sign` and nothing of the run. |
 | One verdict from each key | One key signs one verdict of one machine on one claim, and the log refuses a second, because a machine that could be asked again until it accepted would accept anything. |
@@ -90,15 +90,25 @@ A claim carries no time and no machine, since assignments and signed verdicts na
 
 A claim with no premises has a statement, and an empty one is refused.
 
-A claim with premises has an empty statement. Its premises and its conclusion, or the lack of one, are all it states, so words beside them would make one claim two.
+A claim with premises has no statement. Its premises and its conclusion, or the lack of one, are all it states, so words beside them would make one claim two.
 
-#### An entry's form and its id
+#### An entry's bytes and its id
 
-Every entry, a claim or an action, takes one form, as every git object does: `<kind> <length>\0`, then its lines, in an order its kind fixes, and, for a claim alone, a blank line and the statement. An entry's id is the SHA-256 of that form.
+An entry, a claim or an action, is its bytes, and its id is the SHA-256 of those bytes. Nothing is added to them: no header, no separator, and no closing byte.
 
-A claim's lines are `premise <id>` for each premise in the order of the ids, and `conclusion <id>` when the claim has one.
+| Entry | Its bytes |
+|---|---|
+| a claim with no premises | its statement |
+| a claim with premises | its lines: `premise <id>` for each premise in the order of the ids, then `conclusion <id>` when the claim has one |
+| an action | its lines (The log) |
 
-So one entry is one claim in every store. Two claims with one statement and different premises are two claims, and one set of premises with one conclusion, or with none, is one claim.
+Each line ends in a newline, the one byte that separates two lines.
+
+The bytes decide which a claim is. Bytes that are wholly `premise` and `conclusion` lines are a claim with premises, and any other bytes are a statement. So no bytes read two ways, and no statement is the lines of a claim with premises.
+
+A statement that something outside Praxis already names by the SHA-256 of its bytes has that name as its id, as a commit has in a git repository that uses SHA-256 (Truth over time).
+
+So the same bytes are one claim in every store: one statement is one claim, and one set of premises with one conclusion, or with none, is one claim.
 
 A store also numbers its claims `px-N`, in the order it took them in, to find one by. Only the hash crosses stores.
 
@@ -199,6 +209,7 @@ A machine reaches its verdict by computing, by asking a model, by asking a perso
 | a calculator | computing | 0 when the claim's arithmetic holds, 1 when it does not |
 | `follows` | asking a model whether a claim's premises give its conclusion | 0 on the model's yes, 1 on its no or when the model says neither, more than 1 when no model answers or the claim has no premises |
 | a person's machine | showing the claim to a person and asking | 0 on the person's accept, 1 on the person's reject, more than 1 when no person answers |
+| a machine that carries a key's id | computing whether that key signed the commit that is the claim's statement | 0 when it did, 1 when it did not, more than 1 when the statement is no commit |
 | the what-if machine | nothing: it reads nothing | 0 |
 
 A machine names every setting in its own bytes, such as its model and its prompt, so a change to a setting makes another machine.
@@ -206,10 +217,10 @@ A machine names every setting in its own bytes, such as its model and its prompt
 #### The context
 
 ```text
-context = "statement" record(the claim's statement)
+context = with no premises:  "statement" record(the claim's statement)
           for each premise, in the order of the ids:  "premise" record(its statement)
           with a conclusion:  "conclusion" record(its statement)
-record(value) = " " byte-length(value) "\n" value "\n"
+record(value) = " " byte-length(value) "\n" value
 ```
 
 A claim's context is a machine's one input. A length, not a delimiter, ends each value, so the form is total over any bytes.
@@ -229,7 +240,7 @@ A verdict covers what its machine read. A claim's premises are what a revision r
 | Machine | So it |
 |---|---|
 | `follows` | reads its context and nothing else |
-| a machine that asks a source | judges a claim that carries the source's number |
+| a machine that asks a source | judges a claim whose premise is the source's statement of one version |
 | a machine that acts on the world | looks afterward, and its exit code is what it finds |
 
 #### The end of a run
@@ -278,7 +289,7 @@ No action declares what a reader trusts: belief is the reader's and is no testim
 
 #### An action's form
 
-An action is an entry, in the one form every entry takes: `action <length>\0`, then these lines.
+An action is an entry, and its bytes are these lines.
 
 | Line | Holds |
 |---|---|
@@ -291,12 +302,12 @@ An action is an entry, in the one form every entry takes: `action <length>\0`, t
 | Type | Its lines |
 |---|---|
 | `claim` | `claim <id>` |
-| `revise` | `revision <id>`, then `supersedes <id>` for each entry it supersedes, in the order of the ids |
+| `revise` | `revision <id>` for a claim or `machine <hash>` for a machine, then `supersedes <id>` for each entry it supersedes, in the order of the ids |
 | `assign` | `claim <id>`, then `machine <hash>` |
 | `withdraw` | `assign <action id>` for each, in the order of the ids |
 | `sign` | `claim <id>`, then `machine <hash>`, then `verdict <word>`, where the word is `accept` or `reject` |
 
-An action's id is the SHA-256 of that form, so one action is one action in every store. The key is the action's one writer, and no line names an owner or a time. A time that matters is part of a claim's statement.
+An action's id is the SHA-256 of those lines, so one action is one action in every store. The key is the action's one writer, and no line names an owner or a time. A time that matters is part of a claim's statement.
 
 #### A key and its signature
 
@@ -352,7 +363,7 @@ Where a sequence needs an order, the order of the actions is that each action co
 - A `sign` under no assignment.
 - A second `sign` of one machine on one claim under one key.
 
-A hash's kind is read from the actions: a claim is a hash that a `claim` action made, and a machine is one that an `assign`, a `sign`, or a revision of a machine names.
+A hash's kind is read from the actions: a claim is a hash that a `claim` action made, and a machine is one that an `assign`, a `sign`, or a revision of a machine names. Each line of an action says which kind it names, so one hash may name a statement and a machine that have the same bytes, and no line reads two ways.
 
 ### The CAS
 
@@ -496,17 +507,27 @@ A revision of a conclusion starts the same work one claim further on. The change
 
 #### A claim about a source
 
-A claim about a source is the conclusion of a claim with premises whose premise states the source's own number for a version, such as a commit's hash or a release's number: {"master of praxis has reached commit A"} ⇒ "`run` takes a lease before it runs a machine".
+A claim about a source is the conclusion of a claim with premises whose premise is the source's own statement of one version. Where the source numbers its versions, the premise states the number, such as "page 12 has reached revision 7". Where the source names a version by the hash of its bytes, the premise is those bytes, as a commit is in git: {commit A} ⇒ "`run` takes a lease before it runs a machine".
 
-The premise holds while A is in master's history, so it stays true as master moves to later commits. The source's machine judges the claim with premises by asking the source at that number, such as by reading the code at commit A, so every runner gets one verdict, and the claim stays true.
+The premise stays true as the source moves to later versions. The source's machine judges the claim with premises by asking the source at that version, such as by reading the code at commit A, so every runner gets one verdict, and the claim stays true.
 
-The source enters the graph as its number alone, and what a person acts on is the conclusion.
+The source enters the graph as that one statement alone, and what a person acts on is the conclusion.
 
-What becomes untrue is that the number is the source's latest, and an interface to the source keeps that current. When the source has a later number, the interface writes the claim with that number as a revision of the claim with the earlier one. An event in the source starts the interface, or whoever runs it does.
+What becomes untrue is that the version is the source's latest, and an interface to the source keeps that current. When the source has a later version, the interface writes the statement of that version as a revision of the statement of the earlier one. An event in the source starts the interface, or whoever runs it does.
 
-Each claim with premises that names the earlier claim is then built again with the revision. Every assignment of the claim it was built from applies to it, and the source's machine judges it at the new number. So every claim about the source is judged again at each number the interface writes, the conclusion no longer follows until then, and each signed verdict stays true of the number it was given at.
+Each claim with premises that names the earlier claim is then built again with the revision. Every assignment of the claim it was built from applies to it, and the source's machine judges it at the new version. So every claim about the source is judged again at each version the interface writes, the conclusion no longer follows until then, and each signed verdict stays true of the version it was given at.
 
-Such an interface writes revisions only, so a source moves only what the graph already holds. A store therefore states, for each source, the latest number it holds, and a reader who knows a later number sees that the store is behind.
+Such an interface writes revisions only, so a source moves only what the graph already holds. A store therefore states, for each source, the latest version it holds, and a reader who knows a later version sees that the store is behind.
+
+#### A commit
+
+A commit's claim is the bytes git hashes for the commit: the word `commit`, the commit's length, a zero byte, and the commit, which holds its tree's hash, its parents, its author, its message, and its signature. In a repository that uses SHA-256 the claim's id is the commit's hash.
+
+The interface to a repository follows one branch. When the branch's tip moves, the interface writes the commit at the new tip as a revision of the commit at the earlier tip. It reads no parent and walks no history.
+
+A commit's claim is accepted by a machine that carries a key's id in its bytes and accepts a commit that the key signed, which it tells from the statement alone. The machine stands for whoever holds the key and lets a commit into the repository, as a person's machine stands for a person, so a reader trusts it once for every commit the key signs. That machine rejects a commit with no signature or with another key's.
+
+The checks a repository runs before a commit exists, such as its types, its tests, and its lint, are that holder's work, and Praxis records none of them: the commit is their result. A check that runs after the commit exists, such as a run of continuous integration or a canary, is a claim of its own with the commit as its premise, judged by a machine that asks that check's source.
 
 A claim with no premises that a machine accepts stays accepted. So a statement that does not pin itself is its author's work to make precise, with what its source names for the thing, such as a commit's hash or a release's number.
 
@@ -826,11 +847,11 @@ An author is an interface, and its loop is its own. An author writes claims and 
 | A premise that is | Is handled by |
 |---|---|
 | a claim the store holds | naming it as it is |
-| a proposition about a source | writing it as the conclusion of a claim with premises whose premise is the claim with the source's latest number, and assigning that claim with premises to the source's machine (Truth over time) |
+| a proposition about a source | writing it as the conclusion of a claim with premises whose premise is the source's statement of its latest version, and assigning that claim with premises to the source's machine (Truth over time) |
 | a statement a person is to judge | assigning it to that person's machine |
 | any other | leaving it not accepted, for step 1 to take |
 
-The loop runs backward from what is to be shown, so a premise that is not accepted is work still to do: the claims a loop has not finished are its plan. A claim is divided until a machine judges each part from its context, and a claim has no smaller unit than that. A source enters as its number alone, in the premise of each claim about it.
+The loop runs backward from what is to be shown, so a premise that is not accepted is work still to do: the claims a loop has not finished are its plan. A claim is divided until a machine judges each part from its context, and a claim has no smaller unit than that. A source enters as its statement of one version alone, in the premise of each claim about it.
 
 #### A statement
 
@@ -1054,7 +1075,7 @@ Each command reads its environment variables, its directory, and its arguments o
 | A machine that the core runs, or that anything runs a second time to check a record |
 | An input to a machine beside a claim's context |
 | A machine's writer or owner |
-| A special machine: one that holds a key, one that checks a signature, or a person apart from the machine that asks the person |
+| A special machine: one that holds a key, one that checks an action's signature, or a person apart from the machine that asks the person |
 | A mode on a machine |
 | A kind or a role of machine: one that checks a claim apart from one that makes it so |
 | A trace's format read by Praxis, or a trace kept in an entry |
