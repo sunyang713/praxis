@@ -39,3 +39,25 @@ Read the pages in order: each page builds on the pages before it, and each page'
 | Background | Works one example through, or gives the cases and the literature behind the design |
 
 The folder [core/vectors/](../core/vectors) holds claims and signed actions, each in a file named by its id, the SHA-256 of the file's bytes, and the folder's `key.pub` is the key that signed the actions.
+
+## The diagrams
+
+Every diagram in these pages draws Praxis in one notation, so a shape, a color, or a line means the same thing on every page:
+
+| Drawn as | Means |
+|---|---|
+| A rectangle | A claim with a statement |
+| A rounded box | A claim with premises and a conclusion |
+| A hexagon | A NOT: a claim with premises and no conclusion |
+| A box with doubled sides | A machine |
+| A circle | An agent: a person, a model's session, or a script |
+| A solid arrow | A premise into the claim that names it, or a claim with premises into its conclusion |
+| A plain line, labeled | An assignment of a claim to a machine, with what the machine's run gave: proved, not proved, or unsigned |
+| A dotted arrow labeled "revised by" | A revision, from the earlier claim to the claim that revises it |
+| Green | Accepted in the diagram's tag |
+| Gray | Not accepted in the diagram's tag |
+| Gray with a dashed border | Revised |
+| Yellow, labeled "contested" | Contested: an accept and a reject |
+| Red with a thick border, labeled "in a contradiction" | In a contradiction |
+
+A diagram that shows what a store reads is drawn by [`machines-tests/tests/diagrams.rs`](../machines-tests/tests/diagrams.rs) from a store that the page's own commands make, and the test fails when the page's copy differs from the store's drawing. A diagram of a process or of the parts of Praxis is drawn by hand in the same notation.

@@ -27,6 +27,22 @@ px-2 7778955c: not proved
 px-3 7778955c: no sign, exit 2
 ```
 
+```mermaid
+flowchart LR
+  accTitle: The first store after the work
+  px1["px-1: 2 + 2 = 4"]:::accepted
+  px2["px-2: 2 + 2 = 5"]:::notaccepted
+  px3["px-3: The sky is green<br/>unsigned"]:::notaccepted
+  sum[["sum"]]
+  px1 ---|proved| sum
+  px2 ---|not proved| sum
+  px3 ---|unsigned| sum
+  classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
+  classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
+```
+
+The diagram is the store after the work, drawn by a test from the store that the commands of this page make, so the diagram changes only when the store does. Green is accepted and gray is not accepted. Each line joins a claim to the machine `sum` and names what the run gave: proved, not proved, or unsigned, which is an assignment with no `sign`, since `sum` exited 2 on px-3. [The diagrams](README.md#the-diagrams) gives the legend of every diagram in these pages.
+
 ## What each command did
 
 Each `praxis` command writes actions to the store's log, changes your tag, or reads the store. `cat` and `chmod` write a file outside any store. The store is the folder `.praxis` that the first `praxis claim` makes, and an action is one entry of the store's log, signed by your SSH key. Your tag is the named set of the machines and the keys that you trust, kept outside the store.
