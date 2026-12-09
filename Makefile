@@ -1,4 +1,5 @@
-CARGO := cargo
+CARGO_HOME ?= $(HOME)/.cargo
+CARGO := cargo --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$(CARGO_HOME)=/cargo\"]"
 MACHINES := entails git-commit git-entails oracle solver what-if
 
 test:

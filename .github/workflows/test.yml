@@ -30,6 +30,6 @@ jobs:
           ssh -V
           make toolchain
       - name: Build
-        run: cargo build --release --locked --workspace
+        run: make target/release/praxis
       - name: Test
         run: make test
