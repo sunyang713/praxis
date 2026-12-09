@@ -31,7 +31,7 @@ Every section of this file is derived from these statements, and where a section
 1. The log holds five actions: `claim`, `revise`, `assign`, `withdraw`, and `sign`.
 2. Every action is signed by a key, and Praxis checks the signature.
 3. A machine is an executable. Run on a claim, it exits 0 when it proves the claim, 1 when it does not, or neither.
-4. A machine proves a claim by computing, by asking a model, by asking a person, or by acting on the world.
+4. A machine proves a claim by computing, by asking a model, by asking a person, or by making the claim so.
 5. Work is one run of a machine on a claim. It happens once, outside the log, and writes nothing.
 6. A `sign` records a run's exit: it names a claim, a machine, and the exit.
 7. An `assign` asks that a machine run on a claim until a `withdraw` ends it. Every `sign` is under one.
@@ -202,7 +202,7 @@ The exit codes are those of `test`, for which POSIX states "The following exit v
 
 #### How a machine proves a claim
 
-A machine proves a claim by computing, by asking a model, by asking a person, or by acting on the world, and Praxis reads its exit code and nothing else of how.
+A machine proves a claim by computing, by asking a model, by asking a person, or by making the claim so, and Praxis reads its exit code and nothing else of how.
 
 | Machine | It proves a claim by | It exits |
 |---|---|---|
@@ -231,7 +231,7 @@ The context holds statements only: those of the claim, its premises, and its con
 
 A machine writes nothing to the graph: it is handed a claim's context and no store, and the agent that ran it signs its exit.
 
-A machine that acts on the world gives an exit and nothing else, so what its work makes, such as a commit or a sent message, stays in the world. A claim states what is to be so and never names a thing its work has yet to make. Such a thing enters the graph only as a claim that an agent writes after it looks at the world.
+A machine that makes a claim so gives an exit and nothing else, so what its work makes, such as a commit or a sent message, stays in the world. A claim states what is to be so and never names a thing its work has yet to make. Such a thing enters the graph only as a claim that an agent writes after it looks at the world.
 
 #### What a run covers
 
@@ -241,7 +241,7 @@ A run covers what its machine read. A claim's premises are what a revision reach
 |---|---|
 | `entails` | reads its context and nothing else |
 | a machine that asks a source | proves a claim whose premise is the source's statement of one version |
-| a machine that acts on the world | looks afterward, and its exit code is what it finds |
+| a machine that makes a claim so | looks afterward, and its exit code is what it finds |
 
 #### The end of a run
 
@@ -382,7 +382,7 @@ Each reading looks only at the one before it:
 | the accepts and the rejects | the `sign` actions that count |
 | `(accepted *)`, accepted among every claim | the accepts |
 | the current claims | the revisions and `(accepted *)` |
-| accepted, as a person sees it | the current claims |
+| accepted among the current claims | the current claims |
 
 ### What counts
 
@@ -415,7 +415,7 @@ Two sets matter, and each is an argument, never a second word:
 | Set | Reading |
 |---|---|
 | every claim, `(accepted *)` | truth, which never shrinks: adding an action, a machine, or a key never takes a claim out of it, and it reads no revision and no assignment |
-| the current claims | the reading a person sees: it is computed again over the current claims, so a claim with a revised premise concludes nothing; it is no intersection of `(accepted *)` with the current claims |
+| the current claims | the reading an interface shows: it is computed again over the current claims, so a claim with a revised premise concludes nothing; it is no intersection of `(accepted *)` with the current claims |
 
 Where this file says a claim is accepted and names no set, the set is the current claims.
 
@@ -511,7 +511,7 @@ A claim about a source is the conclusion of a claim with premises whose premise 
 
 The premise stays true as the source moves to later versions. The source's machine proves the claim with premises by asking the source at that version, such as by reading the code at commit A, so every agent that runs it gets one exit, and the claim stays true.
 
-The source enters the graph as that one statement alone, and what a person acts on is the conclusion.
+The source enters the graph as that one statement alone, and the person's own claim is the conclusion.
 
 What becomes untrue is that the version is the source's latest, and an agent that follows the source keeps that current. When the source has a later version, the agent writes the statement of that version as a revision of the statement of the earlier one. An event in the source starts that agent, or another agent starts it.
 
@@ -552,7 +552,7 @@ What a claim is not accepted without is read by taking a thing away and reading 
 
 A claim that is not accepted without the premises of a contradiction is read the same way, and is a second reading beside the first.
 
-An interface raises a contested claim as it sees fit, and in the simplest interface it is a line of text an LLM shows a person. An interface shows, from any claim, the contested claims and the contradictions it is not accepted without, with the machine and the key of each `sign`, so that a person decides at the exact place. Praxis decides nothing there.
+An interface raises a contested claim as it sees fit, and in the simplest interface it is a line of text an LLM shows a person. An interface shows, from any claim, the contested claims and the contradictions it is not accepted without, with the machine and the key of each `sign`, so that the agent that reads it decides at the exact place. Praxis decides nothing there.
 
 ### A NOT and a contradiction
 
@@ -568,7 +568,7 @@ One invariant is asked of the current claims: those accepted among them can all 
 
 A contradiction comes from accepts and from nothing else. A reconciliation gives the accepted claims and, among them, every accepted NOT whose premises are all accepted. That second set is the contradictions, read as accepted is read, and nothing schedules, checks, or writes it.
 
-Contradiction takes a set of claims as accepted does. Among every claim a contradiction is ordinary, since a claim and its accepted revision are both accepted there, and the reading a person sees is the one among the current claims.
+Contradiction takes a set of claims as accepted does. Among every claim a contradiction is ordinary, since a claim and its accepted revision are both accepted there, and the reading an interface shows is the one among the current claims.
 
 An agent runs the machine of a NOT's assignment once the NOT's premises are all accepted, which is the moment a contradiction could arrive. One NOT stands in both graphs below.
 
@@ -715,9 +715,9 @@ An interface prints each claim of a diff plainly, with a line of reason, that th
 
 A contradiction does not single out any premise of its NOT, so the diff holds each premise that was accepted in the first reconciliation. An interface prints the contradiction once, under one of those premises, and lists the others on its line of reason. The interface chooses which premise, and an agent's narrowing can set it.
 
-### What a person sees
+### What an interface shows
 
-The reading before a change is taken as it stands, so an interface shows nothing that is accepted and unchanged. A person speaks in plain language to an interface and sees what a change disturbs, and never a premise, a conclusion, or a NOT.
+The reading before a change is taken as it stands, so an interface shows nothing that is accepted and unchanged. An agent writes to an interface in plain language and is shown what a change makes worse, and never a premise, a conclusion, or a NOT.
 
 | Shown | Meaning |
 |---|---|
@@ -790,7 +790,7 @@ In the second form, the agent calls `lease` with the period within which it will
 
 Each taking of a lease on a claim and a machine carries a number that only grows, a fencing token: "a fencing token is simply a number that increases (e.g. incremented by the lock service)" [1].
 
-`lease` gives the token to the agent, and the agent shows it to the resource it acts on, which checks it, since "this requires the storage server to take an active role in checking tokens, and rejecting any writes on which the token has gone backwards" [1].
+`lease` gives the token to the agent, and the agent shows it to the resource it changes, which checks it, since "this requires the storage server to take an active role in checking tokens, and rejecting any writes on which the token has gone backwards" [1].
 
 The log never checks a lease: `sign` takes an exit whatever became of the lease of the agent that signs it. A person present takes no lease.
 
@@ -815,7 +815,7 @@ Work that cannot be repeated, such as a sent message or a deploy, is kept to onc
 |---|---|
 | Praxis | One key signs one exit of a machine on a claim, so an assignment with a `sign` is never unsigned again for an agent that trusts its key, and a new claim, such as a claim built again, is the only new work |
 | The lease | One agent at a time works on one claim for one machine |
-| The agent | A claim states what is so and never an instruction, so an agent that acts looks first and acts only when the claim is not yet true |
+| The machine | A claim states what is so and never an instruction, so a machine that makes a claim so looks first, and makes it so only when the claim is not yet true |
 
 Praxis cannot hold an agent to the third, since the graph reads no statement. A run that ends with neither exit 0 nor exit 1 leaves no `sign`, so its assignment is unsigned still.
 
@@ -838,7 +838,7 @@ The core starts no loop of work. When to work, and how much, belongs to the agen
 
 An agent writes claims and assignments by a loop of its own, and its writing accepts nothing: a claim it writes is accepted only when a machine assigned to it proves it. So a person, a model's session, and a script write alike, and a wrong proposal is a claim that stays not accepted.
 
-1. Take a claim that is not accepted. The first is a claim a person acts on, which the person writes.
+1. Take a claim that is not accepted. The first is the person's own claim, which the person writes.
 2. Search the store for a claim that states it, and for claims that give it.
 3. Propose premises that give the claim, write the claim with those premises and that conclusion, and assign a machine to it.
 4. Take each premise in turn, as the table below gives it.
@@ -859,7 +859,7 @@ A statement stands alone. A machine is handed statements only, so a statement na
 
 #### Where a claim joins
 
-The claim a person acts on is written whether or not it joins any claim the store holds. Every other claim with no premises that the loop writes joins the claims a store holds in one of three ways:
+The person's own claim is written whether or not it joins any claim the store holds. Every other claim with no premises that the loop writes joins the claims a store holds in one of three ways:
 
 - As a premise of a claim with premises, which is AND.
 - As the premise of a second claim with the same conclusion, which is OR.
@@ -875,7 +875,7 @@ Which machine an agent assigns is the agent's choice also. Any machine may be as
 
 #### A source of prose
 
-A source of prose, such as a wiki, is brought in by the same loop. For each section, the claim a person acts on is that what the section says is so: "What the section 'On call' of page 12 says is so". Its premises are the claim with the page's number, such as "page 12 has reached revision 7", and each proposition the section states.
+A source of prose, such as a wiki, is brought in by the same loop. For each section, the person's own claim is that what the section says is so: "What the section 'On call' of page 12 says is so". Its premises are the claim with the page's number, such as "page 12 has reached revision 7", and each proposition the section states.
 
 Whether those propositions are what the section states at that revision is a claim a machine proves or does not, as any claim is, and the loop takes each proposition in turn, to another source or to a person. A source just brought in therefore reads not accepted, and each proposition is work still to do.
 
@@ -890,10 +890,10 @@ Realizing and a what-if are the same work read in two sets of machines:
 
 | Set of machines | Has | So |
 |---|---|---|
-| The set an agent acts on | The machines of the agents that act on the world | A claim not yet accepted becomes accepted |
+| The set an agent relies on | The machines that compute, ask, or make claims so | A claim not yet accepted becomes accepted |
 | The what-if's set | Those machines and the what-if machine, assigned to each claim to be supposed | A supposed claim reads accepted, and what follows from it is worked |
 
-No set an agent acts on has the what-if machine. That is the protocol of the agents that keep the sets, as the what-if machine is no special machine but one that reads nothing and proves.
+No set an agent relies on has the what-if machine. That is the protocol of the agents that keep the sets, as the what-if machine is no special machine but one that reads nothing and proves.
 
 #### What a what-if shows
 
@@ -905,13 +905,13 @@ A revision or an assignment made for the what-if is signed by a key kept for the
 
 #### What a what-if leaves
 
-Every accept the what-if gains from another machine stands, on its exact claim, and counts in any reconciliation that trusts that machine, so realizing the supposition later takes only the work that acts.
+Every accept the what-if gains from another machine stands, on its exact claim, and counts in any reconciliation that trusts that machine, so realizing the supposition later takes only the work that makes claims so.
 
 Work built on a premise that may never be accepted, such as P ≠ NP, is read in a set of machines in which the what-if machine proves that premise, and every accept such work gains stands, on its exact claim, for any reconciliation that trusts the same machine and key.
 
 #### A what-if done in fact
 
-Where the world can be copied, as code can, a what-if may also be done in fact: in a copy of the world that holds a store of its own, such as a git worktree with its own store. A command opens the store nearest the directory it starts in, so an agent that works in the copy acts on the copy and signs its exits in the copy's store.
+Where the world can be copied, as code can, a what-if may also be done in fact: in a copy of the world that holds a store of its own, such as a git worktree with its own store. A command opens the store nearest the directory it starts in, so an agent that works in the copy changes the copy and signs its exits in the copy's store.
 
 ## Many stores
 
@@ -942,7 +942,7 @@ Praxis serves central planning and competition from the same core.
 | Who works what | An authority gives each unsigned assignment to an agent by a lease, which is scheduling and changes as fast as work does | Agents work with no lease |
 | The same work done twice | Kept from happening | Accepted, and every `sign` stands |
 
-Under central planning, an agent is kept off a claim by never holding it, the authority leaving the claim out of the agent's store. The lease's fencing token lets the resource an agent acts on refuse an agent whose lease another agent has since taken (The lease).
+Under central planning, an agent is kept off a claim by never holding it, the authority leaving the claim out of the agent's store. The lease's fencing token lets the resource an agent changes refuse an agent whose lease another agent has since taken (The lease).
 
 ## The query
 
@@ -1015,7 +1015,7 @@ Each adjective of this file is a query. A capital letter stands for the query of
 | N, the NOTs | `(minus (image (converse premise) *) (image (converse conclusion) *))` |
 | revised | `(image (minus (closure revises) (converse (closure revises))) *)` |
 | C, current | `(minus * revised)` |
-| A, accepted as a person sees it | `(accepted C)` |
+| A, accepted among the current claims | `(accepted C)` |
 | not accepted | `(minus C A)` |
 | accepted, and not accepted without x | `(minus A (accepted (minus C "x")))` |
 | contested | `(intersect (image (converse accept) (image accept *)) (image (converse reject) (image reject *)))` |
@@ -1164,8 +1164,8 @@ Each word below names one thing, in this file and in every interface. A thing wi
 | reading | change | one revision and the work it starts |
 | outside | work | one run of a machine on a claim |
 | outside | proved | what a machine did on a claim when its run exited 0, the same for every agent, where accepted is what counts for one agent |
-| outside | agent | whoever holds a key and acts with it: a person, an LLM session, or a script. A machine is never an agent: it holds no key, and the agent that ran it answers for its exit |
-| outside | interface | the channel an agent acts through: the command line, the TUI, the MCP server, or a script's calls to `core` |
+| outside | agent | whoever holds a key and signs actions with it: a person, an LLM session, or a script. A machine is never an agent: it holds no key, and the agent that ran it answers for its exit |
+| outside | interface | the channel through which an agent writes actions and reads the store: the command line, the TUI, the MCP server, or a script's calls to `core` |
 | outside | the what-if machine | a machine that reads nothing and proves every claim it runs on |
 
 There is one type of claim. "A claim with premises" and "NOT" say whether a claim has premises and whether it has a conclusion, and nothing else in a claim says which it is. The machines and the keys an agent trusts take no noun: they are what a reconciliation trusts, and `prod` or a what-if is a tag an interface keeps for them. A machine's trace is its stderr (A machine), and provenance is the word for the path from a claim down to the accepts under it. Truth maintenance systems hold the same structure under other names: lecture notes on the field say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." [2] Praxis keeps its own words, and "a claim with premises" stands where that field says "justification".
