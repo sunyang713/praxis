@@ -7,10 +7,9 @@ fn record(rest: &[u8]) -> Option<((String, String), &[u8])> {
     let (kind, length) = std::str::from_utf8(rest.get(..line)?)
         .ok()?
         .split_once(' ')?;
-    let end = line + 1 + length.parse::<usize>().ok()?;
-    (rest.get(end) == Some(&b'\n'))
-        .then(|| rest.get(line + 1..end).zip(rest.get(end + 1..)))
-        .flatten()
+    let end = length.parse::<usize>().ok()?.checked_add(line + 1)?;
+    rest.get(line + 1..end)
+        .zip(rest.get(end..))
         .map(|(value, rest)| {
             (
                 (kind.to_owned(), String::from_utf8_lossy(value).into_owned()),

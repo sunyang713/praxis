@@ -19,7 +19,7 @@ pub fn context(claims: &BTreeMap<String, Claim>, claim: &str) -> Option<Vec<u8>>
                 .chain(premises)
                 .chain(conclusion)
                 .flat_map(|(kind, value)| {
-                    [format!("{kind} {}\n", value.len()).as_bytes(), value, b"\n"].concat()
+                    [format!("{kind} {}\n", value.len()).as_bytes(), value].concat()
                 })
                 .collect(),
         )

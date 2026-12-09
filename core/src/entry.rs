@@ -10,7 +10,9 @@ pub struct Claim {
 
 impl Claim {
     pub(crate) fn form(&self) -> Vec<u8> {
-        [
+        if self.premises.is_empty() {
+            self.statement.clone()
+        } else {
             self.premises
                 .iter()
                 .map(|premise| format!("premise {premise}\n"))
@@ -20,55 +22,63 @@ impl Claim {
                         .map(|conclusion| format!("conclusion {conclusion}\n")),
                 )
                 .collect::<String>()
-                .as_bytes(),
-            b"\n",
-            self.statement.as_slice(),
-        ]
-        .concat()
+                .into_bytes()
+        }
     }
 
     pub fn id(&self) -> String {
-        named("claim", &self.form())
+        hash(&self.form())
     }
 }
 
-impl TryFrom<&[u8]> for Claim {
-    type Error = crate::Error;
+pub(crate) fn lined(form: &[u8]) -> Option<Vec<(&str, &str)>> {
+    std::str::from_utf8(form)
+        .ok()?
+        .strip_suffix('\n')?
+        .split('\n')
+        .map(|line| {
+            line.split_once(' ')
+                .filter(|(kind, _)| matches!(*kind, "premise" | "conclusion"))
+        })
+        .collect()
+}
 
-    fn try_from(form: &[u8]) -> crate::Result<Self> {
-        let blank = if form.first() == Some(&b'\n') {
-            Some(0)
-        } else {
-            form.windows(2)
-                .position(|pair| pair == b"\n\n")
-                .map(|at| at + 1)
-        };
-        blank
-            .and_then(|blank| {
-                let lines = std::str::from_utf8(form.get(..blank)?).ok()?;
-                let records: Vec<(&str, &str)> = lines
-                    .lines()
-                    .map(|line| line.split_once(' '))
-                    .collect::<Option<_>>()?;
-                Some(Self {
-                    statement: form.get(blank + 1..)?.to_vec(),
-                    premises: records
-                        .iter()
-                        .filter(|line| matches!(line, ("premise", _)))
-                        .map(|(_, premise)| (*premise).to_owned())
-                        .collect(),
-                    conclusion: records
-                        .iter()
-                        .find(|line| matches!(line, ("conclusion", _)))
-                        .map(|(_, conclusion)| (*conclusion).to_owned()),
-                })
-            })
-            .ok_or_else(|| crate::Error::Malformed(String::from_utf8_lossy(form).into_owned()))
+impl From<&[u8]> for Claim {
+    fn from(form: &[u8]) -> Self {
+        lined(form).map_or_else(
+            || Self {
+                statement: form.to_vec(),
+                ..Self::default()
+            },
+            |records| Self {
+                statement: Vec::new(),
+                premises: records
+                    .iter()
+                    .filter(|line| matches!(line, ("premise", _)))
+                    .map(|(_, premise)| (*premise).to_owned())
+                    .collect(),
+                conclusion: records
+                    .iter()
+                    .find(|line| matches!(line, ("conclusion", _)))
+                    .map(|(_, conclusion)| (*conclusion).to_owned()),
+            },
+        )
     }
 }
 
-fn named(kind: &str, content: &[u8]) -> String {
-    hash(&[format!("{kind} {}\0", content.len()).as_bytes(), content].concat())
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Claim,
+    Machine,
+}
+
+impl Kind {
+    fn line(self) -> &'static str {
+        match self {
+            Self::Claim => "revision",
+            Self::Machine => "machine",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -92,6 +102,7 @@ pub enum Type {
         claim: String,
     },
     Revise {
+        kind: Kind,
         revision: String,
         supersedes: BTreeSet<String>,
     },
@@ -129,9 +140,10 @@ pub(crate) fn lines(after: &BTreeSet<String>, r#type: &Type, key: &str) -> Strin
         .chain(match r#type {
             Type::Claim { claim } => vec![("claim", claim.clone())],
             Type::Revise {
+                kind,
                 revision,
                 supersedes,
-            } => std::iter::once(("revision", revision.clone()))
+            } => std::iter::once((kind.line(), revision.clone()))
                 .chain(
                     supersedes
                         .iter()
@@ -177,10 +189,7 @@ impl Action {
         signature: String,
     ) -> Self {
         Self {
-            id: named(
-                "action",
-                Self::form(&after, &r#type, &key, &signature).as_bytes(),
-            ),
+            id: hash(Self::form(&after, &r#type, &key, &signature).as_bytes()),
             after,
             r#type,
             key,
@@ -226,11 +235,16 @@ impl std::str::FromStr for Action {
                         ("claim", [("claim", claim)]) => Some(Type::Claim {
                             claim: (*claim).to_owned(),
                         }),
-                        ("revise", [("revision", revision), superseded @ ..]) => {
-                            all(superseded, "supersedes").map(|supersedes| Type::Revise {
-                                revision: (*revision).to_owned(),
-                                supersedes,
-                            })
+                        ("revise", [(line, revision), superseded @ ..]) => {
+                            [Kind::Claim, Kind::Machine]
+                                .into_iter()
+                                .find(|kind| kind.line() == *line)
+                                .zip(all(superseded, "supersedes"))
+                                .map(|(kind, supersedes)| Type::Revise {
+                                    kind,
+                                    revision: (*revision).to_owned(),
+                                    supersedes,
+                                })
                         }
                         ("sign", [("claim", claim), ("machine", machine), ("verdict", said)]) => {
                             [Verdict::Accept, Verdict::Reject]

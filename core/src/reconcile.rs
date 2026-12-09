@@ -160,15 +160,16 @@ pub fn reconcile(
         .iter()
         .filter(|action| keys.contains(&action.key))
         .collect();
-    let led = |of_claims: bool| -> BTreeSet<(String, String)> {
+    let led = |of: crate::Kind| -> BTreeSet<(String, String)> {
         closure(
             &counting
                 .iter()
                 .flat_map(|action| match &action.r#type {
                     Type::Revise {
+                        kind,
                         revision,
                         supersedes,
-                    } if claims.contains_key(revision) == of_claims => supersedes
+                    } if *kind == of => supersedes
                         .iter()
                         .map(|superseded| (revision.clone(), superseded.clone()))
                         .collect(),
@@ -181,8 +182,8 @@ pub fn reconcile(
                 .collect(),
         )
     };
-    let revised = led(true);
-    let moved = led(false);
+    let revised = led(crate::Kind::Claim);
+    let moved = led(crate::Kind::Machine);
     let signed = |verdict: Verdict| -> BTreeSet<(String, String)> {
         counting
             .iter()
@@ -270,6 +271,7 @@ pub fn reconcile(
             Type::Revise {
                 revision,
                 supersedes,
+                ..
             } => std::iter::once(revision)
                 .chain(supersedes)
                 .cloned()

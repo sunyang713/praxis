@@ -35,7 +35,7 @@ pub(crate) fn read(conn: Conn<'_>) -> Result<Log> {
         .collect::<rusqlite::Result<Vec<(i64, String, Vec<u8>)>>>()?
         .into_iter()
         .map(|(number, id, form)| {
-            let entry = Claim::try_from(form.as_slice())?;
+            let entry = Claim::from(form.as_slice());
             let number = usize::try_from(number)
                 .map_err(|e| Error::Malformed(format!("{id}, numbered {number}: {e}")))?;
             if entry.id() == id {

@@ -111,6 +111,7 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
                 match &action.r#type {
                     Type::Claim { claim: made } => (made == claim).then(|| "claim".to_owned()),
                     Type::Revise {
+                        kind: praxis_core::Kind::Claim,
                         revision,
                         supersedes,
                     } => (revision == claim)
@@ -120,6 +121,10 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
                                 format!("revise, superseded by {}", crate::label(read, revision))
                             })
                         }),
+                    Type::Revise {
+                        kind: praxis_core::Kind::Machine,
+                        ..
+                    } => None,
                     Type::Sign {
                         claim: on,
                         machine,

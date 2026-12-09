@@ -761,6 +761,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                     Type::Revise {
                         revision,
                         supersedes,
+                        ..
                     } => revision == member || supersedes.contains(member),
                     Type::Sign {
                         claim: on, machine, ..
@@ -805,6 +806,7 @@ fn change(state: &State, action: &Action) -> Vec<Span<'static>> {
         Type::Revise {
             revision,
             supersedes,
+            ..
         } => [label(state, revision), Span::raw(" supersedes")]
             .into_iter()
             .chain(

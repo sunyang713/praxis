@@ -11,8 +11,8 @@ const GIT: &str = "git";
 
 const COMMAND: &str = "command";
 
-const GIVES: &str = "statement 0\n\npremise 23\nThe fleet has 100 nodes\n\
-                     premise 22\nEach node serves 1,000\nconclusion 19\nCapacity is 100,000\n";
+const GIVES: &str = "statement 0\npremise 23\nThe fleet has 100 nodes\
+                     premise 22\nEach node serves 1,000conclusion 19\nCapacity is 100,000";
 
 fn built(machine: &str) -> PathBuf {
     std::fs::canonicalize(Path::new("../target/release").join(machine)).expect("the built machine")
@@ -115,7 +115,7 @@ fn follows_asks_of_a_not_whether_its_premises_can_all_hold() {
         run(
             FOLLOWS,
             &rejects,
-            "statement 0\n\npremise 6\nx is 2\npremise 6\nx is 3\n"
+            "statement 0\npremise 6\nx is 2premise 6\nx is 3"
         )
         .0,
         Some(1)
@@ -132,7 +132,7 @@ fn follows_asks_of_a_not_whether_its_premises_can_all_hold() {
 fn follows_gives_no_verdict_on_a_claim_with_no_premises_and_asks_no_model() {
     let accepts = model("unasked", &replied("accept"));
     assert_eq!(
-        run(FOLLOWS, &accepts, "statement 9\n2 + 2 = 4\n"),
+        run(FOLLOWS, &accepts, "statement 9\n2 + 2 = 4"),
         (Some(2), "follows judges a claim with premises\n".to_owned())
     );
     assert!(!accepts.join("asked").exists());
@@ -175,7 +175,7 @@ fn a_run_whose_model_gives_no_verdict_field_gives_no_verdict() {
 #[test]
 fn oracle_asks_the_model_with_no_tools_of_a_claim_with_a_statement() {
     let accepts = model("oracle", &replied("accept"));
-    assert_eq!(run(ORACLE, &accepts, "statement 9\n2 + 2 = 4\n").0, Some(0));
+    assert_eq!(run(ORACLE, &accepts, "statement 9\n2 + 2 = 4").0, Some(0));
     let asked = std::fs::read_to_string(accepts.join("asked")).unwrap();
     assert!(
         asked.contains("what the claim states is so") && asked.ends_with("\n\nClaim: 2 + 2 = 4\n"),
@@ -188,7 +188,7 @@ fn oracle_asks_the_model_with_no_tools_of_a_claim_with_a_statement() {
     );
     assert_eq!(run(ORACLE, &accepts, GIVES).0, Some(0));
     assert_eq!(
-        run(ORACLE, &accepts, "statement 0\n\nconclusion 1\nc\n"),
+        run(ORACLE, &accepts, "statement 0\nconclusion 1\nc"),
         (
             Some(2),
             "oracle judges a statement, premises with a conclusion, or a NOT\n".to_owned()
@@ -197,7 +197,7 @@ fn oracle_asks_the_model_with_no_tools_of_a_claim_with_a_statement() {
 }
 
 fn record(kind: &str, value: &str) -> String {
-    format!("{kind} {}\n{value}\n", value.len())
+    format!("{kind} {}\n{value}", value.len())
 }
 
 fn repository(name: &str) -> (PathBuf, [String; 3]) {

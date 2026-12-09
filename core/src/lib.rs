@@ -10,7 +10,7 @@ mod store;
 
 pub use act::{Key, Machine, Revision, assign, claim, revise, sign, withdraw};
 pub use context::context;
-pub use entry::{Action, Claim, Type, Verdict};
+pub use entry::{Action, Claim, Kind, Type, Verdict};
 pub use query::{Name, Order, Relation, Set, Term, Unknown, query};
 pub use reconcile::{
     Cause, Provenance, Reason, Reconciliation, Worse, accepted, diff, provenance, reconcile,
@@ -34,6 +34,7 @@ pub enum Error {
 pub enum Refusal {
     NoStatement,
     StatementBesidePremises,
+    StatementOfLines,
     ConclusionAlone,
     ConclusionWithPremises(String),
     RevisionOfItself,
@@ -76,6 +77,10 @@ impl fmt::Display for Refusal {
             Self::StatementBesidePremises => {
                 f.write_str("a claim with premises has an empty statement")
             }
+            Self::StatementOfLines => f.write_str(
+                "a statement that is wholly `premise` and `conclusion` lines is a claim with \
+                 premises: write it with its premises",
+            ),
             Self::ConclusionAlone => f.write_str("a claim with a conclusion has premises"),
             Self::ConclusionWithPremises(id) => {
                 write!(f, "the conclusion {id} has premises of its own")

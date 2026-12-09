@@ -142,6 +142,9 @@ fn shaped(log: &Log, entry: &Claim) -> Result<Claim> {
         (true, true, None) => Err(Refusal::NoStatement),
         (_, true, Some(_)) => Err(Refusal::ConclusionAlone),
         (false, false, _) => Err(Refusal::StatementBesidePremises),
+        (false, true, None) if entry::lined(&entry.statement).is_some() => {
+            Err(Refusal::StatementOfLines)
+        }
         (false, true, None) | (true, false, _) => entry
             .conclusion
             .iter()
@@ -166,19 +169,21 @@ pub fn claim(store: &mut Store, entry: &Claim, by: &Key<'_>) -> Result<String> {
     })
 }
 
-fn led(log: &Log) -> BTreeSet<(String, String)> {
+fn led(log: &Log, of: entry::Kind) -> BTreeSet<(String, String)> {
     crate::reconcile::closure(
         &log.actions
             .iter()
             .flat_map(|action| match &action.r#type {
                 Type::Revise {
+                    kind,
                     revision,
                     supersedes,
-                } => supersedes
+                } if *kind == of => supersedes
                     .iter()
                     .map(|superseded| (revision.clone(), superseded.clone()))
                     .collect(),
                 Type::Claim { .. }
+                | Type::Revise { .. }
                 | Type::Assign { .. }
                 | Type::Withdraw { .. }
                 | Type::Sign { .. } => Vec::new(),
@@ -200,11 +205,10 @@ pub fn revise(
             .flat_map(|action| match &action.r#type {
                 Type::Assign { machine, .. } | Type::Sign { machine, .. } => vec![machine],
                 Type::Revise {
+                    kind: entry::Kind::Machine,
                     revision,
                     supersedes,
-                } if !log.claims.contains_key(revision) => {
-                    std::iter::once(revision).chain(supersedes).collect()
-                }
+                } => std::iter::once(revision).chain(supersedes).collect(),
                 Type::Claim { .. } | Type::Revise { .. } | Type::Withdraw { .. } => Vec::new(),
             })
             .collect();
@@ -239,7 +243,7 @@ pub fn revise(
                         .map(|(claim, named)| (claim.clone(), named.clone()))
                         .chain([(id.clone(), entry.clone())])
                         .collect::<BTreeMap<String, Claim>>(),
-                    led(log)
+                    led(log, entry::Kind::Claim)
                         .into_iter()
                         .map(|(_, superseded)| superseded)
                         .chain(of.iter().cloned())
@@ -247,6 +251,7 @@ pub fn revise(
                     vec![
                         Type::Claim { claim: id.clone() },
                         Type::Revise {
+                            kind: entry::Kind::Claim,
                             revision: id.clone(),
                             supersedes: of,
                         },
@@ -314,6 +319,7 @@ pub fn revise(
                                                                 claim: again_id.clone(),
                                                             },
                                                             Type::Revise {
+                                                                kind: entry::Kind::Claim,
                                                                 revision: again_id,
                                                                 supersedes: BTreeSet::from([claim]),
                                                             },
@@ -339,7 +345,7 @@ pub fn revise(
                 let of: BTreeSet<String> = supersedes
                     .iter()
                     .map(|name| {
-                        if log::resolve(log, name).is_ok() {
+                        if log::resolve(log, name).is_ok() && !machines.contains(name) {
                             Err(Error::Refused(Refusal::RevisionAcrossKinds(name.clone())))
                         } else {
                             hash(conn, &Machine::Hash(name.clone()))
@@ -350,6 +356,7 @@ pub fn revise(
                 Ok((
                     id.clone(),
                     vec![Type::Revise {
+                        kind: entry::Kind::Machine,
                         revision: id,
                         supersedes: of,
                     }],
@@ -406,7 +413,8 @@ pub fn sign(
                     Type::Sign { claim: on, machine: of, .. } if *on == claim && *of == machine
                 )
         });
-        let led = led(log);
+        let revised = led(log, entry::Kind::Claim);
+        let moved = led(log, entry::Kind::Machine);
         let withdrawn: BTreeSet<&String> = log
             .actions
             .iter()
@@ -423,8 +431,8 @@ pub fn sign(
                 &action.r#type,
                 Type::Assign { claim: on, machine: to }
                     if !withdrawn.contains(&action.id)
-                        && (*on == claim || led.contains(&(claim.clone(), on.clone())))
-                        && (*to == machine || led.contains(&(machine.clone(), to.clone())))
+                        && (*on == claim || revised.contains(&(claim.clone(), on.clone())))
+                        && (*to == machine || moved.contains(&(machine.clone(), to.clone())))
             )
         });
         match (signed, assigned) {
