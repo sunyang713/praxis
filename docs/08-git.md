@@ -86,9 +86,9 @@ Git runs the hook after each change to a branch. When the branch that `praxis.br
 | After the hook | Reading |
 |---|---|
 | Before a worker runs | The new commit's claim is not accepted, and the earlier commit's claim is still current beside it |
-| After `praxis work` | The commit's machine has accepted the new commit's claim, the earlier one is replaced, and each claim about the code is built again with the new commit and has no verdict |
+| After `praxis work` | The commit's machine has accepted the new commit's claim, the earlier one is revised, and each claim about the code is built again with the new commit and has no verdict |
 
-The hook writes revisions and starts no worker, so [`praxis work`](06-working.md) does both judgments. The hook writes no first claim: where the store does not hold the earlier tip's claim, `praxis revise` refuses, the hook prints the refusal, and the commit stands. A branch moved back to a commit it was at before reads both commits' claims as current, as SPEC states of [a restatement](../SPEC.md#replaced-and-current).
+The hook writes revisions and starts no worker, so [`praxis work`](06-working.md) does both judgments. The hook writes no first claim: where the store does not hold the earlier tip's claim, `praxis revise` refuses, the hook prints the refusal, and the commit stands. A branch moved back to a commit it was at before reads both commits' claims as current, as SPEC states of [a restatement](../SPEC.md#revised-and-current).
 
 [Truth over time](03-reading.md#truth-over-time) shows what a reader sees as the branch moves.
 
@@ -97,8 +97,8 @@ The hook writes revisions and starts no worker, so [`praxis work`](06-working.md
 The commit's machine is a file made from the installed `git-commit`, and a store keeps the bytes it was given, so an upgrade changes neither. To judge with a later release's machines, make `commit-machine` again and write each new file as a revision of the earlier machine, which each tag that trusts the earlier one then trusts too:
 
 ```sh
-praxis revise --store <store> --machine commit-machine --supersedes <the earlier machine's hash>
-praxis revise --store <store> --machine $PREFIX/libexec/praxis/git --supersedes <the earlier machine's hash>
+praxis revise --store <store> --machine commit-machine --revises <the earlier machine's hash>
+praxis revise --store <store> --machine $PREFIX/libexec/praxis/git --revises <the earlier machine's hash>
 ```
 
 [A changed machine](05-machines.md#a-changed-machine) shows how to find an earlier machine's hash and what each tag then reads.

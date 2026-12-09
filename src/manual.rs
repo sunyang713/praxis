@@ -36,21 +36,24 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
     (
         "revise",
         "[--store DIR] [--key FILE] (<statement> | --premise <claim>... [--conclusion <claim>] | \
-         --machine <file>) --supersedes <claim or machine>...",
-        "Writes a revision and prints its id: a claim that supersedes the claims named, or a \
-         machine that supersedes the machines named.\n\n  \
-         praxis revise \"The fleet has 12 nodes\" --supersedes px-1\n  \
-         praxis revise --machine ./sum --supersedes 7778955c...\n\n\
-         A superseded claim that is accepted stays current until its revision is accepted, and any \
-         other superseded claim is replaced at once. Each claim that names a \
-         superseded claim as a premise is built again with the revision as that premise, and each \
-         assignment of a superseded claim applies to its revision, so the machines that judged \
-         the earlier claims are to judge the new ones.\n\n\
+         --machine <file>) --revises <claim or machine>...",
+        "Writes a revision and prints its id: a claim that revises the claims named, or a \
+         machine that revises the machines named.\n\n  \
+         praxis revise \"The fleet has 12 nodes\" --revises px-1\n  \
+         praxis revise --machine ./sum --revises 7778955c\n\n\
+         A revised claim that is accepted stays current until its revision is accepted, and any \
+         other revised claim reads revised at once. Each claim that names a revised claim as a \
+         premise is built again with the revision as that premise, and each assignment of a \
+         revised claim applies to its revision, so the machines that judged the earlier claims \
+         are to judge the new ones.\n\n\
          With no statement, no premise, and no --machine, the revision's statement is the bytes of \
          standard input.\n\n\
-         With --machine, the file's bytes are a machine that takes over the assignments of each \
-         machine named, and a superseded machine is named by the 64 digits of its hash. Each of \
-         your tags that trusts a superseded machine then trusts the new one too.",
+         A claim revises only claims, each named by its number or its id. With --machine, the \
+         file's bytes are a machine that takes over the assignments of each machine named, and a \
+         machine revises only machines that an assignment, a signed verdict, or a revision of the \
+         store already names, each named by its hash or by the first digits of it that no other \
+         such machine shares. Each of your tags that trusts a revised machine then trusts the new \
+         one too.",
     ),
     (
         "assign",
@@ -77,7 +80,7 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
          praxis query accepted\n  \
          praxis query '(minus current accepted)'\n  \
          praxis query '(image premise \"px-3\")'\n\n\
-         A query is a name or an s-expression. The names are replaced, current, accepted, \
+         A query is a name or an s-expression. The names are revised, current, accepted, \
          contested, contradiction, unsigned, ready, and leased. The second query above is the \
          current claims that are not accepted, and the third is the premises of px-3. SPEC.md \
          gives the grammar under the heading The query.",

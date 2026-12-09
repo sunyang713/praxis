@@ -27,10 +27,10 @@ const PERSON: &[u8] = include_bytes!(env!("PRAXIS_PERSON"));
 
 pub const VOCABULARY: [(&str, &str); 8] = [
     (
-        "replaced",
-        "(image (minus (closure revision) (converse (closure revision))) *)",
+        "revised",
+        "(image (minus (closure revises) (converse (closure revises))) *)",
     ),
-    ("current", "(minus * replaced)"),
+    ("current", "(minus * revised)"),
     ("accepted", "(accepted current)"),
     (
         "contested",
@@ -85,18 +85,15 @@ pub fn reading(read: &Reconciliation, id: &str) -> String {
             .get(set)
             .is_some_and(|members| members.contains(id))
     };
-    if within("replaced") {
-        read.revision
+    if within("revised") {
+        read.revises
             .iter()
-            .find(|(revision, superseded)| {
-                superseded == id
-                    && !read
-                        .revision
-                        .contains(&(superseded.clone(), revision.clone()))
+            .find(|(revision, revised)| {
+                revised == id && !read.revises.contains(&(revised.clone(), revision.clone()))
             })
             .map_or_else(
-                || "replaced".to_owned(),
-                |(revision, _)| format!("replaced by {}", label(read, revision)),
+                || "revised".to_owned(),
+                |(revision, _)| format!("revised by {}", label(read, revision)),
             )
     } else {
         std::iter::once(Some(
@@ -243,7 +240,7 @@ pub fn unaccepted(read: &Reconciliation, tag: &str, id: &str) -> Vec<String> {
     let Some(entry) = read
         .claims
         .get(id)
-        .filter(|_| !within("accepted", id) && !within("replaced", id))
+        .filter(|_| !within("accepted", id) && !within("revised", id))
     else {
         return Vec::new();
     };
@@ -305,7 +302,7 @@ pub fn unaccepted(read: &Reconciliation, tag: &str, id: &str) -> Vec<String> {
         let concluding: Vec<String> = read
             .conclusion
             .iter()
-            .filter(|(claim, concluded)| concluded == id && !within("replaced", claim))
+            .filter(|(claim, concluded)| concluded == id && !within("revised", claim))
             .filter_map(|(claim, _)| {
                 awaited(
                     std::iter::once(claim)
@@ -744,15 +741,18 @@ pub fn moved(
     home: &Path,
     person: &Result<Person, String>,
     key: &str,
-    superseded: &[String],
+    revised: &[String],
     revision: &str,
 ) -> Result<Vec<String>, String> {
     tags(home).into_iter().try_fold(Vec::new(), |moved, tag| {
         let before = trusted(home, &tag, person)?;
         if before.keys.contains(key)
-            && superseded
-                .iter()
-                .any(|machine| before.machines.contains(machine))
+            && revised.iter().any(|named| {
+                before
+                    .machines
+                    .iter()
+                    .any(|machine| machine.starts_with(named.as_str()))
+            })
         {
             trust(
                 home,

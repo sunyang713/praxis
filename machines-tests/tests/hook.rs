@@ -132,8 +132,8 @@ fn the_hook_writes_the_commit_at_a_branchs_new_tip_as_a_revision_of_the_earlier_
     );
     praxis(&["work"], b"");
     assert!(
-        read("replaced").starts_with("px-1 ") && read("accepted").starts_with("px-2 [accepted] "),
-        "once its machine accepts the new tip's commit, the earlier tip's is replaced: {}",
+        read("revised").starts_with("px-1 ") && read("accepted").starts_with("px-2 [accepted] "),
+        "once its machine accepts the new tip's commit, the earlier tip's is revised: {}",
         read("*")
     );
     git(&["checkout", "-q", "-b", "side"]);

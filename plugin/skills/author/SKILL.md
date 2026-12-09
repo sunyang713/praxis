@@ -40,7 +40,7 @@ A machine reads a claim's statements and nothing else, so a statement names each
 
 Every claim with no premises that the loop writes, other than the claim the person acts on, joins the claims the store holds: as a premise of a claim with premises, which is AND; as the premise of a second claim with the same conclusion, which is OR; or under a NOT. A claim that joins in none of these ways is not written.
 
-The author writes a revision, `mutate` with `supersedes`, only where the person says what moved, or where a machine rejected a claim with premises because a section now states other propositions. Git's hook alone revises a repository's commit.
+The author writes a revision, `mutate` with `revises`, only where the person says what moved, or where a machine rejected a claim with premises because a section now states other propositions. Git's hook alone revises a repository's commit.
 
 ## A repository
 

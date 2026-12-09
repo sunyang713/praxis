@@ -41,12 +41,12 @@ Green is accepted.
 
 ### t1: the person revises the fleet's size
 
-The person writes "the fleet has 10 nodes" as a revision that supersedes "the fleet has 100 nodes", and accepts it. In the same write, the claim with premises that named the earlier claim is built again with the revision.
+The person writes "the fleet has 10 nodes" as a revision that revises "the fleet has 100 nodes", and accepts it. In the same write, the claim with premises that named the earlier claim is built again with the revision.
 
 | Claim | Reads | Because |
 |---|---|---|
-| "The fleet has 100 nodes" | Replaced | Its revision is accepted, so the revision counts |
-| The claim with premises that named it | Current, and concludes nothing | Its own revision is not accepted yet, and its premise is replaced |
+| "The fleet has 100 nodes" | Revised | Its revision is accepted, so the revision counts |
+| The claim with premises that named it | Current, and concludes nothing | Its own revision is not accepted yet, and its premise is revised |
 | That claim, built again with "10 nodes" | Unsigned | The calculator's assignment applies to it, and it has no signed verdict |
 | "Capacity is 100,000" and "The fleet serves peak load" | Not accepted | No claim that concludes them has all its premises accepted |
 
@@ -56,7 +56,7 @@ Among every claim, each is accepted as before.
 flowchart LR
   N["The fleet has 10 nodes: the person's revision"]:::acc
   R["Each node serves 1,000 requests a second"]:::acc
-  K1(["claim with premises: accepted by the calculator, its premise '100 nodes' replaced"]):::acc
+  K1(["claim with premises: accepted by the calculator, its premise '100 nodes' revised"]):::acc
   K1b(["built again with '10 nodes': unsigned"]):::que
   C["Capacity is 100,000"]:::off
   P["Peak load is 60,000"]:::acc
@@ -83,7 +83,7 @@ The calculator judges the claim built again and rejects it, since 10 × 1,000 is
 
 A person or a worker then writes two claims: "capacity is 10,000", as a revision of the conclusion, and the claim with premises that concludes it, as a revision of the rejected claim. The calculator accepts that claim with premises.
 
-The claim with premises accepted at t0 now has an accepted revision, through the rejected one, and is replaced. The next claim with premises named the earlier capacity, so it is built again, and its assignment is unsigned.
+The claim with premises accepted at t0 now has an accepted revision, through the rejected one, and is revised. The next claim with premises named the earlier capacity, so it is built again, and its assignment is unsigned.
 
 ```mermaid
 flowchart LR
@@ -172,8 +172,8 @@ Green is accepted, gray is not accepted, and red is the contradiction.
 
 | Claim | t0 | t3, a conclusion only | t3, also accepted by the person |
 |---|---|---|---|
-| The fleet has 100 nodes | accepted | replaced by its revision | replaced by its revision |
-| Capacity is 100,000 | accepted | replaced by its revision | replaced by its revision |
+| The fleet has 100 nodes | accepted | revised by its revision | revised by its revision |
+| Capacity is 100,000 | accepted | revised by its revision | revised by its revision |
 | The fleet serves peak load | accepted | not accepted | accepted, in a contradiction |
 
 ## The diff's provenance
@@ -204,7 +204,7 @@ flowchart TB
 
 Red is the claim of the diff, green is accepted, and yellow is the cause; each arrow runs from a claim down its provenance.
 
-When that claim was only ever a conclusion, its provenance at t0 runs through the capacity to "the fleet has 100 nodes", the claim the person's revision replaced, so the cause is the same.
+When that claim was only ever a conclusion, its provenance at t0 runs through the capacity to "the fleet has 100 nodes", the claim the person's revision revised, so the cause is the same.
 
 ## What a person sees
 

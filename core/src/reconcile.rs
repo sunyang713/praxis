@@ -15,7 +15,7 @@ pub struct Reconciliation {
     pub order: Vec<String>,
     pub premise: BTreeSet<(String, String)>,
     pub conclusion: BTreeSet<(String, String)>,
-    pub revision: BTreeSet<(String, String)>,
+    pub revises: BTreeSet<(String, String)>,
     pub assignment: BTreeSet<(String, String)>,
     pub accept: BTreeSet<(String, String)>,
     pub reject: BTreeSet<(String, String)>,
@@ -28,7 +28,7 @@ impl Reconciliation {
         [
             ("premise", &self.premise),
             ("conclusion", &self.conclusion),
-            ("revision", &self.revision),
+            ("revises", &self.revises),
             ("assignment", &self.assignment),
             ("accept", &self.accept),
             ("reject", &self.reject),
@@ -61,6 +61,26 @@ pub(crate) fn closure(relation: &BTreeSet<(String, String)>) -> BTreeSet<(String
             }))
             .collect()
     })
+}
+
+pub(crate) fn led<'a>(
+    actions: impl Iterator<Item = &'a Action>,
+    of: fn(&crate::entry::Line) -> Option<&String>,
+) -> BTreeSet<(String, String)> {
+    closure(
+        &actions
+            .flat_map(|action| match &action.r#type {
+                Type::Revise { revision, revises } => of(revision)
+                    .into_iter()
+                    .flat_map(|new| revises.iter().map(move |old| (new.clone(), old.clone())))
+                    .collect(),
+                Type::Claim { .. }
+                | Type::Assign { .. }
+                | Type::Withdraw { .. }
+                | Type::Sign { .. } => Vec::new(),
+            })
+            .collect(),
+    )
 }
 
 fn follows(
@@ -160,24 +180,8 @@ pub fn reconcile(
         .iter()
         .filter(|action| keys.contains(&action.key))
         .collect();
-    let revised = closure(
-        &counting
-            .iter()
-            .flat_map(|action| match &action.r#type {
-                Type::Revise {
-                    revision,
-                    supersedes,
-                } => supersedes
-                    .iter()
-                    .map(|superseded| (revision.clone(), superseded.clone()))
-                    .collect(),
-                Type::Claim { .. }
-                | Type::Sign { .. }
-                | Type::Assign { .. }
-                | Type::Withdraw { .. } => Vec::new(),
-            })
-            .collect(),
-    );
+    let revised = led(counting.iter().copied(), crate::entry::Line::claim);
+    let moved = led(counting.iter().copied(), crate::entry::Line::machine);
     let signed = |verdict: Verdict| -> BTreeSet<(String, String)> {
         counting
             .iter()
@@ -212,7 +216,7 @@ pub fn reconcile(
         std::iter::once(to.clone())
             .chain(
                 led.iter()
-                    .filter(|(_, superseded)| superseded == to)
+                    .filter(|(_, revised)| revised == to)
                     .map(|(revision, _)| revision.clone()),
             )
             .collect()
@@ -222,20 +226,19 @@ pub fn reconcile(
         .filter(|action| !removed.contains(&action.id))
         .flat_map(|action| match &action.r#type {
             Type::Assign { claim, machine } => {
-                let trusted: Vec<String> = leading(&revised, machine)
+                let trusted: Vec<String> = leading(&moved, machine)
                     .into_iter()
                     .filter(|candidate| machines.contains(candidate))
                     .collect();
                 leading(&revised, claim)
                     .into_iter()
-                    .filter(|claim| claims.contains_key(claim))
                     .flat_map(|claim| {
                         trusted
                             .iter()
                             .filter(|candidate| {
                                 !trusted.iter().any(|other| {
-                                    revised.contains(&(other.clone(), (*candidate).clone()))
-                                        && !revised.contains(&((*candidate).clone(), other.clone()))
+                                    moved.contains(&(other.clone(), (*candidate).clone()))
+                                        && !moved.contains(&((*candidate).clone(), other.clone()))
                                 })
                             })
                             .map(|candidate| (claim.clone(), candidate.clone()))
@@ -263,11 +266,8 @@ pub fn reconcile(
         .iter()
         .flat_map(|action| match &action.r#type {
             Type::Claim { claim } => vec![claim.clone()],
-            Type::Revise {
-                revision,
-                supersedes,
-            } => std::iter::once(revision)
-                .chain(supersedes)
+            Type::Revise { revision, revises } => std::iter::once(revision.named())
+                .chain(revises)
                 .cloned()
                 .collect(),
             Type::Assign { claim, machine } | Type::Sign { claim, machine, .. } => {
@@ -314,13 +314,9 @@ pub fn reconcile(
                     .map(|conclusion| (id.clone(), conclusion.clone()))
             })
             .collect(),
-        revision: revised
+        revises: revised
             .into_iter()
-            .filter(|(revision, superseded)| {
-                claims.contains_key(revision)
-                    && claims.contains_key(superseded)
-                    && (truth.contains(revision) || !truth.contains(superseded))
-            })
+            .filter(|(revision, earlier)| truth.contains(revision) || !truth.contains(earlier))
             .collect(),
         assignment,
         reject: signed(Verdict::Reject),
@@ -333,20 +329,20 @@ pub fn reconcile(
 }
 
 fn current(reconciliation: &Reconciliation) -> BTreeSet<String> {
-    let replaced: BTreeSet<&String> = reconciliation
-        .revision
+    let revised: BTreeSet<&String> = reconciliation
+        .revises
         .iter()
-        .filter(|(revision, superseded)| {
+        .filter(|(revision, earlier)| {
             !reconciliation
-                .revision
-                .contains(&(superseded.clone(), revision.clone()))
+                .revises
+                .contains(&(earlier.clone(), revision.clone()))
         })
-        .map(|(_, superseded)| superseded)
+        .map(|(_, earlier)| earlier)
         .collect();
     reconciliation
         .claims
         .keys()
-        .filter(|claim| !replaced.contains(claim))
+        .filter(|claim| !revised.contains(claim))
         .cloned()
         .collect()
 }
@@ -387,7 +383,7 @@ pub enum Reason {
 pub enum Cause {
     Revision {
         revision: String,
-        superseded: String,
+        revised: String,
     },
     Verdict {
         claim: String,
@@ -532,14 +528,14 @@ fn cause(
     read: &Reconciliation,
     other: &Reconciliation,
 ) -> BTreeSet<Cause> {
-    read.revision
-        .symmetric_difference(&other.revision)
-        .filter(|(revision, superseded)| {
-            provenance.ends.contains(revision) || provenance.ends.contains(superseded)
+    read.revises
+        .symmetric_difference(&other.revises)
+        .filter(|(revision, revised)| {
+            provenance.ends.contains(revision) || provenance.ends.contains(revised)
         })
-        .map(|(revision, superseded)| Cause::Revision {
+        .map(|(revision, revised)| Cause::Revision {
             revision: revision.clone(),
-            superseded: superseded.clone(),
+            revised: revised.clone(),
         })
         .chain(
             provenance
@@ -601,9 +597,9 @@ pub fn diff(first: &Reconciliation, second: &Reconciliation) -> Vec<Worse> {
         .filter(|claim| {
             !after.contains(*claim)
                 && !second
-                    .revision
+                    .revises
                     .iter()
-                    .any(|(revision, superseded)| superseded == *claim && after.contains(revision))
+                    .any(|(revision, revised)| revised == *claim && after.contains(revision))
         })
         .map(|claim| {
             let provenance = provenance(first, &before, claim);

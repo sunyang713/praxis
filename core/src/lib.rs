@@ -9,7 +9,7 @@ mod store;
 mod write;
 
 pub use context::context;
-pub use entry::{Action, Claim, Type, Verdict};
+pub use entry::{Action, Claim, Line, Type, Verdict};
 pub use query::{Name, Order, Relation, Set, Term, Unknown, query};
 pub use reconcile::{
     Cause, Provenance, Reason, Reconciliation, Worse, accepted, diff, provenance, reconcile,
@@ -38,6 +38,7 @@ pub enum Refusal {
     ConclusionAlone,
     ConclusionWithPremises(String),
     RevisionOfItself,
+    NoMachine(String),
     NotAnAssign(String),
     NotAHash(String),
     Signature {
@@ -85,6 +86,10 @@ impl fmt::Display for Refusal {
                 write!(f, "the conclusion {id} has premises of its own")
             }
             Self::RevisionOfItself => f.write_str("an entry is no revision of itself"),
+            Self::NoMachine(name) => write!(
+                f,
+                "no `machine` line of the log names {name}, and a machine revises only machines"
+            ),
             Self::NotAnAssign(id) => write!(f, "{id} is no assign action"),
             Self::NotAHash(text) => {
                 write!(f, "{text:?} is no hash: 64 lowercase hex digits")

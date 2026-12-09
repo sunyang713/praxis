@@ -28,7 +28,7 @@ A revision counts by the key that signed it, so a supposed revision signed with 
 
 ```sh
 ssh-keygen -t ed25519 -N "" -f supposing
-praxis revise --key supposing "The fleet has 10 nodes" --supersedes px-1
+praxis revise --key supposing "The fleet has 10 nodes" --revises px-1
 praxis assign --key supposing <the revision> $PREFIX/libexec/praxis/what-if
 praxis trust --tag supposed supposing.pub $PREFIX/libexec/praxis/what-if <each machine of your own tag>
 praxis work --tag supposed
@@ -42,9 +42,9 @@ Capacity is 100,000
   provenance: The fleet has 100 nodes (accepted by 09049738) · px-3 (accepted by 09049738)
 ```
 
-The diff is the what-if's result. Your own tag reads the supposed claim as one more claim that is not accepted, and reads no revision: the claim it would supersede stays current and accepted.
+The diff is the what-if's result. Your own tag reads the supposed claim as one more claim that is not accepted, and reads no revision: the claim it would revise stays current and accepted.
 
-The machines assigned to the superseded claim are assigned to its revision too, so the worker with the tag `supposed` runs them on the supposed claim, and a machine that asks a person asks you.
+The machines assigned to the revised claim are assigned to its revision too, so the worker with the tag `supposed` runs them on the supposed claim, and a machine that asks a person asks you.
 
 ## What stands afterward
 

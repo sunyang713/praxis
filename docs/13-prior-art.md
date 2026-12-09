@@ -28,7 +28,7 @@ The CALM theorem, in [Hellerstein and Alvaro's statement](https://arxiv.org/abs/
 
 A claim is named by its content, so a change to a claim is a new claim. Every entry, a claim or an action, takes the form of a git object, whose header [Pro Git](https://git-scm.com/book/en/v2/Git-Internals-Git-Objects) describes as the object's type, "a space followed by the size in bytes of the content", and "a final null byte"; an entry's id is the SHA-256 of that form.
 
-A `revise` action names a revision and each claim it supersedes, after `wasRevisionOf` in [W3C's PROV data model](https://www.w3.org/TR/prov-dm/#concept-revision), where "A revision is a derivation for which the resulting entity is a revised version of some original." The earlier claim keeps its verdicts, so an accept of a claim about commit A stays true of commit A.
+A `revise` action names a revision and each claim it revises, after `wasRevisionOf` in [W3C's PROV data model](https://www.w3.org/TR/prov-dm/#concept-revision), where "A revision is a derivation for which the resulting entity is a revised version of some original." The earlier claim keeps its verdicts, so an accept of a claim about commit A stays true of commit A.
 
 ## Exit codes, signatures, and termination
 

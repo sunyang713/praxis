@@ -19,7 +19,7 @@ struct Options {
     narrow: Option<String>,
     premises: Vec<String>,
     conclusion: Option<String>,
-    supersedes: Vec<String>,
+    revises: Vec<String>,
     machine: Option<String>,
     rest: Vec<String>,
 }
@@ -80,11 +80,11 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
                 ..parsed
             },
         ),
-        [flag, value, rest @ ..] if flag == "--supersedes" => options(
+        [flag, value, rest @ ..] if flag == "--revises" => options(
             rest,
             Options {
-                supersedes: parsed
-                    .supersedes
+                revises: parsed
+                    .revises
                     .iter()
                     .cloned()
                     .chain([value.clone()])
@@ -186,7 +186,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 let made = crate::by(&me?, |by| claim(&mut store, &entry, by))?;
                 Ok((vec![made], Clean::Yes))
             }
-            ("revise", rest) if !options.supersedes.is_empty() => {
+            ("revise", rest) if !options.revises.is_empty() => {
                 let revision = match (&options.machine, rest, options.premises.is_empty()) {
                     (Some(file), [], true) => std::fs::read(start.join(file))
                         .map(Revision::Machine)
@@ -196,9 +196,9 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 }?;
                 let signer = me.clone()?;
                 let made = crate::by(&signer, |by| {
-                    revise(&mut store, &revision, &options.supersedes, by)
+                    revise(&mut store, &revision, &options.revises, by)
                 })?;
-                crate::moved(&home, &me, &signer.key, &options.supersedes, &made)?;
+                crate::moved(&home, &me, &signer.key, &options.revises, &made)?;
                 Ok((vec![made], Clean::Yes))
             }
             ("withdraw", assigns @ [_, ..]) => {

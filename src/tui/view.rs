@@ -12,7 +12,7 @@ use ratatui::widgets::{Block, BorderType, Borders, Paragraph, Widget, Wrap};
 use std::collections::BTreeSet;
 
 const TRUTH: [(&str, Color); 4] = [
-    ("replaced", Color::DarkGray),
+    ("revised", Color::DarkGray),
     ("contradiction", Color::Red),
     ("contested", Color::Yellow),
     ("accepted", Color::Green),
@@ -485,7 +485,7 @@ fn crossed(
     }
 }
 
-pub(crate) enum Kind {
+pub(crate) enum Content {
     Gap,
     Text,
     Action,
@@ -497,7 +497,7 @@ pub(crate) struct Detail {
     lead: Vec<Span<'static>>,
     trail: Vec<Span<'static>>,
     line: Vec<Span<'static>>,
-    pub(crate) kind: Kind,
+    pub(crate) content: Content,
 }
 
 fn field(label: String, rows: Vec<Detail>) -> Vec<Detail> {
@@ -507,7 +507,7 @@ fn field(label: String, rows: Vec<Detail>) -> Vec<Detail> {
             lead: Vec::new(),
             trail: Vec::new(),
             line: vec![Span::styled("—", DIM)],
-            kind: Kind::Gap,
+            content: Content::Gap,
         }]
     } else {
         rows.into_iter()
@@ -532,14 +532,14 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
         lead: Vec::new(),
         trail: Vec::new(),
         line,
-        kind: Kind::Text,
+        content: Content::Text,
     };
     let refer = |to: &str, lead: Vec<Span<'static>>, trail: Vec<Span<'static>>| Detail {
         label: String::new(),
         lead,
         trail,
         line: Vec::new(),
-        kind: Kind::Member(to.to_owned()),
+        content: Content::Member(to.to_owned()),
     };
     let judged = |pair: &(String, String)| Span::raw(format!(" {:<9}", paired(wide, pair)));
     let near = side(&state.read, member);
@@ -576,7 +576,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
             lead: Vec::new(),
             trail: Vec::new(),
             line: Vec::new(),
-            kind: Kind::Gap,
+            content: Content::Gap,
         }])
         .chain(field(
             "id".to_owned(),
@@ -758,11 +758,9 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                                     || entry.conclusion.as_deref() == Some(member)
                             })
                     }
-                    Type::Revise {
-                        revision,
-                        supersedes,
-                        ..
-                    } => revision == member || supersedes.contains(member),
+                    Type::Revise { revision, revises } => {
+                        revision.named() == member || revises.contains(member)
+                    }
                     Type::Sign {
                         claim: on, machine, ..
                     }
@@ -777,7 +775,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                         Span::raw(format!("{:<9}", action.r#type.word())),
                     ],
                     line: change(state, action),
-                    kind: Kind::Action,
+                    content: Content::Action,
                 })
                 .collect(),
         ))
@@ -788,7 +786,7 @@ pub(crate) fn stop(rows: &[Detail], row: usize) -> Option<usize> {
     let stops = || {
         rows.iter()
             .enumerate()
-            .filter(|(_, detail)| !matches!(detail.kind, Kind::Gap))
+            .filter(|(_, detail)| !matches!(detail.content, Content::Gap))
             .map(|(at, _)| at)
     };
     stops()
@@ -803,18 +801,16 @@ fn change(state: &State, action: &Action) -> Vec<Span<'static>> {
             .into_iter()
             .chain(tail(state, claim, (&BTreeSet::new(), &BTreeSet::new())))
             .collect(),
-        Type::Revise {
-            revision,
-            supersedes,
-            ..
-        } => [label(state, revision), Span::raw(" supersedes")]
-            .into_iter()
-            .chain(
-                supersedes
-                    .iter()
-                    .flat_map(|superseded| [Span::raw(" "), label(state, superseded)]),
-            )
-            .collect(),
+        Type::Revise { revision, revises } => {
+            [label(state, revision.named()), Span::raw(" revises")]
+                .into_iter()
+                .chain(
+                    revises
+                        .iter()
+                        .flat_map(|revised| [Span::raw(" "), label(state, revised)]),
+                )
+                .collect()
+        }
         Type::Sign {
             claim,
             machine,
@@ -1661,9 +1657,9 @@ impl Widget for &State {
         let claimed = |id: &str| reconciliation.claims.contains_key(id);
         let referred: Vec<&str> = details
             .iter()
-            .filter_map(|row| match &row.kind {
-                Kind::Member(to) => Some(to.as_str()),
-                Kind::Gap | Kind::Text | Kind::Action => None,
+            .filter_map(|row| match &row.content {
+                Content::Member(to) => Some(to.as_str()),
+                Content::Gap | Content::Text | Content::Action => None,
             })
             .collect();
         let visual: Vec<(usize, Line<'static>)> = details
@@ -1673,8 +1669,8 @@ impl Widget for &State {
                 let indent = if at < fields { 0 } else { labels + 1 };
                 let hang = 1 + indent + span(&row.lead);
                 let named = Span::styled(format!("{:<indent$}", row.label), DIM);
-                match &row.kind {
-                    Kind::Member(to) => {
+                match &row.content {
+                    Content::Member(to) => {
                         let alike = || {
                             referred
                                 .iter()
@@ -1702,7 +1698,7 @@ impl Widget for &State {
                                 .collect::<Vec<_>>(),
                         )]
                     }
-                    Kind::Action => vec![Line::from(cut(
+                    Content::Action => vec![Line::from(cut(
                         [Span::raw(" "), named]
                             .into_iter()
                             .chain(row.lead.iter().cloned())
@@ -1710,7 +1706,7 @@ impl Widget for &State {
                             .collect(),
                         within,
                     ))],
-                    Kind::Gap | Kind::Text => wrapped(&row.line, within.saturating_sub(hang))
+                    Content::Gap | Content::Text => wrapped(&row.line, within.saturating_sub(hang))
                         .into_iter()
                         .enumerate()
                         .map(|(line, spans)| {

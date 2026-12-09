@@ -82,13 +82,48 @@ impl Verdict {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Line {
+    Claim(String),
+    Machine(String),
+}
+
+impl Line {
+    fn head(&self) -> &'static str {
+        match self {
+            Self::Claim(_) => "claim",
+            Self::Machine(_) => "machine",
+        }
+    }
+
+    pub fn named(&self) -> &String {
+        match self {
+            Self::Claim(named) | Self::Machine(named) => named,
+        }
+    }
+
+    pub fn claim(&self) -> Option<&String> {
+        match self {
+            Self::Claim(claim) => Some(claim),
+            Self::Machine(_) => None,
+        }
+    }
+
+    pub fn machine(&self) -> Option<&String> {
+        match self {
+            Self::Machine(machine) => Some(machine),
+            Self::Claim(_) => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Type {
     Claim {
         claim: String,
     },
     Revise {
-        revision: String,
-        supersedes: BTreeSet<String>,
+        revision: Line,
+        revises: BTreeSet<String>,
     },
     Assign {
         claim: String,
@@ -123,16 +158,11 @@ pub(crate) fn lines(after: &BTreeSet<String>, r#type: &Type, key: &str) -> Strin
         .chain([("type", r#type.word().to_owned())])
         .chain(match r#type {
             Type::Claim { claim } => vec![("claim", claim.clone())],
-            Type::Revise {
-                revision,
-                supersedes,
-            } => std::iter::once(("revision", revision.clone()))
-                .chain(
-                    supersedes
-                        .iter()
-                        .map(|superseded| ("supersedes", superseded.clone())),
-                )
-                .collect(),
+            Type::Revise { revision, revises } => {
+                std::iter::once((revision.head(), revision.named().clone()))
+                    .chain(revises.iter().map(|revised| ("revises", revised.clone())))
+                    .collect()
+            }
             Type::Assign { claim, machine } => {
                 vec![("claim", claim.clone()), ("machine", machine.clone())]
             }
@@ -218,12 +248,14 @@ impl std::str::FromStr for Action {
                         ("claim", [("claim", claim)]) => Some(Type::Claim {
                             claim: (*claim).to_owned(),
                         }),
-                        ("revise", [("revision", revision), superseded @ ..]) => {
-                            all(superseded, "supersedes").map(|supersedes| Type::Revise {
-                                revision: (*revision).to_owned(),
-                                supersedes,
-                            })
-                        }
+                        ("revise", [(head, named), revised @ ..]) => [
+                            Line::Claim((*named).to_owned()),
+                            Line::Machine((*named).to_owned()),
+                        ]
+                        .into_iter()
+                        .find(|revision| revision.head() == *head)
+                        .zip(all(revised, "revises"))
+                        .map(|(revision, revises)| Type::Revise { revision, revises }),
                         ("sign", [("claim", claim), ("machine", machine), ("verdict", said)]) => {
                             [Verdict::Accept, Verdict::Reject]
                                 .into_iter()

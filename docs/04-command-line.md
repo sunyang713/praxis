@@ -10,8 +10,8 @@ The `praxis` command writes claims and assignments, does work, and reads a store
 | `praxis claim < <file>` | A claim whose statement is the bytes of standard input, which may be any bytes; `praxis revise` with no statement reads them the same way |
 | `praxis claim --premise <claim>... --conclusion <claim>` | A claim that its premises give its conclusion |
 | `praxis claim --premise <claim>...` | A NOT: a claim that its premises are not all true |
-| `praxis revise "<statement>" --supersedes <claim>...` | A revision of the claims it supersedes; the premises and conclusion forms of `claim` work here too |
-| `praxis revise --machine <file> --supersedes <machine>...` | A revision of a machine, which takes over the earlier machine's assignments; each of your tags that trusts the earlier machine then trusts the new one too |
+| `praxis revise "<statement>" --revises <claim>...` | A revision of the claims it revises; the premises and conclusion forms of `claim` work here too |
+| `praxis revise --machine <file> --revises <machine>...` | A revision of a machine, which takes over the earlier machine's assignments; each of your tags that trusts the earlier machine then trusts the new one too |
 | `praxis assign <claim> <machine file or hash>` | An assignment: the machine is to judge the claim |
 | `praxis withdraw <assign action>...` | The end of the assignments that the named `assign` actions made |
 

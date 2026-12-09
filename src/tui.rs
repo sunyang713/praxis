@@ -276,7 +276,7 @@ const PREMISE: Shape = Shape {
 };
 const REVISION: Shape = Shape {
     name: "revision",
-    term: "(converse revision)",
+    term: "(converse revises)",
     from: &[CLAIMS, MACHINES],
     to: &[CLAIMS, MACHINES],
 };
@@ -706,7 +706,7 @@ impl State {
         let stops: Vec<usize> = rows
             .iter()
             .enumerate()
-            .filter(|(_, row)| !matches!(row.kind, view::Kind::Gap))
+            .filter(|(_, row)| !matches!(row.content, view::Content::Gap))
             .map(|(at, _)| at)
             .collect();
         let pane = match self.pane {
@@ -769,9 +769,9 @@ impl State {
                 let rows = view::detail(self, &member);
                 view::stop(&rows, row)
                     .and_then(|at| rows.into_iter().nth(at))
-                    .map_or(member.clone(), |row| match row.kind {
-                        view::Kind::Member(referred) => referred,
-                        view::Kind::Gap | view::Kind::Text | view::Kind::Action => member,
+                    .map_or(member.clone(), |row| match row.content {
+                        view::Content::Member(referred) => referred,
+                        view::Content::Gap | view::Content::Text | view::Content::Action => member,
                     })
             }),
         }

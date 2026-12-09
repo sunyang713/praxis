@@ -167,7 +167,7 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {}
 
 #[derive(Debug)]
-enum Kind {
+enum Lexeme {
     Open,
     Close,
     Word(String),
@@ -177,7 +177,7 @@ enum Kind {
 #[derive(Debug)]
 struct Token {
     at: usize,
-    kind: Kind,
+    lexeme: Lexeme,
 }
 
 enum Lex {
@@ -204,7 +204,7 @@ fn begin(tokens: Vec<Token>, at: usize, c: char) -> (Vec<Token>, Lex) {
                 tokens,
                 Token {
                     at,
-                    kind: Kind::Open,
+                    lexeme: Lexeme::Open,
                 },
             ),
             Lex::Between,
@@ -214,7 +214,7 @@ fn begin(tokens: Vec<Token>, at: usize, c: char) -> (Vec<Token>, Lex) {
                 tokens,
                 Token {
                     at,
-                    kind: Kind::Close,
+                    lexeme: Lexeme::Close,
                 },
             ),
             Lex::Between,
@@ -254,7 +254,7 @@ fn tokens(source: &str) -> Result<Vec<Token>, Error> {
                     tokens,
                     Token {
                         at,
-                        kind: Kind::Literal(text),
+                        lexeme: Lexeme::Literal(text),
                     },
                 ),
                 Lex::Between,
@@ -288,7 +288,7 @@ fn tokens(source: &str) -> Result<Vec<Token>, Error> {
                         tokens,
                         Token {
                             at,
-                            kind: Kind::Word(text),
+                            lexeme: Lexeme::Word(text),
                         },
                     ),
                     i,
@@ -312,7 +312,7 @@ fn tokens(source: &str) -> Result<Vec<Token>, Error> {
                 lexed,
                 Token {
                     at,
-                    kind: Kind::Word(text),
+                    lexeme: Lexeme::Word(text),
                 },
             ),
             None,
@@ -417,15 +417,15 @@ fn place<'t>((open, top): Opened<'t>, form: Form<'t>) -> Opened<'t> {
 fn forms(tokens: &[Token]) -> (Vec<Form<'_>>, Option<usize>) {
     let ((open, top), stray) = match tokens.iter().try_fold(
         (Vec::new(), Vec::new()),
-        |(open, top): Opened<'_>, token| match &token.kind {
-            Kind::Open => ControlFlow::Continue((push(open, (token.at, Vec::new())), top)),
-            Kind::Word(text) => {
+        |(open, top): Opened<'_>, token| match &token.lexeme {
+            Lexeme::Open => ControlFlow::Continue((push(open, (token.at, Vec::new())), top)),
+            Lexeme::Word(text) => {
                 ControlFlow::Continue(place((open, top), Form::Word { at: token.at, text }))
             }
-            Kind::Literal(text) => {
+            Lexeme::Literal(text) => {
                 ControlFlow::Continue(place((open, top), Form::Literal { at: token.at, text }))
             }
-            Kind::Close => match open.split_last() {
+            Lexeme::Close => match open.split_last() {
                 None => ControlFlow::Break((top, token.at)),
                 Some(((at, items), outer)) => ControlFlow::Continue(place(
                     (outer.to_vec(), top),

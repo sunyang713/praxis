@@ -56,7 +56,7 @@ praxis assign px-1 ./mine
 Praxis names a machine by the SHA-256 of its bytes, so an edited file, or the same machine from a later release of Praxis, is another machine. The store still holds the earlier machine with its assignments and its verdicts, so after a change `praxis work` prints `nothing to work` and the new bytes judge nothing. A revision carries the earlier machine's assignments to the new one:
 
 ```sh
-praxis revise --machine ./mine --supersedes <the earlier machine's hash>
+praxis revise --machine ./mine --revises <the earlier machine's hash>
 ```
 
 SPEC says "An interface moves a person's tag along a machine's revisions", so the command also adds the new machine to each of your tags that trusts the earlier machine and your key. A tag that does not trust the earlier machine is left as it is.

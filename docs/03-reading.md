@@ -19,7 +19,7 @@ A store is a log of signed actions, and the log is the store's only state. Every
 | Action | Records |
 |---|---|
 | `claim` | A new claim |
-| `revise` | A revision of a claim or a machine, with what it supersedes |
+| `revise` | A revision of a claim or a machine, with what it revises |
 | `assign` | A standing order that a machine judge a claim |
 | `withdraw` | The end of one or more assignments |
 | `sign` | A machine's verdict on a claim, signed by whoever ran the machine |
@@ -30,7 +30,7 @@ A query, a diff, and the terminal interface each compute what they show from the
 
 A machine is any executable. It reads a claim's context on stdin and gives its verdict as an exit code: 0 accepts, 1 rejects, and any other code gives no verdict.
 
-Praxis names a machine by the SHA-256 of its bytes, so an edited script is a different machine. `praxis revise --machine <file> --supersedes <hash>` records the edit as a revision that takes over the earlier machine's assignments, and each tag that trusts the earlier machine then trusts the new one too.
+Praxis names a machine by the SHA-256 of its bytes, so an edited script is a different machine. `praxis revise --machine <file> --revises <hash>` records the edit as a revision that takes over the earlier machine's assignments, and each tag that trusts the earlier machine then trusts the new one too.
 
 ## Reconcile
 
@@ -84,7 +84,7 @@ A claim about code has the commit it was judged at as a premise, so a new commit
 |---|---|---|
 | The commit's machine accepts the premise, and git's machine accepts the claim with premises | Two `sign` actions | Yes |
 | Master moves to commit B, and git's hook writes commit B as a revision of commit A | `revise` actions for the premise and for the claim with premises, which is built again with the new premise | Yes, from commit A, until the new premise is accepted |
-| The commit's machine accepts the new premise | A `sign` action | No: commit A's claim is replaced, and the new claim with premises has no verdict |
+| The commit's machine accepts the new premise | A `sign` action | No: commit A's claim is revised, and the new claim with premises has no verdict |
 | Git's machine accepts the new claim with premises | A `sign` action | Yes |
 
 The verdicts on commit A stay in the log.
