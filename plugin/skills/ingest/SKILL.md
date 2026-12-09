@@ -56,14 +56,13 @@ Each command below runs in a shell, in the folder whose store the person uses.
    praxis trust --tag what-if <what-if> <entails> <solver>
    ```
    The person's own tag does not trust the what-if machine, so it reads the document as not accepted, and the tag `what-if` reads it as accepted.
-6. Set each proposition against the store, as the next section gives it.
-7. Run the work under the supposition, `praxis work --tag what-if`, and read the result, as the last section gives it.
-8. Correct the propositions:
+6. Run the work under the supposition, `praxis work --tag what-if`. It checks each proposition against the document, and the propositions together.
+7. Correct the propositions:
    - A claim `{document} ⇒ proposition` that a machine did not prove names a proposition that the document does not state. Revise that proposition so that the document states it, with `praxis revise "<proposition>" --revises <proposition>`. Each claim that names it as a premise is built again with the revision and keeps its assignments.
    - Where the claim of step 4 is not proved, the trace that `praxis work` printed for it says what the propositions leave out. Write the propositions it names as in steps 2 and 3, and write the claim of step 4 again with every proposition, as a revision of the earlier one: `praxis revise --premise ... --conclusion <document> --revises <earlier claim>`.
-   - Then set each new proposition against the store, and run step 7 again.
-
-The steps end when every claim of steps 3 and 4 is proved, or when a proposition stays not proved after one revision. Report what stays not proved to the person.
+   - Then run step 6 again. The corrections end when every claim of steps 3 and 4 is proved, or when a proposition stays not proved after one revision.
+8. Set each proposition against the store, and search, as the next two sections give them.
+9. Read the result, as the last section gives it.
 
 ## Setting a claim against the store
 
@@ -74,15 +73,53 @@ Each new proposition is set against every claim with a statement that the store 
    shasum -a 256 <what-if>
    praxis query --tag what-if '(minus (minus current (image (converse premise) *)) (image (converse assignment) "<what-if hash>"))'
    ```
-2. For each new proposition P and each other claim C in that list, taken as a pair once, write three claims and assign `entails` to each:
+2. For each new proposition P and each other claim C in that list, taken as a pair once, write three claims. Assign `entails` to the first two, and `entails` and `solver` to the NOT:
    ```sh
    praxis claim --premise <C> --conclusion <P>     # C gives P
    praxis claim --premise <P> --conclusion <C>     # P gives C
    praxis claim --premise <P> --premise <C>        # P and C are not both true
    ```
    Those that a machine proves are how P joins C. Where none is proved, P and C share nothing. A store of n such claims and a document of m propositions take three claims for each of m × n + m × (m − 1) / 2 pairs, so a shell loop over the pairs writes them.
-3. Write one NOT whose premises are every proposition and every claim the tag `what-if` reads as accepted, from `praxis query --tag what-if '(intersect accepted <the list above>)'`, and assign `solver` and `entails` to it. It finds claims that cannot all hold though every two of them can.
-4. After `praxis work --tag what-if`, where `solver` proved that NOT, its trace lists the statements that cannot all hold together. Write the NOT of exactly the claims it lists, and assign `solver` and `entails` to it. Where `entails` too proves it, the two machines agree.
+3. Run `praxis work --tag what-if`. A NOT of a pair that a machine proves puts both claims in a contradiction under the supposition. Where `entails` proves it and `solver` does not, the NOT is contested, and the two machines' traces say why each answered as it did.
+4. Search for claims that cannot all hold though every two of them can, as the next section gives it.
+
+## The search
+
+A NOT of three or more claims states what no NOT of two states. The search writes one NOT over many claims, and, where a machine proves it, halves its premises until no premise can be left out. A NOT proved over many claims would put every one of them in a contradiction, so the search's NOTs are assigned and worked under a key kept for the search, and only the tag `search` trusts that key. Only the smallest NOT the search finds is assigned under the person's key.
+
+1. Make the search's key and tag, once per folder. The tag starts with the person's key and machine, and takes the machines of the tag `what-if` and the search's key:
+   ```sh
+   ssh-keygen -t ed25519 -N '' -f <folder>/search-key
+   praxis trust --tag search <what-if> <entails> <solver> <folder>/search-key.pub
+   ```
+2. A check of a set of claims X writes the NOT of X under the search's key, assigns both machines to it, runs them, and reads whether the tag `search` accepts the NOT:
+   ```sh
+   praxis claim --key <folder>/search-key --premise <x1> --premise <x2> ...
+   praxis assign --key <folder>/search-key <that NOT> <solver>
+   praxis assign --key <folder>/search-key <that NOT> <entails>
+   praxis work --key <folder>/search-key --tag search '"<that NOT>"'
+   praxis query --tag search '(intersect accepted "<that NOT>")'
+   ```
+   The check passes when the last command prints the NOT, which either machine's proof makes so. A set checked before is read by the last command alone.
+3. Take as the search's claims every proposition of the document and every claim the tag `what-if` reads as accepted in the list of step 1 of the section above, `praxis query --tag what-if '(intersect accepted <that query>)'`. Leave out one claim of each NOT of two that step 3 above proved, since that conflict is found.
+4. Check the search's claims. Where the check does not pass, the search ends.
+5. Where `solver` proved the NOT, its trace lists the statements that cannot all hold together. Check exactly the claims it lists; where that check passes, they are the claims to halve, and otherwise all of the search's claims are.
+6. Halve them, as below, into the smallest NOT.
+7. Assign that NOT under the person's key, `praxis assign <the NOT> <solver>` and `praxis assign <the NOT> <entails>`, and run `praxis work --tag what-if`. Its claims are in a contradiction under the supposition.
+8. Leave out one claim of that NOT, and go to step 4 with the claims left, to find the next.
+
+### Halving
+
+Halving follows Junker's QuickXplain. `find(B, C)` returns the claims of C that, with the claims B, make a NOT from which no claim can be left out. A NOT checked with B alone is checked only where the step that called `find` added claims to B.
+
+1. Where the caller added claims to B and the check of B passes, return no claims.
+2. Where C holds one claim, return it.
+3. Split C into a first half C1 and a second half C2.
+4. Let D2 be `find(B and C1, C2)`, which has added C1 to B.
+5. Let D1 be `find(B and D2, C1)`, which has added D2 to B.
+6. Return D1 and D2.
+
+The smallest NOT is the claims that `find(no claims, the claims to halve)` returns. Write the order of the calls down as they are made: each call is one check at most, and a NOT of k claims among n is found in at most 2k·log₂(n/k) + 2k checks.
 
 ## A later version
 
@@ -99,6 +136,8 @@ A claim's id is the SHA-256 of its bytes, so the earlier version of a file is na
 | What the supposition makes worse: each claim newly in a contradiction, with its NOT and its provenance down to the document | `praxis diff --with what-if` |
 | The claims in a contradiction under the supposition | `praxis query --tag what-if contradiction` |
 | What a proposition joins | `praxis query --tag what-if '(intersect accepted (image (converse premise) "<proposition>"))'` |
-| What is still not proved | `praxis query --tag what-if '(minus current accepted)'` |
+| Where two machines disagree | `praxis query --tag what-if contested` |
+| The work still to do: no machine has proved the claim or failed to | `praxis query --tag what-if '(minus (minus current accepted) (image (converse reject) (image reject *)))'` |
+| What a machine ran on and did not prove | `praxis query --tag what-if '(intersect (minus current accepted) (image (converse reject) (image reject *)))'` |
 
-Report to the person each contradiction, with the statements that cannot all hold and the document each came from; each proposition the document check did not prove; and what each proposition gives or is given by among the store's claims. Not accepted never means false: a claim that no machine proved stays work to do.
+Report to the person each contradiction, with the statements that cannot all hold, the document each came from, and the machines that proved its NOT; each contested NOT, with both machines' traces; each proposition the document check did not prove; and what each proposition gives or is given by among the store's claims. Not accepted never means false: a claim that no machine proved stays work to do, and the claims of a pair that no machine joins share nothing.

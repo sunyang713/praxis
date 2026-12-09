@@ -13,7 +13,9 @@ The MCP server's tool `query` reads the store. `query {q}` takes a query, and `q
 |---|---|
 | A claim in the person's words | `(match "<words>")` |
 | What is accepted | `accepted` |
-| What is not yet accepted, the work still to do | `(minus current accepted)` |
+| What is not yet accepted | `(minus current accepted)` |
+| The work still to do: no machine has proved the claim or failed to | `(minus (minus current accepted) (image (converse reject) (image reject *)))` |
+| What a machine ran on and did not prove | `(intersect (minus current accepted) (image (converse reject) (image reject *)))` |
 | Claims a machine proved and another did not | `contested` |
 | Claims that cannot all stand, each the premise of an accepted NOT | `contradiction` |
 | The premises of a claim | `(image premise "px-N")` |
