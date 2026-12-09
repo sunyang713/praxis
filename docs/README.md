@@ -13,7 +13,7 @@ Each page covers one task or one topic, and [SPEC.md](../SPEC.md) holds the desi
 | [Machines](05-machines.md) | The machines an install holds, trusting and assigning one, a machine of your own, and a changed machine |
 | [Doing the work](06-working.md) | A worker, judging a claim yourself, and what a change made worse |
 | [A what-if](07-what-if.md) | Supposing a claim or a revision, in a second tag |
-| [Git](08-git.md) | Git's hook and a command machine |
+| [Git](08-git.md) | A commit as a claim, the commit's machine, git's machine, and git's hook |
 | [Claude Code and Codex](09-agents.md) | The MCP server and the plugin |
 | [The fleet sample](10-fleet.md) | A larger store, a change to it, and the diff |
 | [A change in the fleet](11-change.md) | The same change in SPEC's words, step by step, with its diff, its provenance, and what a person sees |

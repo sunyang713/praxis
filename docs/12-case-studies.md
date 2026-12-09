@@ -52,11 +52,11 @@ The way back is a new claim that pins the release, such as "release 8 runs commi
 
 ## Sources
 
-A claim about a source names the source's own number, in a premise or in its own statement, and the source's machine asks the source:
+A claim about a source names the source's own number, in a premise or in its own statement, and the source's machine asks the source. Where the source names a version by the hash of its bytes, as git names a commit, the premise is those bytes:
 
 | Field | The claim the graph holds | Its machine asks | The source's own number |
 |---|---|---|---|
-| Code | {master of praxis has reached commit A} ⇒ `run` takes a lease before it runs a machine | Git | The commit |
+| Code | {commit A, as the bytes git hashes for it} ⇒ In the repository at `/path/to/praxis`, `run` takes a lease before it runs a machine | Git | The commit's hash |
 | A wiki | {page 12 has reached revision 7} ⇒ the on-call engineer is paged within five minutes | The wiki | The revision |
 | A conversation | {session S has reached message 14} ⇒ the person asked that the release wait | The transcript | The message |
 | Metrology | The gauge read within tolerance at calibration 13 | The calibration record | The calibration |

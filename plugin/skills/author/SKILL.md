@@ -27,7 +27,7 @@ flowchart TD
 3. Propose premises that together give the claim. Write each premise with `mutate {statement}`, write the claim with premises with `mutate {premises: [...], conclusion: "px-N"}`, and assign it a machine with `mutate {id, machine}`.
 4. Take each premise in turn:
    - A claim the store holds is named by its px-N.
-   - A proposition about a repository's code is the conclusion of a claim with premises whose one premise is the repository's commit claim, and git's machine is assigned to that claim with premises.
+   - A proposition about a repository's code names the repository's folder between backticks, and is the conclusion of a claim with premises whose one premise is the repository's commit. Git's machine is assigned to that claim with premises.
    - A statement that only the person can judge is assigned to the person's machine with `mutate {id, machine}`, where `machine` is the hash that each reply's first line gives after "your machine is". The person judges it with `praxis work` in a terminal.
    - Any other premise is not accepted, and step 1 takes it.
 5. Where a claim just written cannot stand with claims the store holds, write the NOT of them with `mutate {premises: [...]}` and assign `follows` to it.
@@ -40,13 +40,22 @@ A machine reads a claim's statements and nothing else, so a statement names each
 
 Every claim with no premises that the loop writes, other than the claim the person acts on, joins the claims the store holds: as a premise of a claim with premises, which is AND; as the premise of a second claim with the same conclusion, which is OR; or under a NOT. A claim that joins in none of these ways is not written.
 
-The author writes a revision, `mutate` with `supersedes`, only where the person says what moved, or where a machine rejected a claim with premises because a section now states other propositions. Git's hook alone revises a repository's commit claim.
+The author writes a revision, `mutate` with `supersedes`, only where the person says what moved, or where a machine rejected a claim with premises because a section now states other propositions. Git's hook alone revises a repository's commit.
 
 ## A repository
 
-A repository enters the store as one claim, `<branch> of <repository> has reached commit <hash>`, where `<repository>` is what `git -C <folder> rev-parse --path-format=absolute --git-common-dir` prints and `<hash>` is what `git -C <folder> rev-parse <branch>` prints. Before writing one, the author searches with `query {q: "(intersect current (match \"<branch> of <repository> has reached commit\"))"}` and names the claim the store holds, since git's hook revises that claim when the branch moves. The author writes a new one only where the store holds none, and assigns git's machine to it.
+A repository enters the store as one claim: the commit at a branch's tip, whose statement is the bytes git hashes for that commit. The person writes the first one when setting the repository up, and git's hook writes each later one as a revision, so the author writes none and finds the claim by its id:
 
-A document in a repository, such as SPEC.md, enters one section at a time. The claim the person acts on is `What the section "<heading>" of <file> says is so`. Its premises are the repository's commit claim and each proposition the section states, each a statement of its own. Git's machine is assigned to it: the machine reads the file at that commit and judges whether those propositions are what the section states. Step 1 then takes each proposition.
+| The repository uses | The claim's id is what this prints |
+|---|---|
+| SHA-256 | `git -C <folder> rev-parse <branch>` |
+| SHA-1 | `{ printf 'commit %s\0' "$(git -C <folder> cat-file -s <branch>)"; git -C <folder> cat-file commit <branch>; } \| shasum -a 256` |
+
+`git -C <folder> rev-parse --show-object-format` prints which the repository uses, and `query {id: "<id>"}` returns the claim. Where the store holds no claim with that id, the repository is not set up or the store is behind the branch: the author tells the person so and writes no claim about the code.
+
+A claim about the code names the repository's folder in its own words, as an absolute path between backticks, such as ``In the repository at `<folder>`, the function `run` takes a lease``. Git's machine finds the repository by that path and reads the files of the commit in the premise.
+
+A document in a repository, such as SPEC.md, enters one section at a time. The claim the person acts on is ``What the section "<heading>" of <file> in the repository at `<folder>` says is so``. Its premises are the repository's commit and each proposition the section states, each a statement of its own. Git's machine is assigned to it: the machine reads the file at that commit and judges whether those propositions are what the section states. Step 1 then takes each proposition.
 
 ## The machines
 
@@ -55,9 +64,9 @@ The machines are files in the install's folder `libexec/praxis/`, and `mutate {i
 | Machine | Its file | It judges |
 |---|---|---|
 | `follows` | `libexec/praxis/follows` | a claim with premises, and a NOT, from the premises' statements alone |
-| git's machine | `libexec/praxis/git` | a repository's commit claim, and a claim with premises that names one commit claim, by reading the files of that commit |
-| a command machine | a copy of `libexec/praxis/command` whose last line is `command: <command>` | a claim with premises whose one premise is a commit claim, by running its command in the files of that commit; exit 0 accepts |
+| git's machine | `libexec/praxis/git` | a claim with premises one of which is a commit, whose other words name the repository's folder, by reading the files of that commit |
+| the commit's machine | a file the person made from `libexec/praxis/commit` and a key's id | a commit, from the commit's signature; the person assigns it when setting the repository up, and the author does not |
 | `oracle` | `libexec/praxis/oracle` | a claim with no premises, from its statement alone; it rejects what it cannot tell |
 | the person's machine | none: the hash in each reply's first line | any claim, by showing the claim to the person at a terminal and asking |
 
-A command machine runs its command on the worker's computer, so the author makes one only for a command the person names. An assignment to a machine that the person's tag does not trust is written, and the reply says so and gives the `praxis trust` command. A worker runs that machine only once the person has run that command, and the author's report gives it to the person.
+An assignment to a machine that the person's tag does not trust is written, and the reply says so and gives the `praxis trust` command. A worker runs that machine only once the person has run that command, and the author's report gives it to the person.

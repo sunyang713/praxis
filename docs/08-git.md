@@ -1,99 +1,104 @@
 # Git
 
-A repository enters a store as one claim about a branch's commit. Git's machine judges that claim, git's hook revises it each time the branch moves, and a command machine judges claims about the code at that commit.
+A repository enters a store as one claim: the commit at a branch's tip, stated as the bytes git hashes for it. The commit's machine accepts that claim when the key it carries signed the commit, git's hook revises the claim each time the branch moves, and git's machine judges claims about the code at that commit.
 
 ```mermaid
 flowchart BT
-  C["master of /path/to/repository has reached commit A"]
+  C["The commit at master's tip, as git's bytes"]
   G(["⇒"])
-  T["The tests of the repository pass"]
+  T["In the repository at `/path/to/repository`, the function `run` takes a lease"]
   C --> G --> T
 ```
 
-The box at the bottom is the commit claim, which git's machine judges. The ⇒ is a claim with premises, which a command machine judges by running the tests in the files of commit A.
+The box at the bottom is the commit's claim, which the commit's machine judges. The ⇒ is a claim with premises, which git's machine judges by reading the files of that commit.
 
-## The commit claim
+## The commit's claim
 
-The commit claim's statement has one form, and the machines read it:
+The statement of a commit's claim is the bytes git hashes for the commit: the word `commit`, a space, the commit's length in bytes, a zero byte, and the commit as `git cat-file commit` prints it. This command writes the claim for the commit at master's tip:
 
-```text
-<branch> of <repository> has reached commit <hash>
+```sh
+{ printf 'commit %s\0' "$(git cat-file -s master)"; git cat-file commit master; } | praxis claim --store <store>
 ```
 
-| Part | Holds |
+A claim's id is the SHA-256 of its statement, so the command prints one of two ids:
+
+| The repository uses | The claim's id is |
 |---|---|
-| `<branch>` | The branch's name, with no spaces |
-| `<repository>` | The path that `git rev-parse --path-format=absolute --git-common-dir` prints in the repository |
-| `<hash>` | The commit's full hash, 40 or 64 hex digits |
+| SHA-256 | The commit's hash, which `git rev-parse master` prints |
+| SHA-1 | The SHA-256 of the same bytes, which differs from the commit's hash |
+
+## The commit's machine
+
+The commit's machine is the file `$PREFIX/libexec/praxis/commit` followed by the id of one key, where `$PREFIX` is [the install's directory](01-install.md#what-an-install-holds). It accepts a commit that the key signed, and it tells that from the statement alone. SPEC says the machine "stands for whoever holds the key and lets a commit into the repository, as a person's machine stands for a person", so a tag trusts it once for every commit the key signs.
+
+A key's id is the SHA-256 of the public key, in hex. These commands make the machine for the key that git signs commits with, here `~/.ssh/id_ed25519.pub`:
+
+```sh
+{ cat $PREFIX/libexec/praxis/commit; awk '{printf "%s", $2}' ~/.ssh/id_ed25519.pub | base64 -d | shasum -a 256 | cut -c 1-64 | tr -d '\n'; } > commit-machine
+chmod +x commit-machine
+```
+
+| The claim's statement | Verdict |
+|---|---|
+| A commit with an SSH signature of the key the machine carries | Accept |
+| A commit with no signature, with another key's signature, or with a signature that is not SSH's | Reject |
+| Any other statement | None |
+
+The file as installed carries no key and gives no verdict. The checks a repository runs before a commit exists, such as its tests and its lint, are the work of whoever holds the key, and Praxis records none of them: the signed commit is their result.
 
 ## Git's machine
 
-Git's machine is `$PREFIX/libexec/praxis/git`, where `$PREFIX` is [the install's directory](01-install.md#what-an-install-holds). It judges two kinds of claim:
+Git's machine is `$PREFIX/libexec/praxis/git`. It judges a claim with premises, one of which is a commit's claim:
 
-| Claim | The machine | Accepts when |
-|---|---|---|
-| A commit claim | Runs `git merge-base --is-ancestor <hash> refs/heads/<branch>` in the repository | The commit is in the branch's history |
-| A claim with premises, one of which is a commit claim | Puts the commit's files in a temporary directory and asks a model, which may read the files and nothing else | The model is sure that the conclusion holds of that code, taking the other premises as true |
+| Step | What the machine does |
+|---|---|
+| Finds the repository | Reads each absolute path between backticks in the conclusion and the other premises, and takes the first folder that is a repository holding the commit |
+| Reads the code | Puts the commit's files in a temporary directory |
+| Judges | Asks a model, which may read those files and nothing else, whether the conclusion holds of that code, taking the other premises as true |
 
-It gives no verdict on any other claim. The second kind needs Claude Code's `claude` on `PATH`.
+A claim about code therefore names its repository's folder in its own words, as the conclusion in the diagram does. The machine gives no verdict on a claim with no commit among its premises, or one whose words name no folder that holds the commit. It needs Claude Code's `claude` on `PATH`.
 
 ## Setting up a repository
 
-The hook revises a commit claim that the store already holds, so the first commit claim is written by hand. Run these in the repository, with the store's directory for `<store>`:
+The hook revises a commit's claim that the store already holds, so the first one is written by hand. Run these in the repository, with the store's directory for `<store>` and the file made above for `commit-machine`:
 
 ```sh
-praxis claim --store <store> "master of $(git rev-parse --path-format=absolute --git-common-dir) has reached commit $(git rev-parse master)"
-praxis assign --store <store> <the claim> $PREFIX/libexec/praxis/git
-praxis trust $PREFIX/libexec/praxis/git
+{ printf 'commit %s\0' "$(git cat-file -s master)"; git cat-file commit master; } | praxis claim --store <store>
+praxis assign --store <store> <the claim> commit-machine
+praxis trust commit-machine $PREFIX/libexec/praxis/git
+praxis work --store <store>
 git config praxis.store <store>
-git config praxis.machine $PREFIX/libexec/praxis/git
+git config praxis.branch master
 cp $PREFIX/share/praxis/git/reference-transaction "$(git rev-parse --git-common-dir)/hooks/reference-transaction"
 ```
 
-`<the claim>` is the commit claim's number in the store, such as `px-1`. `praxis trust` adds git's machine to the tag `default`; a tag that does not trust the machine reads none of its assignments, so the hook finds no claim to revise and `praxis work` judges none. With `praxis.tag` set, the same command takes `--tag` and that tag's name. An install holds the hook file at `$PREFIX/share/praxis/git/reference-transaction`, a copy of [`machines/git/reference-transaction`](../machines/git/reference-transaction), and git runs it only when it is executable.
+`<the claim>` is the id that `praxis claim` printed. `praxis trust` adds both machines to the tag `default`, and `praxis work` runs the commit's machine, which accepts the commit. An install holds the hook file at `$PREFIX/share/praxis/git/reference-transaction`, a copy of [`machines/git/reference-transaction`](../machines/git/reference-transaction), and git runs it only when it is executable.
 
 | Setting | Holds | Without it |
 |---|---|---|
 | `praxis.store` | The store's directory | The hook does nothing |
-| `praxis.machine` | The file of git's machine | The hook fails |
-| `praxis.tag` | The tag the hook reads the store with | The tag `default` |
+| `praxis.branch` | The name of the one branch the hook follows | The hook does nothing |
 
 ## What the hook does
 
-Git runs the hook after each change to a branch. For each branch that moved, the hook finds the current commit claims of that branch that are assigned to git's machine, and it writes one revision that supersedes them: the same statement with the new commit's hash.
+Git runs the hook after each change to a branch. When the branch that `praxis.branch` names moves, the hook writes the commit at the new tip as a revision of the commit at the earlier tip. It reads no parent and walks no history, and a change to any other branch writes nothing.
 
-The hook writes no first claim and no assignment. A branch with no commit claim in the store, or with one that is not assigned to git's machine, is left alone.
+| After the hook | Reading |
+|---|---|
+| Before a worker runs | The new commit's claim is not accepted, and the earlier commit's claim is still current beside it |
+| After `praxis work` | The commit's machine has accepted the new commit's claim, the earlier one is replaced, and each claim about the code is built again with the new commit and has no verdict |
+
+The hook writes revisions and starts no worker, so [`praxis work`](06-working.md) does both judgments. The hook writes no first claim: where the store does not hold the earlier tip's claim, `praxis revise` refuses, the hook prints the refusal, and the commit stands. A branch moved back to a commit it was at before reads both commits' claims as current, as SPEC states of [a restatement](../SPEC.md#replaced-and-current).
 
 [Truth over time](03-reading.md#truth-over-time) shows what a reader sees as the branch moves.
 
-The hook writes revisions and starts no worker. After a commit, each claim about the code is built again and has no verdict, and [`praxis work`](06-working.md) judges it.
-
 ## After an upgrade of Praxis
 
-The hook finds a repository's commit claims by the hash of the file that `praxis.machine` names. A later release of Praxis installs git's machine with other bytes, so the hook finds no claim and writes nothing until the new machine is a revision of the earlier one, which each tag that trusts the earlier one then trusts too:
+The commit's machine is a file made from the installed `commit`, and a store keeps the bytes it was given, so an upgrade changes neither. To judge with a later release's machines, make `commit-machine` again and write each new file as a revision of the earlier machine, which each tag that trusts the earlier one then trusts too:
 
 ```sh
+praxis revise --store <store> --machine commit-machine --supersedes <the earlier machine's hash>
 praxis revise --store <store> --machine $PREFIX/libexec/praxis/git --supersedes <the earlier machine's hash>
 ```
 
-[A changed machine](05-machines.md#a-changed-machine) shows how to find the earlier machine's hash and what each tag then reads.
-
-## A command machine
-
-A command machine runs one shell command in the files of a commit, and accepts when the command exits 0. It is a copy of `$PREFIX/libexec/praxis/command` whose last line is `command: <command>`:
-
-```sh
-cp $PREFIX/libexec/praxis/command tests-pass
-printf '\ncommand: make test\n' >> tests-pass
-```
-
-The command is part of the machine's bytes, so a machine with another command is another machine with another hash.
-
-A command machine judges one shape of claim: a claim with a conclusion whose one premise is a commit claim. It gives no verdict on any other claim.
-
-| The command | Verdict |
-|---|---|
-| Exits 0 | Accept |
-| Exits with any other code | Reject |
-
-The machine sends the command's output to its trace.
+[A changed machine](05-machines.md#a-changed-machine) shows how to find an earlier machine's hash and what each tag then reads.

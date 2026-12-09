@@ -30,7 +30,7 @@ Three events leave claims for a worker:
 |---|---|
 | A new assignment | The claim, unsigned |
 | A revision of a claim | The revision, and each claim built again with it, unsigned for each machine that was assigned to the claim it came from |
-| A commit, in a repository with [git's hook](08-git.md) | The commit claim's revision and each claim about the code, built again |
+| A commit, in a repository with [git's hook](08-git.md) | The new commit's claim, which is a revision of the earlier commit's, and each claim about the code, built again |
 
 One key signs one verdict of one machine on one claim, and the log refuses a second, so a worker never judges a claim twice. A machine that judges wrongly is [revised](05-machines.md#a-changed-machine).
 
