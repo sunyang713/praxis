@@ -15,13 +15,15 @@ pub fn context(claims: &BTreeMap<String, Claim>, claim: &str) -> Option<Vec<u8>>
             .map(|conclusion| statement(conclusion).map(|text| ("conclusion", text)))
             .collect::<Option<Vec<_>>>()?;
         Some(
-            std::iter::once(("statement", named.statement.as_slice()))
-                .chain(premises)
-                .chain(conclusion)
-                .flat_map(|(head, value)| {
-                    [format!("{head} {}\n", value.len()).as_bytes(), value].concat()
-                })
-                .collect(),
+            match premises.as_slice() {
+                [] => vec![("statement", named.statement.as_slice())],
+                [..] => premises.into_iter().chain(conclusion).collect(),
+            }
+            .into_iter()
+            .flat_map(|(head, value)| {
+                [format!("{head} {}\n", value.len()).as_bytes(), value].concat()
+            })
+            .collect(),
         )
     })
 }

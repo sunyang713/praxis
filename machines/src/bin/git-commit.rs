@@ -73,14 +73,16 @@ fn main() -> ExitCode {
                         .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(byte))
                 })
                 .map(|key| String::from_utf8_lossy(key).into_owned());
-            let claim = praxis_machines::context(&context)
-                .filter(|claim| claim.premises.is_empty() && claim.conclusion.is_none());
+            let statement = match praxis_machines::context(&context) {
+                Some(praxis_machines::Context::Stated(statement)) => Some(statement),
+                Some(praxis_machines::Context::Premised { .. }) | None => None,
+            };
             Ok(
                 match (
                     key,
-                    claim
-                        .as_ref()
-                        .and_then(|claim| praxis_machines::commit(&claim.statement)),
+                    statement
+                        .as_deref()
+                        .and_then(praxis_machines::commit),
                 ) {
                     (None, _) => (
                         2,

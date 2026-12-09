@@ -15,11 +15,13 @@ fn main() -> ExitCode {
         .bytes()
         .collect::<std::io::Result<Vec<u8>>>()
         .and_then(|bytes| match praxis_machines::context(&bytes) {
-            Some(claim) if !claim.premises.is_empty() => {
-                let statements: Vec<String> = claim
-                    .premises
+            Some(praxis_machines::Context::Premised {
+                premises,
+                conclusion,
+            }) => {
+                let statements: Vec<String> = premises
                     .iter()
-                    .chain(&claim.conclusion)
+                    .chain(&conclusion)
                     .map(|statement| String::from_utf8_lossy(statement).into_owned())
                     .collect();
                 let translated = praxis_machines::answer(
@@ -86,7 +88,7 @@ fn main() -> ExitCode {
                                 .iter()
                                 .enumerate()
                                 .map(|(at, assertion)| {
-                                    match (at < claim.premises.len(), at + 1) {
+                                    match (at < premises.len(), at + 1) {
                                         (true, named) => {
                                             format!("(assert (! {assertion} :named s{named}))\n")
                                         }
@@ -134,7 +136,7 @@ fn main() -> ExitCode {
                                             .and_then(|number| number.parse::<usize>().ok())
                                             .and_then(|number| {
                                                 statements.get(number - 1).map(|statement| {
-                                                    match number <= claim.premises.len() {
+                                                    match number <= premises.len() {
                                                         true => {
                                                             format!("premise {number}: {statement}\n")
                                                         }
@@ -163,7 +165,9 @@ fn main() -> ExitCode {
                     }
                 }
             }
-            _ => Ok((2, "solver proves a claim with premises".to_owned())),
+            Some(praxis_machines::Context::Stated(_)) | None => {
+                Ok((2, "solver proves a claim with premises".to_owned()))
+            }
         })
         .unwrap_or_else(|e| (2, format!("solver: {e}")));
     eprintln!("{trace}");

@@ -23,7 +23,7 @@ The context is a sequence of records, each a word, a space, the length of the va
 
 | Record | Holds | Present |
 |---|---|---|
-| `statement` | the claim's statement | always; empty for a claim with premises |
+| `statement` | the claim's statement | for a claim with no premises |
 | `premise` | one premise's statement | once for each premise, in the order of the premises' ids |
 | `conclusion` | the conclusion's statement | when the claim has a conclusion |
 
@@ -34,10 +34,9 @@ statement 9
 2 + 2 = 4
 ```
 
-The context of a claim with premises, `{a, b} ⇒ c`, holds an empty `statement` record, a `premise` record for each premise, and a `conclusion` record. The context of a NOT, `{a, b}` with no conclusion, holds the same records without the `conclusion` record:
+The context of a claim with premises, `{a, b} ⇒ c`, holds a `premise` record for each premise and a `conclusion` record. The context of a NOT, `{a, b}` with no conclusion, holds the same records without the `conclusion` record:
 
 ```text
-statement 0
 premise 26
 Alice is in New York today
 premise 44
@@ -47,7 +46,6 @@ Alice meets the client in New York today
 ```
 
 ```text
-statement 0
 premise 26
 Alice is in New York today
 premise 24

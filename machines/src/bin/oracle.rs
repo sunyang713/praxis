@@ -11,20 +11,18 @@ fn main() -> ExitCode {
                 &context,
                 "claude-haiku-5-5",
                 "low",
-                |claim| {
-                    praxis_machines::premised(claim).or_else(|| {
-                        (claim.premises.is_empty()
-                            && claim.conclusion.is_none()
-                            && !claim.statement.is_empty())
-                        .then(|| {
+                |claim| match claim {
+                    praxis_machines::Context::Stated(statement) => {
+                        (!statement.is_empty()).then(|| {
                             format!(
                                 "{} It is proved when what the claim states is so, and not \
                                  proved when it is not.\n\nClaim: {}\n",
                                 praxis_machines::ASKED,
-                                String::from_utf8_lossy(&claim.statement)
+                                String::from_utf8_lossy(statement)
                             )
                         })
-                    })
+                    }
+                    praxis_machines::Context::Premised { .. } => praxis_machines::premised(claim),
                 },
                 "oracle proves a statement, premises with a conclusion, or a NOT",
             )

@@ -42,22 +42,26 @@ fn main() -> ExitCode {
         .bytes()
         .collect::<std::io::Result<Vec<u8>>>()
         .and_then(|context| {
-            let claim = praxis_machines::context(&context);
+            let claim = match praxis_machines::context(&context) {
+                Some(praxis_machines::Context::Premised {
+                    premises,
+                    conclusion,
+                }) => Some((premises, conclusion)),
+                Some(praxis_machines::Context::Stated(_)) | None => None,
+            };
             let commits: Vec<(&Vec<u8>, &[u8])> = claim
                 .iter()
-                .flat_map(|claim| &claim.premises)
+                .flat_map(|(premises, _)| premises)
                 .filter_map(|premise| praxis_machines::commit(premise).map(|body| (premise, body)))
                 .collect();
             match (claim.as_ref(), commits.as_slice()) {
-                (Some(claim), [(premise, commit)]) => {
-                    let others: Vec<String> = claim
-                        .premises
+                (Some((premises, conclusion)), [(premise, commit)]) => {
+                    let others: Vec<String> = premises
                         .iter()
                         .filter(|other| other != premise)
                         .map(|other| String::from_utf8_lossy(other).into_owned())
                         .collect();
-                    let conclusion = claim
-                        .conclusion
+                    let conclusion = conclusion
                         .as_ref()
                         .map(|conclusion| String::from_utf8_lossy(conclusion).into_owned());
                     let looked = others

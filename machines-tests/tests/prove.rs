@@ -9,7 +9,7 @@ const ORACLE: &str = "oracle";
 
 const GIT_ENTAILS: &str = "git-entails";
 
-const GIVES: &str = "statement 0\npremise 23\nThe fleet has 100 nodes\
+const GIVES: &str = "premise 23\nThe fleet has 100 nodes\
                      premise 22\nEach node serves 1,000conclusion 19\nCapacity is 100,000";
 
 fn built(machine: &str) -> PathBuf {
@@ -119,12 +119,7 @@ fn entails_asks_the_model_with_no_tools_and_reads_whether_it_proved_from_the_rep
 fn entails_asks_of_a_not_whether_its_premises_can_all_hold() {
     let unproving = model("not", &replied(Answer::NotProved));
     assert_eq!(
-        run(
-            ENTAILS,
-            &unproving,
-            "statement 0\npremise 6\nx is 2premise 6\nx is 3"
-        )
-        .0,
+        run(ENTAILS, &unproving, "premise 6\nx is 2premise 6\nx is 3").0,
         Some(1)
     );
     let asked = std::fs::read_to_string(unproving.join("asked")).unwrap();
@@ -195,7 +190,7 @@ fn oracle_asks_the_model_with_no_tools_of_a_claim_with_a_statement() {
     );
     assert_eq!(run(ORACLE, &proving, GIVES).0, Some(0));
     assert_eq!(
-        run(ORACLE, &proving, "statement 0\nconclusion 1\nc"),
+        run(ORACLE, &proving, "conclusion 1\nc"),
         (
             Some(2),
             "oracle proves a statement, premises with a conclusion, or a NOT\n".to_owned()
@@ -234,11 +229,7 @@ fn solver_asks_for_a_translation_and_proves_a_not_whose_assertions_the_solver_ca
         &translated("(declare-const x Int)", &["(= x 2)", "(= x 3)"]),
     );
     solving(&dir, "unsat\\n(s1 s2)\\n");
-    let (code, trace) = run(
-        SOLVER,
-        &dir,
-        "statement 0\npremise 6\nx is 2premise 6\nx is 3",
-    );
+    let (code, trace) = run(SOLVER, &dir, "premise 6\nx is 2premise 6\nx is 3");
     assert!(
         code == Some(0)
             && trace.starts_with(
@@ -270,7 +261,6 @@ fn solver_denies_the_conclusion_and_does_not_prove_a_claim_the_solver_can_satisf
         SOLVER,
         &dir,
         &[
-            record("statement", ""),
             record("premise", "y is above 1"),
             record("premise", "y is below 9"),
             record("conclusion", "y is 4"),
@@ -290,7 +280,7 @@ fn solver_denies_the_conclusion_and_does_not_prove_a_claim_the_solver_can_satisf
 
 #[test]
 fn solver_gives_nothing_to_sign_on_an_error_before_the_result_a_short_translation_or_no_premises() {
-    let not = "statement 0\npremise 6\nx is 2premise 6\nx is 3";
+    let not = "premise 6\nx is 2premise 6\nx is 3";
     let erred = model(
         "solver-erred",
         &translated("(declare-const x Int)", &["(= x 2", "(= x 3)"]),
@@ -370,7 +360,6 @@ fn git_entails_asks_the_model_of_the_code_at_the_premises_commit_in_a_folder_it_
             GIT_ENTAILS,
             searched(&proving, &path),
             &[
-                record("statement", ""),
                 record("premise", &commit),
                 record("conclusion", &conclusion),
             ]
@@ -411,12 +400,7 @@ fn git_entails_gives_nothing_to_sign_on_a_claim_that_names_no_commit_or_no_folde
         run(
             GIT_ENTAILS,
             searched(&unasked, &path),
-            &[
-                record("statement", ""),
-                record("premise", premise),
-                record("conclusion", conclusion),
-            ]
-            .concat(),
+            &[record("premise", premise), record("conclusion", conclusion)].concat(),
         )
     };
     let named = format!("In the repository at `{}`, run is safe", dir.display());
