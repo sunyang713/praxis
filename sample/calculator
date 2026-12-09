@@ -1,0 +1,25 @@
+#!/usr/bin/env sh
+exec env LC_ALL=C awk '
+BEGIN {
+  RS = "\001"
+  while ((getline chunk) > 0) text = text chunk
+  while (length(text) > 0) {
+    split(substr(text, 1, index(text, "\n") - 1), header, " ")
+    value = substr(text, index(text, "\n") + 1, header[2])
+    text = substr(text, index(text, "\n") + 1 + header[2])
+    gsub(",", "", value)
+    split(value, word, " ")
+    if (header[1] == "premise" && value ~ /^The fleet has [0-9]+ nodes$/) nodes = word[4]
+    if (header[1] == "premise" && value ~ /^Each node of the fleet has a capacity of [0-9]+ requests a second$/) each = word[10]
+    if (header[1] == "premise" && value ~ /^The fleet.s capacity is the sum of the capacities of its nodes$/) summed = 1
+    if (header[1] == "premise" && value ~ /^The fleet.s capacity is [0-9]+ requests a second$/) capacity = word[5]
+    if (header[1] == "premise" && value ~ /^The fleet.s peak load is [0-9]+ requests a second$/) peak = word[6]
+    if (header[1] == "premise" && value ~ /^A fleet serves any load that does not exceed its capacity$/) serves = 1
+    if (header[1] == "conclusion" && value ~ /^The fleet.s capacity is [0-9]+ requests a second$/) claimed = word[5]
+    if (header[1] == "conclusion" && value ~ /^The fleet serves its peak load$/) asked = 1
+  }
+  if (summed && nodes != "" && each != "" && claimed != "") exit (nodes * each == claimed) ? 0 : 1
+  if (serves && asked && capacity != "" && peak != "") exit (peak <= capacity) ? 0 : 1
+  exit 2
+}
+'

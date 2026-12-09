@@ -4,6 +4,7 @@ A store's claims form a graph. A claim is either a statement, such as "2 + 2 = 4
 
 ```mermaid
 flowchart LR
+  accTitle: AND, OR, and NOT as claims
   subgraph and["AND: one claim with two premises"]
     a1["a"] --> k1(["{a, b} ⇒ c"])
     b1["b"] --> k1
@@ -21,7 +22,7 @@ flowchart LR
   end
 ```
 
-A rectangle is a claim with a statement, a rounded box is a claim with premises and a conclusion, and a hexagon is a NOT. Each arrow runs from a premise to the claim that names it, and from a claim with premises to its conclusion.
+A rectangle is a claim with a statement, a rounded box is a claim with premises and a conclusion, and a hexagon is a NOT. Each arrow runs from a premise to the claim that names it, and from a claim with premises to its conclusion. The diagram is drawn by hand, and its claims have no color, since it shows shapes and no reading.
 
 ## The shapes of a claim
 

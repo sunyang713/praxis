@@ -2,6 +2,24 @@
 
 The `praxis` command writes claims, the statements that a store holds, and assignments, which ask that a machine run on a claim; it runs the machines, and it reads the store. `praxis help` prints every command with the command's options, `praxis help <command>` describes one command, and `man praxis` shows the manual page, which holds every description. `--help` after any command prints what `praxis help` prints and writes nothing. To write a statement that begins with `-`, put `--` before the statement, as in `praxis claim -- "-40 is where Celsius meets Fahrenheit"`. `praxis` refuses any other argument that begins with `-` and names no option.
 
+```mermaid
+flowchart LR
+  accTitle: What each command writes and reads
+  claim[/"praxis claim"/] -->|writes a claim action| log[("the store's log of actions")]
+  revise[/"praxis revise"/] -->|writes claim and revise actions| log
+  assign[/"praxis assign"/] -->|writes an assign action| log
+  withdraw[/"praxis withdraw"/] -->|writes a withdraw action| log
+  work[/"praxis work"/] -->|runs| machine[["each machine that the tag trusts"]]
+  work -->|writes a sign action for each exit 0 or 1| log
+  mcp[/"praxis mcp"/] -->|writes claim, revise, and assign actions for a session| log
+  trust[/"praxis trust, praxis distrust"/] -->|writes| tag[/"a tag: a file of ~/.config/praxis/tags/"/]
+  log -->|read by| read[/"praxis query, praxis diff, praxis tui, praxis view, praxis mcp"/]
+  tag -->|read by| read
+  tag -->|read by| work
+```
+
+Each arrow is labeled with what it does: a command writes to the store's log or to a tag, `praxis work` runs the machines that the tag trusts, and the reading commands read the log with a tag. A tag is a file outside the store, so `praxis trust` changes what a reading counts and writes nothing to the log. The parallelograms are commands and a tag's file, the cylinder is the store's log, and the box with doubled sides is a machine; the diagram is drawn by hand.
+
 ## Writing
 
 | Command | Writes |

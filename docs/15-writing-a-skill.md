@@ -4,18 +4,21 @@ A skill is a file of steps, `SKILL.md`, which a model's session loads when a tas
 
 ```mermaid
 flowchart LR
-  K["a skill: SKILL.md"]
-  S["a model's session"]
-  W["writes: claim, revise, assign"]
-  P["praxis work: machines run, exits signed"]
-  R["reads: query, diff"]
+  accTitle: A skill, the session that loads it, and the session's writes and reads
+  K[/"a skill: SKILL.md"/]
+  S(("a model's session"))
+  W[/"writes: claim, revise, assign"/]
+  P[/"praxis work: machines run, exits signed"/]
+  R[/"reads: query, diff"/]
   K -->|loaded by its description| S
-  S --> W
-  S --> P
-  S --> R
-  W --> P
-  P --> R
+  S -->|makes| W
+  S -->|runs| P
+  S -->|makes| R
+  W -->|gives work to| P
+  P -->|changes what is read by| R
 ```
+
+The circle is the agent, a model's session; the parallelograms are the skill's file and the session's writes, work, and reads, and each arrow names its relation. The diagram is drawn by hand.
 
 ## What a skill holds
 

@@ -4,20 +4,58 @@ A claim never changes once it is written, because its id is the hash of its byte
 
 ```mermaid
 flowchart LR
-  subgraph before["Before the revision"]
-    n1["The fleet has 100 nodes"] --> k1(["{fleet size, load per node} ⇒ capacity"])
-    p1["Each node serves 1,000 requests a second"] --> k1
-    k1 --> c1["Capacity is 100,000"]
-  end
-  subgraph after["After the revision and its work"]
-    n2["The fleet has 10 nodes"] --> k2(["built again: not proved"])
-    p2["Each node serves 1,000 requests a second"] --> k2
-    k2 -.-> c2["Capacity is 100,000: no longer follows"]
-  end
-  n1 -. "revised by" .-> n2
+  accTitle: Before the revision
+  px1["px-1: The fleet has 100 nodes"]:::accepted
+  px2["px-2: Each node of the fleet has a capacity of 1,000 requests a second"]:::accepted
+  px3["px-3: The fleet's capacity is the sum of the capacities of its nodes"]:::accepted
+  px4["px-4: The fleet's capacity is 100,000 requests a second"]:::accepted
+  px5(["px-5"]):::accepted
+  whatif[["what-if"]]
+  calculator[["calculator"]]
+  px1 --> px5
+  px2 --> px5
+  px3 --> px5
+  px5 --> px4
+  px1 ---|proved| whatif
+  px2 ---|proved| whatif
+  px3 ---|proved| whatif
+  px5 ---|proved| calculator
+  classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
 ```
 
-The two halves show one store before and after "the fleet has 10 nodes" revises "the fleet has 100 nodes". The claim with premises is built again with the new fleet size, a calculator does not prove the claim built again, and the capacity no longer follows. A dashed arrow is a revision or a conclusion that does not follow.
+```mermaid
+flowchart LR
+  accTitle: After the revision and its work
+  px1["px-1: The fleet has 100 nodes"]:::revised
+  px2["px-2: Each node of the fleet has a capacity of 1,000 requests a second"]:::accepted
+  px3["px-3: The fleet's capacity is the sum of the capacities of its nodes"]:::accepted
+  px4["px-4: The fleet's capacity is 100,000 requests a second"]:::notaccepted
+  px5(["px-5"]):::accepted
+  px10["px-10: The fleet has 10 nodes"]:::accepted
+  px11(["px-11"]):::notaccepted
+  whatif[["what-if"]]
+  calculator[["calculator"]]
+  px1 --> px5
+  px2 --> px5
+  px3 --> px5
+  px5 --> px4
+  px2 --> px11
+  px3 --> px11
+  px10 --> px11
+  px11 --> px4
+  px1 -. revised by .-> px10
+  px1 ---|proved| whatif
+  px2 ---|proved| whatif
+  px3 ---|proved| whatif
+  px5 ---|proved| calculator
+  px10 ---|proved| whatif
+  px11 ---|not proved| calculator
+  classDef revised fill:#e2e3e5,stroke:#6c757d,stroke-dasharray:4 3,color:#000
+  classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
+  classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
+```
+
+The two diagrams are the capacity claims of [the fleet sample](19-fleet.md) before and after "The fleet has 10 nodes" revises "The fleet has 100 nodes", drawn by a test from the sample's store. The write of the revision builds px-5 again as px-11, with the new fleet size in the place of px-1, and the calculator does not prove px-11. px-5 keeps its accept, but its premise px-1 is revised, so px-5 no longer gives px-4, and the fleet's capacity no longer follows. Green is accepted, gray is not accepted, gray with a dashed border is revised, and a dotted arrow runs from a revised claim to the claim that revises it.
 
 ## Writing a revision
 

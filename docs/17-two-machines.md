@@ -4,15 +4,16 @@ Any machine may be assigned to any claim. When a second machine runs on the clai
 
 ```mermaid
 flowchart LR
-  N(["NOT {a, b}"])
-  E["entails: a model reads the statements"]
-  S["solver: a model translates, z3 decides"]
-  C["contested: an accept and a reject"]
-  N --> E
-  N --> S
-  E -->|"exit 0"| C
-  S -->|"exit 1"| C
+  accTitle: One NOT, two machines, contested
+  N{{"NOT {a, b}<br/>contested"}}:::contested
+  E[["entails: a model reads the statements"]]
+  S[["solver: a model translates, z3 decides"]]
+  N ---|proved, exit 0| E
+  N ---|not proved, exit 1| S
+  classDef contested fill:#fff3cd,stroke:#b58900,color:#000
 ```
+
+The hexagon is the NOT, assigned to both machines, and each line names what that machine's run gave. Yellow, labeled "contested", is a claim with an accept and a reject. The diagram is drawn by hand.
 
 ## The two machines
 

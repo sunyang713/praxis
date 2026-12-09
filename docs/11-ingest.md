@@ -4,20 +4,25 @@ A document describes a world outside itself, so reading the document proves only
 
 ```mermaid
 flowchart BT
+  accTitle: The claims that ingesting a document writes
   D["the document's bytes: one claim, accepted in the tag what-if"]
+  K1(["{document} ⇒ proposition 1"])
+  K2(["{document} ⇒ proposition 2"])
   P1["proposition 1"]
   P2["proposition 2"]
   B(["{every proposition} ⇒ the document"])
   C["a claim the store holds"]
-  N(["NOT {proposition 2, the claim}"])
-  D -->|"{document} ⇒ proposition"| P1
-  D -->|"{document} ⇒ proposition"| P2
+  N{{"NOT {proposition 2, the claim}"}}
+  D --> K1 --> P1
+  D --> K2 --> P2
   P1 --> B
   P2 --> B
   B --> D
   P2 --> N
   C --> N
 ```
+
+Rectangles are claims with a statement, rounded boxes are claims with premises, and the hexagon is a NOT; each arrow runs from a premise to the claim that names it, and from a claim with premises to its conclusion. The diagram is drawn by hand.
 
 SPEC's section on [a source of prose](../SPEC.md#a-source-of-prose) states the design: "A source describes a world outside itself, so reading the source proves only that the source states a proposition, and never the proposition."
 

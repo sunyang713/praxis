@@ -4,13 +4,16 @@ To start with Praxis, install Praxis and its plugin for Claude Code, make an SSH
 
 ```mermaid
 flowchart LR
-  I["Install Praxis and the plugin"]
-  K["An SSH key in ~/.ssh"]
-  S["Set up: trust the starter machines"]
-  G["Ingest a document"]
-  R["Read the contradictions"]
-  I --> K --> S --> G --> R
+  accTitle: The steps of a first session
+  I[/"Install Praxis and the plugin"/]
+  K[/"An SSH key in ~/.ssh"/]
+  S[/"Set up: trust the starter machines"/]
+  G[/"Ingest a document"/]
+  R[/"Read the contradictions"/]
+  I -->|then| K -->|then| S -->|then| G -->|then| R
 ```
+
+Each parallelogram is a step of this page, in order; the diagram is drawn by hand.
 
 ## Install
 

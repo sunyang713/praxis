@@ -2,6 +2,30 @@
 
 `praxis mcp` is a server of the Model Context Protocol (MCP) that lets a model's session read and write a store, a folder `.praxis` that holds claims and a log of the actions written to the store. A plugin in this repository starts that server and adds skills, files of instructions that tell a session when to use the store and how. The server and the plugin run the `praxis` command from `PATH`.
 
+```mermaid
+flowchart LR
+  accTitle: A session, the MCP server, the store, and the shell
+  you(("you"))
+  session(("a model's session"))
+  server[/"praxis mcp: the tools query and mutate"/]
+  shell[/"the session's shell: praxis trust and praxis work"/]
+  terminal[/"your terminal: praxis work"/]
+  store[("the store: .praxis")]
+  tags[/"your tags: ~/.config/praxis/tags/"/]
+  machines[["the machines your tag trusts"]]
+  you -->|asks| session
+  session -->|calls| server
+  server -->|reads, and writes actions signed by your key| store
+  session -->|runs| shell
+  shell -->|praxis trust changes| tags
+  shell -->|praxis work runs| machines
+  shell -->|praxis work signs each exit into| store
+  you -->|answers your own machine in| terminal
+  terminal -->|signs your answers into| store
+```
+
+The diagram shows who reaches the store and through what, drawn by hand. You ask a session; the session reads and writes through the server's two tools and runs `praxis trust` and `praxis work` in its shell; and you answer your own machine's questions with `praxis work` in a terminal of your own. The circles are agents, the cylinder is the store, the double-sided box stands for the machines, each parallelogram is a program, a folder, or a file outside the graph, named in its label, and each labeled arrow names what one part does to another.
+
 ## The plugin
 
 The folder [`plugin/`](../plugin) is a plugin for Claude Code and for Codex. Each of its skills names the moment a session uses the skill and what the session then does:

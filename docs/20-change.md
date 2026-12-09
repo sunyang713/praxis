@@ -4,7 +4,7 @@ A person revises a fleet's size from 100 nodes to 10. Step by step, in the words
 
 ## The change
 
-The fleet's graph has five claims with statements and two claims with premises, each of which states that its premises give its conclusion. The diagrams draw a claim with premises as a rounded box. Two machines, programs that run on a claim and prove the claim or do not, are assigned to the graph's claims:
+The fleet's graph has five claims with statements and two claims with premises, each of which states that its premises give its conclusion. The diagrams follow [the docs' notation](README.md#the-diagrams): a claim with premises is a rounded box, and a NOT is a hexagon. Every diagram of this page is drawn by hand, because the person's machine asks the person at a terminal, which the test that draws the other pages' stores cannot give. Two machines, programs that run on a claim and prove the claim or do not, are assigned to the graph's claims:
 
 | Machine | Assigned to |
 |---|---|
@@ -21,23 +21,24 @@ Every claim is accepted.
 
 ```mermaid
 flowchart LR
-  N["The fleet has 100 nodes"]:::acc
-  R["Each node serves 1,000 requests a second"]:::acc
-  K1(["claim with premises: proved by the calculator"]):::acc
-  C["Capacity is 100,000"]:::acc
-  P["Peak load is 60,000"]:::acc
-  K2(["claim with premises: proved by the calculator"]):::acc
-  H["The fleet serves peak load"]:::acc
+  accTitle: The fleet at t0, before the change
+  N["The fleet has 100 nodes"]:::accepted
+  R["Each node serves 1,000 requests a second"]:::accepted
+  K1(["claim with premises: proved by the calculator"]):::accepted
+  C["Capacity is 100,000"]:::accepted
+  P["Peak load is 60,000"]:::accepted
+  K2(["claim with premises: proved by the calculator"]):::accepted
+  H["The fleet serves peak load"]:::accepted
   N --> K1
   R --> K1
   K1 --> C
   C --> K2
   P --> K2
   K2 --> H
-  classDef acc fill:#d4edda
+  classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
 ```
 
-Green is accepted.
+Green is accepted. The diagram is drawn by hand.
 
 ### t1: the person revises the fleet's size
 
@@ -54,28 +55,28 @@ Among every claim, `(accepted *)`, each of these claims is accepted as at t0, be
 
 ```mermaid
 flowchart LR
-  N["The fleet has 10 nodes: the person's revision"]:::acc
-  R["Each node serves 1,000 requests a second"]:::acc
-  K1(["claim with premises: proved by the calculator, its premise '100 nodes' revised"]):::acc
-  K1b(["built again with '10 nodes': unsigned"]):::que
-  C["Capacity is 100,000"]:::off
-  P["Peak load is 60,000"]:::acc
-  K2(["claim with premises: proved by the calculator"]):::acc
-  H["The fleet serves peak load"]:::off
+  accTitle: The fleet at t1, after the person revises the fleet's size
+  N["The fleet has 10 nodes: the person's revision"]:::accepted
+  R["Each node serves 1,000 requests a second"]:::accepted
+  K1(["claim with premises: proved by the calculator, its premise '100 nodes' revised"]):::accepted
+  K1b(["built again with '10 nodes'<br/>unsigned"]):::notaccepted
+  C["Capacity is 100,000"]:::notaccepted
+  P["Peak load is 60,000"]:::accepted
+  K2(["claim with premises: proved by the calculator"]):::accepted
+  H["The fleet serves peak load"]:::notaccepted
   R --> K1
   K1 --> C
   N --> K1b
   R --> K1b
-  K1b -.-> C
+  K1b --> C
   C --> K2
   P --> K2
   K2 --> H
-  classDef acc fill:#d4edda
-  classDef off fill:#e2e3e5
-  classDef que fill:#fff3cd
+  classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
+  classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-Green is accepted, gray is not accepted, and yellow has an unsigned assignment. A dashed arrow is the conclusion of a claim that is not accepted.
+Green is accepted and gray is not accepted; "unsigned" marks the claim built again, whose assignment to the calculator has no `sign` yet. The diagram is drawn by hand.
 
 ### t2: the capacity is revised
 
@@ -87,25 +88,25 @@ The claim with premises accepted at t0 now has an accepted revision, through the
 
 ```mermaid
 flowchart LR
-  N["The fleet has 10 nodes: the person's revision"]:::acc
-  R["Each node serves 1,000 requests a second"]:::acc
-  K1(["claim with premises: proved by the calculator"]):::acc
-  C["Capacity is 10,000: a revision"]:::acc
-  P["Peak load is 60,000"]:::acc
-  K2(["built again with 'capacity is 10,000': unsigned"]):::que
-  H["The fleet serves peak load"]:::off
+  accTitle: The fleet at t2, after the capacity is revised
+  N["The fleet has 10 nodes: the person's revision"]:::accepted
+  R["Each node serves 1,000 requests a second"]:::accepted
+  K1(["claim with premises: proved by the calculator"]):::accepted
+  C["Capacity is 10,000: a revision"]:::accepted
+  P["Peak load is 60,000"]:::accepted
+  K2(["built again with 'capacity is 10,000'<br/>unsigned"]):::notaccepted
+  H["The fleet serves peak load"]:::notaccepted
   N --> K1
   R --> K1
   K1 --> C
   C --> K2
   P --> K2
   K2 --> H
-  classDef acc fill:#d4edda
-  classDef off fill:#e2e3e5
-  classDef que fill:#fff3cd
+  classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
+  classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-Green is accepted, gray is not accepted, and yellow has an unsigned assignment.
+Green is accepted and gray is not accepted; "unsigned" marks the claim built again, whose assignment to the calculator has no `sign` yet. The diagram is drawn by hand.
 
 ### t3: the change ends
 
@@ -115,58 +116,58 @@ The reading then depends on whether a machine ever proved "the fleet serves peak
 
 ```mermaid
 flowchart LR
-  N["The fleet has 10 nodes: the person's revision"]:::acc
-  R["Each node serves 1,000 requests a second"]:::acc
-  K1(["claim with premises: proved by the calculator"]):::acc
-  C["Capacity is 10,000: a revision"]:::acc
-  P["Peak load is 60,000"]:::acc
-  K2(["built again: not proved by the calculator"]):::off
-  H["The fleet serves peak load"]:::off
-  X(["the NOT of the three: no sign"]):::off
+  accTitle: The fleet at t3, where the peak load was only ever a conclusion
+  N["The fleet has 10 nodes: the person's revision"]:::accepted
+  R["Each node serves 1,000 requests a second"]:::accepted
+  K1(["claim with premises: proved by the calculator"]):::accepted
+  C["Capacity is 10,000: a revision"]:::accepted
+  P["Peak load is 60,000"]:::accepted
+  K2(["built again: not proved by the calculator"]):::notaccepted
+  H["The fleet serves peak load"]:::notaccepted
+  X{{"the NOT of the three: no sign"}}:::notaccepted
   N --> K1
   R --> K1
   K1 --> C
   C --> K2
   P --> K2
-  K2 -.-> H
+  K2 --> H
   C --> X
   P --> X
   H --> X
-  classDef acc fill:#d4edda
-  classDef off fill:#e2e3e5
+  classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
+  classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-Green is accepted and gray is not accepted. A dashed arrow is the conclusion of a claim that is not accepted.
+Green is accepted and gray is not accepted, and the hexagon is the NOT. The diagram is drawn by hand.
 
 In the second case, the person's machine also proved "the fleet serves peak load" on the person's yes. The claim then stays accepted from t0 to t3, because no entry withdraws its accept. Every premise of the NOT is then accepted, so an agent runs the calculator on the NOT, the calculator proves the NOT, and the reconciliation has a contradiction.
 
 ```mermaid
 flowchart LR
-  N["The fleet has 10 nodes: the person's revision"]:::acc
-  R["Each node serves 1,000 requests a second"]:::acc
-  K1(["claim with premises: proved by the calculator"]):::acc
-  C["Capacity is 10,000: a revision"]:::acc
-  P["Peak load is 60,000"]:::acc
-  K2(["built again: not proved by the calculator"]):::off
-  H["The fleet serves peak load: proved by the person"]:::acc
-  X(["the NOT of the three: proved by the calculator"]):::acc
-  Z["contradiction: read, not stored"]:::bad
+  accTitle: The fleet at t3, where the person also proved the peak load
+  N["The fleet has 10 nodes: the person's revision"]:::accepted
+  R["Each node serves 1,000 requests a second"]:::accepted
+  K1(["claim with premises: proved by the calculator"]):::accepted
+  C["Capacity is 10,000: a revision<br/>in a contradiction"]:::contradiction
+  P["Peak load is 60,000<br/>in a contradiction"]:::contradiction
+  K2(["built again: not proved by the calculator"]):::notaccepted
+  H["The fleet serves peak load: proved by the person<br/>in a contradiction"]:::contradiction
+  X{{"the NOT of the three: proved by the calculator"}}:::accepted
   N --> K1
   R --> K1
   K1 --> C
   C --> K2
   P --> K2
-  K2 -.-> H
+  K2 --> H
   C --> X
   P --> X
   H --> X
-  X -.-> Z
-  classDef acc fill:#d4edda
-  classDef off fill:#e2e3e5
-  classDef bad fill:#f8d7da
+  classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
+  classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
+  classDef contradiction fill:#f8d7da,stroke:#c0392b,stroke-width:3px,color:#000
 ```
 
-Green is accepted, gray is not accepted, and red is the contradiction.
+Green is accepted, gray is not accepted, and red with a thick border is in a contradiction: each premise of the accepted NOT. The contradiction is read from the accepts, and no entry stores it. The diagram is drawn by hand.
 
 ### Before and after
 
@@ -181,28 +182,26 @@ Green is accepted, gray is not accepted, and red is the contradiction.
 The diff of the store at t0 and at t3 holds "the fleet serves peak load", and the claim's provenance leads from that claim down to the cause. In the second case, the provenance ends at four claims with accepts, and one of the four, "the fleet has 10 nodes", is the revision that the person made at t1.
 
 ```mermaid
-flowchart TB
-  Z["in the diff: The fleet serves peak load"]:::bad
-  X(["the NOT of the three: proved by the calculator"]):::acc
-  H["The fleet serves peak load: proved by the person"]:::acc
-  P["Peak load is 60,000"]:::acc
-  C["Capacity is 10,000: a conclusion"]:::acc
-  K1(["claim with premises: proved by the calculator"]):::acc
-  R["Each node serves 1,000 requests a second"]:::acc
-  N["The fleet has 10 nodes: revised at t1"]:::chg
-  Z --> X
-  X --> H
-  X --> P
-  X --> C
-  C --> K1
-  K1 --> R
-  K1 --> N
-  classDef acc fill:#d4edda
-  classDef chg fill:#fff3cd
-  classDef bad fill:#f8d7da
+flowchart BT
+  accTitle: The provenance of the diff's claim, down to the cause
+  N["The fleet has 10 nodes: the person's revision at t1<br/>cause"]:::accepted
+  R["Each node serves 1,000 requests a second"]:::accepted
+  K1(["claim with premises: proved by the calculator"]):::accepted
+  C["Capacity is 10,000: a conclusion<br/>in a contradiction"]:::contradiction
+  P["Peak load is 60,000<br/>in a contradiction"]:::contradiction
+  H["The fleet serves peak load: proved by the person<br/>in the diff, in a contradiction"]:::contradiction
+  X{{"the NOT of the three: proved by the calculator"}}:::accepted
+  N --> K1
+  R --> K1
+  K1 --> C
+  C --> X
+  P --> X
+  H --> X
+  classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
+  classDef contradiction fill:#f8d7da,stroke:#c0392b,stroke-width:3px,color:#000
 ```
 
-Red is the claim of the diff, green is accepted, and yellow is the cause; each arrow runs from a claim down its provenance.
+Red with a thick border is in a contradiction, and "the fleet serves peak load" is the claim of the diff; green is accepted, and "cause" marks the revision that the person made at t1. Read from the NOT at the top down against the arrows, the provenance runs through the capacity's claim with premises to the cause. The diagram is drawn by hand.
 
 In the first case, the claim is no longer accepted at t3, so the claim's provenance is read at t0, where the claim was accepted. That provenance runs through the capacity down to "the fleet has 100 nodes", the claim that the person's revision revised, so the cause is the same revision.
 

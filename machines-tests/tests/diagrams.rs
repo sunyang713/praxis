@@ -28,6 +28,13 @@ struct Claim {
     body: String,
 }
 
+struct View<'a> {
+    tag: &'a str,
+    title: &'a str,
+    term: &'a str,
+    machines: &'a [(String, &'a str)],
+}
+
 fn scratch(name: &str, target: &Path, path: &OsString) -> Scratch {
     let dir = target.join("tmp").join(format!("praxis-diagram-{name}"));
     dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
@@ -88,8 +95,8 @@ fn query(scratch: &Scratch, tag: &str, term: &str) -> Vec<String> {
         .collect()
 }
 
-fn diagram(scratch: &Scratch, tag: &str, title: &str, machines: &[(&str, &str)]) -> String {
-    let claims: Vec<Claim> = query(scratch, tag, "*")
+fn diagram(scratch: &Scratch, view: &View<'_>) -> String {
+    let claims: Vec<Claim> = query(scratch, view.tag, view.term)
         .iter()
         .map(|line| {
             let (label, rest) = line.split_once(" [").unwrap();
@@ -101,7 +108,9 @@ fn diagram(scratch: &Scratch, tag: &str, title: &str, machines: &[(&str, &str)])
             }
         })
         .collect();
-    let named: Vec<(String, String)> = machines
+    let drawn = |label: &str| claims.iter().any(|claim| claim.label == label);
+    let named: Vec<(String, &str)> = view
+        .machines
         .iter()
         .map(|(file, name)| {
             (
@@ -110,7 +119,7 @@ fn diagram(scratch: &Scratch, tag: &str, title: &str, machines: &[(&str, &str)])
                     .next()
                     .unwrap()
                     .to_owned(),
-                (*name).to_owned(),
+                *name,
             )
         })
         .collect();
@@ -171,29 +180,38 @@ fn diagram(scratch: &Scratch, tag: &str, title: &str, machines: &[(&str, &str)])
             .map_or_else(Vec::new, |(premises, rest)| {
                 premises
                     .split(", ")
+                    .filter(|premise| drawn(premise))
                     .map(|premise| format!("  {} --> {}", node(premise), node(&claim.label)))
-                    .chain(rest.strip_prefix(" ⇒ ").map(|conclusion| {
-                        format!("  {} --> {}", node(&claim.label), node(conclusion))
-                    }))
+                    .chain(
+                        rest.strip_prefix(" ⇒ ")
+                            .filter(|conclusion| drawn(conclusion))
+                            .map(|conclusion| {
+                                format!("  {} --> {}", node(&claim.label), node(conclusion))
+                            }),
+                    )
                     .collect()
             })
     });
     let revisions = claims.iter().filter_map(|claim| {
-        claim.reading.strip_prefix("revised by ").map(|revision| {
-            format!(
-                "  {} -. revised by .-> {}",
-                node(&claim.label),
-                node(revision)
-            )
-        })
+        claim
+            .reading
+            .strip_prefix("revised by ")
+            .filter(|revision| drawn(revision))
+            .map(|revision| {
+                format!(
+                    "  {} -. revised by .-> {}",
+                    node(&claim.label),
+                    node(revision)
+                )
+            })
     });
-    let assigned: Vec<(String, String, &str)> = claims
+    let assigned: Vec<(String, &str, &str)> = claims
         .iter()
         .flat_map(|claim| {
             let on = |relation: &str| {
                 query(
                     scratch,
-                    tag,
+                    view.tag,
                     &format!("(image {relation} \"{}\")", claim.label),
                 )
             };
@@ -202,7 +220,7 @@ fn diagram(scratch: &Scratch, tag: &str, title: &str, machines: &[(&str, &str)])
                 .into_iter()
                 .filter_map(|line| {
                     let hash = line.strip_prefix("machine ")?;
-                    let name = named.iter().find(|(id, _)| id == hash)?.1.clone();
+                    let name = named.iter().find(|(id, _)| id == hash)?.1;
                     let outcome = match (accepts.contains(&line), rejects.contains(&line)) {
                         (true, _) => "proved",
                         (false, true) => "not proved",
@@ -225,16 +243,44 @@ fn diagram(scratch: &Scratch, tag: &str, title: &str, machines: &[(&str, &str)])
         .iter()
         .filter(|(name, _)| used.contains(name))
         .map(|(name, style)| format!("  classDef {name} {style}"));
-    ["flowchart LR".to_owned(), format!("  accTitle: {title}")]
-        .into_iter()
-        .chain(nodes)
-        .chain(machine_nodes)
-        .chain(structure)
-        .chain(revisions)
-        .chain(assignments)
-        .chain(classes)
-        .map(|line| format!("{line}\n"))
+    [
+        "flowchart LR".to_owned(),
+        format!("  accTitle: {}", view.title),
+    ]
+    .into_iter()
+    .chain(nodes)
+    .chain(machine_nodes)
+    .chain(structure)
+    .chain(revisions)
+    .chain(assignments)
+    .chain(classes)
+    .map(|line| format!("{line}\n"))
+    .collect()
+}
+
+fn differences(scratch: &Scratch, checked: &[(&str, &str, String)]) -> Vec<String> {
+    checked
+        .iter()
+        .filter_map(|(page, title, drawn)| {
+            let text = std::fs::read_to_string(format!("../docs/{page}")).unwrap();
+            let shown = titled(&text, title);
+            (shown != drawn).then(|| {
+                let kept = scratch
+                    .store
+                    .with_file_name(format!("{}.mmd", title.replace(' ', "-")));
+                std::fs::write(&kept, drawn).unwrap();
+                format!(
+                    "docs/{page}'s diagram {title:?} shows:\n{shown}\nand its store draws, as {} holds:\n{drawn}",
+                    kept.display()
+                )
+            })
+        })
         .collect()
+}
+
+fn missed(scratch: &Scratch, checked: &[(&str, &str, String)]) {
+    let missed = differences(scratch, checked);
+    assert!(missed.is_empty(), "{}", missed.join("\n"));
 }
 
 #[test]
@@ -247,10 +293,80 @@ fn the_first_stores_diagram_is_drawn_from_its_store() {
     );
     shell(&made, block(&page, "```sh\n"));
     let title = "The first store after the work";
-    let drawn = diagram(&made, "default", title, &[("sum", "sum")]);
-    let shown = titled(&page, title);
-    assert!(
-        drawn == shown,
-        "docs/03-first-store.md's diagram {title:?} shows:\n{shown}\nand its store draws:\n{drawn}"
+    let drawn = diagram(
+        &made,
+        &View {
+            tag: "default",
+            title,
+            term: "*",
+            machines: &[("sum".to_owned(), "sum")],
+        },
     );
+    missed(&made, &[("03-first-store.md", title, drawn)]);
+}
+
+#[test]
+fn the_fleets_diagrams_are_drawn_from_the_fleet_sample() {
+    let page = std::fs::read_to_string("../docs/19-fleet.md").unwrap();
+    let target = std::fs::canonicalize("../target").expect("the target directory");
+    let sample = std::fs::canonicalize("../sample").expect("the sample directory");
+    let made = scratch("fleet", &target, &std::env::var_os("PATH").unwrap());
+    let run = block(&page, "```sh\n")
+        .replace("/tmp/fleet", &made.store.display().to_string())
+        .replace(
+            "make -C sample",
+            &format!(
+                "make -C {} MACHINES={}",
+                sample.display(),
+                target.join("release").display()
+            ),
+        );
+    let lines: Vec<&str> = run.lines().filter(|line| !line.contains('<')).collect();
+    let changed = lines
+        .iter()
+        .position(|line| line.contains(" change "))
+        .unwrap();
+    let machines = [
+        (
+            target.join("release").join("what-if").display().to_string(),
+            "what-if",
+        ),
+        (
+            sample.join("calculator").display().to_string(),
+            "calculator",
+        ),
+    ];
+    let capacity = "(minus * (union \"px-6\" (union \"px-7\" (union \"px-8\" \"px-9\"))))";
+    let draw = |(page, title, term): (&'static str, &'static str, &str)| {
+        (
+            page,
+            title,
+            diagram(
+                &made,
+                &View {
+                    tag: "fleet",
+                    title,
+                    term,
+                    machines: &machines,
+                },
+            ),
+        )
+    };
+    shell(&made, &lines[..changed].join("\n"));
+    let before = [
+        ("19-fleet.md", "The fleet after the first work", "*"),
+        ("09-revisions.md", "Before the revision", capacity),
+    ]
+    .map(draw);
+    shell(&made, &lines[changed..].join("\n"));
+    let after = [
+        ("19-fleet.md", "The fleet after the change", "*"),
+        (
+            "09-revisions.md",
+            "After the revision and its work",
+            capacity,
+        ),
+    ]
+    .map(draw);
+    missed(&made, &[before, after].concat());
 }

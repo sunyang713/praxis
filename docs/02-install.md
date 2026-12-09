@@ -33,6 +33,31 @@ make install PREFIX="$HOME/.local"
 
 With Homebrew, `$PREFIX` is the directory that `brew --prefix praxis` prints. Homebrew links `bin/praxis` onto `PATH`, and `libexec/` and `share/praxis/` stay under `$PREFIX`.
 
+```mermaid
+flowchart LR
+  accTitle: What an install writes under PREFIX and what runs each part
+  you(("you"))
+  session(("a model's session"))
+  git[/"git"/]
+  subgraph prefix["$PREFIX"]
+    praxis[/"bin/praxis: the command line, the terminal interface, and the MCP server"/]
+    machines[/"libexec/praxis/: the machines entails, git-commit, git-entails, oracle, solver, and what-if"/]
+    manual[/"share/man/man1/praxis.1: the manual page"/]
+    hook[/"share/praxis/git/reference-transaction: git's hook"/]
+  end
+  claude[/"claude"/]
+  z3[/"z3"/]
+  you -->|runs| praxis
+  session -->|runs, through the plugin| praxis
+  praxis -->|praxis work runs| machines
+  git -->|runs a copy in a repository's hooks/| hook
+  hook -->|runs praxis revise| praxis
+  machines -->|entails, git-entails, oracle, and solver run| claude
+  machines -->|solver runs| z3
+```
+
+The diagram shows the files that an install writes under `$PREFIX` and what runs each of them, drawn by hand: you and a model's session run the command, `praxis work` runs the machines, and git runs its copy of the hook, which writes each new commit as a revision through the command. Each circle is an agent, each parallelogram is a file, a folder, or a program outside the graph, named in its label, and each labeled arrow names what runs what.
+
 ## Upgrading
 
 Before you upgrade, print the hash of each installed machine with `shasum -a 256 $PREFIX/libexec/praxis/*`, because the upgrade replaces the files. [A changed machine](05-machines.md#a-changed-machine) gives the command that takes each earlier hash. To upgrade with Homebrew, run `brew upgrade --fetch-HEAD sunyang713/praxis/praxis`, which builds the latest commit again; in a clone, run `make install` again. An upgrade replaces the installed files and leaves every store and every tag as it was.

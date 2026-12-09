@@ -17,9 +17,9 @@ store: given empty
 		$(ASSIGNED) $$claim $(MACHINES)/what-if || exit 1; \
 	done
 	for claim in px-5 px-9; do \
-		$(ASSIGNED) $$claim $(MACHINES)/entails || exit 1; \
+		$(ASSIGNED) $$claim $(CURDIR)/calculator || exit 1; \
 	done
-	$(PRAXIS) trust --tag $(TAG) $(MACHINES)/what-if $(MACHINES)/entails
+	$(PRAXIS) trust --tag $(TAG) $(MACHINES)/what-if $(CURDIR)/calculator
 
 change: given
 	$(PRAXIS) revise --store $(STORE) "The fleet has 10 nodes" --revises px-1

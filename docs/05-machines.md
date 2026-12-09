@@ -33,6 +33,21 @@ praxis trust $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/git-entails
 
 The what-if machine proves every claim it runs on, so keep the what-if machine out of the tag that you rely on, and trust it only in a tag kept for a what-if, such as `what-if`.
 
+```mermaid
+flowchart LR
+  accTitle: Which sign counts in a tag
+  claim["px-3: 2 + 2 = 4"]:::accepted
+  sum[["sum"]]
+  oracle[["oracle"]]
+  tag[/"your tag: sum and your key"/]
+  claim ---|proved, signed by your key| sum
+  claim ---|not proved, signed by another agent's key| oracle
+  tag -->|trusts| sum
+  classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
+```
+
+The diagram shows one claim assigned to two machines, read in a tag that trusts `sum` and your key, drawn by hand. The `sign` of `sum`'s exit under your key counts, so px-3 reads accepted, in green. The `sign` of `oracle`'s exit under another agent's key counts only in a tag that trusts both `oracle` and that key, and in such a tag that also trusts `sum` and your key, px-3 reads contested. The rectangle is a claim with a statement, the double-sided boxes are machines, the parallelogram is your tag, each plain line is an assignment labeled with what the machine's run gave and the key that signed it, and the arrow labeled "trusts" runs from the tag to the machine it trusts.
+
 ## Assigning a machine
 
 `praxis assign <claim> <machine>` writes an assignment, which asks that the machine run on the claim and on each revision of the claim until a `withdraw` ends the assignment. Name the machine by its file, or by its hash when the machine is your own machine or the store already holds the machine's bytes:

@@ -48,6 +48,21 @@ Shipping code to every environment is work on one claim. "Commit A runs" is one 
 
 When a deployer proves the claim and the health check does not prove it, the claim is contested, a claim with an accept and a reject. The broken release is read from the two `sign` actions, and no state of its own records it.
 
+```mermaid
+flowchart LR
+  accTitle: Commit A runs, contested across three machines
+  A["Commit A runs<br/>contested"]:::contested
+  beta[["beta's deployer"]]
+  prod[["prod's deployer"]]
+  health[["a health check"]]
+  A ---|proved| beta
+  A ---|proved| prod
+  A ---|not proved| health
+  classDef contested fill:#fff3cd,stroke:#b58900,color:#000
+```
+
+The one claim is assigned to three machines, and each line names what that machine's run gave. Yellow, labeled "contested", is a claim with an accept and a reject, read in a tag that trusts all three machines and their keys. The diagram is drawn by hand.
+
 To go back to an earlier commit Z, write a new claim that names the release exactly, such as "release 8 runs commit Z". Restating "commit Z runs" gives the earlier claim, which already has a `sign` from the machine of prod's deployer, so the deployer's assignment on that claim is signed and gives no work. A claim about the world that can become untrue again names its own exact version, as a premise names the code at an exact commit.
 
 ## Sources

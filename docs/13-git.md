@@ -4,13 +4,14 @@ A repository enters a store as one claim, the commit at a branch's tip, whose st
 
 ```mermaid
 flowchart BT
+  accTitle: A commit's claim and a claim about the code at that commit
   C["The commit at master's tip, as git's bytes"]
   G(["⇒"])
   T["In the repository at `/path/to/repository`, the function `run` takes a lease"]
   C --> G --> T
 ```
 
-The box at the bottom is the commit's claim, which the commit's machine runs on. The ⇒ is a claim with premises, whose premise is the commit's claim and whose conclusion is the box at the top. `git-entails` runs on the ⇒ and reads the files of that commit.
+The box at the bottom is the commit's claim, which the commit's machine runs on. The ⇒ is a claim with premises, whose premise is the commit's claim and whose conclusion is the box at the top. `git-entails` runs on the ⇒ and reads the files of that commit. The diagram is drawn by hand.
 
 ## The commit's claim
 

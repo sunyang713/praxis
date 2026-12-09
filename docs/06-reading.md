@@ -49,27 +49,40 @@ The states of a ticket tracker map to readings like these, which Praxis computes
 One set of claims reads two ways under two tags. An agent that trusts the calendar's machine and the booking system's machine reads Alice's trip as accepted and the room as work to do. A second agent assigns the what-if machine, which proves every claim it runs on, to the plan's claims, and reads the whole plan as accepted in a tag that trusts the what-if machine:
 
 ```mermaid
-flowchart BT
-  subgraph known["Read with the calendar and the booking system"]
-    k1["Alice is in New York on Tuesday<br/>accepted"]:::accepted
-    k2["A room in New York is booked for Tuesday<br/>to do"]:::todo
-    k3["Alice meets the client in New York on Tuesday<br/>not accepted"]:::todo
-    k1 --> k3
-    k2 --> k3
+flowchart LR
+  accTitle: One plan read in two tags
+  subgraph known["The first agent's tag: the calendar's machine and the booking system's machine"]
+    k1["px-1: Alice is in New York on Tuesday"]:::accepted
+    k2["px-2: A room in New York is booked for Tuesday<br/>unsigned"]:::notaccepted
+    k4(["px-4"]):::notaccepted
+    k3["px-3: Alice meets the client in New York on Tuesday"]:::notaccepted
+    calendar[["the calendar's machine"]]
+    booking[["the booking system's machine"]]
+    k1 --> k4
+    k2 --> k4
+    k4 --> k3
+    k1 ---|proved| calendar
+    k2 ---|unsigned| booking
   end
-  subgraph whatif["Read with the what-if machine"]
-    s1["Alice is in New York on Tuesday<br/>accepted in the what-if"]:::whatif
-    s2["A room in New York is booked for Tuesday<br/>accepted in the what-if"]:::whatif
-    s3["Alice meets the client in New York on Tuesday<br/>accepted in the what-if"]:::whatif
-    s1 --> s3
-    s2 --> s3
+  subgraph whatiftag["The tag what-if: the what-if machine"]
+    s1["px-1: Alice is in New York on Tuesday"]:::accepted
+    s2["px-2: A room in New York is booked for Tuesday"]:::accepted
+    s4(["px-4"]):::accepted
+    s3["px-3: Alice meets the client in New York on Tuesday"]:::accepted
+    whatif[["the what-if machine"]]
+    s1 --> s4
+    s2 --> s4
+    s4 --> s3
+    s1 ---|proved| whatif
+    s2 ---|proved| whatif
+    s4 ---|proved| whatif
+    s3 ---|proved| whatif
   end
-  classDef accepted fill:#d4edda
-  classDef todo fill:#ffffff
-  classDef whatif fill:#fff3cd
+  classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
+  classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-Green is accepted, white is not accepted, and yellow is accepted only in the what-if, where the what-if machine proves each claim. A tag is a file in `~/.config/praxis/tags/` with one line for each machine and each key that one agent trusts:
+Each panel reads the same claims in one tag, and the diagram is drawn by hand. Green is accepted and gray is not accepted. A rectangle is a claim with a statement, the rounded box px-4 is the claim that px-1 and px-2 give px-3, the double-sided boxes are machines, and each plain line is an assignment labeled with what its machine's run gave. In the first agent's tag the booking system's machine has not yet run on px-2, so px-2 is work to do and px-3 does not follow; in the tag `what-if` the what-if machine proves each claim that it is assigned to, and the whole plan reads accepted. A tag is a file in `~/.config/praxis/tags/` with one line for each machine and each key that one agent trusts:
 
 ```text
 machine <the SHA-256 of a machine's bytes>

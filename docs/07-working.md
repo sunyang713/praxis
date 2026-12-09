@@ -17,6 +17,28 @@ px-2 7778955c: not proved
 
 Each line names a claim, the first eight digits of the machine's hash, and the run's result. `praxis work` runs the machines of one tag, a named set of the machines and the keys you trust. It makes one pass and stops when no assignment is ready. When it runs no machine, it prints `nothing to work`.
 
+```mermaid
+sequenceDiagram
+  accTitle: One pass of praxis work
+  participant A as You, running praxis work
+  participant S as The store
+  participant M as A machine that your tag trusts
+  loop until no assignment is ready
+    A->>S: read the ready assignments in your tag
+    S-->>A: a claim and its machine
+    A->>S: take the lease on the claim and the machine
+    A->>M: the claim's context, on standard input
+    M-->>A: an exit code, and the trace on standard error
+    alt exit 0 or exit 1
+      A->>S: a sign of the exit, signed by your key
+    else any other exit
+      Note over A,S: no sign, and the assignment stays unsigned
+    end
+  end
+```
+
+The diagram shows one pass of `praxis work`, drawn by hand as a sequence of messages between you, the store, and a machine. You read the ready assignments, take the lease, hand the machine the claim's context, and sign an exit of 0 or 1 under your key, and the pass reads the store again before each run, so a claim that one run makes ready runs in the same pass.
+
 | Command | Does |
 |---|---|
 | `praxis work` | Runs each trusted machine on each ready claim assigned to it |

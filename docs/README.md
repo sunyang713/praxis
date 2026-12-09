@@ -51,7 +51,10 @@ Every diagram in these pages draws Praxis in one notation, so a shape, a color, 
 | A hexagon | A NOT: a claim with premises and no conclusion |
 | A box with doubled sides | A machine |
 | A circle | An agent: a person, a model's session, or a script |
-| A solid arrow | A premise into the claim that names it, or a claim with premises into its conclusion |
+| A cylinder | A store |
+| A parallelogram | A thing outside the graph, such as a file, a command, a tag, or a key |
+| A solid arrow with no label | A premise into the claim that names it, or a claim with premises into its conclusion |
+| A solid arrow with a label | The relation that the label names, such as "runs" or "trusts" |
 | A plain line, labeled | An assignment of a claim to a machine, with what the machine's run gave: proved, not proved, or unsigned |
 | A dotted arrow labeled "revised by" | A revision, from the earlier claim to the claim that revises it |
 | Green | Accepted in the diagram's tag |

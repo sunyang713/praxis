@@ -10,6 +10,24 @@ Each part of Praxis's design takes a result from logic, from provenance, from th
 | A machine's exit code | `test` |
 | The lease | The theory of failure detectors |
 
+```mermaid
+flowchart LR
+  accTitle: Each part of the design and the result that it takes
+  horn[/"Horn clauses, from logic programming"/] -->|gives| claims[/"The graph of claims"/]
+  tms[/"Justifications, from truth maintenance"/] -->|gives| claims
+  claims -->|is monotone, so gives| reading[/"A reading that needs no coordination"/]
+  calm[/"The CALM theorem, from monotonic logic"/] -->|gives| reading
+  hash[/"Content addressing"/] -->|gives| change[/"A change to a claim as a new claim"/]
+  prov[/"wasRevisionOf, from W3C PROV"/] -->|gives| change
+  posix[/"The exit values of POSIX test"/] -->|gives| code[/"A machine's exit code"/]
+  ssh[/"ssh-keygen -Y sign"/] -->|gives| signature[/"An action's signature"/]
+  turing[/"Turing on termination"/] -->|gives| limit[/"A run's time limit"/]
+  detectors[/"Failure detectors and partial synchrony"/] -->|gives| lease[/"The lease"/]
+  fencing[/"Fencing tokens"/] -->|gives| lease
+```
+
+Each parallelogram on the left is a result from another field, and each arrow, labeled "gives", runs to the part of Praxis's design that takes the result. The graph of claims is built of AND and OR alone, so the graph also gives the reading that needs no coordination. The diagram is drawn by hand.
+
 ## Logic programming and truth maintenance
 
 A claim, Praxis's one unit of knowledge and of work, either has a statement or names other claims as its premises and at most one claim as its conclusion. A claim with premises has the shape of a Horn clause, the rule of Prolog and Datalog. The premises of one claim form an AND, and several claims with the same conclusion form an OR. A claim with premises and no conclusion is a constraint, as `:- a, b.` is in Datalog, and Praxis calls such a claim a NOT.
