@@ -57,13 +57,15 @@ A claim about a source names the source's own number, in a premise or in its own
 | Field | The claim the graph holds | Its machine asks | The source's own number |
 |---|---|---|---|
 | Code | {commit A, as the bytes git hashes for it} ⇒ In the repository at `/path/to/praxis`, `run` takes a lease before it runs a machine | Git | The commit's hash |
-| A wiki | {page 12 has reached revision 7} ⇒ the on-call engineer is paged within five minutes | The wiki | The revision |
+| A wiki | {page 12's bytes at revision 7} ⇒ the on-call engineer is paged within five minutes | `entails`, which reads the page's bytes in the premise | The hash of the page's bytes |
 | A conversation | {session S has reached message 14} ⇒ the person asked that the release wait | The transcript | The message |
 | Metrology | The gauge read within tolerance at calibration 13 | The calibration record | The calibration |
 | Nautical charts | The chart is corrected through notice 23 | The notices | The notice |
 | Land title | Parcel 12 is held under instrument 8841 | The recorder's index | The recording |
 | Manufacturing | Lot 7 meets its specification | The lot's test record | The lot |
 | Service health | 99.99% of release 8's requests are OK and under 100ms | The metrics | The release |
+
+Code is its own subject, so reading the code at a commit proves what the code does. A wiki page describes a world outside itself, so `entails` proves only that the page states the proposition, and the proposition follows where the page is accepted, or supposed in a what-if. The skill `bring-in` and SPEC's section on a source of prose give the whole shape.
 
 ## Environments
 

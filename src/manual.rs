@@ -58,8 +58,8 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
     (
         "assign",
         "[--store DIR] [--key FILE] <claim> <machine file or hash>",
-        "Writes an assignment and prints its action's id. An assignment is a standing order that \
-         a machine run on a claim and each revision of it.\n\n  \
+        "Writes an assignment and prints its action's id. An assignment asks that a machine run \
+         on a claim and each revision of it, until a withdraw ends it.\n\n  \
          praxis assign px-1 ./sum\n\n\
          A machine is any executable. It is named by its file, whose bytes the store then keeps, \
          or by the 64 digits of its hash, for your own machine or a machine whose bytes the store \
@@ -109,7 +109,7 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
          provenance. It exits 1 when a claim reads worse, and prints nothing made worse when none \
          does.\n\n  \
          praxis diff 4a8b30a4\n  \
-         praxis diff --with supposed\n\n\
+         praxis diff --with what-if\n\n\
          With one action, the first reading is the store at that action and the second is the \
          store now. With two actions, the readings are the store at each. With --with, the \
          second reading also has that tag's machines and keys, which is how a what-if is read. \

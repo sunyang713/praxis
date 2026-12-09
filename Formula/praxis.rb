@@ -1,5 +1,5 @@
 class Praxis < Formula
-  desc "Log of signed claims, judged by machines"
+  desc "Log of signed claims, proved by machines"
   homepage "https://github.com/sunyang713/praxis"
   url "https://github.com/sunyang713/praxis/archive/refs/tags/0.0.0.tar.gz"
   sha256 "b48e69260f05db6281049d8bd6bad7e81db3bd880178340058936f1b73040375"
@@ -7,6 +7,7 @@ class Praxis < Formula
   head "https://github.com/sunyang713/praxis.git", branch: "master"
 
   depends_on "rust" => :build
+  depends_on "z3"
 
   def install
     system "make", "install", "PREFIX=#{prefix}"

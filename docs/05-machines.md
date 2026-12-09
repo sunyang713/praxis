@@ -1,6 +1,6 @@
 # Machines
 
-A machine is any executable that reads a claim's context and exits 0 when it proves the claim, 1 when it does not, or with another code for nothing to sign. An install holds five machines, an agent writes others, and a store reads a machine's assignments and `sign` actions only in a tag that trusts the machine.
+A machine is any executable that reads a claim's context and exits 0 when it proves the claim, 1 when it does not, or with another code for nothing to sign. An install holds six machines, an agent writes others, and a store reads a machine's assignments and `sign` actions only in a tag that trusts the machine.
 
 ## The machines an install holds
 
@@ -12,6 +12,7 @@ Each is a file in `$PREFIX/libexec/praxis/`, where `$PREFIX` is [the install's d
 | `git` | A claim with premises one of which is a git commit's claim | Asking a model that reads the files of the commit; [Git](08-git.md#gits-machine) covers it |
 | `git-commit` | A git commit's claim, once the id of a key is added to the file | Computing whether that key signed the commit; [Git](08-git.md#the-commits-machine) covers it |
 | `oracle` | A claim with no premises | Asking a model, from the statement alone; it does not prove what it cannot tell |
+| `solver` | A claim with premises, and a NOT | Asking a model to translate the statements into SMT-LIB, then asking the solver `z3` whether they can all hold, with the conclusion denied where there is one; its trace names the smallest set of statements that cannot all hold, and an error in the translation gives nothing to sign |
 | `what-if` | Any claim | Nothing: it reads nothing and proves; [A what-if](07-what-if.md) covers it |
 
 ## Trusting a machine
