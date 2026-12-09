@@ -8,7 +8,7 @@ Each is a file in `$PREFIX/libexec/praxis/`, where `$PREFIX` is [the install's d
 
 | Machine | Runs on | By |
 |---|---|---|
-| `follows` | A claim with premises, and a NOT | Asking a model whether the premises give the conclusion, from the statements alone |
+| `entails` | A claim with premises, and a NOT | Asking a model whether the premises give the conclusion, from the statements alone |
 | `git` | A claim with premises one of which is a git commit's claim | Asking a model that reads the files of the commit; [Git](08-git.md#gits-machine) covers it |
 | `git-commit` | A git commit's claim, once the id of a key is added to the file | Computing whether that key signed the commit; [Git](08-git.md#the-commits-machine) covers it |
 | `oracle` | A claim with no premises | Asking a model, from the statement alone; it does not prove what it cannot tell |
@@ -19,7 +19,7 @@ Each is a file in `$PREFIX/libexec/praxis/`, where `$PREFIX` is [the install's d
 SPEC's eighth statement says "A `sign` counts when the reader trusts both its machine and its key." A tag with no file trusts your key and the machine that asks you, and no other machine, so each machine above is trusted by its file before its first use:
 
 ```sh
-praxis trust $PREFIX/libexec/praxis/follows $PREFIX/libexec/praxis/git
+praxis trust $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/git
 ```
 
 `praxis trust` prints the tag's machines and keys. Until a tag trusts a machine, a command that reads with that tag behaves as follows:
@@ -37,7 +37,7 @@ The what-if machine proves every claim, so the tag a person acts on leaves it ou
 `praxis assign <claim> <machine>` writes a standing order that the machine run on the claim and each revision of it. The machine is named by its file, or by its hash once the store holds its bytes:
 
 ```sh
-praxis assign px-3 $PREFIX/libexec/praxis/follows
+praxis assign px-3 $PREFIX/libexec/praxis/entails
 ```
 
 A store keeps the bytes of each machine it is given, and a worker runs the store's copy. Moving or deleting the file afterward changes nothing in the store.

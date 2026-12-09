@@ -7,7 +7,7 @@ license = "AGPL-3.0-only"
 test = false
 
 [[bin]]
-name = "follows"
+name = "entails"
 test = false
 
 [[bin]]

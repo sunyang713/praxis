@@ -13,7 +13,7 @@ The plugin holds no program of its own. It runs the `praxis` command, which must
 
 The plugin and the server send nothing over a network. The server reads and writes one store, a folder on the same computer.
 
-The server runs no machine. A worker runs the machines assigned to the claims, and the person starts a worker with `praxis work`. Three of the machines an install holds, `follows`, `oracle`, and `git`, ask a model by running the `claude` command of the person's own Claude Code. Those machines send a claim's statements, and `git` also lets the model read the files of one commit. A person chooses which machines a tag trusts, so no machine runs that the person has not trusted.
+The server runs no machine. A worker runs the machines assigned to the claims, and the person starts a worker with `praxis work`. Three of the machines an install holds, `entails`, `oracle`, and `git`, ask a model by running the `claude` command of the person's own Claude Code. Those machines send a claim's statements, and `git` also lets the model read the files of one commit. A person chooses which machines a tag trusts, so no machine runs that the person has not trusted.
 
 ## Installing
 

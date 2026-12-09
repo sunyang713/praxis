@@ -12,10 +12,10 @@ fn main() -> ExitCode {
                 "claude-opus-5-5",
                 "low",
                 praxis_machines::premised,
-                "follows proves a claim with premises",
+                "entails proves a claim with premises",
             )
         })
-        .unwrap_or_else(|e| (2, format!("follows: {e}")));
+        .unwrap_or_else(|e| (2, format!("entails: {e}")));
     eprintln!("{trace}");
     ExitCode::from(code)
 }

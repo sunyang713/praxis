@@ -3,7 +3,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const FOLLOWS: &str = "follows";
+const ENTAILS: &str = "entails";
 
 const ORACLE: &str = "oracle";
 
@@ -79,10 +79,10 @@ fn run(machine: &str, path: impl AsRef<std::ffi::OsStr>, context: &str) -> (Opti
 }
 
 #[test]
-fn follows_asks_the_model_with_no_tools_and_reads_whether_it_proved_from_the_replys_schema() {
+fn entails_asks_the_model_with_no_tools_and_reads_whether_it_proved_from_the_replys_schema() {
     let proving = model("proving", &replied(Answer::Proved));
     assert_eq!(
-        run(FOLLOWS, &proving, GIVES),
+        run(ENTAILS, &proving, GIVES),
         (
             Some(0),
             "3 and 4 share no factor\nproved\nclaude-opus-5-5 at low effort: 1300 ms, turns 2\n"
@@ -112,15 +112,15 @@ fn follows_asks_the_model_with_no_tools_and_reads_whether_it_proved_from_the_rep
         serde_json::json!({"type": "boolean"})
     );
     let unproving = model("unproving", &replied(Answer::NotProved));
-    assert_eq!(run(FOLLOWS, &unproving, GIVES).0, Some(1));
+    assert_eq!(run(ENTAILS, &unproving, GIVES).0, Some(1));
 }
 
 #[test]
-fn follows_asks_of_a_not_whether_its_premises_can_all_hold() {
+fn entails_asks_of_a_not_whether_its_premises_can_all_hold() {
     let unproving = model("not", &replied(Answer::NotProved));
     assert_eq!(
         run(
-            FOLLOWS,
+            ENTAILS,
             &unproving,
             "statement 0\npremise 6\nx is 2premise 6\nx is 3"
         )
@@ -136,15 +136,15 @@ fn follows_asks_of_a_not_whether_its_premises_can_all_hold() {
 }
 
 #[test]
-fn follows_gives_nothing_to_sign_on_a_claim_with_no_premises_and_asks_no_model() {
+fn entails_gives_nothing_to_sign_on_a_claim_with_no_premises_and_asks_no_model() {
     let proving = model("unasked", &replied(Answer::Proved));
     assert_eq!(
-        run(FOLLOWS, &proving, "statement 9\n2 + 2 = 4"),
-        (Some(2), "follows proves a claim with premises\n".to_owned())
+        run(ENTAILS, &proving, "statement 9\n2 + 2 = 4"),
+        (Some(2), "entails proves a claim with premises\n".to_owned())
     );
     assert!(!proving.join("asked").exists());
     assert_eq!(
-        run(FOLLOWS, &proving, "premise 99\nshort\n").0,
+        run(ENTAILS, &proving, "premise 99\nshort\n").0,
         Some(2),
         "a context off the grammar is no claim"
     );
@@ -164,7 +164,7 @@ fn a_run_whose_model_gives_no_answer_gives_nothing_to_sign() {
     ]
     .iter()
     .for_each(|(name, reply)| {
-        let (code, trace) = run(FOLLOWS, model(name, reply), GIVES);
+        let (code, trace) = run(ENTAILS, model(name, reply), GIVES);
         assert!(
             code == Some(2) && trace.contains("no answer: claude"),
             "{name}: {code:?} {trace}"
@@ -172,9 +172,9 @@ fn a_run_whose_model_gives_no_answer_gives_nothing_to_sign() {
     });
     let none = model("none", "exit 0");
     std::fs::remove_file(none.join("claude")).unwrap();
-    let (code, trace) = run(FOLLOWS, &none, GIVES);
+    let (code, trace) = run(ENTAILS, &none, GIVES);
     assert!(
-        code == Some(2) && trace.starts_with("follows: "),
+        code == Some(2) && trace.starts_with("entails: "),
         "{code:?} {trace}"
     );
 }

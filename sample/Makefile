@@ -17,9 +17,9 @@ store: given
 		$(PRAXIS) assign --store $(STORE) $$claim $(MACHINES)/what-if || exit 1; \
 	done
 	for claim in px-5 px-9; do \
-		$(PRAXIS) assign --store $(STORE) $$claim $(MACHINES)/follows || exit 1; \
+		$(PRAXIS) assign --store $(STORE) $$claim $(MACHINES)/entails || exit 1; \
 	done
-	$(PRAXIS) trust --tag $(TAG) $(MACHINES)/what-if $(MACHINES)/follows
+	$(PRAXIS) trust --tag $(TAG) $(MACHINES)/what-if $(MACHINES)/entails
 
 change: given
 	$(PRAXIS) revise --store $(STORE) "The fleet has 10 nodes" --supersedes px-1

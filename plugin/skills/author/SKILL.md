@@ -30,7 +30,7 @@ flowchart TD
    - A proposition about a repository's code names the repository's folder between backticks, and is the conclusion of a claim with premises whose one premise is the repository's commit. Git's machine is assigned to that claim with premises.
    - A statement that only the person can prove is assigned to the person's machine with `mutate {id, machine}`, where `machine` is the hash that each reply's first line gives after "your machine is". The person answers it yes or no with `praxis work` in a terminal.
    - Any other premise is not accepted, and step 1 takes it.
-5. Where a claim just written cannot stand with claims the store holds, write the NOT of them with `mutate {premises: [...]}` and assign `follows` to it.
+5. Where a claim just written cannot stand with claims the store holds, write the NOT of them with `mutate {premises: [...]}` and assign `entails` to it.
 
 The loop ends when each premise it wrote is a claim the store held, a claim about a source, or a statement assigned to the person's machine. The author then reports the claims it wrote, the ones still not accepted, and the ones the person is to prove.
 
@@ -63,7 +63,7 @@ The machines are files in the install's folder `libexec/praxis/`, and `mutate {i
 
 | Machine | Its file | It runs on |
 |---|---|---|
-| `follows` | `libexec/praxis/follows` | a claim with premises, and a NOT, from the premises' statements alone |
+| `entails` | `libexec/praxis/entails` | a claim with premises, and a NOT, from the premises' statements alone |
 | git's machine | `libexec/praxis/git` | a claim with premises one of which is a commit, whose other words name the repository's folder, by reading the files of that commit |
 | the commit's machine | a file the person made from `libexec/praxis/git-commit` and a key's id | a commit, from the commit's signature; the person assigns it when setting the repository up, and the author does not |
 | `oracle` | `libexec/praxis/oracle` | a claim with no premises, from its statement alone; it does not prove what it cannot tell |
