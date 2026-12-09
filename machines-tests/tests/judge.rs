@@ -9,8 +9,6 @@ const ORACLE: &str = "oracle";
 
 const GIT: &str = "git";
 
-const COMMAND: &str = "command";
-
 const GIVES: &str = "statement 0\npremise 23\nThe fleet has 100 nodes\
                      premise 22\nEach node serves 1,000conclusion 19\nCapacity is 100,000";
 
@@ -200,7 +198,7 @@ fn record(kind: &str, value: &str) -> String {
     format!("{kind} {}\n{value}", value.len())
 }
 
-fn repository(name: &str) -> (PathBuf, [String; 3]) {
+fn repository(name: &str) -> (PathBuf, [(String, String); 2]) {
     let dir = scratch(&format!("praxis-repository-{name}"));
     dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
     std::fs::create_dir_all(&dir).unwrap();
@@ -225,15 +223,16 @@ fn repository(name: &str) -> (PathBuf, [String; 3]) {
         std::fs::write(dir.join("work.rs"), text).unwrap();
         git(&["add", "work.rs"]);
         git(&["commit", "-q", "-m", text]);
-        git(&["rev-parse", "HEAD"])
+        let commit = git(&["cat-file", "commit", "HEAD"]) + "\n";
+        (
+            git(&["rev-parse", "HEAD"]),
+            format!("commit {}\0{commit}", commit.len()),
+        )
     };
     git(&["init", "-q", "-b", "master"]);
     let first = committed("fn run() {}\n");
     let second = committed("fn run() { lease(); }\n");
-    git(&["checkout", "-q", "-b", "side"]);
-    let side = committed("fn run() { never(); }\n");
-    git(&["checkout", "-q", "master"]);
-    (dir, [first, second, side])
+    (dir, [first, second])
 }
 
 fn searched(fake: &Path, path: &std::ffi::OsStr) -> std::ffi::OsString {
@@ -242,47 +241,14 @@ fn searched(fake: &Path, path: &std::ffi::OsStr) -> std::ffi::OsString {
 }
 
 #[test]
-fn git_judges_that_a_branch_has_reached_a_commit_by_the_branchs_history() {
-    let path = std::env::var_os("PATH").unwrap();
-    let (dir, [first, second, side]) = repository("reached");
-    let unasked = model("reached", &replied("accept"));
-    let reached = |commit: &str| {
-        run(
-            GIT,
-            searched(&unasked, &path),
-            &record(
-                "statement",
-                &format!("master of {} has reached commit {commit}", dir.display()),
-            ),
-        )
-        .0
-    };
-    assert_eq!(
-        [&first, &second, &side, &"0".repeat(40)].map(|commit| reached(commit)),
-        [Some(0), Some(0), Some(1), Some(2)],
-        "an ancestor of master accepts, a commit off master rejects, an unknown one gives none"
-    );
-    assert_eq!(
-        run(
-            GIT,
-            searched(&unasked, &path),
-            &record("statement", &format!("master has reached commit {first}"))
-        )
-        .0,
-        Some(2)
-    );
-    assert!(
-        !unasked.join("asked").exists(),
-        "no model is asked of a commit"
-    );
-}
-
-#[test]
 fn git_asks_the_model_of_the_code_at_the_premises_commit_in_a_folder_it_then_removes() {
     let path = std::env::var_os("PATH").unwrap();
-    let (dir, [first, _, _]) = repository("premised");
+    let (dir, [(first, commit), _]) = repository("premised");
     let accepts = model("premised", &replied("accept"));
-    let commit = format!("master of {} has reached commit {first}", dir.display());
+    let conclusion = format!(
+        "In the repository at `{}`, run takes no lease",
+        dir.display()
+    );
     assert_eq!(
         run(
             GIT,
@@ -290,7 +256,7 @@ fn git_asks_the_model_of_the_code_at_the_premises_commit_in_a_folder_it_then_rem
             &[
                 record("statement", ""),
                 record("premise", &commit),
-                record("conclusion", "run takes no lease"),
+                record("conclusion", &conclusion),
             ]
             .concat()
         ),
@@ -315,78 +281,55 @@ fn git_asks_the_model_of_the_code_at_the_premises_commit_in_a_folder_it_then_rem
     let asked = std::fs::read_to_string(accepts.join("asked")).unwrap();
     assert!(
         asked.contains(&format!("files of commit {first}"))
-            && asked.ends_with("\n\nConclusion: run takes no lease\n"),
+            && asked.ends_with(&format!("\n\nConclusion: {conclusion}\n")),
         "{asked}"
     );
 }
 
 #[test]
-fn git_gives_no_verdict_on_a_claim_with_premises_that_names_no_commit() {
+fn git_gives_no_verdict_on_a_claim_that_names_no_commit_or_no_folder_that_holds_it() {
     let path = std::env::var_os("PATH").unwrap();
-    let unasked = model("uncommitted", &replied("accept"));
-    assert_eq!(
+    let (dir, [(_, commit), _]) = repository("unfound");
+    let unasked = model("unfound", &replied("accept"));
+    let judged = |premise: &str, conclusion: &str| {
         run(
             GIT,
             searched(&unasked, &path),
             &[
                 record("statement", ""),
-                record("premise", "run takes a lease"),
-                record("conclusion", "run is safe"),
+                record("premise", premise),
+                record("conclusion", conclusion),
             ]
-            .concat()
+            .concat(),
+        )
+    };
+    let named = format!("In the repository at `{}`, run is safe", dir.display());
+    assert_eq!(
+        judged("run takes a lease", &named).0,
+        Some(2),
+        "no premise is a commit"
+    );
+    assert_eq!(
+        judged(&commit, "run is safe").0,
+        Some(2),
+        "no words name a folder"
+    );
+    let (code, trace) = judged(&commit, "In the repository at `/`, run is safe");
+    assert!(
+        code == Some(2) && trace.starts_with("/ holds no such commit: "),
+        "a folder that holds no such commit: {code:?} {trace}"
+    );
+    assert_eq!(
+        run(
+            GIT,
+            searched(&unasked, &path),
+            &record("statement", &commit)
         )
         .0,
-        Some(2)
+        Some(2),
+        "a commit alone is the commit machine's to judge"
     );
     assert!(!unasked.join("asked").exists());
-}
-
-#[test]
-fn command_runs_the_command_its_file_ends_with_in_the_files_of_the_premises_commit() {
-    let path = std::env::var_os("PATH").unwrap();
-    let (dir, [first, second, _]) = repository("command");
-    let leases = scratch("praxis-command-leases");
-    std::fs::write(
-        &leases,
-        [
-            std::fs::read(built(COMMAND)).unwrap(),
-            b"\ncommand: grep -q lease work.rs\n".to_vec(),
-        ]
-        .concat(),
-    )
-    .unwrap();
-    std::fs::set_permissions(&leases, std::fs::Permissions::from_mode(0o700)).unwrap();
-    let machine = leases.to_str().unwrap();
-    let context = |commit: &str| {
-        [
-            record("statement", ""),
-            record(
-                "premise",
-                &format!("master of {} has reached commit {commit}", dir.display()),
-            ),
-            record("conclusion", "run takes a lease"),
-        ]
-        .concat()
-    };
-    assert_eq!(run(machine, &path, &context(&second)).0, Some(0));
-    let (code, trace) = run(machine, &path, &context(&first));
-    assert!(
-        code == Some(1) && trace.ends_with(&format!("at {first}: exit status: 1\n")),
-        "{code:?} {trace}"
-    );
-    assert_eq!(
-        run(COMMAND, &path, &context(&second)),
-        (
-            Some(2),
-            "command holds no command: its file ends with no line \"command: <command>\"\n"
-                .to_owned()
-        ),
-        "the file as built holds no command"
-    );
-    assert_eq!(
-        run(machine, &path, &record("statement", "run takes a lease")).0,
-        Some(2)
-    );
 }
 
 const COMMIT: &str = "commit";

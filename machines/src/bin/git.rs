@@ -1,8 +1,37 @@
-use std::io::Read;
-use std::process::{Command, ExitCode};
+use std::io::{Read, Write};
+use std::process::{Command, ExitCode, Stdio};
 
-const JUDGES: &str = "git judges \"<branch> of <repository> has reached commit <hash>\", or a \
-                      claim with premises that names one such claim";
+const JUDGES: &str = "git judges a claim with premises, one of which is a commit, whose other \
+                      words name between backticks the folder of a repository that holds the \
+                      commit";
+
+fn held(folder: &str, commit: &[u8]) -> std::io::Result<Result<String, String>> {
+    let mut hashing = Command::new("git")
+        .args(["-C", folder, "hash-object", "-t", "commit", "--stdin"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    hashing
+        .stdin
+        .take()
+        .ok_or_else(|| std::io::Error::other("git hash-object spawned without a stdin pipe"))?
+        .write_all(commit)?;
+    let hashed = hashing.wait_with_output()?;
+    let id = String::from_utf8_lossy(&hashed.stdout).trim().to_owned();
+    let found = Command::new("git")
+        .args(["-C", folder, "cat-file", "-e", &format!("{id}^{{commit}}")])
+        .output()?;
+    Ok(if hashed.status.success() && found.status.success() {
+        Ok(id)
+    } else {
+        Err(format!(
+            "{folder} holds no such commit: {}{}",
+            String::from_utf8_lossy(&hashed.stderr),
+            String::from_utf8_lossy(&found.stderr)
+        ))
+    })
+}
 
 fn main() -> ExitCode {
     let dir = std::env::temp_dir().join(format!("praxis-git-{}", std::process::id()));
@@ -10,87 +39,90 @@ fn main() -> ExitCode {
         .lock()
         .bytes()
         .collect::<std::io::Result<Vec<u8>>>()
-        .and_then(|context| match praxis_machines::context(&context) {
-            Some(claim) if claim.premises.is_empty() && claim.conclusion.is_none() => {
-                match praxis_machines::reached(&claim.statement) {
-                    Some((branch, repository, commit)) => {
-                        let tip = format!("refs/heads/{branch}");
-                        let ended = Command::new("git")
-                            .args(["-C", &repository, "merge-base", "--is-ancestor"])
-                            .args([&commit, &tip])
-                            .output()?;
-                        Ok((
-                            match ended.status.code() {
-                                Some(0) => 0,
-                                Some(1) => 1,
-                                _ => 2,
-                            },
-                            format!(
-                                "{}git merge-base --is-ancestor {commit} {tip}: {}",
-                                String::from_utf8_lossy(&ended.stderr),
-                                ended.status
-                            ),
-                        ))
-                    }
-                    None => Ok((2, JUDGES.to_owned())),
-                }
-            }
-            Some(claim) => {
-                let commits: Vec<_> = claim
-                    .premises
-                    .iter()
-                    .filter_map(|premise| {
-                        praxis_machines::reached(premise).map(|named| (premise, named))
-                    })
-                    .collect();
-                match commits.as_slice() {
-                    [(premise, (_, repository, commit))] => {
-                        let others: String = claim
-                            .premises
-                            .iter()
-                            .filter(|other| other != premise)
-                            .map(|other| format!("Premise: {}\n", String::from_utf8_lossy(other)))
-                            .collect();
-                        let named = format!(
-                            "The current directory holds the files of commit {commit} of \
-                             {repository}, which the premise \"{}\" names: read them, and judge \
-                             the claim of that code.",
-                            String::from_utf8_lossy(premise)
-                        );
-                        let asked = claim.conclusion.as_ref().map_or_else(
-                            || {
-                                format!(
-                                    "{} The claim is that its premises are not all true \
-                                     together. {named} Accept when the other premises cannot \
-                                     all hold of that code, and reject when they can.\n\n{others}",
-                                    praxis_machines::ASKED
+        .and_then(|context| {
+            let claim = praxis_machines::context(&context);
+            let commits: Vec<(&Vec<u8>, &[u8])> = claim
+                .iter()
+                .flat_map(|claim| &claim.premises)
+                .filter_map(|premise| praxis_machines::commit(premise).map(|body| (premise, body)))
+                .collect();
+            match (claim.as_ref(), commits.as_slice()) {
+                (Some(claim), [(premise, commit)]) => {
+                    let others: Vec<String> = claim
+                        .premises
+                        .iter()
+                        .filter(|other| other != premise)
+                        .map(|other| String::from_utf8_lossy(other).into_owned())
+                        .collect();
+                    let conclusion = claim
+                        .conclusion
+                        .as_ref()
+                        .map(|conclusion| String::from_utf8_lossy(conclusion).into_owned());
+                    let looked = others
+                        .iter()
+                        .chain(&conclusion)
+                        .flat_map(|words| words.split('`').skip(1).step_by(2))
+                        .filter(|span| span.starts_with('/'))
+                        .map(|folder| held(folder, commit).map(|held| (folder, held)))
+                        .collect::<std::io::Result<Vec<_>>>()?;
+                    let premised: String = others
+                        .iter()
+                        .map(|other| format!("Premise: {other}\n"))
+                        .collect();
+                    match looked
+                        .iter()
+                        .find_map(|(folder, held)| held.as_ref().ok().map(|id| (folder, id)))
+                    {
+                        Some((folder, id)) => {
+                            let named = format!(
+                                "The current directory holds the files of commit {id} of the \
+                                 repository at {folder}, and that commit is a premise of the \
+                                 claim: read the files, and judge the claim of that code."
+                            );
+                            let asked = conclusion.as_ref().map_or_else(
+                                || {
+                                    format!(
+                                        "{} The claim is that its premises are not all true \
+                                         together. {named} Accept when the other premises cannot \
+                                         all hold of that code, and reject when they \
+                                         can.\n\n{premised}",
+                                        praxis_machines::ASKED
+                                    )
+                                },
+                                |conclusion| {
+                                    format!(
+                                        "{} The claim is that its premises give its conclusion. \
+                                         {named} Take every other premise as true. Accept when \
+                                         the conclusion holds of that code with the other \
+                                         premises, and reject when it does \
+                                         not.\n\n{premised}Conclusion: {conclusion}\n",
+                                        praxis_machines::ASKED
+                                    )
+                                },
+                            );
+                            praxis_machines::checkout(&dir, folder, id, |dir| {
+                                praxis_machines::ask(
+                                    "claude-opus-5-5",
+                                    "low",
+                                    "Read,Grep,Glob",
+                                    dir,
+                                    &asked,
                                 )
-                            },
-                            |conclusion| {
-                                format!(
-                                    "{} The claim is that its premises give its conclusion. \
-                                     {named} Take every other premise as true. Accept when the \
-                                     conclusion holds of that code with the other premises, and \
-                                     reject when it does not.\n\n{others}Conclusion: {}\n",
-                                    praxis_machines::ASKED,
-                                    String::from_utf8_lossy(conclusion)
-                                )
-                            },
-                        );
-                        praxis_machines::checkout(&dir, repository, commit, |dir| {
-                            praxis_machines::ask(
-                                "claude-opus-5-5",
-                                "low",
-                                "Read,Grep,Glob",
-                                dir,
-                                &asked,
-                            )
-                        })
+                            })
+                        }
+                        None => Ok((
+                            2,
+                            looked
+                                .iter()
+                                .filter_map(|(_, held)| held.as_ref().err().cloned())
+                                .chain([JUDGES.to_owned()])
+                                .collect::<Vec<_>>()
+                                .join("\n"),
+                        )),
                     }
-                    _ => Ok((2, JUDGES.to_owned())),
                 }
+                _ => Ok((2, JUDGES.to_owned())),
             }
-            None => Ok((2, JUDGES.to_owned())),
         })
         .unwrap_or_else(|e| (2, format!("git: {e}")));
     eprintln!("{trace}");

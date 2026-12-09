@@ -2,12 +2,9 @@
 name = "praxis-machines"
 edition = "2024"
 license = "AGPL-3.0-only"
+autobins = false
 
 [lib]
-test = false
-
-[[bin]]
-name = "command"
 test = false
 
 [[bin]]

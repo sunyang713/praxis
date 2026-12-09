@@ -64,18 +64,11 @@ pub fn context(bytes: &[u8]) -> Option<Context> {
         })
 }
 
-pub fn reached(statement: &[u8]) -> Option<(String, String, String)> {
-    let text = std::str::from_utf8(statement).ok()?;
-    let (named, commit) = text.rsplit_once(" has reached commit ")?;
-    let (branch, repository) = named.split_once(" of ")?;
-    ([40, 64].contains(&commit.len())
-        && commit
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-        && !branch.is_empty()
-        && !branch.contains(char::is_whitespace)
-        && !repository.is_empty())
-    .then(|| (branch.to_owned(), repository.to_owned(), commit.to_owned()))
+pub fn commit(statement: &[u8]) -> Option<&[u8]> {
+    let rest = statement.strip_prefix(b"commit ")?;
+    let end = rest.iter().position(|byte| *byte == 0)?;
+    let body = rest.get(end + 1..)?;
+    (rest.get(..end)? == body.len().to_string().as_bytes()).then_some(body)
 }
 
 pub fn checkout(

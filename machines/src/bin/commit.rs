@@ -2,13 +2,6 @@ use ssh_key::{HashAlg, PublicKey, SshSig};
 use std::io::Read;
 use std::process::ExitCode;
 
-fn body(statement: &[u8]) -> Option<&[u8]> {
-    let rest = statement.strip_prefix(b"commit ")?;
-    let end = rest.iter().position(|byte| *byte == 0)?;
-    let body = rest.get(end + 1..)?;
-    (rest.get(..end)? == body.len().to_string().as_bytes()).then_some(body)
-}
-
 fn signers(body: &[u8]) -> Vec<String> {
     let (headers, message) = body.split_at(
         body.windows(2)
@@ -83,7 +76,12 @@ fn main() -> ExitCode {
             let claim = praxis_machines::context(&context)
                 .filter(|claim| claim.premises.is_empty() && claim.conclusion.is_none());
             Ok(
-                match (key, claim.as_ref().and_then(|claim| body(&claim.statement))) {
+                match (
+                    key,
+                    claim
+                        .as_ref()
+                        .and_then(|claim| praxis_machines::commit(&claim.statement)),
+                ) {
                     (None, _) => (
                         2,
                         "commit carries no key: its file ends with no key's id, 64 hex digits"
