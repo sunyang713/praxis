@@ -1,16 +1,15 @@
 use std::fmt;
 use std::path::PathBuf;
 
-mod act;
 mod context;
 mod entry;
 mod query;
 mod reconcile;
 mod store;
+mod write;
 
-pub use act::{Key, Machine, Revision, assign, claim, revise, sign, withdraw};
 pub use context::context;
-pub use entry::{Action, Claim, Kind, Type, Verdict};
+pub use entry::{Action, Claim, Type, Verdict};
 pub use query::{Name, Order, Relation, Set, Term, Unknown, query};
 pub use reconcile::{
     Cause, Provenance, Reason, Reconciliation, Worse, accepted, diff, provenance, reconcile,
@@ -18,6 +17,7 @@ pub use reconcile::{
 pub use store::cas::{hash, hex};
 pub use store::live::{Lease, lease, leases};
 pub use store::{Store, action, discover, last, open};
+pub use write::{Key, Machine, Revision, assign, claim, revise, sign, withdraw};
 
 #[derive(Debug)]
 pub enum Error {
@@ -38,7 +38,6 @@ pub enum Refusal {
     ConclusionAlone,
     ConclusionWithPremises(String),
     RevisionOfItself,
-    RevisionAcrossKinds(String),
     NotAnAssign(String),
     NotAHash(String),
     Signature {
@@ -86,9 +85,6 @@ impl fmt::Display for Refusal {
                 write!(f, "the conclusion {id} has premises of its own")
             }
             Self::RevisionOfItself => f.write_str("an entry is no revision of itself"),
-            Self::RevisionAcrossKinds(of) => {
-                write!(f, "{of} is of another kind than its revision")
-            }
             Self::NotAnAssign(id) => write!(f, "{id} is no assign action"),
             Self::NotAHash(text) => {
                 write!(f, "{text:?} is no hash: 64 lowercase hex digits")

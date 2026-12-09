@@ -1166,7 +1166,7 @@ struct Binding {
     label: &'static str,
     group: &'static str,
     help: &'static str,
-    act: fn(State) -> (State, Vec<Effect>),
+    transition: fn(State) -> (State, Vec<Effect>),
 }
 
 const KEYS: &[Binding] = &[
@@ -1177,7 +1177,7 @@ const KEYS: &[Binding] = &[
         label: "j ↓",
         group: "move",
         help: "next claim, row, or machine",
-        act: |state| match state.pane {
+        transition: |state| match state.pane {
             Pane::List => state.pointed(|screen| screen.toward(Toward::Down)),
             Pane::Detail(_) => {
                 state.rowed(|stops, here| stops.iter().copied().find(|at| *at > here))
@@ -1191,7 +1191,7 @@ const KEYS: &[Binding] = &[
         label: "k ↑",
         group: "move",
         help: "previous claim, row, or machine",
-        act: |state| match state.pane {
+        transition: |state| match state.pane {
             Pane::List => state.pointed(|screen| screen.toward(Toward::Up)),
             Pane::Detail(_) => {
                 state.rowed(|stops, here| stops.iter().copied().rev().find(|at| *at < here))
@@ -1205,7 +1205,7 @@ const KEYS: &[Binding] = &[
         label: "h ←",
         group: "move",
         help: "left in a rendering; out of the detail",
-        act: |state| match state.pane {
+        transition: |state| match state.pane {
             Pane::List => state.pointed(|screen| screen.toward(Toward::Left)),
             Pane::Detail(_) => (
                 State {
@@ -1223,7 +1223,7 @@ const KEYS: &[Binding] = &[
         label: "l →",
         group: "move",
         help: "right there, else into the detail pane",
-        act: |state| match (state.pane, screen(&state).toward(Toward::Right)) {
+        transition: |state| match (state.pane, screen(&state).toward(Toward::Right)) {
             (Pane::List, Some(_)) => state.pointed(|screen| screen.toward(Toward::Right)),
             (Pane::List, None) => (
                 State {
@@ -1242,7 +1242,7 @@ const KEYS: &[Binding] = &[
         label: "g Home",
         group: "move",
         help: "first claim, row, or machine",
-        act: |state| match state.pane {
+        transition: |state| match state.pane {
             Pane::List => {
                 state.pointed(|screen| screen.nodes.first().map(|(at, _)| (*at, screen.column)))
             }
@@ -1256,7 +1256,7 @@ const KEYS: &[Binding] = &[
         label: "G End",
         group: "move",
         help: "last claim, row, or machine",
-        act: |state| match state.pane {
+        transition: |state| match state.pane {
             Pane::List => {
                 state.pointed(|screen| screen.nodes.last().map(|(at, _)| (*at, screen.column)))
             }
@@ -1270,7 +1270,7 @@ const KEYS: &[Binding] = &[
         label: "Shift-Enter",
         group: "go",
         help: "in by the other direction: what reaches it",
-        act: |state| {
+        transition: |state| {
             state.gone(|relation| match relation {
                 Relation::Converse(inner) => *inner,
                 Relation::Named(_)
@@ -1288,7 +1288,7 @@ const KEYS: &[Binding] = &[
         label: "Enter",
         group: "go",
         help: "in: it and what it reaches; or assign to it",
-        act: |state| {
+        transition: |state| {
             if state.assigning.is_empty() {
                 state.gone(std::convert::identity)
             } else {
@@ -1315,7 +1315,7 @@ const KEYS: &[Binding] = &[
         label: "Esc",
         group: "go",
         help: "out: of the pane, the assigning, the last in",
-        act: |state| match (
+        transition: |state| match (
             state.pane,
             state.assigning.is_empty(),
             state.here.crumbs.split_last(),
@@ -1362,7 +1362,7 @@ const KEYS: &[Binding] = &[
         label: "Tab",
         group: "dimensions",
         help: "the other side, as it was left",
-        act: |state| {
+        transition: |state| {
             let name = state.there.name;
             (state.facing(name), Vec::new())
         },
@@ -1374,7 +1374,7 @@ const KEYS: &[Binding] = &[
         label: "r",
         group: "dimensions",
         help: "next relation",
-        act: |state| state.turned(|at, _| at + 1),
+        transition: |state| state.turned(|at, _| at + 1),
     },
     Binding {
         codes: &[KeyCode::Char('R')],
@@ -1383,7 +1383,7 @@ const KEYS: &[Binding] = &[
         label: "R",
         group: "dimensions",
         help: "previous relation",
-        act: |state| state.turned(|at, count| at + count.saturating_sub(1)),
+        transition: |state| state.turned(|at, count| at + count.saturating_sub(1)),
     },
     Binding {
         codes: &[KeyCode::Char('o')],
@@ -1392,7 +1392,7 @@ const KEYS: &[Binding] = &[
         label: "o",
         group: "dimensions",
         help: "turn the relation: R, or R of",
-        act: |state| {
+        transition: |state| {
             let cursor = screen(&state)
                 .member()
                 .or_else(|| state.here.cursor.clone());
@@ -1416,7 +1416,7 @@ const KEYS: &[Binding] = &[
         label: "v",
         group: "dimensions",
         help: "next rendering",
-        act: |state| state.rendered(|at, _| at + 1),
+        transition: |state| state.rendered(|at, _| at + 1),
     },
     Binding {
         codes: &[KeyCode::Char('V')],
@@ -1425,7 +1425,7 @@ const KEYS: &[Binding] = &[
         label: "V",
         group: "dimensions",
         help: "previous rendering",
-        act: |state| state.rendered(|at, count| at + count.saturating_sub(1)),
+        transition: |state| state.rendered(|at, count| at + count.saturating_sub(1)),
     },
     Binding {
         codes: &[KeyCode::Char('n')],
@@ -1434,7 +1434,7 @@ const KEYS: &[Binding] = &[
         label: "n",
         group: "dimensions",
         help: "narrow to a named set or widen; empty clears",
-        act: |state| state.prompted(Purpose::Narrow, String::new()),
+        transition: |state| state.prompted(Purpose::Narrow, String::new()),
     },
     Binding {
         codes: &[KeyCode::Char(',')],
@@ -1443,7 +1443,7 @@ const KEYS: &[Binding] = &[
         label: ",",
         group: "dimensions",
         help: "previous tag: other machines and keys",
-        act: |state| state.tagged(|at, count| at + count.saturating_sub(1)),
+        transition: |state| state.tagged(|at, count| at + count.saturating_sub(1)),
     },
     Binding {
         codes: &[KeyCode::Char('.')],
@@ -1452,7 +1452,7 @@ const KEYS: &[Binding] = &[
         label: ".",
         group: "dimensions",
         help: "next tag: other machines and keys",
-        act: |state| state.tagged(|at, _| at + 1),
+        transition: |state| state.tagged(|at, _| at + 1),
     },
     Binding {
         codes: &[KeyCode::Char('[')],
@@ -1461,7 +1461,7 @@ const KEYS: &[Binding] = &[
         label: "[",
         group: "dimensions",
         help: "time: one action earlier",
-        act: |state| {
+        transition: |state| {
             let here = match &state.time {
                 Time::Live => state.actions.len().checked_sub(1),
                 Time::At(action) => state.actions.iter().position(|id| id == action),
@@ -1492,7 +1492,7 @@ const KEYS: &[Binding] = &[
         label: "]",
         group: "dimensions",
         help: "time: one action later, up to live",
-        act: |state| match &state.time {
+        transition: |state| match &state.time {
             Time::Live => state.told("live"),
             Time::At(action) => {
                 let next = state
@@ -1519,7 +1519,7 @@ const KEYS: &[Binding] = &[
         label: ":",
         group: "query",
         help: "type a query",
-        act: |state| {
+        transition: |state| {
             let text = state.here.query.term().to_string();
             state.prompted(Purpose::Query, text)
         },
@@ -1531,7 +1531,7 @@ const KEYS: &[Binding] = &[
         label: "/",
         group: "query",
         help: "search: (match \"text\"); empty clears",
-        act: |state| {
+        transition: |state| {
             let text = terms(&state.here.query.set())
                 .into_iter()
                 .find_map(|term| {
@@ -1552,7 +1552,7 @@ const KEYS: &[Binding] = &[
         label: "Space",
         group: "focus",
         help: "focus or unfocus the claim or machine",
-        act: |state| match state.under() {
+        transition: |state| match state.under() {
             Some(x) => {
                 let focused = &state.focused ^ &BTreeSet::from([x]);
                 (
@@ -1574,7 +1574,7 @@ const KEYS: &[Binding] = &[
         label: "C",
         group: "write",
         help: "new claim, on its own",
-        act: |state| state.live(|state| state.prompted(Purpose::Claim, String::new())),
+        transition: |state| state.live(|state| state.prompted(Purpose::Claim, String::new())),
     },
     Binding {
         codes: &[KeyCode::Char('E')],
@@ -1583,7 +1583,7 @@ const KEYS: &[Binding] = &[
         label: "E",
         group: "write",
         help: "revise the statement",
-        act: |state| {
+        transition: |state| {
             state.live(|state| {
                 state.on(CLAIMS, |state, x| {
                     let premised = state
@@ -1609,7 +1609,7 @@ const KEYS: &[Binding] = &[
         label: "M",
         group: "write",
         help: "assign the focused claims, else this one",
-        act: |state| {
+        transition: |state| {
             state.live(|state| {
                 let assigning = state.chosen();
                 if assigning.is_empty() {
@@ -1627,7 +1627,7 @@ const KEYS: &[Binding] = &[
         label: "A",
         group: "write",
         help: "judge the claim yourself",
-        act: |state| {
+        transition: |state| {
             state.live(|state| {
                 state.on(CLAIMS, |state, x| match state.run() {
                     Run::Idle => (state, vec![Effect::Judge(x)]),
@@ -1643,7 +1643,7 @@ const KEYS: &[Binding] = &[
         label: "W",
         group: "write",
         help: "work the claims on screen",
-        act: |state| {
+        transition: |state| {
             state.live(|state| {
                 match query((state.here.read)(&state.read), &state.here.query.term()).map(
                     |members| {
@@ -1668,7 +1668,7 @@ const KEYS: &[Binding] = &[
         label: "T",
         group: "write",
         help: "trust the machine in the tag, or distrust it",
-        act: |state| {
+        transition: |state| {
             state.live(|state| {
                 state.on(MACHINES, |state, machine| {
                     let effect = if state.read.reconciliation.machines.contains(&machine) {
@@ -1688,7 +1688,7 @@ const KEYS: &[Binding] = &[
         label: "P",
         group: "write",
         help: "a machine's file by path: assign, else trust",
-        act: |state| {
+        transition: |state| {
             state.live(
                 |state| match (state.here.name == MACHINES, state.assigning.is_empty()) {
                     (true, false) => state.prompted(Purpose::Assign, String::new()),
@@ -1706,7 +1706,7 @@ const KEYS: &[Binding] = &[
         label: "?",
         group: "screen",
         help: "the keys, or the screen without them",
-        act: |state| {
+        transition: |state| {
             (
                 State {
                     help: !state.help,
@@ -1723,7 +1723,7 @@ const KEYS: &[Binding] = &[
         label: "q",
         group: "screen",
         help: "quit",
-        act: |state| (state, vec![Effect::Quit]),
+        transition: |state| (state, vec![Effect::Quit]),
     },
     Binding {
         codes: &[KeyCode::Char('c')],
@@ -1732,7 +1732,7 @@ const KEYS: &[Binding] = &[
         label: "Ctrl-C",
         group: "screen",
         help: "quit",
-        act: |state| (state, vec![Effect::Quit]),
+        transition: |state| (state, vec![Effect::Quit]),
     },
 ];
 
@@ -1871,7 +1871,7 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                             && entry.codes.contains(&key.code)
                             && (!entry.shift || key.modifiers.contains(KeyModifiers::SHIFT))
                     }) {
-                        Some(entry) => (entry.act)(State {
+                        Some(entry) => (entry.transition)(State {
                             message: None,
                             ..state
                         }),

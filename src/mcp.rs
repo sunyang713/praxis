@@ -46,7 +46,7 @@ pub struct Session {
 const READ: &str = "a query takes exactly one of `q` (a query: its claims and machines, one line \
                     each) or `id` (one claim, in full), and at most a `tag`";
 
-const WRITE: &str = "a mutation is exactly one act: `statement`, or `premises` with at most one \
+const WRITE: &str = "a mutation is exactly one write: `statement`, or `premises` with at most one \
                      `conclusion` (a claim); the same with `supersedes` (a revision of those \
                      claims); or `id` with `machine` (an assignment). A worker, a tag, a key, and \
                      a withdrawal are the command line's: `praxis work`, `praxis trust`, `--key`, \
@@ -111,7 +111,6 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
                 match &action.r#type {
                     Type::Claim { claim: made } => (made == claim).then(|| "claim".to_owned()),
                     Type::Revise {
-                        kind: praxis_core::Kind::Claim,
                         revision,
                         supersedes,
                     } => (revision == claim)
@@ -121,10 +120,6 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
                                 format!("revise, superseded by {}", crate::label(read, revision))
                             })
                         }),
-                    Type::Revise {
-                        kind: praxis_core::Kind::Machine,
-                        ..
-                    } => None,
                     Type::Sign {
                         claim: on,
                         machine,
@@ -396,7 +391,7 @@ fn failure(id: &Value, code: i64, message: &str) -> Value {
 
 const QUERY: &str = "A query: an s-expression whose value is a sequence of claims and machines, read from the store as it is, with the machines and the keys this session's tag trusts. The reply's first line names the store's last action, the tag, and your machine, the machine that asks you, by its hash; then one line per member, in creation order unless sorted: a claim as px-N, [how it reads], and its statement's first line, or for a claim with premises `{premises} ⇒ conclusion` or `{premises}, no conclusion` (a NOT); a machine as its hash.\n\nquery = S | (sort created S) | (sort (topo R) S)\nset = * | \"px-N\" | name | (union S S) | (intersect S ...) | (minus S S) | (image R S) | (accepted S) | (match \"text\")\nrelation = name | (converse R) | (closure R) | (union R R) | (intersect R ...) | (minus R R)\n\n`*` is every claim, replaced ones too. (accepted S) is the claims of S accepted among S: a claim with an accept, which is a signed verdict of accept whose machine and whose key the tag trusts, or the conclusion of an accepted claim whose premises are all accepted. Relations: premise, conclusion, revision (claim to the claim it supersedes), each claim to claim; assignment, accept, reject, lease, each claim to machine. (image R S) is one step of R from S; (closure R) is R one or more times; (match \"t\") is the claims whose id, px-N, or statement contains t, ignoring case. A sort is outermost.\n\nNamed sets, each a query already made: replaced; current, (minus * replaced); accepted, (accepted current); contested, an accept and a reject; contradiction, the premises of an accepted NOT whose premises are all accepted; unsigned, an assignment whose machine has no accept and no reject on the claim; ready, unsigned, current, and every premise accepted; leased.\n\nThe current claims: current. Not accepted: (minus current accepted). Premises of x: (image premise \"x\"). What concludes x: (image (converse conclusion) \"x\"). The machines that accepted x: (image accept \"x\"). Assigned to a machine: (image (converse assignment) \"<hash>\").";
 
-const MUTATE: &str = "Writes to the Praxis log, after the store's last action. Each call is exactly one act, picked by the fields given; the log only grows and no entry changes. Every action is signed with your SSH key, and the log checks the signature. A reference to a claim is its px-N or its id.\n- {statement}: a claim that states those words.\n- {premises, conclusion}: a claim that its premises give its conclusion. It has no statement, and its conclusion has no premises of its own.\n- {premises}: a NOT, the claim that its premises are not all true.\n- any of those with {supersedes}: a revision that supersedes those claims. Each claim that names a superseded claim as a premise is built again with the revision as that premise, and every assignment of the claim it was built from applies to it.\n- {id, machine}: an assignment, a standing order that the machine judge the claim and each revision of it. A machine is a file's path, read as its bytes, or the 64-hex hash of your machine or of a machine the store holds the bytes of. A claim the person is to judge is assigned to your machine, by the hash each reply's first line names.\nNo act here accepts a claim, runs a machine, or changes what a tag trusts. The reply names each claim the act wrote or touched with how it reads, and under a claim that is not accepted, what it waits for.\nThe same statement, premises, and conclusion are the same claim, so writing one that exists returns it.";
+const MUTATE: &str = "Writes to the Praxis log, after the store's last action. Each call is exactly one write, picked by the fields given; the log only grows and no entry changes. Every action is signed with your SSH key, and the log checks the signature. A reference to a claim is its px-N or its id.\n- {statement}: a claim that states those words.\n- {premises, conclusion}: a claim that its premises give its conclusion. It has no statement, and its conclusion has no premises of its own.\n- {premises}: a NOT, the claim that its premises are not all true.\n- any of those with {supersedes}: a revision that supersedes those claims. Each claim that names a superseded claim as a premise is built again with the revision as that premise, and every assignment of the claim it was built from applies to it.\n- {id, machine}: an assignment, a standing order that the machine judge the claim and each revision of it. A machine is a file's path, read as its bytes, or the 64-hex hash of your machine or of a machine the store holds the bytes of. A claim the person is to judge is assigned to your machine, by the hash each reply's first line names.\nNo write here accepts a claim, runs a machine, or changes what a tag trusts. The reply names each claim the write made or touched with how it reads, and under a claim that is not accepted, what it waits for.\nThe same statement, premises, and conclusion are the same claim, so writing one that exists returns it.";
 
 pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Option<Value>) {
     match Some(line)

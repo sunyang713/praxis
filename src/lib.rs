@@ -550,8 +550,8 @@ pub fn started(
     )
 }
 
-pub fn by<T>(me: &Person, act: impl FnOnce(&Key<'_>) -> T) -> T {
-    act(&Key {
+pub fn by<T>(me: &Person, write: impl FnOnce(&Key<'_>) -> T) -> T {
+    write(&Key {
         id: &me.key,
         signature: &|lines| {
             let mut keygen = Command::new("ssh-keygen")

@@ -160,30 +160,24 @@ pub fn reconcile(
         .iter()
         .filter(|action| keys.contains(&action.key))
         .collect();
-    let led = |of: crate::Kind| -> BTreeSet<(String, String)> {
-        closure(
-            &counting
-                .iter()
-                .flat_map(|action| match &action.r#type {
-                    Type::Revise {
-                        kind,
-                        revision,
-                        supersedes,
-                    } if *kind == of => supersedes
-                        .iter()
-                        .map(|superseded| (revision.clone(), superseded.clone()))
-                        .collect(),
-                    Type::Claim { .. }
-                    | Type::Revise { .. }
-                    | Type::Sign { .. }
-                    | Type::Assign { .. }
-                    | Type::Withdraw { .. } => Vec::new(),
-                })
-                .collect(),
-        )
-    };
-    let revised = led(crate::Kind::Claim);
-    let moved = led(crate::Kind::Machine);
+    let revised = closure(
+        &counting
+            .iter()
+            .flat_map(|action| match &action.r#type {
+                Type::Revise {
+                    revision,
+                    supersedes,
+                } => supersedes
+                    .iter()
+                    .map(|superseded| (revision.clone(), superseded.clone()))
+                    .collect(),
+                Type::Claim { .. }
+                | Type::Sign { .. }
+                | Type::Assign { .. }
+                | Type::Withdraw { .. } => Vec::new(),
+            })
+            .collect(),
+    );
     let signed = |verdict: Verdict| -> BTreeSet<(String, String)> {
         counting
             .iter()
@@ -228,19 +222,20 @@ pub fn reconcile(
         .filter(|action| !removed.contains(&action.id))
         .flat_map(|action| match &action.r#type {
             Type::Assign { claim, machine } => {
-                let trusted: Vec<String> = leading(&moved, machine)
+                let trusted: Vec<String> = leading(&revised, machine)
                     .into_iter()
                     .filter(|candidate| machines.contains(candidate))
                     .collect();
                 leading(&revised, claim)
                     .into_iter()
+                    .filter(|claim| claims.contains_key(claim))
                     .flat_map(|claim| {
                         trusted
                             .iter()
                             .filter(|candidate| {
                                 !trusted.iter().any(|other| {
-                                    moved.contains(&(other.clone(), (*candidate).clone()))
-                                        && !moved.contains(&((*candidate).clone(), other.clone()))
+                                    revised.contains(&(other.clone(), (*candidate).clone()))
+                                        && !revised.contains(&((*candidate).clone(), other.clone()))
                                 })
                             })
                             .map(|candidate| (claim.clone(), candidate.clone()))
@@ -271,7 +266,6 @@ pub fn reconcile(
             Type::Revise {
                 revision,
                 supersedes,
-                ..
             } => std::iter::once(revision)
                 .chain(supersedes)
                 .cloned()
@@ -323,7 +317,9 @@ pub fn reconcile(
         revision: revised
             .into_iter()
             .filter(|(revision, superseded)| {
-                truth.contains(revision) || !truth.contains(superseded)
+                claims.contains_key(revision)
+                    && claims.contains_key(superseded)
+                    && (truth.contains(revision) || !truth.contains(superseded))
             })
             .collect(),
         assignment,

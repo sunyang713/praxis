@@ -4,7 +4,7 @@ use std::process::ExitCode;
 
 fn record(rest: &[u8]) -> Option<((String, String), &[u8])> {
     let line = rest.iter().position(|byte| *byte == b'\n')?;
-    let (kind, length) = std::str::from_utf8(rest.get(..line)?)
+    let (head, length) = std::str::from_utf8(rest.get(..line)?)
         .ok()?
         .split_once(' ')?;
     let end = length.parse::<usize>().ok()?.checked_add(line + 1)?;
@@ -12,7 +12,7 @@ fn record(rest: &[u8]) -> Option<((String, String), &[u8])> {
         .zip(rest.get(end..))
         .map(|(value, rest)| {
             (
-                (kind.to_owned(), String::from_utf8_lossy(value).into_owned()),
+                (head.to_owned(), String::from_utf8_lossy(value).into_owned()),
                 rest,
             )
         })
@@ -40,7 +40,7 @@ fn main() -> ExitCode {
         let claim: String = records
             .iter()
             .filter(|((_, value), _)| !value.is_empty())
-            .map(|((kind, value), _)| match kind.as_str() {
+            .map(|((head, value), _)| match head.as_str() {
                 "statement" => format!("{value}\n"),
                 other => format!("{other}: {value}\n"),
             })

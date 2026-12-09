@@ -38,7 +38,7 @@ Approvals are claims, and people judge through machines. So the controls that ma
 
 ## Shipping code
 
-Shipping code is the same act everywhere. "Commit A runs" is one claim, assigned to three machines, and a reader trusts the three with their keys:
+Shipping code is the same work everywhere. "Commit A runs" is one claim, assigned to three machines, and a reader trusts the three with their keys:
 
 | Machine | Does | Signed by |
 |---|---|---|

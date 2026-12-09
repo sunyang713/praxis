@@ -38,7 +38,7 @@ pub(crate) fn lined(form: &[u8]) -> Option<Vec<(&str, &str)>> {
         .split('\n')
         .map(|line| {
             line.split_once(' ')
-                .filter(|(kind, _)| matches!(*kind, "premise" | "conclusion"))
+                .filter(|(head, _)| matches!(*head, "premise" | "conclusion"))
         })
         .collect()
 }
@@ -66,21 +66,6 @@ impl From<&[u8]> for Claim {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    Claim,
-    Machine,
-}
-
-impl Kind {
-    fn line(self) -> &'static str {
-        match self {
-            Self::Claim => "revision",
-            Self::Machine => "machine",
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Verdict {
     Accept,
@@ -102,7 +87,6 @@ pub enum Type {
         claim: String,
     },
     Revise {
-        kind: Kind,
         revision: String,
         supersedes: BTreeSet<String>,
     },
@@ -140,10 +124,9 @@ pub(crate) fn lines(after: &BTreeSet<String>, r#type: &Type, key: &str) -> Strin
         .chain(match r#type {
             Type::Claim { claim } => vec![("claim", claim.clone())],
             Type::Revise {
-                kind,
                 revision,
                 supersedes,
-            } => std::iter::once((kind.line(), revision.clone()))
+            } => std::iter::once(("revision", revision.clone()))
                 .chain(
                     supersedes
                         .iter()
@@ -168,7 +151,7 @@ pub(crate) fn lines(after: &BTreeSet<String>, r#type: &Type, key: &str) -> Strin
             ],
         })
         .chain([("key", key.to_owned())])
-        .map(|(kind, value)| format!("{kind} {value}\n"))
+        .map(|(head, value)| format!("{head} {value}\n"))
         .collect()
 }
 
@@ -211,10 +194,10 @@ impl std::str::FromStr for Action {
     type Err = crate::Error;
 
     fn from_str(form: &str) -> crate::Result<Self> {
-        let all = |records: &[(&str, &str)], kind: &str| -> Option<BTreeSet<String>> {
+        let all = |records: &[(&str, &str)], head: &str| -> Option<BTreeSet<String>> {
             records
                 .iter()
-                .all(|(found, _)| *found == kind)
+                .all(|(found, _)| *found == head)
                 .then(|| records.iter().map(|(_, id)| (*id).to_owned()).collect())
         };
         form.lines()
@@ -235,16 +218,11 @@ impl std::str::FromStr for Action {
                         ("claim", [("claim", claim)]) => Some(Type::Claim {
                             claim: (*claim).to_owned(),
                         }),
-                        ("revise", [(line, revision), superseded @ ..]) => {
-                            [Kind::Claim, Kind::Machine]
-                                .into_iter()
-                                .find(|kind| kind.line() == *line)
-                                .zip(all(superseded, "supersedes"))
-                                .map(|(kind, supersedes)| Type::Revise {
-                                    kind,
-                                    revision: (*revision).to_owned(),
-                                    supersedes,
-                                })
+                        ("revise", [("revision", revision), superseded @ ..]) => {
+                            all(superseded, "supersedes").map(|supersedes| Type::Revise {
+                                revision: (*revision).to_owned(),
+                                supersedes,
+                            })
                         }
                         ("sign", [("claim", claim), ("machine", machine), ("verdict", said)]) => {
                             [Verdict::Accept, Verdict::Reject]

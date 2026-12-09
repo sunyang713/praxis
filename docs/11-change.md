@@ -41,7 +41,7 @@ Green is accepted.
 
 ### t1: the person revises the fleet's size
 
-The person writes "the fleet has 10 nodes" as a revision that supersedes "the fleet has 100 nodes", and accepts it. In the same act, the claim with premises that named the earlier claim is built again with the revision.
+The person writes "the fleet has 10 nodes" as a revision that supersedes "the fleet has 100 nodes", and accepts it. In the same write, the claim with premises that named the earlier claim is built again with the revision.
 
 | Claim | Reads | Because |
 |---|---|---|

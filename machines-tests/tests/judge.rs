@@ -194,8 +194,8 @@ fn oracle_asks_the_model_with_no_tools_of_a_claim_with_a_statement() {
     );
 }
 
-fn record(kind: &str, value: &str) -> String {
-    format!("{kind} {}\n{value}", value.len())
+fn record(head: &str, value: &str) -> String {
+    format!("{head} {}\n{value}", value.len())
 }
 
 fn repository(name: &str) -> (PathBuf, [(String, String); 2]) {

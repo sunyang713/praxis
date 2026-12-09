@@ -42,7 +42,7 @@ Praxis names a machine by the SHA-256 of its bytes, so an edited script is a dif
 | A claim is accepted | A verdict that counts accepts it, or it is the conclusion of an accepted claim whose premises are all accepted |
 | A claim is contested | It has an accept and a reject that both count |
 
-A ticket tracker's states are readings of this kind, computed and never set. A ticket is a claim, a blocker is a premise, and an assignee is a machine assigned to the claim. A ticket is to do while its assignment has no verdict, and done once its claim is accepted.
+A ticket tracker's states are readings like these, computed and never set. A ticket is a claim, a blocker is a premise, and an assignee is a machine assigned to the claim. A ticket is to do while its assignment has no verdict, and done once its claim is accepted.
 
 ## Two readers, one log
 

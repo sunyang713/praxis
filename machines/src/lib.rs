@@ -30,13 +30,13 @@ struct Judged {
 
 fn record(rest: &[u8]) -> Option<(&str, &[u8], &[u8])> {
     let line = rest.iter().position(|byte| *byte == b'\n')?;
-    let (kind, length) = std::str::from_utf8(rest.get(..line)?)
+    let (head, length) = std::str::from_utf8(rest.get(..line)?)
         .ok()?
         .split_once(' ')?;
     let end = length.parse::<usize>().ok()?.checked_add(line + 1)?;
     rest.get(line + 1..end)
         .zip(rest.get(end..))
-        .map(|(value, rest)| (kind, value, rest))
+        .map(|(value, rest)| (head, value, rest))
 }
 
 pub fn context(bytes: &[u8]) -> Option<Context> {
@@ -45,7 +45,7 @@ pub fn context(bytes: &[u8]) -> Option<Context> {
     let values = |named: &str| -> Vec<Vec<u8>> {
         records
             .iter()
-            .filter(|(kind, _, _)| *kind == named)
+            .filter(|(head, _, _)| *head == named)
             .map(|(_, value, _)| value.to_vec())
             .collect()
     };
@@ -55,7 +55,7 @@ pub fn context(bytes: &[u8]) -> Option<Context> {
         .chain(premises.iter().map(|_| "premise"))
         .chain(conclusions.iter().map(|_| "conclusion"));
     (records.last().is_some_and(|(_, _, rest)| rest.is_empty())
-        && records.iter().map(|(kind, _, _)| *kind).eq(shape)
+        && records.iter().map(|(head, _, _)| *head).eq(shape)
         && conclusions.len() < 2)
         .then(|| Context {
             statement: values("statement").concat(),
