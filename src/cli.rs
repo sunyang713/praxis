@@ -122,7 +122,7 @@ fn statement(read: &Reconciliation, claim: &str) -> String {
         || crate::abbrev(claim),
         |entry| {
             if entry.premises.is_empty() {
-                String::from_utf8_lossy(&entry.statement).into_owned()
+                crate::first_line(&entry.statement)
             } else {
                 crate::label(read, claim)
             }

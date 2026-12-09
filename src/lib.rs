@@ -185,6 +185,14 @@ pub fn labels<'a>(read: &Reconciliation, ids: impl IntoIterator<Item = &'a Strin
     }
 }
 
+pub fn first_line(statement: &[u8]) -> String {
+    let text = String::from_utf8_lossy(statement);
+    text.trim_end().split_once('\n').map_or_else(
+        || text.trim_end().to_owned(),
+        |(line, _)| format!("{line} …"),
+    )
+}
+
 pub fn listed(read: &Reconciliation, id: &str) -> String {
     read.claims.get(id).map_or_else(
         || format!("machine {id}"),
@@ -194,13 +202,7 @@ pub fn listed(read: &Reconciliation, id: &str) -> String {
                 label(read, id),
                 reading(read, id),
                 match (entry.premises.is_empty(), &entry.conclusion) {
-                    (true, _) => {
-                        let text = String::from_utf8_lossy(&entry.statement);
-                        text.trim_end().split_once('\n').map_or_else(
-                            || text.trim_end().to_owned(),
-                            |(line, _)| format!("{line} …"),
-                        )
-                    }
+                    (true, _) => first_line(&entry.statement),
                     (false, Some(conclusion)) => format!(
                         "{{{}}} ⇒ {}",
                         labels(read, &entry.premises),
