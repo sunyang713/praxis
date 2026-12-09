@@ -1,10 +1,10 @@
 # Doing the work
 
-Work is one run of a machine on a claim, and Praxis starts none: a machine runs on a claim when someone starts a worker. A worker runs machines on the claims that are ready, a person proves claims through the machine that asks them, and a diff shows what a change made worse.
+Work is one run of a machine on a claim, and Praxis starts none: a machine runs on a claim when an agent runs `praxis work`. `praxis work` runs machines on the claims that are ready, a person proves claims through the machine that asks them, and a diff shows what a change made worse.
 
-## A worker
+## The loop of work
 
-SPEC's worker is "a process that reads the unsigned assignments, does their work, signs their exits, and holds its leases". `praxis work` is that worker, and it signs with your key:
+SPEC says "An agent that works runs a loop of its own". `praxis work` runs that loop, and it signs with your key:
 
 ```sh
 praxis work
@@ -15,16 +15,16 @@ px-1 7778955c: proved
 px-2 7778955c: not proved
 ```
 
-Each line is a claim, the first eight digits of the machine's hash, and what the run gave. The worker runs only machines that the tag trusts, makes one pass, and stops when no assignment is ready; with none ready it prints `nothing to work`.
+Each line is a claim, the first eight digits of the machine's hash, and what the run gave. `praxis work` runs only machines that the tag trusts, makes one pass, and stops when no assignment is ready; with none ready it prints `nothing to work`.
 
 | Command | Does |
 |---|---|
 | `praxis work` | Works every ready claim |
 | `praxis work '<query>'` | Works the ready claims among the query's claims, such as `praxis work '"px-3"'` for one claim |
-| `praxis query ready` | Lists the claims a worker would take: unsigned, current, and every premise accepted |
+| `praxis query ready` | Lists the claims `praxis work` would take: unsigned, current, and every premise accepted |
 | `praxis query unsigned` | Lists every claim with an assignment that has no `sign` |
 
-Three events leave claims for a worker:
+Three events leave claims for `praxis work`:
 
 | Event | Leaves |
 |---|---|
@@ -32,7 +32,7 @@ Three events leave claims for a worker:
 | A revision of a claim | The revision, and each claim built again with it, unsigned for each machine that was assigned to the claim it came from |
 | A commit, in a repository with [git's hook](08-git.md) | The new commit's claim, which is a revision of the earlier commit's, and each claim about the code, built again |
 
-One key signs one exit of one machine on one claim, and the log refuses a second, so a worker never signs twice for one machine on one claim. A machine that is wrong is [revised](05-machines.md#a-changed-machine).
+One key signs one exit of one machine on one claim, and the log refuses a second, so an agent never signs twice for one machine on one claim. A machine that is wrong is [revised](05-machines.md#a-changed-machine).
 
 ## Proving a claim yourself
 
@@ -46,7 +46,7 @@ SPEC says "A claim that a person is to prove is assigned to that person's machin
 `praxis work` in a terminal then asks you about each such claim that is ready:
 
 ```text
-Praxis asks the holder of the key 4287a675… whether this claim holds:
+Praxis asks the person whose key is 4287a675… whether this claim holds:
 
 The fleet has 100 nodes
 

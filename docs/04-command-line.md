@@ -48,4 +48,4 @@ The `praxis` command writes claims and assignments, does work, and reads a store
 | Its tag | `--tag TAG`, which reads with that tag's machines and keys | The tag `default` |
 | Its key | `--key FILE`, a private key's file or a public key's file whose private half ssh-agent holds | The first key in `~/.ssh` that [Installing](01-install.md#requirements) lists |
 
-A tag with no file trusts the signing key and the machine that asks the key's holder.
+A tag with no file trusts the signing key and the machine that asks the person whose key it is.

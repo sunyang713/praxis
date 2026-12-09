@@ -1,6 +1,6 @@
 # Machines
 
-A machine is any executable that reads a claim's context and exits 0 when it proves the claim, 1 when it does not, or with another code for nothing to sign. An install holds five machines, a person writes others, and a store reads a machine's assignments and `sign` actions only in a tag that trusts the machine.
+A machine is any executable that reads a claim's context and exits 0 when it proves the claim, 1 when it does not, or with another code for nothing to sign. An install holds five machines, an agent writes others, and a store reads a machine's assignments and `sign` actions only in a tag that trusts the machine.
 
 ## The machines an install holds
 
@@ -16,7 +16,7 @@ Each is a file in `$PREFIX/libexec/praxis/`, where `$PREFIX` is [the install's d
 
 ## Trusting a machine
 
-SPEC's eighth statement says "A `sign` counts when the reader trusts both its machine and its key." A tag with no file trusts your key and the machine that asks you, and no other machine, so each machine above is trusted by its file before its first use:
+SPEC's eighth statement says "A `sign` counts when the agent trusts both its machine and its key." A tag with no file trusts your key and the machine that asks you, and no other machine, so each machine above is trusted by its file before its first use:
 
 ```sh
 praxis trust $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/git
@@ -30,17 +30,17 @@ praxis trust $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/git
 | `praxis work` | Does not run the machine |
 | `praxis query accepted` | Counts none of the machine's `sign` actions |
 
-The what-if machine proves every claim, so the tag a person acts on leaves it out.
+The what-if machine proves every claim, so the tag an agent relies on leaves it out.
 
 ## Assigning a machine
 
-`praxis assign <claim> <machine>` writes a standing order that the machine run on the claim and each revision of it. The machine is named by its file, or by its hash once the store holds its bytes:
+`praxis assign <claim> <machine>` writes an assignment, which asks that the machine run on the claim and each revision of it until a `withdraw` ends it. The machine is named by its file, or by its hash once the store holds its bytes:
 
 ```sh
 praxis assign px-3 $PREFIX/libexec/praxis/entails
 ```
 
-A store keeps the bytes of each machine it is given, and a worker runs the store's copy. Moving or deleting the file afterward changes nothing in the store.
+A store keeps the bytes of each machine it is given, and `praxis work` runs the store's copy. Moving or deleting the file afterward changes nothing in the store.
 
 ## A machine of your own
 
@@ -59,7 +59,7 @@ Praxis names a machine by the SHA-256 of its bytes, so an edited file, or the sa
 praxis revise --machine ./mine --revises <the earlier machine's hash>
 ```
 
-SPEC says "An interface moves a person's tag along a machine's revisions", so the command also adds the new machine to each of your tags that trusts the earlier machine and your key. A tag that does not trust the earlier machine is left as it is.
+SPEC says "An interface moves an agent's tag along a machine's revisions", so the command also adds the new machine to each of your tags that trusts the earlier machine and your key. A tag that does not trust the earlier machine is left as it is.
 
 `praxis query '(image assignment *)'` prints the hash of each machine that has an assignment, and `shasum -a 256 <file>` prints a file's hash. The earlier machine's hash is the one to note before an upgrade of Praxis, since the upgrade replaces the installed files.
 

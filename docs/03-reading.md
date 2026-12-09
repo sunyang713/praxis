@@ -5,12 +5,12 @@ Praxis has three fundamentals, and one equation relates them:
 ```text
 accepted = reconcile(actions, machines, keys)
                      │        │         │
-                     │        │         └── the keys this reader trusts
-                     │        └──────────── the machines this reader trusts
-                     └───────────────────── every claim, assignment, and `sign`, from every writer
+                     │        │         └── the keys this agent trusts
+                     │        └──────────── the machines this agent trusts
+                     └───────────────────── every claim, assignment, and `sign`, from every agent
 ```
 
-The actions are the store's log, and every reader reads the same log. The machines and keys are each reader's own choice, kept in a tag outside the store. Two readers who trust different machines or keys get different readings of one log, and neither reading changes the log.
+The actions are the store's log, and every agent reads the same log. The machines and keys are each agent's own choice, kept in a tag outside the store. Two agents that trust different machines or keys get different readings of one log, and neither reading changes the log.
 
 ## The log
 
@@ -20,9 +20,9 @@ A store is a log of signed actions, and the log is the store's only state. Every
 |---|---|
 | `claim` | A new claim |
 | `revise` | A revision of a claim or a machine, with what it revises |
-| `assign` | A standing order that a machine run on a claim |
+| `assign` | An assignment, which asks that a machine run on a claim until a `withdraw` ends it |
 | `withdraw` | The end of one or more assignments |
-| `sign` | A machine's exit on a claim, `exit 0` or `exit 1`, signed by whoever ran the machine |
+| `sign` | A machine's exit on a claim, `exit 0` or `exit 1`, signed by the agent that ran the machine |
 
 A query, a diff, and the terminal interface each compute what they show from the set of actions.
 
@@ -34,19 +34,19 @@ Praxis names a machine by the SHA-256 of its bytes, so an edited script is a dif
 
 ## Reconcile
 
-`reconcile` computes which claims are accepted from three inputs: the set of actions, the machines the reader trusts, and the keys the reader trusts.
+`reconcile` computes which claims are accepted from three inputs: the set of actions, the machines the agent trusts, and the keys the agent trusts.
 
 | Reading | Holds when |
 |---|---|
-| A `sign` counts | The reader trusts both its machine and its key |
+| A `sign` counts | The agent trusts both its machine and its key |
 | A claim is accepted | It has an accept, a `sign` of exit 0 that counts, or it is the conclusion of an accepted claim whose premises are all accepted |
 | A claim is contested | It has an accept and a reject, a `sign` of exit 1 that counts |
 
 A ticket tracker's states are readings like these, computed and never set. A ticket is a claim, a blocker is a premise, and an assignee is a machine assigned to the claim. A ticket is to do while its assignment has no `sign`, and done once its claim is accepted.
 
-## Two readers, one log
+## Two agents, one log
 
-One part of a graph reads two ways. A reader who trusts the calendar and the booking system reads Alice's trip as accepted and the room as work to do. A reader who trusts the what-if machine, which proves every claim, reads the whole plan as supposed:
+One part of a graph reads two ways. An agent that trusts the calendar and the booking system reads Alice's trip as accepted and the room as work to do. An agent that trusts the what-if machine, which proves every claim, reads the whole plan as supposed:
 
 ```mermaid
 flowchart BT
@@ -69,7 +69,7 @@ flowchart BT
   classDef supposed fill:#fff3cd
 ```
 
-Green is accepted, white is not accepted, and yellow is supposed by the what-if machine. A tag lists what one reader trusts:
+Green is accepted, white is not accepted, and yellow is supposed by the what-if machine. A tag lists what one agent trusts:
 
 ```text
 machine <the SHA-256 of a machine's bytes>
@@ -95,8 +95,8 @@ Praxis has no scheduler, no resolver of disagreements, no retry, no version cont
 
 | Absent | In its place |
 |---|---|
-| A scheduler or a queue | A worker reads the unsigned assignments each time it runs, and Praxis starts no worker |
-| A rule that resolves a disagreement | An accept and a reject leave a claim contested, and nothing resolves it; a reader who trusts one of the two keys reads that key's `sign` alone |
+| A scheduler or a queue | `praxis work` reads the unsigned assignments each time an agent runs it, and Praxis starts no work |
+| A rule that resolves a disagreement | An accept and a reject leave a claim contested, and nothing resolves it; an agent that trusts one of the two keys reads that key's `sign` alone |
 | A retry | One key signs one exit of one machine on one claim, and a machine that is wrong is revised |
-| Version control | Praxis stores bytes and hashes, and files and repositories belong to the workers |
-| Roles and permissions | Any key can sign an action, and a reader's tag decides which keys count |
+| Version control | Praxis stores bytes and hashes, and files and repositories belong to the agents |
+| Roles and permissions | Any key can sign an action, and an agent's tag decides which keys count |

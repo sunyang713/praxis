@@ -4,7 +4,7 @@
 
 ## The plugin
 
-The folder [`plugin/`](../plugin) is a plugin for Claude Code and for Codex. Its skill `praxis:author` has a session write claims by the author's loop in SPEC.
+The folder [`plugin/`](../plugin) is a plugin for Claude Code and for Codex. Its skill `praxis:write` has a session write claims by the loop of writing in SPEC.
 
 Two commands install the plugin in Claude Code:
 
@@ -31,7 +31,7 @@ claude mcp add praxis -- praxis mcp
 codex mcp add praxis -- praxis mcp
 ```
 
-The server has two tools. `query` reads the store with any query. `mutate` writes one of three things, which are an author's: a claim, a revision of claims, or an assignment. Running a machine, a tag, a key, and a withdrawal are the command line's alone, so a session cannot accept a claim or change what counts.
+The server has two tools. `query` reads the store with any query. `mutate` writes one of three things: a claim, a revision of claims, or an assignment. Running a machine, a tag, a key, and a withdrawal are the command line's alone, so a session cannot accept a claim or change what counts.
 
 `mutate`'s reply names each claim the write made or touched with how it reads, and under a claim that is not accepted, what it waits for:
 
@@ -41,17 +41,17 @@ px-2 [not accepted] Capacity is 100,000
   it follows once px-1, px-3 are accepted
 ```
 
-At a session's start the server also sends three short paragraphs of instructions, which Claude Code and Codex give to the model: what Praxis is, that a session writes claims and assignments and accepts nothing, and what the two tools read and write.
+At a session's start the server also sends three short paragraphs of instructions, which Claude Code and Codex give to the model: what Praxis is, that a session writes claims and assignments and its writing accepts nothing, and what the two tools read and write.
 
 ## What a session does
 
-SPEC's author "writes claims and assignments and accepts nothing", and a session with the skill is an author:
+SPEC says "An agent writes claims and assignments by a loop of its own, and its writing accepts nothing", and a session with the skill runs that loop:
 
 | The session | Does |
 |---|---|
-| Writes | The claim you act on, in your words, the premises that give it, and an assignment of each claim to a machine that can prove it |
+| Writes | Your own claim, in your words, the premises that give it, and an assignment of each claim to a machine that can prove it |
 | Signs | With your key, since it runs as you |
 | Assigns your machine | To each statement that only you can prove, by the hash that the first line of each reply names as your machine |
-| Leaves to you | Trusting a machine, and starting a worker: `mutate` writes neither |
+| Leaves to you | Trusting a machine, and running `praxis work`: `mutate` writes neither |
 
-A claim the session writes is accepted only when a machine assigned to it proves it, so a wrong proposal stays not accepted. [Doing the work](06-working.md) covers the worker and the claims that wait for you, and [Machines](05-machines.md#trusting-a-machine) covers trust.
+A claim the session writes is accepted only when a machine assigned to it proves it, so a wrong proposal stays not accepted. [Doing the work](06-working.md) covers `praxis work` and the claims that wait for you, and [Machines](05-machines.md#trusting-a-machine) covers trust.

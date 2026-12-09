@@ -1,10 +1,10 @@
 # A what-if
 
-A what-if supposes a claim and reads what follows, without the supposition entering the reading a person acts on. SPEC says "Realizing and a what-if are the same work read in two sets of machines": the what-if machine is assigned to each supposed claim, and only a second tag trusts it.
+A what-if supposes a claim and reads what follows, without the supposition entering the reading an agent relies on. SPEC says "Realizing and a what-if are the same work read in two sets of machines": the what-if machine is assigned to each supposed claim, and only a second tag trusts it.
 
 ## Supposing a new claim
 
-The what-if machine proves the supposed claim, and a worker with the second tag runs the machines on what the supposition leads to:
+The what-if machine proves the supposed claim, and `praxis work` with the second tag runs the machines on what the supposition leads to:
 
 ```sh
 praxis claim "Each node serves 8,000 requests a second"
@@ -24,7 +24,7 @@ praxis diff --with supposed
 
 ## Supposing a revision
 
-A revision counts by the key that signed it, so a supposed revision signed with your own key would be a candidate in the tag you act on. SPEC says "A revision or an assignment made for the what-if is signed by a key kept for the what-if and trusted only where the what-if machine is trusted, so a reconciliation without that key reads none of it." The key is an SSH key in a file of its own, and `--key` names it on each supposed act:
+A revision counts by the key that signed it, so a supposed revision signed with your own key would be a candidate in the tag you rely on. SPEC says "A revision or an assignment made for the what-if is signed by a key kept for the what-if and trusted only where the what-if machine is trusted, so a reconciliation without that key reads none of it." The key is an SSH key in a file of its own, and `--key` names it on each supposed action:
 
 ```sh
 ssh-keygen -t ed25519 -N "" -f supposing
@@ -44,7 +44,7 @@ Capacity is 100,000
 
 The diff is the what-if's result. Your own tag reads the supposed claim as one more claim that is not accepted, and reads no revision: the claim it would revise stays current and accepted.
 
-The machines assigned to the revised claim are assigned to its revision too, so the worker with the tag `supposed` runs them on the supposed claim, and a machine that asks a person asks you.
+The machines assigned to the revised claim are assigned to its revision too, so `praxis work` with the tag `supposed` runs them on the supposed claim, and a machine that asks a person asks you.
 
 ## What stands afterward
 

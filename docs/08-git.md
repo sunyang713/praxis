@@ -29,7 +29,7 @@ A claim's id is the SHA-256 of its statement, so the command prints one of two i
 
 ## The commit's machine
 
-The commit's machine is the file `$PREFIX/libexec/praxis/git-commit` followed by the id of one key, where `$PREFIX` is [the install's directory](01-install.md#what-an-install-holds). It proves a commit that the key signed, and it tells that from the statement alone. SPEC says the machine "stands for whoever holds the key and lets a commit into the repository, as a person's machine stands for a person", so a tag trusts it once for every commit the key signs.
+The commit's machine is the file `$PREFIX/libexec/praxis/git-commit` followed by the id of one key, where `$PREFIX` is [the install's directory](01-install.md#what-an-install-holds). It proves a commit that the key signed, and it tells that from the statement alone. SPEC says the machine "stands for the agent that holds the key and lets a commit into the repository, as a person's machine stands for a person", so a tag trusts it once for every commit the key signs.
 
 A key's id is the SHA-256 of the public key, in hex. These commands make the machine for the key that git signs commits with, here `~/.ssh/id_ed25519.pub`:
 
@@ -44,7 +44,7 @@ chmod +x commit-machine
 | A commit with no signature, with another key's signature, or with a signature that is not SSH's | 1: it does not prove the claim |
 | Any other statement | Neither 0 nor 1, so there is nothing to sign |
 
-The file as installed carries no key and gives nothing to sign. The checks a repository runs before a commit exists, such as its tests and its lint, are the work of whoever holds the key, and Praxis records none of them: the signed commit is their result.
+The file as installed carries no key and gives nothing to sign. The checks a repository runs before a commit exists, such as its tests and its lint, are the work of the agent that holds the key, and Praxis records none of them: the signed commit is their result.
 
 ## Git's machine
 
@@ -85,12 +85,12 @@ Git runs the hook after each change to a branch. When the branch that `praxis.br
 
 | After the hook | Reading |
 |---|---|
-| Before a worker runs | The new commit's claim is not accepted, and the earlier commit's claim is still current beside it |
+| Before `praxis work` runs | The new commit's claim is not accepted, and the earlier commit's claim is still current beside it |
 | After `praxis work` | The commit's machine has proved the new commit's claim, the earlier one is revised, and each claim about the code is built again with the new commit and has no `sign` |
 
-The hook writes revisions and starts no worker, so [`praxis work`](06-working.md) does both runs. The hook writes no first claim: where the store does not hold the earlier tip's claim, `praxis revise` refuses, the hook prints the refusal, and the commit stands. A branch moved back to a commit it was at before reads both commits' claims as current, as SPEC states of [a restatement](../SPEC.md#revised-and-current).
+The hook writes revisions and runs no machine, so [`praxis work`](06-working.md) does both runs. The hook writes no first claim: where the store does not hold the earlier tip's claim, `praxis revise` refuses, the hook prints the refusal, and the commit stands. A branch moved back to a commit it was at before reads both commits' claims as current, as SPEC states of [a restatement](../SPEC.md#revised-and-current).
 
-[Truth over time](03-reading.md#truth-over-time) shows what a reader sees as the branch moves.
+[Truth over time](03-reading.md#truth-over-time) shows what an agent sees as the branch moves.
 
 ## After an upgrade of Praxis
 

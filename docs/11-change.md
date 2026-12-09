@@ -11,7 +11,7 @@ The fleet's graph has five statements and two claims with premises, which the di
 | The calculator, a machine that computes | Each claim with premises |
 | The person's machine, which asks the person | The fleet's size |
 
-The reader trusts both machines, the person's key, and the worker's key. A worker runs the calculator on each of its unsigned assignments whose premises are accepted, and signs each exit 0 or 1.
+The agent that reads trusts both machines, the person's key, and the key of a second agent. The second agent runs the calculator on each of the calculator's unsigned assignments whose premises are accepted, and signs each exit 0 or 1.
 
 Each of t0 to t3 is the store after the actions its step names, and each reading is among the current claims.
 
@@ -81,7 +81,7 @@ Green is accepted, gray is not accepted, and yellow has an unsigned assignment. 
 
 The calculator runs on the claim built again and does not prove it, since 10 × 1,000 is not 100,000.
 
-A person or a worker then writes two claims: "capacity is 10,000", as a revision of the conclusion, and the claim with premises that concludes it, as a revision of the claim the calculator did not prove. The calculator proves that claim with premises.
+A person or another agent then writes two claims: "capacity is 10,000", as a revision of the conclusion, and the claim with premises that concludes it, as a revision of the claim the calculator did not prove. The calculator proves that claim with premises.
 
 The claim with premises accepted at t0 now has an accepted revision, through the one the calculator did not prove, and is revised. The next claim with premises named the earlier capacity, so it is built again, and its assignment is unsigned.
 
@@ -109,9 +109,9 @@ Green is accepted, gray is not accepted, and yellow has an unsigned assignment.
 
 ### t3: the change ends
 
-The calculator runs on that claim and does not prove it, since 10,000 is below 60,000. A person or a worker writes the NOT of the capacity, the peak load, and "the fleet serves peak load", since the three are not all true, and assigns the calculator to it.
+The calculator runs on that claim and does not prove it, since 10,000 is below 60,000. A person or another agent writes the NOT of the capacity, the peak load, and "the fleet serves peak load", since the three are not all true, and assigns the calculator to it.
 
-The reading then depends on whether a machine ever proved "the fleet serves peak load" itself. The first case is that it was only ever a conclusion. It is no longer accepted, so no worker takes up the NOT: the NOT has no `sign`, and the reconciliation has no contradiction. No unsigned assignment has every premise accepted, and the change has ended.
+The reading then depends on whether a machine ever proved "the fleet serves peak load" itself. The first case is that it was only ever a conclusion. It is no longer accepted, so no agent runs the calculator on the NOT: the NOT has no `sign`, and the reconciliation has no contradiction. No unsigned assignment has every premise accepted, and the change has ended.
 
 ```mermaid
 flowchart LR
@@ -138,7 +138,7 @@ flowchart LR
 
 Green is accepted and gray is not accepted. A dashed arrow is the conclusion of a claim that is not accepted.
 
-The second case is that the person has also proved "the fleet serves peak load" through their own machine. It then stays accepted from t0 to t3. Every premise of the NOT is then accepted, so a worker takes up its assignment, the calculator proves it, and the reconciliation has a contradiction.
+The second case is that the person has also proved "the fleet serves peak load" through their own machine. It then stays accepted from t0 to t3. Every premise of the NOT is then accepted, so an agent runs the calculator on the NOT, the calculator proves it, and the reconciliation has a contradiction.
 
 ```mermaid
 flowchart LR
@@ -206,9 +206,9 @@ Red is the claim of the diff, green is accepted, and yellow is the cause; each a
 
 When that claim was only ever a conclusion, its provenance at t0 runs through the capacity to "the fleet has 100 nodes", the claim the person's revision revised, so the cause is the same.
 
-## What a person sees
+## What an interface shows
 
-A person speaks in plain language to an interface and sees what a change disturbs. The three screens below are illustrations.
+An agent writes to an interface in plain language and is shown what a change makes worse. The three screens below are illustrations.
 
 A what-if:
 

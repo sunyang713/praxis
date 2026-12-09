@@ -1,11 +1,11 @@
 ---
 name: write
-description: Write claims and assignments into a Praxis store, through the Praxis MCP server's query and mutate tools. Use when the person asks to put a claim they act on into Praxis, to break a claim into premises, to bring a repository's code or a document into a store, or to hydrate a store.
+description: Write claims and assignments into a Praxis store, through the Praxis MCP server's query and mutate tools. Use when the person asks to put a claim of their own into Praxis, to break a claim into premises, to bring a repository's code or a document into a store, or to hydrate a store.
 ---
 
 # The loop of writing
 
-An agent writes claims and assignments, and its writing accepts nothing: a claim it writes is accepted only when a machine assigned to it proves it, or when it follows from accepted claims. The agent works backward from the claim the person acts on, writes premises that give it, and assigns each claim a machine that can prove it, so the claims that no machine has proved are the work still to do. `praxis work` does that work, and the person runs it. `mutate` writes nothing that runs a machine or changes what a tag trusts.
+An agent writes claims and assignments, and its writing accepts nothing: a claim it writes is accepted only when a machine assigned to it proves it, or when it follows from accepted claims. The agent works backward from the person's own claim, writes premises that give it, and assigns each claim a machine that can prove it, so the claims that no machine has proved are the work still to do. `praxis work` does that work, and the person runs it. `mutate` writes nothing that runs a machine or changes what a tag trusts.
 
 ```mermaid
 flowchart TD
@@ -20,7 +20,7 @@ flowchart TD
 
 ## The loop
 
-1. Take a claim that is not accepted. The first is the claim the person acts on, in the person's words. Write it with `mutate {statement}`, whether or not it joins a claim the store holds.
+1. Take a claim that is not accepted. The first is the person's own claim, in the person's words. Write it with `mutate {statement}`, whether or not it joins a claim the store holds.
 2. Search the store for a claim that states it, with `query {q: "(match \"<words>\")"}`, and for the claims that give it, with `query {q: "(image (converse conclusion) \"px-N\")"}`.
    - Where a claim states it in other words, write a claim with premises each way, `{premises: [a], conclusion: b}` and `{premises: [b], conclusion: a}`, which state that the two are equivalent.
    - Where claims already give it, take their premises at step 4 before proposing others.
@@ -38,7 +38,7 @@ The loop ends when each premise it wrote is a claim the store held, a claim abou
 
 A machine reads a claim's statements and nothing else, so a statement names each thing it speaks of and is read with no other text. A statement states one proposition. A statement that can become untrue names what pins it, such as a commit, and never a time.
 
-Every claim with no premises that the loop writes, other than the claim the person acts on, joins the claims the store holds: as a premise of a claim with premises, which is AND; as the premise of a second claim with the same conclusion, which is OR; or under a NOT. A claim that joins in none of these ways is not written.
+Every claim with no premises that the loop writes, other than the person's own claim, joins the claims the store holds: as a premise of a claim with premises, which is AND; as the premise of a second claim with the same conclusion, which is OR; or under a NOT. A claim that joins in none of these ways is not written.
 
 The agent writes a revision, `mutate` with `revises`, only where the person says what moved, or where a machine did not prove a claim with premises because a section now states other propositions. Git's hook alone revises a repository's commit.
 
@@ -55,7 +55,7 @@ A repository enters the store as one claim: the commit at a branch's tip, whose 
 
 A claim about the code names the repository's folder in its own words, as an absolute path between backticks, such as ``In the repository at `<folder>`, the function `run` takes a lease``. Git's machine finds the repository by that path and reads the files of the commit in the premise.
 
-A document in a repository, such as SPEC.md, enters one section at a time. The claim the person acts on is ``What the section "<heading>" of <file> in the repository at `<folder>` says is so``. Its premises are the repository's commit and each proposition the section states, each a statement of its own. Git's machine is assigned to it: the machine reads the file at that commit and proves the claim when those propositions are what the section states. Step 1 then takes each proposition.
+A document in a repository, such as SPEC.md, enters one section at a time. The person's own claim is ``What the section "<heading>" of <file> in the repository at `<folder>` says is so``. Its premises are the repository's commit and each proposition the section states, each a statement of its own. Git's machine is assigned to it: the machine reads the file at that commit and proves the claim when those propositions are what the section states. Step 1 then takes each proposition.
 
 ## The machines
 

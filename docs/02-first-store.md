@@ -29,7 +29,7 @@ px-3 7778955c: no sign, exit 2
 
 ## What each command did
 
-Each command writes actions to the log, changes the reader's tag, or reads:
+Each command writes actions to the log, changes the agent's tag, or reads:
 
 | Command | Writes | Result |
 |---|---|---|
@@ -71,7 +71,7 @@ The machine exits 0 when it proves the claim, 1 when it does not, and 2 for a st
  , . tag default  [ ] live 3a17da2a                                     1 of 3 · ? keys
 ```
 
-px-1 reads accepted. px-2 has no word beside it: `sum` did not prove it, and the list has no word for a claim that is only not accepted. px-3 reads ready, since its assignment has no `sign` and a worker would take it up. The history lines are the actions that name the claim, each by the first digits of its id; the ids of your actions and of your key differ from these, since your key signs them.
+px-1 reads accepted. px-2 has no word beside it: `sum` did not prove it, and the list has no word for a claim that is only not accepted. px-3 reads ready, since its assignment has no `sign` and `praxis work` would run it. The history lines are the actions that name the claim, each by the first digits of its id; the ids of your actions and of your key differ from these, since your key signs them.
 
 The line above the last names the query, here `current`, and the last line names the tag and the action the store is read at. Ten keys are enough to start:
 
@@ -84,7 +84,7 @@ The line above the last names the query, here `current`, and the last line names
 | `C` | Writes a new claim |
 | `M` | Assigns a machine to the claim |
 | `A` | Has you answer the claim yourself |
-| `W` | Runs a worker on the claims on screen |
+| `W` | Runs `praxis work` on the claims on screen |
 | `?` | Lists every key |
 | `q` | Quits |
 
