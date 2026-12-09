@@ -537,50 +537,44 @@ fn cause(
             revision: revision.clone(),
             revised: revised.clone(),
         })
-        .chain(
-            provenance
-                .accepts
+        .chain(provenance.accepts.iter().flat_map(|(claim, machine)| {
+            let keys: Vec<&String> = read
+                .actions
                 .iter()
-                .filter(|(claim, _)| provenance.ends.contains(claim))
-                .flat_map(|(claim, machine)| {
-                    let keys: Vec<&String> = read
-                        .actions
-                        .iter()
-                        .filter(|action| {
-                            read.keys.contains(&action.key)
-                                && matches!(
-                                    &action.r#type,
-                                    Type::Sign { claim: on, machine: of, exit: crate::entry::Exit::Proved }
-                                        if on == claim && of == machine
-                                )
-                        })
-                        .map(|action| &action.key)
-                        .collect();
-                    match (
-                        other.machines.contains(machine),
-                        other.accept.contains(&(claim.clone(), machine.clone())),
-                        keys.iter().any(|key| other.keys.contains(*key)),
-                    ) {
-                        (false, _, _) => vec![Cause::Machine {
-                            claim: claim.clone(),
-                            machine: machine.clone(),
-                        }],
-                        (true, true, _) => Vec::new(),
-                        (true, false, true) => vec![Cause::Sign {
-                            claim: claim.clone(),
-                            machine: machine.clone(),
-                        }],
-                        (true, false, false) => keys
-                            .into_iter()
-                            .map(|key| Cause::Key {
-                                claim: claim.clone(),
-                                machine: machine.clone(),
-                                key: key.clone(),
-                            })
-                            .collect(),
-                    }
-                }),
-        )
+                .filter(|action| {
+                    read.keys.contains(&action.key)
+                        && matches!(
+                            &action.r#type,
+                            Type::Sign { claim: on, machine: of, exit: crate::entry::Exit::Proved }
+                                if on == claim && of == machine
+                        )
+                })
+                .map(|action| &action.key)
+                .collect();
+            match (
+                other.machines.contains(machine),
+                other.accept.contains(&(claim.clone(), machine.clone())),
+                keys.iter().any(|key| other.keys.contains(*key)),
+            ) {
+                (false, _, _) => vec![Cause::Machine {
+                    claim: claim.clone(),
+                    machine: machine.clone(),
+                }],
+                (true, true, _) => Vec::new(),
+                (true, false, true) => vec![Cause::Sign {
+                    claim: claim.clone(),
+                    machine: machine.clone(),
+                }],
+                (true, false, false) => keys
+                    .into_iter()
+                    .map(|key| Cause::Key {
+                        claim: claim.clone(),
+                        machine: machine.clone(),
+                        key: key.clone(),
+                    })
+                    .collect(),
+            }
+        }))
         .collect()
 }
 
