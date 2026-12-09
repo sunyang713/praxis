@@ -1,6 +1,6 @@
 # How Praxis reads a store
 
-Praxis has three fundamentals, and one equation relates them:
+Praxis reads a store with one function, `reconcile`, of three inputs: the store's actions, the machines that an agent trusts, and the keys that the agent trusts.
 
 ```text
 accepted = reconcile(actions, machines, keys)
@@ -10,11 +10,11 @@ accepted = reconcile(actions, machines, keys)
                      └───────────────────── every claim, assignment, and `sign`, from every agent
 ```
 
-The actions are the store's log, and every agent reads the same log. The machines and keys are each agent's own choice, kept in a tag outside the store. Two agents that trust different machines or keys get different readings of one log, and neither reading changes the log.
+The actions are the entries of the store's log, and every agent reads the same log. The machines and the keys are each agent's own choice, kept outside the store in a tag, a named set of the machines and the keys that the agent trusts. Two agents that trust different machines or keys read one log two ways, and neither reading changes the log.
 
 ## The log
 
-A store is a log of signed actions, and the log is the store's only state. Every action carries the signature of the SSH key that wrote it, and the log checks the signature before it adds the action. An action is added once and never edited, and a correction is a new action. The log has five kinds of action:
+A store holds claims, the bytes of machines, and a log of signed actions, and everything in the store enters through an action of the log. Every action carries a signature by the SSH key of the agent that wrote the action, and the log checks the signature before the log adds the action. No action is edited once added, so a correction is a new action. Each action is one of five types:
 
 | Action | Records |
 |---|---|
@@ -24,13 +24,13 @@ A store is a log of signed actions, and the log is the store's only state. Every
 | `withdraw` | The end of one or more assignments |
 | `sign` | A machine's exit on a claim, `exit 0` or `exit 1`, signed by the agent that ran the machine |
 
-A query, a diff, and the terminal interface each compute what they show from the set of actions.
+Praxis computes every query, every diff, and every screen of the terminal interface from the set of actions and from the machines and the keys of the agent's tag.
 
 ## Machines
 
-A machine is any executable. It reads a claim's context on stdin and exits 0 when it proves the claim, 1 when it does not, and with any other code when there is nothing to sign.
+A machine is any executable. A machine reads a claim's context on stdin: the claim's statement, or the statements of the claim's premises and conclusion. The machine exits 0 when it proves the claim and 1 when it does not, and any other exit gives nothing to sign.
 
-Praxis names a machine by the SHA-256 of its bytes, so an edited script is a different machine. `praxis revise --machine <file> --revises <hash>` records the edit as a revision that takes over the earlier machine's assignments, and each tag that trusts the earlier machine then trusts the new one too.
+Praxis names a machine by the SHA-256 of the machine's bytes, so an edited script is a different machine. To record the edit, run `praxis revise --machine <file> --revises <hash>`. The revision takes over the earlier machine's assignments, and each of your tags that trusts both the earlier machine and your key then trusts the revision too.
 
 ## Reconcile
 
@@ -42,11 +42,11 @@ Praxis names a machine by the SHA-256 of its bytes, so an edited script is a dif
 | A claim is accepted | It has an accept, a `sign` of exit 0 that counts, or it is the conclusion of an accepted claim whose premises are all accepted |
 | A claim is contested | It has an accept and a reject, a `sign` of exit 1 that counts |
 
-A ticket tracker's states are readings like these, computed and never set. A ticket is a claim, a blocker is a premise, and an assignee is a machine assigned to the claim. A ticket is to do while its assignment has no `sign`, and done once its claim is accepted.
+The states of a ticket tracker map to readings like these, which Praxis computes and no agent sets. A ticket is a claim, a blocker is a premise, and an assignee is a machine assigned to the claim. A ticket is work to do while the ticket's assignment has no `sign`, and the ticket is done once the ticket is accepted.
 
 ## Two agents, one log
 
-One part of a graph reads two ways. An agent that trusts the calendar and the booking system reads Alice's trip as accepted and the room as work to do. An agent that trusts the what-if machine, which proves every claim, reads the whole plan as supposed:
+One set of claims reads two ways under two tags. An agent that trusts the calendar's machine and the booking system's machine reads Alice's trip as accepted and the room as work to do. A second agent assigns the what-if machine, which proves every claim it runs on, to the plan's claims, and reads the whole plan as supposed in a tag that trusts the what-if machine:
 
 ```mermaid
 flowchart BT
@@ -69,7 +69,7 @@ flowchart BT
   classDef supposed fill:#fff3cd
 ```
 
-Green is accepted, white is not accepted, and yellow is supposed by the what-if machine. A tag lists what one agent trusts:
+Green is accepted, white is not accepted, and yellow is supposed by the what-if machine. A tag is a file in `~/.config/praxis/tags/` with one line for each machine and each key that one agent trusts:
 
 ```text
 machine <the SHA-256 of a machine's bytes>
@@ -78,7 +78,7 @@ key <the SHA-256 of a public key>
 
 ## Truth over time
 
-A claim about code has the commit it was proved at as a premise, so a new commit makes it work to do again. The claim "In the repository at `/path/to/praxis`, the function `run` takes a lease" is the conclusion of a claim with premises whose one premise is commit A, stated as the bytes git hashes for it. The commit's machine runs on the premise, and `git-entails` runs on the claim with premises. [Git](08-git.md) covers both machines.
+A claim about code has as its premise the commit at which a machine proved the claim, so a new commit makes the claim work to do again. The claim "In the repository at `/path/to/praxis`, the function `run` takes a lease" is the conclusion of a claim with premises whose one premise is commit A, stated as the bytes that git hashes for the commit. The commit's machine, which proves a commit that one key signed, runs on the premise, and `git-entails` runs on the claim with premises. [Git](08-git.md) covers both machines.
 
 | Event | Actions written | Does the claim about `run` follow? |
 |---|---|---|
@@ -91,12 +91,12 @@ The `sign` actions on commit A stay in the log.
 
 ## Not in Praxis
 
-Praxis has no scheduler, no resolver of disagreements, no retry, no version control, and no roles:
+Five parts of other systems for work are absent from Praxis, and something else stands in the place of each:
 
 | Absent | In its place |
 |---|---|
-| A scheduler or a queue | `praxis work` reads the unsigned assignments each time an agent runs it, and Praxis starts no work |
-| A rule that resolves a disagreement | An accept and a reject leave a claim contested, and nothing resolves it; an agent that trusts one of the two keys reads that key's `sign` alone |
-| A retry | One key signs one exit of one machine on one claim, and a machine that is wrong is revised |
-| Version control | Praxis stores bytes and hashes, and files and repositories belong to the agents |
-| Roles and permissions | Any key can sign an action, and an agent's tag decides which keys count |
+| A scheduler or a queue | `praxis work` reads the assignments that have no `sign` each time an agent runs it, and only an agent starts work |
+| A rule that resolves a disagreement | An accept and a reject leave a claim contested for every agent that counts both; an agent whose tag counts only one of the two `sign` actions reads that one alone |
+| A retry | One key signs one exit of one machine on one claim; an agent fixes a wrong machine by writing a revision of the machine |
+| Version control | Praxis stores bytes by their hashes and leaves files and repositories to the agents |
+| Roles and permissions | Any key can sign any action, but an action counts for an agent only when the agent's tag trusts the action's key |

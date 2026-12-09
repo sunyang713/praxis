@@ -1,6 +1,6 @@
 # Two machines on one claim
 
-Any machine may be assigned to any claim, and a second machine assigned to the claims a first one ran on is compared with it where the two leave a claim contested. The plugin's skill `ingest` assigns two machines to each NOT, `entails` and `solver`, which fail in different ways, and `contested` lists where they disagree.
+Any machine may be assigned to any claim. When a second machine runs on the claims that a first machine ran on, each claim on which the two give different exits reads contested, a claim with an accept and a reject, in a tag that trusts both machines. The plugin's skill `ingest` assigns two machines, `entails` and `solver`, to each NOT, a claim with premises and no conclusion, which states that its premises are not all true. The two machines fail in different ways. The query `contested` lists each claim on which they disagree.
 
 ```mermaid
 flowchart LR
@@ -18,28 +18,30 @@ flowchart LR
 
 | Machine | Proves a NOT by | Fails by |
 |---|---|---|
-| `entails` | Asking a model whether the premises can all be true together | The model's reading of the words, which a second run can give otherwise |
-| `solver` | Asking a model to translate each statement into SMT-LIB, then asking `z3` whether the translation can be satisfied; its trace names the unsat core | A translation that loses or adds a meaning; a translation `z3` refuses gives nothing to sign |
+| `entails` | Asking a model whether the premises can all be true together | The model's reading of the words, which can differ from one run to the next |
+| `solver` | Asking a model to translate each statement into SMT-LIB, then asking `z3` whether the translation can be satisfied; its trace names the unsat core, the premises that cannot hold together | A translation that loses or adds a meaning. When `z3` refuses a translation, `solver` exits 2, which gives nothing to sign |
 
-Zhou et al. found that, where a model translates statements for a solver, "contradictory hypotheses are usually due to language model translation mistakes" [1], so `solver` signs nothing when `z3` reports an error before its result or when the translation holds another count of statements than the claim has.
+Zhou et al. found that, where a model translates statements for a solver, "contradictory hypotheses are usually due to language model translation mistakes" [1]. For that reason, `solver` exits 2, which gives nothing to sign, when `z3` reports an error before its result, when `z3` answers neither sat nor unsat, and when the translation holds another number of assertions than the claim has statements.
 
 ## Reading where they disagree
+
+List the contested claims in the tag `what-if`:
 
 ```sh
 praxis query --tag what-if contested
 ```
 
-A contested NOT is accepted, since it has an accept, and its premises are in a contradiction once they are all accepted. SPEC says "Two counting `sign` actions on a claim, one of exit 0 and one of exit 1, make it contested, and nothing resolves it." The traces of the two runs, which `praxis work` printed, say why each machine answered as it did, and an agent decides from them: it revises a premise, or it stops trusting a machine in its tag.
+A contested NOT is accepted, because it has an accept, so its premises are in a contradiction once they are all accepted. SPEC says "Two counting `sign` actions on a claim, one of exit 0 and one of exit 1, make it contested, and nothing resolves it." Read the traces of the two runs, which `praxis work` printed: each trace holds the model's reasons for its machine's exit. Then revise a premise, or stop trusting one of the two machines in your tag.
 
 ## Where they disagreed
 
-On the two documents of the sample's run, the deploy policy and an on-call handbook, the two machines ran on 91 NOTs of pairs and gave the same exit on every one; `solver` gave nothing to sign once, on a check of the search, and signed on its second run. They disagreed on the two NOTs of three that [the search](search.md) found: `entails` proved that the approval rule, the rule that a rollback is a deploy, and the rule that a rollback needs no approval cannot all hold, and `solver` did not, since `z3` satisfies all three where no rollback occurs.
+On the two documents of the sample's run, the deploy policy and an on-call handbook, the two machines ran on the NOTs of 91 pairs and gave the same exit on every one. `solver` gave nothing to sign once, on a check of the search, and gave an exit on its second run. The two machines disagreed on the two NOTs of three claims that [the search](search.md) found. On the first, `entails` proved that the approval rule, the rule that a rollback is a deploy, and the rule that a rollback needs no approval cannot all hold, but `solver` did not prove it, because `z3` satisfies all three rules in a world where no rollback occurs.
 
-Both machines also missed a conflict planted in the handbook: paging "within five minutes" and "never sooner than ten minutes" after a failed deploy. Each read the two rules as holding together where no deploy fails, so both machines' prompts state that a rule for a kind of case holds of cases of that kind that occur: rules that no such case could satisfy together cannot all hold. With that sentence alone, `entails` also proved the NOT of "every deploy needs two approvals" and "a rollback needs no approval", taking a rollback to be a deploy, which neither premise says; so the prompts also state that a machine uses no fact that no premise states. With both sentences, both machines prove the planted conflict, `entails` proves the NOT of three, and neither proves the pair.
+Both machines also missed a conflict planted in the handbook: paging "within five minutes" and "never sooner than ten minutes" after a failed deploy. Each machine read the two rules as holding together in a world where no deploy fails. For that reason, both machines' prompts now state that a rule for a kind of case holds of the cases of that kind that occur, so rules that no such case could satisfy together cannot all hold. With that sentence alone, `entails` also proved the NOT of "every deploy needs two approvals" and "a rollback needs no approval", because `entails` took a rollback to be a deploy, a fact that neither premise states. For that reason, the prompts also state that a machine uses only the facts that the premises state. With both sentences, both machines prove the planted conflict, `entails` proves both NOTs of three claims, and neither machine proves the NOT of the approval rule and the rollback rule.
 
 ## Comparing a machine with another
 
-A machine's revision is compared with the earlier machine on the claims the earlier one ran on, as [A changed machine](../05-machines.md#a-changed-machine) shows. Two unrelated machines are compared the same way: a tag that trusts both, both assigned to the same claims, and `contested` read in that tag.
+Compare a machine's revision with the earlier machine on the claims that the earlier machine ran on, as [A changed machine](../05-machines.md#a-changed-machine) shows. Compare two unrelated machines the same way: trust both in one tag, assign the second machine to the claims of the first, run the work in that tag, and list the contested claims in that tag:
 
 ```sh
 praxis trust --tag compare <first machine> <second machine>
@@ -48,7 +50,7 @@ praxis work --tag compare
 praxis query --tag compare contested
 ```
 
-`entails` built to ask Claude Opus in place of Claude Haiku, with the same prompt and effort, ran this way on 113 claims of the run and gave the same exit on 112. On the one, the NOT of "Acme's release train has three stages" and "Acme's deploys move through four stages", Opus did not prove it, reading the release train and the deploys as two pipelines that the words do not say are one.
+A build of `entails` that asks Claude Opus in place of Claude Haiku, with the same prompt and the same effort, ran this way on 113 claims of the run and gave the same exit as the Haiku build on 112. The one claim on which the two builds differed is the NOT of "Acme's release train has three stages" and "Acme's deploys move through four stages". The Opus build did not prove it, because Opus read the release train and the deploys as two pipelines, which the words never state to be one.
 
 ---
 

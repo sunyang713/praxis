@@ -1,6 +1,6 @@
 # Writing a machine
 
-A machine is any executable that reads a claim's context on stdin, writes a trace on stderr, and exits 0 when it proves the claim, 1 when it does not, and any other code when there is nothing to sign. Praxis names a machine by the SHA-256 of its bytes, so a machine is trusted, assigned, and revised as the file it is, and every setting it has, such as a model or a prompt, is part of those bytes.
+A machine is any executable that reads a claim's context on stdin: the claim's statement, or the statements of the claim's premises and conclusion. The machine writes a trace, its account of the run, on stderr, and exits 0 when it proves the claim, 1 when it does not, and any other code when it failed or the claim is not one it proves, which gives nothing to sign. Praxis names a machine by the SHA-256 of its bytes, so you trust, assign, and revise a machine as the exact file it is. Write every setting of the machine, such as its model and its prompt, into the machine's own bytes, so that a change to a setting makes another machine.
 
 ```mermaid
 flowchart LR
@@ -15,11 +15,11 @@ flowchart LR
   E --> S
 ```
 
-`praxis work` builds the context, runs the machine, prints the trace, and signs the exit with the agent's key. A machine holds no key and reaches no store.
+`praxis work` builds the context, runs the machine, prints the trace, and writes the exit as a `sign` action under the key of the agent that runs `praxis work`. The machine itself holds no key and reaches no store: it reads its context and gives an exit.
 
 ## The context
 
-The context is records, each a word, a space, the length of the value in bytes, a newline, and the value. A length, not a delimiter, ends each value, so a value may hold any bytes.
+The context is a sequence of records, each a word, a space, the length of the value in bytes, a newline, and the value. The length ends each value, so a value may hold any bytes, newlines among them.
 
 | Record | Holds | Present |
 |---|---|---|
@@ -27,14 +27,14 @@ The context is records, each a word, a space, the length of the value in bytes, 
 | `premise` | one premise's statement | once for each premise, in the order of the premises' ids |
 | `conclusion` | the conclusion's statement | when the claim has a conclusion |
 
-A claim with no premises, "2 + 2 = 4":
+The context of a claim with no premises, "2 + 2 = 4", is one `statement` record:
 
 ```text
 statement 9
 2 + 2 = 4
 ```
 
-A claim with premises, `{a, b} ⇒ c`, and a NOT, `{a, b}` with no conclusion:
+The context of a claim with premises, `{a, b} ⇒ c`, holds an empty `statement` record, a `premise` record for each premise, and a `conclusion` record. The context of a NOT, `{a, b}` with no conclusion, holds the same records without the `conclusion` record:
 
 ```text
 statement 0
@@ -54,32 +54,32 @@ premise 24
 Alice is in London today
 ```
 
-The context holds statements only, never an id, a proof of a premise, or anything of the store, so a machine proves a claim from the claim alone.
+The context holds statements alone, with no id, no proof of a premise, and nothing else of the store, so a machine proves a claim from the statements alone.
 
 ## The exit
 
 | Exit | Means | `praxis work` |
 |---|---|---|
-| 0 | the machine proved the claim | signs `exit 0` |
-| 1 | it did not prove the claim, which is no proof that the claim is false | signs `exit 1` |
-| any other, or a signal, or the time limit | it ran on a claim it does not prove, or it failed | signs nothing, and the assignment waits |
+| 0 | the machine proved the claim | writes a `sign` of `exit 0` |
+| 1 | the machine did not prove the claim; exit 1 is no proof that the claim is false | writes a `sign` of `exit 1` |
+| any other, or a signal, or the time limit | the claim is not one the machine proves, or the machine failed | writes no `sign`, and the assignment stays unsigned |
 
-A machine that is unsure exits 1. An exit above 1 is for a claim of a shape the machine does not prove, such as a claim with no premises given to a machine that reads premises, or for a failure, such as a model that gives no answer.
+Make the machine exit 1 when it is unsure, since exit 1 states only that the machine did not prove the claim. Make it exit above 1 for a claim of a shape it does not prove, such as a claim with no premises given to a machine that reads premises, and for a failure, such as a model that gives no answer.
 
 ## A machine that computes
 
-This machine proves a sum such as "2 + 2 = 4", exits 1 on a wrong sum, and gives nothing to sign on any other statement:
+A machine of two lines proves a sum such as "2 + 2 = 4", exits 1 on a wrong sum, and exits 2 on any other statement, which gives nothing to sign:
 
 ```sh
 #!/usr/bin/env sh
 sed -n 2p | { read -r a plus b equals c; test "$plus$equals" = '+=' || exit 2; test "$(expr "$a" + "$b")" -eq "$c"; }
 ```
 
-`sed -n 2p` takes the second line, the statement, of a context whose statement is one line.
+`sed -n 2p` reads the context's second line, which is the statement when the statement is one line.
 
 ## A machine that asks a model
 
-A machine that asks a model names its model, its effort, and its prompt in its own bytes. This one asks Claude Code's `claude` whether a NOT's premises can all hold, and reads a yes or no from a reply held to a schema; it needs `jq`:
+Name the model, the effort, and the prompt in the machine's own bytes. To ask a model whether a NOT's premises can all hold, run Claude Code's `claude` with a JSON schema for the reply, and read the reply's `proved` with `jq`:
 
 ```sh
 #!/usr/bin/env sh
@@ -95,7 +95,7 @@ case $(printf '%s' "$answer" | jq -r '.structured_output.proved') in
 esac
 ```
 
-The installed `entails`, `solver`, and `oracle` are machines of this kind, written in Rust; [Machines](../05-machines.md) lists them.
+The installed `entails`, `solver`, and `oracle` also ask a model, and are written in Rust. [Machines](../05-machines.md) lists them.
 
 ## Trusting and assigning it
 
@@ -106,8 +106,8 @@ praxis assign px-1 ./mine
 praxis work
 ```
 
-The store keeps the bytes it was given, so an edit to the file makes another machine, which runs on nothing until it is written as a revision of the earlier one: `praxis revise --machine ./mine --revises <the earlier machine's hash>`. [A changed machine](../05-machines.md#a-changed-machine) covers what each tag then reads.
+The store keeps the bytes it was given, and an edit to the file makes another machine, with another hash, that no assignment names. To carry the earlier machine's assignments to the edited machine, write the edited machine as a revision of the earlier one: `praxis revise --machine ./mine --revises <the earlier machine's hash>`. The revision also adds the edited machine to each of your tags that trusts the earlier machine and your key. [A changed machine](../05-machines.md#a-changed-machine) shows what each tag reads after the revision.
 
 ## What a run covers
 
-A run covers what the machine read. A machine that reads only its context gives the same exit to every agent that runs it, as a calculator does. A machine that reads a source, such as a repository or a web page, proves a claim whose premise is the source's statement of one version, so a later version of the source is a revision that starts the work again; [Git](../08-git.md) shows the case of a commit.
+A run covers what the machine read. A machine that computes from its context alone gives the same exit to every agent that runs it, as a calculator does. A machine that reads a source, such as a repository or a web page, proves a claim whose premise is the source's statement of one version. When the source moves, the agent that follows the source writes the later version as a revision of the earlier one, and the revision starts the work again. [Git](../08-git.md) shows the case of a commit.

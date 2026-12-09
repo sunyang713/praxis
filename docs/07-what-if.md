@@ -1,10 +1,10 @@
 # A what-if
 
-A what-if supposes a claim and reads what follows, without the supposition entering the reading an agent relies on. SPEC says "Realizing and a what-if are the same work read in two sets of machines": the what-if machine is assigned to each supposed claim, and only a second tag trusts it.
+A what-if is a reading of what would follow if a claim were accepted, in a tag of its own, while the tag that you rely on reads the store as before. A tag is a named set of the machines and the keys you trust. SPEC says "Realizing and a what-if are the same work read in two sets of machines": you assign the what-if machine, which proves every claim it runs on, to each claim you suppose, and only a second tag trusts the what-if machine.
 
 ## Supposing a new claim
 
-The what-if machine proves the supposed claim, and `praxis work` with the second tag runs the machines on what the supposition leads to:
+To suppose a new claim, write the claim, assign the what-if machine to it, make the tag `what-if`, and run the machines in that tag:
 
 ```sh
 praxis claim "Each node serves 8,000 requests a second"
@@ -16,15 +16,15 @@ praxis diff --with what-if
 
 | Command | Does |
 |---|---|
-| `praxis assign` | Assigns the what-if machine; your own tag does not trust it, so your own tag reads no assignment |
+| `praxis assign` | Assigns the what-if machine to the claim. Your own tag leaves the what-if machine out, so your own tag reads no such assignment |
 | `praxis trust --tag what-if` | Makes the tag `what-if`, which trusts your key, the machine that asks you, the what-if machine, and the machines named |
-| `praxis work --tag what-if` | Runs the what-if machine on the supposed claim, then each machine whose claim is now ready |
+| `praxis work --tag what-if` | Runs the what-if machine on the supposed claim, then each machine on each claim that the supposed claim makes ready |
 | `praxis diff --with what-if` | Prints what your own tag reads worse once it also trusts what `what-if` trusts, such as a contradiction the supposition leads to |
 | `praxis query --tag what-if accepted` | Lists what is accepted under the supposition |
 
 ## Supposing a revision
 
-A revision counts by the key that signed it, so a supposed revision signed with your own key would be a candidate in the tag you rely on. SPEC says "A revision or an assignment made for the what-if is signed by a key kept for the what-if and trusted only where the what-if machine is trusted, so a reconciliation without that key reads none of it." The key is an SSH key in a file of its own, and `--key` names it on each supposed action:
+A revision counts in each tag that trusts the key that signed the revision, so a supposed revision signed with your own key would be a candidate in the tag you rely on. SPEC says "A revision or an assignment made for the what-if is signed by a key kept for the what-if and trusted only where the what-if machine is trusted, so a reconciliation without that key reads none of it." Make that key as an SSH key in a file of its own, and name the file with `--key` on each action that you write for the what-if:
 
 ```sh
 ssh-keygen -t ed25519 -N "" -f what-if-key
@@ -42,10 +42,10 @@ Capacity is 100,000
   provenance: The fleet has 100 nodes (accepted by 09049738) · px-3 (accepted by 09049738)
 ```
 
-The diff is the what-if's result. Your own tag reads the supposed claim as one more claim that is not accepted, and reads no revision: the claim it would revise stays current and accepted.
+The diff is the what-if's result. Your own tag leaves the what-if's key out, so your own tag reads the supposed revision as one more claim that is not accepted, and the claim that the revision would revise stays current and accepted.
 
-The machines assigned to the revised claim are assigned to its revision too, so `praxis work` with the tag `what-if` runs them on the supposed claim, and a machine that asks a person asks you.
+In the tag `what-if`, the machines assigned to the revised claim apply to the revision too, so `praxis work --tag what-if` runs each of them on the revision. If your own machine is among them, it asks you at the terminal.
 
 ## What stands afterward
 
-Every `sign` a what-if gains from a machine other than the what-if machine stands on its exact claim, and counts in any tag that trusts that machine and your key.
+Each `sign` that `praxis work --tag what-if` writes for a machine other than the what-if machine stands on its exact claim and counts in any tag that trusts that machine and your key.

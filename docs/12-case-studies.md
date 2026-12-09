@@ -1,10 +1,10 @@
 # Case studies
 
-The same structure holds work in code and outside it: a claim, its premises, a NOT, a machine, and an agent's trust. Each case below uses only the words of [SPEC](../SPEC.md#the-words).
+Work in code and work outside code take one structure in Praxis: claims, their premises, NOTs, and the machines and keys that an agent trusts. Each case on this page uses only the words that [SPEC](../SPEC.md#the-words) defines.
 
 ## Incompatibilities known ahead of time
 
-A NOT is written where an incompatibility is known before the work that would meet it:
+An agent that knows ahead of time which claims cannot all hold writes a NOT of those claims, a claim with premises and no conclusion, which states that its premises are not all true. An agent runs the NOT's machine once every premise is accepted, so the contradiction arrives when the last premise is accepted and the machine proves the NOT.
 
 | Field | NOT | Its machine | The contradiction arrives when |
 |---|---|---|---|
@@ -16,29 +16,29 @@ A NOT is written where an incompatibility is known before the work that would me
 
 ## A what-if in a hospital
 
-A hospital asks what would follow if it prescribed aspirin to a patient on warfarin. The graph holds the NOT {the patient takes warfarin, the patient takes high-dose aspirin}, and the pharmacy's interaction table is assigned to it.
+A doctor asks what follows if the hospital prescribes high-dose aspirin to a patient who takes warfarin. The hospital's store holds the NOT {the patient takes warfarin, the patient takes high-dose aspirin}, assigned to the pharmacy's interaction table.
 
 | Step | In the set that has the what-if machine | Accepted there | Reading |
 |---|---|---|---|
 | 0 | The pharmacist's accept of "the patient takes warfarin" counts | Warfarin | Nothing |
 | 1 | The what-if machine proves "the patient takes high-dose aspirin" | Warfarin, aspirin | Nothing: the NOT has no `sign` |
-| 2 | Every premise of the NOT is accepted, so an agent runs the interaction table on it, and the table proves it | Warfarin, aspirin, the NOT | A contradiction |
+| 2 | Every premise of the NOT is accepted, so an agent runs the interaction table on the NOT, and the table proves the NOT | Warfarin, aspirin, the NOT | A contradiction |
 
-The set the hospital relies on never has the what-if machine, so in it the aspirin is not accepted, and nothing is prescribed.
+The set of machines that the hospital relies on leaves the what-if machine out. In that set, "the patient takes high-dose aspirin" is not accepted, so the contradiction appears in the what-if alone, and the patient's prescriptions stay as they were.
 
 ## Approvals
 
-Approvals are claims, and people prove claims through machines. So the controls that matter need no gate, and the one that does not has no place:
+An approval is a claim, and a person proves a claim through the person's own machine, which shows the claim to the person and asks. Separation of duties and dual control therefore take the form of claims and machines, with no gate, and approving again in each environment has no counterpart:
 
 | Practice | In Praxis |
 |---|---|
-| Separation of duties: the person who requests is not the one who approves | The NOT {Bob requested P, Bob approved P} |
+| Separation of duties: one person requests and another approves | The NOT {Bob requested P, Bob approved P} |
 | Dual control: two people both approve | Two people's machines assigned to one claim, both trusted with their keys, both proving it |
 | The same approval again in each environment | None: a person's accept counts in every reconciliation that trusts the person's machine and key |
 
 ## Shipping code
 
-Shipping code is the same work everywhere. "Commit A runs" is one claim, assigned to three machines, and an agent trusts the three with their keys:
+Shipping code to every environment is work on one claim. "Commit A runs" is one claim, assigned to three machines, and an agent trusts the three machines and the keys that sign their exits:
 
 | Machine | Does | Signed by |
 |---|---|---|
@@ -46,13 +46,13 @@ Shipping code is the same work everywhere. "Commit A runs" is one claim, assigne
 | Prod's deployer | Makes the claim so in prod, and proves it | The deployer's key |
 | A health check | Finds the claim so or not, and proves it or does not | The key of the agent that runs it |
 
-When a deployer and the health check disagree, the claim is contested. That is a broken release read directly, with no state of its own.
+When a deployer proves the claim and the health check does not prove it, the claim is contested, a claim with an accept and a reject. The broken release is read from the two `sign` actions, and no state of its own records it.
 
-The way back is a new claim that names its exact release, such as "release 8 runs commit Z", and not a restatement of the earlier claim. Restating "commit Z runs" gives that earlier claim, on which the machine of prod's deployer already has a `sign`, so its assignment is not unsigned and there is no work. A claim about the world that can become untrue again names its own exact version, as a premise names the code at an exact commit.
+To go back to an earlier commit Z, write a new claim that names the release exactly, such as "release 8 runs commit Z". Restating "commit Z runs" gives the earlier claim, which already has a `sign` from the machine of prod's deployer, so the deployer's assignment on that claim is signed and gives no work. A claim about the world that can become untrue again names its own exact version, as a premise names the code at an exact commit.
 
 ## Sources
 
-A claim about a source names the source's own number, in a premise or in its own statement, and the source's machine asks the source. Where the source names a version by the hash of its bytes, as git names a commit, the premise is those bytes:
+A claim about a source names the source's own number for one version, in a premise or in the claim's own statement, and the source's machine asks the source at that version. Where the source names a version by the hash of the version's bytes, as git names a commit, the premise is those bytes.
 
 | Field | The claim the graph holds | Its machine asks | The source's own number |
 |---|---|---|---|
@@ -65,39 +65,39 @@ A claim about a source names the source's own number, in a premise or in its own
 | Manufacturing | Lot 7 meets its specification | The lot's test record | The lot |
 | Service health | 99.99% of release 8's requests are OK and under 100ms | The metrics | The release |
 
-Code is its own subject, so reading the code at a commit proves what the code does. A wiki page describes a world outside itself, so `entails` proves only that the page states the proposition, and the proposition follows where the page is accepted, or supposed in a what-if. The skill `ingest` and SPEC's section on a source of prose give the whole shape.
+The code at a commit is the thing that a claim about the code describes, so reading the code at the commit proves what the code does. A wiki page describes a world outside the page, so `entails` proves only that the page states the proposition. The proposition follows only where the page's own claim is accepted: by a person's machine, when the person vouches for the page, or by the what-if machine in a what-if. SPEC's section on a source of prose gives every claim that ingesting a page writes, and the skill `ingest` writes those claims.
 
 ## Environments
 
-A difference between two sets of machines is always a difference in their machines:
+Two environments differ only in their sets of machines, and both read the one set of claims:
 
 | Wanted | In Praxis |
 |---|---|
-| A load test in staging and not in prod | Prod's set does not have the load tester's machine |
+| A load test in staging and not in prod | Prod's set leaves out the load tester's machine |
 | A deploy to us-west and to us-east | Two deployers, each with a machine and a key |
 | A deploy in two waves | `praxis work` run on a query for the first wave, and later on a query for the second |
-| A scanner that runs on a claim in beta and not in prod, while prod trusts the scanner for other claims | A second scanner, whose bytes skip that check, in prod's set |
+| A scanner that runs on a claim in beta and not in prod, while prod trusts the scanner for other claims | A second scanner in prod's set, whose bytes leave out that check |
 
 ## A tracker
 
-Work across a company is the same graph, with people among its machines:
+A company's work is the same graph of claims, and each person proves claims through the person's own machine:
 
 | A tracker's notion | In Praxis |
 |---|---|
 | A ticket | A claim |
 | Blocked by | A premise |
 | Assignee | An assignment of the claim to the person's machine |
-| To do, in progress, done | Unsigned, leased, accepted: read, never set |
-| Assigned to me | The claims assigned to my machine |
+| To do, in progress, done | Unsigned, leased, accepted: each a reading, and none set by hand |
+| Assigned to me | The claims assigned to the person's own machine |
 | A board | A query on a reconciliation |
 
 ## Dispatch
 
-Dispatch by hand and dispatch without end are one loop.
+A person who dispatches work by hand and an agent that dispatches work without end run the same loop of work.
 
 | Who | Reads | Works |
 |---|---|---|
 | A person | A reconciliation, the unsigned assignments, and a what-if's diff, as a plan is read before it is applied | A query of one claim or a selection |
 | An agent that runs the loop of work without end | The store, each time actions arrive | The query `*`, as a controller reconciles in a loop |
 
-Neither puts a schedule in the log.
+Each keeps its schedule in the query it runs and the leases it takes, outside the log.

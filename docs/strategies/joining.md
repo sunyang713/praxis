@@ -1,6 +1,6 @@
 # Setting a claim against the store
 
-A new claim joins a store's claims only through claims a machine proves: as what a claim gives, as what gives a claim, or under a NOT with a claim. Setting a new claim c against a claim d writes three claims and assigns a machine to each, and those the machine proves are how c joins d. SPEC's section [Where a claim joins](../../SPEC.md#where-a-claim-joins) states the rule.
+A new claim joins a store's claims through claims that a machine proves: as what a claim gives, as what gives a claim, or under a NOT with a claim, where a NOT is a claim with premises and no conclusion, which states that its premises are not all true. To set a new claim c against a claim d, an agent writes three claims and assigns to each a machine, a program that runs on a claim and proves the claim or does not. The claims that a machine proves are how c joins d. SPEC's section [Where a claim joins](../../SPEC.md#where-a-claim-joins) states the rule.
 
 ```mermaid
 flowchart BT
@@ -21,19 +21,19 @@ flowchart BT
 | `{c} ⇒ d` | c gives d | d follows wherever c is accepted; with the first, the two are equivalent |
 | `NOT {c, d}` | c and d are not both true | where both are accepted, both are in a contradiction |
 
-Where no machine proves any of the three, c and d share nothing. A claim must be written before a claim can name it, so a claim that joins nothing stays written, and the three claims that set it against each other claim stay not accepted.
+Where no machine proves any of the three, c and d share nothing. A claim is written before any claim names it, so a claim that joins no claim of the store stays written, and the three claims that set it against each claim of the store stay not accepted.
 
 ## The commands
 
-The claims to set c against are the current claims with no premises, other than documents, which are the claims assigned to the what-if machine:
+Set c against each current claim with no premises, other than a document. A document is a claim assigned to the what-if machine, the machine that proves every claim it runs on. List the claims to set c against:
 
 ```sh
 praxis query '(minus (minus current (image (converse premise) *)) (image (converse assignment) "<what-if hash>"))'
 ```
 
-`shasum -a 256 $PREFIX/libexec/praxis/what-if` prints the what-if machine's hash.
+In place of `<what-if hash>`, put the what-if machine's hash, which `shasum -a 256 $PREFIX/libexec/praxis/what-if` prints.
 
-For each claim d in that list:
+For each claim d in that list, write the three claims, assign `entails` to each of them and `solver` to the NOT, and run the machines:
 
 ```sh
 praxis claim --premise <d> --conclusion <c>
@@ -44,7 +44,7 @@ praxis assign <the NOT> $PREFIX/libexec/praxis/solver
 praxis work
 ```
 
-A store of n claims takes 3n claims and 4n runs for one new claim, and m new claims take three claims for each of m × n + m × (m − 1) / 2 pairs, so a shell loop writes them. The plugin's skill `write` sets each claim a session writes against the store, and the skill `ingest` sets each proposition of a document.
+One new claim in a store of n claims takes 3n claims and 4n runs. Each of m new claims is also set against each other new claim, so m new claims take three claims for each of m × n + m × (m − 1) / 2 pairs; write them with a shell loop. The plugin's skill `write` sets against the store each claim with no premises that a session writes, other than the person's own claim, and the skill `ingest` sets each proposition of a document.
 
 ## Reading what joined
 
@@ -54,4 +54,4 @@ A store of n claims takes 3n claims and 4n runs for one new claim, and m new cla
 | What c cannot stand with | `contradiction`, once c and d are both accepted |
 | Where `entails` and `solver` disagree on a NOT | `contested` |
 
-A NOT of two finds a pair that cannot stand together. Claims that cannot all hold though every two of them can are found by [the search](search.md).
+A NOT of two states that a pair of claims cannot stand together. Three or more claims can conflict though every two of them can stand together, and [the search](search.md) finds such claims.

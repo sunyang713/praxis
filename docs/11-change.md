@@ -1,19 +1,19 @@
 # A change in the fleet
 
-A person revises a fleet's size from 100 nodes to 10, and the store shows what the change breaks, step by step, in the words of [SPEC](../SPEC.md). [The fleet sample](10-fleet.md) runs the same change at the command line.
+A person revises a fleet's size from 100 nodes to 10. Step by step, in the words of [SPEC](../SPEC.md), the change builds claims again, a calculator proves or does not prove each claim built again, and the diff of the store before and after names what the change broke, with the person's revision as the cause. [The fleet sample](10-fleet.md) runs the same change at the command line.
 
 ## The change
 
-The fleet's graph has five statements and two claims with premises, which the diagrams draw as rounded boxes. Two machines run on its claims:
+The fleet's graph has five claims with statements and two claims with premises, each of which states that its premises give its conclusion. The diagrams draw a claim with premises as a rounded box. Two machines, programs that run on a claim and prove the claim or do not, are assigned to the graph's claims:
 
 | Machine | Assigned to |
 |---|---|
 | The calculator, a machine that computes | Each claim with premises |
 | The person's machine, which asks the person | The fleet's size |
 
-The agent that reads trusts both machines, the person's key, and the key of a second agent. The second agent runs the calculator on each of the calculator's unsigned assignments whose premises are accepted, and signs each exit 0 or 1.
+The agent that reads the store trusts both machines, the person's key, and the key of a second agent. The second agent runs the calculator on each claim assigned to the calculator that has no `sign` from the calculator yet and whose premises are all accepted, and signs each exit, 0 or 1.
 
-Each of t0 to t3 is the store after the actions its step names, and each reading is among the current claims.
+Each of t0 to t3 is the store after the actions of that step, and each reading is among the current claims, the claims that are not revised.
 
 ### t0: before the change
 
@@ -41,7 +41,7 @@ Green is accepted.
 
 ### t1: the person revises the fleet's size
 
-The person writes "the fleet has 10 nodes" as a revision that revises "the fleet has 100 nodes", and proves it through their own machine. In the same write, the claim with premises that named the earlier claim is built again with the revision.
+The person writes "the fleet has 10 nodes" as a revision of "the fleet has 100 nodes", and the person's machine proves the revision on the person's yes. The same write builds again the claim with premises that named the earlier claim, with the revision in that premise's place.
 
 | Claim | Reads | Because |
 |---|---|---|
@@ -50,7 +50,7 @@ The person writes "the fleet has 10 nodes" as a revision that revises "the fleet
 | That claim, built again with "10 nodes" | Unsigned | The calculator's assignment applies to it, and it has no `sign` |
 | "Capacity is 100,000" and "The fleet serves peak load" | Not accepted | No claim that concludes them has all its premises accepted |
 
-Among every claim, each is accepted as before.
+Among every claim, `(accepted *)`, each of these claims is accepted as at t0, because accepted among every claim reads no revision.
 
 ```mermaid
 flowchart LR
@@ -79,11 +79,11 @@ Green is accepted, gray is not accepted, and yellow has an unsigned assignment. 
 
 ### t2: the capacity is revised
 
-The calculator runs on the claim built again and does not prove it, since 10 × 1,000 is not 100,000.
+The second agent runs the calculator on the claim built again, and the calculator does not prove the claim, because 10 × 1,000 is 10,000.
 
-A person or another agent then writes two claims: "capacity is 10,000", as a revision of the conclusion, and the claim with premises that concludes it, as a revision of the claim the calculator did not prove. The calculator proves that claim with premises.
+A person or another agent then writes two claims: "capacity is 10,000", as a revision of the conclusion, and the claim with premises that concludes it, as a revision of the claim that the calculator did not prove. The calculator proves that claim with premises.
 
-The claim with premises accepted at t0 now has an accepted revision, through the one the calculator did not prove, and is revised. The next claim with premises named the earlier capacity, so it is built again, and its assignment is unsigned.
+The claim with premises accepted at t0 now has an accepted revision, through the claim that the calculator did not prove, so the claim of t0 is revised. The next claim with premises named the earlier capacity, so the write of the capacity's revision built that claim again, and the calculator's assignment on the claim built again is unsigned.
 
 ```mermaid
 flowchart LR
@@ -109,9 +109,9 @@ Green is accepted, gray is not accepted, and yellow has an unsigned assignment.
 
 ### t3: the change ends
 
-The calculator runs on that claim and does not prove it, since 10,000 is below 60,000. A person or another agent writes the NOT of the capacity, the peak load, and "the fleet serves peak load", since the three are not all true, and assigns the calculator to it.
+The second agent runs the calculator on the claim built again with "capacity is 10,000", and the calculator does not prove the claim, because 10,000 is below 60,000. A person or another agent writes the NOT of the capacity, the peak load, and "the fleet serves peak load", a claim with those three premises and no conclusion, which states that the three are not all true, and assigns the calculator to the NOT.
 
-The reading then depends on whether a machine ever proved "the fleet serves peak load" itself. The first case is that it was only ever a conclusion. It is no longer accepted, so no agent runs the calculator on the NOT: the NOT has no `sign`, and the reconciliation has no contradiction. No unsigned assignment has every premise accepted, and the change has ended.
+The reading then depends on whether a machine ever proved "the fleet serves peak load" itself. In the first case, "the fleet serves peak load" was only ever a conclusion. The claim is no longer accepted, so the NOT has a premise that is not accepted, and no agent runs the calculator on the NOT. The NOT has no `sign`, and the reconciliation has no contradiction. No unsigned assignment among the current claims has every premise of its claim accepted, so the change has ended.
 
 ```mermaid
 flowchart LR
@@ -138,7 +138,7 @@ flowchart LR
 
 Green is accepted and gray is not accepted. A dashed arrow is the conclusion of a claim that is not accepted.
 
-The second case is that the person has also proved "the fleet serves peak load" through their own machine. It then stays accepted from t0 to t3. Every premise of the NOT is then accepted, so an agent runs the calculator on the NOT, the calculator proves it, and the reconciliation has a contradiction.
+In the second case, the person's machine also proved "the fleet serves peak load" on the person's yes. The claim then stays accepted from t0 to t3, because no entry withdraws its accept. Every premise of the NOT is then accepted, so an agent runs the calculator on the NOT, the calculator proves the NOT, and the reconciliation has a contradiction.
 
 ```mermaid
 flowchart LR
@@ -178,7 +178,7 @@ Green is accepted, gray is not accepted, and red is the contradiction.
 
 ## The diff's provenance
 
-The diff of the store at t0 and at t3 holds "the fleet serves peak load", and the claim's provenance leads from it down to the cause. With the claim also proved by the person, the provenance ends at four claims, and "the fleet has 10 nodes" is the revision the person made at t1.
+The diff of the store at t0 and at t3 holds "the fleet serves peak load", and the claim's provenance leads from that claim down to the cause. In the second case, the provenance ends at four claims with accepts, and one of the four, "the fleet has 10 nodes", is the revision that the person made at t1.
 
 ```mermaid
 flowchart TB
@@ -204,13 +204,13 @@ flowchart TB
 
 Red is the claim of the diff, green is accepted, and yellow is the cause; each arrow runs from a claim down its provenance.
 
-When that claim was only ever a conclusion, its provenance at t0 runs through the capacity to "the fleet has 100 nodes", the claim the person's revision revised, so the cause is the same.
+In the first case, the claim is no longer accepted at t3, so the claim's provenance is read at t0, where the claim was accepted. That provenance runs through the capacity down to "the fleet has 100 nodes", the claim that the person's revision revised, so the cause is the same revision.
 
 ## What an interface shows
 
-An agent writes to an interface in plain language and is shown what a change makes worse. The three screens below are illustrations.
+The three screens in this section illustrate SPEC's design, in which an agent writes to an interface in plain language and is shown what a change makes worse.
 
-A what-if:
+Under a what-if, the agent asks about a cut to 10 nodes:
 
 ```text
 > what if we cut the fleet to 10 nodes?
@@ -224,7 +224,7 @@ A what-if:
   Capacity is 100,000  ->  Capacity is 10,000
 ```
 
-The what-if, changed until the diff is empty:
+The agent changes the what-if until the diff is empty:
 
 ```text
 > and if each node also served 8,000?
@@ -239,7 +239,7 @@ nothing made worse
   Each node serves 8,000   (your what-if)
 ```
 
-The what-if made real:
+The agent then makes the what-if real:
 
 ```text
 > do it

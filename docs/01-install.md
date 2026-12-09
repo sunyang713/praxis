@@ -1,10 +1,10 @@
 # Installing
 
-Homebrew or `make install` builds Praxis from source, and an install changes no store and no tag.
+Homebrew or `make install` builds Praxis from source. An install writes files under one directory, `$PREFIX`, and leaves every store and every tag as it was. A store is a folder `.praxis` that holds claims and a log of the actions written to the store, and a tag is a named set of the machines and the keys that you trust.
 
 ## Homebrew
 
-[Homebrew](https://brew.sh) builds Praxis from the formula in this repository, [`Formula/praxis.rb`](../Formula/praxis.rb):
+Install Praxis with [Homebrew](https://brew.sh), which builds Praxis from the formula in this repository, [`Formula/praxis.rb`](../Formula/praxis.rb):
 
 ```sh
 brew tap sunyang713/praxis https://github.com/sunyang713/praxis
@@ -12,11 +12,11 @@ brew trust sunyang713/praxis
 brew install --HEAD sunyang713/praxis/praxis
 ```
 
-`--HEAD` builds the repository's latest commit, which [the plugin](09-agents.md) also follows. The formula's release, `0.0.0`, is older than the plugin, and a session with the plugin reads replies that `0.0.0` does not give.
+With `--HEAD`, Homebrew builds the repository's latest commit, the commit that [the plugin](09-agents.md) also follows. Keep `--HEAD`: the formula's release, `0.0.0`, is older than the plugin, whose skills read replies that only later commits of `praxis` print.
 
 ## From a clone
 
-`make install` builds Praxis from a clone of this repository:
+In a clone of this repository, build and install Praxis with `make install`:
 
 ```sh
 make install PREFIX="$HOME/.local"
@@ -27,22 +27,24 @@ make install PREFIX="$HOME/.local"
 | Path | Holds |
 |---|---|
 | `$PREFIX/bin/praxis` | The `praxis` command, which serves the command line, the terminal interface, and the MCP server |
-| `$PREFIX/libexec/praxis/` | The machines `entails`, `git-commit`, `git-entails`, `oracle`, `solver`, and `what-if` |
+| `$PREFIX/libexec/praxis/` | The machines `entails`, `git-commit`, `git-entails`, `oracle`, `solver`, and `what-if`: programs that each run on a claim and prove the claim (exit 0) or do not (exit 1) |
 | `$PREFIX/share/man/man1/praxis.1` | The manual page, which `man praxis` shows |
-| `$PREFIX/share/praxis/git/reference-transaction` | [Git's hook](08-git.md#setting-up-a-repository), which a repository's `hooks/` folder takes a copy of |
+| `$PREFIX/share/praxis/git/reference-transaction` | [Git's hook](08-git.md#setting-up-a-repository), which you copy into a repository's `hooks/` folder |
 
-With Homebrew, `$PREFIX` is the directory that `brew --prefix praxis` prints. Homebrew links `bin/praxis` onto `PATH` and leaves `libexec/` and `share/praxis/` under that directory alone.
+With Homebrew, `$PREFIX` is the directory that `brew --prefix praxis` prints. Homebrew links `bin/praxis` onto `PATH`, and `libexec/` and `share/praxis/` stay under `$PREFIX`.
 
 ## Upgrading
 
-`brew upgrade --fetch-HEAD sunyang713/praxis/praxis` builds the latest commit again, as `make install` does in a clone. An upgrade replaces the files above and changes no store and no tag. A store keeps the bytes of each machine it was given, so the earlier machines keep their assignments and their `sign` actions, and the new files run on nothing until each is written as a revision. Before an upgrade, `shasum -a 256 $PREFIX/libexec/praxis/*` prints the hash of each installed machine, and [A changed machine](05-machines.md#a-changed-machine) gives the command that follows it.
+Before you upgrade, print the hash of each installed machine with `shasum -a 256 $PREFIX/libexec/praxis/*`, because the upgrade replaces the files. [A changed machine](05-machines.md#a-changed-machine) gives the command that takes each earlier hash. To upgrade with Homebrew, run `brew upgrade --fetch-HEAD sunyang713/praxis/praxis`, which builds the latest commit again; in a clone, run `make install` again. An upgrade replaces the installed files and leaves every store and every tag as it was.
+
+Praxis names a machine by the hash of its bytes, so a file whose bytes the upgrade changed is a new machine. A store keeps the bytes of each machine that it was given, and each earlier machine keeps its assignments, which ask that it run on claims, and its `sign` actions, which record its runs' exits. Write each new machine as a revision of the earlier one: the revision carries the earlier machine's assignments to the new machine and adds the new machine to each of your tags that trusts the earlier one and your key. Until you write the revision, the new machine runs on no claim.
 
 ## Requirements
 
 | Requirement | Needed for |
 |---|---|
 | Rust 1.100.1, the version in [`rust-toolchain.toml`](../rust-toolchain.toml) | Building from a clone |
-| An SSH key in `~/.ssh`: the first of `id_mldsa44_ed25519`, `id_ed25519`, `id_ecdsa`, and `id_rsa` | Signing every action |
+| An SSH key: the first of `id_mldsa44_ed25519`, `id_ed25519`, `id_ecdsa`, and `id_rsa` in `~/.ssh`, each with its `.pub` file, or the key that `--key FILE` names | Signing each action that you write |
 | ssh-agent holding the key, after `ssh-add` | Signing with a key that has a passphrase |
 | OpenSSH 10.6 or later first on `PATH` | Signing with an `ssh-mldsa44-ed25519` key |
 | Claude Code's `claude` on `PATH` | The machines `entails`, `git-entails`, `oracle`, and `solver`, which ask a model |
