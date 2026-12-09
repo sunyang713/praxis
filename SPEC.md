@@ -207,7 +207,7 @@ A machine proves a claim by computing, by asking a model, by asking a person, or
 | Machine | It proves a claim by | It exits |
 |---|---|---|
 | a calculator | computing | 0 when the claim's arithmetic holds, 1 when it does not |
-| `follows` | asking a model whether a claim's premises give its conclusion | 0 on the model's yes, 1 on its no or when the model says neither, more than 1 when no model answers or the claim has no premises |
+| `entails` | asking a model whether a claim's premises give its conclusion | 0 on the model's yes, 1 on its no or when the model says neither, more than 1 when no model answers or the claim has no premises |
 | a person's machine | showing the claim to a person and asking | 0 on the person's yes, 1 on the person's no, more than 1 when no person answers |
 | a machine that carries a key's id | computing whether that key signed the commit that is the claim's statement | 0 when it did, 1 when it did not, more than 1 when the statement is no commit |
 | the what-if machine | nothing: it reads nothing | 0 |
@@ -239,7 +239,7 @@ A run covers what its machine read. A claim's premises are what a revision reach
 
 | Machine | So it |
 |---|---|
-| `follows` | reads its context and nothing else |
+| `entails` | reads its context and nothing else |
 | a machine that asks a source | proves a claim whose premise is the source's statement of one version |
 | a machine that acts on the world | looks afterward, and its exit code is what it finds |
 
@@ -257,7 +257,7 @@ Whoever runs a machine bounds the run. The machine leads its own process group, 
 
 #### A person's machine
 
-A person's machine shows the claim and asks the person, as `follows` asks a model. It holds no key and checks no signature: a `sign` is a person's by the key that signs it.
+A person's machine shows the claim and asks the person, as `entails` asks a model. It holds no key and checks no signature: a `sign` is a person's by the key that signs it.
 
 A machine meant for one person carries that person's name, the id of the person's key, in its bytes. So it is another machine than every other person's, and an assignment to it says who is to be asked. Anyone can run it, and its `sign` counts for a reader only under a key the reader trusts.
 
