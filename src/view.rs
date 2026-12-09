@@ -1,4 +1,5 @@
 mod canvas;
+mod world;
 
 use canvas::Show;
 use praxis_core::{
@@ -309,6 +310,7 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                             show: &show,
                             marks: &marks,
                             panel: &trust,
+                            world: &world::world(&seen.read),
                         },
                         &name,
                     )?;
@@ -991,21 +993,29 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
 
 const SCRIPT: &str = r#"
 const MOVE = 1100;
-const UNFOLD = 750;
 const EASE = "cubic-bezier(.62, 0, .22, 1)";
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const canvas = document.querySelector(".canvas");
 const span = (ms) => (still ? 0 : ms);
+const smooth = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 const box = (node) => ({ x: node.offsetLeft, y: node.offsetTop, w: node.offsetWidth, h: node.offsetHeight });
-const anchor = (node, fraction) => {
-  const [fx, fy] = fraction.split(" ").map(Number);
-  return [node.offsetLeft + (node.offsetWidth * fx) / 1000, node.offsetTop + (node.offsetHeight * fy) / 1000];
+const middle = (b) => [b.x + b.w / 2, b.y + b.h / 2];
+const rim = (b, [tx, ty]) => {
+  const [cx, cy] = middle(b);
+  const dx = tx - cx;
+  const dy = ty - cy;
+  const across = (half, delta) => (delta === 0 ? Infinity : half / Math.abs(delta));
+  const t = Math.min(across(b.w / 2, dx), across(b.h / 2, dy), 1);
+  return [cx + dx * t, cy + dy * t];
 };
-const curve = (flow, [x1, y1], [x2, y2]) =>
-  flow === "down"
-    ? `M${x1} ${y1} C${x1} ${(y1 + y2) / 2} ${x2} ${(y1 + y2) / 2} ${x2} ${y2}`
-    : `M${x1} ${y1} C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}`;
+const curve = (a, b) => {
+  const [x1, y1] = rim(a, middle(b));
+  const [x2, y2] = rim(b, middle(a));
+  const mx = (x1 + x2) / 2 - (y2 - y1) * 0.15;
+  const my = (y1 + y2) / 2 + (x2 - x1) * 0.15;
+  return `M${x1} ${y1} Q${mx} ${my} ${x2} ${y2}`;
+};
 const follow = (plane, until) => {
   const wires = [...plane.querySelectorAll(".line")]
     .map((line) => ({
@@ -1015,49 +1025,46 @@ const follow = (plane, until) => {
     }))
     .filter(({ a, b }) => a !== null && b !== null);
   const frame = () => {
-    wires.forEach(({ line, a, b }) =>
-      line.setAttribute("d", curve(line.dataset.flow, anchor(a, line.dataset.af), anchor(b, line.dataset.bf))),
-    );
+    wires.forEach(({ line, a, b }) => line.setAttribute("d", curve(box(a), box(b))));
     if (performance.now() < until) requestAnimationFrame(frame);
   };
   frame();
 };
 const place = ({ x, y, w, h }) => ({ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
 const travel = (node, from) => node.animate([place(from), place(box(node))], { duration: span(MOVE), easing: EASE });
-const unfold = (node, from, delay) => {
-  const end = box(node);
-  node.animate(
-    [
-      { left: `${from.x + from.w / 2 - end.w / 2}px`, top: `${from.y + from.h / 2 - end.h / 2}px`, opacity: 0, transform: "scale(.55)" },
-      { left: `${end.x}px`, top: `${end.y}px`, opacity: 1, transform: "scale(1)" },
-    ],
-    { duration: span(UNFOLD), delay: span(delay), easing: EASE, fill: "backwards" },
-  );
-};
-const fold = (plane, ghost, from, into) => {
+const appear = (node, delay) =>
+  node.animate([{ opacity: 0, transform: "scale(.8)" }, { opacity: 1, transform: "scale(1)" }], {
+    duration: span(600),
+    delay: span(delay),
+    easing: EASE,
+    fill: "backwards",
+  });
+const vanish = (plane, ghost, from) => {
   Object.assign(ghost.style, place(from), { pointerEvents: "none" });
   ghost.classList.add("ghost");
   plane.append(ghost);
   ghost
-    .animate(
-      [
-        { opacity: 1, transform: "scale(1)" },
-        { opacity: 0, transform: "scale(.5)", left: `${into.x + into.w / 2 - from.w / 2}px`, top: `${into.y + into.h / 2 - from.h / 2}px` },
-      ],
-      { duration: span(MOVE * 0.6), easing: EASE, fill: "forwards" },
-    )
+    .animate([{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(.85)" }], {
+      duration: span(500),
+      easing: EASE,
+      fill: "forwards",
+    })
     .finished.then(() => ghost.remove());
 };
-const ground = (dx, dy) => {
-  const gx = Number(canvas.dataset.gx || 0);
-  const gy = Number(canvas.dataset.gy || 0);
-  canvas.dataset.gx = String(gx + dx);
-  canvas.dataset.gy = String(gy + dy);
-  canvas.style.backgroundPosition = `${gx + dx}px ${gy + dy}px`;
-  canvas.animate([{ backgroundPosition: `${gx}px ${gy}px` }, { backgroundPosition: `${gx + dx}px ${gy + dy}px` }], {
-    duration: span(MOVE),
-    easing: EASE,
-  });
+const aim = (focus) => {
+  const [cx, cy] = middle(box(focus));
+  return { x: cx - canvas.clientWidth / 2, y: cy - canvas.clientHeight / 2 };
+};
+const pan = (to, duration) => {
+  const from = { x: canvas.scrollLeft, y: canvas.scrollTop };
+  const start = performance.now();
+  const frame = (now) => {
+    const t = duration === 0 ? 1 : Math.min(1, (now - start) / duration);
+    const eased = smooth(t);
+    canvas.scrollTo(from.x + (to.x - from.x) * eased, from.y + (to.y - from.y) * eased);
+    if (t < 1) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
 };
 const swap = (next, selector) => {
   const now = document.querySelector(selector);
@@ -1065,7 +1072,7 @@ const swap = (next, selector) => {
   if (now !== null && then !== null) now.replaceWith(document.adoptNode(then));
 };
 
-const go = (url, push, clicked) =>
+const go = (url, push) =>
   fetch(url)
     .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status)))))
     .then((text) => {
@@ -1075,14 +1082,9 @@ const go = (url, push, clicked) =>
       if (plane === null || fresh === null) return location.assign(url);
       document.getAnimations().forEach((animation) => animation.finish());
       plane.querySelectorAll(".ghost").forEach((ghost) => ghost.remove());
-      const scrolled = { x: canvas.scrollLeft, y: canvas.scrollTop };
-      const oldFocus = plane.querySelector("[data-focus]");
-      const was = [...plane.querySelectorAll(".node")].map((node) => ({
-        node,
-        id: node.dataset.id,
-        key: node.dataset.key,
-        rect: node.getBoundingClientRect(),
-      }));
+      const was = new Map([...plane.querySelectorAll(".node")].map((node) => [node.dataset.key, { node, from: box(node) }]));
+      const drawn = new Set([...plane.querySelectorAll(".line")].map((line) => `${line.dataset.a} ${line.dataset.b}`));
+      const same = plane.style.width === fresh.style.width && plane.style.height === fresh.style.height;
       ["header .tags", ".tiles", ".trail", ".inspector"].forEach((selector) => swap(next, selector));
       document.title = next.title;
       document.body.dataset.last = next.body.dataset.last;
@@ -1090,53 +1092,31 @@ const go = (url, push, clicked) =>
       plane.style.height = fresh.style.height;
       plane.replaceChildren(...[...fresh.childNodes].map((child) => document.adoptNode(child)));
       if (push) history.pushState(null, "", url);
-      const focus = plane.querySelector("[data-focus]");
-      focus.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
-      const origin = plane.getBoundingClientRect();
-      const local = (rect) => ({ x: rect.left - origin.left, y: rect.top - origin.top, w: rect.width, h: rect.height });
-      const used = new Set();
-      const take = (index) => {
-        if (index >= 0) used.add(index);
-        return index >= 0 ? was[index] : undefined;
-      };
-      const match = (node) => {
-        const id = node.dataset.id;
-        if (id === undefined) return undefined;
-        const exact = was.findIndex((old, at) => !used.has(at) && old.id === id && old.key === node.dataset.key);
-        return take(exact >= 0 ? exact : was.findIndex((old, at) => !used.has(at) && old.id === id));
-      };
-      const clickedAt = was.findIndex((old) => old.node === clicked && old.id === focus.dataset.id);
-      const focusFrom = clickedAt >= 0 ? take(clickedAt) : match(focus);
-      const moves = [...plane.querySelectorAll(".node")].map((node) => ({
-        node,
-        from: node === focus ? focusFrom : match(node),
-      }));
-      const landed = box(focus);
-      const moved = focusFrom !== undefined && focusFrom.node !== oldFocus;
-      moves.forEach(({ node, from }) =>
-        from === undefined ? unfold(node, landed, moved ? MOVE * 0.45 : 0) : travel(node, local(from.rect)),
-      );
-      const heir = moves.find(({ from }) => from !== undefined && from.node === oldFocus);
-      const into = heir === undefined ? landed : box(heir.node);
-      was.filter((_, at) => !used.has(at)).forEach((old) => fold(plane, old.node, local(old.rect), into));
-      if (focusFrom !== undefined) {
-        const end = focus.getBoundingClientRect();
-        ground(
-          end.left - focusFrom.rect.left + canvas.scrollLeft - scrolled.x,
-          end.top - focusFrom.rect.top + canvas.scrollTop - scrolled.y,
-        );
-      }
-      const lines = plane.querySelector(".lines");
-      if (lines !== null && moved)
-        lines.animate([{ opacity: 0 }, { opacity: 1 }], { duration: span(600), delay: span(MOVE * 0.35), fill: "backwards" });
-      follow(plane, performance.now() + span(MOVE + UNFOLD) + 50);
+      const target = aim(plane.querySelector("[data-focus]"));
+      plane.querySelectorAll(".node").forEach((node) => {
+        const old = was.get(node.dataset.key);
+        if (old === undefined) appear(node, MOVE * 0.45);
+        else {
+          was.delete(node.dataset.key);
+          travel(node, old.from);
+        }
+      });
+      was.forEach(({ node, from }) => vanish(plane, node, from));
+      plane.querySelectorAll(".line").forEach((line) => {
+        if (!drawn.has(`${line.dataset.a} ${line.dataset.b}`))
+          line.animate([{ opacity: 0 }, { opacity: 1 }], { duration: span(500), delay: span(MOVE * 0.5), fill: "backwards" });
+      });
+      const distance = Math.hypot(target.x - canvas.scrollLeft, target.y - canvas.scrollTop);
+      if (same) pan(target, span(Math.min(1900, MOVE + distance * 0.25)));
+      else canvas.scrollTo(target.x, target.y);
+      follow(plane, performance.now() + span(MOVE + 900) + 50);
     })
     .catch(() => location.assign(url));
 
 new EventSource("/events").addEventListener("message", (event) => {
   if (event.data !== document.body.dataset.last) {
     document.body.dataset.last = event.data;
-    if (canvas !== null) go(location.pathname + location.search, false, null);
+    if (canvas !== null) go(location.pathname + location.search, false);
     else location.reload();
   }
 });
@@ -1148,21 +1128,20 @@ if (canvas === null) {
   });
 } else {
   const plane = canvas.querySelector(".plane");
-  const focus = plane.querySelector("[data-focus]");
-  focus.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
-  const landed = box(focus);
-  plane.querySelectorAll(".node:not([data-focus])").forEach((node) => unfold(node, landed, 120));
+  const target = aim(plane.querySelector("[data-focus]"));
+  canvas.scrollTo(target.x, target.y);
+  plane.querySelectorAll(".node:not([data-focus])").forEach((node) => appear(node, 150));
   const lines = plane.querySelector(".lines");
   if (lines !== null) lines.animate([{ opacity: 0 }, { opacity: 1 }], { duration: span(500), delay: span(300), fill: "backwards" });
-  follow(plane, performance.now() + span(UNFOLD + 200) + 50);
+  follow(plane, performance.now() + span(900) + 50);
   document.addEventListener("click", (event) => {
     const link = event.target.closest("a[href^='/claim/']");
     if (link !== null && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
       event.preventDefault();
-      go(link.getAttribute("href"), true, link.closest(".node"));
+      go(link.getAttribute("href"), true);
     }
   });
-  window.addEventListener("popstate", () => go(location.pathname + location.search, false, null));
+  window.addEventListener("popstate", () => go(location.pathname + location.search, false));
   canvas.addEventListener("pointerdown", (down) => {
     if (down.target.closest("a") !== null) return;
     const start = { x: down.clientX, y: down.clientY, left: canvas.scrollLeft, top: canvas.scrollTop };
@@ -1311,6 +1290,12 @@ body.claim main { flex: 1 1 auto; min-height: 0; padding: 0; display: grid;
 .node.rule { flex-direction: row; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; border-radius: 999px;
   border: 1.5px solid var(--tone, var(--faint)); font-size: 11px; }
 .node.rule .glyph { color: var(--muted); font-size: 13px; }
+.node.rule.not { border-radius: 5px; }
+.node.rule.not .glyph { color: var(--ink); font-weight: 700; }
+.world { position: absolute; left: 0; top: 0; overflow: visible; }
+.dot { fill: var(--faint); opacity: .7; transform-box: fill-box; transform-origin: center; transition: transform .15s, opacity .15s; }
+.dot.accepted { fill: var(--good); } .dot.contested { fill: var(--warning); } .dot.contradiction { fill: var(--critical); }
+.world a:hover .dot { transform: scale(2.2); opacity: 1; }
 .node.more { flex-direction: row; align-items: center; justify-content: center; border-style: dashed; border-radius: 999px;
   color: var(--muted); font-size: 11px; }
 .node.more:hover { color: var(--ink); }

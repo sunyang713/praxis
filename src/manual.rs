@@ -20,11 +20,14 @@ pub const COMMANDS: [(&str, &str, &str); 13] = [
         "[--store DIR] [--key FILE] [--port PORT]",
         "Serves a store to a web browser on this computer, and prints the address to open. The \
          page shows the store as a tag reads it: a count of the claims in each reading, a search, \
-         and a page for each claim. A claim's page puts the claims that give it above it, the \
-         claims it gives below it, the NOTs that name it beside it, and its earlier and later \
-         versions to its left, and each of them links to its own page.\n\n  \
+         and a map of the store. Every claim has one place on the map, set by its premises and \
+         conclusions alone, so it keeps that place for every tag. A claim's page shows the claim, \
+         the claims that give it, the claims it gives, the NOTs that name it, and its versions as \
+         cards joined by lines, with every other claim as a dot, and following a link moves the \
+         view across the map to the claim it names.\n\n  \
          praxis view\n\n\
-         Each count and each direction is a query, and the page shows the query beside it. A \
+         Each count is a query, and so is each direction from a claim, and the page shows the \
+         query beside it. A \
          panel lists the machines and the keys that the store names: unchecking one that the tag \
          trusts, or checking one that it does not, reads the store again with that change and \
          shows the claims the change makes worse and better, each with its cause. The command \

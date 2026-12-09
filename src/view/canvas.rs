@@ -1,3 +1,4 @@
+use super::world::World;
 use super::{badge, badges, encode, escape, line, said, tone};
 use praxis_core::{Reconciliation, Term, query};
 use std::collections::{BTreeMap, BTreeSet};
@@ -9,12 +10,15 @@ const CARD: (i64, i64) = (212, 70);
 const FOCUS: (i64, i64) = (320, 124);
 const RULE: (i64, i64) = (132, 30);
 const MORE: (i64, i64) = (164, 30);
-const GAP_X: i64 = 30;
-const GAP_Y: i64 = 78;
-const BAND: i64 = 120;
-const STACK: i64 = 18;
-const MARGIN: i64 = 100;
+const PAD: i64 = 18;
+const PASSES: usize = 80;
+const MARGIN: i64 = 700;
 const TONES: [&str; 5] = ["accepted", "contested", "contradiction", "open", "version"];
+const MORES: [(&str, i64, i64); 3] = [
+    ("more-above", 0, -190),
+    ("more-below", 0, 190),
+    ("more-nots", 360, 0),
+];
 
 pub enum Show {
     Standing,
@@ -29,6 +33,7 @@ pub struct Scene<'a> {
     pub show: &'a Show,
     pub marks: &'a BTreeMap<String, (&'static str, &'static str)>,
     pub panel: &'a str,
+    pub world: &'a World,
 }
 
 enum Fold {
@@ -44,20 +49,6 @@ enum Shape {
     More,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Flow {
-    Down,
-    Across,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Side {
-    Top,
-    Bottom,
-    Left,
-    Right,
-}
-
 #[derive(Clone)]
 struct Item {
     key: String,
@@ -70,15 +61,8 @@ struct Item {
 #[derive(Clone)]
 struct Node {
     item: Item,
-    x: i64,
-    y: i64,
-}
-
-struct Edge {
-    a: String,
-    b: String,
-    flow: Flow,
-    tone: &'static str,
+    cx: i64,
+    cy: i64,
 }
 
 struct Around {
@@ -94,79 +78,6 @@ fn size(shape: Shape) -> (i64, i64) {
         Shape::Rule => RULE,
         Shape::More => MORE,
     }
-}
-
-fn count(n: usize) -> i64 {
-    i64::try_from(n).unwrap_or(i64::MAX)
-}
-
-fn width(items: &[Item]) -> i64 {
-    items.iter().map(|item| size(item.shape).0).sum::<i64>()
-        + GAP_X * count(items.len().saturating_sub(1))
-}
-
-fn tall(items: &[Item]) -> i64 {
-    items
-        .iter()
-        .map(|item| size(item.shape).1 + STACK)
-        .sum::<i64>()
-}
-
-fn row(items: &[Item], y: i64, middle: i64) -> Vec<Node> {
-    let left = middle - width(items) / 2;
-    items
-        .iter()
-        .enumerate()
-        .map(|(at, item)| Node {
-            item: item.clone(),
-            x: left + width(items.get(..at).unwrap_or_default()) + if at == 0 { 0 } else { GAP_X },
-            y,
-        })
-        .collect()
-}
-
-fn stack(items: &[Item], x: i64, middle: i64) -> Vec<Node> {
-    let top = middle - tall(items) / 2;
-    items
-        .iter()
-        .enumerate()
-        .map(|(at, item)| Node {
-            item: item.clone(),
-            x,
-            y: top + tall(items.get(..at).unwrap_or_default()),
-        })
-        .collect()
-}
-
-fn ordered(feeds: &[(String, usize)]) -> Vec<String> {
-    let unique: Vec<&String> =
-        feeds
-            .iter()
-            .map(|(claim, _)| claim)
-            .fold(Vec::new(), |seen, claim| {
-                if seen.contains(&claim) {
-                    seen
-                } else {
-                    seen.into_iter().chain([claim]).collect()
-                }
-            });
-    unique
-        .iter()
-        .enumerate()
-        .map(|(first, claim)| {
-            let at: Vec<usize> = feeds
-                .iter()
-                .filter(|(other, _)| other == *claim)
-                .map(|(_, at)| *at)
-                .collect();
-            (
-                (at.iter().sum::<usize>() * 1000 / at.len().max(1), first),
-                (*claim).clone(),
-            )
-        })
-        .collect::<BTreeMap<_, _>>()
-        .into_values()
-        .collect()
 }
 
 fn around(
@@ -216,51 +127,81 @@ fn premises(read: &Reconciliation, id: &str) -> Vec<String> {
     })
 }
 
-fn point(node: &Node, side: Side) -> (i64, i64) {
-    let (w, h) = size(node.item.shape);
-    match side {
-        Side::Top => (node.x + w / 2, node.y),
-        Side::Bottom => (node.x + w / 2, node.y + h),
-        Side::Left => (node.x, node.y + h / 2),
-        Side::Right => (node.x + w, node.y + h / 2),
-    }
-}
-
-fn spread(node: &Node, side: Side, rank: usize, of: usize) -> (i64, i64) {
-    let (w, h) = size(node.item.shape);
-    let along = |length: i64| length * count(rank + 1) / count(of + 1);
-    match side {
-        Side::Top => (node.x + along(w), node.y),
-        Side::Bottom => (node.x + along(w), node.y + h),
-        Side::Left => (node.x, node.y + along(h)),
-        Side::Right => (node.x + w, node.y + along(h)),
-    }
-}
-
-fn fraction(node: &Node, (x, y): (i64, i64)) -> String {
-    let (w, h) = size(node.item.shape);
-    format!("{} {}", (x - node.x) * 1000 / w, (y - node.y) * 1000 / h)
-}
-
-fn path(flow: Flow, (x1, y1): (i64, i64), (x2, y2): (i64, i64)) -> String {
-    match flow {
-        Flow::Down => {
-            let m = (y1 + y2) / 2;
-            format!("M{x1} {y1} C{x1} {m} {x2} {m} {x2} {y2}")
-        }
-        Flow::Across => {
-            let m = (x1 + x2) / 2;
-            format!("M{x1} {y1} C{m} {y1} {m} {y2} {x2} {y2}")
-        }
-    }
-}
-
 fn kind(tone: &'static str) -> &'static str {
     TONES
         .iter()
         .find(|known| **known == tone)
         .copied()
         .unwrap_or("open")
+}
+
+fn spaced(nodes: Vec<Node>, focus: &str) -> Vec<Node> {
+    (0..PASSES).fold(nodes, |nodes, _| {
+        nodes
+            .iter()
+            .enumerate()
+            .map(|(at, node)| {
+                let (w, h) = size(node.item.shape);
+                let (dx, dy) = nodes
+                    .iter()
+                    .enumerate()
+                    .filter(|(other, _)| *other != at && node.item.key != focus)
+                    .fold((0, 0), |(dx, dy), (other, near)| {
+                        let (nw, nh) = size(near.item.shape);
+                        let over_x = (w + nw) / 2 + PAD - (node.cx - near.cx).abs();
+                        let over_y = (h + nh) / 2 + PAD - (node.cy - near.cy).abs();
+                        let share = if near.item.key == focus { 1 } else { 2 };
+                        let away = |gap: i64| match gap.signum() {
+                            0 if at < other => -1,
+                            0 => 1,
+                            sign => sign,
+                        };
+                        match (over_x > 0 && over_y > 0, over_x < over_y) {
+                            (false, _) => (dx, dy),
+                            (true, true) => {
+                                (dx + away(node.cx - near.cx) * (over_x / share + 1), dy)
+                            }
+                            (true, false) => {
+                                (dx, dy + away(node.cy - near.cy) * (over_y / share + 1))
+                            }
+                        }
+                    });
+                Node {
+                    cx: node.cx + dx,
+                    cy: node.cy + dy,
+                    ..node.clone()
+                }
+            })
+            .collect()
+    })
+}
+
+fn bounds(node: &Node) -> (f64, f64, f64, f64) {
+    let (w, h) = size(node.item.shape);
+    let float = |value: i64| i32::try_from(value).map_or(0.0, f64::from);
+    (float(node.cx), float(node.cy), float(w), float(h))
+}
+
+fn rim((cx, cy, w, h): (f64, f64, f64, f64), (tx, ty): (f64, f64)) -> (f64, f64) {
+    let (dx, dy) = (tx - cx, ty - cy);
+    let across = |half: f64, delta: f64| {
+        if delta == 0.0 {
+            f64::INFINITY
+        } else {
+            half / delta.abs()
+        }
+    };
+    let t = across(w / 2.0, dx).min(across(h / 2.0, dy)).min(1.0);
+    (cx + dx * t, cy + dy * t)
+}
+
+fn curve(a: &Node, b: &Node) -> String {
+    let (ab, bb) = (bounds(a), bounds(b));
+    let (x1, y1) = rim(ab, (bb.0, bb.1));
+    let (x2, y2) = rim(bb, (ab.0, ab.1));
+    let (dx, dy) = (x2 - x1, y2 - y1);
+    let (mx, my) = ((x1 + x2) / 2.0 - dy * 0.15, (y1 + y2) / 2.0 + dx * 0.15);
+    format!("M{x1:.0} {y1:.0} Q{mx:.0} {my:.0} {x2:.0} {y2:.0}")
 }
 
 fn drawn(
@@ -271,7 +212,8 @@ fn drawn(
     let (w, h) = size(node.item.shape);
     let place = format!(
         "left:{}px;top:{}px;width:{w}px;height:{h}px",
-        node.x, node.y
+        node.cx - w / 2,
+        node.cy - h / 2
     );
     let id = node.item.id.as_str();
     let (marked, change) = changed.get(id).map_or_else(
@@ -311,7 +253,7 @@ fn drawn(
             };
             let text = said(read, id);
             format!(
-                r#"<a class="node card {tone}{marked}" style="{place}" href="{href}" data-claim data-key="{key}" data-id="{id}" title="{title}"><span class="head"><b class="px">{label}</b>{state}{icons}{caption}{change}</span><span class="text">{text}</span></a>"#
+                r#"<a class="node card {tone}{marked}" style="{place}" href="{href}" data-claim data-key="{key}" title="{title}"><span class="head"><b class="px">{label}</b>{state}{icons}{caption}{change}</span><span class="text">{text}</span></a>"#
             )
         }
         Shape::Focus => {
@@ -319,24 +261,24 @@ fn drawn(
             let shown: String = marks.iter().map(badge).collect();
             let text = said(read, id);
             format!(
-                r#"<div class="node focus {tone}{marked}" style="{place}" data-focus data-key="{key}" data-id="{id}"><span class="head"><b class="px">{label}</b>{shown}{change}</span><span class="text">{text}</span></div>"#
+                r#"<div class="node focus {tone}{marked}" style="{place}" data-focus data-key="{key}"><span class="head"><b class="px">{label}</b>{shown}{change}</span><span class="text">{text}</span></div>"#
             )
         }
         Shape::Rule => {
             let tone = stroke(read, id);
             let icon = marks.first().map_or("", |mark| mark.1);
-            let glyph = if read
+            let (glyph, not) = if read
                 .claims
                 .get(id)
                 .is_some_and(|entry| entry.conclusion.is_some())
             {
-                "⇒"
+                ("⇒", "")
             } else {
-                "⊥"
+                ("⊥", " not")
             };
             let text = said(read, id);
             format!(
-                r#"<a class="node rule {tone}{marked}" style="{place}" href="{href}" data-claim data-key="{key}" data-id="{id}" title="{text}"><i>{icon}</i><b class="px">{label}</b><span class="glyph">{glyph}</span></a>"#
+                r#"<a class="node rule{not} {tone}{marked}" style="{place}" href="{href}" data-claim data-key="{key}" title="{text}"><i>{icon}</i><b class="px">{label}</b><span class="glyph">{glyph}</span></a>"#
             )
         }
         Shape::More => {
@@ -361,6 +303,7 @@ pub fn claim(
         show,
         marks: changed,
         panel,
+        world,
     } = *scene;
     let id = crate::named(read, name)?;
     let entry = read
@@ -432,200 +375,140 @@ pub fn claim(
         show,
         &Fold::Nothing,
     )?;
-    let item = |key: &str, to: &str, shape: Shape, caption: &str| Item {
-        key: format!("{key}-{to}"),
+    let item = |to: &str, caption: &str| Item {
+        key: to.to_owned(),
         id: to.to_owned(),
-        shape,
+        shape: match (
+            to == id,
+            read.claims
+                .get(to)
+                .is_some_and(|entry| !entry.premises.is_empty()),
+        ) {
+            (true, _) => Shape::Focus,
+            (false, true) => Shape::Rule,
+            (false, false) => Shape::Card,
+        },
         caption: caption.to_owned(),
         href: href(to),
     };
-    let more = |key: &str, folded: usize| {
-        (folded > 0).then(|| Item {
-            key: key.to_owned(),
-            id: String::new(),
-            shape: Shape::More,
-            caption: format!("{folded} not accepted"),
-            href: format!("{here}&all=1"),
-        })
-    };
-    let middle = gives_it.shown.len() / 2;
-    let above: Vec<(String, usize)> = gives_it
+    let rules: Vec<&String> = gives_it
         .shown
         .iter()
-        .enumerate()
-        .flat_map(|(at, rule)| premises(read, rule).into_iter().map(move |p| (p, at)))
-        .chain(own.shown.iter().map(|premise| (premise.clone(), middle)))
+        .chain(&it_gives.shown)
+        .chain(&nots.shown)
+        .chain(std::iter::once(&id).filter(|_| !entry.premises.is_empty()))
         .collect();
-    let beside: Vec<(String, usize)> = it_gives
-        .shown
-        .iter()
-        .enumerate()
-        .flat_map(|(at, rule)| {
-            premises(read, rule)
-                .into_iter()
-                .filter(|premise| *premise != id)
-                .map(move |premise| (premise, at))
-        })
-        .collect();
-    let below: Vec<(String, usize)> = it_gives
-        .shown
-        .iter()
-        .enumerate()
-        .filter_map(|(at, rule)| {
-            read.claims
-                .get(rule)
-                .and_then(|entry| entry.conclusion.clone())
-                .map(|conclusion| (conclusion, at))
-        })
+    let listed: Vec<Item> = std::iter::once(item(&id, ""))
+        .chain(rules.iter().flat_map(|rule| {
+            std::iter::once(item(rule, ""))
+                .chain(premises(read, rule).iter().map(|premise| item(premise, "")))
+                .chain(
+                    read.claims
+                        .get(*rule)
+                        .and_then(|entry| entry.conclusion.as_deref())
+                        .map(|conclusion| item(conclusion, "")),
+                )
+                .collect::<Vec<_>>()
+        }))
+        .chain(earlier.shown.iter().map(|version| item(version, "earlier")))
+        .chain(later.shown.iter().map(|version| item(version, "later")))
         .chain(
-            concluded
-                .shown
-                .iter()
-                .map(|conclusion| (conclusion.clone(), it_gives.shown.len() / 2)),
+            [
+                ("more-above", gives_it.folded),
+                ("more-below", it_gives.folded),
+                ("more-nots", nots.folded),
+            ]
+            .into_iter()
+            .filter(|(_, folded)| *folded > 0)
+            .map(|(key, folded)| Item {
+                key: key.to_owned(),
+                id: String::new(),
+                shape: Shape::More,
+                caption: format!("{folded} not accepted"),
+                href: format!("{here}&all=1"),
+            }),
         )
         .collect();
-    let refuted: Vec<(String, usize)> = nots
-        .shown
+    let visible: Vec<Item> = listed.into_iter().fold(Vec::new(), |kept, item| {
+        if kept.iter().any(|other: &Item| other.key == item.key) {
+            kept
+        } else {
+            kept.into_iter().chain([item]).collect()
+        }
+    });
+    let home = world.at.get(&id).copied().unwrap_or((0, 0));
+    let loose: Vec<Node> = visible
         .iter()
-        .enumerate()
-        .flat_map(|(at, not)| {
-            premises(read, not)
-                .into_iter()
-                .filter(|premise| *premise != id)
-                .map(move |premise| (premise, at))
+        .map(|item| {
+            let (cx, cy) = MORES.iter().find(|(key, ..)| *key == item.key).map_or_else(
+                || {
+                    world.at.get(&item.id).map_or(home, |&(x, y)| {
+                        let lens = 900.0;
+                        let float = |value: i64| i32::try_from(value).map_or(0.0, f64::from);
+                        let (dx, dy) = (float(x - home.0), float(y - home.1));
+                        let pulled = lens / ((dx * dx + dy * dy).sqrt() + lens);
+                        (
+                            home.0 + (dx * pulled).round() as i64,
+                            home.1 + (dy * pulled).round() as i64,
+                        )
+                    })
+                },
+                |(_, dx, dy)| (home.0 + dx, home.1 + dy),
+            );
+            Node {
+                item: item.clone(),
+                cx,
+                cy,
+            }
         })
         .collect();
-    let rows: [Vec<Item>; 6] = [
-        ordered(&above)
-            .iter()
-            .map(|premise| item("p", premise, Shape::Card, ""))
-            .collect(),
-        gives_it
-            .shown
-            .iter()
-            .map(|rule| item("r", rule, Shape::Rule, ""))
-            .chain(more("more-above", gives_it.folded))
-            .collect(),
-        vec![Item {
-            key: "focus".to_owned(),
-            id: id.clone(),
-            shape: Shape::Focus,
-            caption: String::new(),
-            href: String::new(),
-        }],
-        ordered(&beside)
-            .iter()
-            .map(|premise| item("o", premise, Shape::Card, ""))
-            .collect(),
-        it_gives
-            .shown
-            .iter()
-            .map(|rule| item("s", rule, Shape::Rule, ""))
-            .chain(more("more-below", it_gives.folded))
-            .collect(),
-        ordered(&below)
-            .iter()
-            .map(|conclusion| item("c", conclusion, Shape::Card, ""))
-            .collect(),
-    ];
-    let ys: Vec<i64> = rows
+    let settled = spaced(loose, &id);
+    let shown: BTreeSet<&str> = settled.iter().map(|node| node.item.key.as_str()).collect();
+    let stars: Vec<(&String, (i64, i64))> = world
+        .at
         .iter()
-        .fold((Vec::new(), MARGIN), |(ys, y), items| {
-            let h = items
-                .iter()
-                .map(|item| size(item.shape).1)
-                .max()
-                .unwrap_or(0);
-            (
-                ys.into_iter().chain([y]).collect::<Vec<_>>(),
-                if h == 0 { y } else { y + h + GAP_Y },
-            )
-        })
-        .0;
-    let versions: Vec<Item> = earlier
-        .shown
-        .iter()
-        .map(|version| item("e", version, Shape::Card, "earlier"))
-        .chain(
-            later
-                .shown
-                .iter()
-                .map(|version| item("l", version, Shape::Card, "later")),
-        )
+        .filter(|(star, _)| !shown.contains(star.as_str()))
+        .map(|(star, at)| (star, *at))
         .collect();
-    let focus_y = ys.get(2).copied().unwrap_or(MARGIN) + FOCUS.1 / 2;
-    let rules: Vec<Item> = nots
-        .shown
-        .iter()
-        .map(|not| item("n", not, Shape::Rule, ""))
-        .chain(more("more-nots", nots.folded))
-        .collect();
-    let others: Vec<Item> = ordered(&refuted)
-        .iter()
-        .map(|premise| item("x", premise, Shape::Card, ""))
-        .collect();
-    let reach = |side: &[&[Item]]| {
-        let half = side.iter().map(|items| tall(items)).max().unwrap_or(0) / 2;
-        rows.iter()
-            .zip(&ys)
-            .filter(|(items, y)| {
-                let h = items
-                    .iter()
-                    .map(|item| size(item.shape).1)
-                    .max()
-                    .unwrap_or(0);
-                **y < focus_y + half && **y + h > focus_y - half
-            })
-            .map(|(items, _)| width(items))
-            .max()
-            .unwrap_or(0)
-            / 2
-    };
-    let right = reach(&[&rules, &others]) + BAND;
-    let loose: Vec<Node> = rows
-        .iter()
-        .zip(&ys)
-        .flat_map(|(items, y)| row(items, *y, 0))
-        .chain(stack(&rules, right, focus_y))
-        .chain(stack(&others, right + RULE.0 + BAND, focus_y))
-        .chain(stack(
-            &versions,
-            -reach(&[&versions]) - BAND - CARD.0,
-            focus_y,
-        ))
-        .collect();
-    let lift = (
-        MARGIN - loose.iter().map(|node| node.x).min().unwrap_or(MARGIN),
-        MARGIN - loose.iter().map(|node| node.y).min().unwrap_or(MARGIN),
+    let low = (
+        settled
+            .iter()
+            .map(|node| node.cx - size(node.item.shape).0 / 2)
+            .chain(stars.iter().map(|(_, at)| at.0))
+            .min()
+            .unwrap_or(0),
+        settled
+            .iter()
+            .map(|node| node.cy - size(node.item.shape).1 / 2)
+            .chain(stars.iter().map(|(_, at)| at.1))
+            .min()
+            .unwrap_or(0),
     );
-    let nodes: Vec<Node> = loose
+    let shift = (MARGIN - low.0, MARGIN - low.1);
+    let nodes: Vec<Node> = settled
         .into_iter()
         .map(|node| Node {
-            x: node.x + lift.0,
-            y: node.y + lift.1,
+            cx: node.cx + shift.0,
+            cy: node.cy + shift.1,
             ..node
         })
         .collect();
-    let plane = (
+    let (w, h) = (
         nodes
             .iter()
-            .map(|node| node.x + size(node.item.shape).0)
+            .map(|node| node.cx + size(node.item.shape).0 / 2)
+            .chain(stars.iter().map(|(_, at)| at.0 + shift.0))
             .max()
             .unwrap_or(0)
             + MARGIN,
         nodes
             .iter()
-            .map(|node| node.y + size(node.item.shape).1)
+            .map(|node| node.cy + size(node.item.shape).1 / 2)
+            .chain(stars.iter().map(|(_, at)| at.1 + shift.1))
             .max()
             .unwrap_or(0)
             + MARGIN,
     );
-    let edge = |a: String, b: &str, flow: Flow, tone: &'static str| Edge {
-        a,
-        b: b.to_owned(),
-        flow,
-        tone,
-    };
     let held = |premise: &str| {
         let marks = badges(read, premise);
         let within = |set: &str| marks.iter().any(|mark| mark.0 == set);
@@ -647,193 +530,65 @@ pub fn claim(
         (_, "contested") => "contested",
         _ => "open",
     };
-    let against = |not: &str, premise: &str| match stroke(read, not) {
-        "contradiction" => "contradiction",
-        _ => held(premise),
-    };
-    let edges: Vec<Edge> = gives_it
-        .shown
+    let edges: BTreeMap<(String, String), &'static str> = rules
         .iter()
         .flat_map(|rule| {
+            let refutes = read
+                .claims
+                .get(*rule)
+                .is_some_and(|entry| entry.conclusion.is_none());
             premises(read, rule)
                 .into_iter()
                 .map(|premise| {
-                    edge(
-                        format!("p-{premise}"),
-                        &format!("r-{rule}"),
-                        Flow::Down,
-                        held(&premise),
-                    )
+                    let shade = if refutes && stroke(read, rule) == "contradiction" {
+                        "contradiction"
+                    } else {
+                        held(&premise)
+                    };
+                    ((premise, (*rule).clone()), shade)
                 })
-                .chain([edge(format!("r-{rule}"), "focus", Flow::Down, fires(rule))])
+                .chain(
+                    read.claims
+                        .get(*rule)
+                        .and_then(|entry| entry.conclusion.clone())
+                        .map(|conclusion| (((*rule).clone(), conclusion), fires(rule))),
+                )
                 .collect::<Vec<_>>()
         })
-        .chain(
-            own.shown
-                .iter()
-                .map(|premise| edge(format!("p-{premise}"), "focus", Flow::Down, held(premise))),
-        )
-        .chain([edge("more-above".to_owned(), "focus", Flow::Down, "open")])
-        .chain(it_gives.shown.iter().flat_map(|rule| {
-            [edge(
-                "focus".to_owned(),
-                &format!("s-{rule}"),
-                Flow::Down,
-                held(&id),
-            )]
-            .into_iter()
-            .chain(
-                premises(read, rule)
-                    .into_iter()
-                    .filter(|premise| *premise != id)
-                    .map(|premise| {
-                        edge(
-                            format!("o-{premise}"),
-                            &format!("s-{rule}"),
-                            Flow::Down,
-                            held(&premise),
-                        )
-                    }),
-            )
-            .chain(
-                read.claims
-                    .get(rule)
-                    .and_then(|entry| entry.conclusion.clone())
-                    .map(|conclusion| {
-                        edge(
-                            format!("s-{rule}"),
-                            &format!("c-{conclusion}"),
-                            Flow::Down,
-                            fires(rule),
-                        )
-                    }),
-            )
-            .collect::<Vec<_>>()
-        }))
-        .chain(concluded.shown.iter().map(|conclusion| {
-            edge(
-                "focus".to_owned(),
-                &format!("c-{conclusion}"),
-                Flow::Down,
-                fires(&id),
-            )
-        }))
-        .chain([edge("focus".to_owned(), "more-below", Flow::Down, "open")])
-        .chain(nots.shown.iter().flat_map(|not| {
-            [edge(
-                "focus".to_owned(),
-                &format!("n-{not}"),
-                Flow::Across,
-                against(not, &id),
-            )]
-            .into_iter()
-            .chain(
-                premises(read, not)
-                    .into_iter()
-                    .filter(|premise| *premise != id)
-                    .map(|premise| {
-                        edge(
-                            format!("n-{not}"),
-                            &format!("x-{premise}"),
-                            Flow::Across,
-                            against(not, &premise),
-                        )
-                    }),
-            )
-            .collect::<Vec<_>>()
-        }))
-        .chain([edge("focus".to_owned(), "more-nots", Flow::Across, "open")])
         .chain(
             earlier
                 .shown
                 .iter()
-                .map(|version| edge(format!("e-{version}"), "focus", Flow::Across, "version")),
+                .map(|version| ((version.clone(), id.clone()), "version")),
         )
-        .chain(later.shown.iter().map(|version| {
-            edge(
-                "focus".to_owned(),
-                &format!("l-{version}"),
-                Flow::Across,
-                "version",
-            )
-        }))
+        .chain(
+            later
+                .shown
+                .iter()
+                .map(|version| ((id.clone(), version.clone()), "version")),
+        )
+        .chain(
+            MORES
+                .iter()
+                .map(|(key, ..)| ((id.clone(), (*key).to_owned()), "open")),
+        )
         .collect();
     let placed: BTreeMap<&str, &Node> = nodes
         .iter()
         .map(|node| (node.item.key.as_str(), node))
         .collect();
-    let joined: Vec<(&Edge, &Node, &Node)> = edges
+    let lines: Vec<(&'static str, String)> = edges
         .iter()
-        .filter_map(|edge| {
+        .filter_map(|((a, b), tone)| {
+            let (from, to) = (placed.get(a.as_str())?, placed.get(b.as_str())?);
+            let shown = kind(tone);
+            let d = curve(from, to);
             Some((
-                edge,
-                *placed.get(edge.a.as_str())?,
-                *placed.get(edge.b.as_str())?,
-            ))
-        })
-        .collect();
-    let touches: Vec<Option<(Side, i64)>> = joined
-        .iter()
-        .map(|(edge, a, b)| {
-            let toward = |from: &Node, to: &Node| {
-                if to.x > from.x {
-                    Side::Right
-                } else {
-                    Side::Left
-                }
-            };
-            match (edge.flow, edge.a == "focus", edge.b == "focus") {
-                (Flow::Down, false, true) => Some((Side::Top, point(a, Side::Top).0)),
-                (Flow::Down, true, false) => Some((Side::Bottom, point(b, Side::Top).0)),
-                (Flow::Across, true, false) => Some((toward(a, b), b.y)),
-                (Flow::Across, false, true) => Some((toward(b, a), a.y)),
-                (Flow::Down | Flow::Across, _, _) => None,
-            }
-        })
-        .collect();
-    let lines: Vec<(&'static str, String)> = joined
-        .iter()
-        .zip(&touches)
-        .enumerate()
-        .map(|(at, ((edge, a, b), touch))| {
-            let (from, to) = match edge.flow {
-                Flow::Down => (point(a, Side::Bottom), point(b, Side::Top)),
-                Flow::Across if b.x > a.x => (point(a, Side::Right), point(b, Side::Left)),
-                Flow::Across => (point(a, Side::Left), point(b, Side::Right)),
-            };
-            let (from, to) = touch.map_or((from, to), |(side, by)| {
-                let same: Vec<(i64, usize)> = touches
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(other, touched)| {
-                        touched
-                            .filter(|(other_side, _)| *other_side == side)
-                            .map(|(_, other_by)| (other_by, other))
-                    })
-                    .collect();
-                let rank = same.iter().filter(|key| **key < (by, at)).count();
-                if edge.a == "focus" {
-                    (spread(a, side, rank, same.len()), to)
-                } else {
-                    (from, spread(b, side, rank, same.len()))
-                }
-            });
-            let shown = kind(edge.tone);
-            let flow = match edge.flow {
-                Flow::Down => "down",
-                Flow::Across => "across",
-            };
-            let start = fraction(a, from);
-            let end = fraction(b, to);
-            let a = &edge.a;
-            let b = &edge.b;
-            let d = path(edge.flow, from, to);
-            (
                 shown,
                 format!(
-                    r#"<path class="line {shown}" data-a="{a}" data-b="{b}" data-af="{start}" data-bf="{end}" data-flow="{flow}" d="{d}" marker-end="url(#m-{shown})"/>"#
+                    r#"<path class="line {shown}" data-a="{a}" data-b="{b}" d="{d}" marker-end="url(#m-{shown})"/>"#
                 ),
-            )
+            ))
         })
         .collect();
     let paths: String = lines
@@ -850,11 +605,31 @@ pub fn claim(
             )
         })
         .collect();
+    let dots: String = stars
+        .iter()
+        .map(|(star, (x, y))| {
+            let tone = kind(stroke(read, star));
+            let (x, y) = (x + shift.0, y + shift.1);
+            let r = if read
+                .claims
+                .get(*star)
+                .is_some_and(|entry| entry.premises.is_empty())
+            {
+                4
+            } else {
+                2
+            };
+            let link = href(star);
+            let title = escape(&format!("{} {}", crate::label(read, star), line(read, star)));
+            format!(
+                r#"<a href="{link}"><circle class="dot {tone}" cx="{x}" cy="{y}" r="{r}"><title>{title}</title></circle></a>"#
+            )
+        })
+        .collect();
     let cards: String = nodes
         .iter()
         .map(|node| drawn(read, node, changed))
         .collect();
-    let (w, h) = plane;
     let marks = badges(read, &id);
     let shown: String = marks.iter().map(badge).collect();
     let stated = if entry.premises.is_empty() {
@@ -919,21 +694,15 @@ pub fn claim(
             .collect()
     };
     let directions: Vec<(&str, &Around)> = if entry.premises.is_empty() {
-        vec![
-            ("Above it: what gives it", &gives_it),
-            ("Below it: what it gives", &it_gives),
-        ]
+        vec![("What gives it", &gives_it), ("What it gives", &it_gives)]
     } else {
-        vec![
-            ("Above it: its premises", &own),
-            ("Below it: its conclusion", &concluded),
-        ]
+        vec![("Its premises", &own), ("Its conclusion", &concluded)]
     }
     .into_iter()
     .chain([
-        ("Right of it: the NOTs that name it", &nots),
-        ("Left of it: its earlier versions", &earlier),
-        ("Left of it: its later versions", &later),
+        ("The NOTs that name it", &nots),
+        ("Its earlier versions", &earlier),
+        ("Its later versions", &later),
     ])
     .collect();
     let listed: String = directions
@@ -975,12 +744,12 @@ pub fn claim(
             )
         })
         .collect();
-    let home = encode(tag);
+    let back = encode(tag);
     let tone = tone(&marks);
     Ok((
         format!("{label} {}", line(read, &id)),
         format!(
-            r#"<nav class="trail"><a href="/?tag={home}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane" style="width:{w}px;height:{h}px"><svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><aside class="inspector {tone}">{panel}<h3>The claim</h3><div class="head"><b class="px">{label}</b>{shown}</div>{stated}<p class="reading">{reading}</p><ul class="why">{why}</ul><h3>Machines</h3><ul class="machines">{machines}</ul><h3>Around it</h3><dl class="around">{listed}</dl>{toggle}<p class="id">{id}</p></aside>"#
+            r#"<nav class="trail"><a href="/?tag={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane" style="width:{w}px;height:{h}px"><svg class="world" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{dots}</svg><svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><aside class="inspector {tone}">{panel}<h3>The claim</h3><div class="head"><b class="px">{label}</b>{shown}</div>{stated}<p class="reading">{reading}</p><ul class="why">{why}</ul><h3>Machines</h3><ul class="machines">{machines}</ul><h3>Around it</h3><dl class="around">{listed}</dl>{toggle}<p class="id">{id}</p></aside>"#
         ),
     ))
 }
