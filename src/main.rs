@@ -5,6 +5,7 @@ fn main() -> ExitCode {
     let commands = [
         ("tui", tui::main as fn(&[String]) -> ExitCode),
         ("mcp", mcp::main),
+        ("view", praxis::view::main),
         ("claim", |args| cli::main("claim", args)),
         ("revise", |args| cli::main("revise", args)),
         ("withdraw", |args| cli::main("withdraw", args)),

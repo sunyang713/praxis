@@ -65,7 +65,7 @@ px-1 7778955c: proved
 px-2 7778955c: not proved
 ```
 
-`praxis tui` shows the store. [A first store](docs/02-first-store.md) explains each command.
+`praxis tui` shows the store in the terminal, and `praxis view` shows it in a web browser. [A first store](docs/02-first-store.md) explains each command.
 
 ## With Claude Code
 

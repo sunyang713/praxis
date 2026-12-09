@@ -1,4 +1,4 @@
-pub const COMMANDS: [(&str, &str, &str); 12] = [
+pub const COMMANDS: [(&str, &str, &str); 13] = [
     (
         "tui",
         "[--store DIR] [--key FILE]",
@@ -14,6 +14,19 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
          The session has two tools. The tool query reads the store. The tool mutate writes a \
          claim, a revision of claims, or an assignment. Neither tool runs a machine or changes a \
          tag, so what a session writes through them accepts nothing.",
+    ),
+    (
+        "view",
+        "[--store DIR] [--key FILE] [--port PORT]",
+        "Serves a store to a web browser on this computer, and prints the address to open. The \
+         page shows the store as a tag reads it: a count of the claims in each reading, a search, \
+         and a page for each claim. A claim's page puts the claims that give it above it, the \
+         claims it gives below it, the NOTs that name it beside it, and its earlier and later \
+         versions to its left, and each of them links to its own page.\n\n  \
+         praxis view\n\n\
+         Each count and each direction is a query, and the page shows the query beside it. The \
+         command writes nothing to the store, and the page reloads when the store changes. It \
+         answers only a request to 127.0.0.1 or localhost.",
     ),
     (
         "claim",
@@ -146,7 +159,7 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
     ),
 ];
 
-pub const OPTIONS: [(&str, &str); 3] = [
+pub const OPTIONS: [(&str, &str); 4] = [
     (
         "--store DIR",
         "The store is DIR/.praxis/, which the first command to use it makes. Without this \
@@ -165,6 +178,11 @@ pub const OPTIONS: [(&str, &str); 3] = [
          the key. FILE is a private key's file, or a public key's file whose private half \
          ssh-agent holds. Without this option the key is the one whose public file is the first \
          of id_mldsa44_ed25519.pub, id_ed25519.pub, id_ecdsa.pub, and id_rsa.pub in ~/.ssh.",
+    ),
+    (
+        "--port PORT",
+        "The command listens on that port of 127.0.0.1. Without this option the system picks a \
+         free port, and the command prints the address.",
     ),
 ];
 

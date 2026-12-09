@@ -30,6 +30,7 @@ For `trust` and `distrust`, name a machine by the machine's file or hash, and a 
 | Command | Shows |
 |---|---|
 | `praxis tui` | The terminal interface, where `?` lists the keyboard shortcuts |
+| `praxis view` | Nothing: it serves the store to a web browser on this computer and prints the address. The page counts the claims in each reading, and a claim's page links to the claims that give it, the claims it gives, the NOTs that name it, and its versions |
 | `praxis query '<query>'` | The claims and machines a query selects; a query is an s-expression such as `'(accepted *)'`, or a name such as `accepted` |
 | `praxis diff <action>` | The claims that read worse now than at that action: claims no longer accepted, and claims newly in a contradiction |
 | `praxis diff <first action> <second action>` | The same, from the store at the first action to the store at the second |
