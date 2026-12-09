@@ -1,0 +1,7 @@
+Under Acme's deploy policy, every deploy to production must be approved by two engineers.
+Under Acme's deploy policy, a rollback to production counts as a deploy to production.
+Under Acme's deploy policy, a rollback to production needs no approval.
+At Acme, deploys to production run only on weekdays.
+Acme's payments service was deployed to production on Saturday, 5 December 2026.
+Acme's release train has three stages: staging, canary, and production.
+At Acme, when a deploy to production fails, the on-call engineer is paged within five minutes.

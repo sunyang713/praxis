@@ -67,11 +67,22 @@ px-2 7778955c: not proved
 
 `praxis tui` shows the store. [A first store](docs/02-first-store.md) explains each command.
 
+## With Claude Code
+
+The plugin adds skills that write claims, run the machines, and read the store, and the machines ask a model through Claude Code's own `claude`:
+
+```sh
+claude plugin marketplace add sunyang713/praxis
+claude plugin install praxis@praxis
+```
+
+In a session, `Use praxis to ingest notes.md and show me its contradictions.` writes the file as one claim, the propositions it states as claims checked against it, and each proposition against the store, and reports what cannot all hold. [A first session](docs/first-session.md) walks through it.
+
 ## Learn more
 
 | Read | For |
 |---|---|
-| [docs/](docs/README.md) | The command line, git's hook, Claude Code and Codex, and a larger sample |
+| [docs/](docs/README.md) | A first session, the command line, git's hook, strategies, and a larger sample |
 | [SPEC.md](SPEC.md) | The design of Praxis |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Where to report a defect or ask a question |
 Praxis is at version 0.0.0, and its license is [AGPL-3.0-only](LICENSE).

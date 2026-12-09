@@ -100,8 +100,8 @@ A NOT of three or more claims states what no NOT of two states. The search write
    praxis work --key <folder>/search-key --tag search '"<that NOT>"'
    praxis query --tag search '(intersect accepted "<that NOT>")'
    ```
-   The check passes when the last command prints the NOT, which either machine's proof makes so. A set checked before is read by the last command alone.
-3. Take as the search's claims every proposition of the document and every claim the tag `what-if` reads as accepted in the list of step 1 of the section above, `praxis query --tag what-if '(intersect accepted <that query>)'`. Leave out one claim of each NOT of two that step 3 above proved, since that conflict is found.
+   The check passes when the last command prints the NOT, which either machine's proof makes so. The same claims make the same NOT, so a set checked before, or a pair whose NOT the section above wrote, is read by the last command alone. A query names a claim by its px-N or its whole id, never by the first digits of the id.
+3. Take as the search's claims every proposition of the document and every claim the tag `what-if` reads as accepted in the list of step 1 of the section above, `praxis query --tag what-if '(intersect accepted <that query>)'`. Leave out one claim of each NOT that a machine has proved under the person's key, a pair's from step 3 above or one an earlier search found, since that conflict is found.
 4. Check the search's claims. Where the check does not pass, the search ends.
 5. Where `solver` proved the NOT, its trace lists the statements that cannot all hold together. Check exactly the claims it lists; where that check passes, they are the claims to halve, and otherwise all of the search's claims are.
 6. Halve them, as below, into the smallest NOT.
