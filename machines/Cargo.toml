@@ -11,6 +11,10 @@ name = "command"
 test = false
 
 [[bin]]
+name = "commit"
+test = false
+
+[[bin]]
 name = "follows"
 test = false
 
@@ -29,3 +33,4 @@ test = false
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+ssh-key = { version = "0.7.0-rc.12", features = ["crypto", "mldsa44-ed25519"] }

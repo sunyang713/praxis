@@ -6,3 +6,4 @@ publish = false
 
 [dev-dependencies]
 serde_json = "1"
+ssh-key = { version = "0.7.0-rc.12", features = ["crypto", "mldsa44-ed25519"] }

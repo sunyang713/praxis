@@ -388,3 +388,117 @@ fn command_runs_the_command_its_file_ends_with_in_the_files_of_the_premises_comm
         Some(2)
     );
 }
+
+const COMMIT: &str = "commit";
+
+#[test]
+fn commit_accepts_a_commit_that_the_key_its_file_ends_with_signed() {
+    let path = std::env::var_os("PATH").unwrap();
+    let dir = scratch("praxis-commit");
+    dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
+    let repository = dir.join("repository");
+    std::fs::create_dir_all(&repository).unwrap();
+    let keyed = |name: &str| -> (PathBuf, String) {
+        let file = dir.join(name);
+        let made = Command::new("ssh-keygen")
+            .args(["-q", "-t", "ed25519", "-N", "", "-C", "", "-f"])
+            .arg(&file)
+            .status()
+            .unwrap();
+        assert!(made.success(), "ssh-keygen: {made}");
+        let public = std::fs::read_to_string(file.with_extension("pub")).unwrap();
+        let id = ssh_key::PublicKey::from_openssh(&public)
+            .unwrap()
+            .fingerprint(ssh_key::HashAlg::Sha256)
+            .as_bytes()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        (file, id)
+    };
+    let (factory, signer) = keyed("factory");
+    let (_, other) = keyed("other");
+    let git = |args: &[&str]| -> Vec<u8> {
+        let ran = Command::new("git")
+            .arg("-C")
+            .arg(&repository)
+            .args(["-c", "user.name=praxis"])
+            .args(["-c", "user.email=praxis@example.com"])
+            .args(["-c", "gpg.format=ssh", "-c"])
+            .arg(format!("user.signingkey={}", factory.display()))
+            .args(args)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .output()
+            .unwrap();
+        assert!(ran.status.success(), "git {args:?}: {ran:?}");
+        ran.stdout
+    };
+    git(&["init", "-q", "-b", "master", "--object-format=sha256"]);
+    std::fs::write(repository.join("work.rs"), "fn run() {}\n").unwrap();
+    git(&["add", "work.rs"]);
+    git(&["commit", "-q", "-S", "-m", "Run."]);
+    let signed = String::from_utf8(git(&["cat-file", "commit", "HEAD"])).unwrap();
+    git(&[
+        "commit",
+        "-q",
+        "--allow-empty",
+        "--no-gpg-sign",
+        "-m",
+        "Go.",
+    ]);
+    let unsigned = String::from_utf8(git(&["cat-file", "commit", "HEAD"])).unwrap();
+    let context = |commit: &str| record("statement", &format!("commit {}\0{commit}", commit.len()));
+    let machine = |name: &str, key: &str| -> String {
+        let file = dir.join(name);
+        std::fs::write(
+            &file,
+            [
+                std::fs::read(built(COMMIT)).unwrap(),
+                key.as_bytes().to_vec(),
+            ]
+            .concat(),
+        )
+        .unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o700)).unwrap();
+        file.to_str().unwrap().to_owned()
+    };
+    let factorys = machine("factorys", &signer);
+    assert_eq!(
+        run(&factorys, &path, &context(&signed)),
+        (Some(0), format!("the key {signer} signed the commit\n"))
+    );
+    assert_eq!(
+        run(&machine("others", &other), &path, &context(&signed)),
+        (
+            Some(1),
+            format!(
+                "the key {other} did not sign the commit; the keys whose SSH signatures on it \
+                 hold: {signer}\n"
+            )
+        ),
+        "another key's machine rejects the commit"
+    );
+    assert_eq!(
+        run(&factorys, &path, &context(&unsigned)).0,
+        Some(1),
+        "a commit with no signature is rejected"
+    );
+    assert_eq!(
+        run(&factorys, &path, &context(&signed.replace("Run.", "Ran."))).0,
+        Some(1),
+        "a signature over other bytes does not hold"
+    );
+    assert_eq!(
+        run(&factorys, &path, &record("statement", "2 + 2 = 4")).0,
+        Some(2),
+        "a statement that is no commit gets no verdict"
+    );
+    assert_eq!(
+        run(COMMIT, &path, &context(&signed)),
+        (
+            Some(2),
+            "commit carries no key: its file ends with no key's id, 64 hex digits\n".to_owned()
+        ),
+        "the file as built carries no key"
+    );
+}
