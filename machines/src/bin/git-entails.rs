@@ -1,7 +1,7 @@
 use std::io::{Read, Write};
 use std::process::{Command, ExitCode, Stdio};
 
-const PROVES: &str = "git proves a claim with premises, one of which is a commit, whose other \
+const PROVES: &str = "git-entails proves a claim with premises, one of which is a commit, whose other \
                       words name between backticks the folder of a repository that holds the \
                       commit";
 
@@ -34,7 +34,7 @@ fn held(folder: &str, commit: &[u8]) -> std::io::Result<Result<String, String>> 
 }
 
 fn main() -> ExitCode {
-    let dir = std::env::temp_dir().join(format!("praxis-git-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("praxis-git-entails-{}", std::process::id()));
     let (code, trace) = std::io::stdin()
         .lock()
         .bytes()
@@ -125,7 +125,7 @@ fn main() -> ExitCode {
                 _ => Ok((2, PROVES.to_owned())),
             }
         })
-        .unwrap_or_else(|e| (2, format!("git: {e}")));
+        .unwrap_or_else(|e| (2, format!("git-entails: {e}")));
     eprintln!("{trace}");
     ExitCode::from(code)
 }

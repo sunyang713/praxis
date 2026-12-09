@@ -1,5 +1,5 @@
 CARGO := cargo
-MACHINES := entails git git-commit oracle solver what-if
+MACHINES := entails git-commit git-entails oracle solver what-if
 
 test:
 	$(CARGO) build --release --locked --workspace

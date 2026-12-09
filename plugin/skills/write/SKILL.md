@@ -27,7 +27,7 @@ flowchart TD
 3. Propose premises that together give the claim. Write each premise with `mutate {statement}`, write the claim with premises with `mutate {premises: [...], conclusion: "px-N"}`, and assign it a machine with `mutate {id, machine}`.
 4. Take each premise in turn:
    - A claim the store holds is named by its px-N.
-   - A proposition about a repository's code names the repository's folder between backticks, and is the conclusion of a claim with premises whose one premise is the repository's commit. Git's machine is assigned to that claim with premises.
+   - A proposition about a repository's code names the repository's folder between backticks, and is the conclusion of a claim with premises whose one premise is the repository's commit. The machine `git-entails` is assigned to that claim with premises.
    - A statement that only the person can prove is assigned to the person's machine with `mutate {id, machine}`, where `machine` is the hash that each reply's first line gives after "your machine is". The person answers it yes or no with `praxis work` in a terminal.
    - Any other premise is not accepted, and step 1 takes it.
 5. Set each claim with no premises just written, other than the person's own claim, against each current claim with no premises that the store holds, `query {q: "(minus current (image (converse premise) *))"}`. For a new claim P and a claim C, write three claims and assign `entails` to each:
@@ -58,7 +58,7 @@ A repository enters the store as one claim: the commit at a branch's tip, whose 
 
 `git -C <folder> rev-parse --show-object-format` prints which the repository uses, and `query {id: "<id>"}` returns the claim. Where the store holds no claim with that id, the repository is not set up or the store is behind the branch: the agent tells the person so and writes no claim about the code.
 
-A claim about the code names the repository's folder in its own words, as an absolute path between backticks, such as ``In the repository at `<folder>`, the function `run` takes a lease``. Git's machine finds the repository by that path and reads the files of the commit in the premise.
+A claim about the code names the repository's folder in its own words, as an absolute path between backticks, such as ``In the repository at `<folder>`, the function `run` takes a lease``. The machine `git-entails` finds the repository by that path and reads the files of the commit in the premise.
 
 A document, in a repository or anywhere else, enters by the skill `ingest`: its bytes are one claim, its propositions are claims checked against it both ways, and a what-if reads it as accepted.
 
@@ -70,7 +70,7 @@ The machines are files in the install's folder `libexec/praxis/`, and `mutate {i
 |---|---|---|
 | `entails` | `libexec/praxis/entails` | a claim with premises, and a NOT, from the premises' statements alone |
 | `solver` | `libexec/praxis/solver` | a claim with premises, and a NOT, by translating the statements into logic for the solver `z3` |
-| git's machine | `libexec/praxis/git` | a claim with premises one of which is a commit, whose other words name the repository's folder, by reading the files of that commit |
+| `git-entails` | `libexec/praxis/git-entails` | a claim with premises one of which is a commit, whose other words name the repository's folder, by reading the files of that commit |
 | the commit's machine | a file the person made from `libexec/praxis/git-commit` and a key's id | a commit, from the commit's signature; the person assigns it when setting the repository up, and the agent does not |
 | `oracle` | `libexec/praxis/oracle` | a claim with no premises, from its statement alone; it does not prove what it cannot tell |
 | the person's machine | none: the hash in each reply's first line | any claim, by showing the claim to the person at a terminal and asking |

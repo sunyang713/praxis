@@ -27,7 +27,7 @@ make install PREFIX="$HOME/.local"
 | Path | Holds |
 |---|---|
 | `$PREFIX/bin/praxis` | The `praxis` command, which serves the command line, the terminal interface, and the MCP server |
-| `$PREFIX/libexec/praxis/` | The machines `entails`, `git`, `git-commit`, `oracle`, `solver`, and `what-if` |
+| `$PREFIX/libexec/praxis/` | The machines `entails`, `git-commit`, `git-entails`, `oracle`, `solver`, and `what-if` |
 | `$PREFIX/share/man/man1/praxis.1` | The manual page, which `man praxis` shows |
 | `$PREFIX/share/praxis/git/reference-transaction` | [Git's hook](08-git.md#setting-up-a-repository), which a repository's `hooks/` folder takes a copy of |
 
@@ -45,6 +45,6 @@ With Homebrew, `$PREFIX` is the directory that `brew --prefix praxis` prints. Ho
 | An SSH key in `~/.ssh`: the first of `id_mldsa44_ed25519`, `id_ed25519`, `id_ecdsa`, and `id_rsa` | Signing every action |
 | ssh-agent holding the key, after `ssh-add` | Signing with a key that has a passphrase |
 | OpenSSH 10.6 or later first on `PATH` | Signing with an `ssh-mldsa44-ed25519` key |
-| Claude Code's `claude` on `PATH` | The machines `entails`, `oracle`, and `solver`, and `git` on a claim with premises, which ask a model |
+| Claude Code's `claude` on `PATH` | The machines `entails`, `git-entails`, `oracle`, and `solver`, which ask a model |
 | `z3` on `PATH` | The machine `solver` |
-| `git` on `PATH` | The machine `git` |
+| `git` on `PATH` | The machine `git-entails` |

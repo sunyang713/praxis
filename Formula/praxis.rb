@@ -15,6 +15,6 @@ class Praxis < Formula
 
   test do
     assert_match "usage: praxis tui", shell_output("#{bin}/praxis 2>&1", 1)
-    assert_path_exists libexec/"praxis/git"
+    assert_path_exists libexec/"praxis/git-entails"
   end
 end

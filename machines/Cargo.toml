@@ -11,11 +11,11 @@ name = "entails"
 test = false
 
 [[bin]]
-name = "git"
+name = "git-commit"
 test = false
 
 [[bin]]
-name = "git-commit"
+name = "git-entails"
 test = false
 
 [[bin]]

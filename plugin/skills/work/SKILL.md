@@ -20,7 +20,7 @@ praxis trust <libexec/praxis>/entails <libexec/praxis>/solver <libexec/praxis>/o
 | `entails` | a claim with premises, or a NOT, by asking a model about the statements alone |
 | `solver` | the same claims, by translating the statements into logic for the solver `z3` |
 | `oracle` | a claim with no premises, by asking a model whether it holds |
-| `git` | a claim with premises one of which is a commit, by reading that commit's files |
+| `git-entails` | a claim with premises one of which is a commit, by reading that commit's files |
 | `what-if` | every claim it runs on; only the tag `what-if` trusts it |
 
 The tag `what-if` is for suppositions, and the person's own tag never trusts the what-if machine.

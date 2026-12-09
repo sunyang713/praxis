@@ -78,14 +78,14 @@ key <the SHA-256 of a public key>
 
 ## Truth over time
 
-A claim about code has the commit it was proved at as a premise, so a new commit makes it work to do again. The claim "In the repository at `/path/to/praxis`, the function `run` takes a lease" is the conclusion of a claim with premises whose one premise is commit A, stated as the bytes git hashes for it. The commit's machine runs on the premise, and git's machine runs on the claim with premises. [Git](08-git.md) covers both machines.
+A claim about code has the commit it was proved at as a premise, so a new commit makes it work to do again. The claim "In the repository at `/path/to/praxis`, the function `run` takes a lease" is the conclusion of a claim with premises whose one premise is commit A, stated as the bytes git hashes for it. The commit's machine runs on the premise, and `git-entails` runs on the claim with premises. [Git](08-git.md) covers both machines.
 
 | Event | Actions written | Does the claim about `run` follow? |
 |---|---|---|
-| The commit's machine proves the premise, and git's machine proves the claim with premises | Two `sign` actions | Yes |
+| The commit's machine proves the premise, and `git-entails` proves the claim with premises | Two `sign` actions | Yes |
 | Master moves to commit B, and git's hook writes commit B as a revision of commit A | `revise` actions for the premise and for the claim with premises, which is built again with the new premise | Yes, from commit A, until the new premise is accepted |
 | The commit's machine proves the new premise | A `sign` action | No: commit A's claim is revised, and the new claim with premises has no `sign` |
-| Git's machine proves the new claim with premises | A `sign` action | Yes |
+| `git-entails` proves the new claim with premises | A `sign` action | Yes |
 
 The `sign` actions on commit A stay in the log.
 

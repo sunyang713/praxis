@@ -1,6 +1,6 @@
 # Git
 
-A repository enters a store as one claim: the commit at a branch's tip, stated as the bytes git hashes for it. The commit's machine proves that claim when the key it carries signed the commit, git's hook revises the claim each time the branch moves, and git's machine runs on claims about the code at that commit.
+A repository enters a store as one claim: the commit at a branch's tip, stated as the bytes git hashes for it. The commit's machine proves that claim when the key it carries signed the commit, git's hook revises the claim each time the branch moves, and the machine `git-entails` runs on claims about the code at that commit.
 
 ```mermaid
 flowchart BT
@@ -10,7 +10,7 @@ flowchart BT
   C --> G --> T
 ```
 
-The box at the bottom is the commit's claim, which the commit's machine runs on. The ⇒ is a claim with premises, which git's machine runs on by reading the files of that commit.
+The box at the bottom is the commit's claim, which the commit's machine runs on. The ⇒ is a claim with premises, which `git-entails` runs on by reading the files of that commit.
 
 ## The commit's claim
 
@@ -46,9 +46,9 @@ chmod +x commit-machine
 
 The file as installed carries no key and gives nothing to sign. The checks a repository runs before a commit exists, such as its tests and its lint, are the work of the agent that holds the key, and Praxis records none of them: the signed commit is their result.
 
-## Git's machine
+## Claims about the code
 
-Git's machine is `$PREFIX/libexec/praxis/git`. It runs on a claim with premises, one of which is a commit's claim:
+The machine `git-entails` is the file `$PREFIX/libexec/praxis/git-entails`. It runs on a claim with premises, one of which is a commit's claim:
 
 | Step | What the machine does |
 |---|---|
@@ -65,7 +65,7 @@ The hook revises a commit's claim that the store already holds, so the first one
 ```sh
 { printf 'commit %s\0' "$(git cat-file -s master)"; git cat-file commit master; } | praxis claim --store <store>
 praxis assign --store <store> <the claim> commit-machine
-praxis trust commit-machine $PREFIX/libexec/praxis/git
+praxis trust commit-machine $PREFIX/libexec/praxis/git-entails
 praxis work --store <store>
 git config praxis.store <store>
 git config praxis.branch master
@@ -98,7 +98,7 @@ The commit's machine is a file made from the installed `git-commit`, and a store
 
 ```sh
 praxis revise --store <store> --machine commit-machine --revises <the earlier machine's hash>
-praxis revise --store <store> --machine $PREFIX/libexec/praxis/git --revises <the earlier machine's hash>
+praxis revise --store <store> --machine $PREFIX/libexec/praxis/git-entails --revises <the earlier machine's hash>
 ```
 
 [A changed machine](05-machines.md#a-changed-machine) shows how to find an earlier machine's hash and what each tag then reads.

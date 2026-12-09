@@ -7,7 +7,7 @@ const ENTAILS: &str = "entails";
 
 const ORACLE: &str = "oracle";
 
-const GIT: &str = "git";
+const GIT_ENTAILS: &str = "git-entails";
 
 const GIVES: &str = "statement 0\npremise 23\nThe fleet has 100 nodes\
                      premise 22\nEach node serves 1,000conclusion 19\nCapacity is 100,000";
@@ -357,7 +357,7 @@ fn searched(fake: &Path, path: &std::ffi::OsStr) -> std::ffi::OsString {
 }
 
 #[test]
-fn git_asks_the_model_of_the_code_at_the_premises_commit_in_a_folder_it_then_removes() {
+fn git_entails_asks_the_model_of_the_code_at_the_premises_commit_in_a_folder_it_then_removes() {
     let path = std::env::var_os("PATH").unwrap();
     let (dir, [(first, commit), _]) = repository("premised");
     let proving = model("premised", &replied(Answer::Proved));
@@ -367,7 +367,7 @@ fn git_asks_the_model_of_the_code_at_the_premises_commit_in_a_folder_it_then_rem
     );
     assert_eq!(
         run(
-            GIT,
+            GIT_ENTAILS,
             searched(&proving, &path),
             &[
                 record("statement", ""),
@@ -403,13 +403,13 @@ fn git_asks_the_model_of_the_code_at_the_premises_commit_in_a_folder_it_then_rem
 }
 
 #[test]
-fn git_gives_nothing_to_sign_on_a_claim_that_names_no_commit_or_no_folder_that_holds_it() {
+fn git_entails_gives_nothing_to_sign_on_a_claim_that_names_no_commit_or_no_folder_that_holds_it() {
     let path = std::env::var_os("PATH").unwrap();
     let (dir, [(_, commit), _]) = repository("unfound");
     let unasked = model("unfound", &replied(Answer::Proved));
     let ran = |premise: &str, conclusion: &str| {
         run(
-            GIT,
+            GIT_ENTAILS,
             searched(&unasked, &path),
             &[
                 record("statement", ""),
@@ -437,7 +437,7 @@ fn git_gives_nothing_to_sign_on_a_claim_that_names_no_commit_or_no_folder_that_h
     );
     assert_eq!(
         run(
-            GIT,
+            GIT_ENTAILS,
             searched(&unasked, &path),
             &record("statement", &commit)
         )
