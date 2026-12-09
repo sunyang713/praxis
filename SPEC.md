@@ -842,7 +842,7 @@ An agent writes claims and assignments by a loop of its own, and its writing acc
 2. Search the store for a claim that states it, and for claims that give it.
 3. Propose premises that give the claim, write the claim with those premises and that conclusion, and assign a machine to it.
 4. Take each premise in turn, as the table below gives it.
-5. Where a claim just written cannot stand with claims the store holds, write the NOT of them and assign a machine to it.
+5. Set each claim with no premises just written against the claims the store holds, as the section below on where a claim joins gives it.
 
 | A premise that is | Is handled by |
 |---|---|
@@ -859,30 +859,42 @@ A statement stands alone. A machine is handed statements only, so a statement na
 
 #### Where a claim joins
 
-The person's own claim is written whether or not it joins any claim the store holds. Every other claim with no premises that the loop writes joins the claims a store holds in one of three ways:
+A claim with no premises that the loop writes is set against each current claim with no premises that the store holds. For a claim c set against a claim d, the loop writes three claims and assigns a machine to each:
 
-- As a premise of a claim with premises, which is AND.
-- As the premise of a second claim with the same conclusion, which is OR.
-- Under a NOT.
+| Claim | States |
+|---|---|
+| premise d, conclusion c | d gives c |
+| premise c, conclusion d | c gives d |
+| premises c and d, no conclusion | c and d are not both true |
 
-A claim that joins in none of them is not written. Two statements of one meaning are two claims, and a claim with premises each way states that they are equivalent (Premises and a conclusion).
+Those that a machine proves are how c joins d: as what d gives, as what gives d, or under a NOT with d. A premise joined so is a premise of a claim with premises, which is AND, and two claims that give one conclusion are OR. Two statements of one meaning are two claims, and the two claims each way, both proved, state that they are equivalent (Premises and a conclusion).
+
+A premise must be a claim, so a claim is written before any claim names it. A claim that joins no claim the store holds therefore stays written, and the three claims that set it against each other claim stay not accepted.
 
 #### The agent's own choices
 
-The search is the agent's own, as the query in the loop of work is the agent's, and so is how much of a store the agent sets a claim against: every pair of claims in a small store, or the claims that share a premise in a large one. A search that misses leaves one meaning in two claims, or a NOT unwritten, and never an accept.
+The search is the agent's own, as the query in the loop of work is the agent's, and so is a NOT of three or more claims, which states what no NOT of two states: claims that cannot all be true though every two of them can. A search that misses leaves a premise unproposed, and never an accept.
 
 Which machine an agent assigns is the agent's choice also. Any machine may be assigned to any claim, and a second machine assigned to the claims a first one ran on is compared with it where the two leave a claim contested.
 
 #### A source of prose
 
-A source of prose, such as a wiki, is brought in by the same loop. For each section, the person's own claim is that what the section says is so: "What the section 'On call' of page 12 says is so". Its premises are the claim with the page's number, such as "page 12 has reached revision 7", and each proposition the section states.
+A source of prose, such as a wiki page or a design document, is brought in by the same loop. Its bytes at one version are one claim, which states that what the source says is so. A source describes a world outside itself, so reading the source proves only that the source states a proposition, and never the proposition.
 
-Whether those propositions are what the section states at that revision is a claim a machine proves or does not, as any claim is, and the loop takes each proposition in turn, to another source or to a person. A source just brought in therefore reads not accepted, and each proposition is work still to do.
+The loop writes the propositions the source states, each a statement that stands alone, and two kinds of claim with premises, each assigned to a machine that reads its context:
 
-When the page has a later revision, the agent that follows the source writes the claim with that number as a revision, and the claim with premises is built again with the new number and the earlier propositions. What the section says is so no longer follows until one of two things happens:
+| Claim | States | Not proved when |
+|---|---|---|
+| premise the source, conclusion a proposition, one for each proposition | the source states the proposition | the proposition is not one the source states |
+| premises every proposition, conclusion the source | the propositions state all that the source states | the propositions leave something out |
 
-- A machine proves the claim built again.
-- Where the section now states other propositions and a machine does not prove that claim, an agent writes a revision of it with the new propositions, and a machine proves the revision.
+The propositions are the agent's proposal, and writing them accepts nothing. An agent revises a proposition whose claim is not proved, adds what the second claim finds left out, and leaves what it cannot prove not accepted, as work still to do. With every one of these claims accepted, the loop of claims states that the propositions and the source are equivalent (Cycles): what the source gives, its propositions give, and the source follows once every proposition is accepted.
+
+Each proposition joins the claims the store holds as any claim does (Where a claim joins), so a proposition that cannot stand with another, of the same source or of any other, is under a NOT a machine proves. The source's own claim is set against no claim, and its propositions stand in its place.
+
+Until a machine an agent trusts proves the source's claim, as the person's machine does when the person vouches for the source, the source reads not accepted, and a proposition is accepted only where a machine proves it on its own. To read what the source leads to, an agent assigns the what-if machine to the source's claim: in a reconciliation that trusts the what-if machine, the source is accepted, every proposition follows, and each contradiction among them or with the store's claims is read with provenance that ends at the source (A what-if).
+
+When the source has a later version, the agent that follows the source writes the later bytes as a revision of the earlier bytes, which it names by their hash. Each claim whose premise is the source is built again with the later version and keeps its assignments, so each proposition is proved again against the later version, and one the later version no longer states no longer follows. The claim that concludes the source names it as a conclusion and is not built again, so the agent writes the propositions the later version adds and a claim that gives the later version from all of its propositions.
 
 ### A what-if
 
