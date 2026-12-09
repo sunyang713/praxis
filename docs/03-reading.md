@@ -46,7 +46,7 @@ The states of a ticket tracker map to readings like these, which Praxis computes
 
 ## Two agents, one log
 
-One set of claims reads two ways under two tags. An agent that trusts the calendar's machine and the booking system's machine reads Alice's trip as accepted and the room as work to do. A second agent assigns the what-if machine, which proves every claim it runs on, to the plan's claims, and reads the whole plan as supposed in a tag that trusts the what-if machine:
+One set of claims reads two ways under two tags. An agent that trusts the calendar's machine and the booking system's machine reads Alice's trip as accepted and the room as work to do. A second agent assigns the what-if machine, which proves every claim it runs on, to the plan's claims, and reads the whole plan as accepted in a tag that trusts the what-if machine:
 
 ```mermaid
 flowchart BT
@@ -57,19 +57,19 @@ flowchart BT
     k1 --> k3
     k2 --> k3
   end
-  subgraph supposed["Read with the what-if machine"]
-    s1["Alice is in New York on Tuesday<br/>supposed"]:::supposed
-    s2["A room in New York is booked for Tuesday<br/>supposed"]:::supposed
-    s3["Alice meets the client in New York on Tuesday<br/>supposed"]:::supposed
+  subgraph whatif["Read with the what-if machine"]
+    s1["Alice is in New York on Tuesday<br/>accepted in the what-if"]:::whatif
+    s2["A room in New York is booked for Tuesday<br/>accepted in the what-if"]:::whatif
+    s3["Alice meets the client in New York on Tuesday<br/>accepted in the what-if"]:::whatif
     s1 --> s3
     s2 --> s3
   end
   classDef accepted fill:#d4edda
   classDef todo fill:#ffffff
-  classDef supposed fill:#fff3cd
+  classDef whatif fill:#fff3cd
 ```
 
-Green is accepted, white is not accepted, and yellow is supposed by the what-if machine. A tag is a file in `~/.config/praxis/tags/` with one line for each machine and each key that one agent trusts:
+Green is accepted, white is not accepted, and yellow is accepted only in the what-if, where the what-if machine proves each claim. A tag is a file in `~/.config/praxis/tags/` with one line for each machine and each key that one agent trusts:
 
 ```text
 machine <the SHA-256 of a machine's bytes>

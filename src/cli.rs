@@ -103,7 +103,7 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
             ..parsed
         }),
         [flag, ..] if flag.len() > 1 && flag.starts_with('-') => Err(format!(
-            "no option {flag}; a statement that begins with `-` follows `--`\n{}",
+            "no option {flag}; put `--` before a statement that begins with `-`\n{}",
             crate::manual::usage().trim_end()
         )),
         [arg, rest @ ..] => options(

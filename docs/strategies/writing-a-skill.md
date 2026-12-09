@@ -43,7 +43,7 @@ A strategy is an agent's writing and reading. SPEC bounds an agent's writing: "i
 | Write claims, revisions, and assignments | Accept a claim: only a machine's proof under a trusted key accepts one |
 | Choose which machine to assign to which claim | Report a claim as accepted where no reading shows it accepted |
 | Run `praxis work` on the claims a query selects | Edit a store's files or a tag's file |
-| Keep a key of its own for actions that only some tags count, as a [what-if](../07-what-if.md#supposing-a-revision) and [the search](search.md) do | Sign with the person's key what only those tags should count |
+| Keep a key of its own for actions that only some tags count, as a [what-if](../07-what-if.md#a-what-if-on-a-revision) and [the search](search.md) do | Sign with the person's key what only those tags should count |
 
 ## Where a skill goes
 

@@ -1,57 +1,57 @@
 ---
 name: work
-description: Set up Praxis for a first session and run the machines on the claims assigned to them, so that claims are proved or not proved. Use at the start of a session that uses Praxis, after writing claims and assignments, when the person asks to check or prove what the store holds, or when a reply names a `praxis trust` command.
+description: Set up Praxis for a first session, and run the machines on the claims assigned to them so that each claim is proved or not proved. Use at the start of a session that uses Praxis, after writing claims and assignments, when the person asks to check or prove what the store holds, or when a reply names a `praxis trust` command.
 ---
 
 # The loop of work
 
-An assignment asks that a machine run on a claim. Writing a claim and its assignment proves nothing: the machine runs only when an agent runs it, and `praxis work` is how. Each run's exit is signed with the person's key, exit 0 when the machine proved the claim and exit 1 when it did not, and a tag counts the sign when it trusts both the machine and the key.
+An assignment asks that a machine, a program that proves a claim or does not, run on a claim. A machine runs only when an agent runs it, so a claim and its assignment stay unproved until you run `praxis work`. `praxis work` records each run's exit in a `sign` action that the person's key signs: exit 0 when the machine proved the claim, and exit 1 when it did not. A tag, a named set of the machines and the keys that the person trusts, counts a `sign` when the tag trusts both the machine and the key.
 
 ## The first session
 
-Each command below runs in a shell. The machines an install holds are files in the folder `libexec/praxis/` beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints; below, `<entails>`, `<solver>`, `<oracle>`, and `<what-if>` are the paths of the files of those names there.
+Run each command of this section in a shell. The machines that an install holds are files in the folder `libexec/praxis/` beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints. In the commands, `<entails>`, `<solver>`, `<oracle>`, and `<what-if>` stand for the paths of the files of those names in that folder.
 
-1. Check the key. Run `praxis query accepted`. Where it answers that `~/.ssh` holds no key, Praxis has no key to sign with: tell the person to run `ssh-keygen -t ed25519` in a terminal of their own, or `! ssh-keygen -t ed25519` in Claude Code, and stop until they have. Make no key in `~/.ssh` for the person.
+1. Check the key: run `praxis query accepted`. If the command fails because `~/.ssh` holds none of the key files that Praxis reads, tell the person to make a key with `ssh-keygen -t ed25519` in a terminal of their own, or with `! ssh-keygen -t ed25519` in Claude Code, and wait until the person has made it. The person makes the key in `~/.ssh`; you give the command.
 2. Trust the starter machines in the person's own tag, `default`, and in the tag `what-if`:
    ```sh
    praxis trust <entails> <solver> <oracle>
    praxis trust --tag what-if <what-if> <entails> <solver> <oracle>
    ```
-   Each prints the tag's machines and keys. A new tag starts with the person's key and the person's own machine, so the person's machine is the one machine of the output that is not a file above.
+   Each command prints the tag's machines and keys. A new tag starts with the person's key and the person's own machine, the machine that asks the person, so the one machine of the output that is not a file of the command is the person's machine. Keep its hash for the claims that wait for the person.
 3. Run the work: `praxis work`, then `praxis work --tag what-if`.
 
 | Machine | Proves |
 |---|---|
-| `entails` | a claim with premises, or a NOT, by asking a model about the statements alone |
-| `solver` | the same claims, by translating the statements into logic for the solver `z3` |
-| `oracle` | a claim with no premises, by asking a model whether it holds |
-| `git-entails` | a claim with premises one of which is a commit, by reading that commit's files |
+| `entails` | a claim with premises, or a NOT, a claim with premises and no conclusion that states its premises are not all true, by asking a model about the statements alone |
+| `solver` | a claim with premises, or a NOT, by asking a model to translate the statements into SMT-LIB and asking the solver `z3` whether they can all hold |
+| `oracle` | any claim, by asking a model whether the claim holds |
+| `git-entails` | a claim with premises exactly one of which is a commit, by asking a model that reads that commit's files |
 | `what-if` | every claim it runs on; only the tag `what-if` trusts it |
 
-The tag `what-if` is for suppositions, and the person's own tag never trusts the what-if machine. A later install may hold machines with other bytes, which run on nothing until they are trusted and written as a revision of the earlier ones: `praxis revise --machine <file> --revises <the earlier machine's hash>`.
+The tag `what-if` holds a what-if, a reading in which the what-if machine proves each claim that it is assigned to. Keep the what-if machine out of the person's own tag. A later install may hold machines with other bytes, and a machine with other bytes is another machine, with no assignment. Write each such machine as a revision of the earlier one: `praxis revise --machine <file> --revises <the earlier machine's hash>`. The revision carries the earlier machine's assignments to the new machine, and adds the new machine to each tag that trusts the earlier machine and the person's key.
 
 ## Running
 
-Run the work after each batch of writes in a session, so that what the session wrote is proved or not proved before the session reads it.
+Run the work after each batch of writes, so that what you wrote is proved or not proved before you read it.
 
 ```sh
 praxis work                      # the person's own tag
-praxis work --tag what-if        # under the supposition
+praxis work --tag what-if        # the tag of the what-if
 praxis work '(match "deploy")'   # only the claims a query selects
 ```
 
-`praxis work` runs each trusted machine on each current claim assigned to it that has no sign from it and has every premise accepted. It prints one line per run, proved, not proved, or no sign, with the machine's trace, and it reads the store again after each run, so a claim that a run makes ready is run in the same pass. A claim whose premises are not all accepted waits; it runs once they are.
+`praxis work` runs each trusted machine on each current claim that is assigned to the machine, has no `sign` from the machine, and has every premise accepted. It prints a line for each run, proved, not proved, or no sign, with the machine's trace, and reads the store again after each run, so a claim that one run makes ready runs in the same pass. A claim whose premises are not all accepted waits, and runs once its premises are accepted.
 
 ## The claims that wait for the person
 
-The person's own machine asks the person, at the terminal `praxis work` runs in. A session has no terminal, so its run of that machine prints no sign. List the claims that wait for the person, with the person's machine's hash from step 2:
+The person's own machine asks the person at the terminal that `praxis work` runs in. Your shell has no terminal, so your run of that machine ends with no sign. List the claims that wait for the person, with the hash of the person's machine from step 2:
 
 ```sh
 praxis query '(image (converse (minus assignment (union accept reject))) "<the person's machine>")'
 ```
 
-Tell the person to run `praxis work` in a terminal of their own and answer each with `y` or `n`.
+Tell the person to run `praxis work` in a terminal of their own and to answer each claim with `y` or `n`.
 
 ## After the work
 
-Read what changed with `praxis diff <the store's last action before the work>`, or with the skill `read`. Report the claims proved, the claims not proved with their traces, and the claims that wait for the person. The work still to do is the current claims that no machine has proved or failed to prove: `praxis query '(minus (minus current accepted) (image (converse reject) (image reject *)))'`.
+Read what changed with `praxis diff <the store's last action before the work>`, or with the skill `read`. Report the claims proved, the claims not proved with their traces, and the claims that wait for the person. The work still to do is each current claim that is not accepted and that no trusted machine has failed to prove: `praxis query '(minus (minus current accepted) (image (converse reject) (image reject *)))'`.

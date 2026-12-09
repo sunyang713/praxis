@@ -4,7 +4,7 @@ A document describes a world outside itself, so reading the document proves only
 
 ```mermaid
 flowchart BT
-  D["the document's bytes: one claim, supposed in the tag what-if"]
+  D["the document's bytes: one claim, accepted in the tag what-if"]
   P1["proposition 1"]
   P2["proposition 2"]
   B(["{every proposition} ⇒ the document"])

@@ -1,25 +1,25 @@
 ---
 name: what-if
-description: Read what would follow if a claim were accepted, without accepting it, in a Praxis store. Use when the person asks what would follow from a hypothesis, a proposal, a document, or a change, or whether it would contradict what the store holds.
+description: Read, in a Praxis store, what would follow if a claim were accepted, while the person's own tag reads the claim as before. Use when the person asks what would follow from a hypothesis, a proposal, a document, or a change, or whether one of those would contradict what the store holds.
 ---
 
 # A what-if
 
-The what-if machine proves every claim it runs on and reads nothing. Assigned to a claim, it supposes that claim: a tag that trusts the what-if machine reads the claim as accepted, so what it gives follows and every contradiction it leads to comes up, while the person's own tag, which never trusts the what-if machine, reads the claim as it was.
+The what-if machine proves every claim it runs on and reads nothing. Assign it to a claim, and a tag that trusts the what-if machine reads that claim as accepted: what the claim gives follows, and every contradiction that the claim leads to appears in that tag. The person's own tag leaves the what-if machine out and reads the claim as before.
 
-The what-if machine is the file `libexec/praxis/what-if` beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints. Each command below runs in a shell.
+The what-if machine is the file `libexec/praxis/what-if` beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints. Run each command of this skill in a shell.
 
-## Supposing a claim
+## A what-if on a claim
 
-1. Write the claim, if the store does not hold it: `praxis claim "<statement>"`.
-2. Assign the what-if machine to it: `praxis assign <claim> <what-if>`.
-3. Add the what-if machine and the machines the person's own tag trusts to the tag `what-if`: `praxis trust --tag what-if <what-if> <each machine of the person's tag>`.
-4. Run the work under the supposition: `praxis work --tag what-if`. The what-if machine proves the supposed claim, and each claim it makes ready runs.
-5. Read what the supposition makes worse: `praxis diff --with what-if`. Each claim newly in a contradiction is printed with the NOT, its cause, and its provenance down to the supposed claim.
+1. If the store does not hold the claim, write it: `praxis claim "<statement>"`.
+2. Assign the what-if machine to the claim: `praxis assign <claim> <what-if>`.
+3. Add the what-if machine, and each machine that the person's own tag trusts, to the tag `what-if`: `praxis trust --tag what-if <what-if> <each machine of the person's tag>`.
+4. Run the work in the tag `what-if`: `praxis work --tag what-if`. The what-if machine proves the claim, and each claim that the proof makes ready runs.
+5. Read what the what-if makes worse: `praxis diff --with what-if`. Each claim newly in a contradiction is printed with the NOT, its cause, and its provenance down to the claim that the what-if machine proved.
 
-## Supposing a revision
+## A what-if on a revision
 
-A revision counts by the key that signs it, so a supposed revision signed with the person's key would be a candidate in the person's own tag. Sign it with a key kept for the what-if, which only the tag `what-if` trusts:
+A revision counts in each tag that trusts the key that signed the revision, so a revision for the what-if signed with the person's key would be a candidate in the person's own tag. Sign each action for the what-if with a key kept for the what-if, and trust that key only in the tag `what-if`:
 
 ```sh
 ssh-keygen -t ed25519 -N '' -f <folder>/what-if-key
@@ -32,4 +32,4 @@ praxis diff --with what-if
 
 ## What a what-if leaves
 
-Every sign a what-if gains from a machine other than the what-if machine stands on its exact claim and counts in any tag that trusts that machine and the key. So when the supposition is later accepted for real, only the work that makes it so is left. Report to the person what follows from the supposition and each contradiction it leads to, as supposed and not accepted.
+Each `sign` that `praxis work --tag what-if` writes for a machine other than the what-if machine stands on its exact claim, and counts in any tag that trusts that machine and the key that signed the `sign`. When a machine of the person's own tag later proves the claim, only the work that makes claims so is left. Report to the person what follows from the what-if and each contradiction that the what-if leads to, as accepted under the what-if and not accepted in the person's own tag.

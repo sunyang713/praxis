@@ -115,7 +115,7 @@ fn main() -> ExitCode {
                 },
             )
         })
-        .unwrap_or_else(|e| (2, format!("commit: {e}")));
+        .unwrap_or_else(|e| (2, format!("git-commit: {e}")));
     eprintln!("{trace}");
     ExitCode::from(code)
 }

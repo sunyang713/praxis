@@ -5,33 +5,33 @@ description: Read what a Praxis store holds before answering or writing: what is
 
 # Reading a store
 
-A store holds claims, and a tag reads them with the machines and the keys it trusts. A claim is accepted in a tag when a machine the tag trusts proved it under a key the tag trusts, or when it is the conclusion of an accepted claim whose premises are all accepted. Not accepted never means false: it means no trusted machine has proved the claim yet. So an answer from the store names the claim, how it reads, and why.
+A store holds claims, and a tag, a named set of the machines and the keys that the person trusts, reads them. A claim is accepted in a tag when a machine that the tag trusts proved the claim under a key that the tag trusts, or when the claim is the conclusion of an accepted claim whose premises are all accepted. Not accepted means that no trusted machine has proved the claim and that the claim does not follow; not accepted never means false. In each answer from the store, name the claim, how the claim reads, and why.
 
-The MCP server's tool `query` reads the store. `query {q}` takes a query, and `query {id}` takes one claim, by px-N or id, and returns it in full: its statement, its premises and conclusion, the claims that name it, its revisions, and its machines.
+The MCP server's tool `query` reads the store. `query {q}` takes a query, and `query {id}` takes one claim, by px-N or id, and returns the claim in full: its statement, its premises and conclusion, the claims that name it, its revisions, and the machines assigned to it.
 
 | To find | Query |
 |---|---|
 | A claim in the person's words | `(match "<words>")` |
 | What is accepted | `accepted` |
 | What is not yet accepted | `(minus current accepted)` |
-| The work still to do: no machine has proved the claim or failed to | `(minus (minus current accepted) (image (converse reject) (image reject *)))` |
+| The work still to do: each claim not accepted that no trusted machine has failed to prove | `(minus (minus current accepted) (image (converse reject) (image reject *)))` |
 | What a machine ran on and did not prove | `(intersect (minus current accepted) (image (converse reject) (image reject *)))` |
-| Claims a machine proved and another did not | `contested` |
-| Claims that cannot all stand, each the premise of an accepted NOT | `contradiction` |
+| Contested claims: a machine proved the claim and another did not | `contested` |
+| Claims in a contradiction: each a premise of an accepted NOT, a claim with premises and no conclusion, whose premises are all accepted | `contradiction` |
 | The premises of a claim | `(image premise "px-N")` |
 | The claims that give a claim | `(image (converse conclusion) "px-N")` |
 | The claims that name a claim as a premise | `(image (converse premise) "px-N")` |
 | The machines that proved a claim | `(image accept "px-N")` |
-| Claims waiting for a machine | `unsigned` |
+| Claims with an assignment whose machine has neither proved nor failed to prove them | `unsigned` |
 
 ## Why a claim is accepted
 
-Follow a claim down: `query {id}` shows the claims that give it, and each of those has premises, until each branch ends at a claim a machine proved. Report that path to the person with the machine at each end, such as "px-12 is accepted because px-9 and px-10 give it; `entails` proved that they do; px-9 the person proved, and px-10 the commit's machine proved."
+Follow a claim down: `query {id}` shows the claims that give the claim, and each of those names its premises. Follow each premise in turn until each branch ends at a claim that a machine proved. Report that path to the person with the machine at each end, such as "px-12 is accepted because px-9 and px-10 give it, and `entails` proved that they do; the person proved px-9, and the commit's machine proved px-10."
 
 ## A what-if
 
-A tag that trusts the what-if machine reads the claims assigned to it as accepted. `query {q, tag: "what-if"}` reads in that tag, and in a shell, `praxis diff --with what-if` prints each claim the supposition makes worse, with its cause. A claim accepted only under a what-if is supposed, not accepted: say so to the person.
+A tag that trusts the what-if machine reads each claim that the what-if machine is assigned to as accepted. `query {q, tag: "what-if"}` reads in that tag, and in a shell, `praxis diff --with what-if` prints each claim that the what-if makes worse, with its cause. Tell the person that a claim accepted only in the tag `what-if` is accepted under the what-if and not accepted in the person's own tag.
 
 ## Answering
 
-Answer from the store when it holds the answer, and name each claim by its px-N with how it reads. Where the store holds a contradiction or a contested claim that bears on the question, say so first, with the claims on each side. Where the store holds nothing that bears on it, say so, and answer from elsewhere as such.
+Answer from the store when the store holds the answer, and name each claim by its px-N with how the claim reads. If the store holds a contradiction or a contested claim that bears on the question, report it first, with the claims on each side. If the store holds no claim that bears on the question, say so, and mark the answer as one from outside the store.

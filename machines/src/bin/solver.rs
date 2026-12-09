@@ -59,14 +59,17 @@ fn main() -> ExitCode {
                 )?
                 .and_then(|(output, spent)| {
                     serde_json::from_value::<Translation>(output)
-                        .map_err(|e| e.to_string())
+                        .map_err(|e| format!("structured_output: {e}"))
                         .and_then(|translation| {
-                            (translation.assertions.len() == statements.len())
+                            let given = translation.assertions.len();
+                            (given == statements.len())
                                 .then_some((translation, spent))
                                 .ok_or_else(|| {
-                                    "the translation gives another number of assertions than \
-                                     there are statements"
-                                        .to_owned()
+                                    format!(
+                                        "the translation gives {given} assertions for {} \
+                                         statements",
+                                        statements.len()
+                                    )
                                 })
                         })
                 });
@@ -99,7 +102,8 @@ fn main() -> ExitCode {
                             .stdin(Stdio::piped())
                             .stdout(Stdio::piped())
                             .stderr(Stdio::piped())
-                            .spawn()?;
+                            .spawn()
+                            .map_err(praxis_machines::failed("z3"))?;
                         z3.stdin
                             .take()
                             .ok_or_else(|| std::io::Error::other("z3 spawned without a stdin pipe"))?

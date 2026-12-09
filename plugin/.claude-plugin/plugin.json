@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "praxis",
-  "description": "Read and write a Praxis store through its MCP server, with skills to write claims, ingest documents, run the machines, read what is accepted, suppose a claim, and revise.",
+  "description": "Read and write a Praxis store through its MCP server, with skills to write claims, ingest documents, run the machines, read what is accepted, read a claim under a what-if, and revise claims.",
   "author": {
     "name": "Jonathan Sun"
   },

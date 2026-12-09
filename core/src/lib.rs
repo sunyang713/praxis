@@ -73,19 +73,25 @@ impl From<std::io::Error> for Error {
 impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NoStatement => f.write_str("a claim with no premises has a statement"),
-            Self::StatementBesidePremises => {
-                f.write_str("a claim with premises has an empty statement")
+            Self::NoStatement => {
+                f.write_str("empty statement: a claim with no premises has a statement")
             }
+            Self::StatementBesidePremises => f.write_str(
+                "a statement beside premises: a claim with premises has an empty statement",
+            ),
             Self::StatementOfLines => f.write_str(
                 "a statement that is wholly `premise` and `conclusion` lines is a claim with \
                  premises: write it with its premises",
             ),
-            Self::ConclusionAlone => f.write_str("a claim with a conclusion has premises"),
+            Self::ConclusionAlone => {
+                f.write_str("a conclusion with no premises: a claim with a conclusion has premises")
+            }
             Self::ConclusionWithPremises(id) => {
                 write!(f, "the conclusion {id} has premises of its own")
             }
-            Self::RevisionOfItself => f.write_str("an entry is no revision of itself"),
+            Self::RevisionOfItself => {
+                f.write_str("the revision names itself among the hashes it revises")
+            }
             Self::NoMachine(name) => write!(
                 f,
                 "no `machine` line of the log names {name}, and a machine revises only machines"
@@ -108,7 +114,8 @@ impl fmt::Display for Refusal {
             ),
             Self::NoAssign { machine, claim } => write!(
                 f,
-                "no assign names the machine {machine} on the claim {claim}: assign it first"
+                "no assign names the machine {machine} on the claim {claim}: assign the machine \
+                 to the claim first"
             ),
         }
     }

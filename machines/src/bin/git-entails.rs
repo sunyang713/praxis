@@ -1,9 +1,9 @@
 use std::io::{Read, Write};
 use std::process::{Command, ExitCode, Stdio};
 
-const PROVES: &str = "git-entails proves a claim with premises, one of which is a commit, whose other \
-                      words name between backticks the folder of a repository that holds the \
-                      commit";
+const PROVES: &str = "git-entails proves a claim with premises of which exactly one is a commit, and \
+                      whose other premises or conclusion name, as an absolute path between \
+                      backticks, the folder of a repository that holds the commit";
 
 fn held(folder: &str, commit: &[u8]) -> std::io::Result<Result<String, String>> {
     let mut hashing = Command::new("git")
@@ -11,7 +11,8 @@ fn held(folder: &str, commit: &[u8]) -> std::io::Result<Result<String, String>> 
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .spawn()?;
+        .spawn()
+        .map_err(praxis_machines::failed("git hash-object"))?;
     hashing
         .stdin
         .take()
@@ -21,7 +22,8 @@ fn held(folder: &str, commit: &[u8]) -> std::io::Result<Result<String, String>> 
     let id = String::from_utf8_lossy(&hashed.stdout).trim().to_owned();
     let found = Command::new("git")
         .args(["-C", folder, "cat-file", "-e", &format!("{id}^{{commit}}")])
-        .output()?;
+        .output()
+        .map_err(praxis_machines::failed("git cat-file"))?;
     Ok(if hashed.status.success() && found.status.success() {
         Ok(id)
     } else {

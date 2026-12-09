@@ -285,8 +285,8 @@ pub fn unaccepted(read: &Reconciliation, tag: &str, id: &str) -> Vec<String> {
                 .into_iter()
                 .map(|machine| {
                     format!(
-                        "the tag {tag} does not trust the machine {}, which is assigned to it; \
-                         the person trusts it with `praxis trust{} {machine}`",
+                        "the machine {} is assigned to it, and the tag {tag} does not trust that \
+                         machine; to trust it, the person runs `praxis trust{} {machine}`",
                         abbrev(machine),
                         if tag == TAG {
                             String::new()
@@ -357,8 +357,8 @@ pub fn machine(
             .map(Machine::Bytes)
             .map_err(|e| {
                 format!(
-                    "{}: {e}. A machine is a file's path, or the 64-hex hash of your machine or \
-                     of a machine the store holds the bytes of",
+                    "{}: {e}. Name a machine by its file, or by the 64-digit hash of your own \
+                     machine or of a machine whose bytes the store holds",
                     start.join(text).display()
                 )
                 .into()
@@ -499,8 +499,8 @@ pub fn person(home: &Path) -> Result<Person, String> {
         .find(|path| path.is_file())
         .ok_or_else(|| {
             format!(
-                "Praxis signs every action with an SSH key, and {} holds none of {}. \
-                 `ssh-keygen -t ed25519` makes one, and `--key FILE` names a key kept elsewhere",
+                "no SSH key to sign with: {} holds none of {}. Make one with \
+                 `ssh-keygen -t ed25519`, or name one kept elsewhere with `--key FILE`",
                 home.join(".ssh").display(),
                 files.join(", ")
             )
@@ -567,7 +567,7 @@ pub fn by<T>(me: &Person, write: impl FnOnce(&Key<'_>) -> T) -> T {
                 Ok(ended.stdout)
             } else {
                 Err(std::io::Error::other(format!(
-                    "ssh-keygen -Y sign: {}. A key with a passphrase signs through ssh-agent, after `ssh-add {}`",
+                    "ssh-keygen -Y sign: {}. If the key has a passphrase, add the key to ssh-agent with `ssh-add {}`",
                     String::from_utf8_lossy(&ended.stderr).trim(),
                     me.file.display()
                 )))
@@ -628,13 +628,15 @@ pub fn worked(
             let stated =
                 context(&read.claims, &claim).ok_or_else(|| format!("no claim {claim}"))?;
             let outcome = match read.bytes.get(&machine) {
-                None => "no sign, the store holds no bytes of the machine".to_owned(),
+                None => "no sign, the store holds no bytes of the machine: assign the machine \
+                         by its file"
+                    .to_owned(),
                 Some(bytes) => {
                     let held = lease(store, &claim, &machine)?;
                     let again = crate::read(store, &last(store)?, &BTreeSet::new(), &trusted)?;
                     let pair = (claim.clone(), machine.clone());
                     if again.accept.contains(&pair) || again.reject.contains(&pair) {
-                        "signed while it waited for its lease".to_owned()
+                        "another run signed it during the wait for the lease".to_owned()
                     } else {
                         let ran = work::run(
                             &store.dir,

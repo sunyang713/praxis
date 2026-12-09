@@ -70,6 +70,10 @@ pub fn commit(statement: &[u8]) -> Option<&[u8]> {
     (rest.get(..end)? == body.len().to_string().as_bytes()).then_some(body)
 }
 
+pub fn failed(program: &str) -> impl FnOnce(std::io::Error) -> std::io::Error + '_ {
+    move |e| std::io::Error::other(format!("{program}: {e}"))
+}
+
 pub fn checkout(
     dir: &Path,
     repository: &str,
@@ -77,35 +81,35 @@ pub fn checkout(
     then: impl FnOnce(&Path) -> std::io::Result<(u8, String)>,
 ) -> std::io::Result<(u8, String)> {
     std::fs::create_dir(dir)?;
-    let ran =
-        (|| -> std::io::Result<(u8, String)> {
-            let mut archive = Command::new("git")
-                .args(["-C", repository, "archive", "--format=tar", commit])
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped())
-                .spawn()?;
-            let unpacked =
-                Command::new("tar")
-                    .args(["-x", "-f", "-", "-C"])
-                    .arg(dir)
-                    .stdin(archive.stdout.take().ok_or_else(|| {
-                        std::io::Error::other("git archive spawned without a pipe")
-                    })?)
-                    .status()?;
-            let archived = archive.wait_with_output()?;
-            if archived.status.success() && unpacked.success() {
-                then(dir)
-            } else {
-                Ok((
-                    2,
-                    format!(
-                        "{}git archive {commit}: {}; tar: {unpacked}",
-                        String::from_utf8_lossy(&archived.stderr),
-                        archived.status
-                    ),
-                ))
-            }
-        })();
+    let ran = (|| -> std::io::Result<(u8, String)> {
+        let mut archive = Command::new("git")
+            .args(["-C", repository, "archive", "--format=tar", commit])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(failed("git archive"))?;
+        let unpacked = Command::new("tar")
+            .args(["-x", "-f", "-", "-C"])
+            .arg(dir)
+            .stdin(archive.stdout.take().ok_or_else(|| {
+                std::io::Error::other("git archive spawned without a stdout pipe")
+            })?)
+            .status()
+            .map_err(failed("tar"))?;
+        let archived = archive.wait_with_output()?;
+        if archived.status.success() && unpacked.success() {
+            then(dir)
+        } else {
+            Ok((
+                2,
+                format!(
+                    "{}git archive {commit}: {}; tar: {unpacked}",
+                    String::from_utf8_lossy(&archived.stderr),
+                    archived.status
+                ),
+            ))
+        }
+    })();
     let removed = std::fs::remove_dir_all(dir);
     ran.and_then(|ran| removed.map(|()| ran))
 }
@@ -166,7 +170,8 @@ pub fn answer(
         .args(["--json-schema", &schema.to_string()])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .spawn()?;
+        .spawn()
+        .map_err(failed("claude"))?;
     claude
         .stdin
         .take()
@@ -234,7 +239,7 @@ pub fn ask(
                         };
                         (code, format!("{}\n{word}\n{spent}", answer.reasons))
                     })
-                    .map_err(|e| e.to_string())
+                    .map_err(|e| format!("structured_output: {e}"))
             })
             .unwrap_or_else(|trace| (2, trace))
     })

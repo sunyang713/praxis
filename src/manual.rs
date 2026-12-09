@@ -2,18 +2,18 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
     (
         "tui",
         "[--store DIR] [--key FILE]",
-        "Opens the terminal interface on a store. It shows the store's claims and machines as a \
-         tag reads them, and it writes claims, revisions, and assignments. The key ? lists every \
-         key, and q quits.",
+        "Opens the terminal interface on a store. The interface shows the store's claims and \
+         machines as a tag reads them, and writes claims, revisions, and assignments. Press ? to \
+         list the keyboard shortcuts, and q to quit.",
     ),
     (
         "mcp",
         "[--store DIR] [--key FILE]",
         "Serves a store to a model's session over the Model Context Protocol, on standard input \
-         and standard output. Claude Code and Codex start this command, and a person does not.\n\n\
+         and standard output. Claude Code or Codex starts this command for a session.\n\n\
          The session has two tools. The tool query reads the store. The tool mutate writes a \
-         claim, a revision of claims, or an assignment. A session runs no machine and changes no \
-         tag, so it accepts nothing.",
+         claim, a revision of claims, or an assignment. Neither tool runs a machine or changes a \
+         tag, so what a session writes through them accepts nothing.",
     ),
     (
         "claim",
@@ -24,13 +24,14 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
          praxis claim --premise px-1 --premise px-4\n\n\
          The first states those words. The second states that px-1 and px-2 together give px-3. \
          The third has no conclusion and is a NOT: px-1 and px-4 are not both true.\n\n\
-         A claim is not accepted when it is written. It is accepted when a machine assigned to it \
-         accepts it, or when it is the conclusion of an accepted claim whose premises are all \
-         accepted. The same statement, premises, and conclusion are the same claim, so writing \
-         one that the store holds prints the id it has. A statement that begins with - follows \
-         the argument --.\n\n\
-         With no statement and no premise, the statement is the bytes of standard input, so a \
-         statement may hold any bytes:\n\n  \
+         Writing a claim accepts nothing. A claim is accepted when a machine assigned to it \
+         proves it, and the tag trusts the machine and the key that signed the exit, or when it \
+         is the conclusion of an accepted claim whose premises are all accepted. The same \
+         statement, premises, and conclusion are the same claim, so writing a claim that the \
+         store already holds prints that claim's id. Put -- before a statement that begins \
+         with -.\n\n\
+         With no statement and no premise, praxis claim reads the statement from standard input, \
+         so a statement may hold any bytes:\n\n  \
          praxis claim < statement.txt",
     ),
     (
@@ -41,36 +42,38 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
          machine that revises the machines named.\n\n  \
          praxis revise \"The fleet has 12 nodes\" --revises px-1\n  \
          praxis revise --machine ./sum --revises 7778955c\n\n\
-         A revised claim that is accepted stays current until its revision is accepted, and any \
-         other revised claim reads revised at once. Each claim that names a revised claim as a \
-         premise is built again with the revision as that premise, and each assignment of a \
-         revised claim applies to its revision, so the machines that ran on the earlier claims \
-         are to run on the new ones.\n\n\
-         With no statement, no premise, and no --machine, the revision's statement is the bytes of \
-         standard input.\n\n\
+         An accepted claim stays current until its revision is accepted, but a claim that is not \
+         accepted reads revised at once. Each claim that names a revised claim as a premise is \
+         built again with the revision as that premise, and each assignment of a revised claim \
+         applies to its revision, so the machines that ran on the earlier claims are to run on \
+         the new ones.\n\n\
+         With no statement, no premise, and no --machine, praxis revise reads the revision's \
+         statement from standard input.\n\n\
          A claim revises only claims, each named by its number or its id. With --machine, the \
-         file's bytes are a machine that takes over the assignments of each machine named, and a \
-         machine revises only machines that an assignment, a sign, or a revision of the \
-         store already names, each named by its hash or by the first digits of it that no other \
-         such machine shares. Each of your tags that trusts a revised machine then trusts the new \
-         one too.",
+         file's bytes are a machine that takes over the assignments of each machine named. A \
+         machine revises only machines that an assignment, a sign, or a revision of the store \
+         already names; name each by its hash or by the first digits of the hash that no other \
+         such machine shares. Each of your tags that trusts both a revised machine and your key \
+         then trusts the new machine too.",
     ),
     (
         "assign",
         "[--store DIR] [--key FILE] <claim> <machine file or hash>",
-        "Writes an assignment and prints its action's id. An assignment asks that a machine run \
-         on a claim and each revision of it, until a withdraw ends it.\n\n  \
+        "Writes an assignment and prints the assign action's id. An assignment asks that a \
+         machine run on a claim and on each revision of the claim, until a withdraw action ends \
+         the assignment.\n\n  \
          praxis assign px-1 ./sum\n\n\
-         A machine is any executable. It is named by its file, whose bytes the store then keeps, \
-         or by the 64 digits of its hash, for your own machine or a machine whose bytes the store \
-         holds. An assignment counts in a tag that trusts the machine, and praxis trust adds a \
-         machine to a tag.",
+         A machine is any executable. Name it by its file, whose bytes the store then keeps, or \
+         by the 64 digits of its hash when it is your own machine or the store holds its bytes. \
+         An assignment counts in a tag that trusts the machine; praxis trust adds a machine to a \
+         tag.",
     ),
     (
         "withdraw",
         "[--store DIR] [--key FILE] <assign action>...",
-        "Ends the assignments that the named assign actions made, and prints its own action's id. \
-         An action is named by its id or by the first digits of it that no other action shares.",
+        "Ends the assignments that the named assign actions made, and prints the withdraw \
+         action's id. Name an action by its id or by the first digits of the id that no other \
+         action shares.",
     ),
     (
         "query",
@@ -81,24 +84,26 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
          praxis query '(minus current accepted)'\n  \
          praxis query '(image premise \"px-3\")'\n\n\
          A query is a name or an s-expression. The names are revised, current, accepted, \
-         contested, contradiction, unsigned, ready, and leased. The second query above is the \
-         current claims that are not accepted, and the third is the premises of px-3. SPEC.md \
+         contested, contradiction, unsigned, ready, and leased. The second query above selects \
+         the current claims that are not accepted, and the third selects the premises of px-3. \
+         SPEC.md \
          gives the grammar under the heading The query.",
     ),
     (
         "work",
         "[--store DIR] [--key FILE] [--tag TAG] [QUERY]",
-        "Runs one pass of work: it runs each machine that the tag trusts on each \
-         current claim that is assigned to the machine, has no sign from it, and has every \
-         premise accepted. It signs each run's exit with your key, and it stops when no such claim \
-         is left.\n\n\
-         A machine reads the claim on its standard input and exits 0 when it proves the claim and \
-         1 when it does not; any other exit gives nothing to sign. It prints a line for \
-         each run, proved, not proved, or no sign, with what the machine wrote to its standard \
-         error, and prints nothing to work when it ran none. A query narrows the claims.\n\n\
-         A machine that asks a person asks at the terminal praxis work runs in. So praxis work in a terminal \
-         is how you prove the claims assigned to your own machine: it shows each claim and takes \
-         yes or no.",
+        "Runs one pass of work: it runs each machine that the tag trusts on each current claim \
+         that is assigned to the machine, has no sign from the machine, and has every premise \
+         accepted. It records each run's exit in a sign action that your key signs, and stops \
+         when no such claim is left.\n\n\
+         A machine reads the claim's context on its standard input and exits 0 when it proves the \
+         claim and 1 when it does not; any other exit gives nothing to sign. praxis work prints a \
+         line for each run, proved, not proved, or no sign, with what the machine wrote to its \
+         standard error, and prints \"nothing to work\" when it ran no machine. A query narrows \
+         the claims.\n\n\
+         A machine that asks a person asks at the terminal that praxis work runs in. To prove the \
+         claims assigned to your own machine, run praxis work in a terminal: your machine shows \
+         each claim and takes yes or no.",
     ),
     (
         "diff",
@@ -106,14 +111,14 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
          [<second action>]]",
         "Prints the claims that a second reading of the store makes worse than a first: a claim \
          no longer accepted, or newly in a contradiction, each with its cause and its \
-         provenance. It exits 1 when a claim reads worse, and prints nothing made worse when none \
-         does.\n\n  \
+         provenance. It exits 1 when a claim reads worse, and prints \"nothing made worse\" and \
+         exits 0 when no claim does.\n\n  \
          praxis diff 4a8b30a4\n  \
          praxis diff --with what-if\n\n\
          With one action, the first reading is the store at that action and the second is the \
          store now. With two actions, the readings are the store at each. With --with, the \
-         second reading also has that tag's machines and keys, which is how a what-if is read. \
-         With --narrow, the lines are those of the query's claims.",
+         second reading also trusts that tag's machines and keys, as praxis diff --with what-if \
+         does to read a what-if. With --narrow, the lines are those of the query's claims.",
     ),
     (
         "trust",
@@ -121,16 +126,16 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
         "Adds machines and keys to a tag, and prints the tag.\n\n  \
          praxis trust ./sum\n\n\
          A tag is the machines and the keys whose signs you count. A sign counts when the tag \
-         trusts both its machine and the key that signed it: a counted sign of exit 0 is an \
-         accept, and one of exit 1 is a reject, and an \
-         assignment counts when the tag trusts its machine. A tag is yours and is in no store, so \
-         another agent reading the same store may trust other machines and read it otherwise.",
+         trusts both its machine and the key that signed it: a sign of exit 0 that counts is an \
+         accept, and one of exit 1 is a reject. An assignment counts when the tag trusts its \
+         machine. A tag is a file of yours outside every store, so another agent that reads the \
+         same store can trust other machines and read the store otherwise.",
     ),
     (
         "distrust",
         "[--key FILE] [--tag TAG] <machine file, machine hash, key file, or key:ID>...",
         "Removes machines and keys from a tag, and prints the tag. The signs of a machine \
-         removed from a tag stay in the store and count no longer in that tag.",
+         removed from a tag stay in the store but no longer count in that tag.",
     ),
     (
         "help",
@@ -144,21 +149,22 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
 pub const OPTIONS: [(&str, &str); 3] = [
     (
         "--store DIR",
-        "The store is DIR/.praxis/, which is made at its first use. Without this option the \
-         store is the nearest .praxis/ in or above the directory the command runs in, and \
-         ~/.praxis/ when there is none.",
+        "The store is DIR/.praxis/, which the first command to use it makes. Without this \
+         option the store is the nearest .praxis/ in or above the directory that the command runs \
+         in, or ~/.praxis/ when no such folder exists.",
     ),
     (
         "--tag TAG",
         "The command reads with the machines and the keys of that tag, a file of \
-         ~/.config/praxis/tags/. Without this option the tag is default, and a tag with no file \
+         ~/.config/praxis/tags/. Without this option the tag is default. A tag with no file \
          trusts your key and your own machine.",
     ),
     (
         "--key FILE",
-        "The command signs with that key and reads as the agent with that key. FILE is a private key's file, \
-         or a public key's file whose private half ssh-agent holds. Without this option the key \
-         is the first of id_mldsa44_ed25519, id_ed25519, id_ecdsa, and id_rsa in ~/.ssh.",
+        "That key signs the command's actions, and the command reads as the agent that holds \
+         the key. FILE is a private key's file, or a public key's file whose private half \
+         ssh-agent holds. Without this option the key is the one whose public file is the first \
+         of id_mldsa44_ed25519.pub, id_ed25519.pub, id_ecdsa.pub, and id_rsa.pub in ~/.ssh.",
     ),
 ];
 
@@ -227,17 +233,19 @@ pub fn page() -> String {
         format!(".SH SYNOPSIS\n.nf\n{}.fi\n", roff(&synopsis)),
         ".SH DESCRIPTION\n".to_owned(),
         roff(
-            "Praxis records claims, has a machine run on each one, and computes what follows. A \
-             claim is a statement, or premises that give a conclusion, or premises that are not \
-             all true. A machine is any executable that exits 0 when it proves a claim and 1 when \
-             it does not. A claim is accepted when a machine you trust proved it under a key you \
-             trust, or when it follows from accepted claims, and a claim that is not accepted is \
-             work to do.\n\n\
-             A store is a log of signed actions, and the log is its only state: an action is \
-             added and never changed. Every reading of a store is computed from the log and from \
-             a tag, the machines and the keys that the agent reading trusts.\n\n\
+            "Praxis records claims, runs machines on them when you run praxis work, and computes \
+             what follows. A claim is a statement, or premises that give a conclusion, or \
+             premises that are not all true. A machine is any executable that exits 0 when it \
+             proves a claim and 1 when it does not. A claim is accepted when a machine you trust \
+             proved it under a key you trust, or when it follows from accepted claims. A claim \
+             that is not accepted is work to do.\n\n\
+             A store holds claims, the bytes of machines, and a log of signed actions, and \
+             everything in a store enters through an action of its log. An action is added once \
+             and never changed. Every reading of a store is computed from the log and from a tag, \
+             the machines and the keys that the agent reading trusts.\n\n\
              The commands claim, revise, assign, and withdraw write to the log. The command work \
-             runs machines and signs their exits. The commands query, diff, and tui read. The \
+             runs machines and records their exits in sign actions. The commands query, diff, and \
+             tui read. The \
              commands trust and distrust change a tag. The command mcp serves a store to a \
              model's session.",
         ),
@@ -245,12 +253,13 @@ pub fn page() -> String {
         format!(".SH OPTIONS\n{options}"),
         ".SH FILES\n".to_owned(),
         roff(
-            ".praxis/praxis.db is a store: the log of signed actions and the bytes of each \
-             machine it was given.\n\n\
+            ".praxis/praxis.db holds a store: its claims, its log of signed actions, and the bytes \
+             of each machine it was given.\n\n\
              ~/.config/praxis/tags/ holds one file for each tag, with a line for each machine \
              and each key the tag trusts.\n\n\
              ~/.ssh holds the key that signs. Praxis runs ssh-keygen to sign and asks for no \
-             passphrase, so a key with a passphrase signs while ssh-agent holds it.",
+             passphrase, so a key with a passphrase signs only while ssh-agent holds it: add the \
+             key with ssh-add.",
         ),
         ".SH EXIT STATUS\n".to_owned(),
         roff(

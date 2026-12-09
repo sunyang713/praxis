@@ -127,7 +127,7 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                                 String::new()
                             } else {
                                 format!(
-                                    "; the tag {} does not trust it: T in the machines trusts it",
+                                    "; the tag {} does not trust it: press T in the machines to trust it",
                                     state.tag
                                 )
                             }
