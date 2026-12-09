@@ -103,7 +103,7 @@ fn the_hook_writes_the_commit_at_a_branchs_new_tip_as_a_revision_of_the_earlier_
     std::fs::write(
         &machine,
         [
-            std::fs::read(target.join("release").join("commit")).unwrap(),
+            std::fs::read(target.join("release").join("git-commit")).unwrap(),
             signer.into_bytes(),
         ]
         .concat(),

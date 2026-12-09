@@ -332,10 +332,10 @@ fn git_gives_no_verdict_on_a_claim_that_names_no_commit_or_no_folder_that_holds_
     assert!(!unasked.join("asked").exists());
 }
 
-const COMMIT: &str = "commit";
+const COMMIT: &str = "git-commit";
 
 #[test]
-fn commit_accepts_a_commit_that_the_key_its_file_ends_with_signed() {
+fn git_commit_accepts_a_commit_that_the_key_its_file_ends_with_signed() {
     let path = std::env::var_os("PATH").unwrap();
     let dir = scratch("praxis-commit");
     dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
@@ -440,7 +440,7 @@ fn commit_accepts_a_commit_that_the_key_its_file_ends_with_signed() {
         run(COMMIT, &path, &context(&signed)),
         (
             Some(2),
-            "commit carries no key: its file ends with no key's id, 64 hex digits\n".to_owned()
+            "git-commit carries no key: its file ends with no key's id, 64 hex digits\n".to_owned()
         ),
         "the file as built carries no key"
     );

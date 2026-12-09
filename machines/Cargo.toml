@@ -7,15 +7,16 @@ license = "AGPL-3.0-only"
 test = false
 
 [[bin]]
-name = "commit"
-test = false
-
-[[bin]]
 name = "follows"
 test = false
 
 [[bin]]
 name = "git"
+test = false
+
+[[bin]]
+name = "git-commit"
+path = "src/bin/commit.rs"
 test = false
 
 [[bin]]

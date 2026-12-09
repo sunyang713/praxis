@@ -84,12 +84,12 @@ fn main() -> ExitCode {
                 ) {
                     (None, _) => (
                         2,
-                        "commit carries no key: its file ends with no key's id, 64 hex digits"
+                        "git-commit carries no key: its file ends with no key's id, 64 hex digits"
                             .to_owned(),
                     ),
                     (Some(_), None) => (
                         2,
-                        "commit judges a claim whose statement is a commit, the bytes git hashes \
+                        "git-commit judges a claim whose statement is a commit, the bytes git hashes \
                          for it"
                             .to_owned(),
                     ),

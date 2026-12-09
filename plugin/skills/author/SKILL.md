@@ -65,7 +65,7 @@ The machines are files in the install's folder `libexec/praxis/`, and `mutate {i
 |---|---|---|
 | `follows` | `libexec/praxis/follows` | a claim with premises, and a NOT, from the premises' statements alone |
 | git's machine | `libexec/praxis/git` | a claim with premises one of which is a commit, whose other words name the repository's folder, by reading the files of that commit |
-| the commit's machine | a file the person made from `libexec/praxis/commit` and a key's id | a commit, from the commit's signature; the person assigns it when setting the repository up, and the author does not |
+| the commit's machine | a file the person made from `libexec/praxis/git-commit` and a key's id | a commit, from the commit's signature; the person assigns it when setting the repository up, and the author does not |
 | `oracle` | `libexec/praxis/oracle` | a claim with no premises, from its statement alone; it rejects what it cannot tell |
 | the person's machine | none: the hash in each reply's first line | any claim, by showing the claim to the person at a terminal and asking |
 

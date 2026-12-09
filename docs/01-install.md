@@ -27,7 +27,7 @@ make install PREFIX="$HOME/.local"
 | Path | Holds |
 |---|---|
 | `$PREFIX/bin/praxis` | The `praxis` command, which serves the command line, the terminal interface, and the MCP server |
-| `$PREFIX/libexec/praxis/` | The machines `commit`, `follows`, `git`, `oracle`, and `what-if` |
+| `$PREFIX/libexec/praxis/` | The machines `follows`, `git`, `git-commit`, `oracle`, and `what-if` |
 | `$PREFIX/share/man/man1/praxis.1` | The manual page, which `man praxis` shows |
 | `$PREFIX/share/praxis/git/reference-transaction` | [Git's hook](08-git.md#setting-up-a-repository), which a repository's `hooks/` folder takes a copy of |
 

@@ -29,12 +29,12 @@ A claim's id is the SHA-256 of its statement, so the command prints one of two i
 
 ## The commit's machine
 
-The commit's machine is the file `$PREFIX/libexec/praxis/commit` followed by the id of one key, where `$PREFIX` is [the install's directory](01-install.md#what-an-install-holds). It accepts a commit that the key signed, and it tells that from the statement alone. SPEC says the machine "stands for whoever holds the key and lets a commit into the repository, as a person's machine stands for a person", so a tag trusts it once for every commit the key signs.
+The commit's machine is the file `$PREFIX/libexec/praxis/git-commit` followed by the id of one key, where `$PREFIX` is [the install's directory](01-install.md#what-an-install-holds). It accepts a commit that the key signed, and it tells that from the statement alone. SPEC says the machine "stands for whoever holds the key and lets a commit into the repository, as a person's machine stands for a person", so a tag trusts it once for every commit the key signs.
 
 A key's id is the SHA-256 of the public key, in hex. These commands make the machine for the key that git signs commits with, here `~/.ssh/id_ed25519.pub`:
 
 ```sh
-{ cat $PREFIX/libexec/praxis/commit; awk '{printf "%s", $2}' ~/.ssh/id_ed25519.pub | base64 -d | shasum -a 256 | cut -c 1-64 | tr -d '\n'; } > commit-machine
+{ cat $PREFIX/libexec/praxis/git-commit; awk '{printf "%s", $2}' ~/.ssh/id_ed25519.pub | base64 -d | shasum -a 256 | cut -c 1-64 | tr -d '\n'; } > commit-machine
 chmod +x commit-machine
 ```
 
@@ -94,7 +94,7 @@ The hook writes revisions and starts no worker, so [`praxis work`](06-working.md
 
 ## After an upgrade of Praxis
 
-The commit's machine is a file made from the installed `commit`, and a store keeps the bytes it was given, so an upgrade changes neither. To judge with a later release's machines, make `commit-machine` again and write each new file as a revision of the earlier machine, which each tag that trusts the earlier one then trusts too:
+The commit's machine is a file made from the installed `git-commit`, and a store keeps the bytes it was given, so an upgrade changes neither. To judge with a later release's machines, make `commit-machine` again and write each new file as a revision of the earlier machine, which each tag that trusts the earlier one then trusts too:
 
 ```sh
 praxis revise --store <store> --machine commit-machine --supersedes <the earlier machine's hash>

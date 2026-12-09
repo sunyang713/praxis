@@ -9,8 +9,8 @@ Each is a file in `$PREFIX/libexec/praxis/`, where `$PREFIX` is [the install's d
 | Machine | Judges | By |
 |---|---|---|
 | `follows` | A claim with premises, and a NOT | Asking a model whether the premises give the conclusion, from the statements alone |
-| `commit` | A commit's claim, once the id of a key is added to the file | Computing whether that key signed the commit; [Git](08-git.md#the-commits-machine) covers it |
-| `git` | A claim with premises one of which is a commit's claim | Asking a model that reads the files of the commit; [Git](08-git.md#gits-machine) covers it |
+| `git` | A claim with premises one of which is a git commit's claim | Asking a model that reads the files of the commit; [Git](08-git.md#gits-machine) covers it |
+| `git-commit` | A git commit's claim, once the id of a key is added to the file | Computing whether that key signed the commit; [Git](08-git.md#the-commits-machine) covers it |
 | `oracle` | A claim with no premises | Asking a model, from the statement alone; it rejects what it cannot tell |
 | `what-if` | Any claim | Nothing: it reads nothing and accepts; [A what-if](07-what-if.md) covers it |
 
