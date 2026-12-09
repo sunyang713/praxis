@@ -280,7 +280,7 @@ The log is a store's set of actions, and nothing in it changes. Its actions are 
 | Action | Records |
 |---|---|
 | `claim` | a claim's entry, once: a claim already in the store gives its id and writes nothing |
-| `revise` | a revision and each entry it supersedes: claims, or machines. For a claim, each claim built again is a `claim` action and a `revise` action of its own, in the same write |
+| `revise` | a revision and each hash it supersedes, whether those bytes are used as a claim or as a machine. Where the revision is a claim, each claim built again is a `claim` action and a `revise` action of its own, in the same write |
 | `assign` | an assignment: a claim and a machine |
 | `withdraw` | the `assign` actions whose assignments it removes |
 | `sign` | a signed verdict: a claim, a machine, and the verdict the machine gave on the claim, accept or reject |
@@ -302,7 +302,7 @@ An action is an entry, and its bytes are these lines.
 | Type | Its lines |
 |---|---|
 | `claim` | `claim <id>` |
-| `revise` | `revision <id>` for a claim or `machine <hash>` for a machine, then `supersedes <id>` for each entry it supersedes, in the order of the ids |
+| `revise` | `revision <hash>`, then `supersedes <hash>` for each hash it supersedes, in the order of the hashes |
 | `assign` | `claim <id>`, then `machine <hash>` |
 | `withdraw` | `assign <action id>` for each, in the order of the ids |
 | `sign` | `claim <id>`, then `machine <hash>`, then `verdict <word>`, where the word is `accept` or `reject` |
@@ -358,12 +358,12 @@ Where a sequence needs an order, the order of the actions is that each action co
 - A premise or a conclusion that is no claim.
 - An assignment whose claim is no claim.
 - A `withdraw` that names an action that is no `assign`.
-- A revision that supersedes itself, and a revision across types.
+- A revision that supersedes itself.
 - An action whose key or signature fails its check.
 - A `sign` under no assignment.
 - A second `sign` of one machine on one claim under one key.
 
-A hash's type is read from the actions: a claim is a hash that a `claim` action made, and a machine is one that an `assign`, a `sign`, or a revision of a machine names. Each line of an action says which type it names, so one hash may name a statement and a machine that have the same bytes, and no line reads two ways.
+A hash names bytes and has no type. The line that holds a hash says how it is used: a `claim`, `premise`, or `conclusion` line uses it as a claim, which a `claim` action made, and a `machine` line uses it as a machine. So one hash may be used as a statement and as a machine that have the same bytes, no line reads two ways, and a `revise` supersedes a hash wherever it is used.
 
 ### The CAS
 
@@ -456,7 +456,7 @@ A claim's id is the hash of its statement, premises, and conclusion, so they are
 
 #### A revision
 
-A `revise` action names a revision and each claim it supersedes, as a `withdraw` names its `assign` actions, after W3C PROV's `wasRevisionOf`.
+A `revise` action names a revision and each hash it supersedes, as a `withdraw` names its `assign` actions, after W3C PROV's `wasRevisionOf`.
 
 The earlier claim keeps what it had, its accepts among them. A premise is pinned: a claim whose premise is revised still names the premise it was made with.
 
@@ -487,7 +487,7 @@ Restating an earlier claim gives that earlier claim. So a way back that leaves t
 
 #### A machine's revision
 
-A machine is revised the same way. An edit to a machine's bytes makes another machine with another hash, and a `revise` action names the new machine and the one it supersedes.
+A machine is revised by the same `revise` action. An edit to a machine's bytes makes another machine with another hash, and the `revise` names the new hash and the one it supersedes, as it does for a claim.
 
 A `sign` names the exact machine that judged, so a revision of a machine leaves every signed verdict as it stands. A machine's revision carries its assignments forward and does nothing else.
 
@@ -497,7 +497,7 @@ An assignment is no entry and has no revision: an `assign` puts it in force and 
 
 A revision starts work, and a change is one revision with the work it starts.
 
-In the write of a revision of a claim, each claim that names the superseded claim as a premise, and that no claim supersedes, is built again. The claim built again is a new claim with the revision in that premise's place and the same conclusion, and a `revise` action in which it supersedes the claim it was built from.
+In the write of a revision that is a claim, each claim that names a superseded claim as a premise, and that no claim supersedes, is built again. The claim built again is a new claim with the revision in that premise's place and the same conclusion, and a `revise` action in which it supersedes the claim it was built from.
 
 Every assignment of the claim it was built from applies to it, and it has no signed verdict yet, so each of those assignments is unsigned. A machine accepts it or rejects it.
 
@@ -1050,7 +1050,7 @@ Each write also takes the key that signs: the key's id, and a function that sign
 |---|---|---|
 | `open` | where the store is | the store |
 | `claim` | a statement, or premises and a conclusion | the claim |
-| `revise` | a claim and the claims it supersedes, or a machine's bytes and the machines it supersedes | the revision |
+| `revise` | a claim or a machine's bytes, and the hashes it supersedes | the revision |
 | `assign` | a claim, and a machine by its hash or its bytes | the assignment |
 | `withdraw` | the `assign` actions to remove | — |
 | `sign` | a claim, a machine, and a verdict | the signed verdict |
@@ -1152,7 +1152,7 @@ Each word below names one thing, in this file and in every interface. A thing wi
 | reading | reject | a signed verdict of reject that counts |
 | reading | assignment | a claim and a machine that an `assign` action names and no `withdraw` action removes: the machine is to judge the claim |
 | reading | unsigned | an assignment whose machine has neither an accept nor a reject on its claim |
-| reading | revision | a claim or a machine that a `revise` action names as superseding another |
+| reading | revision | a hash that a `revise` action names as superseding others, used as a claim or as a machine |
 | reading | replaced | a claim that a revision supersedes and that does not supersede that revision in turn: at once when the claim is not accepted, and otherwise once the revision is accepted |
 | reading | current | a claim that is not replaced |
 | reading | accepted | among a set of claims: a claim of the set that has an accept, or that follows |
