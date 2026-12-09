@@ -1165,6 +1165,7 @@ Each word below names one thing, in this file and in every interface. A thing wi
 | outside | work | one run of a machine on a claim |
 | outside | proved | what a machine did on a claim when its run exited 0, the same for every agent, where accepted is what counts for one agent |
 | outside | agent | whoever holds a key and acts with it: a person, an LLM session, or a script. A machine is never an agent: it holds no key, and the agent that ran it answers for its exit |
+| outside | interface | the channel an agent acts through: the command line, the TUI, the MCP server, or a script's calls to `core` |
 | outside | the what-if machine | a machine that reads nothing and proves every claim it runs on |
 
 There is one type of claim. "A claim with premises" and "NOT" say whether a claim has premises and whether it has a conclusion, and nothing else in a claim says which it is. The machines and the keys an agent trusts take no noun: they are what a reconciliation trusts, and `prod` or a what-if is a tag an interface keeps for them. A machine's trace is its stderr (A machine), and provenance is the word for the path from a claim down to the accepts under it. Truth maintenance systems hold the same structure under other names: lecture notes on the field say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." [2] Praxis keeps its own words, and "a claim with premises" stands where that field says "justification".
