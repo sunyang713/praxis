@@ -77,7 +77,7 @@ A claim is an entry of a statement, premises, and a conclusion:
 
 The graph reads no statement: a language exists only once a machine reads a claim. So a statement's language is its machine's, and the language that is Praxis's own is the structure of claims and what is read from the exits signed on them.
 
-A claim carries no time and no machine, since assignments and `sign` actions name it from outside. "Commit A runs" is one claim, and prod's machines and beta's machines each run on it.
+A claim contains no time and no machine, since assignments and `sign` actions name it from outside. "Commit A runs" is one claim, and prod's machines and beta's machines each run on it.
 
 #### The shapes of a claim
 
@@ -178,7 +178,7 @@ Two properties are true by construction, and nothing checks or refuses a cycle:
 | Shape: each claim with premises is a Horn clause, with one conclusion or none | the entry, which contains premises and at most one conclusion, and a conclusion's own premises, which must be none |
 | Well-foundedness: every accepted claim has a finite derivation that ends at accepts | accepted being the least fixpoint of the accepts under the rule above |
 
-A loop of claims, (1) ⇒ (2) ⇒ (3) ⇒ (1), states an equivalence. Nothing on it is accepted unless a claim on it is accepted another way, and then each carries it to the next.
+A loop of claims, (1) ⇒ (2) ⇒ (3) ⇒ (1), states an equivalence. Nothing on it is accepted unless a claim on it is accepted another way, and then the claims after it follow one by one.
 
 #### A design as claims
 
@@ -209,7 +209,7 @@ A machine proves a claim by computing, by asking a model, by asking a person, or
 | a calculator | computing | 0 when the claim's arithmetic is correct, 1 when it is not |
 | `entails` | asking a model whether a claim's premises give its conclusion | 0 on the model's yes, 1 on its no or when the model says neither, more than 1 when no model answers or the claim has no premises |
 | a person's machine | showing the claim to a person and asking | 0 on the person's yes, 1 on the person's no, more than 1 when no person answers |
-| a machine that carries a key's id | computing whether that key signed the commit that is the claim's statement | 0 when it did, 1 when it did not, more than 1 when the statement is no commit |
+| a machine whose bytes contain a key's id | computing whether that key signed the commit that is the claim's statement | 0 when it did, 1 when it did not, more than 1 when the statement is no commit |
 | the what-if machine | nothing: it reads nothing | 0 |
 
 A machine names every setting in its own bytes, such as its model and its prompt, so a change to a setting makes another machine.
@@ -259,7 +259,7 @@ The agent that runs a machine bounds the run. The machine leads its own process 
 
 A person's machine shows the claim and asks the person, as `entails` asks a model. It holds no key and checks no signature: a `sign` is a person's by the key that signs it.
 
-A machine meant for one person carries that person's name, the id of the person's key, in its bytes. So it is another machine than every other person's, and an assignment to it says who is to be asked. Any agent can run it, and its `sign` counts for an agent only under a key the agent trusts.
+The bytes of a machine meant for one person contain that person's name, the id of the person's key. So it is another machine than every other person's, and an assignment to it says who is to be asked. Any agent can run it, and its `sign` counts for an agent only under a key the agent trusts.
 
 A person who changes keys revises their machine, and the revision carries their assignments forward.
 
@@ -390,7 +390,7 @@ An action counts in a reconciliation when the reconciliation trusts the key that
 
 A `sign` action records a claim, a machine, and the exit the machine gave on the claim, under the key that signed the action: `exit 0`, the machine proved the claim, or `exit 1`, it did not. An accept is a `sign` of exit 0 that counts, and a reject is a `sign` of exit 1 that counts. Proved is what a run did, the same for every agent; accepted is what counts for one agent.
 
-No other action gives an accept. Nothing stands apart from the machine to prove for it, and each accept carries its machine and its key. A person's accept is the `sign` of exit 0 of a machine that asks that person, signed by the person's key.
+No other action gives an accept. Nothing stands apart from the machine to prove for it, and each accept names its machine and its key. A person's accept is the `sign` of exit 0 of a machine that asks that person, signed by the person's key.
 
 The run that a `sign` records happened once, before the `sign` and outside the log, and the log contains nothing of it.
 
@@ -525,7 +525,7 @@ A commit's claim is the bytes git hashes for the commit: the word `commit`, the 
 
 The agent that follows a repository follows one branch. When the branch's tip moves, the agent writes the commit at the new tip as a revision of the commit at the earlier tip. It reads no parent and walks no history.
 
-A commit's claim is proved by a machine that carries a key's id in its bytes and proves a commit that the key signed, which it tells from the statement alone. The machine stands for the agent that holds the key and lets a commit into the repository, as a person's machine stands for a person, so an agent trusts it once for every commit the key signs. That machine does not prove a commit with no signature or with another key's.
+A commit's claim is proved by a machine whose bytes contain a key's id and that proves a commit that the key signed, which it tells from the statement alone. The machine stands for the agent that holds the key and lets a commit into the repository, as a person's machine stands for a person, so an agent trusts it once for every commit the key signs. That machine does not prove a commit with no signature or with another key's.
 
 The checks a repository runs before a commit exists, such as its types, its tests, and its lint, are that agent's work, and Praxis records none of them: the commit is their result. A check that runs after the commit exists, such as a run of continuous integration or a canary, is a claim of its own with the commit as its premise, proved by a machine that asks that check's source.
 
@@ -788,7 +788,7 @@ In the second form, the agent calls `lease` with the period within which it will
 
 #### The fencing token
 
-Each taking of a lease on a claim and a machine carries a number that only grows, a fencing token: "a fencing token is simply a number that increases (e.g. incremented by the lock service)" [1].
+Each taking of a lease on a claim and a machine gets a number that only grows, a fencing token: "a fencing token is simply a number that increases (e.g. incremented by the lock service)" [1].
 
 `lease` gives the token to the agent, and the agent shows it to the resource it changes, which checks it, since "this requires the storage server to take an active role in checking tokens, and rejecting any writes on which the token has gone backwards" [1].
 
