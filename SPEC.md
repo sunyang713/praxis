@@ -1,12 +1,12 @@
 # Praxis
 
-Praxis is the language of knowledge and work. Its graph is made of claims, and a claim is a proposition and a task at once. A machine runs on a claim and proves it or does not, a key signs the run's exit into a log, and every reading of the log is a function of its actions and of the machines and the keys a reader trusts.
+Praxis is the language of knowledge and work. Its graph is made of claims, and a claim is a proposition and a task at once. A machine runs on a claim and proves it or does not, a key signs the run's exit into a log, and every reading of the log is a function of its actions and of the machines and the keys an agent trusts.
 
-This file is the design, and the code follows it. Every implementation detail is derived again from this file against the technology at hand. The formats that something outside one implementation depends on are part of the design: the encodings of a claim and an action, which give every store the same ids; a machine's context, which machines are written against; and the query's grammar, in which people and LLMs write. The open questions and the work are kept outside this file.
+This file is the design, and the code follows it. Every implementation detail is derived again from this file against the technology at hand. The formats that something outside one implementation depends on are part of the design: the encodings of a claim and an action, which give every store the same ids; a machine's context, which machines are written against; and the query's grammar, in which agents write. The open questions and the work are kept outside this file.
 
 ```mermaid
 flowchart TB
-  ifc["interfaces: a person, an LLM session, a script, a worker"]
+  ifc["agents: a person, an LLM session, a script, through interfaces"]
   log[("the log: claim, revise, assign, withdraw, sign")]
   m["machine: one executable; a claim in, an exit out"]
   rec["reconcile: a set of actions, and the machines and keys trusted"]
@@ -19,10 +19,10 @@ flowchart TB
   log --> rec
   rec --> rd
   rd -- "a query" --> ifc
-  ifc -- "a worker's lease" --> live
+  ifc -- "an agent's lease" --> live
 ```
 
-The interfaces write actions to the log, and the log checks an action's signature before it writes the action. A reconciliation is a function of actions and of the machines and keys a reader trusts, and a worker, which is an interface, reads it, takes a lease, does the work, and signs the exit.
+Agents write actions to the log through interfaces, and the log checks an action's signature before it writes the action. A reconciliation is a function of actions and of the machines and keys an agent trusts, and an agent that works reads it, takes a lease, does the work, and signs the exit.
 
 ## The design in nine statements
 
@@ -34,28 +34,28 @@ Every section of this file is derived from these statements, and where a section
 4. A machine proves a claim by computing, by asking a model, by asking a person, or by acting on the world.
 5. Work is one run of a machine on a claim. It happens once, outside the log, and writes nothing.
 6. A `sign` records a run's exit: it names a claim, a machine, and the exit.
-7. An `assign` is a standing order that a machine run on a claim, and a `withdraw` ends it. Every `sign` is under one.
-8. To reconcile is to read the log with the machines and the keys a reader trusts. A `sign` counts when the reader trusts both its machine and its key.
+7. An `assign` asks that a machine run on a claim until a `withdraw` ends it. Every `sign` is under one.
+8. To reconcile is to read the log with the machines and the keys an agent trusts. A `sign` counts when the agent trusts both its machine and its key.
 9. Two counting `sign` actions on a claim, one of exit 0 and one of exit 1, make it contested, and nothing resolves it.
 
 ## Principles
 
 | Principle | Rule |
 |---|---|
-| Bytes only | Praxis stores, hashes, and hands on bytes, which are a claim's statement and a machine, and it leaves files, repositories, and version control to the workers. |
+| Bytes only | Praxis stores, hashes, and hands on bytes, which are a claim's statement and a machine, and it leaves files, repositories, and version control to the agents. |
 | No approval gates | No human gate stands between a machine's exit and the `sign` that records it. |
 | A machine proves and a key signs | A machine proves a claim and a key signs actions, and neither does the other's work: no machine holds a key or checks an action's signature, nothing is assigned to a key, and no machine is special or has a mode, since what a machine does is its bytes and which claims it runs on are its assignments. |
-| Signed testimony | Every action carries its key's signature, which Praxis checks, so a record is what its key's holder says and answers for, and whether to believe it is left to the reader. |
-| Work outside the log | Work is one run of a machine on a claim, and the core runs no machine and starts nothing: whoever does the work runs the machine and signs the exit, and the log records the `sign` and nothing of the run. |
+| Signed actions | Every action carries its key's signature, which Praxis checks, so a record is what the agent that holds its key says and answers for, and whether to believe it is left to the agent that reads it. |
+| Work outside the log | Work is one run of a machine on a claim, and the core runs no machine and starts nothing: the agent that does the work runs the machine and signs the exit, and the log records the `sign` and nothing of the run. |
 | One `sign` from each key | One key signs one exit of one machine on one claim, and the log refuses a second, because a machine that could be run again until it proved a claim would prove anything. |
 | The promise | Praxis represents the exits its keys signed for its machines, never the world itself: a claim is accepted only because an accept names that exact claim or because it follows from accepted claims, and every `sign` is kept forever. |
-| The reader's machines and keys | The log is shared testimony, and which machines and which keys to believe is the reader's, so accepted has no absolute form: the machines and the keys are arguments of `reconcile`, and no action writes them. |
+| An agent's machines and keys | The log is a shared set of signed actions, and which machines and which keys to believe is each agent's, so accepted has no absolute form: the machines and the keys are arguments of `reconcile`, and no action writes them. |
 | The logic is the graph's | How accepted flows through premises (AND) and through several claims with one conclusion (OR), modus ponens, and the reading of a contradiction are fixed, and each claim written in that logic, a claim with premises or a NOT, is a claim a machine proves. |
 | No order beside what actions name | Every reading is a function of a set of actions, so no reading depends on the order in which actions arrived, and an order comes only from what an action names: the actions it was written after, the claims a revision revises, and the `assign` actions a `withdraw` removes. |
 | Closed actions, open readings | The log's actions are a closed set of five, and every reading is a function of them that adds no action; truth is monotone, since accepted among every claim reads no revision and no assignment and never shrinks as actions, machines, or keys are added. |
-| Each change at its own rate | An assignment changes as intent changes, while which worker works on what, and when, changes as fast as work does, so it lives in the lease and in the query a worker reads, never in the log. |
-| No names | Every reference is a hash, or a store's own number for a claim, and nothing is found by a file's name: a machine is the hash of its bytes, so an edit makes another machine, and a key is the hash of its public key, which is the one name of a person, a worker, or a deployer. |
-| Nothing kept by hand | No file, folder, or configuration of a store is edited by a person or an LLM, since everything a store holds enters through an action an interface writes. |
+| Each change at its own rate | An assignment changes as intent changes, while which agent works on what, and when, changes as fast as work does, so it lives in the lease and in the query an agent reads, never in the log. |
+| No names | Every reference is a hash, or a store's own number for a claim, and nothing is found by a file's name: a machine is the hash of its bytes, so an edit makes another machine, and a key is the hash of its public key, which is the one name of an agent, such as a person, a script, or a deployer. |
+| Nothing kept by hand | No file, folder, or configuration of a store is edited by an agent, since everything a store holds enters through an action that an agent writes through an interface. |
 | Each object in its own shape | A machine's context is length-prefixed records, a machine is a command, a query is an s-expression, and configuration is arguments. |
 | Structure in words and arguments | A distinction is a word or an argument, never a turn of English: accepted is one word that takes a set of claims, and no second word or tense stands for a second scope. |
 | Fix forward | The log only grows, so a correction is a new action beside the old one. |
@@ -159,7 +159,7 @@ The shape is Horn clauses, as in Prolog and Datalog:
 | two claims with conclusion c | two clauses with head c | two rules for `c` |
 | {a, b}, no conclusion | a ∧ b → ⊥ | `:- a, b.` |
 
-Prolog takes a rule as given. Praxis takes a claim with premises as a claim a machine proves, since a claim with premises can be untrue, and one that needed no machine's proof would let any writer make any conclusion follow. A claim with premises is no proof: it states that its premises give its conclusion, and a machine proves that they do, or does not.
+Prolog takes a rule as given. Praxis takes a claim with premises as a claim a machine proves, since a claim with premises can be untrue, and one that needed no machine's proof would let any agent make any conclusion follow. A claim with premises is no proof: it states that its premises give its conclusion, and a machine proves that they do, or does not.
 
 The move from an accepted claim and its accepted premises to its conclusion, modus ponens, is the graph's. Modus ponens is no claim: a claim for it would need another claim to apply it, without end.
 
@@ -182,15 +182,15 @@ A loop of claims, (1) ⇒ (2) ⇒ (3) ⇒ (1), states an equivalence. Nothing on
 
 #### A design as claims
 
-Each arc of a system design is a claim of its own, such as writes(runner, token) in a lease's design. So each arc is accepted, revised, and a premise as any claim is, and a machine checks it apart from the design's other arcs.
+Each arc of a system design is a claim of its own, such as writes(agent, token) in a lease's design. So each arc is accepted, revised, and a premise as any claim is, and a machine checks it apart from the design's other arcs.
 
 A system design names, as premises, a library of claims made before it, about servers, hardware limits, distributed messaging, and the speed of light.
 
-The words of a statement are read by machines only, so one set of bytes is one claim whichever interface writes it. A precise statement is its author's work, checked by machines, not reconciled after the fact.
+The words of a statement are read by machines only, so one set of bytes is one claim whichever agent writes it. A precise statement is the work of the agent that writes it, checked by machines, not reconciled after the fact.
 
 ### A machine
 
-A machine is one executable: its bytes, named by their hash, which whoever does the work runs with no arguments.
+A machine is one executable: its bytes, named by their hash, which the agent that does the work runs with no arguments.
 
 | Channel | Carries |
 |---|---|
@@ -229,9 +229,9 @@ The context holds statements only: those of the claim, its premises, and its con
 
 #### What a machine writes
 
-A machine writes nothing to the graph: it is handed a claim's context and no store, and whoever ran it signs its exit.
+A machine writes nothing to the graph: it is handed a claim's context and no store, and the agent that ran it signs its exit.
 
-A machine that acts on the world gives an exit and nothing else, so what its work makes, such as a commit or a sent message, stays in the world. A claim states what is to be so and never names a thing its work has yet to make. Such a thing enters the graph only as a claim that an interface writes after it looks at the world.
+A machine that acts on the world gives an exit and nothing else, so what its work makes, such as a commit or a sent message, stays in the world. A claim states what is to be so and never names a thing its work has yet to make. Such a thing enters the graph only as a claim that an agent writes after it looks at the world.
 
 #### What a run covers
 
@@ -247,31 +247,31 @@ A run covers what its machine read. A claim's premises are what a revision reach
 
 | Outcome | End |
 |---|---|
-| exit 0 | the machine proved the claim, and whoever ran it signs `exit 0` |
-| exit 1 | the machine did not prove the claim, and whoever ran it signs `exit 1` |
+| exit 0 | the machine proved the claim, and the agent that ran it signs `exit 0` |
+| exit 1 | the machine did not prove the claim, and the agent that ran it signs `exit 1` |
 | any other exit, a signal, or the time limit | nothing is signed, and the assignment is unsigned still |
 
 An exit above 1 says that a run ended with neither 0 nor 1, because it failed or because the claim is not one the machine proves, and never that a machine was unsure. A machine that is unsure exits 1, since exit 1 states only that the machine did not prove the claim, never that the claim is false, and a machine run again until it is sure would be a retry.
 
-Whoever runs a machine bounds the run. The machine leads its own process group, and when it exits, whatever it left in its group is killed. A run has a time limit, which is the runner's, since whether a machine ever ends cannot be decided [12]: at the limit, SIGTERM goes to the group, then SIGKILL after a grace.
+The agent that runs a machine bounds the run. The machine leads its own process group, and when it exits, whatever it left in its group is killed. A run has a time limit, which is that agent's, since whether a machine ever ends cannot be decided [12]: at the limit, SIGTERM goes to the group, then SIGKILL after a grace.
 
 #### A person's machine
 
 A person's machine shows the claim and asks the person, as `entails` asks a model. It holds no key and checks no signature: a `sign` is a person's by the key that signs it.
 
-A machine meant for one person carries that person's name, the id of the person's key, in its bytes. So it is another machine than every other person's, and an assignment to it says who is to be asked. Anyone can run it, and its `sign` counts for a reader only under a key the reader trusts.
+A machine meant for one person carries that person's name, the id of the person's key, in its bytes. So it is another machine than every other person's, and an assignment to it says who is to be asked. Any agent can run it, and its `sign` counts for an agent only under a key the agent trusts.
 
 A person who changes keys revises their machine, and the revision carries their assignments forward.
 
 #### A doubted `sign`
 
-Work happens once, and nothing in Praxis runs a machine a second time to check a record. A reader who doubts a `sign` trusts the machine without the key, runs the machine, and signs its exit under a key of its own.
+Work happens once, and nothing in Praxis runs a machine a second time to check a record. An agent that doubts a `sign` trusts the machine without the key, runs the machine, and signs its exit under a key of its own.
 
-A machine that computes gives every runner the same exit. A machine that asks a model or a person can give another, and a reader who trusts both keys then reads the claim as contested.
+A machine that computes gives every agent that runs it the same exit. A machine that asks a model or a person can give another, and an agent that trusts both keys then reads the claim as contested.
 
 #### The trace
 
-A machine's trace is its stderr, and its format is the machine's. Praxis reads none and keeps none, since work writes nothing. Whoever ran the machine has the trace of that run, and an interface shows its bytes as the machine wrote them.
+A machine's trace is its stderr, and its format is the machine's. Praxis reads none and keeps none, since work writes nothing. The agent that ran the machine has the trace of that run, and an interface shows its bytes as the machine wrote them.
 
 ### The log
 
@@ -285,7 +285,7 @@ The log is a store's set of actions, and nothing in it changes. Its actions are 
 | `withdraw` | the `assign` actions whose assignments it removes |
 | `sign` | a run's exit: a claim, a machine, and the exit the machine gave on the claim, 0 or 1 |
 
-No action declares what a reader trusts: belief is the reader's and is no testimony.
+No action declares what an agent trusts: belief is the agent's and is no action.
 
 #### An action's form
 
@@ -307,7 +307,7 @@ An action is an entry, and its bytes are these lines.
 | `withdraw` | `assign <action id>` for each, in the order of the ids |
 | `sign` | `claim <id>`, then `machine <hash>`, then `exit <code>`, where the code is `0` or `1` |
 
-An action's id is the SHA-256 of those lines, so one action is one action in every store. The key is the action's one writer, and no line names an owner or a time. A time that matters is part of a claim's statement.
+An action's id is the SHA-256 of those lines, so one action is one action in every store. The key alone signs the action, and no line names an owner or a time. A time that matters is part of a claim's statement.
 
 #### A key and its signature
 
@@ -324,24 +324,24 @@ An SSH signature holds its public key, so an action is checked from the action a
 
 The log writes no action that fails either check, and a store that takes in another store's actions checks each the same way, so every action of every log is signed. The signed lines hold the actions the action was written after, so a signature fixes the action's place and cannot be used again elsewhere.
 
-A key's holder signs at an interface's boundary, as git signs a commit with an SSH key, and no private key enters the core. A person, a worker, a deployer, and a model's session are each a key, and the key's id is the one name Praxis has for any of them.
+The agent that holds a key signs at an interface's boundary, as git signs a commit with an SSH key, and no private key enters the core. Each agent, such as a person, a deployer, or a model's session, is a key to Praxis, and the key's id is the one name Praxis has for the agent.
 
 #### What bounds a `sign`
 
-A `sign` is written after its work and holds none of it. The log runs no machine, so it takes the exit as its signer gives it, and the signature makes the signer answerable for it. Two rules of the log bound a `sign`:
+A `sign` is written after its work and holds none of it. The log runs no machine, so it takes the exit as the agent that signs gives it, and the signature makes that agent answerable for it. Two rules of the log bound a `sign`:
 
 | Rule | The log refuses |
 |---|---|
 | Every `sign` is under an assignment | a `sign` whose machine no `assign` names on its claim |
 | One key signs one exit of one machine on one claim | a second `sign` under the same key that names the same machine and the same claim |
 
-An `assign` names the machine on the claim when three things hold: no `withdraw` names the `assign`; its machine is the machine or one the machine revises; and its claim is the claim or one the claim revises. The check reads every `assign`, `withdraw`, and `revise` of the log, whichever key signed each, since the log reads no reader's keys.
+An `assign` names the machine on the claim when three things hold: no `withdraw` names the `assign`; its machine is the machine or one the machine revises; and its claim is the claim or one the claim revises. The check reads every `assign`, `withdraw`, and `revise` of the log, whichever key signed each, since the log reads no keys that an agent trusts.
 
 #### The order of a store's writes
 
 One store's writes are in one order. A write is one transaction, and its action names, as `after`, each action of the store that no other action of the store names: one action, or several just after the store took in another store's. A write of several actions chains them, each naming the one before.
 
-So two writers on one store never fork it, a partition is another store, and two stores' actions meet only when one store takes in the other's.
+So two agents that write to one store never fork it, a partition is another store, and two stores' actions meet only when one store takes in the other's.
 
 `after` serves no reading of truth and has four uses:
 
@@ -373,7 +373,7 @@ The CAS knows no claim and no machine. A blob is bytes: there is no manifest and
 
 ## What is read
 
-Every reading is a function of a set of actions and of the machines and the keys a reader trusts. `reconcile` takes them and gives the reading, a reconciliation.
+Every reading is a function of a set of actions and of the machines and the keys an agent trusts. `reconcile` takes them and gives the reading, a reconciliation.
 
 Each reading looks only at the one before it:
 
@@ -388,23 +388,23 @@ Each reading looks only at the one before it:
 
 An action counts in a reconciliation when the reconciliation trusts the key that signed it, and a `sign` counts when the reconciliation also trusts the machine it names.
 
-A `sign` action records a claim, a machine, and the exit the machine gave on the claim, under the key that signed the action: `exit 0`, the machine proved the claim, or `exit 1`, it did not. An accept is a `sign` of exit 0 that counts, and a reject is a `sign` of exit 1 that counts. Proved is what a run did, the same for every reader; accepted is what counts for one reader.
+A `sign` action records a claim, a machine, and the exit the machine gave on the claim, under the key that signed the action: `exit 0`, the machine proved the claim, or `exit 1`, it did not. An accept is a `sign` of exit 0 that counts, and a reject is a `sign` of exit 1 that counts. Proved is what a run did, the same for every agent; accepted is what counts for one agent.
 
 No other action gives an accept. Nothing stands apart from the machine to prove for it, and each accept carries its machine and its key. A person's accept is the `sign` of exit 0 of a machine that asks that person, signed by the person's key.
 
 The run that a `sign` records happened once, before the `sign` and outside the log, and the log holds nothing of it.
 
-#### Other parties' actions
+#### Other agents' actions
 
-A `revise`, an `assign`, and a `withdraw` each count only by the rule above. So another party's actions steer a reader's current claims and assignments only when the reader trusts that party's key.
+A `revise`, an `assign`, and a `withdraw` each count only by the rule above. So another agent's actions change an agent's current claims and assignments only when the agent trusts the other agent's key.
 
-A claim exists for every reader once written, and the key of its `claim` action filters nothing.
+A claim exists for every agent once written, and the key of its `claim` action filters nothing.
 
-#### Trust is the reader's
+#### Trust is the agent's
 
-A `sign` counts where the reader trusts that exact machine and that exact key, so a claim is accepted relative to what a reader trusts, never absolutely. A faulty machine's accepts stop counting for whoever stops trusting the machine, and so does every `sign` under a key for whoever stops trusting the key.
+A `sign` counts where the agent trusts that exact machine and that exact key, so a claim is accepted relative to what an agent trusts, never absolutely. A faulty machine's accepts stop counting for an agent that stops trusting the machine, and so does every `sign` under a key for an agent that stops trusting the key.
 
-Praxis ranks no machine above another by its type, since a machine's type is its user's meaning.
+Praxis ranks no machine above another by its type, since a machine's type is what the machine means to the agent that uses it.
 
 ### Accepted
 
@@ -458,7 +458,7 @@ A claim's id is the hash of its statement, premises, and conclusion, so they are
 
 A `revise` action names a revision and each claim it revises, as a `withdraw` names its `assign` actions, after W3C PROV's `wasRevisionOf`.
 
-The earlier claim keeps what it had, its accepts among them. A premise is pinned: a claim whose premise is revised still names the premise it was made with.
+The earlier claim keeps what it had, its accepts among them. A claim names the exact premise it was made with, so a claim whose premise is revised still names that premise.
 
 No reading of a revision reads an order. Two revisions of one claim, made unseen by each other, both stand, and a later claim that revises both joins them.
 
@@ -481,9 +481,9 @@ So a claim that is not accepted is revised as soon as it has a revision, and an 
 | Two revisions unseen by each other | A is accepted; B revises A and C revises A, both accepted | A is revised, and B and C are current. D revises B and C: once D is accepted, D alone is current |
 | A candidate of a candidate | A is accepted; B revises A and is not accepted; C revises B and is accepted | C is a revision of A through B, so A and B are revised |
 | A restatement | A and B are accepted; B revises A; A revises B | each is a revision of the other, so neither is revised and both are current. Had B not been accepted, B is revised and A is current |
-| A revision under a key the reader does not trust | A is accepted; B revises A in a `revise` signed by a key outside the reconciliation | A is current. In a reconciliation that trusts that key, A is revised once B is accepted, and the diff of the two shows what believing that key changes |
+| A revision under a key the agent does not trust | A is accepted; B revises A in a `revise` signed by a key outside the reconciliation | A is current. In a reconciliation that trusts that key, A is revised once B is accepted, and the diff of the two shows what believing that key changes |
 
-Restating an earlier claim gives that earlier claim. So a way back that leaves the later claim revised is a new claim that pins itself, such as "the fleet has 100 nodes under scaling order 12", and never a restatement.
+Restating an earlier claim gives that earlier claim. So a way back that leaves the later claim revised is a new claim that names its own version, such as "the fleet has 100 nodes under scaling order 12", and never a restatement.
 
 #### A machine's revision
 
@@ -501,7 +501,7 @@ In the write of a revision that is a claim, each claim that names a revised clai
 
 Every assignment of the claim it was built from applies to it, and it has no `sign` yet, so each of those assignments is unsigned. Each of those machines proves it or does not.
 
-A machine writes no claim. A claim that the work calls for, such as a revision of the conclusion or a NOT, comes through an interface: a person or a worker writes it.
+A machine writes no claim. A claim that the work calls for, such as a revision of the conclusion or a NOT, comes from an agent, which writes it through an interface.
 
 A revision of a conclusion starts the same work one claim further on. The change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.
 
@@ -509,27 +509,27 @@ A revision of a conclusion starts the same work one claim further on. The change
 
 A claim about a source is the conclusion of a claim with premises whose premise is the source's own statement of one version. Where the source numbers its versions, the premise states the number, such as "page 12 has reached revision 7". Where the source names a version by the hash of its bytes, the premise is those bytes, as a commit is in git: {commit A} ⇒ "`run` takes a lease before it runs a machine".
 
-The premise stays true as the source moves to later versions. The source's machine proves the claim with premises by asking the source at that version, such as by reading the code at commit A, so every runner gets one exit, and the claim stays true.
+The premise stays true as the source moves to later versions. The source's machine proves the claim with premises by asking the source at that version, such as by reading the code at commit A, so every agent that runs it gets one exit, and the claim stays true.
 
 The source enters the graph as that one statement alone, and what a person acts on is the conclusion.
 
-What becomes untrue is that the version is the source's latest, and an interface to the source keeps that current. When the source has a later version, the interface writes the statement of that version as a revision of the statement of the earlier one. An event in the source starts the interface, or whoever runs it does.
+What becomes untrue is that the version is the source's latest, and an agent that follows the source keeps that current. When the source has a later version, the agent writes the statement of that version as a revision of the statement of the earlier one. An event in the source starts that agent, or another agent starts it.
 
-Each claim with premises that names the earlier claim is then built again with the revision. Every assignment of the claim it was built from applies to it, and the source's machine runs on it at the new version. So every claim about the source is proved again, or not, at each version the interface writes, the conclusion no longer follows until then, and each `sign` stays true of the version it was given at.
+Each claim with premises that names the earlier claim is then built again with the revision. Every assignment of the claim it was built from applies to it, and the source's machine runs on it at the new version. So every claim about the source is proved again, or not, at each version the agent writes, the conclusion no longer follows until then, and each `sign` stays true of the version it was given at.
 
-Such an interface writes revisions only, so a source moves only what the graph already holds. A store therefore states, for each source, the latest version it holds, and a reader who knows a later version sees that the store is behind.
+Such an agent writes revisions only, so a source moves only what the graph already holds. A store therefore states, for each source, the latest version it holds, and an agent that knows a later version sees that the store is behind.
 
 #### A commit
 
 A commit's claim is the bytes git hashes for the commit: the word `commit`, the commit's length, a zero byte, and the commit, which holds its tree's hash, its parents, its author, its message, and its signature. In a repository that uses SHA-256 the claim's id is the commit's hash.
 
-The interface to a repository follows one branch. When the branch's tip moves, the interface writes the commit at the new tip as a revision of the commit at the earlier tip. It reads no parent and walks no history.
+The agent that follows a repository follows one branch. When the branch's tip moves, the agent writes the commit at the new tip as a revision of the commit at the earlier tip. It reads no parent and walks no history.
 
-A commit's claim is proved by a machine that carries a key's id in its bytes and proves a commit that the key signed, which it tells from the statement alone. The machine stands for whoever holds the key and lets a commit into the repository, as a person's machine stands for a person, so a reader trusts it once for every commit the key signs. That machine does not prove a commit with no signature or with another key's.
+A commit's claim is proved by a machine that carries a key's id in its bytes and proves a commit that the key signed, which it tells from the statement alone. The machine stands for the agent that holds the key and lets a commit into the repository, as a person's machine stands for a person, so an agent trusts it once for every commit the key signs. That machine does not prove a commit with no signature or with another key's.
 
-The checks a repository runs before a commit exists, such as its types, its tests, and its lint, are that holder's work, and Praxis records none of them: the commit is their result. A check that runs after the commit exists, such as a run of continuous integration or a canary, is a claim of its own with the commit as its premise, proved by a machine that asks that check's source.
+The checks a repository runs before a commit exists, such as its types, its tests, and its lint, are that agent's work, and Praxis records none of them: the commit is their result. A check that runs after the commit exists, such as a run of continuous integration or a canary, is a claim of its own with the commit as its premise, proved by a machine that asks that check's source.
 
-A claim with no premises that has an accept stays accepted. So a statement that does not pin itself is its author's work to make precise, with what its source names for the thing, such as a commit's hash or a release's number.
+A claim with no premises that has an accept stays accepted. So a statement that names no exact version is the work of the agent that writes it to make precise, with what its source names for the thing, such as a commit's hash or a release's number.
 
 ### Contested
 
@@ -537,7 +537,7 @@ A claim is contested when it has an accept and a reject. Nothing resolves the tw
 
 The accept and the reject are by two machines, or by one machine under two keys, since a machine that asks a model or a person can give two exits on one claim. Contested is read from the `sign` actions alone, and no claim records it. A `sign` on a claim and a `sign` on its revision are on two claims.
 
-Two machines on one claim that disagree show a disagreement in the world: the deployer's machine proves "commit A runs", and a health check's machine that does not prove it leaves it contested. A claim that another party's machine did not prove reads contested in the reconciliation that trusts both parties' machines and keys, and in neither party's alone.
+Two machines on one claim that disagree show a disagreement in the world: the deployer's machine proves "commit A runs", and a health check's machine that does not prove it leaves it contested. A claim that another agent's machine did not prove reads contested in the reconciliation that trusts both agents' machines and keys, and in neither agent's alone.
 
 #### Accepted, and not accepted without
 
@@ -570,7 +570,7 @@ A contradiction comes from accepts and from nothing else. A reconciliation gives
 
 Contradiction takes a set of claims as accepted does. Among every claim a contradiction is ordinary, since a claim and its accepted revision are both accepted there, and the reading a person sees is the one among the current claims.
 
-A worker takes up a NOT's assignment once the NOT's premises are all accepted, which is the moment a contradiction could arrive. One NOT stands in both graphs below.
+An agent runs the machine of a NOT's assignment once the NOT's premises are all accepted, which is the moment a contradiction could arrive. One NOT stands in both graphs below.
 
 ```mermaid
 flowchart LR
@@ -583,7 +583,7 @@ flowchart LR
   classDef off fill:#e2e3e5
 ```
 
-Green is accepted and gray is not accepted. One premise is not accepted, so no worker has taken up the NOT, and the reconciliation has no contradiction: the NOT stands written, for its machine to run on if the file lock is ever accepted.
+Green is accepted and gray is not accepted. One premise is not accepted, so no agent has run the NOT's machine, and the reconciliation has no contradiction: the NOT stands written, for its machine to run on if the file lock is ever accepted.
 
 ```mermaid
 flowchart LR
@@ -617,18 +617,18 @@ A library of NOTs is the graph's guard against conflicts that no revision shows:
 
 A contradiction takes nothing from what is accepted, and no state is false. No entry withdraws, voids, or discounts an accept: every entry is a best attempt at truth, and Praxis reads each as it stands.
 
-A person answers a contradiction by adding entries: a revision of a premise, or a reject of the NOT by another machine.
+An agent answers a contradiction by adding entries: a revision of a premise, or a reject of the NOT by another machine.
 
-### Assignments and what a reader trusts
+### Assignments and what an agent trusts
 
-The assignments say which machines are to run on which claims, and the machines and the keys a reader trusts say which actions count.
+The assignments say which machines are to run on which claims, and the machines and the keys an agent trusts say which actions count.
 
 | Thing | Holds | Written by |
 |---|---|---|
 | The assignments | a claim and a machine: the machine is to run on the claim | `assign`, one at a time; `withdraw` removes the assignments whose `assign` actions it names |
-| What a reader trusts | the machines and the keys the reader believes | no action: they are arguments of `reconcile`, and an interface keeps a person's tags for the ones the person uses |
+| What an agent trusts | the machines and the keys the agent believes | no action: they are arguments of `reconcile`, and an interface keeps an agent's tags for the ones the agent uses |
 
-An `assign` names a machine and never a key: a standing order is for a machine, and whoever trusts the machine works it.
+An `assign` names a machine and never a key: an assignment asks that a machine run on a claim, and an agent that trusts the machine works it.
 
 #### Where an assignment applies
 
@@ -650,24 +650,24 @@ A change of machine is tested against the earlier machine's whole record:
 | The reconciliation trusts | Counts | Unsigned |
 |---|---|---|
 | v1 alone | v1's `sign` actions | v1 on the claims it has not run on |
-| v1 and its revision v2 | v1's `sign` actions and v2's | v2 on every claim assigned to v1, a debt read as unsigned and paid at the rate a worker's query sets |
+| v1 and its revision v2 | v1's `sign` actions and v2's | v2 on every claim assigned to v1, read as unsigned, and run at the rate an agent's query sets |
 | v2 alone | v2's `sign` actions; none of v1's | v2 on every claim assigned to v1 |
 
 Nothing is grandfathered. A machine that is to start with no history is assigned as a new machine and is no revision.
 
-The core takes an exact set of machines and never picks a latest one. An interface moves a person's tag along a machine's revisions.
+The core takes an exact set of machines and never picks a latest one. An interface moves an agent's tag along a machine's revisions.
 
 #### Sets of machines
 
 Two sets of machines differ only in their machines, and all read the one set of claims. "Commit A runs" is one claim, assigned to the machine of prod's deployer and to the machine of beta's, and no set of machines holds claims of its own.
 
-Sets compose by union in the interface that keeps them. No set stands before another: an accept counted in one forces nothing in another, and which one a person works first is that person's.
+Sets compose by union in the interface that keeps them. No set stands before another: an accept counted in one forces nothing in another, and which one an agent works first is that agent's.
 
 #### A person's assignments
 
 A person proves claims through their machine. A claim that a person is to prove is assigned to that person's machine, and the person sees it among their unsigned assignments.
 
-A person's accept counts in every reconciliation that trusts the person's machine and the person's key, so one accept serves every reader that trusts both.
+A person's accept counts in every reconciliation that trusts the person's machine and the person's key, so one accept serves every agent that trusts both.
 
 #### The one reading that shrinks
 
@@ -677,13 +677,13 @@ So stores converge by the union of their actions, the log only grows, and truth 
 
 ### The diff and its provenance
 
-A reconciliation is a set of actions read with the machines and the keys a reader trusts, and `diff` compares any two:
+A reconciliation is a set of actions read with the machines and the keys an agent trusts, and `diff` compares any two:
 
 | The two reconciliations | The diff shows |
 |---|---|
-| one reader's machines and keys, over a store's actions up to an earlier action and over all of them | what a change broke |
-| one reader's machines and keys, over a store's actions before and after it took in another store's | what another's testimony changes |
-| one set of actions, with a reader's machines and keys and with the reader's and another party's | what believing that party costs |
+| one agent's machines and keys, over a store's actions up to an earlier action and over all of them | what a change broke |
+| one agent's machines and keys, over a store's actions before and after it took in another store's | what the other store's actions change |
+| one set of actions, with an agent's machines and keys and with the agent's and another agent's | what believing the other agent costs |
 
 The diff is the one reading of something made worse, and it names two sets of claims, each read among the current claims:
 
@@ -701,7 +701,7 @@ Provenance follows premises downward: from a contradiction to its NOT's premises
 | newly in a contradiction | the contradiction's, read in the second reconciliation |
 | no longer accepted | the claim's own, read in the first, where the claim was accepted |
 
-The provenance also lists each claim with each machine that accepted it, so a person can follow a diff down to a claim and a machine.
+The provenance also lists each claim with each machine that accepted it, so an agent can follow a diff down to a claim and a machine.
 
 #### The cause
 
@@ -711,9 +711,9 @@ Across a change, the cause is the revision that started the change, as against t
 
 #### What an interface prints
 
-An interface prints each claim of a diff plainly, with a line of reason, that the claim no longer follows or that it cannot stand with the claims named, and shows its provenance. A person may narrow what is shown to chosen claims.
+An interface prints each claim of a diff plainly, with a line of reason, that the claim no longer follows or that it cannot stand with the claims named, and shows its provenance. An agent may narrow what is shown to chosen claims.
 
-A contradiction does not single out any premise of its NOT, so the diff holds each premise that was accepted in the first reconciliation. An interface prints the contradiction once, under one of those premises, and lists the others on its line of reason. The interface chooses which premise, and a person's narrowing can set it.
+A contradiction does not single out any premise of its NOT, so the diff holds each premise that was accepted in the first reconciliation. An interface prints the contradiction once, under one of those premises, and lists the others on its line of reason. The interface chooses which premise, and an agent's narrowing can set it.
 
 ### What a person sees
 
@@ -730,35 +730,35 @@ Each line opens into its provenance, down to the machines, and under a what-if t
 
 ## Work
 
-Work is one run of a machine on a claim's context. The graph starts nothing, and the core starts no work. Whoever trusts the machine does the work, outside the core, and it writes nothing.
+Work is one run of a machine on a claim's context. The graph starts nothing, and the core starts no work. An agent that trusts the machine does the work, outside the core, and the work writes nothing.
 
 ### Unsigned assignments
 
-An assignment is unsigned in a reconciliation when it is in the reconciliation's assignments (Assignments and what a reader trusts) and its machine has neither an accept nor a reject on its claim. Unsigned is a reading of the log, as accepted is, and nothing writes it: no queue exists.
+An assignment is unsigned in a reconciliation when it is in the reconciliation's assignments (Assignments and what an agent trusts) and its machine has neither an accept nor a reject on its claim. Unsigned is a reading of the log, as accepted is, and nothing writes it: no queue exists.
 
-A worker takes up an unsigned assignment whose claim is current and has every premise accepted, which is a query (Derived vocabulary). An unsigned assignment under a live lease is leased.
+An agent runs the machine of an unsigned assignment whose claim is current and has every premise accepted, which is a query (Derived vocabulary). An unsigned assignment under a live lease is leased.
 
 The log refuses no `sign` for coming early. An accept of a claim whose premises are not yet accepted stands and waits, since no reading depends on the order of the `sign` actions.
 
 ### Work and its `sign`
 
-`sign (claim, machine, exit)` records the exit and runs nothing, so work and its `sign` are done in order by whoever works:
+`sign (claim, machine, exit)` records the exit and runs nothing, so work and its `sign` are done in order by the agent that works:
 
 1. Build the context from the claim.
 2. Run the machine's bytes on the context, under a time limit.
-3. On exit 0 or 1, call `sign` with the exit, under the runner's key. On any other end, sign nothing.
+3. On exit 0 or 1, call `sign` with the exit, under the agent's key. On any other end, sign nothing.
 
-A runner runs only a machine it trusts: a reconciliation gives the bytes of each machine its reader trusts, where the store has them, and the bytes of no other.
+An agent runs only a machine it trusts: a reconciliation gives the bytes of each machine that the agent reading it trusts, where the store has them, and the bytes of no other.
 
-Every `sign` is under an assignment (The log), so no `sign` stands apart from a standing order. A claim built again from a claim with a `sign` is unsigned for each machine that ran on it, a person's among them. To run a machine on a claim that no `assign` gives to it, an interface writes the `assign` and then does the work.
+Every `sign` is under an assignment (The log), so no `sign` stands apart from an assignment. A claim built again from a claim with a `sign` is unsigned for each machine that ran on it, a person's among them. To run a machine on a claim that no `assign` gives to it, an agent writes the `assign` and then does the work.
 
 ### The lease
 
-A lease is a mutex on one claim and one machine, with one holder and no roles, and its holder is a worker. Work is outside the core, so the worker takes the lease before it works.
+A lease is a mutex on one claim and one machine, held by one agent, with no roles. Work is outside the core, so the agent takes the lease before it works.
 
-A lease ends when its holder is found dead, or when its assignment gains a `sign` and is unsigned no longer, and nothing else releases it.
+A lease ends when the agent that holds it is found dead, or when its assignment gains a `sign` and is unsigned no longer, and nothing else releases it.
 
-Two machines can be worked on one claim at once, each under its own lease. One `sign` counts in every reconciliation that trusts its machine and its key, so an assignment is worked once however many readers trust both.
+Two machines can be worked on one claim at once, each under its own lease. One `sign` counts in every reconciliation that trusts its machine and its key, so an assignment is worked once however many agents trust both.
 
 #### Safety and liveness
 
@@ -766,44 +766,44 @@ Every property of a system is the intersection of a safety property, that nothin
 
 | Property | For the lease | Needs |
 |---|---|---|
-| Safety | One worker at a time works one claim for one machine | No clock: the fencing token gives it at the resource, and possession gives it across stores (Many stores) |
-| Liveness | The work of a worker that died is taken up again | A failure detector, a means of finding the holder dead [8] |
+| Safety | One agent at a time works one claim for one machine | No clock: the fencing token gives it at the resource, and possession gives it across stores (Many stores) |
+| Liveness | The work of an agent that died is done again | A failure detector, a means of finding the agent that holds the lease dead [8] |
 
 On one kernel the detector is exact, since the kernel sees a process end and frees what the process held.
 
 Between hosts no detector is exact. With no bound on how long a step or a message takes, a host that crashed cannot be told from one that is slow, and every protocol for agreement can fail to end, even with only one faulty process [7].
 
-Partial synchrony, a bound that holds from some unknown time on, "lies between the cases of a synchronous system and an asynchronous system" [9], and under it a period with no word from the holder stands for the holder's death. A lease in the literature is a lock granted for such a period [10], and between hosts a file lock is one too: "The purpose of a lease is to allow a server to remove stale locks that are held by a client that has crashed or is otherwise unreachable" [11].
+Partial synchrony, a bound that holds from some unknown time on, "lies between the cases of a synchronous system and an asynchronous system" [9], and under it a period with no word from the agent that holds the lease stands for that agent's death. A lease in the literature is a lock granted for such a period [10], and between hosts a file lock is one too: "The purpose of a lease is to allow a server to remove stale locks that are held by a client that has crashed or is otherwise unreachable" [11].
 
 #### The two forms
 
-A lease therefore takes one of two forms, by where its workers run, and the design holds both:
+A lease therefore takes one of two forms, by where its agents run, and the design holds both:
 
-| Form | Its workers | The holder is found dead | Clock |
+| Form | Its agents | The agent that holds it is found dead | Clock |
 |---|---|---|---|
-| A lock held by the worker's process and the run it starts | On the store's host | When both have ended, by the kernel | None |
+| A lock held by the agent's process and the run it starts | On the store's host | When both have ended, by the kernel | None |
 | A lock held for a period | On hosts that share the store | When its period passes with no renewal | The store's one clock |
 
-In the second form, the worker calls `lease` with the period within which it will call again, and each later call that shows the lease's fencing token renews it. The period is the worker's argument, since only the worker knows how long a step of its work takes.
+In the second form, the agent calls `lease` with the period within which it will call again, and each later call that shows the lease's fencing token renews it. The period is the agent's argument, since only the agent knows how long a step of its work takes.
 
 #### The fencing token
 
 Each taking of a lease on a claim and a machine carries a number that only grows, a fencing token: "a fencing token is simply a number that increases (e.g. incremented by the lock service)" [1].
 
-`lease` gives the token to the worker, and the worker shows it to the resource it acts on, which checks it, since "this requires the storage server to take an active role in checking tokens, and rejecting any writes on which the token has gone backwards" [1].
+`lease` gives the token to the agent, and the agent shows it to the resource it acts on, which checks it, since "this requires the storage server to take an active role in checking tokens, and rejecting any writes on which the token has gone backwards" [1].
 
-The log never checks a lease: `sign` takes an exit whatever became of its worker's lease. A person present takes no lease.
+The log never checks a lease: `sign` takes an exit whatever became of the lease of the agent that signs it. A person present takes no lease.
 
 #### What the lease is for
 
 The lease serves planning, the avoiding of work done twice, and truth needs none. `sign` actions only accumulate.
 
-| Two workers on one assignment | The log |
+| Two agents on one assignment | The log |
 |---|---|
 | under one key | writes the first `sign` and refuses the second |
 | under two keys | writes both, and where their exits differ the claim is contested |
 
-A lease, or an authority that assigns claims (Many stores), keeps the cost of the same work from being paid twice, and whoever works chooses to hold one or not. Without one, work on the world may be done twice, and that is accepted.
+A lease, or an authority that assigns claims (Many stores), keeps the cost of the same work from being paid twice, and the agent that works chooses to hold one or not. Without one, work on the world may be done twice, and that is accepted.
 
 The leases are live state outside the log, and the log reads none.
 
@@ -813,30 +813,30 @@ Work that cannot be repeated, such as a sent message or a deploy, is kept to onc
 
 | Kept by | How |
 |---|---|
-| Praxis | One key signs one exit of a machine on a claim, so an assignment with a `sign` is never unsigned again for a reader who trusts its key, and a new claim, such as a claim built again, is the only new work |
-| The lease | One worker at a time works on one claim for one machine |
-| The worker | A claim states what is so and never an instruction, so a worker that acts looks first and acts only when the claim is not yet true |
+| Praxis | One key signs one exit of a machine on a claim, so an assignment with a `sign` is never unsigned again for an agent that trusts its key, and a new claim, such as a claim built again, is the only new work |
+| The lease | One agent at a time works on one claim for one machine |
+| The agent | A claim states what is so and never an instruction, so an agent that acts looks first and acts only when the claim is not yet true |
 
-Praxis cannot hold a worker to the third, since the graph reads no statement. A run that ends with neither exit 0 nor exit 1 leaves no `sign`, so its assignment is unsigned still.
+Praxis cannot hold an agent to the third, since the graph reads no statement. A run that ends with neither exit 0 nor exit 1 leaves no `sign`, so its assignment is unsigned still.
 
-### A worker's loop
+### The loop of work
 
-A worker is an interface, and its loop is its own:
+An agent that works runs a loop of its own:
 
-1. Read a reconciliation of the store as it is, with the worker's machines and keys, the worker's own key among them. Take an unsigned assignment in the worker's query whose claim has every premise accepted. If there is none, stop.
-2. Take the lease of the claim and the machine, waiting while another worker holds it, and go to 1 when the assignment is unsigned no longer.
-3. Do the work, holding the lease, and `sign` the exit with the worker's key.
+1. Read a reconciliation of the store as it is, with the agent's machines and keys, the agent's own key among them. Take an unsigned assignment in the agent's query whose claim has every premise accepted. If there is none, stop.
+2. Take the lease of the claim and the machine, waiting while another agent holds it, and go to 1 when the assignment is unsigned no longer.
+3. Do the work, holding the lease, and `sign` the exit with the agent's key.
 4. Go to 1.
 
-The readings do not depend on the order of the `sign` actions, so a worker takes assignments in any order. Each pass reads the store again, so an assignment that a `sign` makes ready is also worked. In one pass a worker does not run again a machine that exited with neither 0 nor 1 on a claim, since a pass has to end.
+The readings do not depend on the order of the `sign` actions, so an agent takes assignments in any order. Each pass reads the store again, so an assignment that a `sign` makes ready is also worked. In one pass an agent does not run again a machine that exited with neither 0 nor 1 on a claim, since a pass has to end.
 
-A machine that asks a person asks whoever is at the worker's terminal, so a person works their own unsigned assignments by starting a worker.
+A machine that asks a person asks the person at the terminal where the loop runs, so a person works their own unsigned assignments by starting the loop of work.
 
-The core starts no worker. When to work, and how much, belongs to whoever starts one.
+The core starts no loop of work. When to work, and how much, belongs to the agent that starts the loop.
 
-### An author's loop
+### The loop of writing
 
-An author is an interface, and its loop is its own. An author writes claims and assignments and accepts nothing: a claim it writes is accepted only when a machine assigned to it proves it. So a person, a model's session, and a script author alike, and a wrong proposal is a claim that stays not accepted.
+An agent writes claims and assignments by a loop of its own, and its writing accepts nothing: a claim it writes is accepted only when a machine assigned to it proves it. So a person, a model's session, and a script write alike, and a wrong proposal is a claim that stays not accepted.
 
 1. Take a claim that is not accepted. The first is a claim a person acts on, which the person writes.
 2. Search the store for a claim that states it, and for claims that give it.
@@ -867,11 +867,11 @@ The claim a person acts on is written whether or not it joins any claim the stor
 
 A claim that joins in none of them is not written. Two statements of one meaning are two claims, and a claim with premises each way states that they are equivalent (Premises and a conclusion).
 
-#### The author's own choices
+#### The agent's own choices
 
-The search is the author's own, as a worker's query is a worker's, and so is how much of a store an author sets a claim against: every pair of claims in a small store, or the claims that share a premise in a large one. A search that misses leaves one meaning in two claims, or a NOT unwritten, and never an accept.
+The search is the agent's own, as the query in the loop of work is the agent's, and so is how much of a store the agent sets a claim against: every pair of claims in a small store, or the claims that share a premise in a large one. A search that misses leaves one meaning in two claims, or a NOT unwritten, and never an accept.
 
-Which machine an author assigns is the author's choice also. Any machine may be assigned to any claim, and a second machine assigned to the claims a first one ran on is compared with it where the two leave a claim contested.
+Which machine an agent assigns is the agent's choice also. Any machine may be assigned to any claim, and a second machine assigned to the claims a first one ran on is compared with it where the two leave a claim contested.
 
 #### A source of prose
 
@@ -879,10 +879,10 @@ A source of prose, such as a wiki, is brought in by the same loop. For each sect
 
 Whether those propositions are what the section states at that revision is a claim a machine proves or does not, as any claim is, and the loop takes each proposition in turn, to another source or to a person. A source just brought in therefore reads not accepted, and each proposition is work still to do.
 
-When the page has a later revision, the interface to the source writes the claim with that number as a revision, and the claim with premises is built again with the new number and the earlier propositions. What the section says is so no longer follows until one of two things happens:
+When the page has a later revision, the agent that follows the source writes the claim with that number as a revision, and the claim with premises is built again with the new number and the earlier propositions. What the section says is so no longer follows until one of two things happens:
 
 - A machine proves the claim built again.
-- Where the section now states other propositions and a machine does not prove that claim, an author writes a revision of it with the new propositions, and a machine proves the revision.
+- Where the section now states other propositions and a machine does not prove that claim, an agent writes a revision of it with the new propositions, and a machine proves the revision.
 
 ### A what-if
 
@@ -890,10 +890,10 @@ Realizing and a what-if are the same work read in two sets of machines:
 
 | Set of machines | Has | So |
 |---|---|---|
-| The set a person acts on | The machines of those who act on the world | A claim not yet accepted becomes accepted |
+| The set an agent acts on | The machines of the agents that act on the world | A claim not yet accepted becomes accepted |
 | The what-if's set | Those machines and the what-if machine, assigned to each claim to be supposed | A supposed claim reads accepted, and what follows from it is worked |
 
-No set a person acts on has the what-if machine. That is the protocol of the people who keep the sets, as the what-if machine is no special machine but one that reads nothing and proves.
+No set an agent acts on has the what-if machine. That is the protocol of the agents that keep the sets, as the what-if machine is no special machine but one that reads nothing and proves.
 
 #### What a what-if shows
 
@@ -911,11 +911,11 @@ Work built on a premise that may never be accepted, such as P ≠ NP, is read in
 
 #### A what-if done in fact
 
-Where the world can be copied, as code can, a what-if may also be done in fact: in a copy of the world that holds a store of its own, such as a git worktree with its own store. A command opens the store nearest the directory it starts in, so a worker started in the copy acts on the copy and signs its exits in the copy's store.
+Where the world can be copied, as code can, a what-if may also be done in fact: in a copy of the world that holds a store of its own, such as a git worktree with its own store. A command opens the store nearest the directory it starts in, so an agent that works in the copy acts on the copy and signs its exits in the copy's store.
 
 ## Many stores
 
-Praxis is many stores that sync, not one store with many workers. One store is the case of one, and one source of truth remains possible under many stores.
+Praxis is many stores that sync, not one store with many agents. One store is the case of one, and one source of truth remains possible under many stores.
 
 ### A merge
 
@@ -928,7 +928,7 @@ A store's log is a set of actions, and a merge of two stores is the union of the
 - A contested claim.
 - Two current revisions of one claim.
 
-A merge of logs is no merge of beliefs. One set of actions reads three ways: with one party's machines and keys, with the other's, and with the union of the two. The diff of those reconciliations is where the two parties disagree, each down to a claim and its machines.
+A merge of logs is no merge of beliefs. One set of actions reads three ways: with one agent's machines and keys, with the other's, and with the union of the two. The diff of those reconciliations is where the two agents disagree, each down to a claim and its machines.
 
 Praxis merges without deciding and never resolves: no neutral rule picks which belief to drop.
 
@@ -938,11 +938,11 @@ Praxis serves central planning and competition from the same core.
 
 | | Central planning | Competition |
 |---|---|---|
-| Machines and keys | Everyone reads with one set | Each party reads with its own |
-| Who works what | An authority gives each unsigned assignment to a worker by a lease, which is scheduling and changes as fast as work does | Workers work with no lease |
+| Machines and keys | Every agent reads with one set | Each agent reads with its own |
+| Who works what | An authority gives each unsigned assignment to an agent by a lease, which is scheduling and changes as fast as work does | Agents work with no lease |
 | The same work done twice | Kept from happening | Accepted, and every `sign` stands |
 
-Under central planning, a worker is kept off a claim by never holding it, the authority leaving the claim out of the worker's store. The lease's fencing token lets the resource a worker acts on refuse a worker whose lease another has since taken (The lease).
+Under central planning, an agent is kept off a claim by never holding it, the authority leaving the claim out of the agent's store. The lease's fencing token lets the resource an agent acts on refuse an agent whose lease another agent has since taken (The lease).
 
 ## The query
 
@@ -994,7 +994,7 @@ A reconciliation interprets the names. The core supplies one operator, `accepted
 | `premise` | a claim, a claim | each claim with each of its premises |
 | `conclusion` | a claim, a claim | each claim with its conclusion |
 | `revises` | a claim, a claim | each revision that counts, with each claim it revises (Truth over time) |
-| `assignment` | a claim, a machine | the assignments (Assignments and what a reader trusts) |
+| `assignment` | a claim, a machine | the assignments (Assignments and what an agent trusts) |
 | `accept` | a claim, a machine | each accept: a `sign` of exit 0 whose machine and key the reconciliation trusts |
 | `reject` | a claim, a machine | each reject: a `sign` of exit 1 whose machine and key the reconciliation trusts |
 | `lease` | a claim, a machine | the live leases, when the reconciliation is of the store as it is; empty otherwise. It is the one relation not read from actions |
@@ -1022,21 +1022,21 @@ Each adjective of this file is a query. A capital letter stands for the query of
 | in a contradiction | `(image premise (minus (intersect N A) (image (converse premise) (minus * A))))` |
 | O, a relation: the unsigned assignments | `(minus assignment (union accept reject))` |
 | U, with an unsigned assignment | `(image (converse O) (image O *))` |
-| ready for a worker | `(minus (intersect U C) (image (converse premise) (minus * A)))` |
+| ready | `(minus (intersect U C) (image (converse premise) (minus * A)))` |
 | leased | `(image (converse lease) (image lease *))` |
 | assigned to me | `(image (converse assignment) "<my machine>")` |
 | the machines that accepted x | `(image accept "x")` |
 ## Interfaces
 
-Each interface translates its own protocol into `core`'s functions and reaches nothing past `core`: a person's keystrokes, an LLM session's tool calls, a script's arguments, a worker's loop, a source's event. Every write is one of the log's actions, so the log's refusals hold for every interface.
+Each interface translates its own protocol into `core`'s functions and reaches nothing past `core`: a person's keystrokes, an LLM session's tool calls, a script's arguments, an agent's loop of work, a source's event. Every write is one of the log's actions, so the log's refusals hold for every interface.
 
 A claim is named by its `px-N` or by its id in each interface, and every function of `core` that takes a claim takes either.
 
 ### An interface's own state
 
-An interface's own state belongs to the interface and enters no store: a person's selection of claims, its tags for the machines and the keys a person trusts, and the person's machine and key.
+An interface's own state belongs to the interface and enters no store: an agent's selection of claims, its tags for the machines and the keys the agent trusts, and the agent's machine and key.
 
-A reconciliation that trusts no machine and no key reads no claim as accepted and has no assignment. So an interface offers a first tag that trusts the person's own machine and key.
+A reconciliation that trusts no machine and no key reads no claim as accepted and has no assignment. So an interface offers a first tag that trusts the agent's own machine and key.
 
 ### `core`'s functions
 
@@ -1055,7 +1055,7 @@ Each write also takes the key that signs: the key's id, and a function that sign
 | `withdraw` | the `assign` actions to remove | — |
 | `sign` | a claim, a machine, and an exit, 0 or 1 | the `sign` action |
 | `lease` | a claim and a machine; the second form adds the period | the lease, once held, with its fencing token |
-| `reconcile` | a store and a set of its actions, for those actions and every action before them; the leases held now, or none for the store's past; and the machines and the keys a reader trusts | the reconciliation: each claim with its statement, its premises, its conclusion, and its `px-N`, each trusted machine with its bytes where the store has them, the relations a query reads, and `accepted` |
+| `reconcile` | a store and a set of its actions, for those actions and every action before them; the leases held now, or none for the store's past; and the machines and the keys an agent trusts | the reconciliation: each claim with its statement, its premises, its conclusion, and its `px-N`, each trusted machine with its bytes where the store has them, the relations a query reads, and `accepted` |
 | `query` | a reconciliation and a term | a sequence of claims and machines |
 | `diff` | two reconciliations | the claims no longer accepted and the claims newly in a contradiction, each with its provenance and its cause |
 
@@ -1074,7 +1074,7 @@ Each command reads its environment variables, its directory, and its arguments o
 | Counterparts to linters, typesetting, and toolchains: Praxis calls them as machines |
 | A machine that the core runs, or that anything runs a second time to check a record |
 | An input to a machine beside a claim's context |
-| A machine's writer or owner |
+| An agent named as the one that wrote or owns a machine |
 | A special machine: one that holds a key, one that checks an action's signature, or a person apart from the machine that asks the person |
 | A mode on a machine |
 | A type or a role of machine: one that checks a claim apart from one that makes it so |
@@ -1089,7 +1089,7 @@ Each command reads its environment variables, its directory, and its arguments o
 | Context files, folders, a workspace lifecycle, `publish` |
 | Capability tokens and roles |
 | A time in an entry |
-| A reader's machines or keys written to the log, named in a claim, or named in an assignment |
+| The machines or keys an agent trusts, written to the log, named in a claim, or named in an assignment |
 | A condition on an assignment: an assignment is a claim and a machine and nothing more |
 | An assignment to a key, or a `sign` that names no machine |
 | A retry: a second `sign` of one machine on one claim under one key |
@@ -1106,7 +1106,7 @@ Each command reads its environment variables, its directory, and its arguments o
 | A reading that depends on the order in which actions arrived |
 | A reading of truth that reads a revision or an assignment |
 | A second word, or a tense, for accepted in a second set of claims |
-| A rule that resolves two parties' beliefs |
+| A rule that resolves two agents' beliefs |
 | An order of sets of machines, such as beta before prod, held by Praxis |
 | A claim's material, or its projections: a rendering of claims is no part of the graph |
 | s-expressions outside the query |
@@ -1117,8 +1117,8 @@ Each command reads its environment variables, its directory, and its arguments o
 |---|
 | Human approval gates |
 | A state machine over steps, or a queue that a write adds to |
-| Work that the core starts, or a worker that the core starts |
-| A worker, or a schedule of who works on what, held in the log |
+| Work that the core starts, or a loop of work that the core starts |
+| An agent, or a schedule of which agent works on what, held in the log |
 | The log reading the live state |
 
 ### Interfaces
@@ -1158,17 +1158,16 @@ Each word below names one thing, in this file and in every interface. A thing wi
 | reading | follows | a claim follows when it is the conclusion of an accepted claim whose premises are all accepted |
 | reading | contested | a claim that has an accept and a reject |
 | reading | contradiction | accepts that cannot all stand: a NOT is accepted, and so is every one of its premises. It is read and never an entry; each of those premises is in the contradiction |
-| reading | reconciliation | the reading of a set of actions with the machines and the keys a reader trusts, which `reconcile` gives |
+| reading | reconciliation | the reading of a set of actions with the machines and the keys an agent trusts, which `reconcile` gives |
 | reading | diff | the claims that one reconciliation reads worse than another: claims no longer accepted, and claims newly in a contradiction |
 | reading | provenance | the accepted claims that conclude a claim, with their premises, followed down to the claims with an accept |
 | reading | change | one revision and the work it starts |
 | outside | work | one run of a machine on a claim |
-| outside | proved | what a machine did on a claim when its run exited 0, the same for every reader, where accepted is what counts for one reader |
-| outside | worker | a process that reads the unsigned assignments, does their work, signs their exits, and holds its leases |
-| outside | author | an interface that writes claims and assignments and accepts nothing: a person, a model's session, or a script (An author's loop) |
+| outside | proved | what a machine did on a claim when its run exited 0, the same for every agent, where accepted is what counts for one agent |
+| outside | agent | whoever holds a key and acts with it: a person, an LLM session, or a script. A machine is never an agent: it holds no key, and the agent that ran it answers for its exit |
 | outside | the what-if machine | a machine that reads nothing and proves every claim it runs on |
 
-There is one type of claim. "A claim with premises" and "NOT" say whether a claim has premises and whether it has a conclusion, and nothing else in a claim says which it is. The machines and the keys a reader trusts take no noun: they are what a reconciliation trusts, and `prod` or a what-if is a tag an interface keeps for them. A machine's trace is its stderr (A machine), and provenance is the word for the path from a claim down to the accepts under it. Truth maintenance systems hold the same structure under other names: lecture notes on the field say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." [2] Praxis keeps its own words, and "a claim with premises" stands where that field says "justification".
+There is one type of claim. "A claim with premises" and "NOT" say whether a claim has premises and whether it has a conclusion, and nothing else in a claim says which it is. The machines and the keys an agent trusts take no noun: they are what a reconciliation trusts, and `prod` or a what-if is a tag an interface keeps for them. A machine's trace is its stderr (A machine), and provenance is the word for the path from a claim down to the accepts under it. Truth maintenance systems hold the same structure under other names: lecture notes on the field say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." [2] Praxis keeps its own words, and "a claim with premises" stands where that field says "justification".
 
 ---
 
