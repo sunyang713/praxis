@@ -6,7 +6,7 @@ This plugin connects a session of Claude Code or Codex to a [Praxis](../README.m
 |---|---|
 | The MCP server, `praxis mcp` | Gives a session two tools: `query` reads the store, and `mutate` writes claims and assignments to it |
 | The skill `write` | Has a session write claims by the loop of writing in [SPEC](../SPEC.md), and set each new claim against the claims the store holds: a session is an agent that writes claims and assignments, and its writing accepts nothing |
-| The skill `bring-in` | Brings a document in: its bytes become one claim, its propositions are checked against it both ways, and a what-if reads where it contradicts itself or the store |
+| The skill `ingest` | Ingests a document: its bytes become one claim, its propositions are checked against it both ways, and a what-if reads where it contradicts itself or the store |
 | The skill `read` | Has a session answer from the store: what is accepted and why, and what is contested or in a contradiction |
 | The skill `work` | Has a session trust the installed machines and run `praxis work` |
 | The skill `what-if` | Has a session read what would follow from a claim without accepting it |

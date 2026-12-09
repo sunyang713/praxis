@@ -1,9 +1,9 @@
 ---
-name: bring-in
-description: Bring a document into a Praxis store, so that where it contradicts itself or the store comes up. Its bytes become one claim, the propositions it states become claims checked against it both ways, each proposition is set against every claim the store holds, and a what-if reads the document as accepted. Use when the person hands over a document, a design doc, a wiki page, notes, or any file of prose.
+name: ingest
+description: Ingest a document into a Praxis store, so that where it contradicts itself or the store comes up. Its bytes become one claim, the propositions it states become claims checked against it both ways, each proposition is set against every claim the store holds, and a what-if reads the document as accepted. Use when the person hands over a document, a design doc, a wiki page, notes, or any file of prose.
 ---
 
-# Bringing a document in
+# Ingesting a document
 
 A document describes a world outside itself, so the store never takes it as true. Its bytes are one claim, which states that what the document says is so, and no machine the person relies on proves it. The propositions it states are claims of their own, each checked against the document, and together checked to state all of it. Each proposition is then set against every claim the store holds. A what-if reads the document as accepted, so its contradictions, with itself and with the store, come up there and nowhere else.
 

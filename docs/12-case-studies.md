@@ -65,7 +65,7 @@ A claim about a source names the source's own number, in a premise or in its own
 | Manufacturing | Lot 7 meets its specification | The lot's test record | The lot |
 | Service health | 99.99% of release 8's requests are OK and under 100ms | The metrics | The release |
 
-Code is its own subject, so reading the code at a commit proves what the code does. A wiki page describes a world outside itself, so `entails` proves only that the page states the proposition, and the proposition follows where the page is accepted, or supposed in a what-if. The skill `bring-in` and SPEC's section on a source of prose give the whole shape.
+Code is its own subject, so reading the code at a commit proves what the code does. A wiki page describes a world outside itself, so `entails` proves only that the page states the proposition, and the proposition follows where the page is accepted, or supposed in a what-if. The skill `ingest` and SPEC's section on a source of prose give the whole shape.
 
 ## Environments
 

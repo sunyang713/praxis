@@ -60,7 +60,7 @@ A repository enters the store as one claim: the commit at a branch's tip, whose 
 
 A claim about the code names the repository's folder in its own words, as an absolute path between backticks, such as ``In the repository at `<folder>`, the function `run` takes a lease``. Git's machine finds the repository by that path and reads the files of the commit in the premise.
 
-A document, in a repository or anywhere else, enters by the skill `bring-in`: its bytes are one claim, its propositions are claims checked against it both ways, and a what-if reads it as accepted.
+A document, in a repository or anywhere else, enters by the skill `ingest`: its bytes are one claim, its propositions are claims checked against it both ways, and a what-if reads it as accepted.
 
 ## The machines
 

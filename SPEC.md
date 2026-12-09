@@ -879,7 +879,7 @@ Which machine an agent assigns is the agent's choice also. Any machine may be as
 
 #### A source of prose
 
-A source of prose, such as a wiki page or a design document, is brought in by the same loop. Its bytes at one version are one claim, which states that what the source says is so. A source describes a world outside itself, so reading the source proves only that the source states a proposition, and never the proposition.
+A source of prose, such as a wiki page or a design document, is ingested by the same loop. Its bytes at one version are one claim, which states that what the source says is so. A source describes a world outside itself, so reading the source proves only that the source states a proposition, and never the proposition.
 
 The loop writes the propositions the source states, each a statement that stands alone, and two kinds of claim with premises, each assigned to a machine that reads its context:
 

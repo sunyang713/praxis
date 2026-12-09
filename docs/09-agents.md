@@ -9,7 +9,7 @@ The folder [`plugin/`](../plugin) is a plugin for Claude Code and for Codex. Its
 | Skill | A session reaches for it when |
 |---|---|
 | `praxis:write` | It learns or decides something worth keeping: it writes the claim, the premises that give it, and each new claim set against the claims the store holds, by the loop of writing in SPEC |
-| `praxis:bring-in` | It is handed a document: the document's bytes become one claim, the propositions it states are checked against it both ways, and a what-if reads where it contradicts itself or the store |
+| `praxis:ingest` | It is handed a document: the document's bytes become one claim, the propositions it states are checked against it both ways, and a what-if reads where it contradicts itself or the store |
 | `praxis:read` | A question may already be answered in the store: what is accepted and why, what is contested, and what is in a contradiction |
 | `praxis:work` | Claims wait for a machine: it trusts the installed machines and runs `praxis work` |
 | `praxis:what-if` | It is to read what would follow from a claim without accepting it |
