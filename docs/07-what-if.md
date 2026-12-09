@@ -4,7 +4,7 @@ A what-if supposes a claim and reads what follows, without the supposition enter
 
 ## Supposing a new claim
 
-The what-if machine accepts the supposed claim, and a worker with the second tag judges what the supposition leads to:
+The what-if machine proves the supposed claim, and a worker with the second tag runs the machines on what the supposition leads to:
 
 ```sh
 praxis claim "Each node serves 8,000 requests a second"
@@ -48,4 +48,4 @@ The machines assigned to the revised claim are assigned to its revision too, so 
 
 ## What stands afterward
 
-Every verdict a what-if gains from a machine other than the what-if machine stands on its exact claim, and counts in any tag that trusts that machine and your key.
+Every `sign` a what-if gains from a machine other than the what-if machine stands on its exact claim, and counts in any tag that trusts that machine and your key.

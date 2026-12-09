@@ -1,4 +1,4 @@
-use crate::entry::{self, Action, Claim, Type, Verdict};
+use crate::entry::{self, Action, Claim, Type};
 use crate::store::log::{self, Log};
 use crate::store::{Conn, Store, cas};
 use crate::{Error, Refusal, Result};
@@ -369,7 +369,7 @@ pub fn sign(
     store: &mut Store,
     claim: &str,
     machine: &Machine,
-    verdict: Verdict,
+    exit: entry::Exit,
     by: &Key<'_>,
 ) -> Result<String> {
     one(store, by, |conn, log| {
@@ -414,7 +414,7 @@ pub fn sign(
             (false, true) => Ok(Type::Sign {
                 claim,
                 machine,
-                verdict,
+                exit,
             }),
         }
     })

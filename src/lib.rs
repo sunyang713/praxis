@@ -5,8 +5,8 @@ pub mod tui;
 pub mod work;
 
 use praxis_core::{
-    Key, Machine, Name, Reconciliation, Store, Term, Type, Verdict, context, last, lease, leases,
-    query, reconcile, sign,
+    Key, Machine, Name, Reconciliation, Store, Term, Type, context, last, lease, leases, query,
+    reconcile, sign,
 };
 use ssh_key::{HashAlg, PublicKey};
 use std::collections::BTreeSet;
@@ -150,22 +150,19 @@ pub fn without(read: &Reconciliation, id: &str) -> Vec<(&'static str, BTreeSet<S
 
 pub fn counted(read: &Reconciliation, machine: &str) -> String {
     let contested = read.sets.get("contested").cloned().unwrap_or_default();
-    let by = |verdicts: &BTreeSet<(String, String)>| -> BTreeSet<String> {
-        verdicts
+    let by = |signed: &BTreeSet<(String, String)>| -> BTreeSet<String> {
+        signed
             .iter()
-            .filter(|(_, judge)| judge == machine)
+            .filter(|(_, of)| of == machine)
             .map(|(claim, _)| claim.clone())
             .collect()
     };
     let (accepts, rejects) = (by(&read.accept), by(&read.reject));
     format!(
-        "{}, {}, and {} on contested claims",
+        "{} and {}, {} of them on contested claims",
         plural(accepts.len(), "accept"),
         plural(rejects.len(), "reject"),
-        plural(
-            accepts.intersection(&contested).count() + rejects.intersection(&contested).count(),
-            "verdict"
-        )
+        accepts.intersection(&contested).count() + rejects.intersection(&contested).count()
     )
 }
 
@@ -254,7 +251,7 @@ pub fn unaccepted(read: &Reconciliation, tag: &str, id: &str) -> Vec<String> {
             }
         })
         .collect();
-    let judges: Vec<String> = read
+    let assigned: Vec<String> = read
         .assignment
         .iter()
         .filter(|(on, _)| on == id)
@@ -263,9 +260,9 @@ pub fn unaccepted(read: &Reconciliation, tag: &str, id: &str) -> Vec<String> {
                 "the machine {} {} it",
                 abbrev(&pair.1),
                 if read.reject.contains(pair) {
-                    "rejected"
+                    "did not prove"
                 } else {
-                    "has not judged"
+                    "has not run on"
                 }
             )
         })
@@ -324,15 +321,15 @@ pub fn unaccepted(read: &Reconciliation, tag: &str, id: &str) -> Vec<String> {
         }
     } else {
         awaited(entry.premises.iter().collect())
-            .filter(|_| !judges.is_empty())
+            .filter(|_| !assigned.is_empty())
             .map(|awaited| format!("a worker takes it up once {awaited}"))
             .into_iter()
             .collect()
     };
-    if judges.is_empty() {
+    if assigned.is_empty() {
         vec!["no machine is assigned to it".to_owned()]
     } else {
-        judges
+        assigned
     }
     .into_iter()
     .chain(follows)
@@ -629,7 +626,7 @@ pub fn worked(
             let stated =
                 context(&read.claims, &claim).ok_or_else(|| format!("no claim {claim}"))?;
             let outcome = match read.bytes.get(&machine) {
-                None => "no verdict, the store holds no bytes of the machine".to_owned(),
+                None => "no sign, the store holds no bytes of the machine".to_owned(),
                 Some(bytes) => {
                     let held = lease(store, &claim, &machine)?;
                     let again = crate::read(store, &last(store)?, &BTreeSet::new(), &trusted)?;
@@ -645,20 +642,18 @@ pub fn worked(
                             worker.terminal,
                             &held.file,
                         )?;
-                        let signed = |store: &mut Store, verdict: Verdict| {
+                        let signed = |store: &mut Store, exit: praxis_core::Exit| {
                             by(worker.me, |by| {
-                                sign(store, &claim, &Machine::Hash(machine.clone()), verdict, by)
+                                sign(store, &claim, &Machine::Hash(machine.clone()), exit, by)
                             })
                         };
                         let said = match ran.end {
-                            End::Exit(0) => {
-                                signed(store, Verdict::Accept).map(|_| "accepted".to_owned())?
-                            }
-                            End::Exit(1) => {
-                                signed(store, Verdict::Reject).map(|_| "rejected".to_owned())?
-                            }
+                            End::Exit(0) => signed(store, praxis_core::Exit::Proved)
+                                .map(|_| "proved".to_owned())?,
+                            End::Exit(1) => signed(store, praxis_core::Exit::NotProved)
+                                .map(|_| "not proved".to_owned())?,
                             end @ (End::Exit(_) | End::Signal(_) | End::Timeout) => {
-                                format!("no verdict, {end}")
+                                format!("no sign, {end}")
                             }
                         };
                         let trace = String::from_utf8_lossy(&ran.trace);

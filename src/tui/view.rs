@@ -2,7 +2,7 @@ use super::{
     CLAIMS, Drawn, FIELDS, KEYS, Mode, Pane, Purpose, RENDERINGS, Shift, State, Time, active,
     directed, screen, shapes, side,
 };
-use praxis_core::{Action, Reconciliation, Relation, Set, Term, Type, Verdict, query};
+use praxis_core::{Action, Reconciliation, Relation, Set, Term, Type, query};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Constraint, Layout, Margin, Rect};
@@ -25,10 +25,10 @@ const PHASE: Style = Style::new().add_modifier(Modifier::SLOW_BLINK);
 const FAILED: Style = Style::new().fg(Color::Red);
 const WORK: [&str; 3] = ["leased", "ready", "unsigned"];
 
-fn ended(verdict: Verdict) -> &'static str {
-    match verdict {
-        Verdict::Accept => "accept",
-        Verdict::Reject => "reject",
+fn ended(exit: praxis_core::Exit) -> &'static str {
+    match exit {
+        praxis_core::Exit::Proved => "proved",
+        praxis_core::Exit::NotProved => "not proved",
     }
 }
 
@@ -445,14 +445,11 @@ fn reference(
 }
 
 fn paired(wide: &Reconciliation, pair: &(String, String)) -> String {
-    let signed: Vec<&str> = [
-        (Verdict::Accept, &wide.accept),
-        (Verdict::Reject, &wide.reject),
-    ]
-    .into_iter()
-    .filter(|(_, pairs)| pairs.contains(pair))
-    .map(|(verdict, _)| ended(verdict))
-    .collect();
+    let signed: Vec<&str> = [("accept", &wide.accept), ("reject", &wide.reject)]
+        .into_iter()
+        .filter(|(_, pairs)| pairs.contains(pair))
+        .map(|(word, _)| word)
+        .collect();
     if signed.is_empty() {
         if wide.lease.contains(pair) {
             "leased"
@@ -541,7 +538,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
         line: Vec::new(),
         content: Content::Member(to.to_owned()),
     };
-    let judged = |pair: &(String, String)| Span::raw(format!(" {:<9}", paired(wide, pair)));
+    let tallied = |pair: &(String, String)| Span::raw(format!(" {:<9}", paired(wide, pair)));
     let near = side(&state.read, member);
     let assigns: BTreeSet<String> = reconciliation
         .actions
@@ -610,7 +607,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                             if within {
                                 Vec::new()
                             } else {
-                                vec![judged(&pair)]
+                                vec![tallied(&pair)]
                             },
                         )
                     };
@@ -641,7 +638,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                 }),
         )
         .chain(field(
-            "signed verdict".to_owned(),
+            "sign".to_owned(),
             reconciliation
                 .actions
                 .iter()
@@ -650,7 +647,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                     Type::Sign {
                         claim: on,
                         machine,
-                        verdict,
+                        exit,
                     } if on == member || machine == member => Some(refer(
                         if on == member { machine } else { on },
                         vec![Span::styled(
@@ -658,7 +655,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                             DIM,
                         )],
                         vec![
-                            Span::raw(format!(" {:<6}", ended(*verdict))),
+                            Span::raw(format!(" {:<10}", ended(*exit))),
                             Span::raw(
                                 if reconciliation.machines.contains(machine)
                                     && reconciliation.keys.contains(&action.key)
@@ -737,7 +734,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                 }
                 (true, false) => Vec::new(),
                 (false, _) => field(
-                    "verdicts".to_owned(),
+                    "accepts and rejects".to_owned(),
                     vec![text(vec![Span::raw(crate::counted(
                         reconciliation,
                         member,
@@ -814,12 +811,12 @@ fn change(state: &State, action: &Action) -> Vec<Span<'static>> {
         Type::Sign {
             claim,
             machine,
-            verdict,
+            exit,
         } => vec![
             label(state, claim),
             Span::raw(" "),
             label(state, machine),
-            Span::raw(format!(" {}", ended(*verdict))),
+            Span::raw(format!(" {}", ended(*exit))),
         ],
         Type::Assign { claim, machine } => vec![
             label(state, claim),
@@ -963,7 +960,7 @@ impl Widget for &State {
             .title(match self.run() {
                 super::Run::Idle => " activity ",
                 super::Run::Working => " activity: working ",
-                super::Run::Asking => " activity: a accepts, r rejects, Esc gives no verdict ",
+                super::Run::Asking => " activity: y proves it, n does not, Esc signs nothing ",
             });
         let tracing = traced.inner(activity).inner(Margin {
             horizontal: 1,

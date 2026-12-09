@@ -8,7 +8,7 @@ A NOT is written where an incompatibility is known before the work that would me
 
 | Field | NOT | Its machine | The contradiction arrives when |
 |---|---|---|---|
-| Law | {the firm represents A, the firm represents B}, A suing B | The conflict-of-interest check | Intake accepts the second client |
+| Law | {the firm represents A, the firm represents B}, A suing B | The conflict-of-interest check | "The firm represents B" is accepted |
 | Medicine | {the patient takes warfarin, the patient takes high-dose aspirin} | The pharmacy's interaction table | The second prescription is accepted |
 | Accounting | {Bob requested payment P, Bob approved payment P} | The separation-of-duties rule | Bob's approval is accepted |
 | Calendars | {Alice is in New York at 3pm, Alice is in London at 3pm} | A calendar | The second booking is accepted |
@@ -21,19 +21,19 @@ A hospital asks what would follow if it prescribed aspirin to a patient on warfa
 | Step | In the set that has the what-if machine | Accepted there | Reading |
 |---|---|---|---|
 | 0 | The pharmacist's accept of "the patient takes warfarin" counts | Warfarin | Nothing |
-| 1 | The what-if machine accepts "the patient takes high-dose aspirin" | Warfarin, aspirin | Nothing: the NOT has no verdict |
-| 2 | Every premise of the NOT is accepted, so a worker takes up its assignment, and the interaction table accepts it | Warfarin, aspirin, the NOT | A contradiction |
+| 1 | The what-if machine proves "the patient takes high-dose aspirin" | Warfarin, aspirin | Nothing: the NOT has no `sign` |
+| 2 | Every premise of the NOT is accepted, so a worker takes up its assignment, and the interaction table proves it | Warfarin, aspirin, the NOT | A contradiction |
 
 The set the hospital acts on never has the what-if machine, so in it the aspirin is not accepted, and nothing is prescribed.
 
 ## Approvals
 
-Approvals are claims, and people judge through machines. So the controls that matter need no gate, and the one that does not has no place:
+Approvals are claims, and people prove claims through machines. So the controls that matter need no gate, and the one that does not has no place:
 
 | Practice | In Praxis |
 |---|---|
 | Separation of duties: the person who requests is not the one who approves | The NOT {Bob requested P, Bob approved P} |
-| Dual control: two people both accept | Two people's machines assigned to one claim, both trusted with their keys, both accepting |
+| Dual control: two people both approve | Two people's machines assigned to one claim, both trusted with their keys, both proving it |
 | The same approval again in each environment | None: a person's accept counts in every reconciliation that trusts the person's machine and key |
 
 ## Shipping code
@@ -42,13 +42,13 @@ Shipping code is the same work everywhere. "Commit A runs" is one claim, assigne
 
 | Machine | Does | Signed by |
 |---|---|---|
-| Beta's deployer | Makes the claim so in beta, and accepts | The deployer's key |
-| Prod's deployer | Makes the claim so in prod, and accepts | The deployer's key |
-| A health check | Finds the claim so or not, and accepts or rejects | Its worker's key |
+| Beta's deployer | Makes the claim so in beta, and proves it | The deployer's key |
+| Prod's deployer | Makes the claim so in prod, and proves it | The deployer's key |
+| A health check | Finds the claim so or not, and proves it or does not | Its worker's key |
 
 When a deployer and the health check disagree, the claim is contested. That is a broken release read directly, with no state of its own.
 
-The way back is a new claim that pins the release, such as "release 8 runs commit Z", and not a restatement of the earlier claim. Restating "commit Z runs" gives that earlier claim, on which the machine of prod's deployer already has a signed verdict, so its assignment is not unsigned and there is no work. A claim about the world that can become untrue again pins itself, as a premise pins the code at a commit.
+The way back is a new claim that pins the release, such as "release 8 runs commit Z", and not a restatement of the earlier claim. Restating "commit Z runs" gives that earlier claim, on which the machine of prod's deployer already has a `sign`, so its assignment is not unsigned and there is no work. A claim about the world that can become untrue again pins itself, as a premise pins the code at a commit.
 
 ## Sources
 
@@ -74,7 +74,7 @@ A difference between two sets of machines is always a difference in their machin
 | A load test in staging and not in prod | Prod's set does not have the load tester's machine |
 | A deploy to us-west and to us-east | Two deployers, each with a machine and a key |
 | A deploy in two waves | A worker that works a query for the first wave, and later a query for the second |
-| A scanner that judges a claim in beta and not in prod, while prod trusts the scanner for other claims | A second scanner, whose bytes skip that check, in prod's set |
+| A scanner that runs on a claim in beta and not in prod, while prod trusts the scanner for other claims | A second scanner, whose bytes skip that check, in prod's set |
 
 ## A tracker
 

@@ -7,12 +7,12 @@ fn main() -> ExitCode {
         .bytes()
         .collect::<std::io::Result<Vec<u8>>>()
         .and_then(|context| {
-            praxis_machines::judge(
+            praxis_machines::prove(
                 &context,
                 "claude-opus-5-5",
                 "low",
                 praxis_machines::premised,
-                "follows judges a claim with premises",
+                "follows proves a claim with premises",
             )
         })
         .unwrap_or_else(|e| (2, format!("follows: {e}")));

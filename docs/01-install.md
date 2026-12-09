@@ -35,7 +35,7 @@ With Homebrew, `$PREFIX` is the directory that `brew --prefix praxis` prints. Ho
 
 ## Upgrading
 
-`brew upgrade --fetch-HEAD sunyang713/praxis/praxis` builds the latest commit again, as `make install` does in a clone. An upgrade replaces the files above and changes no store and no tag. A store keeps the bytes of each machine it was given, so the earlier machines keep their assignments and their verdicts, and the new files judge nothing until each is written as a revision. Before an upgrade, `shasum -a 256 $PREFIX/libexec/praxis/*` prints the hash of each installed machine, and [A changed machine](05-machines.md#a-changed-machine) gives the command that follows it.
+`brew upgrade --fetch-HEAD sunyang713/praxis/praxis` builds the latest commit again, as `make install` does in a clone. An upgrade replaces the files above and changes no store and no tag. A store keeps the bytes of each machine it was given, so the earlier machines keep their assignments and their `sign` actions, and the new files run on nothing until each is written as a revision. Before an upgrade, `shasum -a 256 $PREFIX/libexec/praxis/*` prints the hash of each installed machine, and [A changed machine](05-machines.md#a-changed-machine) gives the command that follows it.
 
 ## Requirements
 

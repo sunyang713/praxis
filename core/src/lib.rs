@@ -9,7 +9,7 @@ mod store;
 mod write;
 
 pub use context::context;
-pub use entry::{Action, Claim, Line, Type, Verdict};
+pub use entry::{Action, Claim, Exit, Line, Type};
 pub use query::{Name, Order, Relation, Set, Term, Unknown, query};
 pub use reconcile::{
     Cause, Provenance, Reason, Reconciliation, Worse, accepted, diff, provenance, reconcile,
@@ -104,7 +104,7 @@ impl fmt::Display for Refusal {
                 claim,
             } => write!(
                 f,
-                "the key {key} has already signed a verdict of the machine {machine} on the claim {claim}"
+                "the key {key} has already signed an exit of the machine {machine} on the claim {claim}"
             ),
             Self::NoAssign { machine, claim } => write!(
                 f,

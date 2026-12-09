@@ -162,7 +162,7 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                 ))
                 .map_or_else(Input::Failed, Input::Told),
             ),
-            Some(Effect::Judge(claim)) => shell
+            Some(Effect::Prove(claim)) => shell
                 .person
                 .clone()
                 .and_then(|me| {

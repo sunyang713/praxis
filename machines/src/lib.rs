@@ -9,23 +9,22 @@ pub struct Context {
     pub conclusion: Option<Vec<u8>>,
 }
 
-pub const ASKED: &str = "You judge one claim. Give your reasons, then your verdict. Accept only \
-                         when you are sure, and reject when you cannot tell.";
-
-const VERDICTS: [(&str, u8); 2] = [("accept", 0), ("reject", 1)];
+pub const ASKED: &str = "You are asked whether one claim is proved. Give your reasons, then say \
+                         whether the claim is proved: true only when you are sure, and false when \
+                         it is not or when you cannot tell.";
 
 #[derive(Deserialize)]
 struct Reply {
     is_error: bool,
     duration_ms: u64,
     num_turns: u64,
-    structured_output: Judged,
+    structured_output: Answer,
 }
 
 #[derive(Deserialize)]
-struct Judged {
+struct Answer {
     reasons: String,
-    verdict: String,
+    proved: bool,
 }
 
 fn record(rest: &[u8]) -> Option<(&str, &[u8], &[u8])> {
@@ -78,7 +77,7 @@ pub fn checkout(
     then: impl FnOnce(&Path) -> std::io::Result<(u8, String)>,
 ) -> std::io::Result<(u8, String)> {
     std::fs::create_dir(dir)?;
-    let judged =
+    let ran =
         (|| -> std::io::Result<(u8, String)> {
             let mut archive = Command::new("git")
                 .args(["-C", repository, "archive", "--format=tar", commit])
@@ -108,7 +107,7 @@ pub fn checkout(
             }
         })();
     let removed = std::fs::remove_dir_all(dir);
-    judged.and_then(|judged| removed.map(|()| judged))
+    ran.and_then(|ran| removed.map(|()| ran))
 }
 
 pub fn premised(claim: &Context) -> Option<String> {
@@ -121,16 +120,17 @@ pub fn premised(claim: &Context) -> Option<String> {
         claim.conclusion.as_ref().map_or_else(
             || {
                 format!(
-                    "{ASKED} The claim is that its premises are not all true together. Accept \
-                     when the premises cannot all hold, and reject when they can.\n\n{premises}"
+                    "{ASKED} The claim is that its premises are not all true together. It is \
+                     proved when the premises cannot all hold, and not proved when they can.\
+                     \n\n{premises}"
                 )
             },
             |conclusion| {
                 format!(
                     "{ASKED} The claim is that its premises give its conclusion. Take every \
-                     premise as true. Accept when the conclusion follows from the premises by \
-                     themselves, adding no fact that no premise states, and reject when it does \
-                     not.\n\n{premises}Conclusion: {}\n",
+                     premise as true. It is proved when the conclusion follows from the premises \
+                     by themselves, adding no fact that no premise states, and not proved when \
+                     it does not.\n\n{premises}Conclusion: {}\n",
                     String::from_utf8_lossy(conclusion)
                 )
             },
@@ -149,9 +149,9 @@ pub fn ask(
         "type": "object",
         "properties": {
             "reasons": {"type": "string"},
-            "verdict": {"enum": VERDICTS.map(|(word, _)| word)},
+            "proved": {"type": "boolean"},
         },
-        "required": ["reasons", "verdict"],
+        "required": ["reasons", "proved"],
         "additionalProperties": false,
     });
     let mut claude = Command::new("claude")
@@ -180,25 +180,24 @@ pub fn ask(
         .as_ref()
         .ok()
         .filter(|reply| ended.status.success() && !reply.is_error)
-        .and_then(|reply| {
-            VERDICTS
-                .iter()
-                .find(|(word, _)| *word == reply.structured_output.verdict)
-                .map(|(word, code)| {
-                    (
-                        *code,
-                        format!(
-                            "{}\n{word}\n{model} at {effort} effort: {} ms, turns {}",
-                            reply.structured_output.reasons, reply.duration_ms, reply.num_turns
-                        ),
-                    )
-                })
+        .map(|reply| {
+            let (code, word) = match reply.structured_output.proved {
+                true => (0, "proved"),
+                false => (1, "not proved"),
+            };
+            (
+                code,
+                format!(
+                    "{}\n{word}\n{model} at {effort} effort: {} ms, turns {}",
+                    reply.structured_output.reasons, reply.duration_ms, reply.num_turns
+                ),
+            )
         })
         .unwrap_or_else(|| {
             (
                 2,
                 format!(
-                    "{}\nno verdict: claude {}, {}",
+                    "{}\nno answer: claude {}, {}",
                     String::from_utf8_lossy(&ended.stdout),
                     ended.status,
                     reply.as_ref().map_or_else(
@@ -210,15 +209,15 @@ pub fn ask(
         }))
 }
 
-pub fn judge(
+pub fn prove(
     context: &[u8],
     model: &str,
     effort: &str,
     question: impl FnOnce(&Context) -> Option<String>,
-    judges: &str,
+    proves: &str,
 ) -> std::io::Result<(u8, String)> {
     match self::context(context).as_ref().and_then(question) {
         Some(asked) => ask(model, effort, "", Path::new("."), &asked),
-        None => Ok((2, judges.to_owned())),
+        None => Ok((2, proves.to_owned())),
     }
 }

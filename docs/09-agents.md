@@ -49,9 +49,9 @@ SPEC's author "writes claims and assignments and accepts nothing", and a session
 
 | The session | Does |
 |---|---|
-| Writes | The claim you act on, in your words, the premises that give it, and an assignment of each claim to a machine that can judge it |
+| Writes | The claim you act on, in your words, the premises that give it, and an assignment of each claim to a machine that can prove it |
 | Signs | With your key, since it runs as you |
-| Assigns your machine | To each statement that only you can judge, by the hash that the first line of each reply names as your machine |
+| Assigns your machine | To each statement that only you can prove, by the hash that the first line of each reply names as your machine |
 | Leaves to you | Trusting a machine, and starting a worker: `mutate` writes neither |
 
-A claim the session writes is accepted only when a machine assigned to it accepts it, so a wrong proposal stays not accepted. [Doing the work](06-working.md) covers the worker and the claims that wait for you, and [Machines](05-machines.md#trusting-a-machine) covers trust.
+A claim the session writes is accepted only when a machine assigned to it proves it, so a wrong proposal stays not accepted. [Doing the work](06-working.md) covers the worker and the claims that wait for you, and [Machines](05-machines.md#trusting-a-machine) covers trust.

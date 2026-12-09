@@ -22,9 +22,9 @@ praxis query accepted
 `praxis work` prints a line for each assignment it worked, with the first eight digits of the machine's hash:
 
 ```text
-px-1 7778955c: accepted
-px-2 7778955c: rejected
-px-3 7778955c: no verdict, exit 2
+px-1 7778955c: proved
+px-2 7778955c: not proved
+px-3 7778955c: no sign, exit 2
 ```
 
 ## What each command did
@@ -36,9 +36,9 @@ Each command writes actions to the log, changes the reader's tag, or reads:
 | `cat > sum` and `chmod +x sum` | The file `sum`, outside any store | A machine: `cat` writes the script, and `chmod +x` lets the system run it |
 | `praxis claim --store . "2 + 2 = 4"` | A `claim` action | `.praxis/` in the directory, and the claim px-1; every later command finds this store the way git finds `.git` |
 | `praxis claim`, twice more | Two `claim` actions | px-2 and px-3 |
-| `praxis assign`, three times | Three `assign` actions | `sum` is to judge each claim |
+| `praxis assign`, three times | Three `assign` actions | `sum` is to run on each claim |
 | `praxis trust sum` | The tag `default`, outside the store | The tag trusts `sum` and the key in `~/.ssh` |
-| `praxis work` | Two `sign` actions | `sum` accepts px-1 and rejects px-2, and gives no verdict on px-3, so nothing is signed for px-3 |
+| `praxis work` | Two `sign` actions | `sum` proves px-1, does not prove px-2, and exits 2 on px-3, so nothing is signed for px-3 |
 | `praxis query accepted` | Nothing | `px-1 [accepted] 2 + 2 = 4` |
 
 ## The machine
@@ -50,7 +50,7 @@ statement 9
 2 + 2 = 4
 ```
 
-The machine exits 0 to accept, 1 to reject, and 2 for a statement that is no sum, which leaves the assignment of px-3 unsigned. [SPEC's section on machines](../SPEC.md#a-machine) states the whole contract.
+The machine exits 0 when it proves the claim, 1 when it does not, and 2 for a statement that is no sum, which leaves the assignment of px-3 unsigned. [SPEC's section on machines](../SPEC.md#a-machine) states the whole contract.
 
 ## The store in the terminal
 
@@ -63,15 +63,15 @@ The machine exits 0 to accept, 1 to reject, and 2 for a statement that is no sum
  px-2 2 + 2 = 5                          │  2 + 2 = 4
  px-3 The sky is green      ready        │
                                          │  assignment     7778955c  3 clai… bytes trusted accept
-                                         │  signed verdict key df50f73c 7778955c  3 c… accept counts
+                                         │  sign           key df50f73c 7778955c  3 c… proved     counts
                                          │  history        2a8a01c0 claim    px-1 2 + 2 = 4
                                          │                 8086f465 assign   px-1 to 7778955c
-                                         │                 7f9d80bd sign     px-1 7778955c accept
+                                         │                 7f9d80bd sign     px-1 7778955c proved
  current                                 │
  , . tag default  [ ] live 3a17da2a                                     1 of 3 · ? keys
 ```
 
-px-1 reads accepted. px-2 has no word beside it: `sum` rejected it, and the list has no word for a claim that is only not accepted. px-3 reads ready, since its assignment has no verdict and a worker would take it up. The history lines are the actions that name the claim, each by the first digits of its id; the ids of your actions and of your key differ from these, since your key signs them.
+px-1 reads accepted. px-2 has no word beside it: `sum` did not prove it, and the list has no word for a claim that is only not accepted. px-3 reads ready, since its assignment has no `sign` and a worker would take it up. The history lines are the actions that name the claim, each by the first digits of its id; the ids of your actions and of your key differ from these, since your key signs them.
 
 The line above the last names the query, here `current`, and the last line names the tag and the action the store is read at. Ten keys are enough to start:
 
@@ -83,9 +83,9 @@ The line above the last names the query, here `current`, and the last line names
 | `n` | Narrows the list to a named set, such as `unsigned` or `accepted` |
 | `C` | Writes a new claim |
 | `M` | Assigns a machine to the claim |
-| `A` | Has you judge the claim yourself |
+| `A` | Has you answer the claim yourself |
 | `W` | Runs a worker on the claims on screen |
 | `?` | Lists every key |
 | `q` | Quits |
 
-On the machines' side, each line is a machine by the first digits of its hash, with its claims and its verdicts. `yours` marks your own machine, `bytes` a machine whose bytes the store holds, and `trusted` a machine the tag trusts.
+On the machines' side, each line is a machine by the first digits of its hash, with its claims and its `sign` actions. `yours` marks your own machine, `bytes` a machine whose bytes the store holds, and `trusted` a machine the tag trusts.

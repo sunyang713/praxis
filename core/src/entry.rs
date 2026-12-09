@@ -67,16 +67,16 @@ impl From<&[u8]> for Claim {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Verdict {
-    Accept,
-    Reject,
+pub enum Exit {
+    Proved,
+    NotProved,
 }
 
-impl Verdict {
-    pub fn word(self) -> &'static str {
+impl Exit {
+    pub fn code(self) -> &'static str {
         match self {
-            Self::Accept => "accept",
-            Self::Reject => "reject",
+            Self::Proved => "0",
+            Self::NotProved => "1",
         }
     }
 }
@@ -135,7 +135,7 @@ pub enum Type {
     Sign {
         claim: String,
         machine: String,
-        verdict: Verdict,
+        exit: Exit,
     },
 }
 
@@ -173,11 +173,11 @@ pub(crate) fn lines(after: &BTreeSet<String>, r#type: &Type, key: &str) -> Strin
             Type::Sign {
                 claim,
                 machine,
-                verdict,
+                exit,
             } => vec![
                 ("claim", claim.clone()),
                 ("machine", machine.clone()),
-                ("verdict", verdict.word().to_owned()),
+                ("exit", exit.code().to_owned()),
             ],
         })
         .chain([("key", key.to_owned())])
@@ -256,14 +256,14 @@ impl std::str::FromStr for Action {
                         .find(|revision| revision.head() == *head)
                         .zip(all(revised, "revises"))
                         .map(|(revision, revises)| Type::Revise { revision, revises }),
-                        ("sign", [("claim", claim), ("machine", machine), ("verdict", said)]) => {
-                            [Verdict::Accept, Verdict::Reject]
+                        ("sign", [("claim", claim), ("machine", machine), ("exit", code)]) => {
+                            [Exit::Proved, Exit::NotProved]
                                 .into_iter()
-                                .find(|verdict| verdict.word() == *said)
-                                .map(|verdict| Type::Sign {
+                                .find(|exit| exit.code() == *code)
+                                .map(|exit| Type::Sign {
                                     claim: (*claim).to_owned(),
                                     machine: (*machine).to_owned(),
-                                    verdict,
+                                    exit,
                                 })
                         }
                         ("assign", [("claim", claim), ("machine", machine)]) => {

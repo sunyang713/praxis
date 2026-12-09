@@ -12,14 +12,14 @@ The `praxis` command writes claims and assignments, does work, and reads a store
 | `praxis claim --premise <claim>...` | A NOT: a claim that its premises are not all true |
 | `praxis revise "<statement>" --revises <claim>...` | A revision of the claims it revises; the premises and conclusion forms of `claim` work here too |
 | `praxis revise --machine <file> --revises <machine>...` | A revision of a machine, which takes over the earlier machine's assignments; each of your tags that trusts the earlier machine then trusts the new one too |
-| `praxis assign <claim> <machine file or hash>` | An assignment: the machine is to judge the claim |
+| `praxis assign <claim> <machine file or hash>` | An assignment: the machine is to run on the claim |
 | `praxis withdraw <assign action>...` | The end of the assignments that the named `assign` actions made |
 
 ## Working
 
 | Command | Does |
 |---|---|
-| `praxis work [QUERY]` | Runs each trusted machine on its ready claims, and signs each verdict; a query narrows the claims |
+| `praxis work [QUERY]` | Runs each trusted machine on its ready claims, and signs each exit 0 or 1; a query narrows the claims |
 | `praxis trust <machine or key>...` | Adds machines and keys to a tag |
 | `praxis distrust <machine or key>...` | Removes machines and keys from a tag |
 

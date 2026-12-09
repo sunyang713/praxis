@@ -69,7 +69,7 @@ pub enum Effect {
     Work(Vec<String>),
     Trust(Vec<String>),
     Distrust(String),
-    Judge(String),
+    Prove(String),
     Answer(String),
     Quit,
 }
@@ -1626,11 +1626,11 @@ const KEYS: &[Binding] = &[
         shift: false,
         label: "A",
         group: "write",
-        help: "judge the claim yourself",
+        help: "prove the claim yourself",
         transition: |state| {
             state.live(|state| {
                 state.on(CLAIMS, |state, x| match state.run() {
-                    Run::Idle => (state, vec![Effect::Judge(x)]),
+                    Run::Idle => (state, vec![Effect::Prove(x)]),
                     Run::Working | Run::Asking => state.told("a run is working already"),
                 })
             })
@@ -1858,8 +1858,8 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                     if state.run() == Run::Asking =>
                 {
                     let answer = match key.code {
-                        KeyCode::Char('a') => vec![Effect::Answer("accept".to_owned())],
-                        KeyCode::Char('r') => vec![Effect::Answer("reject".to_owned())],
+                        KeyCode::Char('y') => vec![Effect::Answer("yes".to_owned())],
+                        KeyCode::Char('n') => vec![Effect::Answer("no".to_owned())],
                         KeyCode::Esc => vec![Effect::Answer(String::new())],
                         _other => Vec::new(),
                     };

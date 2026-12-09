@@ -48,13 +48,13 @@ fn main() -> ExitCode {
         let mut terminal = OpenOptions::new().read(true).write(true).open("/dev/tty")?;
         write!(
             terminal,
-            "\nPraxis asks {name} to judge this claim:\n\n{claim}\naccept or reject? "
+            "\nPraxis asks {name} whether this claim holds:\n\n{claim}\nyes or no? "
         )?;
         let mut answer = String::new();
         BufReader::new(&terminal).read_line(&mut answer)?;
         Ok(match (whole, answer.trim()) {
-            (true, "accept" | "a") => 0,
-            (true, "reject" | "r") => 1,
+            (true, "yes" | "y") => 0,
+            (true, "no" | "n") => 1,
             _ => 2,
         })
     })();

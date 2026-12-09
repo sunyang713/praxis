@@ -1,7 +1,7 @@
 use std::io::{Read, Write};
 use std::process::{Command, ExitCode, Stdio};
 
-const JUDGES: &str = "git judges a claim with premises, one of which is a commit, whose other \
+const PROVES: &str = "git proves a claim with premises, one of which is a commit, whose other \
                       words name between backticks the folder of a repository that holds the \
                       commit";
 
@@ -77,14 +77,15 @@ fn main() -> ExitCode {
                             let named = format!(
                                 "The current directory holds the files of commit {id} of the \
                                  repository at {folder}, and that commit is a premise of the \
-                                 claim: read the files, and judge the claim of that code."
+                                 claim: read the files, and say whether the claim is proved of \
+                                 that code."
                             );
                             let asked = conclusion.as_ref().map_or_else(
                                 || {
                                     format!(
                                         "{} The claim is that its premises are not all true \
-                                         together. {named} Accept when the other premises cannot \
-                                         all hold of that code, and reject when they \
+                                         together. {named} It is proved when the other premises \
+                                         cannot all hold of that code, and not proved when they \
                                          can.\n\n{premised}",
                                         praxis_machines::ASKED
                                     )
@@ -92,9 +93,9 @@ fn main() -> ExitCode {
                                 |conclusion| {
                                     format!(
                                         "{} The claim is that its premises give its conclusion. \
-                                         {named} Take every other premise as true. Accept when \
-                                         the conclusion holds of that code with the other \
-                                         premises, and reject when it does \
+                                         {named} Take every other premise as true. It is proved \
+                                         when the conclusion holds of that code with the other \
+                                         premises, and not proved when it does \
                                          not.\n\n{premised}Conclusion: {conclusion}\n",
                                         praxis_machines::ASKED
                                     )
@@ -115,13 +116,13 @@ fn main() -> ExitCode {
                             looked
                                 .iter()
                                 .filter_map(|(_, held)| held.as_ref().err().cloned())
-                                .chain([JUDGES.to_owned()])
+                                .chain([PROVES.to_owned()])
                                 .collect::<Vec<_>>()
                                 .join("\n"),
                         )),
                     }
                 }
-                _ => Ok((2, JUDGES.to_owned())),
+                _ => Ok((2, PROVES.to_owned())),
             }
         })
         .unwrap_or_else(|e| (2, format!("git: {e}")));

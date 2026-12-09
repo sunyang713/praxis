@@ -4,14 +4,14 @@ A person revises a fleet's size from 100 nodes to 10, and the store shows what t
 
 ## The change
 
-The fleet's graph has five statements and two claims with premises, which the diagrams draw as rounded boxes. Two machines judge:
+The fleet's graph has five statements and two claims with premises, which the diagrams draw as rounded boxes. Two machines run on its claims:
 
 | Machine | Assigned to |
 |---|---|
 | The calculator, a machine that computes | Each claim with premises |
 | The person's machine, which asks the person | The fleet's size |
 
-The reader trusts both machines, the person's key, and the worker's key. A worker runs the calculator on each of its unsigned assignments whose premises are accepted, and signs each verdict.
+The reader trusts both machines, the person's key, and the worker's key. A worker runs the calculator on each of its unsigned assignments whose premises are accepted, and signs each exit 0 or 1.
 
 Each of t0 to t3 is the store after the actions its step names, and each reading is among the current claims.
 
@@ -23,10 +23,10 @@ Every claim is accepted.
 flowchart LR
   N["The fleet has 100 nodes"]:::acc
   R["Each node serves 1,000 requests a second"]:::acc
-  K1(["claim with premises: accepted by the calculator"]):::acc
+  K1(["claim with premises: proved by the calculator"]):::acc
   C["Capacity is 100,000"]:::acc
   P["Peak load is 60,000"]:::acc
-  K2(["claim with premises: accepted by the calculator"]):::acc
+  K2(["claim with premises: proved by the calculator"]):::acc
   H["The fleet serves peak load"]:::acc
   N --> K1
   R --> K1
@@ -41,13 +41,13 @@ Green is accepted.
 
 ### t1: the person revises the fleet's size
 
-The person writes "the fleet has 10 nodes" as a revision that revises "the fleet has 100 nodes", and accepts it. In the same write, the claim with premises that named the earlier claim is built again with the revision.
+The person writes "the fleet has 10 nodes" as a revision that revises "the fleet has 100 nodes", and proves it through their own machine. In the same write, the claim with premises that named the earlier claim is built again with the revision.
 
 | Claim | Reads | Because |
 |---|---|---|
 | "The fleet has 100 nodes" | Revised | Its revision is accepted, so the revision counts |
 | The claim with premises that named it | Current, and concludes nothing | Its own revision is not accepted yet, and its premise is revised |
-| That claim, built again with "10 nodes" | Unsigned | The calculator's assignment applies to it, and it has no signed verdict |
+| That claim, built again with "10 nodes" | Unsigned | The calculator's assignment applies to it, and it has no `sign` |
 | "Capacity is 100,000" and "The fleet serves peak load" | Not accepted | No claim that concludes them has all its premises accepted |
 
 Among every claim, each is accepted as before.
@@ -56,11 +56,11 @@ Among every claim, each is accepted as before.
 flowchart LR
   N["The fleet has 10 nodes: the person's revision"]:::acc
   R["Each node serves 1,000 requests a second"]:::acc
-  K1(["claim with premises: accepted by the calculator, its premise '100 nodes' revised"]):::acc
+  K1(["claim with premises: proved by the calculator, its premise '100 nodes' revised"]):::acc
   K1b(["built again with '10 nodes': unsigned"]):::que
   C["Capacity is 100,000"]:::off
   P["Peak load is 60,000"]:::acc
-  K2(["claim with premises: accepted by the calculator"]):::acc
+  K2(["claim with premises: proved by the calculator"]):::acc
   H["The fleet serves peak load"]:::off
   R --> K1
   K1 --> C
@@ -79,17 +79,17 @@ Green is accepted, gray is not accepted, and yellow has an unsigned assignment. 
 
 ### t2: the capacity is revised
 
-The calculator judges the claim built again and rejects it, since 10 × 1,000 is not 100,000.
+The calculator runs on the claim built again and does not prove it, since 10 × 1,000 is not 100,000.
 
-A person or a worker then writes two claims: "capacity is 10,000", as a revision of the conclusion, and the claim with premises that concludes it, as a revision of the rejected claim. The calculator accepts that claim with premises.
+A person or a worker then writes two claims: "capacity is 10,000", as a revision of the conclusion, and the claim with premises that concludes it, as a revision of the claim the calculator did not prove. The calculator proves that claim with premises.
 
-The claim with premises accepted at t0 now has an accepted revision, through the rejected one, and is revised. The next claim with premises named the earlier capacity, so it is built again, and its assignment is unsigned.
+The claim with premises accepted at t0 now has an accepted revision, through the one the calculator did not prove, and is revised. The next claim with premises named the earlier capacity, so it is built again, and its assignment is unsigned.
 
 ```mermaid
 flowchart LR
   N["The fleet has 10 nodes: the person's revision"]:::acc
   R["Each node serves 1,000 requests a second"]:::acc
-  K1(["claim with premises: accepted by the calculator"]):::acc
+  K1(["claim with premises: proved by the calculator"]):::acc
   C["Capacity is 10,000: a revision"]:::acc
   P["Peak load is 60,000"]:::acc
   K2(["built again with 'capacity is 10,000': unsigned"]):::que
@@ -109,20 +109,20 @@ Green is accepted, gray is not accepted, and yellow has an unsigned assignment.
 
 ### t3: the change ends
 
-The calculator judges that claim and rejects it, since 10,000 is below 60,000. A person or a worker writes the NOT of the capacity, the peak load, and "the fleet serves peak load", since the three are not all true, and assigns the calculator to it.
+The calculator runs on that claim and does not prove it, since 10,000 is below 60,000. A person or a worker writes the NOT of the capacity, the peak load, and "the fleet serves peak load", since the three are not all true, and assigns the calculator to it.
 
-The reading then depends on whether a machine ever accepted "the fleet serves peak load" itself. The first case is that it was only ever a conclusion. It is no longer accepted, so no worker takes up the NOT: the NOT has no verdict, and the reconciliation has no contradiction. No unsigned assignment has every premise accepted, and the change has ended.
+The reading then depends on whether a machine ever proved "the fleet serves peak load" itself. The first case is that it was only ever a conclusion. It is no longer accepted, so no worker takes up the NOT: the NOT has no `sign`, and the reconciliation has no contradiction. No unsigned assignment has every premise accepted, and the change has ended.
 
 ```mermaid
 flowchart LR
   N["The fleet has 10 nodes: the person's revision"]:::acc
   R["Each node serves 1,000 requests a second"]:::acc
-  K1(["claim with premises: accepted by the calculator"]):::acc
+  K1(["claim with premises: proved by the calculator"]):::acc
   C["Capacity is 10,000: a revision"]:::acc
   P["Peak load is 60,000"]:::acc
-  K2(["built again: rejected by the calculator"]):::off
+  K2(["built again: not proved by the calculator"]):::off
   H["The fleet serves peak load"]:::off
-  X(["the NOT of the three: no verdict"]):::off
+  X(["the NOT of the three: no sign"]):::off
   N --> K1
   R --> K1
   K1 --> C
@@ -138,18 +138,18 @@ flowchart LR
 
 Green is accepted and gray is not accepted. A dashed arrow is the conclusion of a claim that is not accepted.
 
-The second case is that the person has also accepted "the fleet serves peak load" through their own machine. It then stays accepted from t0 to t3. Every premise of the NOT is then accepted, so a worker takes up its assignment, the calculator accepts it, and the reconciliation has a contradiction.
+The second case is that the person has also proved "the fleet serves peak load" through their own machine. It then stays accepted from t0 to t3. Every premise of the NOT is then accepted, so a worker takes up its assignment, the calculator proves it, and the reconciliation has a contradiction.
 
 ```mermaid
 flowchart LR
   N["The fleet has 10 nodes: the person's revision"]:::acc
   R["Each node serves 1,000 requests a second"]:::acc
-  K1(["claim with premises: accepted by the calculator"]):::acc
+  K1(["claim with premises: proved by the calculator"]):::acc
   C["Capacity is 10,000: a revision"]:::acc
   P["Peak load is 60,000"]:::acc
-  K2(["built again: rejected by the calculator"]):::off
-  H["The fleet serves peak load: accepted by the person"]:::acc
-  X(["the NOT of the three: accepted by the calculator"]):::acc
+  K2(["built again: not proved by the calculator"]):::off
+  H["The fleet serves peak load: proved by the person"]:::acc
+  X(["the NOT of the three: proved by the calculator"]):::acc
   Z["contradiction: read, not stored"]:::bad
   N --> K1
   R --> K1
@@ -170,7 +170,7 @@ Green is accepted, gray is not accepted, and red is the contradiction.
 
 ### Before and after
 
-| Claim | t0 | t3, a conclusion only | t3, also accepted by the person |
+| Claim | t0 | t3, a conclusion only | t3, also proved by the person |
 |---|---|---|---|
 | The fleet has 100 nodes | accepted | revised by its revision | revised by its revision |
 | Capacity is 100,000 | accepted | revised by its revision | revised by its revision |
@@ -178,16 +178,16 @@ Green is accepted, gray is not accepted, and red is the contradiction.
 
 ## The diff's provenance
 
-The diff of the store at t0 and at t3 holds "the fleet serves peak load", and the claim's provenance leads from it down to the cause. With the claim also accepted by the person, the provenance ends at four claims, and "the fleet has 10 nodes" is the revision the person made at t1.
+The diff of the store at t0 and at t3 holds "the fleet serves peak load", and the claim's provenance leads from it down to the cause. With the claim also proved by the person, the provenance ends at four claims, and "the fleet has 10 nodes" is the revision the person made at t1.
 
 ```mermaid
 flowchart TB
   Z["in the diff: The fleet serves peak load"]:::bad
-  X(["the NOT of the three: accepted by the calculator"]):::acc
-  H["The fleet serves peak load: accepted by the person"]:::acc
+  X(["the NOT of the three: proved by the calculator"]):::acc
+  H["The fleet serves peak load: proved by the person"]:::acc
   P["Peak load is 60,000"]:::acc
   C["Capacity is 10,000: a conclusion"]:::acc
-  K1(["claim with premises: accepted by the calculator"]):::acc
+  K1(["claim with premises: proved by the calculator"]):::acc
   R["Each node serves 1,000 requests a second"]:::acc
   N["The fleet has 10 nodes: revised at t1"]:::chg
   Z --> X
@@ -244,6 +244,6 @@ The what-if made real:
 ```text
 > do it
 
-The fleet has 10 nodes        accepted by: the scaling crew
-Each node serves 8,000        rejected by: the load test
+The fleet has 10 nodes        proved by: the scaling crew
+Each node serves 8,000        not proved by: the load test
 ```

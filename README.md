@@ -1,6 +1,6 @@
 # <picture><source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-dark.svg"><img src="brand/wordmark.svg" alt="Praxis" height="36"></picture>
 
-Praxis is the language of knowledge and work. A claim is true or false, and until something checks it, it is a task. Praxis records claims, has a machine judge each one, and computes what follows.
+Praxis is the language of knowledge and work. A claim is true or false, and until something checks it, it is a task. Praxis records claims, has a machine run on each one, and computes what follows.
 
 ```mermaid
 flowchart BT
@@ -27,8 +27,8 @@ flowchart BT
 
 - Each box is a claim, and each ⇒ says that its premises give its conclusion.
 - A NOT says that its premises are not all true: Alice is not in two cities on one day.
-- A machine judges every claim: a calendar, a booking system, a script, a model, or a program that asks a person.
-- A claim that no machine has accepted is work to do.
+- A machine runs on every claim: a calendar, a booking system, a script, a model, or a program that asks a person.
+- A claim that no machine has proved is work to do.
 
 Planning already uses this logic, mostly unwritten, and Praxis writes it down.
 
@@ -44,7 +44,7 @@ Praxis signs every action with an SSH key in `~/.ssh`. [Installing](docs/01-inst
 
 ## Try it
 
-A machine is any program that exits 0 to accept a claim and 1 to reject it. This one checks sums:
+A machine is any program that exits 0 when it proves a claim and 1 when it does not. This one checks sums:
 
 ```sh
 cat > sum <<'EOF'
@@ -61,8 +61,8 @@ praxis work
 ```
 
 ```text
-px-1 7778955c: accepted
-px-2 7778955c: rejected
+px-1 7778955c: proved
+px-2 7778955c: not proved
 ```
 
 `praxis tui` shows the store. [A first store](docs/02-first-store.md) explains each command.

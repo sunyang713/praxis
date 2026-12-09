@@ -24,7 +24,7 @@ fn scratch(name: &str) -> PathBuf {
 }
 
 fn model(name: &str, reply: &str) -> PathBuf {
-    let dir = scratch(&format!("praxis-judge-{name}"));
+    let dir = scratch(&format!("praxis-prove-{name}"));
     dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
     std::fs::create_dir_all(&dir).unwrap();
     let claude = dir.join("claude");
@@ -42,10 +42,19 @@ fn model(name: &str, reply: &str) -> PathBuf {
     dir
 }
 
-fn replied(verdict: &str) -> String {
+enum Answer {
+    Proved,
+    NotProved,
+}
+
+fn replied(answer: Answer) -> String {
     format!(
         "echo '{{\"is_error\":false,\"duration_ms\":1300,\"num_turns\":2,\"structured_output\":\
-         {{\"reasons\":\"3 and 4 share no factor\",\"verdict\":\"{verdict}\"}}}}'"
+         {{\"reasons\":\"3 and 4 share no factor\",\"proved\":{}}}}}'",
+        match answer {
+            Answer::Proved => "true",
+            Answer::NotProved => "false",
+        }
     )
 }
 
@@ -70,18 +79,18 @@ fn run(machine: &str, path: impl AsRef<std::ffi::OsStr>, context: &str) -> (Opti
 }
 
 #[test]
-fn follows_asks_the_model_with_no_tools_and_reads_the_verdict_from_the_replys_schema() {
-    let accepts = model("accepts", &replied("accept"));
+fn follows_asks_the_model_with_no_tools_and_reads_whether_it_proved_from_the_replys_schema() {
+    let proving = model("proving", &replied(Answer::Proved));
     assert_eq!(
-        run(FOLLOWS, &accepts, GIVES),
+        run(FOLLOWS, &proving, GIVES),
         (
             Some(0),
-            "3 and 4 share no factor\naccept\nclaude-opus-5-5 at low effort: 1300 ms, turns 2\n"
+            "3 and 4 share no factor\nproved\nclaude-opus-5-5 at low effort: 1300 ms, turns 2\n"
                 .to_owned()
         ),
         "the model's reasons are the machine's trace"
     );
-    let asked = std::fs::read_to_string(accepts.join("asked")).unwrap();
+    let asked = std::fs::read_to_string(proving.join("asked")).unwrap();
     assert!(
         asked.contains("premises give its conclusion")
             && asked.ends_with(
@@ -90,7 +99,7 @@ fn follows_asks_the_model_with_no_tools_and_reads_the_verdict_from_the_replys_sc
             ),
         "{asked}"
     );
-    let args = std::fs::read_to_string(accepts.join("args")).unwrap();
+    let args = std::fs::read_to_string(proving.join("args")).unwrap();
     let (named, schema) = args.rsplit_once("--json-schema\n").unwrap();
     assert_eq!(
         named,
@@ -99,26 +108,26 @@ fn follows_asks_the_model_with_no_tools_and_reads_the_verdict_from_the_replys_sc
          --output-format\njson\n"
     );
     assert_eq!(
-        serde_json::from_str::<serde_json::Value>(schema).unwrap()["properties"]["verdict"],
-        serde_json::json!({"enum": ["accept", "reject"]})
+        serde_json::from_str::<serde_json::Value>(schema).unwrap()["properties"]["proved"],
+        serde_json::json!({"type": "boolean"})
     );
-    let rejects = model("rejects", &replied("reject"));
-    assert_eq!(run(FOLLOWS, &rejects, GIVES).0, Some(1));
+    let unproving = model("unproving", &replied(Answer::NotProved));
+    assert_eq!(run(FOLLOWS, &unproving, GIVES).0, Some(1));
 }
 
 #[test]
 fn follows_asks_of_a_not_whether_its_premises_can_all_hold() {
-    let rejects = model("not", &replied("reject"));
+    let unproving = model("not", &replied(Answer::NotProved));
     assert_eq!(
         run(
             FOLLOWS,
-            &rejects,
+            &unproving,
             "statement 0\npremise 6\nx is 2premise 6\nx is 3"
         )
         .0,
         Some(1)
     );
-    let asked = std::fs::read_to_string(rejects.join("asked")).unwrap();
+    let asked = std::fs::read_to_string(unproving.join("asked")).unwrap();
     assert!(
         asked.contains("not all true together")
             && asked.ends_with("\n\nPremise: x is 2\nPremise: x is 3\n"),
@@ -127,28 +136,28 @@ fn follows_asks_of_a_not_whether_its_premises_can_all_hold() {
 }
 
 #[test]
-fn follows_gives_no_verdict_on_a_claim_with_no_premises_and_asks_no_model() {
-    let accepts = model("unasked", &replied("accept"));
+fn follows_gives_nothing_to_sign_on_a_claim_with_no_premises_and_asks_no_model() {
+    let proving = model("unasked", &replied(Answer::Proved));
     assert_eq!(
-        run(FOLLOWS, &accepts, "statement 9\n2 + 2 = 4"),
-        (Some(2), "follows judges a claim with premises\n".to_owned())
+        run(FOLLOWS, &proving, "statement 9\n2 + 2 = 4"),
+        (Some(2), "follows proves a claim with premises\n".to_owned())
     );
-    assert!(!accepts.join("asked").exists());
+    assert!(!proving.join("asked").exists());
     assert_eq!(
-        run(FOLLOWS, &accepts, "premise 99\nshort\n").0,
+        run(FOLLOWS, &proving, "premise 99\nshort\n").0,
         Some(2),
         "a context off the grammar is no claim"
     );
 }
 
 #[test]
-fn a_run_whose_model_gives_no_verdict_field_gives_no_verdict() {
+fn a_run_whose_model_gives_no_answer_gives_nothing_to_sign() {
     [
-        ("exited", format!("{}\nexit 1", replied("accept"))),
+        ("exited", format!("{}\nexit 1", replied(Answer::Proved))),
         (
             "erred",
             "echo '{\"is_error\":true,\"duration_ms\":28,\"num_turns\":1,\"structured_output\":\
-             {\"reasons\":\"r\",\"verdict\":\"reject\"}}'"
+             {\"reasons\":\"r\",\"proved\":false}}'"
                 .to_owned(),
         ),
         ("prose", "echo 'API Error: 529 overloaded'".to_owned()),
@@ -157,7 +166,7 @@ fn a_run_whose_model_gives_no_verdict_field_gives_no_verdict() {
     .for_each(|(name, reply)| {
         let (code, trace) = run(FOLLOWS, model(name, reply), GIVES);
         assert!(
-            code == Some(2) && trace.contains("no verdict: claude"),
+            code == Some(2) && trace.contains("no answer: claude"),
             "{name}: {code:?} {trace}"
         );
     });
@@ -172,24 +181,24 @@ fn a_run_whose_model_gives_no_verdict_field_gives_no_verdict() {
 
 #[test]
 fn oracle_asks_the_model_with_no_tools_of_a_claim_with_a_statement() {
-    let accepts = model("oracle", &replied("accept"));
-    assert_eq!(run(ORACLE, &accepts, "statement 9\n2 + 2 = 4").0, Some(0));
-    let asked = std::fs::read_to_string(accepts.join("asked")).unwrap();
+    let proving = model("oracle", &replied(Answer::Proved));
+    assert_eq!(run(ORACLE, &proving, "statement 9\n2 + 2 = 4").0, Some(0));
+    let asked = std::fs::read_to_string(proving.join("asked")).unwrap();
     assert!(
         asked.contains("what the claim states is so") && asked.ends_with("\n\nClaim: 2 + 2 = 4\n"),
         "{asked}"
     );
     assert!(
-        std::fs::read_to_string(accepts.join("args"))
+        std::fs::read_to_string(proving.join("args"))
             .unwrap()
             .contains("\n--tools\n\n--restricted\n--safe-mode\n")
     );
-    assert_eq!(run(ORACLE, &accepts, GIVES).0, Some(0));
+    assert_eq!(run(ORACLE, &proving, GIVES).0, Some(0));
     assert_eq!(
-        run(ORACLE, &accepts, "statement 0\nconclusion 1\nc"),
+        run(ORACLE, &proving, "statement 0\nconclusion 1\nc"),
         (
             Some(2),
-            "oracle judges a statement, premises with a conclusion, or a NOT\n".to_owned()
+            "oracle proves a statement, premises with a conclusion, or a NOT\n".to_owned()
         )
     );
 }
@@ -244,7 +253,7 @@ fn searched(fake: &Path, path: &std::ffi::OsStr) -> std::ffi::OsString {
 fn git_asks_the_model_of_the_code_at_the_premises_commit_in_a_folder_it_then_removes() {
     let path = std::env::var_os("PATH").unwrap();
     let (dir, [(first, commit), _]) = repository("premised");
-    let accepts = model("premised", &replied("accept"));
+    let proving = model("premised", &replied(Answer::Proved));
     let conclusion = format!(
         "In the repository at `{}`, run takes no lease",
         dir.display()
@@ -252,7 +261,7 @@ fn git_asks_the_model_of_the_code_at_the_premises_commit_in_a_folder_it_then_rem
     assert_eq!(
         run(
             GIT,
-            searched(&accepts, &path),
+            searched(&proving, &path),
             &[
                 record("statement", ""),
                 record("premise", &commit),
@@ -262,23 +271,23 @@ fn git_asks_the_model_of_the_code_at_the_premises_commit_in_a_folder_it_then_rem
         ),
         (
             Some(0),
-            "3 and 4 share no factor\naccept\nclaude-opus-5-5 at low effort: 1300 ms, turns 2\n"
+            "3 and 4 share no factor\nproved\nclaude-opus-5-5 at low effort: 1300 ms, turns 2\n"
                 .to_owned()
         )
     );
     assert_eq!(
-        std::fs::read_to_string(accepts.join("seen")).unwrap(),
+        std::fs::read_to_string(proving.join("seen")).unwrap(),
         "fn run() {}\n",
         "the model's folder holds the files of the premise's commit, not of master"
     );
-    let folder = std::fs::read_to_string(accepts.join("cwd")).unwrap();
+    let folder = std::fs::read_to_string(proving.join("cwd")).unwrap();
     assert!(!Path::new(folder.trim()).exists(), "{folder}");
-    let args = std::fs::read_to_string(accepts.join("args")).unwrap();
+    let args = std::fs::read_to_string(proving.join("args")).unwrap();
     assert!(
         args.contains("\n--tools\nRead,Grep,Glob\n--restricted\n"),
         "{args}"
     );
-    let asked = std::fs::read_to_string(accepts.join("asked")).unwrap();
+    let asked = std::fs::read_to_string(proving.join("asked")).unwrap();
     assert!(
         asked.contains(&format!("files of commit {first}"))
             && asked.ends_with(&format!("\n\nConclusion: {conclusion}\n")),
@@ -287,11 +296,11 @@ fn git_asks_the_model_of_the_code_at_the_premises_commit_in_a_folder_it_then_rem
 }
 
 #[test]
-fn git_gives_no_verdict_on_a_claim_that_names_no_commit_or_no_folder_that_holds_it() {
+fn git_gives_nothing_to_sign_on_a_claim_that_names_no_commit_or_no_folder_that_holds_it() {
     let path = std::env::var_os("PATH").unwrap();
     let (dir, [(_, commit), _]) = repository("unfound");
-    let unasked = model("unfound", &replied("accept"));
-    let judged = |premise: &str, conclusion: &str| {
+    let unasked = model("unfound", &replied(Answer::Proved));
+    let ran = |premise: &str, conclusion: &str| {
         run(
             GIT,
             searched(&unasked, &path),
@@ -305,16 +314,16 @@ fn git_gives_no_verdict_on_a_claim_that_names_no_commit_or_no_folder_that_holds_
     };
     let named = format!("In the repository at `{}`, run is safe", dir.display());
     assert_eq!(
-        judged("run takes a lease", &named).0,
+        ran("run takes a lease", &named).0,
         Some(2),
         "no premise is a commit"
     );
     assert_eq!(
-        judged(&commit, "run is safe").0,
+        ran(&commit, "run is safe").0,
         Some(2),
         "no words name a folder"
     );
-    let (code, trace) = judged(&commit, "In the repository at `/`, run is safe");
+    let (code, trace) = ran(&commit, "In the repository at `/`, run is safe");
     assert!(
         code == Some(2) && trace.starts_with("/ holds no such commit: "),
         "a folder that holds no such commit: {code:?} {trace}"
@@ -327,7 +336,7 @@ fn git_gives_no_verdict_on_a_claim_that_names_no_commit_or_no_folder_that_holds_
         )
         .0,
         Some(2),
-        "a commit alone is the commit machine's to judge"
+        "a commit alone is the commit machine's to prove"
     );
     assert!(!unasked.join("asked").exists());
 }
@@ -335,7 +344,7 @@ fn git_gives_no_verdict_on_a_claim_that_names_no_commit_or_no_folder_that_holds_
 const COMMIT: &str = "git-commit";
 
 #[test]
-fn git_commit_accepts_a_commit_that_the_key_its_file_ends_with_signed() {
+fn git_commit_proves_a_commit_that_the_key_its_file_ends_with_signed() {
     let path = std::env::var_os("PATH").unwrap();
     let dir = scratch("praxis-commit");
     dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
@@ -419,12 +428,12 @@ fn git_commit_accepts_a_commit_that_the_key_its_file_ends_with_signed() {
                  hold: {signer}\n"
             )
         ),
-        "another key's machine rejects the commit"
+        "another key's machine does not prove the commit"
     );
     assert_eq!(
         run(&factorys, &path, &context(&unsigned)).0,
         Some(1),
-        "a commit with no signature is rejected"
+        "a commit with no signature is not proved"
     );
     assert_eq!(
         run(&factorys, &path, &context(&signed.replace("Run.", "Ran."))).0,
@@ -434,7 +443,7 @@ fn git_commit_accepts_a_commit_that_the_key_its_file_ends_with_signed() {
     assert_eq!(
         run(&factorys, &path, &record("statement", "2 + 2 = 4")).0,
         Some(2),
-        "a statement that is no commit gets no verdict"
+        "a statement that is no commit gets nothing to sign"
     );
     assert_eq!(
         run(COMMIT, &path, &context(&signed)),

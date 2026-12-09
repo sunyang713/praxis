@@ -44,13 +44,13 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
          A revised claim that is accepted stays current until its revision is accepted, and any \
          other revised claim reads revised at once. Each claim that names a revised claim as a \
          premise is built again with the revision as that premise, and each assignment of a \
-         revised claim applies to its revision, so the machines that judged the earlier claims \
-         are to judge the new ones.\n\n\
+         revised claim applies to its revision, so the machines that ran on the earlier claims \
+         are to run on the new ones.\n\n\
          With no statement, no premise, and no --machine, the revision's statement is the bytes of \
          standard input.\n\n\
          A claim revises only claims, each named by its number or its id. With --machine, the \
          file's bytes are a machine that takes over the assignments of each machine named, and a \
-         machine revises only machines that an assignment, a signed verdict, or a revision of the \
+         machine revises only machines that an assignment, a sign, or a revision of the \
          store already names, each named by its hash or by the first digits of it that no other \
          such machine shares. Each of your tags that trusts a revised machine then trusts the new \
          one too.",
@@ -59,7 +59,7 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
         "assign",
         "[--store DIR] [--key FILE] <claim> <machine file or hash>",
         "Writes an assignment and prints its action's id. An assignment is a standing order that \
-         a machine judge a claim and each revision of it.\n\n  \
+         a machine run on a claim and each revision of it.\n\n  \
          praxis assign px-1 ./sum\n\n\
          A machine is any executable. It is named by its file, whose bytes the store then keeps, \
          or by the 64 digits of its hash, for your own machine or a machine whose bytes the store \
@@ -89,15 +89,16 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
         "work",
         "[--store DIR] [--key FILE] [--tag TAG] [QUERY]",
         "Runs a worker for one pass. The worker runs each machine that the tag trusts on each \
-         current claim that is assigned to the machine, has no verdict from it, and has every \
-         premise accepted. It signs each verdict with your key, and it stops when no such claim is left.\n\n\
-         A machine reads the claim on its standard input and gives its verdict as its exit code: \
-         0 accepts, 1 rejects, and any other code gives no verdict. The worker prints a line for \
-         each run, with what the machine wrote to its standard error, and prints nothing to work \
-         when it ran none. A query narrows the claims.\n\n\
+         current claim that is assigned to the machine, has no sign from it, and has every \
+         premise accepted. It signs each run's exit with your key, and it stops when no such claim \
+         is left.\n\n\
+         A machine reads the claim on its standard input and exits 0 when it proves the claim and \
+         1 when it does not; any other exit gives nothing to sign. The worker prints a line for \
+         each run, proved, not proved, or no sign, with what the machine wrote to its standard \
+         error, and prints nothing to work when it ran none. A query narrows the claims.\n\n\
          A machine that asks a person asks at the worker's terminal. So praxis work in a terminal \
-         is how you judge the claims assigned to your own machine: it shows each claim and takes \
-         accept or reject.",
+         is how you prove the claims assigned to your own machine: it shows each claim and takes \
+         yes or no.",
     ),
     (
         "diff",
@@ -119,15 +120,16 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
         "[--key FILE] [--tag TAG] <machine file, machine hash, key file, or key:ID>...",
         "Adds machines and keys to a tag, and prints the tag.\n\n  \
          praxis trust ./sum\n\n\
-         A tag is the machines and the keys whose signed verdicts you count. A signed verdict \
-         counts when the tag trusts both its machine and the key that signed it, and an \
+         A tag is the machines and the keys whose signs you count. A sign counts when the tag \
+         trusts both its machine and the key that signed it: a counted sign of exit 0 is an \
+         accept, and one of exit 1 is a reject, and an \
          assignment counts when the tag trusts its machine. A tag is yours and is in no store, so \
          another reader of the same store may trust other machines and read it otherwise.",
     ),
     (
         "distrust",
         "[--key FILE] [--tag TAG] <machine file, machine hash, key file, or key:ID>...",
-        "Removes machines and keys from a tag, and prints the tag. The verdicts of a machine \
+        "Removes machines and keys from a tag, and prints the tag. The signs of a machine \
          removed from a tag stay in the store and count no longer in that tag.",
     ),
     (
@@ -225,15 +227,17 @@ pub fn page() -> String {
         format!(".SH SYNOPSIS\n.nf\n{}.fi\n", roff(&synopsis)),
         ".SH DESCRIPTION\n".to_owned(),
         roff(
-            "Praxis records claims, has a machine judge each one, and computes what follows. A \
+            "Praxis records claims, has a machine run on each one, and computes what follows. A \
              claim is a statement, or premises that give a conclusion, or premises that are not \
-             all true. A machine is any executable that exits 0 to accept a claim and 1 to reject \
-             it. A claim that no machine has accepted is work to do.\n\n\
+             all true. A machine is any executable that exits 0 when it proves a claim and 1 when \
+             it does not. A claim is accepted when a machine you trust proved it under a key you \
+             trust, or when it follows from accepted claims, and a claim that is not accepted is \
+             work to do.\n\n\
              A store is a log of signed actions, and the log is its only state: an action is \
              added and never changed. Every reading of a store is computed from the log and from \
              a tag, the machines and the keys that the reader trusts.\n\n\
              The commands claim, revise, assign, and withdraw write to the log. The command work \
-             runs machines and signs their verdicts. The commands query, diff, and tui read. The \
+             runs machines and signs their exits. The commands query, diff, and tui read. The \
              commands trust and distrust change a tag. The command mcp serves a store to a \
              model's session.",
         ),

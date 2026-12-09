@@ -7,7 +7,7 @@ fn main() -> ExitCode {
         .bytes()
         .collect::<std::io::Result<Vec<u8>>>()
         .and_then(|context| {
-            praxis_machines::judge(
+            praxis_machines::prove(
                 &context,
                 "claude-opus-5-5",
                 "low",
@@ -18,15 +18,15 @@ fn main() -> ExitCode {
                             && !claim.statement.is_empty())
                         .then(|| {
                             format!(
-                                "{} Accept when what the claim states is so, and reject when it \
-                                 is not.\n\nClaim: {}\n",
+                                "{} It is proved when what the claim states is so, and not \
+                                 proved when it is not.\n\nClaim: {}\n",
                                 praxis_machines::ASKED,
                                 String::from_utf8_lossy(&claim.statement)
                             )
                         })
                     })
                 },
-                "oracle judges a statement, premises with a conclusion, or a NOT",
+                "oracle proves a statement, premises with a conclusion, or a NOT",
             )
         })
         .unwrap_or_else(|e| (2, format!("oracle: {e}")));

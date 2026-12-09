@@ -7,7 +7,7 @@ accepted = reconcile(actions, machines, keys)
                      │        │         │
                      │        │         └── the keys this reader trusts
                      │        └──────────── the machines this reader trusts
-                     └───────────────────── every claim, assignment, and signed verdict, from every writer
+                     └───────────────────── every claim, assignment, and `sign`, from every writer
 ```
 
 The actions are the store's log, and every reader reads the same log. The machines and keys are each reader's own choice, kept in a tag outside the store. Two readers who trust different machines or keys get different readings of one log, and neither reading changes the log.
@@ -20,15 +20,15 @@ A store is a log of signed actions, and the log is the store's only state. Every
 |---|---|
 | `claim` | A new claim |
 | `revise` | A revision of a claim or a machine, with what it revises |
-| `assign` | A standing order that a machine judge a claim |
+| `assign` | A standing order that a machine run on a claim |
 | `withdraw` | The end of one or more assignments |
-| `sign` | A machine's verdict on a claim, signed by whoever ran the machine |
+| `sign` | A machine's exit on a claim, `exit 0` or `exit 1`, signed by whoever ran the machine |
 
 A query, a diff, and the terminal interface each compute what they show from the set of actions.
 
 ## Machines
 
-A machine is any executable. It reads a claim's context on stdin and gives its verdict as an exit code: 0 accepts, 1 rejects, and any other code gives no verdict.
+A machine is any executable. It reads a claim's context on stdin and exits 0 when it proves the claim, 1 when it does not, and with any other code when there is nothing to sign.
 
 Praxis names a machine by the SHA-256 of its bytes, so an edited script is a different machine. `praxis revise --machine <file> --revises <hash>` records the edit as a revision that takes over the earlier machine's assignments, and each tag that trusts the earlier machine then trusts the new one too.
 
@@ -38,15 +38,15 @@ Praxis names a machine by the SHA-256 of its bytes, so an edited script is a dif
 
 | Reading | Holds when |
 |---|---|
-| A signed verdict counts | The reader trusts both its machine and its key |
-| A claim is accepted | A verdict that counts accepts it, or it is the conclusion of an accepted claim whose premises are all accepted |
-| A claim is contested | It has an accept and a reject that both count |
+| A `sign` counts | The reader trusts both its machine and its key |
+| A claim is accepted | It has an accept, a `sign` of exit 0 that counts, or it is the conclusion of an accepted claim whose premises are all accepted |
+| A claim is contested | It has an accept and a reject, a `sign` of exit 1 that counts |
 
-A ticket tracker's states are readings like these, computed and never set. A ticket is a claim, a blocker is a premise, and an assignee is a machine assigned to the claim. A ticket is to do while its assignment has no verdict, and done once its claim is accepted.
+A ticket tracker's states are readings like these, computed and never set. A ticket is a claim, a blocker is a premise, and an assignee is a machine assigned to the claim. A ticket is to do while its assignment has no `sign`, and done once its claim is accepted.
 
 ## Two readers, one log
 
-One part of a graph reads two ways. A reader who trusts the calendar and the booking system reads Alice's trip as accepted and the room as work to do. A reader who trusts the what-if machine, which accepts every claim, reads the whole plan as supposed:
+One part of a graph reads two ways. A reader who trusts the calendar and the booking system reads Alice's trip as accepted and the room as work to do. A reader who trusts the what-if machine, which proves every claim, reads the whole plan as supposed:
 
 ```mermaid
 flowchart BT
@@ -78,16 +78,16 @@ key <the SHA-256 of a public key>
 
 ## Truth over time
 
-A claim about code has the commit it was judged at as a premise, so a new commit starts the judgment again. The claim "In the repository at `/path/to/praxis`, the function `run` takes a lease" is the conclusion of a claim with premises whose one premise is commit A, stated as the bytes git hashes for it. The commit's machine judges the premise, and git's machine judges the claim with premises. [Git](08-git.md) covers both machines.
+A claim about code has the commit it was proved at as a premise, so a new commit makes it work to do again. The claim "In the repository at `/path/to/praxis`, the function `run` takes a lease" is the conclusion of a claim with premises whose one premise is commit A, stated as the bytes git hashes for it. The commit's machine runs on the premise, and git's machine runs on the claim with premises. [Git](08-git.md) covers both machines.
 
 | Event | Actions written | Does the claim about `run` follow? |
 |---|---|---|
-| The commit's machine accepts the premise, and git's machine accepts the claim with premises | Two `sign` actions | Yes |
+| The commit's machine proves the premise, and git's machine proves the claim with premises | Two `sign` actions | Yes |
 | Master moves to commit B, and git's hook writes commit B as a revision of commit A | `revise` actions for the premise and for the claim with premises, which is built again with the new premise | Yes, from commit A, until the new premise is accepted |
-| The commit's machine accepts the new premise | A `sign` action | No: commit A's claim is revised, and the new claim with premises has no verdict |
-| Git's machine accepts the new claim with premises | A `sign` action | Yes |
+| The commit's machine proves the new premise | A `sign` action | No: commit A's claim is revised, and the new claim with premises has no `sign` |
+| Git's machine proves the new claim with premises | A `sign` action | Yes |
 
-The verdicts on commit A stay in the log.
+The `sign` actions on commit A stay in the log.
 
 ## Not in Praxis
 
@@ -96,7 +96,7 @@ Praxis has no scheduler, no resolver of disagreements, no retry, no version cont
 | Absent | In its place |
 |---|---|
 | A scheduler or a queue | A worker reads the unsigned assignments each time it runs, and Praxis starts no worker |
-| A rule that resolves a disagreement | Two signed verdicts that differ leave a claim contested, and nothing resolves it; a reader who trusts one of the two keys reads that key's verdict alone |
-| A retry | One key signs one verdict of one machine on one claim, and a machine that judges wrongly is revised |
+| A rule that resolves a disagreement | An accept and a reject leave a claim contested, and nothing resolves it; a reader who trusts one of the two keys reads that key's `sign` alone |
+| A retry | One key signs one exit of one machine on one claim, and a machine that is wrong is revised |
 | Version control | Praxis stores bytes and hashes, and files and repositories belong to the workers |
 | Roles and permissions | Any key can sign an action, and a reader's tag decides which keys count |

@@ -1,4 +1,4 @@
-use crate::entry::{Action, Claim, Type, Verdict};
+use crate::entry::{Action, Claim, Type};
 use crate::store::{Store, cas, log};
 use crate::{Error, Result};
 use std::cmp::Reverse;
@@ -182,15 +182,15 @@ pub fn reconcile(
         .collect();
     let revised = led(counting.iter().copied(), crate::entry::Line::claim);
     let moved = led(counting.iter().copied(), crate::entry::Line::machine);
-    let signed = |verdict: Verdict| -> BTreeSet<(String, String)> {
+    let signed = |exit: crate::entry::Exit| -> BTreeSet<(String, String)> {
         counting
             .iter()
             .filter_map(|action| match &action.r#type {
                 Type::Sign {
                     claim,
                     machine,
-                    verdict: said,
-                } if *said == verdict && machines.contains(machine) => {
+                    exit: ended,
+                } if *ended == exit && machines.contains(machine) => {
                     Some((claim.clone(), machine.clone()))
                 }
                 Type::Claim { .. }
@@ -201,7 +201,7 @@ pub fn reconcile(
             })
             .collect()
     };
-    let accept = signed(Verdict::Accept);
+    let accept = signed(crate::entry::Exit::Proved);
     let truth = follows(&claims, &accept, &claims.keys().cloned().collect());
     let removed: BTreeSet<&String> = counting
         .iter()
@@ -319,7 +319,7 @@ pub fn reconcile(
             .filter(|(revision, earlier)| truth.contains(revision) || !truth.contains(earlier))
             .collect(),
         assignment,
-        reject: signed(Verdict::Reject),
+        reject: signed(crate::entry::Exit::NotProved),
         accept,
         lease: leases - &spoken,
         sets: BTreeMap::new(),
@@ -385,7 +385,7 @@ pub enum Cause {
         revision: String,
         revised: String,
     },
-    Verdict {
+    Sign {
         claim: String,
         machine: String,
     },
@@ -482,7 +482,7 @@ pub fn provenance(
                 Type::Sign {
                     claim,
                     machine,
-                    verdict: Verdict::Accept,
+                    exit: crate::entry::Exit::Proved,
                 } => (reached.contains(claim)
                     && reconciliation.machines.contains(machine)
                     && reconciliation.keys.contains(&action.key))
@@ -550,7 +550,7 @@ fn cause(
                             read.keys.contains(&action.key)
                                 && matches!(
                                     &action.r#type,
-                                    Type::Sign { claim: on, machine: of, verdict: Verdict::Accept }
+                                    Type::Sign { claim: on, machine: of, exit: crate::entry::Exit::Proved }
                                         if on == claim && of == machine
                                 )
                         })
@@ -566,7 +566,7 @@ fn cause(
                             machine: machine.clone(),
                         }],
                         (true, true, _) => Vec::new(),
-                        (true, false, true) => vec![Cause::Verdict {
+                        (true, false, true) => vec![Cause::Sign {
                             claim: claim.clone(),
                             machine: machine.clone(),
                         }],

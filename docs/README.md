@@ -11,7 +11,7 @@ Each page covers one task or one topic, and [SPEC.md](../SPEC.md) holds the desi
 | [How Praxis reads a store](03-reading.md) | The log, machines, `reconcile`, tags, and a claim about code as the code changes |
 | [The command line](04-command-line.md) | Every command, and how a command finds its store, tag, and key |
 | [Machines](05-machines.md) | The machines an install holds, trusting and assigning one, a machine of your own, and a changed machine |
-| [Doing the work](06-working.md) | A worker, judging a claim yourself, and what a change made worse |
+| [Doing the work](06-working.md) | A worker, proving a claim yourself, and what a change made worse |
 | [A what-if](07-what-if.md) | Supposing a claim or a revision, in a second tag |
 | [Git](08-git.md) | A commit as a claim, the commit's machine, git's machine, and git's hook |
 | [Claude Code and Codex](09-agents.md) | The MCP server and the plugin |
