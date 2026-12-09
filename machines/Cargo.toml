@@ -16,7 +16,6 @@ test = false
 
 [[bin]]
 name = "git-commit"
-path = "src/bin/commit.rs"
 test = false
 
 [[bin]]
