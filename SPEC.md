@@ -875,6 +875,8 @@ A premise must be a claim, so a claim is written before any claim names it. A cl
 
 The search is the agent's own, as the query in the loop of work is the agent's, and so is a NOT of three or more claims, which states what no NOT of two states: claims that cannot all be true though every two of them can. A search that misses leaves a premise unproposed, and never an accept.
 
+A NOT of many claims, such as the NOT of every proposition a source states, serves to search for a smaller one, since a NOT accepted with every premise accepted puts each of its premises in a contradiction. An assignment and a `sign` made for the search are signed by a key kept for the search, as a what-if's are by the what-if's key, so the search's accepts count only where that key is trusted. Halving the premises of a NOT accepted there finds a NOT from which no premise can be left out, in at most 2k·log₂(n/k) + 2k runs for n premises and a smallest NOT of k [13], and the agent assigns that NOT under its own key. The search run again without one premise of each NOT found finds the next.
+
 Which machine an agent assigns is the agent's choice also. Any machine may be assigned to any claim, and a second machine assigned to the claims a first one ran on is compared with it where the two leave a claim contested.
 
 #### A source of prose
@@ -1198,3 +1200,4 @@ There is one type of claim. "A claim with premises" and "NOT" say whether a clai
 [10] [Gray and Cheriton, "Leases: An Efficient Fault-Tolerant Mechanism for Distributed File Cache Consistency"](https://doi.org/10.1145/74850.74870)
 [11] [Haynes and Noveck, eds., "Network File System (NFS) Version 4 Protocol", RFC 7530, section 9.5](https://www.rfc-editor.org/rfc/rfc7530#section-9.5)
 [12] [Turing, "On Computable Numbers, with an Application to the Entscheidungsproblem"](https://doi.org/10.1112/plms/s2-42.1.230)
+[13] [Junker, "QuickXplain: Preferred Explanations and Relaxations for Over-Constrained Problems"](https://cdn.aaai.org/AAAI/2004/AAAI04-027.pdf) (AAAI-04, pp. 170–171)
