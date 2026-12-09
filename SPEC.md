@@ -875,7 +875,7 @@ A premise must be a claim, so a claim is written before any claim names it. A cl
 
 The search is the agent's own, as the query in the loop of work is the agent's, and so is a NOT of three or more claims, which states what no NOT of two states: claims that cannot all be true though every two of them can. A search that misses leaves a premise unproposed, and never an accept.
 
-A NOT of many claims, such as the NOT of every proposition a source states, serves to search for a smaller one, since a NOT accepted with every premise accepted puts each of its premises in a contradiction. An assignment and a `sign` made for the search are signed by a key kept for the search, as a what-if's are by the what-if's key, so the search's accepts count only where that key is trusted. Halving the premises of a NOT accepted there finds a NOT from which no premise can be left out, in at most 2k·log₂(n/k) + 2k runs for n premises and a smallest NOT of k [13], and the agent assigns that NOT under its own key. The search run again without one premise of each NOT found finds the next.
+A NOT of many claims, such as the NOT of every proposition a source states, serves to search for a smaller one, since a NOT accepted with every premise accepted puts each of its premises in a contradiction. An assignment and a `sign` made for the search are signed by a key kept for the search, as a what-if's are by the what-if's key, so the search's accepts count only where that key is trusted. Halving the premises of a NOT accepted there finds a NOT from which no premise can be left out, in at most 2k·log₂(n/k) + 2k runs for n premises and a NOT found of k premises [13], and the agent assigns that NOT under its own key. The search run again without one premise of each NOT found finds the next.
 
 Which machine an agent assigns is the agent's choice also. Any machine may be assigned to any claim, and a second machine assigned to the claims a first one ran on is compared with it where the two leave a claim contested.
 
@@ -905,13 +905,13 @@ Realizing and a what-if are the same work read in two sets of machines:
 | Set of machines | Has | So |
 |---|---|---|
 | The set an agent relies on | The machines that compute, ask, or make claims so | A claim not yet accepted becomes accepted |
-| The what-if's set | Those machines and the what-if machine, assigned to each claim to be supposed | A supposed claim reads accepted, and what follows from it is worked |
+| The what-if's set | Those machines and the what-if machine, assigned to each claim the what-if is about | A claim the what-if machine is assigned to reads accepted, and what follows from it is worked |
 
 No set an agent relies on has the what-if machine. That is the protocol of the agents that keep the sets, as the what-if machine is no special machine but one that reads nothing and proves.
 
 #### What a what-if shows
 
-In a what-if, the what-if machine proves each supposed claim, the claims that name it as a premise become work for the machines assigned to them, and the reconciliation that trusts the what-if machine shows what the supposition leads to.
+In a what-if, the what-if machine proves each claim it is assigned to, the claims that name such a claim as a premise become work for the machines assigned to them, and the reconciliation that trusts the what-if machine shows what the what-if leads to.
 
 The diff of the reconciliation without the what-if machine and the one with it is the what-if's result. A contradiction under the what-if is found by the one rule, and its provenance ends at the claim the what-if machine proved.
 
@@ -919,7 +919,7 @@ A revision or an assignment made for the what-if is signed by a key kept for the
 
 #### What a what-if leaves
 
-Every accept the what-if gains from another machine stands, on its exact claim, and counts in any reconciliation that trusts that machine, so realizing the supposition later takes only the work that makes claims so.
+Every accept the what-if gains from another machine stands, on its exact claim, and counts in any reconciliation that trusts that machine, so realizing the what-if later takes only the work that makes claims so.
 
 Work built on a premise that may never be accepted, such as P ≠ NP, is read in a set of machines in which the what-if machine proves that premise, and every accept such work gains stands, on its exact claim, for any reconciliation that trusts the same machine and key.
 
