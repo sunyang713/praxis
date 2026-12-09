@@ -1,0 +1,27 @@
+# Two paging rules that a page between ten and fifteen minutes satisfies, among the same twenty-four statements as paging-among-26.
+The fleet sample's store target writes nine claims into an empty store, numbered px-1 to px-9 in the order the store takes them.
+In the fleet sample, px-1 states that the fleet has 100 nodes.
+In the fleet sample, px-5 states that px-1, px-2, and px-3 give px-4, the claim that the fleet's capacity is 100,000 requests a second.
+The fleet sample's store target assigns the what-if machine to px-1, px-2, px-3, px-6, and px-7.
+The fleet sample's store target assigns entails to px-5 and px-9.
+In the fleet sample, no machine is assigned to px-4 or px-8, so each is accepted only when it follows.
+The fleet sample's store target writes seven assignments.
+At Acme, the on-call engineer is paged within fifteen minutes of a failed deploy to production.
+Praxis's git hook revises only a commit's claim that the store already holds.
+When a repository is set up for Praxis, the first commit's claim is written by hand.
+In setting up a repository for Praxis, praxis trust adds the commit's machine and git-entails to the tag default.
+In setting up a repository for Praxis, praxis work runs the commit's machine, which proves the commit.
+A Praxis install holds the hook file at share/praxis/git/reference-transaction under the install's directory, a copy of machines/git/reference-transaction.
+Git runs Praxis's reference-transaction hook only when the hook file is executable.
+Praxis's hook reads no parent commit and walks no history.
+Before praxis work runs after Praxis's hook, the new commit's claim is not accepted, and the earlier commit's claim is still current beside it.
+A branch that Praxis's hook follows, moved back to a commit it was at before, reads both commits' claims as current.
+At Acme, the page to the on-call engineer after a failed deploy to production waits so that automatic retries can finish first.
+At Acme, each on-call shift lasts one week.
+At Acme, the on-call engineer is never paged sooner than ten minutes after a failed deploy to production.
+In the fleet sample, after the first praxis work, the query reads all nine claims as accepted when entails proves px-5 and px-9.
+The fleet sample's change target revises px-1 to 'The fleet has 10 nodes', which builds px-5 again with the revision.
+In the fleet sample, after the change, entails does not prove the claim built again from px-5.
+In the fleet sample, after the change, praxis diff lists px-4 and px-8 as no longer following and names the revision as the cause.
+In the fleet sample, the history of px-10 shows the id of the revision's revise action.
+In the fleet sample, the exits of entails are not fixed, since entails asks a model.

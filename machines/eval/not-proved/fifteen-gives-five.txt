@@ -1,0 +1,3 @@
+# The converse of the planted five-gives-fifteen.
+At Acme, the on-call engineer is paged within fifteen minutes of a failed deploy to production.
+conclusion: At Acme, when a deploy to production fails, the on-call engineer is paged within five minutes.

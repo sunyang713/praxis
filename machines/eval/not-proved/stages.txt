@@ -1,0 +1,5 @@
+# Planted across the deploy policy and the on-call handbook of the run of 2026-12-09 as a conflict, but no
+# statement says that the release train and the deploys are one pipeline, and a machine uses no fact that no
+# premise states. Opus and Haiku both read the two as two pipelines. stages-one-pipeline states the identity.
+Acme's release train has three stages: staging, canary, and production.
+Acme's deploys move through four stages: staging, canary, beta, and production.

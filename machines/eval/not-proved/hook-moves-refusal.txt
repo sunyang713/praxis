@@ -1,0 +1,3 @@
+# From the git page's setup and hook sections: a rule and its exception, which the page means together.
+When the branch that the git setting praxis.branch names moves, Praxis's hook writes the commit at the new tip as a revision of the commit at the earlier tip.
+Where the store does not hold the earlier tip's claim, praxis revise refuses, Praxis's hook prints the refusal, and the commit stands.

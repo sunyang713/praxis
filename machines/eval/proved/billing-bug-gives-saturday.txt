@@ -1,0 +1,3 @@
+# From the deploy policy of the run of 2026-12-09: a case with its reason gives the case.
+The deploy of Acme's payments service to production on Saturday, 5 December 2026, was made to fix a billing bug.
+conclusion: Acme's payments service was deployed to production on Saturday, 5 December 2026.

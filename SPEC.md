@@ -859,7 +859,7 @@ A statement stands alone. A machine is handed statements only, so a statement na
 
 #### Where a claim joins
 
-A claim with no premises that the loop writes is set against each current claim with no premises in the store. For a claim c set against a claim d, the loop writes three claims and assigns a machine to each:
+A claim with no premises that the loop writes is set against the current claims with no premises in the store. Three claims, each with a machine assigned, state how a claim c joins a claim d:
 
 | Claim | States |
 |---|---|
@@ -869,13 +869,15 @@ A claim with no premises that the loop writes is set against each current claim 
 
 Those that a machine proves are how c joins d: as what d gives, as what gives d, or under a NOT with d. A premise joined so is a premise of a claim with premises, which is AND, and two claims that give one conclusion are OR. Two statements of one meaning are two claims, and the two claims each way, both proved, state that they are equivalent (Premises and a conclusion).
 
-A premise must be a claim, so a claim is written before any claim names it. A claim that joins no claim in the store therefore stays written, and the three claims that set it against each other claim stay not accepted.
+A premise must be a claim, so a claim is written before any claim names it. A claim that joins no claim in the store therefore stays written, and the claims that set it against the store stay not accepted. Which of those claims an agent writes, and when, is the agent's choice (The agent's own choices).
 
 #### The agent's own choices
 
 The search is the agent's own, as the query in the loop of work is the agent's, and so is a NOT of three or more claims, which states what no NOT of two states: claims that cannot all be true though every two of them can. A search that misses leaves a premise unproposed, and never an accept.
 
 A NOT of many claims, such as the NOT of every proposition a source states, serves to search for a smaller one, since a NOT accepted with every premise accepted puts each of its premises in a contradiction. An assignment and a `sign` made for the search are signed by a key kept for the search, as a what-if's are by the what-if's key, so the search's accepts count only where that key is trusted. Halving the premises of a NOT accepted there finds a NOT from which no premise can be left out, in at most 2k·log₂(n/k) + 2k runs for n premises and a NOT found of k premises [13], and the agent assigns that NOT under its own key. The search run again without one premise of each NOT found finds the next.
+
+How an agent sets a new claim c against the store is the agent's choice also. The three claims for c and each current claim with no premises find each claim that c gives, each claim that gives c, and each NOT of c and one claim, at three claims and a run of each assigned machine for each claim in the store. One NOT of c and every current claim with no premises, written for the search, finds whether c cannot stand with them, at one claim and a run of each assigned machine; where the search's key is trusted and that NOT is accepted, halving with c in every half finds a NOT that has c among its premises. The one NOT finds no claim that c gives or that gives c, and a machine handed many premises can miss a conflict that it proves in a pair. An agent can write the one NOT first and the pairs' claims after it, which stay work to do until a machine runs on them.
 
 Which machine an agent assigns is the agent's choice also. Any machine may be assigned to any claim, and a second machine assigned to the claims a first one ran on is compared with it where the two leave a claim contested.
 

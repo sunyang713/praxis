@@ -1,0 +1,4 @@
+# Planted in the deploy policy of the run of 2026-12-09: "every" lets the rule give way to no exception.
+Under Acme's deploy policy, every deploy to production must be approved by two engineers.
+Under Acme's deploy policy, a rollback to production needs no approval.
+Under Acme's deploy policy, a rollback to production counts as a deploy to production.

@@ -1,0 +1,4 @@
+# The planted stages conflict with the identity that the not-proved case stages leaves unstated.
+Acme's release train has three stages: staging, canary, and production.
+Acme's deploys move through four stages: staging, canary, beta, and production.
+Every deploy at Acme moves through the stages of Acme's release train and through no other stage.

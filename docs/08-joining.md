@@ -23,6 +23,8 @@ flowchart BT
 
 Where no machine proves any of the three, c and d share nothing. A claim is written before any claim names it, so a claim that joins no claim of the store stays written, and the three claims that set it against each claim of the store stay not accepted.
 
+Writing the three claims for c and each claim of the store is the thorough check of where c joins, and the slow one. The fast check is [one NOT of c and the whole store](16-search.md#a-new-claim-against-the-whole-store), which finds whether c conflicts with the store's claims in two runs, halves to the claims that conflict, and finds no claim that c gives or that gives c. Which check an agent runs, and when, is the agent's choice, as SPEC's [The agent's own choices](../SPEC.md#the-agents-own-choices) states.
+
 ## The commands
 
 Set c against each current claim with no premises, other than a document. A document is a claim assigned to the what-if machine, the machine that proves every claim it runs on. List the claims to set c against:
@@ -44,7 +46,7 @@ praxis assign <the NOT> $PREFIX/libexec/praxis/solver
 praxis work
 ```
 
-One new claim in a store of n claims takes 3n claims and 4n runs. Each of m new claims is also set against each other new claim, so m new claims take three claims for each of m × n + m × (m − 1) / 2 pairs; write them with a shell loop. The plugin's skill `write` sets against the store each claim with no premises that a session writes, other than the person's own claim, and the skill `ingest` sets each proposition of a document.
+One new claim in a store of n claims takes 3n claims and 4n runs, at about five seconds a run with the starter machines. Each of m new claims is also set against each other new claim, so m new claims take three claims for each of m × n + m × (m − 1) / 2 pairs; write them with a shell loop, and run `praxis work` on them in the background. The plugin's skills `write` and `ingest` run the one NOT first, and write the pairs' claims where the person chooses the thorough check.
 
 ## Reading what joined
 

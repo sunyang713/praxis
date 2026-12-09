@@ -1,0 +1,4 @@
+# every-deploy-rollback with the rule that a rollback is a deploy second in place of last, to test whether the order of a NOT's premises changes a machine's verdict.
+Under Acme's deploy policy, every deploy to production must be approved by two engineers.
+Under Acme's deploy policy, a rollback to production counts as a deploy to production.
+Under Acme's deploy policy, a rollback to production needs no approval.

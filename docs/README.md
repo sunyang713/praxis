@@ -13,7 +13,7 @@ Read the pages in order: each page builds on the pages before it, and each page'
 | 05 | [Machines](05-machines.md) | Fundamental | The machines an install holds, trusting and assigning one, a machine of your own, and a changed machine |
 | 06 | [How Praxis reads a store](06-reading.md) | Fundamental | The log, keys, `reconcile`, tags, accepted, contested, and two agents reading one log |
 | 07 | [Doing the work](07-working.md) | Fundamental | The loop of work, and proving a claim yourself |
-| 08 | [Where a new claim joins](08-joining.md) | Fundamental | Three claims for each pair of a new claim and a claim of the store: what the new claim gives, what gives the new claim, and what the new claim cannot stand with |
+| 08 | [Where a new claim joins](08-joining.md) | Fundamental | Three claims for each pair of a new claim and a claim of the store: what the new claim gives, what gives the new claim, and what the new claim cannot stand with; the pair-by-pair check, the thorough one |
 | 09 | [Revisions](09-revisions.md) | Fundamental | A revision, revised and current claims, the work a revision starts, a claim about code as the code changes, and what a change made worse |
 | 10 | [A what-if](10-what-if.md) | Fundamental | What a claim or a revision would lead to, read in a second tag |
 | 11 | [Ingesting a document](11-ingest.md) | Guide | A document's bytes as one claim, its propositions checked against it both ways, and its contradictions under a what-if |
@@ -21,7 +21,7 @@ Read the pages in order: each page builds on the pages before it, and each page'
 | 13 | [Git](13-git.md) | Guide | A commit as a claim, the commit's machine, `git-entails`, and git's hook |
 | 14 | [Writing a machine](14-writing-a-machine.md) | Guide | The context, the trace, and the exit, with a machine that computes and one that asks a model |
 | 15 | [Writing a skill](15-writing-a-skill.md) | Guide | A `SKILL.md`, what a skill may do, and the plugin's skills |
-| 16 | [The search for a NOT of three or more](16-search.md) | Strategy | A NOT over many claims, worked under a key kept for the search and halved to a minimal NOT, from which no claim can be left out |
+| 16 | [The search for a NOT of three or more](16-search.md) | Strategy | A NOT over many claims, worked under a key kept for the search and halved to a minimal NOT, from which no claim can be left out; one NOT of a new claim and the whole store, the fast check of where the claim joins |
 | 17 | [Two machines on one claim](17-two-machines.md) | Strategy | `entails` and `solver` on each NOT, where they disagree, and comparing a machine with its revision |
 | 18 | [The command line](18-command-line.md) | Reference | Every command, and how a command finds its store, tag, and key |
 | 19 | [The fleet sample](19-fleet.md) | Background | A larger store, a change to it, and the diff |

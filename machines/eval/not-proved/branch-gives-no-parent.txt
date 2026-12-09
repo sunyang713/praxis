@@ -1,0 +1,3 @@
+# From the git page's setup and hook sections: an implication `entails` proved on 2026-12-09 that does not hold.
+Without the git setting praxis.branch, Praxis's hook does nothing.
+conclusion: Praxis's hook reads no parent commit and walks no history.

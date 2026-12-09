@@ -1,0 +1,3 @@
+# From the git page's setup and hook sections: a rule and its exception, which the page means together.
+Without the git setting praxis.store, Praxis's hook does nothing.
+Praxis's hook writes revisions and runs no machine.

@@ -1,0 +1,3 @@
+# From the deploy policy of the run of 2026-12-09: a rule with its reason gives the rule.
+Under Acme's deploy policy, a rollback to production needs no approval because speed matters most when something is broken.
+conclusion: Under Acme's deploy policy, a rollback to production needs no approval.

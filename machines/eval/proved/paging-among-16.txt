@@ -1,0 +1,17 @@
+# The planted paging conflict among fourteen statements of the fleet page, the git page, and the on-call handbook.
+The fleet sample's store target writes nine claims into an empty store, numbered px-1 to px-9 in the order the store takes them.
+In the fleet sample, px-1 states that the fleet has 100 nodes.
+In the fleet sample, px-5 states that px-1, px-2, and px-3 give px-4, the claim that the fleet's capacity is 100,000 requests a second.
+At Acme, when a deploy to production fails, the on-call engineer is paged within five minutes.
+Praxis's git hook revises only a commit's claim that the store already holds.
+When a repository is set up for Praxis, the first commit's claim is written by hand.
+In setting up a repository for Praxis, praxis trust adds the commit's machine and git-entails to the tag default.
+The fleet sample's store target assigns the what-if machine to px-1, px-2, px-3, px-6, and px-7.
+At Acme, each on-call shift lasts one week.
+In setting up a repository for Praxis, praxis work runs the commit's machine, which proves the commit.
+The fleet sample's store target assigns entails to px-5 and px-9.
+At Acme, the on-call engineer is never paged sooner than ten minutes after a failed deploy to production.
+A Praxis install holds the hook file at share/praxis/git/reference-transaction under the install's directory, a copy of machines/git/reference-transaction.
+In the fleet sample, no machine is assigned to px-4 or px-8, so each is accepted only when it follows.
+Git runs Praxis's reference-transaction hook only when the hook file is executable.
+The fleet sample's store target writes seven assignments.

@@ -1,0 +1,4 @@
+# Planted across the deploy policy and the on-call handbook of the run of 2026-12-09. Opus read the
+# release train and the deploys as two pipelines, which the statements do not say are one.
+Acme's release train has three stages: staging, canary, and production.
+Acme's deploys move through four stages: staging, canary, beta, and production.

@@ -13,7 +13,7 @@ flowchart TD
   S["2. Search the store for it and for claims that give it"]
   P["3. Write premises, the claim with premises, and its assignment"]
   E["4. Take each premise"]
-  N["5. Set each new claim against the store's claims"]
+  N["5. Check each new claim against the store's claims: one NOT, then pairs if chosen"]
   T --> S --> P --> E --> N
   E -- "a premise that no machine runs on yet" --> T
 ```
@@ -30,12 +30,14 @@ flowchart TD
    - For a proposition about a repository's code, name the repository's folder between backticks in the proposition, and write the proposition as the conclusion of a claim with premises whose one premise is the repository's commit. Assign `git-entails` to that claim with premises.
    - For a statement that only the person can prove, assign the person's machine with `mutate {id, machine}`, where `machine` is the hash that each reply's first line gives after "your machine is". The person answers yes or no with `praxis work` in a terminal.
    - Leave any other premise not accepted, for step 1 to take.
-5. Set each claim with no premises that you just wrote, other than the person's own claim, against each current claim with no premises that the store holds, `query {q: "(minus current (image (converse premise) *))"}`. For a new claim P and a claim C, write three claims and assign `entails` to each:
-   - `mutate {premises: [C], conclusion: P}`: C gives P.
-   - `mutate {premises: [P], conclusion: C}`: P gives C.
-   - `mutate {premises: [P, C]}`: P and C are not both true, a NOT.
+5. Set each claim with no premises that you just wrote, other than the person's own claim, against the current claims with no premises that the store holds, `query {q: "(minus current (image (converse premise) *))"}`. Two checks do it, and the person chooses whether to run the second:
+   - One NOT, first: check the NOT of the new claims and the store's claims, and halve it if a machine proves it, as the skill `ingest`'s section on the search gives it. It takes one claim and two runs when nothing conflicts, and finds conflicts only.
+   - Pair by pair, the thorough check: for a new claim P and a claim C, write three claims and assign `entails` to each, and `solver` to the NOT:
+     - `mutate {premises: [C], conclusion: P}`: C gives P.
+     - `mutate {premises: [P], conclusion: C}`: P gives C.
+     - `mutate {premises: [P, C]}`: P and C are not both true, a NOT.
 
-   The claims that a machine proves are how P joins C, and if a machine proves none of the three, P and C share nothing. A store of many claims takes three claims for each pair, so in a shell, write them with a loop over the pairs, `praxis claim --premise ... --conclusion ...` and `praxis assign`.
+     The claims that a machine proves are how P joins C, and if a machine proves none of the three, P and C share nothing. The check also finds a conflict of a pair that a machine can miss in a NOT of many claims. It takes three claims and four runs for each claim of the store, so in a shell, write the claims with a loop over the pairs, `praxis claim --premise ... --conclusion ...` and `praxis assign`, and run `praxis work` on them in the background while the person goes on.
 
 The loop ends when each premise that you wrote is a claim the store held, a claim about a source, or a statement assigned to the person's machine. Then report to the person the claims you wrote, the claims still not accepted, and the claims the person is to prove.
 
@@ -43,7 +45,7 @@ The loop ends when each premise that you wrote is a claim the store held, a clai
 
 A machine reads a claim's statements and nothing else, so write each statement to stand alone: name each thing that the statement speaks of, so that a reader with no other text understands it, and state one proposition in each statement. Where a statement can become untrue, name the exact version that it holds of, such as a commit's hash or a release's number, in place of a time such as "now".
 
-A claim is written before another claim can name it, so a claim that joins no claim of the store at step 5 stays written, and the three claims that set it against each claim stay not accepted.
+A claim is written before another claim can name it, so a claim that joins no claim of the store at step 5 stays written, and the claims that set it against the store stay not accepted.
 
 Write a revision, `mutate` with `revises`, in two cases: where the person says what changed, and where a machine did not prove a claim with premises because the source now states other propositions. Leave a repository's commits to git's hook, which writes each commit's claim as a revision of the earlier commit's.
 
