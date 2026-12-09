@@ -51,7 +51,7 @@ Every section of this file is derived from these statements, and where a section
 | The promise | Praxis represents the verdicts its keys signed for its machines, never the world itself: a claim is accepted only because a signed verdict accepts that exact claim or because it follows from accepted claims, and every signed verdict is kept forever. |
 | The reader's machines and keys | The log is shared testimony, and which machines and which keys to believe is the reader's, so accepted has no absolute form: the machines and the keys are arguments of `reconcile`, and no action writes them. |
 | The logic is the graph's | How accepted flows through premises (AND) and through several claims with one conclusion (OR), modus ponens, and the reading of a contradiction are fixed, and each claim written in that logic, a claim with premises or a NOT, is a claim a machine accepts. |
-| No order beside what actions name | Every reading is a function of a set of actions, so no reading depends on the order in which actions arrived, and an order comes only from what an action names: the actions it was written after, the claims a revision supersedes, and the `assign` actions a `withdraw` removes. |
+| No order beside what actions name | Every reading is a function of a set of actions, so no reading depends on the order in which actions arrived, and an order comes only from what an action names: the actions it was written after, the claims a revision revises, and the `assign` actions a `withdraw` removes. |
 | Closed actions, open readings | The log's actions are a closed set of five, and every reading is a function of them that adds no action; truth is monotone, since accepted among every claim reads no revision and no assignment and never shrinks as actions, machines, or keys are added. |
 | Each change at its own rate | An assignment changes as intent changes, while which worker works on what, and when, changes as fast as work does, so it lives in the lease and in the query a worker reads, never in the log. |
 | No names | Every reference is a hash, or a store's own number for a claim, and nothing is found by a file's name: a machine is the hash of its bytes, so an edit makes another machine, and a key is the hash of its public key, which is the one name of a person, a worker, or a deployer. |
@@ -280,7 +280,7 @@ The log is a store's set of actions, and nothing in it changes. Its actions are 
 | Action | Records |
 |---|---|
 | `claim` | a claim's entry, once: a claim already in the store gives its id and writes nothing |
-| `revise` | a revision and each hash it supersedes, whether those bytes are used as a claim or as a machine. Where the revision is a claim, each claim built again is a `claim` action and a `revise` action of its own, in the same write |
+| `revise` | a revision, which is a claim or a machine, and each claim or each machine it revises. For a claim, each claim built again is a `claim` action and a `revise` action of its own, in the same write |
 | `assign` | an assignment: a claim and a machine |
 | `withdraw` | the `assign` actions whose assignments it removes |
 | `sign` | a signed verdict: a claim, a machine, and the verdict the machine gave on the claim, accept or reject |
@@ -302,7 +302,7 @@ An action is an entry, and its bytes are these lines.
 | Type | Its lines |
 |---|---|
 | `claim` | `claim <id>` |
-| `revise` | `revision <hash>`, then `supersedes <hash>` for each hash it supersedes, in the order of the hashes |
+| `revise` | `claim <id>` for a claim or `machine <hash>` for a machine, then `revises <hash>` for each hash it revises, in the order of the hashes |
 | `assign` | `claim <id>`, then `machine <hash>` |
 | `withdraw` | `assign <action id>` for each, in the order of the ids |
 | `sign` | `claim <id>`, then `machine <hash>`, then `verdict <word>`, where the word is `accept` or `reject` |
@@ -358,12 +358,12 @@ Where a sequence needs an order, the order of the actions is that each action co
 - A premise or a conclusion that is no claim.
 - An assignment whose claim is no claim.
 - A `withdraw` that names an action that is no `assign`.
-- A revision that supersedes itself.
+- A revision that revises itself, a claim that revises a hash that is no claim, and a machine that revises a hash that no `machine` line names.
 - An action whose key or signature fails its check.
 - A `sign` under no assignment.
 - A second `sign` of one machine on one claim under one key.
 
-A hash names bytes and has no type. The line that holds a hash says how it is used: a `claim`, `premise`, or `conclusion` line uses it as a claim, which a `claim` action made, and a `machine` line uses it as a machine. So one hash may be used as a statement and as a machine that have the same bytes, no line reads two ways, and a `revise` supersedes a hash wherever it is used.
+A hash names bytes and has no type. The line that holds a hash says how it is used: a `claim`, `premise`, or `conclusion` line uses it as a claim, which a `claim` action made, and a `machine` line uses it as a machine. A `revises` line uses its hash the way the `revise` action's first line uses the revision. So one hash may be used as a statement and as a machine that have the same bytes, no line reads two ways, and a `revise` revises a hash in the one use its lines name.
 
 ### The CAS
 
@@ -415,7 +415,7 @@ Two sets matter, and each is an argument, never a second word:
 | Set | Reading |
 |---|---|
 | every claim, `(accepted *)` | truth, which never shrinks: adding an action, a machine, or a key never takes a claim out of it, and it reads no revision and no assignment |
-| the current claims | the reading a person sees: it is computed again over the current claims, so a claim with a replaced premise concludes nothing; it is no intersection of `(accepted *)` with the current claims |
+| the current claims | the reading a person sees: it is computed again over the current claims, so a claim with a revised premise concludes nothing; it is no intersection of `(accepted *)` with the current claims |
 
 Where this file says a claim is accepted and names no set, the set is the current claims.
 
@@ -430,9 +430,9 @@ A claim is accepted for one of two reasons, and only the second can stop among t
 | Reason | Stops when |
 |---|---|
 | a machine accepted the claim | never: no entry withdraws an accept |
-| the claim follows | one of the premises is replaced by a revision, so the claim that concludes it no longer has all its premises accepted |
+| the claim follows | one of the premises is revised, so the claim that concludes it no longer has all its premises accepted |
 
-No machine inspects a claim that only follows, and no machine withdraws anything when it stops following: the accept of the claim with premises stands, and the premise under it is replaced.
+No machine inspects a claim that only follows, and no machine withdraws anything when it stops following: the accept of the claim with premises stands, and the premise under it is revised.
 
 A new accept never makes another claim not accepted. Only a revision takes a claim's support away, and only among the current claims.
 
@@ -456,38 +456,38 @@ A claim's id is the hash of its statement, premises, and conclusion, so they are
 
 #### A revision
 
-A `revise` action names a revision and each hash it supersedes, as a `withdraw` names its `assign` actions, after W3C PROV's `wasRevisionOf`.
+A `revise` action names a revision and each claim it revises, as a `withdraw` names its `assign` actions, after W3C PROV's `wasRevisionOf`.
 
 The earlier claim keeps what it had, its accepts among them. A premise is pinned: a claim whose premise is revised still names the premise it was made with.
 
-No reading of a revision reads an order. Two revisions of one claim, made unseen by each other, both stand, and a later claim that supersedes both joins them.
+No reading of a revision reads an order. Two revisions of one claim, made unseen by each other, both stand, and a later claim that revises both joins them.
 
 A revision is a view for planning and display: `(accepted *)` reads none.
 
-#### Replaced and current
+#### Revised and current
 
 A revision counts in a reconciliation in two steps:
 
 1. A claim x is a revision of a claim y when `revise` actions that count lead from x to y, in one step or several.
 2. That revision counts once x is in `(accepted *)` or y is outside it.
 
-`revision (claim, superseded)` is the relation of the revisions that count. A claim is replaced when a revision of it counts and it is no revision of that revision in turn. A claim that is not replaced is current.
+`revises (claim, revised)` is the relation of the revisions that count. A claim is revised when a revision of it counts and it is no revision of that revision in turn. A claim that is not revised is current.
 
-So a claim that is not accepted is replaced as soon as it has a revision, and an accepted claim is not replaced until a revision of it is accepted. The graph therefore holds candidate claims beside accepted ones.
+So a claim that is not accepted is revised as soon as it has a revision, and an accepted claim is not revised until a revision of it is accepted. The graph therefore holds candidate claims beside accepted ones.
 
 | Case | Actions | Reading |
 |---|---|---|
-| A candidate | A is accepted; B supersedes A | B is not accepted: A and B are current. Once B is accepted, A is replaced |
-| Two revisions unseen by each other | A is accepted; B supersedes A and C supersedes A, both accepted | A is replaced, and B and C are current. D supersedes B and C: once D is accepted, D alone is current |
-| A candidate of a candidate | A is accepted; B supersedes A and is not accepted; C supersedes B and is accepted | C is a revision of A through B, so A and B are replaced |
-| A restatement | A and B are accepted; B supersedes A; A supersedes B | each is a revision of the other, so neither is replaced and both are current. Had B not been accepted, B is replaced and A is current |
-| A revision under a key the reader does not trust | A is accepted; B supersedes A in a `revise` signed by a key outside the reconciliation | A is current. In a reconciliation that trusts that key, A is replaced once B is accepted, and the diff of the two shows what believing that key changes |
+| A candidate | A is accepted; B revises A | B is not accepted: A and B are current. Once B is accepted, A is revised |
+| Two revisions unseen by each other | A is accepted; B revises A and C revises A, both accepted | A is revised, and B and C are current. D revises B and C: once D is accepted, D alone is current |
+| A candidate of a candidate | A is accepted; B revises A and is not accepted; C revises B and is accepted | C is a revision of A through B, so A and B are revised |
+| A restatement | A and B are accepted; B revises A; A revises B | each is a revision of the other, so neither is revised and both are current. Had B not been accepted, B is revised and A is current |
+| A revision under a key the reader does not trust | A is accepted; B revises A in a `revise` signed by a key outside the reconciliation | A is current. In a reconciliation that trusts that key, A is revised once B is accepted, and the diff of the two shows what believing that key changes |
 
-Restating an earlier claim gives that earlier claim. So a way back that leaves the later claim replaced is a new claim that pins itself, such as "the fleet has 100 nodes under scaling order 12", and never a restatement.
+Restating an earlier claim gives that earlier claim. So a way back that leaves the later claim revised is a new claim that pins itself, such as "the fleet has 100 nodes under scaling order 12", and never a restatement.
 
 #### A machine's revision
 
-A machine is revised by the same `revise` action. An edit to a machine's bytes makes another machine with another hash, and the `revise` names the new hash and the one it supersedes, as it does for a claim.
+A machine is revised by the same `revise` action. An edit to a machine's bytes makes another machine with another hash, and the `revise` names the new machine on its `machine` line and each machine it revises.
 
 A `sign` names the exact machine that judged, so a revision of a machine leaves every signed verdict as it stands. A machine's revision carries its assignments forward and does nothing else.
 
@@ -497,7 +497,7 @@ An assignment is no entry and has no revision: an `assign` puts it in force and 
 
 A revision starts work, and a change is one revision with the work it starts.
 
-In the write of a revision that is a claim, each claim that names a superseded claim as a premise, and that no claim supersedes, is built again. The claim built again is a new claim with the revision in that premise's place and the same conclusion, and a `revise` action in which it supersedes the claim it was built from.
+In the write of a revision that is a claim, each claim that names a revised claim as a premise, and that no claim revises, is built again. The claim built again is a new claim with the revision in that premise's place and the same conclusion, and a `revise` action in which it revises the claim it was built from.
 
 Every assignment of the claim it was built from applies to it, and it has no signed verdict yet, so each of those assignments is unsigned. A machine accepts it or rejects it.
 
@@ -568,7 +568,7 @@ One invariant is asked of the current claims: those accepted among them can all 
 
 A contradiction comes from accepts and from nothing else. A reconciliation gives the accepted claims and, among them, every accepted NOT whose premises are all accepted. That second set is the contradictions, read as accepted is read, and nothing schedules, checks, or writes it.
 
-Contradiction takes a set of claims as accepted does. Among every claim a contradiction is ordinary, since a claim and the revision that replaced it are both accepted there, and the reading a person sees is the one among the current claims.
+Contradiction takes a set of claims as accepted does. Among every claim a contradiction is ordinary, since a claim and its accepted revision are both accepted there, and the reading a person sees is the one among the current claims.
 
 A worker takes up a NOT's assignment once the NOT's premises are all accepted, which is the moment a contradiction could arrive. One NOT stands in both graphs below.
 
@@ -637,7 +637,7 @@ An `assign` names a machine and never a key: a standing order is for a machine, 
 | An assignment of machine m to claim c applies to | Rule |
 |---|---|
 | claims | c, and each claim that `revise` actions that count lead to c, whether or not the revision is accepted yet, so a candidate has the machines that could accept it |
-| machines | of m and the machines that such `revise` actions lead to m, each one the reconciliation trusts that no other one it trusts replaces, by the rule that replaces a claim without its condition on accepted |
+| machines | of m and the machines that such `revise` actions lead to m, each one the reconciliation trusts that no other one it trusts revises, by the rule that reads a claim as revised, without its condition on accepted |
 
 So no assignment needs a new `assign` when a claim or a machine is revised.
 
@@ -690,7 +690,7 @@ The diff is the one reading of something made worse, and it names two sets of cl
 - A claim that was accepted in the first reconciliation, while neither it nor a revision of it is accepted in the second.
 - A claim that is in a contradiction in the second and was not in the first.
 
-A claim replaced by an accepted revision has changed and is in no diff. The contradictions of one reconciliation are its diff from the reconciliation of no actions.
+A claim whose revision is accepted has changed and is in no diff. The contradictions of one reconciliation are its diff from the reconciliation of no actions.
 
 #### Provenance
 
@@ -722,7 +722,7 @@ The reading before a change is taken as it stands, so an interface shows nothing
 | Shown | Meaning |
 |---|---|
 | the diff | what a change makes worse: claims no longer accepted and claims newly in a contradiction, each with its cause |
-| claims that would change | what a change replaces by a revision |
+| claims that would change | what a change revises |
 | claims not yet accepted | the work still to do |
 | contested claims | where signed verdicts differ, each machine and key named |
 
@@ -978,7 +978,7 @@ A term's place says whether it is a set or a relation: the first term of `image`
 | `(converse R)` | R reversed: `{(y, x) : (x, y) ∈ R}` |
 | `(closure R)` | R followed one or more times: the least transitive relation containing R |
 | `(accepted S)` | the claims of S accepted among S (Accepted) |
-| `(match "text")` | the claims whose id, `px-N`, or statement contains the text, ignoring case; a statement is read as UTF-8, with invalid bytes replaced |
+| `(match "text")` | the claims whose id, `px-N`, or statement contains the text, ignoring case; a statement is read as UTF-8, with each invalid byte read as U+FFFD |
 
 A query's value is a sequence of claims and machines. A set's is its members in creation order, the order of the actions (The log) applied to the action that first names each. A sort is outermost and takes one set:
 
@@ -993,7 +993,7 @@ A reconciliation interprets the names. The core supplies one operator, `accepted
 |---|---|---|
 | `premise` | a claim, a claim | each claim with each of its premises |
 | `conclusion` | a claim, a claim | each claim with its conclusion |
-| `revision` | a claim, a claim | each revision that counts, with the claim it supersedes (Truth over time) |
+| `revises` | a claim, a claim | each revision that counts, with each claim it revises (Truth over time) |
 | `assignment` | a claim, a machine | the assignments (Assignments and what a reader trusts) |
 | `accept` | a claim, a machine | each accept: a signed verdict of accept whose machine and key the reconciliation trusts |
 | `reject` | a claim, a machine | each reject: a signed verdict of reject whose machine and key the reconciliation trusts |
@@ -1013,8 +1013,8 @@ Each adjective of this file is a query. A capital letter stands for the query of
 | the claims that conclude x | `(image (converse conclusion) "x")` |
 | claims with premises | `(image (converse premise) *)` |
 | N, the NOTs | `(minus (image (converse premise) *) (image (converse conclusion) *))` |
-| replaced | `(image (minus (closure revision) (converse (closure revision))) *)` |
-| C, current | `(minus * replaced)` |
+| revised | `(image (minus (closure revises) (converse (closure revises))) *)` |
+| C, current | `(minus * revised)` |
 | A, accepted as a person sees it | `(accepted C)` |
 | not accepted | `(minus C A)` |
 | accepted, and not accepted without x | `(minus A (accepted (minus C "x")))` |
@@ -1050,7 +1050,7 @@ Each write also takes the key that signs: the key's id, and a function that sign
 |---|---|---|
 | `open` | where the store is | the store |
 | `claim` | a statement, or premises and a conclusion | the claim |
-| `revise` | a claim or a machine's bytes, and the hashes it supersedes | the revision |
+| `revise` | a claim or a machine's bytes, and the claims or the machines it revises | the revision |
 | `assign` | a claim, and a machine by its hash or its bytes | the assignment |
 | `withdraw` | the `assign` actions to remove | — |
 | `sign` | a claim, a machine, and a verdict | the signed verdict |
@@ -1152,9 +1152,9 @@ Each word below names one thing, in this file and in every interface. A thing wi
 | reading | reject | a signed verdict of reject that counts |
 | reading | assignment | a claim and a machine that an `assign` action names and no `withdraw` action removes: the machine is to judge the claim |
 | reading | unsigned | an assignment whose machine has neither an accept nor a reject on its claim |
-| reading | revision | a hash that a `revise` action names as superseding others, used as a claim or as a machine |
-| reading | replaced | a claim that a revision supersedes and that does not supersede that revision in turn: at once when the claim is not accepted, and otherwise once the revision is accepted |
-| reading | current | a claim that is not replaced |
+| reading | revision | a claim or a machine that a `revise` action names on its first line, with each claim or machine it revises |
+| reading | revised | a claim that a revision revises and that does not revise that revision in turn: at once when the claim is not accepted, and otherwise once the revision is accepted |
+| reading | current | a claim that is not revised |
 | reading | accepted | among a set of claims: a claim of the set that has an accept, or that follows |
 | reading | follows | a claim follows when it is the conclusion of an accepted claim whose premises are all accepted |
 | reading | contested | a claim that has an accept and a reject |
