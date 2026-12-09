@@ -18,7 +18,7 @@ struct Reply {
     is_error: bool,
     duration_ms: u64,
     num_turns: u64,
-    structured_output: Answer,
+    structured_output: serde_json::Value,
 }
 
 #[derive(Deserialize)]
@@ -138,22 +138,14 @@ pub fn premised(claim: &Context) -> Option<String> {
     })
 }
 
-pub fn ask(
+pub fn answer(
     model: &str,
     effort: &str,
     tools: &str,
     dir: &Path,
     asked: &str,
-) -> std::io::Result<(u8, String)> {
-    let schema = serde_json::json!({
-        "type": "object",
-        "properties": {
-            "reasons": {"type": "string"},
-            "proved": {"type": "boolean"},
-        },
-        "required": ["reasons", "proved"],
-        "additionalProperties": false,
-    });
+    schema: &serde_json::Value,
+) -> std::io::Result<Result<(serde_json::Value, String), String>> {
     let mut claude = Command::new("claude")
         .current_dir(dir)
         .args(["-p", "--model", model, "--effort", effort])
@@ -181,32 +173,65 @@ pub fn ask(
         .ok()
         .filter(|reply| ended.status.success() && !reply.is_error)
         .map(|reply| {
-            let (code, word) = match reply.structured_output.proved {
-                true => (0, "proved"),
-                false => (1, "not proved"),
-            };
             (
-                code,
+                reply.structured_output.clone(),
                 format!(
-                    "{}\n{word}\n{model} at {effort} effort: {} ms, turns {}",
-                    reply.structured_output.reasons, reply.duration_ms, reply.num_turns
+                    "{model} at {effort} effort: {} ms, turns {}",
+                    reply.duration_ms, reply.num_turns
                 ),
             )
         })
-        .unwrap_or_else(|| {
-            (
-                2,
-                format!(
-                    "{}\nno answer: claude {}, {}",
-                    String::from_utf8_lossy(&ended.stdout),
-                    ended.status,
-                    reply.as_ref().map_or_else(
-                        |e| e.to_string(),
-                        |reply| format!("is_error {}", reply.is_error)
-                    )
-                ),
+        .ok_or_else(|| {
+            format!(
+                "{}\nno answer: claude {}, {}",
+                String::from_utf8_lossy(&ended.stdout),
+                ended.status,
+                reply.as_ref().map_or_else(
+                    |e| e.to_string(),
+                    |reply| format!("is_error {}", reply.is_error)
+                )
             )
         }))
+}
+
+pub fn ask(
+    model: &str,
+    effort: &str,
+    tools: &str,
+    dir: &Path,
+    asked: &str,
+) -> std::io::Result<(u8, String)> {
+    answer(
+        model,
+        effort,
+        tools,
+        dir,
+        asked,
+        &serde_json::json!({
+            "type": "object",
+            "properties": {
+                "reasons": {"type": "string"},
+                "proved": {"type": "boolean"},
+            },
+            "required": ["reasons", "proved"],
+            "additionalProperties": false,
+        }),
+    )
+    .map(|answered| {
+        answered
+            .and_then(|(output, spent)| {
+                serde_json::from_value::<Answer>(output)
+                    .map(|answer| {
+                        let (code, word) = match answer.proved {
+                            true => (0, "proved"),
+                            false => (1, "not proved"),
+                        };
+                        (code, format!("{}\n{word}\n{spent}", answer.reasons))
+                    })
+                    .map_err(|e| e.to_string())
+            })
+            .unwrap_or_else(|trace| (2, trace))
+    })
 }
 
 pub fn prove(

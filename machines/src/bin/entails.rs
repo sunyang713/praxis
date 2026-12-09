@@ -9,7 +9,7 @@ fn main() -> ExitCode {
         .and_then(|context| {
             praxis_machines::prove(
                 &context,
-                "claude-opus-5-5",
+                "claude-haiku-5-5",
                 "low",
                 praxis_machines::premised,
                 "entails proves a claim with premises",

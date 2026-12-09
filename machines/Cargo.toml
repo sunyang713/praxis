@@ -23,6 +23,10 @@ name = "oracle"
 test = false
 
 [[bin]]
+name = "solver"
+test = false
+
+[[bin]]
 name = "what-if"
 test = false
 

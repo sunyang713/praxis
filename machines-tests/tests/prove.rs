@@ -85,7 +85,7 @@ fn entails_asks_the_model_with_no_tools_and_reads_whether_it_proved_from_the_rep
         run(ENTAILS, &proving, GIVES),
         (
             Some(0),
-            "3 and 4 share no factor\nproved\nclaude-opus-5-5 at low effort: 1300 ms, turns 2\n"
+            "3 and 4 share no factor\nproved\nclaude-haiku-5-5 at low effort: 1300 ms, turns 2\n"
                 .to_owned()
         ),
         "the model's reasons are the machine's trace"
@@ -103,7 +103,7 @@ fn entails_asks_the_model_with_no_tools_and_reads_whether_it_proved_from_the_rep
     let (named, schema) = args.rsplit_once("--json-schema\n").unwrap();
     assert_eq!(
         named,
-        "-p\n--model\nclaude-opus-5-5\n--effort\nlow\n--system-prompt\n\n--tools\n\n\
+        "-p\n--model\nclaude-haiku-5-5\n--effort\nlow\n--system-prompt\n\n--tools\n\n\
          --restricted\n--safe-mode\n--setting-sources\n\n--strict-mcp-config\n--no-session-persistence\n\
          --output-format\njson\n"
     );
@@ -203,6 +203,113 @@ fn oracle_asks_the_model_with_no_tools_of_a_claim_with_a_statement() {
     );
 }
 
+const SOLVER: &str = "solver";
+
+fn translated(declarations: &str, assertions: &[&str]) -> String {
+    format!(
+        "echo '{}'",
+        serde_json::json!({
+            "is_error": false,
+            "duration_ms": 900,
+            "num_turns": 2,
+            "structured_output": {"declarations": declarations, "assertions": assertions},
+        })
+    )
+}
+
+fn solving(dir: &Path, said: &str) {
+    let z3 = dir.join("z3");
+    std::fs::write(
+        &z3,
+        format!("#!/bin/sh\n/bin/cat >\"$(/usr/bin/dirname \"$0\")/script\"\nprintf '{said}'\n"),
+    )
+    .unwrap();
+    std::fs::set_permissions(&z3, std::fs::Permissions::from_mode(0o700)).unwrap();
+}
+
+#[test]
+fn solver_asks_for_a_translation_and_proves_a_not_whose_assertions_the_solver_cannot_satisfy() {
+    let dir = model(
+        "solver-not",
+        &translated("(declare-const x Int)", &["(= x 2)", "(= x 3)"]),
+    );
+    solving(&dir, "unsat\\n(s1 s2)\\n");
+    let (code, trace) = run(
+        SOLVER,
+        &dir,
+        "statement 0\npremise 6\nx is 2premise 6\nx is 3",
+    );
+    assert!(
+        code == Some(0)
+            && trace.starts_with(
+                "proved\ncannot all hold together:\npremise 1: x is 2\npremise 2: x is 3\n\
+                 claude-haiku-5-5 at low effort: 900 ms, turns 2\n"
+            ),
+        "{code:?} {trace}"
+    );
+    let script = std::fs::read_to_string(dir.join("script")).unwrap();
+    assert!(
+        script.contains(
+            "(declare-const x Int)\n(assert (! (= x 2) :named s1))\n\
+             (assert (! (= x 3) :named s2))\n(check-sat)\n"
+        ),
+        "{script}"
+    );
+    let asked = std::fs::read_to_string(dir.join("asked")).unwrap();
+    assert!(asked.ends_with("\n\n1. x is 2\n2. x is 3\n"), "{asked}");
+}
+
+#[test]
+fn solver_denies_the_conclusion_and_does_not_prove_a_claim_the_solver_can_satisfy() {
+    let dir = model(
+        "solver-gives",
+        &translated("(declare-const y Int)", &["(> y 1)", "(< y 9)", "(= y 4)"]),
+    );
+    solving(&dir, "sat\\n(error \"unsat core is not available\")\\n");
+    let (code, trace) = run(
+        SOLVER,
+        &dir,
+        &[
+            record("statement", ""),
+            record("premise", "y is above 1"),
+            record("premise", "y is below 9"),
+            record("conclusion", "y is 4"),
+        ]
+        .concat(),
+    );
+    assert!(
+        code == Some(1) && trace.starts_with("not proved\nclaude-haiku-5-5"),
+        "{code:?} {trace}"
+    );
+    let script = std::fs::read_to_string(dir.join("script")).unwrap();
+    assert!(
+        script.contains("(assert (! (not (= y 4)) :named s3))\n"),
+        "{script}"
+    );
+}
+
+#[test]
+fn solver_gives_nothing_to_sign_on_an_error_before_the_result_a_short_translation_or_no_premises() {
+    let not = "statement 0\npremise 6\nx is 2premise 6\nx is 3";
+    let erred = model(
+        "solver-erred",
+        &translated("(declare-const x Int)", &["(= x 2", "(= x 3)"]),
+    );
+    solving(
+        &erred,
+        "(error \"line 4 column 20: invalid assert command\")\\nunsat\\n(s2)\\n",
+    );
+    assert_eq!(run(SOLVER, &erred, not).0, Some(2));
+    let short = model("solver-short", &translated("", &["(= 1 2)"]));
+    solving(&short, "unsat\\n(s1)\\n");
+    assert_eq!(run(SOLVER, &short, not).0, Some(2));
+    assert!(!short.join("script").exists(), "z3 is not asked");
+    assert_eq!(
+        run(SOLVER, &short, "statement 9\n2 + 2 = 4"),
+        (Some(2), "solver proves a claim with premises\n".to_owned())
+    );
+}
+
 fn record(head: &str, value: &str) -> String {
     format!("{head} {}\n{value}", value.len())
 }
@@ -271,7 +378,7 @@ fn git_asks_the_model_of_the_code_at_the_premises_commit_in_a_folder_it_then_rem
         ),
         (
             Some(0),
-            "3 and 4 share no factor\nproved\nclaude-opus-5-5 at low effort: 1300 ms, turns 2\n"
+            "3 and 4 share no factor\nproved\nclaude-haiku-5-5 at low effort: 1300 ms, turns 2\n"
                 .to_owned()
         )
     );

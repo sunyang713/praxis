@@ -103,7 +103,7 @@ fn main() -> ExitCode {
                             );
                             praxis_machines::checkout(&dir, folder, id, |dir| {
                                 praxis_machines::ask(
-                                    "claude-opus-5-5",
+                                    "claude-haiku-5-5",
                                     "low",
                                     "Read,Grep,Glob",
                                     dir,

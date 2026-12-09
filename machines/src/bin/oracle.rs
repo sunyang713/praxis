@@ -9,7 +9,7 @@ fn main() -> ExitCode {
         .and_then(|context| {
             praxis_machines::prove(
                 &context,
-                "claude-opus-5-5",
+                "claude-haiku-5-5",
                 "low",
                 |claim| {
                     praxis_machines::premised(claim).or_else(|| {
