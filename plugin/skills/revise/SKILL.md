@@ -20,7 +20,7 @@ A claim that is not accepted reads revised as soon as it has a revision. An acce
 
 To name an earlier version of a file, hash the earlier bytes: a claim's id is the SHA-256 of its bytes.
 
-Restating an earlier claim gives that earlier claim, since the same bytes are the same claim, and the earlier claim stays revised. To go back, write a new claim that names its own version, such as "release 8 runs commit Z".
+Restating an earlier claim gives that earlier claim, since the same bytes are the same claim, so a restatement leaves the later claim current. To go back so that the later claim reads revised, write a new claim that names its own version, such as "release 8 runs commit Z".
 
 ## After a revision
 

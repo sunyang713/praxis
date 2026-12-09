@@ -1,6 +1,6 @@
 # Doing the work
 
-Work is one run of a machine on a claim. A machine, a program that proves a claim (exit 0) or does not (exit 1), runs only when an agent runs it, and `praxis work` is how you run it. `praxis work` runs each machine on the claims that are ready for it. You prove a claim yourself through the machine that asks you. After a change, `praxis diff` lists what the change made worse.
+Work is one run of a machine on a claim. A machine, a program that proves a claim (exit 0) or does not (exit 1), runs only when an agent runs it, and `praxis work` is how you run it. `praxis work` runs each machine on the claims that are ready for it. You prove a claim yourself through the machine that asks you. [Revisions](09-revisions.md) covers the work that a change starts and what the change made worse.
 
 ## The loop of work
 
@@ -60,20 +60,3 @@ yes or no?
 | Anything else | 2 | Nothing, and your machine asks about the claim again at the next `praxis work` |
 
 Your `sign` stands. To say later that a claim is untrue, write its revision, or write the claim's NOT, a claim whose one premise is the claim and which has no conclusion, and prove the NOT through your machine.
-
-## What a change made worse
-
-SPEC's diff is "the claims that one reconciliation reads worse than another: claims no longer accepted, and claims newly in a contradiction." `praxis diff` prints each such claim with its reason, its cause, and its provenance, and exits 1 when it prints any. Give it the last action before the change, and it compares the store at that action with the store now:
-
-```sh
-praxis diff <action>
-```
-
-```text
-Capacity is 100,000
-  no longer follows
-  cause: The fleet has 10 nodes
-  provenance: The fleet has 100 nodes (accepted by 09049738) · px-3 (accepted by 09049738)
-```
-
-The provenance lists each claim under the one printed, down to the claims with an accept, a `sign` of exit 0 that counts in the tag, and names the machine of each accept. A claim with premises appears as its number in the store. When nothing is made worse, `praxis diff` prints `nothing made worse` and exits 0. [The command line](04-command-line.md#reading) lists the forms of `praxis diff`, and [the fleet sample](10-fleet.md) shows one from start to end.
