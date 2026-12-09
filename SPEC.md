@@ -55,7 +55,7 @@ Every section of this file is derived from these statements, and where a section
 | Closed actions, open readings | The log's actions are a closed set of five, and every reading is a function of them that adds no action; truth is monotone, since accepted among every claim reads no revision and no assignment and never shrinks as actions, machines, or keys are added. |
 | Each change at its own rate | An assignment changes as intent changes, while which worker works on what, and when, changes as fast as work does, so it lives in the lease and in the query a worker reads, never in the log. |
 | No names | Every reference is a hash, or a store's own number for a claim, and nothing is found by a file's name: a machine is the hash of its bytes, so an edit makes another machine, and a key is the hash of its public key, which is the one name of a person, a worker, or a deployer. |
-| Nothing kept by hand | No file, folder, or configuration of a store is edited by a person or an LLM, since everything a store holds enters through an act of an interface. |
+| Nothing kept by hand | No file, folder, or configuration of a store is edited by a person or an LLM, since everything a store holds enters through an action an interface writes. |
 | Each object in its own shape | A machine's context is length-prefixed records, a machine is a command, a query is an s-expression, and configuration is arguments. |
 | Structure in words and arguments | A distinction is a word or an argument, never a turn of English: accepted is one word that takes a set of claims, and no second word or tense stands for a second scope. |
 | Fix forward | The log only grows, so a correction is a new action beside the old one. |
@@ -280,7 +280,7 @@ The log is a store's set of actions, and nothing in it changes. Its actions are 
 | Action | Records |
 |---|---|
 | `claim` | a claim's entry, once: a claim already in the store gives its id and writes nothing |
-| `revise` | a revision and each entry it supersedes: claims, or machines. For a claim, each claim built again is a `claim` action and a `revise` action of its own, in the same act |
+| `revise` | a revision and each entry it supersedes: claims, or machines. For a claim, each claim built again is a `claim` action and a `revise` action of its own, in the same write |
 | `assign` | an assignment: a claim and a machine |
 | `withdraw` | the `assign` actions whose assignments it removes |
 | `sign` | a signed verdict: a claim, a machine, and the verdict the machine gave on the claim, accept or reject |
@@ -339,13 +339,13 @@ An `assign` names the machine on the claim when three things hold: no `withdraw`
 
 #### The order of a store's writes
 
-One store's writes are in one order. A write is one transaction, and its action names, as `after`, each action of the store that no other action of the store names: one action, or several just after the store took in another store's. An act that writes several actions chains them, each naming the one before.
+One store's writes are in one order. A write is one transaction, and its action names, as `after`, each action of the store that no other action of the store names: one action, or several just after the store took in another store's. A write of several actions chains them, each naming the one before.
 
 So two writers on one store never fork it, a partition is another store, and two stores' actions meet only when one store takes in the other's.
 
 `after` serves no reading of truth and has four uses:
 
-- Two acts that name the same things stay two actions, so an assignment made again after a `withdraw` is in force.
+- Two writes that name the same things stay two actions, so an assignment made again after a `withdraw` is in force.
 - A store's past is read as an action and every action before it.
 - An action's id holds the ids it names, so no action is backdated or dropped unseen.
 - Two stores find what each lacks by walking back from their last actions.
@@ -358,18 +358,18 @@ Where a sequence needs an order, the order of the actions is that each action co
 - A premise or a conclusion that is no claim.
 - An assignment whose claim is no claim.
 - A `withdraw` that names an action that is no `assign`.
-- A revision that supersedes itself, and a revision across kinds.
+- A revision that supersedes itself, and a revision across types.
 - An action whose key or signature fails its check.
 - A `sign` under no assignment.
 - A second `sign` of one machine on one claim under one key.
 
-A hash's kind is read from the actions: a claim is a hash that a `claim` action made, and a machine is one that an `assign`, a `sign`, or a revision of a machine names. Each line of an action says which kind it names, so one hash may name a statement and a machine that have the same bytes, and no line reads two ways.
+A hash's type is read from the actions: a claim is a hash that a `claim` action made, and a machine is one that an `assign`, a `sign`, or a revision of a machine names. Each line of an action says which type it names, so one hash may name a statement and a machine that have the same bytes, and no line reads two ways.
 
 ### The CAS
 
 The CAS holds bytes named by their SHA-256, written as 64 lowercase hex digits. Storing bytes already stored changes nothing, and nothing in the CAS changes.
 
-The CAS knows no claim and no machine. A blob is bytes: there is no manifest and no tree format. A machine's bytes are a blob, and they enter the CAS in the act that gives them.
+The CAS knows no claim and no machine. A blob is bytes: there is no manifest and no tree format. A machine's bytes are a blob, and they enter the CAS in the write that gives them.
 
 ## What is read
 
@@ -390,7 +390,7 @@ An action counts in a reconciliation when the reconciliation trusts the key that
 
 A signed verdict is what a `sign` action records: a claim, a machine, and the verdict the machine gave on the claim, accept or reject, under the key that signed the action. An accept is a signed verdict of accept that counts, and a reject is one of reject that counts.
 
-No other act accepts. Nothing stands apart from the machine to accept for it, and each accept carries its machine and its key. A person's accept is the accept of a machine that asks that person, signed by the person's key.
+No other action accepts. Nothing stands apart from the machine to accept for it, and each accept carries its machine and its key. A person's accept is the accept of a machine that asks that person, signed by the person's key.
 
 The work that got the verdict happened once, before the `sign` and outside the log, and the log holds nothing of it.
 
@@ -404,7 +404,7 @@ A claim exists for every reader once written, and the key of its `claim` action 
 
 A signed verdict counts where the reader trusts that exact machine and that exact key, so a claim is accepted relative to what a reader trusts, never absolutely. A faulty machine's accepts stop counting for whoever stops trusting the machine, and so does every verdict under a key for whoever stops trusting the key.
 
-Praxis ranks no machine above another by its kind, since a machine's kind is its user's meaning.
+Praxis ranks no machine above another by its type, since a machine's type is its user's meaning.
 
 ### Accepted
 
@@ -497,7 +497,7 @@ An assignment is no entry and has no revision: an `assign` puts it in force and 
 
 A revision starts work, and a change is one revision with the work it starts.
 
-In the act that writes a revision of a claim, each claim that names the superseded claim as a premise, and that no claim supersedes, is built again. The claim built again is a new claim with the revision in that premise's place and the same conclusion, and a `revise` action in which it supersedes the claim it was built from.
+In the write of a revision of a claim, each claim that names the superseded claim as a premise, and that no claim supersedes, is built again. The claim built again is a new claim with the revision in that premise's place and the same conclusion, and a `revise` action in which it supersedes the claim it was built from.
 
 Every assignment of the claim it was built from applies to it, and it has no signed verdict yet, so each of those assignments is unsigned. A machine accepts it or rejects it.
 
@@ -685,7 +685,7 @@ A reconciliation is a set of actions read with the machines and the keys a reade
 | one reader's machines and keys, over a store's actions before and after it took in another store's | what another's testimony changes |
 | one set of actions, with a reader's machines and keys and with the reader's and another party's | what believing that party costs |
 
-The diff is the one reading of something made worse, and it names two kinds of claim, each read among the current claims:
+The diff is the one reading of something made worse, and it names two sets of claims, each read among the current claims:
 
 - A claim that was accepted in the first reconciliation, while neither it nor a revision of it is accepted in the second.
 - A claim that is in a contradiction in the second and was not in the first.
@@ -803,13 +803,13 @@ The lease serves planning, the avoiding of work done twice, and truth needs none
 | under one key | writes the first `sign` and refuses the second |
 | under two keys | writes both, and where their verdicts differ the claim is contested |
 
-A lease, or an authority that assigns claims (Many stores), keeps the cost of the same work from being paid twice, and whoever works chooses to hold one or not. Without one, an act on the world may be done twice, and that is accepted.
+A lease, or an authority that assigns claims (Many stores), keeps the cost of the same work from being paid twice, and whoever works chooses to hold one or not. Without one, work on the world may be done twice, and that is accepted.
 
 The leases are live state outside the log, and the log reads none.
 
-### An act done once
+### Work done once
 
-An act that cannot be repeated, such as a sent message or a deploy, is kept to once by three things:
+Work that cannot be repeated, such as a sent message or a deploy, is kept to once by three things:
 
 | Kept by | How |
 |---|---|
@@ -1040,11 +1040,11 @@ A reconciliation that trusts no machine and no key reads no claim as accepted an
 
 ### `core`'s functions
 
-`core`'s functions are the acts and reads this file names, each whole and callable alone.
+`core`'s functions are the writes and reads this file names, each whole and callable alone.
 
 No path leaves Praxis. An interface reaches `core` only and names no other interface, and each of the log, the live state, and the CAS is reached by one module of `core` alone.
 
-Each act that writes also takes the key that signs: the key's id, and a function that signs an action's lines. The lines hold the store's last action and are known only in the act, so the act asks for each signature, and the private key stays at the interface's boundary.
+Each write also takes the key that signs: the key's id, and a function that signs an action's lines. The lines hold the store's last action and are known only in the write, so the write asks for each signature, and the private key stays at the interface's boundary.
 
 | Function | Takes | Gives |
 |---|---|---|
@@ -1077,7 +1077,7 @@ Each command reads its environment variables, its directory, and its arguments o
 | A machine's writer or owner |
 | A special machine: one that holds a key, one that checks an action's signature, or a person apart from the machine that asks the person |
 | A mode on a machine |
-| A kind or a role of machine: one that checks a claim apart from one that makes it so |
+| A type or a role of machine: one that checks a claim apart from one that makes it so |
 | A trace's format read by Praxis, or a trace kept in an entry |
 
 ### The log and its entries
@@ -1116,7 +1116,7 @@ Each command reads its environment variables, its directory, and its arguments o
 | Absent |
 |---|
 | Human approval gates |
-| A state machine over steps, or a queue that an act writes |
+| A state machine over steps, or a queue that a write adds to |
 | Work that the core starts, or a worker that the core starts |
 | A worker, or a schedule of who works on what, held in the log |
 | The log reading the live state |
@@ -1168,7 +1168,7 @@ Each word below names one thing, in this file and in every interface. A thing wi
 | outside | author | an interface that writes claims and assignments and accepts nothing: a person, a model's session, or a script (An author's loop) |
 | outside | the what-if machine | a machine that reads nothing and accepts |
 
-There is one kind of claim. "A claim with premises" and "NOT" say whether a claim has premises and whether it has a conclusion, and nothing else in a claim says which it is. The machines and the keys a reader trusts take no noun: they are what a reconciliation trusts, and `prod` or a what-if is a tag an interface keeps for them. A machine's trace is its stderr (A machine), and provenance is the word for the path from a claim down to the accepts under it. Truth maintenance systems hold the same structure under other names: lecture notes on the field say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." [2] Praxis keeps its own words, and "a claim with premises" stands where that field says "justification".
+There is one type of claim. "A claim with premises" and "NOT" say whether a claim has premises and whether it has a conclusion, and nothing else in a claim says which it is. The machines and the keys a reader trusts take no noun: they are what a reconciliation trusts, and `prod` or a what-if is a tag an interface keeps for them. A machine's trace is its stderr (A machine), and provenance is the word for the path from a claim down to the accepts under it. Truth maintenance systems hold the same structure under other names: lecture notes on the field say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." [2] Praxis keeps its own words, and "a claim with premises" stands where that field says "justification".
 
 ---
 
