@@ -21,6 +21,16 @@ pub enum Show {
     All,
 }
 
+pub struct Scene<'a> {
+    pub tag: &'a str,
+    pub keep: &'a str,
+    pub trail: &'a [String],
+    pub me: Option<&'a str>,
+    pub show: &'a Show,
+    pub marks: &'a BTreeMap<String, (&'static str, &'static str)>,
+    pub panel: &'a str,
+}
+
 enum Fold {
     Unaccepted,
     Nothing,
@@ -227,6 +237,11 @@ fn spread(node: &Node, side: Side, rank: usize, of: usize) -> (i64, i64) {
     }
 }
 
+fn fraction(node: &Node, (x, y): (i64, i64)) -> String {
+    let (w, h) = size(node.item.shape);
+    format!("{} {}", (x - node.x) * 1000 / w, (y - node.y) * 1000 / h)
+}
+
 fn path(flow: Flow, (x1, y1): (i64, i64), (x2, y2): (i64, i64)) -> String {
     match flow {
         Flow::Down => {
@@ -248,15 +263,28 @@ fn kind(tone: &'static str) -> &'static str {
         .unwrap_or("open")
 }
 
-fn drawn(read: &Reconciliation, node: &Node) -> String {
+fn drawn(
+    read: &Reconciliation,
+    node: &Node,
+    changed: &BTreeMap<String, (&'static str, &'static str)>,
+) -> String {
     let (w, h) = size(node.item.shape);
     let place = format!(
         "left:{}px;top:{}px;width:{w}px;height:{h}px",
         node.x, node.y
     );
+    let id = node.item.id.as_str();
+    let (marked, change) = changed.get(id).map_or_else(
+        || (String::new(), String::new()),
+        |(class, words)| {
+            (
+                format!(" marked m-{class}"),
+                format!(r#"<span class="change">{words}</span>"#),
+            )
+        },
+    );
     let key = &node.item.key;
     let href = &node.item.href;
-    let id = node.item.id.as_str();
     let label = crate::label(read, id);
     let marks = badges(read, id);
     let title = escape(&line(read, id));
@@ -283,7 +311,7 @@ fn drawn(read: &Reconciliation, node: &Node) -> String {
             };
             let text = said(read, id);
             format!(
-                r#"<a class="node card {tone}" style="{place}" href="{href}" data-claim data-key="{key}" title="{title}"><span class="head"><b class="px">{label}</b>{state}{icons}{caption}</span><span class="text">{text}</span></a>"#
+                r#"<a class="node card {tone}{marked}" style="{place}" href="{href}" data-claim data-key="{key}" data-id="{id}" title="{title}"><span class="head"><b class="px">{label}</b>{state}{icons}{caption}{change}</span><span class="text">{text}</span></a>"#
             )
         }
         Shape::Focus => {
@@ -291,7 +319,7 @@ fn drawn(read: &Reconciliation, node: &Node) -> String {
             let shown: String = marks.iter().map(badge).collect();
             let text = said(read, id);
             format!(
-                r#"<div class="node focus {tone}" style="{place}" data-focus data-key="{key}"><span class="head"><b class="px">{label}</b>{shown}</span><span class="text">{text}</span></div>"#
+                r#"<div class="node focus {tone}{marked}" style="{place}" data-focus data-key="{key}" data-id="{id}"><span class="head"><b class="px">{label}</b>{shown}{change}</span><span class="text">{text}</span></div>"#
             )
         }
         Shape::Rule => {
@@ -308,7 +336,7 @@ fn drawn(read: &Reconciliation, node: &Node) -> String {
             };
             let text = said(read, id);
             format!(
-                r#"<a class="node rule {tone}" style="{place}" href="{href}" data-claim data-key="{key}" title="{text}"><i>{icon}</i><b class="px">{label}</b><span class="glyph">{glyph}</span></a>"#
+                r#"<a class="node rule {tone}{marked}" style="{place}" href="{href}" data-claim data-key="{key}" data-id="{id}" title="{text}"><i>{icon}</i><b class="px">{label}</b><span class="glyph">{glyph}</span></a>"#
             )
         }
         Shape::More => {
@@ -320,14 +348,20 @@ fn drawn(read: &Reconciliation, node: &Node) -> String {
     }
 }
 
-pub fn page(
+pub fn claim(
     read: &Reconciliation,
-    tag: &str,
-    trail: &[String],
+    scene: &Scene<'_>,
     name: &str,
-    me: Option<&str>,
-    show: &Show,
 ) -> Result<(String, String), Box<dyn Error>> {
+    let Scene {
+        tag,
+        keep,
+        trail,
+        me,
+        show,
+        marks: changed,
+        panel,
+    } = *scene;
     let id = crate::named(read, name)?;
     let entry = read
         .claims
@@ -343,14 +377,14 @@ pub fn page(
         .join(",");
     let href = |to: &str| {
         format!(
-            "/claim/{}?tag={}&trail={}",
+            "/claim/{}?tag={}{keep}&trail={}",
             encode(&crate::label(read, to)),
             encode(tag),
             encode(&hop)
         )
     };
     let here = format!(
-        "/claim/{}?tag={}&trail={}",
+        "/claim/{}?tag={}{keep}&trail={}",
         encode(&label),
         encode(tag),
         encode(&trail.join(","))
@@ -592,6 +626,31 @@ pub fn page(
         flow,
         tone,
     };
+    let held = |premise: &str| {
+        let marks = badges(read, premise);
+        let within = |set: &str| marks.iter().any(|mark| mark.0 == set);
+        match (within("contested"), within("accepted")) {
+            (true, _) => "contested",
+            (false, true) => "accepted",
+            (false, false) => "open",
+        }
+    };
+    let fires = |rule: &str| match (
+        read.sets.get("accepted").zip(read.claims.get(rule)),
+        held(rule),
+    ) {
+        (Some((set, entry)), _)
+            if set.contains(rule) && entry.premises.iter().all(|premise| set.contains(premise)) =>
+        {
+            "accepted"
+        }
+        (_, "contested") => "contested",
+        _ => "open",
+    };
+    let against = |not: &str, premise: &str| match stroke(read, not) {
+        "contradiction" => "contradiction",
+        _ => held(premise),
+    };
     let edges: Vec<Edge> = gives_it
         .shown
         .iter()
@@ -603,32 +662,24 @@ pub fn page(
                         format!("p-{premise}"),
                         &format!("r-{rule}"),
                         Flow::Down,
-                        stroke(read, rule),
+                        held(&premise),
                     )
                 })
-                .chain([edge(
-                    format!("r-{rule}"),
-                    "focus",
-                    Flow::Down,
-                    stroke(read, rule),
-                )])
+                .chain([edge(format!("r-{rule}"), "focus", Flow::Down, fires(rule))])
                 .collect::<Vec<_>>()
         })
-        .chain(own.shown.iter().map(|premise| {
-            edge(
-                format!("p-{premise}"),
-                "focus",
-                Flow::Down,
-                stroke(read, &id),
-            )
-        }))
+        .chain(
+            own.shown
+                .iter()
+                .map(|premise| edge(format!("p-{premise}"), "focus", Flow::Down, held(premise))),
+        )
         .chain([edge("more-above".to_owned(), "focus", Flow::Down, "open")])
         .chain(it_gives.shown.iter().flat_map(|rule| {
             [edge(
                 "focus".to_owned(),
                 &format!("s-{rule}"),
                 Flow::Down,
-                stroke(read, rule),
+                held(&id),
             )]
             .into_iter()
             .chain(
@@ -640,7 +691,7 @@ pub fn page(
                             format!("o-{premise}"),
                             &format!("s-{rule}"),
                             Flow::Down,
-                            stroke(read, rule),
+                            held(&premise),
                         )
                     }),
             )
@@ -653,7 +704,7 @@ pub fn page(
                             format!("s-{rule}"),
                             &format!("c-{conclusion}"),
                             Flow::Down,
-                            stroke(read, rule),
+                            fires(rule),
                         )
                     }),
             )
@@ -664,7 +715,7 @@ pub fn page(
                 "focus".to_owned(),
                 &format!("c-{conclusion}"),
                 Flow::Down,
-                stroke(read, &id),
+                fires(&id),
             )
         }))
         .chain([edge("focus".to_owned(), "more-below", Flow::Down, "open")])
@@ -673,7 +724,7 @@ pub fn page(
                 "focus".to_owned(),
                 &format!("n-{not}"),
                 Flow::Across,
-                stroke(read, not),
+                against(not, &id),
             )]
             .into_iter()
             .chain(
@@ -685,7 +736,7 @@ pub fn page(
                             format!("n-{not}"),
                             &format!("x-{premise}"),
                             Flow::Across,
-                            stroke(read, not),
+                            against(not, &premise),
                         )
                     }),
             )
@@ -768,13 +819,19 @@ pub fn page(
                 }
             });
             let shown = kind(edge.tone);
+            let flow = match edge.flow {
+                Flow::Down => "down",
+                Flow::Across => "across",
+            };
+            let start = fraction(a, from);
+            let end = fraction(b, to);
             let a = &edge.a;
             let b = &edge.b;
             let d = path(edge.flow, from, to);
             (
                 shown,
                 format!(
-                    r#"<path class="line {shown}" data-a="{a}" data-b="{b}" d="{d}" marker-end="url(#m-{shown})"/>"#
+                    r#"<path class="line {shown}" data-a="{a}" data-b="{b}" data-af="{start}" data-bf="{end}" data-flow="{flow}" d="{d}" marker-end="url(#m-{shown})"/>"#
                 ),
             )
         })
@@ -793,7 +850,10 @@ pub fn page(
             )
         })
         .collect();
-    let cards: String = nodes.iter().map(|node| drawn(read, node)).collect();
+    let cards: String = nodes
+        .iter()
+        .map(|node| drawn(read, node, changed))
+        .collect();
     let (w, h) = plane;
     let marks = badges(read, &id);
     let shown: String = marks.iter().map(badge).collect();
@@ -853,7 +913,7 @@ pub fn page(
                     ""
                 };
                 format!(
-                    r#"<li><a href="/?q={q}&tag={tag}" title="{bytes}"><code>{abbrev}</code>{mine}</a> <span class="badge"><i>{icon}</i>{words}</span></li>"#
+                    r#"<li><a href="/?q={q}&tag={tag}{keep}" title="{bytes}"><code>{abbrev}</code>{mine}</a> <span class="badge"><i>{icon}</i>{words}</span></li>"#
                 )
             })
             .collect()
@@ -889,7 +949,7 @@ pub fn page(
                 format!(", {} not accepted and folded", around.folded)
             };
             format!(
-                r#"<dt>{title}</dt><dd>{shown} shown{folded} <a class="term" href="/?q={q}&tag={tag}" title="list these claims">{term}</a></dd>"#
+                r#"<dt>{title}</dt><dd>{shown} shown{folded} <a class="term" href="/?q={q}&tag={tag}{keep}" title="list these claims">{term}</a></dd>"#
             )
         })
         .collect();
@@ -907,7 +967,7 @@ pub fn page(
         .enumerate()
         .map(|(at, crumb)| {
             format!(
-                r#"<a href="/claim/{}?tag={}&trail={}">{}</a> › "#,
+                r#"<a href="/claim/{}?tag={}{keep}&trail={}">{}</a> › "#,
                 encode(crumb),
                 encode(tag),
                 encode(&trail.get(..at).unwrap_or_default().join(",")),
@@ -920,7 +980,7 @@ pub fn page(
     Ok((
         format!("{label} {}", line(read, &id)),
         format!(
-            r#"<nav class="trail"><a href="/?tag={home}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane" style="width:{w}px;height:{h}px"><svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><aside class="inspector {tone}"><div class="head"><b class="px">{label}</b>{shown}</div>{stated}<p class="reading">{reading}</p><ul class="why">{why}</ul><h3>Machines</h3><ul class="machines">{machines}</ul><h3>Around it</h3><dl class="around">{listed}</dl>{toggle}<p class="id">{id}</p></aside>"#
+            r#"<nav class="trail"><a href="/?tag={home}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane" style="width:{w}px;height:{h}px"><svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><aside class="inspector {tone}">{panel}<h3>The claim</h3><div class="head"><b class="px">{label}</b>{shown}</div>{stated}<p class="reading">{reading}</p><ul class="why">{why}</ul><h3>Machines</h3><ul class="machines">{machines}</ul><h3>Around it</h3><dl class="around">{listed}</dl>{toggle}<p class="id">{id}</p></aside>"#
         ),
     ))
 }

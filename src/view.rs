@@ -1,8 +1,10 @@
 mod canvas;
 
 use canvas::Show;
-use praxis_core::{Reconciliation, Term, discover, last, leases, open, query};
-use std::collections::BTreeSet;
+use praxis_core::{
+    Cause, Reason, Reconciliation, Term, Type, Worse, diff, discover, last, leases, open, query,
+};
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::error::Error;
 use std::io::{BufRead, BufReader, Write};
@@ -43,6 +45,26 @@ const COUNTS: [(&str, &str); 8] = [
     ("revised", "revised"),
 ];
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Change {
+    Lost,
+    Broken,
+    Gained,
+    Mended,
+}
+
+const CHANGES: [(Change, &str, &str, &str); 4] = [
+    (Change::Lost, "lost", "−", "no longer accepted"),
+    (Change::Broken, "broken", "⊥", "newly in a contradiction"),
+    (Change::Gained, "gained", "+", "newly accepted"),
+    (
+        Change::Mended,
+        "mended",
+        "✓",
+        "no longer in a contradiction",
+    ),
+];
+
 struct Served {
     store: PathBuf,
     home: PathBuf,
@@ -57,6 +79,19 @@ struct Options {
     port: Option<String>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct Toggled {
+    drop: BTreeSet<String>,
+    add: BTreeSet<String>,
+}
+
+struct Seen {
+    read: Reconciliation,
+    base: Option<Reconciliation>,
+    tagged: crate::Trusted,
+    last: String,
+}
+
 enum Ended {
     Left,
     Failed(Box<dyn Error>),
@@ -66,6 +101,8 @@ struct Page<'a> {
     class: &'a str,
     tag: &'a str,
     search: &'a str,
+    keep: &'a str,
+    toggled: &'a Toggled,
     title: String,
     body: String,
     tagged: &'a dyn Fn(&str) -> String,
@@ -177,7 +214,20 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
             .find(|(named, _)| named == name)
             .map(|(_, value)| value.clone())
     };
+    let listed = |name: &str| -> BTreeSet<String> {
+        param(name)
+            .unwrap_or_default()
+            .split(',')
+            .filter(|entry| !entry.is_empty())
+            .map(str::to_owned)
+            .collect()
+    };
     let tag = param("tag").unwrap_or_else(|| crate::TAG.to_owned());
+    let toggled = Toggled {
+        drop: listed("drop"),
+        add: listed("add"),
+    };
+    let keep = kept(&toggled);
     match (allowed, path, path.strip_prefix("/claim/")) {
         (false, ..) => respond(
             stream,
@@ -192,17 +242,23 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
             let asked = search.clone().unwrap_or_else(|| STATEMENTS.to_owned());
             html(
                 stream,
-                now(served, &tag).and_then(|(read, last)| {
+                now(served, &tag, &toggled).and_then(|seen| {
+                    let changes = changes(&seen);
+                    let trust = panel(served, &seen, &tag, &toggled, &changes, &|other| {
+                        format!("/?q={}&tag={}{}", encode(&asked), encode(&tag), kept(other))
+                    });
+                    let body = listing(&seen.read, &tag, &keep, &asked)?;
                     shell(
                         served,
-                        &read,
-                        &last,
+                        &seen,
                         &Page {
                             class: "list",
                             tag: &tag,
                             search: search.as_deref().unwrap_or_default(),
+                            keep: &keep,
+                            toggled: &toggled,
                             title: asked.clone(),
-                            body: listing(&read, &tag, &asked)?,
+                            body: format!(r#"{body}<aside class="panel">{trust}</aside>"#),
                             tagged: &|other| {
                                 format!("/?q={}&tag={}", encode(&asked), encode(other))
                             },
@@ -222,23 +278,49 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
             let show = param("all").map_or(Show::Standing, |_| Show::All);
             html(
                 stream,
-                now(served, &tag).and_then(|(read, last)| {
-                    let (title, body) = canvas::page(
-                        &read,
-                        &tag,
-                        &crumbs,
+                now(served, &tag, &toggled).and_then(|seen| {
+                    let changes = changes(&seen);
+                    let marks: BTreeMap<String, (&'static str, &'static str)> = changes
+                        .iter()
+                        .rev()
+                        .filter_map(|(change, worse)| {
+                            CHANGES
+                                .iter()
+                                .find(|(known, ..)| known == change)
+                                .map(|(_, class, _, words)| (worse.claim.clone(), (*class, *words)))
+                        })
+                        .collect();
+                    let trust = panel(served, &seen, &tag, &toggled, &changes, &|other| {
+                        format!(
+                            "/claim/{}?tag={}&trail={}{}",
+                            encode(&name),
+                            encode(&tag),
+                            encode(&trail),
+                            kept(other)
+                        )
+                    });
+                    let (title, body) = canvas::claim(
+                        &seen.read,
+                        &canvas::Scene {
+                            tag: &tag,
+                            keep: &keep,
+                            trail: &crumbs,
+                            me: served.me.as_ref().ok().map(|me| me.id.as_str()),
+                            show: &show,
+                            marks: &marks,
+                            panel: &trust,
+                        },
                         &name,
-                        served.me.as_ref().ok().map(|me| me.id.as_str()),
-                        &show,
                     )?;
                     shell(
                         served,
-                        &read,
-                        &last,
+                        &seen,
                         &Page {
                             class: "claim",
                             tag: &tag,
                             search: "",
+                            keep: &keep,
+                            toggled: &toggled,
                             title,
                             body,
                             tagged: &|other| {
@@ -326,18 +408,313 @@ fn tip(at: &BTreeSet<String>) -> String {
     at.iter().cloned().collect::<Vec<_>>().join(",")
 }
 
-fn now(served: &Served, tag: &str) -> Result<(Reconciliation, String), Box<dyn Error>> {
+fn members(entries: &BTreeSet<String>) -> crate::Trusted {
+    crate::Trusted {
+        machines: entries
+            .iter()
+            .filter_map(|entry| entry.strip_prefix("machine:"))
+            .map(str::to_owned)
+            .collect(),
+        keys: entries
+            .iter()
+            .filter_map(|entry| entry.strip_prefix("key:"))
+            .map(str::to_owned)
+            .collect(),
+    }
+}
+
+fn entries(trusted: &crate::Trusted) -> BTreeSet<String> {
+    trusted
+        .machines
+        .iter()
+        .map(|machine| format!("machine:{machine}"))
+        .chain(trusted.keys.iter().map(|key| format!("key:{key}")))
+        .collect()
+}
+
+fn kept(toggled: &Toggled) -> String {
+    [("drop", &toggled.drop), ("add", &toggled.add)]
+        .iter()
+        .filter(|(_, set)| !set.is_empty())
+        .map(|(name, set)| {
+            format!(
+                "&{name}={}",
+                encode(&set.iter().cloned().collect::<Vec<_>>().join(","))
+            )
+        })
+        .collect()
+}
+
+fn now(served: &Served, tag: &str, toggled: &Toggled) -> Result<Seen, Box<dyn Error>> {
     let store = open(&served.store)?;
     let at = last(&store)?;
-    Ok((
-        crate::read(
-            &store,
-            &at,
-            &leases(&store)?,
-            &crate::trusted(&served.home, tag, &served.me)?,
-        )?,
-        tip(&at),
-    ))
+    let live = leases(&store)?;
+    let tagged = crate::trusted(&served.home, tag, &served.me)?;
+    let changed = crate::joined(
+        &crate::parted(&tagged, &members(&toggled.drop)),
+        &members(&toggled.add),
+    );
+    let read = crate::read(&store, &at, &live, &changed)?;
+    let base = if changed == tagged {
+        None
+    } else {
+        Some(crate::read(&store, &at, &live, &tagged)?)
+    };
+    Ok(Seen {
+        read,
+        base,
+        tagged,
+        last: tip(&at),
+    })
+}
+
+fn changes(seen: &Seen) -> Vec<(Change, Worse)> {
+    seen.base.as_ref().map_or_else(Vec::new, |base| {
+        diff(base, &seen.read)
+            .into_iter()
+            .map(|worse| match worse.reason {
+                Reason::NoLongerAccepted => (Change::Lost, worse),
+                Reason::Contradiction { .. } => (Change::Broken, worse),
+            })
+            .chain(
+                diff(&seen.read, base)
+                    .into_iter()
+                    .map(|worse| match worse.reason {
+                        Reason::NoLongerAccepted => (Change::Gained, worse),
+                        Reason::Contradiction { .. } => (Change::Mended, worse),
+                    }),
+            )
+            .collect()
+    })
+}
+
+fn caused(read: &Reconciliation, cause: &Cause) -> String {
+    let label = |id: &str| crate::label(read, id);
+    match cause {
+        Cause::Revision { revision, revised } => {
+            format!("{} revises {}", label(revision), label(revised))
+        }
+        Cause::Sign { claim, machine } => format!(
+            "the sign of the machine {} on {}",
+            crate::abbrev(machine),
+            label(claim)
+        ),
+        Cause::Machine { claim, machine } => format!(
+            "the machine {}, which signed {}",
+            crate::abbrev(machine),
+            label(claim)
+        ),
+        Cause::Key {
+            claim,
+            machine,
+            key,
+        } => format!(
+            "the key {}, which signed the machine {} on {}",
+            crate::abbrev(key),
+            crate::abbrev(machine),
+            label(claim)
+        ),
+    }
+}
+
+fn panel(
+    served: &Served,
+    seen: &Seen,
+    tag: &str,
+    toggled: &Toggled,
+    changes: &[(Change, Worse)],
+    here: &dyn Fn(&Toggled) -> String,
+) -> String {
+    let read = &seen.read;
+    let tagged = entries(&seen.tagged);
+    let tags: Vec<(String, BTreeSet<String>)> = crate::tags(&served.home)
+        .into_iter()
+        .filter_map(|other| {
+            crate::trusted(&served.home, &other, &served.me)
+                .ok()
+                .map(|trusted| (other, entries(&trusted)))
+        })
+        .collect();
+    let named: BTreeSet<String> = read
+        .actions
+        .iter()
+        .flat_map(|action| {
+            [format!("key:{}", action.key)]
+                .into_iter()
+                .chain(match &action.r#type {
+                    Type::Assign { machine, .. } | Type::Sign { machine, .. } => {
+                        Some(format!("machine:{machine}"))
+                    }
+                    Type::Claim { .. } | Type::Revise { .. } | Type::Withdraw { .. } => None,
+                })
+        })
+        .collect();
+    let known: BTreeSet<&String> = tagged
+        .iter()
+        .chain(tags.iter().flat_map(|(_, set)| set.iter()))
+        .chain(&named)
+        .collect();
+    let me = served.me.as_ref().ok();
+    let rows: String = known
+        .iter()
+        .map(|entry| {
+            let on = (tagged.contains(*entry) && !toggled.drop.contains(*entry))
+                || toggled.add.contains(*entry);
+            let flipped = |set: &BTreeSet<String>| -> BTreeSet<String> {
+                if set.contains(*entry) {
+                    set.iter().filter(|other| other != entry).cloned().collect()
+                } else {
+                    set.iter().cloned().chain([(*entry).clone()]).collect()
+                }
+            };
+            let next = if tagged.contains(*entry) {
+                Toggled {
+                    drop: flipped(&toggled.drop),
+                    add: toggled.add.clone(),
+                }
+            } else {
+                Toggled {
+                    drop: toggled.drop.clone(),
+                    add: flipped(&toggled.add),
+                }
+            };
+            let href = here(&next);
+            let (kind, id) = entry.split_once(':').unwrap_or(("", entry));
+            let abbrev = crate::abbrev(id);
+            let count = read
+                .actions
+                .iter()
+                .filter(|action| match (&action.r#type, kind) {
+                    (Type::Sign { machine, .. }, "machine") => machine == id,
+                    (_, "key") => action.key == id,
+                    (
+                        Type::Claim { .. }
+                        | Type::Revise { .. }
+                        | Type::Assign { .. }
+                        | Type::Withdraw { .. }
+                        | Type::Sign { .. },
+                        _,
+                    ) => false,
+                })
+                .count();
+            let counted = match kind {
+                "machine" => crate::plural(count, "sign"),
+                _ => crate::plural(count, "action"),
+            };
+            let mine = match me {
+                Some(me) if me.id == id => " · your machine",
+                Some(me) if me.key == id => " · your key",
+                Some(_) | None => "",
+            };
+            let trusting: Vec<&str> = tags
+                .iter()
+                .filter(|(_, set)| set.contains(*entry))
+                .map(|(other, _)| other.as_str())
+                .collect();
+            let trusted_by = if trusting.is_empty() {
+                "no tag".to_owned()
+            } else {
+                trusting.join(", ")
+            };
+            let says = read
+                .bytes
+                .get(id)
+                .filter(|bytes| bytes.len() < 600)
+                .and_then(|bytes| std::str::from_utf8(bytes).ok())
+                .and_then(|text| text.lines().rev().find(|line| !line.trim().is_empty()))
+                .map(|line| format!(r#"<span class="says">{}</span>"#, escape(line.trim())))
+                .unwrap_or_default();
+            let state = if on { "on" } else { "off" };
+            let mark = if on { "✓" } else { "" };
+            format!(
+                r#"<a class="member {state}" href="{href}"><span class="box">{mark}</span><span class="what"><span>{kind} <code>{abbrev}</code>{mine}</span><span class="note">{counted} · trusted by {trusted_by}</span>{says}</span></a>"#
+            )
+        })
+        .collect();
+    let compare: String = tags
+        .iter()
+        .filter(|(other, _)| other != tag)
+        .map(|(other, set)| {
+            let added: BTreeSet<String> = set.difference(&tagged).cloned().collect();
+            let href = here(&Toggled {
+                drop: BTreeSet::new(),
+                add: added,
+            });
+            let name = escape(other);
+            format!(r#"<a class="pill" href="{href}">+ {name}</a>"#)
+        })
+        .collect();
+    let reset = if *toggled == Toggled::default() {
+        String::new()
+    } else {
+        let href = here(&Toggled::default());
+        let tag = escape(tag);
+        format!(r#"<a class="pill reset" href="{href}">read with the tag {tag} alone</a>"#)
+    };
+    let listed: String = CHANGES
+        .iter()
+        .map(|(change, class, icon, words)| {
+            let these: Vec<&Worse> = changes
+                .iter()
+                .filter(|(other, _)| other == change)
+                .map(|(_, worse)| worse)
+                .collect();
+            let items: String = these
+                .iter()
+                .map(|worse| {
+                    let label = crate::label(read, &worse.claim);
+                    let href = format!(
+                        "/claim/{}?tag={}{}",
+                        encode(&label),
+                        encode(tag),
+                        kept(toggled)
+                    );
+                    let text = escape(&stated(read, seen.base.as_ref(), &worse.claim));
+                    let cause = escape(
+                        &worse
+                            .cause
+                            .iter()
+                            .map(|cause| caused(read, cause))
+                            .collect::<Vec<_>>()
+                            .join("; "),
+                    );
+                    format!(
+                        r#"<li><a href="{href}"><b class="px">{label}</b> {text}</a><span class="cause">cause: {cause}</span></li>"#
+                    )
+                })
+                .collect();
+            if these.is_empty() {
+                String::new()
+            } else {
+                let count = these.len();
+                format!(
+                    r#"<h4 class="{class}"><i>{icon}</i>{count} {words}</h4><ul class="changes {class}">{items}</ul>"#
+                )
+            }
+        })
+        .collect();
+    let summary = match (seen.base.is_some(), changes.is_empty()) {
+        (false, _) => format!(
+            "The page reads the store with the tag {}. Uncheck a machine or a key to read without it, or check one that the tag lacks, and the page shows what the change makes worse and better. No tag changes.",
+            escape(tag)
+        ),
+        (true, true) => "This change of trust makes no claim worse or better.".to_owned(),
+        (true, false) => {
+            "This change of trust makes these claims worse and better, each with its cause."
+                .to_owned()
+        }
+    };
+    format!(
+        r#"<section class="trust"><h3>Trust</h3><p class="summary">{summary}</p><div class="pills">{reset}{compare}</div><div class="members">{rows}</div>{listed}</section>"#
+    )
+}
+
+fn stated(read: &Reconciliation, base: Option<&Reconciliation>, id: &str) -> String {
+    if read.claims.contains_key(id) {
+        line(read, id)
+    } else {
+        base.map_or_else(|| crate::abbrev(id), |base| line(base, id))
+    }
 }
 
 fn escape(text: &str) -> String {
@@ -460,17 +837,22 @@ fn card(read: &Reconciliation, id: &str, href: &str) -> String {
     )
 }
 
-fn machine(read: &Reconciliation, id: &str, tag: &str) -> String {
+fn machine(read: &Reconciliation, id: &str, tag: &str, keep: &str) -> String {
     let q = encode(&format!("(image (converse assignment) \"{id}\")"));
     let tag = encode(tag);
     let abbrev = crate::abbrev(id);
     let counted = escape(&crate::counted(read, id));
     format!(
-        r#"<a class="card machine" href="/?q={q}&tag={tag}"><span class="head"><span class="px">machine {abbrev}</span></span><span class="text">{counted}</span></a>"#
+        r#"<a class="card machine" href="/?q={q}&tag={tag}{keep}"><span class="head"><span class="px">machine {abbrev}</span></span><span class="text">{counted}</span></a>"#
     )
 }
 
-fn listing(read: &Reconciliation, tag: &str, asked: &str) -> Result<String, Box<dyn Error>> {
+fn listing(
+    read: &Reconciliation,
+    tag: &str,
+    keep: &str,
+    asked: &str,
+) -> Result<String, Box<dyn Error>> {
     let found = asked
         .parse::<Term>()
         .map_err(|e| e.to_string())
@@ -520,13 +902,13 @@ fn listing(read: &Reconciliation, tag: &str, asked: &str) -> Result<String, Box<
                     read,
                     id,
                     &format!(
-                        "/claim/{}?tag={}",
+                        "/claim/{}?tag={}{keep}",
                         encode(&crate::label(read, id)),
                         encode(tag)
                     ),
                 )
             } else {
-                machine(read, id, tag)
+                machine(read, id, tag, keep)
             }
         })
         .collect();
@@ -535,14 +917,11 @@ fn listing(read: &Reconciliation, tag: &str, asked: &str) -> Result<String, Box<
     ))
 }
 
-fn shell(
-    served: &Served,
-    read: &Reconciliation,
-    last: &str,
-    page: &Page<'_>,
-) -> Result<String, Box<dyn Error>> {
+fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dyn Error>> {
+    let read = &seen.read;
     let tag = escape(page.tag);
     let tag_q = encode(page.tag);
+    let keep = page.keep;
     let tiles = COUNTS
         .iter()
         .map(|(set, term)| {
@@ -555,7 +934,7 @@ fn shell(
             let q = encode(term);
             let term = escape(term);
             Ok(format!(
-                r#"<a class="tile {set}{zero}" href="/?q={q}&tag={tag_q}" title="{term}"><span class="label"><i>{icon}</i>{words}</span><span class="value">{count}</span><span class="term">{term}</span></a>"#
+                r#"<a class="tile {set}{zero}" href="/?q={q}&tag={tag_q}{keep}" title="{term}"><span class="label"><i>{icon}</i>{words}</span><span class="value">{count}</span><span class="term">{term}</span></a>"#
             ))
         })
         .collect::<Result<String, Box<dyn Error>>>()?;
@@ -571,6 +950,20 @@ fn shell(
             format!(r#"<a class="{on}" href="{href}">{name}</a>"#)
         })
         .collect();
+    let changed = if *page.toggled == Toggled::default() {
+        String::new()
+    } else {
+        r#"<span class="changed" title="the page reads with a change of trust">trust changed</span>"#
+            .to_owned()
+    };
+    let hidden: String = [("drop", &page.toggled.drop), ("add", &page.toggled.add)]
+        .iter()
+        .filter(|(_, set)| !set.is_empty())
+        .map(|(name, set)| {
+            let value = escape(&set.iter().cloned().collect::<Vec<_>>().join(","));
+            format!(r#"<input type="hidden" name="{name}" value="{value}">"#)
+        })
+        .collect();
     let class = page.class;
     let title = escape(&page.title);
     let store = escape(&served.store.strip_prefix(&served.home).map_or_else(
@@ -579,6 +972,7 @@ fn shell(
     ));
     let search = escape(page.search);
     let body = &page.body;
+    let last = &seen.last;
     let legend: String = READINGS.iter().map(badge).collect();
     Ok(format!(
         r#"<!doctype html>
@@ -586,8 +980,8 @@ fn shell(
 <title>{title} · Praxis</title><link rel="icon" href="/mark.svg"><style>{CSS}</style></head>
 <body class="{class}" data-last="{last}">
 <header><a class="brand" href="/?tag={tag_q}"><span class="mark light">{MARK}</span><span class="mark dark">{MARK_DARK}</span>Praxis</a><span class="store">{store}</span>
-<nav class="tags" aria-label="tags">{tags}</nav>
-<form class="search" action="/" method="get"><input name="q" value="{search}" placeholder="Search the statements, or write a query: (image premise &quot;px-3&quot;)" autocomplete="off"><input type="hidden" name="tag" value="{tag}"></form></header>
+<nav class="tags" aria-label="tags">{tags}{changed}</nav>
+<form class="search" action="/" method="get"><input name="q" value="{search}" placeholder="Search the statements, or write a query: (image premise &quot;px-3&quot;)" autocomplete="off"><input type="hidden" name="tag" value="{tag}">{hidden}</form></header>
 <nav class="tiles" aria-label="counts">{tiles}</nav>
 <main>{body}</main>
 <footer><p class="legend">{legend}</p><p>The tag {tag} reads this store. Each count is a query: point at a count to read its query, and click it to list its claims. Each claim links to its own page, and the page reloads when the store changes.</p></footer>
@@ -596,21 +990,179 @@ fn shell(
 }
 
 const SCRIPT: &str = r#"
-const last = document.body.dataset.last;
-new EventSource("/events").addEventListener("message", (event) => {
-  if (event.data !== last) location.reload();
-});
-document.addEventListener("click", (event) => {
-  const link = event.target.closest("a[data-claim]");
-  const focus = document.querySelector("[data-focus]");
-  if (link !== null && focus !== null) focus.style.viewTransitionName = "none";
-  if (link !== null) link.style.viewTransitionName = "focus";
-});
+const MOVE = 1100;
+const UNFOLD = 750;
+const EASE = "cubic-bezier(.62, 0, .22, 1)";
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const canvas = document.querySelector(".canvas");
-const lines = document.querySelector(".lines");
-const focus = document.querySelector("[data-focus]");
-if (canvas !== null && lines !== null && focus !== null) {
+const span = (ms) => (still ? 0 : ms);
+
+const box = (node) => ({ x: node.offsetLeft, y: node.offsetTop, w: node.offsetWidth, h: node.offsetHeight });
+const anchor = (node, fraction) => {
+  const [fx, fy] = fraction.split(" ").map(Number);
+  return [node.offsetLeft + (node.offsetWidth * fx) / 1000, node.offsetTop + (node.offsetHeight * fy) / 1000];
+};
+const curve = (flow, [x1, y1], [x2, y2]) =>
+  flow === "down"
+    ? `M${x1} ${y1} C${x1} ${(y1 + y2) / 2} ${x2} ${(y1 + y2) / 2} ${x2} ${y2}`
+    : `M${x1} ${y1} C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}`;
+const follow = (plane, until) => {
+  const wires = [...plane.querySelectorAll(".line")]
+    .map((line) => ({
+      line,
+      a: plane.querySelector(`.node[data-key="${line.dataset.a}"]`),
+      b: plane.querySelector(`.node[data-key="${line.dataset.b}"]`),
+    }))
+    .filter(({ a, b }) => a !== null && b !== null);
+  const frame = () => {
+    wires.forEach(({ line, a, b }) =>
+      line.setAttribute("d", curve(line.dataset.flow, anchor(a, line.dataset.af), anchor(b, line.dataset.bf))),
+    );
+    if (performance.now() < until) requestAnimationFrame(frame);
+  };
+  frame();
+};
+const place = ({ x, y, w, h }) => ({ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+const travel = (node, from) => node.animate([place(from), place(box(node))], { duration: span(MOVE), easing: EASE });
+const unfold = (node, from, delay) => {
+  const end = box(node);
+  node.animate(
+    [
+      { left: `${from.x + from.w / 2 - end.w / 2}px`, top: `${from.y + from.h / 2 - end.h / 2}px`, opacity: 0, transform: "scale(.55)" },
+      { left: `${end.x}px`, top: `${end.y}px`, opacity: 1, transform: "scale(1)" },
+    ],
+    { duration: span(UNFOLD), delay: span(delay), easing: EASE, fill: "backwards" },
+  );
+};
+const fold = (plane, ghost, from, into) => {
+  Object.assign(ghost.style, place(from), { pointerEvents: "none" });
+  ghost.classList.add("ghost");
+  plane.append(ghost);
+  ghost
+    .animate(
+      [
+        { opacity: 1, transform: "scale(1)" },
+        { opacity: 0, transform: "scale(.5)", left: `${into.x + into.w / 2 - from.w / 2}px`, top: `${into.y + into.h / 2 - from.h / 2}px` },
+      ],
+      { duration: span(MOVE * 0.6), easing: EASE, fill: "forwards" },
+    )
+    .finished.then(() => ghost.remove());
+};
+const ground = (dx, dy) => {
+  const gx = Number(canvas.dataset.gx || 0);
+  const gy = Number(canvas.dataset.gy || 0);
+  canvas.dataset.gx = String(gx + dx);
+  canvas.dataset.gy = String(gy + dy);
+  canvas.style.backgroundPosition = `${gx + dx}px ${gy + dy}px`;
+  canvas.animate([{ backgroundPosition: `${gx}px ${gy}px` }, { backgroundPosition: `${gx + dx}px ${gy + dy}px` }], {
+    duration: span(MOVE),
+    easing: EASE,
+  });
+};
+const swap = (next, selector) => {
+  const now = document.querySelector(selector);
+  const then = next.querySelector(selector);
+  if (now !== null && then !== null) now.replaceWith(document.adoptNode(then));
+};
+
+const go = (url, push, clicked) =>
+  fetch(url)
+    .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status)))))
+    .then((text) => {
+      const next = new DOMParser().parseFromString(text, "text/html");
+      const plane = document.querySelector(".plane");
+      const fresh = next.querySelector(".plane");
+      if (plane === null || fresh === null) return location.assign(url);
+      document.getAnimations().forEach((animation) => animation.finish());
+      plane.querySelectorAll(".ghost").forEach((ghost) => ghost.remove());
+      const scrolled = { x: canvas.scrollLeft, y: canvas.scrollTop };
+      const oldFocus = plane.querySelector("[data-focus]");
+      const was = [...plane.querySelectorAll(".node")].map((node) => ({
+        node,
+        id: node.dataset.id,
+        key: node.dataset.key,
+        rect: node.getBoundingClientRect(),
+      }));
+      ["header .tags", ".tiles", ".trail", ".inspector"].forEach((selector) => swap(next, selector));
+      document.title = next.title;
+      document.body.dataset.last = next.body.dataset.last;
+      plane.style.width = fresh.style.width;
+      plane.style.height = fresh.style.height;
+      plane.replaceChildren(...[...fresh.childNodes].map((child) => document.adoptNode(child)));
+      if (push) history.pushState(null, "", url);
+      const focus = plane.querySelector("[data-focus]");
+      focus.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+      const origin = plane.getBoundingClientRect();
+      const local = (rect) => ({ x: rect.left - origin.left, y: rect.top - origin.top, w: rect.width, h: rect.height });
+      const used = new Set();
+      const take = (index) => {
+        if (index >= 0) used.add(index);
+        return index >= 0 ? was[index] : undefined;
+      };
+      const match = (node) => {
+        const id = node.dataset.id;
+        if (id === undefined) return undefined;
+        const exact = was.findIndex((old, at) => !used.has(at) && old.id === id && old.key === node.dataset.key);
+        return take(exact >= 0 ? exact : was.findIndex((old, at) => !used.has(at) && old.id === id));
+      };
+      const clickedAt = was.findIndex((old) => old.node === clicked && old.id === focus.dataset.id);
+      const focusFrom = clickedAt >= 0 ? take(clickedAt) : match(focus);
+      const moves = [...plane.querySelectorAll(".node")].map((node) => ({
+        node,
+        from: node === focus ? focusFrom : match(node),
+      }));
+      const landed = box(focus);
+      const moved = focusFrom !== undefined && focusFrom.node !== oldFocus;
+      moves.forEach(({ node, from }) =>
+        from === undefined ? unfold(node, landed, moved ? MOVE * 0.45 : 0) : travel(node, local(from.rect)),
+      );
+      const heir = moves.find(({ from }) => from !== undefined && from.node === oldFocus);
+      const into = heir === undefined ? landed : box(heir.node);
+      was.filter((_, at) => !used.has(at)).forEach((old) => fold(plane, old.node, local(old.rect), into));
+      if (focusFrom !== undefined) {
+        const end = focus.getBoundingClientRect();
+        ground(
+          end.left - focusFrom.rect.left + canvas.scrollLeft - scrolled.x,
+          end.top - focusFrom.rect.top + canvas.scrollTop - scrolled.y,
+        );
+      }
+      const lines = plane.querySelector(".lines");
+      if (lines !== null && moved)
+        lines.animate([{ opacity: 0 }, { opacity: 1 }], { duration: span(600), delay: span(MOVE * 0.35), fill: "backwards" });
+      follow(plane, performance.now() + span(MOVE + UNFOLD) + 50);
+    })
+    .catch(() => location.assign(url));
+
+new EventSource("/events").addEventListener("message", (event) => {
+  if (event.data !== document.body.dataset.last) {
+    document.body.dataset.last = event.data;
+    if (canvas !== null) go(location.pathname + location.search, false, null);
+    else location.reload();
+  }
+});
+
+if (canvas === null) {
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest("a[data-claim]");
+    if (link !== null) link.style.viewTransitionName = "focus";
+  });
+} else {
+  const plane = canvas.querySelector(".plane");
+  const focus = plane.querySelector("[data-focus]");
   focus.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+  const landed = box(focus);
+  plane.querySelectorAll(".node:not([data-focus])").forEach((node) => unfold(node, landed, 120));
+  const lines = plane.querySelector(".lines");
+  if (lines !== null) lines.animate([{ opacity: 0 }, { opacity: 1 }], { duration: span(500), delay: span(300), fill: "backwards" });
+  follow(plane, performance.now() + span(UNFOLD + 200) + 50);
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest("a[href^='/claim/']");
+    if (link !== null && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      go(link.getAttribute("href"), true, link.closest(".node"));
+    }
+  });
+  window.addEventListener("popstate", () => go(location.pathname + location.search, false, null));
   canvas.addEventListener("pointerdown", (down) => {
     if (down.target.closest("a") !== null) return;
     const start = { x: down.clientX, y: down.clientY, left: canvas.scrollLeft, top: canvas.scrollTop };
@@ -619,14 +1171,19 @@ if (canvas !== null && lines !== null && focus !== null) {
     canvas.addEventListener("pointermove", move);
     canvas.addEventListener("pointerup", () => canvas.removeEventListener("pointermove", move), { once: true });
   });
-  document.querySelectorAll(".node[data-key]").forEach((node) => {
-    node.addEventListener("mouseenter", () => {
-      lines.classList.add("hovering");
-      lines.querySelectorAll(".line").forEach((line) => {
+  canvas.addEventListener("pointerover", (event) => {
+    const node = event.target.closest(".node[data-key]");
+    const wires = canvas.querySelector(".lines");
+    if (node !== null && wires !== null) {
+      wires.classList.add("hovering");
+      wires.querySelectorAll(".line").forEach((line) => {
         line.classList.toggle("lit", line.dataset.a === node.dataset.key || line.dataset.b === node.dataset.key);
       });
-    });
-    node.addEventListener("mouseleave", () => lines.classList.remove("hovering"));
+    }
+  });
+  canvas.addEventListener("pointerout", (event) => {
+    const wires = canvas.querySelector(".lines");
+    if (event.target.closest(".node") !== null && wires !== null) wires.classList.remove("hovering");
   });
 }
 "#;
@@ -648,7 +1205,7 @@ const CSS: &str = r#"
     --lift: rgba(0, 0, 0, .35); }
 }
 @view-transition { navigation: auto; }
-::view-transition-group(*) { animation-duration: .32s; }
+::view-transition-group(*) { animation-duration: .45s; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 13px/1.45 var(--sans); }
 a { color: inherit; text-decoration: none; }
@@ -657,6 +1214,10 @@ code, .px, .term, .id { font-family: var(--mono); }
 .accepted { --tone: var(--good); }
 .contested { --tone: var(--warning); }
 .contradiction { --tone: var(--critical); }
+.lost, .broken { --tone: var(--critical); }
+.gained, .mended { --tone: var(--good); }
+.m-lost, .m-broken { --mark: var(--critical); }
+.m-gained, .m-mended { --mark: var(--good); }
 header { display: flex; gap: 16px; align-items: center; padding: 10px 22px; border-bottom: 1px solid var(--hair);
   position: sticky; top: 0; z-index: 3; background: var(--paper); }
 .brand { display: flex; gap: 8px; align-items: center; font: 700 18px var(--serif); }
@@ -664,9 +1225,11 @@ header { display: flex; gap: 16px; align-items: center; padding: 10px 22px; bord
 .mark.dark { display: none; }
 @media (prefers-color-scheme: dark) { .mark.light { display: none; } .mark.dark { display: block; } }
 .store { color: var(--muted); font: 11px var(--mono); }
-.tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.tags { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
 .tags a { padding: 1px 9px; border-radius: 999px; border: 1px solid var(--hair); color: var(--muted); font-size: 11px; }
 .tags a.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.changed { margin-left: 4px; padding: 1px 9px; border-radius: 999px; font-size: 11px; color: var(--ink);
+  background: color-mix(in srgb, var(--warning) 30%, transparent); border: 1px solid var(--warning); }
 .search { margin-left: auto; flex: 0 1 440px; }
 .search input { width: 100%; padding: 6px 11px; border-radius: 8px; border: 1px solid var(--hair);
   background: var(--surface); color: var(--ink); font: 12px var(--sans); }
@@ -683,6 +1246,9 @@ header { display: flex; gap: 16px; align-items: center; padding: 10px 22px; bord
   transition: opacity .15s; }
 .tile:hover .term { opacity: 1; }
 main { padding: 6px 22px 28px; }
+body.list main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 22px; align-items: start; }
+body.list .panel { position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow: auto; padding: 14px 16px;
+  margin-top: 10px; border-radius: 12px; background: var(--surface); border: 1px solid var(--hair); }
 .listing h1 { font: 600 17px var(--sans); margin: 10px 0 2px; }
 .query { margin: 0 0 6px; color: var(--muted); font-size: 11px; }
 .note { color: var(--muted); font-size: 12px; }
@@ -704,13 +1270,13 @@ footer { padding: 16px 22px 26px; border-top: 1px solid var(--hair); color: var(
 body.claim { height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
 body.claim footer { display: none; }
 body.claim main { flex: 1 1 auto; min-height: 0; padding: 0; display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: auto minmax(0, 1fr); }
+  grid-template-columns: minmax(0, 1fr) 370px; grid-template-rows: auto minmax(0, 1fr); }
 .trail { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px 22px;
   border-bottom: 1px solid var(--hair); color: var(--muted); font-size: 11px; }
 .trail a { font-family: var(--mono); }
 .trail a:hover { color: var(--ink); }
 .trail b { font-family: var(--mono); color: var(--ink); }
-.canvas { position: relative; overflow: auto; cursor: grab; background-color: var(--paper);
+.canvas { position: relative; overflow: auto; cursor: grab; background-color: var(--paper); background-attachment: local;
   background-image: radial-gradient(var(--dot) 1.1px, transparent 1.3px); background-size: 22px 22px; }
 .canvas:active { cursor: grabbing; }
 .plane { position: relative; margin: 0 auto; }
@@ -726,16 +1292,20 @@ body.claim main { flex: 1 1 auto; min-height: 0; padding: 0; display: grid;
 .tip.accepted { fill: var(--good); } .tip.contested { fill: var(--warning); }
 .tip.contradiction { fill: var(--critical); } .tip.version { fill: var(--muted); }
 .node { position: absolute; display: flex; flex-direction: column; gap: 3px; overflow: hidden; background: var(--surface);
-  border: 1px solid var(--hair); border-radius: 10px; box-shadow: 0 1px 3px var(--lift); transition: transform .12s, box-shadow .12s; }
-.node:hover { transform: translateY(-2px); box-shadow: 0 10px 26px var(--lift); z-index: 2; }
+  border: 1px solid var(--hair); border-radius: 10px; box-shadow: 0 1px 3px var(--lift); transition: box-shadow .12s; }
+.node:hover { box-shadow: 0 10px 26px var(--lift); z-index: 2; }
+.node.ghost { z-index: 0; }
 .node.card { padding: 7px 10px; border-left: 3px solid var(--tone, var(--hair)); }
 .node.card.revised { opacity: .65; border-style: dashed; }
 .node .head { flex-wrap: nowrap; gap: 6px; white-space: nowrap; }
 .state { display: inline-flex; gap: 3px; color: var(--muted); font-size: 10.5px; }
 .more-state { color: var(--muted); font-size: 11px; }
 .caption { margin-left: auto; color: var(--muted); font-size: 9.5px; letter-spacing: .06em; text-transform: uppercase; }
+.node.marked { outline: 2.5px solid var(--mark); outline-offset: 3px; overflow: visible; }
+.node .change { margin-left: auto; padding: 0 6px; border-radius: 999px; font-size: 10px; color: var(--ink);
+  background: color-mix(in srgb, var(--mark) 22%, transparent); border: 1px solid var(--mark); }
 .node.focus { padding: 12px 14px; gap: 6px; border: 1.5px solid var(--ink); border-top: 5px solid var(--tone, var(--ink));
-  box-shadow: 0 18px 44px var(--lift); view-transition-name: focus; cursor: default; }
+  box-shadow: 0 18px 44px var(--lift); view-transition-name: focus; cursor: default; z-index: 1; }
 .node.focus .head { flex-wrap: wrap; }
 .node.focus .text { font-size: 16px; -webkit-line-clamp: 3; }
 .node.rule { flex-direction: row; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; border-radius: 999px;
@@ -746,12 +1316,12 @@ body.claim main { flex: 1 1 auto; min-height: 0; padding: 0; display: grid;
 .node.more:hover { color: var(--ink); }
 .inspector { overflow: auto; padding: 16px 18px 30px; background: var(--surface); border-left: 1px solid var(--hair);
   border-top: 4px solid var(--tone, var(--hair)); }
-.inspector .statement { margin: 10px 0; max-height: 40vh; overflow: auto; white-space: pre-wrap; font: 16px/1.5 var(--serif); }
+.inspector .statement { margin: 10px 0; max-height: 34vh; overflow: auto; white-space: pre-wrap; font: 16px/1.5 var(--serif); }
 .inspector .shape { margin: 10px 0; font: 15px/1.5 var(--serif); }
 .reading { margin: 6px 0; color: var(--muted); font-size: 12px; }
 .why { margin: 6px 0 0; padding-left: 16px; color: var(--muted); font-size: 11.5px; }
 .why:empty { display: none; }
-.inspector h3 { margin: 16px 0 6px; color: var(--muted); font: 600 10.5px var(--sans); letter-spacing: .06em; text-transform: uppercase; }
+.inspector h3, .trust h3 { margin: 18px 0 6px; color: var(--muted); font: 600 10.5px var(--sans); letter-spacing: .06em; text-transform: uppercase; }
 .machines { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 11.5px; }
 .machines a code { padding: 1px 6px; border-radius: 4px; background: var(--paper); border: 1px solid var(--hair); }
 .machines a:hover code { border-color: var(--ink); }
@@ -764,6 +1334,33 @@ body.claim main { flex: 1 1 auto; min-height: 0; padding: 0; display: grid;
 .toggle:hover { border-color: var(--ink); }
 .none { color: var(--muted); font-style: italic; }
 .id { margin: 14px 0 0; color: var(--muted); font-size: 10px; word-break: break-all; }
+.trust { padding-bottom: 8px; border-bottom: 1px solid var(--hair); }
+.trust h3:first-child { margin-top: 0; }
+.trust .summary { margin: 0 0 8px; color: var(--muted); font-size: 11.5px; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.pill { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--hair); font-size: 11px; color: var(--muted); }
+.pill:hover { border-color: var(--ink); color: var(--ink); }
+.pill.reset { border-color: var(--warning); color: var(--ink); }
+.members { display: grid; gap: 4px; }
+.member { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: start; padding: 6px 8px;
+  border-radius: 8px; border: 1px solid var(--hair); font-size: 11.5px; transition: border-color .12s, opacity .12s; }
+.member:hover { border-color: var(--ink); opacity: 1; }
+.member.off { opacity: .62; }
+.member .box { width: 16px; height: 16px; margin-top: 1px; border-radius: 4px; border: 1.5px solid var(--ink);
+  display: grid; place-items: center; font-size: 11px; line-height: 1; }
+.member.on .box { background: var(--ink); color: var(--paper); }
+.member .what { display: grid; gap: 1px; min-width: 0; }
+.member .note { color: var(--muted); font-size: 10.5px; }
+.member .says { color: var(--muted); font: 10px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trust h4 { display: flex; gap: 6px; align-items: center; margin: 14px 0 4px; font-size: 12px; }
+.trust h4 i { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 999px; font-size: 11px;
+  background: color-mix(in srgb, var(--tone) 22%, transparent); border: 1px solid var(--tone); }
+.changes { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.changes li { display: grid; gap: 1px; padding: 5px 8px; border-radius: 7px; border-left: 3px solid var(--tone);
+  background: color-mix(in srgb, var(--tone) 7%, transparent); font-size: 11.5px; }
+.changes a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.changes .cause { color: var(--muted); font-size: 10.5px; }
 @media (max-width: 900px) { body.claim main { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto; }
-  .inspector { max-height: 40vh; border-left: none; border-top: 1px solid var(--hair); } }
+  .inspector { max-height: 40vh; border-left: none; border-top: 1px solid var(--hair); }
+  body.list main { grid-template-columns: 1fr; } }
 "#;

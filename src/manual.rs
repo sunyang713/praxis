@@ -24,9 +24,12 @@ pub const COMMANDS: [(&str, &str, &str); 13] = [
          claims it gives below it, the NOTs that name it beside it, and its earlier and later \
          versions to its left, and each of them links to its own page.\n\n  \
          praxis view\n\n\
-         Each count and each direction is a query, and the page shows the query beside it. The \
-         command writes nothing to the store, and the page reloads when the store changes. It \
-         answers only a request to 127.0.0.1 or localhost.",
+         Each count and each direction is a query, and the page shows the query beside it. A \
+         panel lists the machines and the keys that the store names: unchecking one that the tag \
+         trusts, or checking one that it does not, reads the store again with that change and \
+         shows the claims the change makes worse and better, each with its cause. The command \
+         writes nothing to the store and changes no tag, and the page redraws when the store \
+         changes. It answers only a request to 127.0.0.1 or localhost.",
     ),
     (
         "claim",
