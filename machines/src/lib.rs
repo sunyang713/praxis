@@ -121,7 +121,11 @@ pub fn premised(claim: &Context) -> Option<String> {
             || {
                 format!(
                     "{ASKED} The claim is that its premises are not all true together. It is \
-                     proved when the premises cannot all hold, and not proved when they can.\
+                     proved when the premises cannot all hold, and not proved when they can. A \
+                     premise that states a rule for a kind of case, such as what happens when a \
+                     deploy fails or what every rollback needs, holds of cases of that kind that \
+                     occur: rules that no case of a kind they govern could satisfy together \
+                     cannot all hold, though no premise says that such a case occurs.\
                      \n\n{premises}"
                 )
             },
