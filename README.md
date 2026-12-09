@@ -82,7 +82,7 @@ In a session, `Use praxis to ingest notes.md and show me its contradictions.` wr
 
 | Read | For |
 |---|---|
-| [docs/](docs/README.md) | A first session, the command line, git's hook, strategies, and a larger sample |
+| [docs/](docs/README.md) | Twenty-two pages in reading order: a first session, the graph, machines, the work, git's hook, strategies, and a larger sample |
 | [SPEC.md](SPEC.md) | The design of Praxis |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Where to report a defect or ask a question |
 Praxis is at version 0.0.0, and its license is [AGPL-3.0-only](LICENSE).

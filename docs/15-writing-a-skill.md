@@ -1,6 +1,6 @@
 # Writing a skill
 
-A strategy is a pattern of Praxis's writes and reads. A skill ships a strategy as a file of steps, `SKILL.md`, which a model's session loads when a task fits the skill's description. Praxis holds no strategy. A strategy writes the same actions as any agent, each an entry of a store's log signed by a key, so a store means the same whatever strategy wrote to it. A wrong step leaves a claim not accepted, because only a machine's proof under a key that the reading agent trusts accepts a claim.
+A skill is a file of steps, `SKILL.md`, which a model's session loads when a task fits the skill's description. The steps are Praxis's writes and reads: a fundamental such as [where a new claim joins](08-joining.md), a guide such as [ingesting a document](11-ingest.md), or a strategy such as [the search](16-search.md). A skill writes the same actions as any agent, each an entry of a store's log signed by a key, so a store means the same whatever skill wrote to it. A wrong step leaves a claim not accepted, because only a machine's proof under a key that the reading agent trusts accepts a claim.
 
 ```mermaid
 flowchart LR
@@ -34,11 +34,11 @@ description: Set a decision the person states against what the store holds. Use 
 3. Run `praxis work`, and report each NOT that a machine proved, with its claims.
 ```
 
-## What a strategy may do
+## What a skill may do
 
-A strategy is an agent's writing and reading. SPEC bounds an agent's writing: "its writing accepts nothing: a claim it writes is accepted only when a machine assigned to it proves it."
+A skill's steps are an agent's writing and reading. SPEC bounds an agent's writing: "its writing accepts nothing: a claim it writes is accepted only when a machine assigned to it proves it."
 
-| A strategy may | A strategy does not |
+| A skill may | A skill does not |
 |---|---|
 | Write claims, revisions, and assignments | Accept a claim: only a machine's proof under a trusted key accepts one |
 | Choose which machine to assign to which claim | Report a claim as accepted where no reading shows it accepted |
@@ -53,9 +53,9 @@ A strategy is an agent's writing and reading. SPEC bounds an agent's writing: "i
 | `~/.claude/skills/<name>/` | Every Claude Code session of one person |
 | `.claude/skills/<name>/` in a repository | Claude Code sessions in that repository |
 
-## The plugin's skills as strategies
+## The plugin's skills
 
-| Skill | The strategy | Its writes | Its reads |
+| Skill | Its steps | Its writes | Its reads |
 |---|---|---|---|
 | `write` | The loop of writing: work backward from the person's claim to premises a machine can prove | Claims, claims with premises, assignments | `(match …)`, what gives a claim |
 | `ingest` | [Ingest a document](11-ingest.md), [set each proposition against the store](08-joining.md), and [search](16-search.md) | The document's bytes, its propositions, three claims a pair, the search's NOTs | `contradiction`, `contested`, `praxis diff --with what-if` |
