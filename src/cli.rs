@@ -230,12 +230,16 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                         me: &me.clone()?,
                         terminal: terminal.as_ref(),
                     },
+                    &mut |line| {
+                        let mut out = io::stdout().lock();
+                        out.write_all(format!("{line}\n").as_bytes())
+                            .and_then(|()| out.flush())
+                    },
                 )?;
                 Ok((
-                    if worked.is_empty() {
-                        vec!["nothing to work".to_owned()]
-                    } else {
-                        worked
+                    match worked {
+                        0 => vec!["nothing to work".to_owned()],
+                        _ => Vec::new(),
                     },
                     Clean::Yes,
                 ))

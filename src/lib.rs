@@ -583,14 +583,15 @@ pub struct Agent<'a> {
     pub terminal: Option<&'a File>,
 }
 
-type Worked = (String, String, String);
+type Worked = (String, String);
 
 pub fn worked(
     store: &mut Store,
     trusted: &Trusted,
     term: &Term,
     agent: &Agent<'_>,
-) -> Result<Vec<String>, Box<dyn Error>> {
+    emit: &mut dyn FnMut(&str) -> std::io::Result<()>,
+) -> Result<usize, Box<dyn Error>> {
     let trusted = joined(
         trusted,
         &Trusted {
@@ -619,9 +620,7 @@ pub fn worked(
                     !read.accept.contains(pair)
                         && !read.reject.contains(pair)
                         && !read.lease.contains(pair)
-                        && !done
-                            .iter()
-                            .any(|(claim, machine, _)| (claim, machine) == (&pair.0, &pair.1))
+                        && !done.contains(pair)
                 });
             let Some((claim, machine)) = next else {
                 return Ok(None);
@@ -670,8 +669,12 @@ pub fn worked(
                     }
                 }
             };
-            let line = format!("{} {}: {outcome}", label(&read, &claim), abbrev(&machine));
-            Ok(Some((claim, machine, line)))
+            emit(&format!(
+                "{} {}: {outcome}",
+                label(&read, &claim),
+                abbrev(&machine)
+            ))?;
+            Ok(Some((claim, machine)))
         })();
         match step {
             Err(e) => ControlFlow::Break(Err(e)),
@@ -682,7 +685,7 @@ pub fn worked(
         ControlFlow::Break(worked) => worked,
         ControlFlow::Continue(done) => Ok(done),
     }
-    .map(|done| done.into_iter().map(|(_, _, line)| line).collect())
+    .map(|done| done.len())
 }
 
 fn tagged(home: &Path, tag: &str) -> Result<PathBuf, String> {
