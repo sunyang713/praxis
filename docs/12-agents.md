@@ -64,4 +64,4 @@ SPEC says "An agent writes claims and assignments by a loop of its own, and its 
 | Runs, with the skill `work` | `praxis trust` and `praxis work`, in the session's shell, since `mutate` neither trusts nor runs a machine |
 | Leaves to you | Each claim assigned to your own machine, a machine that asks you at a terminal of your own |
 
-A claim that the session writes is accepted only when a machine assigned to the claim proves the claim under a key your tag trusts, or when the claim follows from accepted claims, so a wrong proposal stays not accepted. [Doing the work](06-working.md) covers `praxis work` and the claims that wait for you, and [Machines](05-machines.md#trusting-a-machine) covers trust.
+A claim that the session writes is accepted only when a machine assigned to the claim proves the claim under a key your tag trusts, or when the claim follows from accepted claims, so a wrong proposal stays not accepted. [Doing the work](07-working.md) covers `praxis work` and the claims that wait for you, and [Machines](05-machines.md#trusting-a-machine) covers trust.

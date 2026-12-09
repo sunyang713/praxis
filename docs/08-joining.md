@@ -1,6 +1,6 @@
-# Setting a claim against the store
+# Where a new claim joins
 
-A new claim joins a store's claims through claims that a machine proves: as what a claim gives, as what gives a claim, or under a NOT with a claim, where a NOT is a claim with premises and no conclusion, which states that its premises are not all true. To set a new claim c against a claim d, an agent writes three claims and assigns to each a machine, a program that runs on a claim and proves the claim or does not. The claims that a machine proves are how c joins d. SPEC's section [Where a claim joins](../../SPEC.md#where-a-claim-joins) states the rule.
+A new claim joins a store's claims through claims that a machine proves: as what a claim gives, as what gives a claim, or under a NOT with a claim, where a NOT is a claim with premises and no conclusion, which states that its premises are not all true. To set a new claim c against a claim d, an agent writes three claims and assigns to each a machine, a program that runs on a claim and proves the claim or does not. The claims that a machine proves are how c joins d. SPEC's section [Where a claim joins](../SPEC.md#where-a-claim-joins) states the rule.
 
 ```mermaid
 flowchart BT
@@ -54,4 +54,4 @@ One new claim in a store of n claims takes 3n claims and 4n runs. Each of m new 
 | What c cannot stand with | `contradiction`, once c and d are both accepted |
 | Where `entails` and `solver` disagree on a NOT | `contested` |
 
-A NOT of two states that a pair of claims cannot stand together. Three or more claims can conflict though every two of them can stand together, and [the search](search.md) finds such claims.
+A NOT of two states that a pair of claims cannot stand together. Three or more claims can conflict though every two of them can stand together, and [the search](16-search.md) finds such claims.

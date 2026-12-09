@@ -12,7 +12,7 @@ This plugin connects a session of Claude Code or Codex to a [Praxis](../README.m
 | The skill `what-if` | Has a session read what would follow from a claim without accepting it |
 | The skill `revise` | Has a session record a change as a revision, so the claims built on it are proved again |
 
-The plugin holds no program of its own. It runs the `praxis` command, which must be installed and on `PATH` first; [Installing](../docs/01-install.md) gives the three Homebrew commands, which build the repository's latest commit, as an installed plugin follows it.
+The plugin holds no program of its own. It runs the `praxis` command, which must be installed and on `PATH` first; [Installing](../docs/02-install.md) gives the three Homebrew commands, which build the repository's latest commit, as an installed plugin follows it.
 
 ## What the plugin sends
 
@@ -28,4 +28,4 @@ In a session of Claude Code, one line installs the plugin:
 /plugin install praxis --marketplace sunyang713/praxis
 ```
 
-[Claude Code and Codex](../docs/09-agents.md) gives the commands for a shell and for Codex.
+[Claude Code and Codex](../docs/12-agents.md) gives the commands for a shell and for Codex.

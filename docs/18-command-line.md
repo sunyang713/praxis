@@ -47,6 +47,6 @@ For `trust` and `distrust`, name a machine by the machine's file or hash, and a 
 | Its store | `--store DIR`, which opens `DIR/.praxis/` and creates the directory on first use | The nearest `.praxis/` in or above the directory that the command runs in, or `~/.praxis/` when no such folder exists |
 | A claim | Its number in the store, such as `px-3`, or its hash | |
 | Its tag | `--tag TAG`, which reads with that tag's machines and keys | The tag `default` |
-| Its key | `--key FILE`, a private key's file or a public key's file whose private half ssh-agent holds | The first key in `~/.ssh` that [Installing](01-install.md#requirements) lists |
+| Its key | `--key FILE`, a private key's file or a public key's file whose private half ssh-agent holds | The first key in `~/.ssh` that [Installing](02-install.md#requirements) lists |
 
 A tag is a file of `~/.config/praxis/tags/`. Until a tag has a file, the tag trusts your key and your own machine, the machine that asks you whether a claim holds.

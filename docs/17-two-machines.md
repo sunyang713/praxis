@@ -35,7 +35,7 @@ A contested NOT is accepted, because it has an accept, so its premises are in a 
 
 ## Where they disagreed
 
-On the two documents of the sample's run, the deploy policy and an on-call handbook, the two machines ran on the NOTs of 91 pairs and gave the same exit on every one. `solver` gave nothing to sign once, on a check of the search, and gave an exit on its second run. The two machines disagreed on the two NOTs of three claims that [the search](search.md) found. On the first, `entails` proved that the approval rule, the rule that a rollback is a deploy, and the rule that a rollback needs no approval cannot all hold, but `solver` did not prove it, because `z3` satisfies all three rules in a world where no rollback occurs.
+On the two documents of the sample's run, the deploy policy and an on-call handbook, the two machines ran on the NOTs of 91 pairs and gave the same exit on every one. `solver` gave nothing to sign once, on a check of the search, and gave an exit on its second run. The two machines disagreed on the two NOTs of three claims that [the search](16-search.md) found. On the first, `entails` proved that the approval rule, the rule that a rollback is a deploy, and the rule that a rollback needs no approval cannot all hold, but `solver` did not prove it, because `z3` satisfies all three rules in a world where no rollback occurs.
 
 Both machines also missed a conflict planted in the handbook: paging "within five minutes" and "never sooner than ten minutes" after a failed deploy. Each machine read the two rules as holding together in a world where no deploy fails. For that reason, both machines' prompts now state that a rule for a kind of case holds of the cases of that kind that occur, so rules that no such case could satisfy together cannot all hold. With that sentence alone, `entails` also proved the NOT of "every deploy needs two approvals" and "a rollback needs no approval", because `entails` took a rollback to be a deploy, a fact that neither premise states. For that reason, the prompts also state that a machine uses only the facts that the premises state. With both sentences, both machines prove the planted conflict, `entails` proves both NOTs of three claims, and neither machine proves the NOT of the approval rule and the rollback rule.
 
@@ -43,7 +43,7 @@ A page that states a rule in one place and the conditions under which it does no
 
 ## Comparing a machine with another
 
-Compare a machine's revision with the earlier machine on the claims that the earlier machine ran on, as [A changed machine](../05-machines.md#a-changed-machine) shows. Compare two unrelated machines the same way: trust both in one tag, assign the second machine to the claims of the first, run the work in that tag, and list the contested claims in that tag:
+Compare a machine's revision with the earlier machine on the claims that the earlier machine ran on, as [A changed machine](05-machines.md#a-changed-machine) shows. Compare two unrelated machines the same way: trust both in one tag, assign the second machine to the claims of the first, run the work in that tag, and list the contested claims in that tag:
 
 ```sh
 praxis trust --tag compare <first machine> <second machine>

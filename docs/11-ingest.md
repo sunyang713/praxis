@@ -19,7 +19,7 @@ flowchart BT
   C --> N
 ```
 
-SPEC's section on [a source of prose](../../SPEC.md#a-source-of-prose) states the design: "A source describes a world outside itself, so reading the source proves only that the source states a proposition, and never the proposition."
+SPEC's section on [a source of prose](../SPEC.md#a-source-of-prose) states the design: "A source describes a world outside itself, so reading the source proves only that the source states a proposition, and never the proposition."
 
 ## The claims it writes
 
@@ -29,13 +29,13 @@ SPEC's section on [a source of prose](../../SPEC.md#a-source-of-prose) states th
 | A proposition | One thing the document states, standing alone | Always, since no machine is assigned to a proposition; a proposition is accepted where it follows from accepted claims, such as the document under a what-if, or where a machine that an agent assigns proves it |
 | `{document} ⇒ proposition`, one for each | The document states the proposition | The proposition is not one that the document states |
 | `{every proposition} ⇒ document` | The propositions state all that the document states | The propositions leave something out, and the machine's trace names what |
-| Three claims for each pair of a proposition and a claim of the store | [Where the proposition joins the store](joining.md) | The two share nothing |
+| Three claims for each pair of a proposition and a claim of the store | [Where the proposition joins the store](08-joining.md) | The two share nothing |
 
 The document's claim has the SHA-256 of the document's bytes as its id, so `git show <commit>:<path> | shasum -a 256` prints the id of a file's claim at any commit. An agent writes a later version as a revision of the earlier bytes. The write of the revision builds each `{document} ⇒ proposition` again with the later version, and a proposition that the later version drops stops following.
 
 ## Running it on the sample
 
-The repository's [`sample/`](../../sample) holds a deploy policy with three contradictions planted, and the seven propositions that a session proposed for the policy. Write every claim of the table into an empty store with `make -C sample ingest`, then run the machines and read the contradictions:
+The repository's [`sample/`](../sample) holds a deploy policy with three contradictions planted, and the seven propositions that a session proposed for the policy. Write every claim of the table into an empty store with `make -C sample ingest`, then run the machines and read the contradictions:
 
 ```sh
 make -C sample ingest STORE=/tmp/policy TAG=policy
@@ -52,11 +52,11 @@ The make target `ingest` adds the what-if machine, `entails`, and `solver` to th
 | The NOT of the weekday rule and the Saturday deploy | Proved by both machines, so both claims are in a contradiction |
 | Every other pair's NOT | Not proved |
 
-The rule that every deploy needs two approvals, the rule that a rollback is a deploy, and the rule that a rollback needs no approval cannot all hold, though every two of them can, so only a NOT of the three states their conflict. [The search](search.md) finds that NOT. The make target `ingest` leaves the search out, because each check of the search depends on the result of the check before it; a session with the skill `ingest` runs the search.
+The rule that every deploy needs two approvals, the rule that a rollback is a deploy, and the rule that a rollback needs no approval cannot all hold, though every two of them can, so only a NOT of the three states their conflict. [The search](16-search.md) finds that NOT. The make target `ingest` leaves the search out, because each check of the search depends on the result of the check before it; a session with the skill `ingest` runs the search.
 
 ## Running it with Claude Code
 
-In a Claude Code session with the plugin, type a request to ingest the file. The skill `ingest` follows the same steps, and the session proposes the propositions. The request of [A first session](../first-session.md) is one such request:
+In a Claude Code session with the plugin, type a request to ingest the file. The skill `ingest` follows the same steps, and the session proposes the propositions. The request of [A first session](01-first-session.md) is one such request:
 
 ```text
 Use praxis to ingest notes.md and show me its contradictions.

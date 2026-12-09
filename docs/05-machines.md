@@ -4,16 +4,16 @@ A machine is any executable that reads a claim's context, the claim's statement 
 
 ## The machines an install holds
 
-Each machine of an install is a file in `$PREFIX/libexec/praxis/`, where `$PREFIX` is [the install's directory](01-install.md#what-an-install-holds):
+Each machine of an install is a file in `$PREFIX/libexec/praxis/`, where `$PREFIX` is [the install's directory](02-install.md#what-an-install-holds):
 
 | Machine | Runs on | By |
 |---|---|---|
 | `entails` | A claim with premises, and a NOT | Asking a model whether the premises give the conclusion, or, for a NOT, whether the premises cannot all hold, from the statements alone |
-| `git-commit` | A git commit's claim, once the 64 hex digits of a key's id follow the file's bytes | Computing whether that key signed the commit; [Git](08-git.md#the-commits-machine) covers the machine |
-| `git-entails` | A claim with premises one of which is a git commit's claim | Asking a model that reads the files of the commit; [Git](08-git.md#claims-about-the-code) covers the machine |
+| `git-commit` | A git commit's claim, once the 64 hex digits of a key's id follow the file's bytes | Computing whether that key signed the commit; [Git](13-git.md#the-commits-machine) covers the machine |
+| `git-entails` | A claim with premises one of which is a git commit's claim | Asking a model that reads the files of the commit; [Git](13-git.md#claims-about-the-code) covers the machine |
 | `oracle` | Any claim: a claim with no premises, a claim with premises, or a NOT | Asking a model whether the claim holds, from the statements alone; the model answers proved only when the model is sure, so the machine exits 1 on a claim that the model cannot tell |
 | `solver` | A claim with premises, and a NOT | Asking a model to translate the statements into SMT-LIB, then asking the solver `z3` whether the statements can all hold, with the conclusion denied where the claim has one; the trace names `z3`'s unsat core, the statements that cannot all hold together, and an error in the translation gives nothing to sign |
-| `what-if` | Any claim | Nothing: the machine reads nothing and proves every claim it runs on; [A what-if](07-what-if.md) covers the machine |
+| `what-if` | Any claim | Nothing: the machine reads nothing and proves every claim it runs on; [A what-if](10-what-if.md) covers the machine |
 
 ## Trusting a machine
 
@@ -45,7 +45,7 @@ The store keeps the bytes of each machine that a command names by its file, so `
 
 ## A machine of your own
 
-You write a machine of one line in [A first store](02-first-store.md), and [SPEC's section on machines](../SPEC.md#a-machine) states the whole contract: the context on stdin, the trace on stderr, and the exit code. Trust and assign a machine of your own by its file, as for an installed machine:
+You write a machine of one line in [A first store](03-first-store.md), and [SPEC's section on machines](../SPEC.md#a-machine) states the whole contract: the context on stdin, the trace on stderr, and the exit code. Trust and assign a machine of your own by its file, as for an installed machine:
 
 ```sh
 praxis trust ./mine

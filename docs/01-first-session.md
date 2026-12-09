@@ -24,7 +24,7 @@ claude plugin marketplace add sunyang713/praxis
 claude plugin install praxis@praxis
 ```
 
-Homebrew builds Praxis from source and installs `z3`, the solver that one of Praxis's starter machines runs. A machine is a program that runs on a claim and proves the claim or does not, and the starter machines ask Claude Haiku, at low effort, through Claude Code's `claude` command. Run `claude` once, and if `claude` asks you to log in, log in. [Installing](01-install.md) lists every requirement.
+Homebrew builds Praxis from source and installs `z3`, the solver that one of Praxis's starter machines runs. A machine is a program that runs on a claim and proves the claim or does not, and the starter machines ask Claude Haiku, at low effort, through Claude Code's `claude` command. Run `claude` once, and if `claude` asks you to log in, log in. [Installing](02-install.md) lists every requirement.
 
 ## A key
 
@@ -54,7 +54,7 @@ The session reports each contradiction with the statements that cannot all hold 
 
 | Page | For |
 |---|---|
-| [Ingesting a document](strategies/ingest.md) | What the session wrote, and the same steps on a sample, without a session |
-| [Strategies](strategies/README.md) | Each pattern the skills follow, and writing your own |
-| [A first store](02-first-store.md) | The command line, from a first claim and a machine of one line |
-| [How Praxis reads a store](03-reading.md) | Accepted, contested, a contradiction, and tags |
+| [Ingesting a document](11-ingest.md) | What the session wrote, and the same steps on a sample, without a session |
+| [Claims and the graph](04-the-graph.md) | The claims a store holds, and how one claim follows from others |
+| [A first store](03-first-store.md) | The command line, from a first claim and a machine of one line |
+| [How Praxis reads a store](06-reading.md) | Accepted, contested, a contradiction, and tags |

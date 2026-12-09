@@ -12,7 +12,7 @@ brew trust sunyang713/praxis
 brew install --HEAD sunyang713/praxis/praxis
 ```
 
-With `--HEAD`, Homebrew builds the repository's latest commit, the commit that [the plugin](09-agents.md) also follows. Keep `--HEAD`: the formula's release, `0.0.0`, is older than the plugin, whose skills read replies that only later commits of `praxis` print.
+With `--HEAD`, Homebrew builds the repository's latest commit, the commit that [the plugin](12-agents.md) also follows. Keep `--HEAD`: the formula's release, `0.0.0`, is older than the plugin, whose skills read replies that only later commits of `praxis` print.
 
 ## From a clone
 
@@ -29,7 +29,7 @@ make install PREFIX="$HOME/.local"
 | `$PREFIX/bin/praxis` | The `praxis` command, which serves the command line, the terminal interface, and the MCP server |
 | `$PREFIX/libexec/praxis/` | The machines `entails`, `git-commit`, `git-entails`, `oracle`, `solver`, and `what-if`: programs that each run on a claim and prove the claim (exit 0) or do not (exit 1) |
 | `$PREFIX/share/man/man1/praxis.1` | The manual page, which `man praxis` shows |
-| `$PREFIX/share/praxis/git/reference-transaction` | [Git's hook](08-git.md#setting-up-a-repository), which you copy into a repository's `hooks/` folder |
+| `$PREFIX/share/praxis/git/reference-transaction` | [Git's hook](13-git.md#setting-up-a-repository), which you copy into a repository's `hooks/` folder |
 
 With Homebrew, `$PREFIX` is the directory that `brew --prefix praxis` prints. Homebrew links `bin/praxis` onto `PATH`, and `libexec/` and `share/praxis/` stay under `$PREFIX`.
 

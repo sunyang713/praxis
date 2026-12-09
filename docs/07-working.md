@@ -30,7 +30,7 @@ An assignment is a claim and a machine, and asks that the machine run on the cla
 |---|---|
 | A new assignment | The claim, unsigned |
 | A revision of a claim | The revision, and each claim built again with it, unsigned for each machine that was assigned to the claim it came from |
-| A commit, in a repository with [git's hook](08-git.md) | The new commit's claim, which is a revision of the earlier commit's, and each claim about the code, built again |
+| A commit, in a repository with [git's hook](13-git.md) | The new commit's claim, which is a revision of the earlier commit's, and each claim about the code, built again |
 
 The log takes one `sign` from a key for one machine on one claim and refuses a second, so the first exit that your key signs for a machine on a claim stands. To correct a machine that proves wrongly, [revise it](05-machines.md#a-changed-machine).
 
@@ -41,7 +41,7 @@ SPEC says "A claim that a person is to prove is assigned to that person's machin
 | Where | How |
 |---|---|
 | `praxis tui` | Press `A` on a claim to assign your machine to it, and the TUI asks you at once |
-| A model's session | The session assigns your machine by the hash that its replies name, as [Claude Code and Codex](09-agents.md) describes |
+| A model's session | The session assigns your machine by the hash that its replies name, as [Claude Code and Codex](12-agents.md) describes |
 
 Then run `praxis work` in a terminal, and your machine asks you about each such claim that is ready:
 

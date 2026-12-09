@@ -29,7 +29,7 @@ A claim's id is the SHA-256 of its statement, so `praxis claim` prints one of tw
 
 ## The commit's machine
 
-The commit's machine is the bytes of the file `$PREFIX/libexec/praxis/git-commit` followed by the id of one key, where `$PREFIX` is [the install's directory](01-install.md#what-an-install-holds). The machine proves a commit that the key signed, and the machine tells that the key signed the commit from the statement alone. SPEC says the machine "stands for the agent that holds the key and lets a commit into the repository, as a person's machine stands for a person", so a tag that trusts the machine once trusts it for every commit the key signs.
+The commit's machine is the bytes of the file `$PREFIX/libexec/praxis/git-commit` followed by the id of one key, where `$PREFIX` is [the install's directory](02-install.md#what-an-install-holds). The machine proves a commit that the key signed, and the machine tells that the key signed the commit from the statement alone. SPEC says the machine "stands for the agent that holds the key and lets a commit into the repository, as a person's machine stands for a person", so a tag that trusts the machine once trusts it for every commit the key signs.
 
 A key's id is the SHA-256 of the public key's encoding in the SSH protocol, in 64 hex digits. Make the machine, in the file `commit-machine`, for the key that git signs your commits with, here `~/.ssh/id_ed25519.pub`:
 
@@ -88,9 +88,9 @@ Git runs the hook after each change to a branch. When the branch that `praxis.br
 | Before `praxis work` runs | The new commit's claim is not accepted, and the earlier commit's claim is still current beside it. Each claim about the code is built again with the new commit and has no `sign` |
 | After `praxis work` | The commit's machine has proved the new commit's claim, so the earlier one is revised, and `git-entails` has run on each claim about the code that was built again |
 
-The hook writes the revision and runs no machine, so run [`praxis work`](06-working.md) after a commit: it runs the commit's machine and then `git-entails`. The hook writes only revisions. If the store does not hold the earlier tip's claim, `praxis revise` refuses the revision, the hook prints the refusal, and the commit stands. After a branch moves back to a commit it was at before, a tag reads both commits' claims as current, as SPEC states of [a restatement](../SPEC.md#revised-and-current).
+The hook writes the revision and runs no machine, so run [`praxis work`](07-working.md) after a commit: it runs the commit's machine and then `git-entails`. The hook writes only revisions. If the store does not hold the earlier tip's claim, `praxis revise` refuses the revision, the hook prints the refusal, and the commit stands. After a branch moves back to a commit it was at before, a tag reads both commits' claims as current, as SPEC states of [a restatement](../SPEC.md#revised-and-current).
 
-[Truth over time](03-reading.md#truth-over-time) shows what an agent sees as the branch moves.
+[Truth over time](09-revisions.md#a-claim-about-code-as-the-code-changes) shows what an agent sees as the branch moves.
 
 ## After an upgrade of Praxis
 

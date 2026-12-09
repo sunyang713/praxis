@@ -95,7 +95,7 @@ case $(printf '%s' "$answer" | jq -r '.structured_output.proved') in
 esac
 ```
 
-The installed `entails`, `solver`, and `oracle` also ask a model, and are written in Rust. [Machines](../05-machines.md) lists them.
+The installed `entails`, `solver`, and `oracle` also ask a model, and are written in Rust. [Machines](05-machines.md) lists them.
 
 ## Trusting and assigning it
 
@@ -106,8 +106,8 @@ praxis assign px-1 ./mine
 praxis work
 ```
 
-The store keeps the bytes it was given, and an edit to the file makes another machine, with another hash, that no assignment names. To carry the earlier machine's assignments to the edited machine, write the edited machine as a revision of the earlier one: `praxis revise --machine ./mine --revises <the earlier machine's hash>`. The revision also adds the edited machine to each of your tags that trusts the earlier machine and your key. [A changed machine](../05-machines.md#a-changed-machine) shows what each tag reads after the revision.
+The store keeps the bytes it was given, and an edit to the file makes another machine, with another hash, that no assignment names. To carry the earlier machine's assignments to the edited machine, write the edited machine as a revision of the earlier one: `praxis revise --machine ./mine --revises <the earlier machine's hash>`. The revision also adds the edited machine to each of your tags that trusts the earlier machine and your key. [A changed machine](05-machines.md#a-changed-machine) shows what each tag reads after the revision.
 
 ## What a run covers
 
-A run covers what the machine read. A machine that computes from its context alone gives the same exit to every agent that runs it, as a calculator does. A machine that reads a source, such as a repository or a web page, proves a claim whose premise is the source's statement of one version. When the source moves, the agent that follows the source writes the later version as a revision of the earlier one, and the revision starts the work again. [Git](../08-git.md) shows the case of a commit.
+A run covers what the machine read. A machine that computes from its context alone gives the same exit to every agent that runs it, as a calculator does. A machine that reads a source, such as a repository or a web page, proves a claim whose premise is the source's statement of one version. When the source moves, the agent that follows the source writes the later version as a revision of the earlier one, and the revision starts the work again. [Git](13-git.md) shows the case of a commit.

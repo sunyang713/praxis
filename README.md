@@ -40,7 +40,7 @@ brew trust sunyang713/praxis
 brew install --HEAD sunyang713/praxis/praxis
 ```
 
-Praxis signs every action with an SSH key in `~/.ssh`. [Installing](docs/01-install.md) covers a build from source and the other requirements.
+Your SSH key signs each action that you write, and Praxis checks the signature. [Installing](docs/02-install.md) lists the key files that Praxis reads, a build from source, and the other requirements.
 
 ## Try it
 
@@ -65,7 +65,7 @@ px-1 7778955c: proved
 px-2 7778955c: not proved
 ```
 
-`praxis tui` shows the store in the terminal, and `praxis view` shows it in a web browser. [A first store](docs/02-first-store.md) explains each command.
+`praxis tui` shows the store in the terminal, and `praxis view` shows it in a web browser. [A first store](docs/03-first-store.md) explains each command.
 
 ## With Claude Code
 
@@ -76,7 +76,7 @@ claude plugin marketplace add sunyang713/praxis
 claude plugin install praxis@praxis
 ```
 
-In a session, `Use praxis to ingest notes.md and show me its contradictions.` writes the file as one claim, the propositions it states as claims checked against it, and each proposition against the store, and reports what cannot all hold. [A first session](docs/first-session.md) walks through it.
+In a session, `Use praxis to ingest notes.md and show me its contradictions.` writes the file as one claim, the propositions it states as claims checked against it, and each proposition against the store, and reports what cannot all hold. [A first session](docs/01-first-session.md) walks through it.
 
 ## Learn more
 

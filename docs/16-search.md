@@ -13,7 +13,7 @@ flowchart LR
   M -->|"proved"| C
 ```
 
-SPEC states the halving's bound in [The agent's own choices](../../SPEC.md#the-agents-own-choices): "Halving the premises of a NOT accepted there finds a NOT from which no premise can be left out, in at most 2k·log₂(n/k) + 2k runs for n premises and a smallest NOT of k".
+SPEC states the halving's bound in [The agent's own choices](../SPEC.md#the-agents-own-choices): "Halving the premises of a NOT accepted there finds a NOT from which no premise can be left out, in at most 2k·log₂(n/k) + 2k runs for n premises and a smallest NOT of k".
 
 ## The search's key
 
@@ -55,7 +55,7 @@ Halving follows Junker's QuickXplain [1]. `find(B, C)` returns the claims of C t
 
 ## On the sample's document
 
-The deploy policy in [`sample/`](../../sample), with the two propositions added that the policy's completeness check names, states that every deploy to production needs two approvals (A), that a rollback is a deploy to production (R), and that a rollback needs no approval (N), among six other propositions. Every two of A, R, and N can stand together, and among the NOTs of pairs the machines prove only the NOT of the weekday rule and the Saturday deploy. The session that ran the search left out the weekday rule, one claim of that proved NOT, and checked the other eight propositions:
+The deploy policy in [`sample/`](../sample), with the two propositions added that the policy's completeness check names, states that every deploy to production needs two approvals (A), that a rollback is a deploy to production (R), and that a rollback needs no approval (N), among six other propositions. Every two of A, R, and N can stand together, and among the NOTs of pairs the machines prove only the NOT of the weekday rule and the Saturday deploy. The session that ran the search left out the weekday rule, one claim of that proved NOT, and checked the other eight propositions:
 
 | Check | Claims | `entails` | `solver` | Passes |
 |---|---|---|---|---|
@@ -67,7 +67,7 @@ The deploy policy in [`sample/`](../../sample), with the two propositions added 
 | 6 | A and N, the pair's NOT, already run | not proved | not proved | no |
 | 7 | R and N, the pair's NOT, already run | not proved | not proved | no |
 
-Halving returned A, R, and N in seven checks. Three of the seven were NOTs of pairs that setting the propositions against each other had already run, so four checks were new runs. `solver` proved none of the seven NOTs. `solver`'s translation, which is faithful to the words, states each rule for every rollback, and `z3` satisfies all three rules in a world with no rollback. `entails` reads a policy for rollbacks as a policy under which rollbacks happen, and proved the NOT. The minimal NOT therefore has an accept and a reject and is contested, and [Two machines on one claim](two-machines.md) shows how to read a contested NOT.
+Halving returned A, R, and N in seven checks. Three of the seven were NOTs of pairs that setting the propositions against each other had already run, so four checks were new runs. `solver` proved none of the seven NOTs. `solver`'s translation, which is faithful to the words, states each rule for every rollback, and `z3` satisfies all three rules in a world with no rollback. `entails` reads a policy for rollbacks as a policy under which rollbacks happen, and proved the NOT. The minimal NOT therefore has an accept and a reject and is contested, and [Two machines on one claim](17-two-machines.md) shows how to read a contested NOT.
 
 ## The next conflict
 
