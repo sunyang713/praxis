@@ -35,7 +35,7 @@ fn main() -> ExitCode {
             .filter(|name| name.iter().all(u8::is_ascii_hexdigit))
             .map_or_else(
                 || "a person".to_owned(),
-                |name| format!("the holder of the key {}", String::from_utf8_lossy(name)),
+                |name| format!("the person whose key is {}", String::from_utf8_lossy(name)),
             );
         let claim: String = records
             .iter()

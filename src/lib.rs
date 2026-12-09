@@ -322,7 +322,7 @@ pub fn unaccepted(read: &Reconciliation, tag: &str, id: &str) -> Vec<String> {
     } else {
         awaited(entry.premises.iter().collect())
             .filter(|_| !assigned.is_empty())
-            .map(|awaited| format!("a worker takes it up once {awaited}"))
+            .map(|awaited| format!("`praxis work` runs it once {awaited}"))
             .into_iter()
             .collect()
     };
@@ -503,10 +503,10 @@ pub fn person(home: &Path) -> Result<Person, String> {
                 files.join(", ")
             )
         })?;
-    holder(&public)
+    from_key(&public)
 }
 
-pub fn holder(file: &Path) -> Result<Person, String> {
+pub fn from_key(file: &Path) -> Result<Person, String> {
     let public = if file.extension().is_some_and(|extension| extension == "pub") {
         file.to_owned()
     } else {
@@ -538,7 +538,7 @@ pub fn started(
         (praxis_core::discover(start, home).to_owned(), person(home)),
         |(dir, me), pair| match pair {
             [flag, dir] if flag == "--store" => Ok((PathBuf::from(dir), me)),
-            [flag, file] if flag == "--key" => Ok((dir, holder(&start.join(file)))),
+            [flag, file] if flag == "--key" => Ok((dir, from_key(&start.join(file)))),
             _ => Err(format!("usage: praxis {verb} [--store DIR] [--key FILE]")),
         },
     )
@@ -575,7 +575,7 @@ pub fn by<T>(me: &Person, write: impl FnOnce(&Key<'_>) -> T) -> T {
 }
 
 #[derive(Clone, Copy)]
-pub struct Worker<'a> {
+pub struct Agent<'a> {
     pub me: &'a Person,
     pub terminal: Option<&'a File>,
 }
@@ -586,12 +586,12 @@ pub fn worked(
     store: &mut Store,
     trusted: &Trusted,
     term: &Term,
-    worker: &Worker<'_>,
+    agent: &Agent<'_>,
 ) -> Result<Vec<String>, Box<dyn Error>> {
     let trusted = joined(
         trusted,
         &Trusted {
-            keys: BTreeSet::from([worker.me.key.clone()]),
+            keys: BTreeSet::from([agent.me.key.clone()]),
             ..Trusted::default()
         },
     );
@@ -639,11 +639,11 @@ pub fn worked(
                             bytes,
                             stated,
                             LIMIT,
-                            worker.terminal,
+                            agent.terminal,
                             &held.file,
                         )?;
                         let signed = |store: &mut Store, exit: praxis_core::Exit| {
-                            by(worker.me, |by| {
+                            by(agent.me, |by| {
                                 sign(store, &claim, &Machine::Hash(machine.clone()), exit, by)
                             })
                         };

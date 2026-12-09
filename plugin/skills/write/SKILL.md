@@ -1,11 +1,11 @@
 ---
-name: author
-description: Write claims and assignments into a Praxis store as its author, through the Praxis MCP server's query and mutate tools. Use when the person asks to put a claim they act on into Praxis, to break a claim into premises, to bring a repository's code or a document into a store, or to hydrate a store.
+name: write
+description: Write claims and assignments into a Praxis store, through the Praxis MCP server's query and mutate tools. Use when the person asks to put a claim they act on into Praxis, to break a claim into premises, to bring a repository's code or a document into a store, or to hydrate a store.
 ---
 
-# The author's loop
+# The loop of writing
 
-An author writes claims and assignments and accepts nothing: a claim it writes is accepted only when a machine assigned to it proves it, or when it follows from accepted claims. The author works backward from the claim the person acts on, writes premises that give it, and assigns each claim a machine that can prove it, so the claims that no machine has proved are the work still to do. A worker does that work, and the person starts the worker with `praxis work`. `mutate` has no act that runs a machine or changes what a tag trusts.
+An agent writes claims and assignments, and its writing accepts nothing: a claim it writes is accepted only when a machine assigned to it proves it, or when it follows from accepted claims. The agent works backward from the claim the person acts on, writes premises that give it, and assigns each claim a machine that can prove it, so the claims that no machine has proved are the work still to do. `praxis work` does that work, and the person runs it. `mutate` writes nothing that runs a machine or changes what a tag trusts.
 
 ```mermaid
 flowchart TD
@@ -32,7 +32,7 @@ flowchart TD
    - Any other premise is not accepted, and step 1 takes it.
 5. Where a claim just written cannot stand with claims the store holds, write the NOT of them with `mutate {premises: [...]}` and assign `entails` to it.
 
-The loop ends when each premise it wrote is a claim the store held, a claim about a source, or a statement assigned to the person's machine. The author then reports the claims it wrote, the ones still not accepted, and the ones the person is to prove.
+The loop ends when each premise it wrote is a claim the store held, a claim about a source, or a statement assigned to the person's machine. The agent then reports the claims it wrote, the ones still not accepted, and the ones the person is to prove.
 
 ## A statement
 
@@ -40,18 +40,18 @@ A machine reads a claim's statements and nothing else, so a statement names each
 
 Every claim with no premises that the loop writes, other than the claim the person acts on, joins the claims the store holds: as a premise of a claim with premises, which is AND; as the premise of a second claim with the same conclusion, which is OR; or under a NOT. A claim that joins in none of these ways is not written.
 
-The author writes a revision, `mutate` with `revises`, only where the person says what moved, or where a machine did not prove a claim with premises because a section now states other propositions. Git's hook alone revises a repository's commit.
+The agent writes a revision, `mutate` with `revises`, only where the person says what moved, or where a machine did not prove a claim with premises because a section now states other propositions. Git's hook alone revises a repository's commit.
 
 ## A repository
 
-A repository enters the store as one claim: the commit at a branch's tip, whose statement is the bytes git hashes for that commit. The person writes the first one when setting the repository up, and git's hook writes each later one as a revision, so the author writes none and finds the claim by its id:
+A repository enters the store as one claim: the commit at a branch's tip, whose statement is the bytes git hashes for that commit. The person writes the first one when setting the repository up, and git's hook writes each later one as a revision, so the agent writes none and finds the claim by its id:
 
 | The repository uses | The claim's id is what this prints |
 |---|---|
 | SHA-256 | `git -C <folder> rev-parse <branch>` |
 | SHA-1 | `{ printf 'commit %s\0' "$(git -C <folder> cat-file -s <branch>)"; git -C <folder> cat-file commit <branch>; } \| shasum -a 256` |
 
-`git -C <folder> rev-parse --show-object-format` prints which the repository uses, and `query {id: "<id>"}` returns the claim. Where the store holds no claim with that id, the repository is not set up or the store is behind the branch: the author tells the person so and writes no claim about the code.
+`git -C <folder> rev-parse --show-object-format` prints which the repository uses, and `query {id: "<id>"}` returns the claim. Where the store holds no claim with that id, the repository is not set up or the store is behind the branch: the agent tells the person so and writes no claim about the code.
 
 A claim about the code names the repository's folder in its own words, as an absolute path between backticks, such as ``In the repository at `<folder>`, the function `run` takes a lease``. Git's machine finds the repository by that path and reads the files of the commit in the premise.
 
@@ -65,8 +65,8 @@ The machines are files in the install's folder `libexec/praxis/`, and `mutate {i
 |---|---|---|
 | `entails` | `libexec/praxis/entails` | a claim with premises, and a NOT, from the premises' statements alone |
 | git's machine | `libexec/praxis/git` | a claim with premises one of which is a commit, whose other words name the repository's folder, by reading the files of that commit |
-| the commit's machine | a file the person made from `libexec/praxis/git-commit` and a key's id | a commit, from the commit's signature; the person assigns it when setting the repository up, and the author does not |
+| the commit's machine | a file the person made from `libexec/praxis/git-commit` and a key's id | a commit, from the commit's signature; the person assigns it when setting the repository up, and the agent does not |
 | `oracle` | `libexec/praxis/oracle` | a claim with no premises, from its statement alone; it does not prove what it cannot tell |
 | the person's machine | none: the hash in each reply's first line | any claim, by showing the claim to the person at a terminal and asking |
 
-An assignment to a machine that the person's tag does not trust is written, and the reply says so and gives the `praxis trust` command. A worker runs that machine only once the person has run that command, and the author's report gives it to the person.
+An assignment to a machine that the person's tag does not trust is written, and the reply says so and gives the `praxis trust` command. `praxis work` runs that machine only once the person has run that command, and the agent's report gives it to the person.

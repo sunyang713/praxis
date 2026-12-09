@@ -48,7 +48,7 @@ const READ: &str = "a query takes exactly one of `q` (a query: its claims and ma
 
 const WRITE: &str = "a mutation is exactly one write: `statement`, or `premises` with at most one \
                      `conclusion` (a claim); the same with `revises` (a revision of those \
-                     claims); or `id` with `machine` (an assignment). A worker, a tag, a key, and \
+                     claims); or `id` with `machine` (an assignment). Running machines, a tag, a key, and \
                      a withdrawal are the command line's: `praxis work`, `praxis trust`, `--key`, \
                      and `praxis withdraw`";
 
@@ -425,7 +425,7 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                             "protocolVersion": "2025-03-26",
                             "capabilities": {"tools": {}},
                             "serverInfo": {"name": "praxis", "version": version},
-                            "instructions": "Praxis is the language of knowledge and work. Its graph is made of claims, and a claim is a proposition and a task at once: a claim that is not accepted is work to do. A machine runs on a claim and proves it or does not, a key signs the run's exit into a log, and every reading is a function of the log and of the machines and the keys a reader trusts.\n\nYou are an author here. You write claims and assignments and accept nothing: a claim you write is accepted only when a machine assigned to it proves it under a key the reader trusts, or when it follows from accepted claims. A wrong proposal is a claim that stays not accepted.\n\n`query` reads what is accepted, what is not yet accepted, what is contested, what is in a contradiction, and what waits for the person to prove. `mutate` writes a claim, a claim with premises, a NOT, a revision, or an assignment.",
+                            "instructions": "Praxis is the language of knowledge and work. Its graph is made of claims, and a claim is a proposition and a task at once: a claim that is not accepted is work to do. A machine runs on a claim and proves it or does not, a key signs the run's exit into a log, and every reading is a function of the log and of the machines and the keys an agent trusts.\n\nYou are an agent here. You write claims and assignments, and your writing accepts nothing: a claim you write is accepted only when a machine assigned to it proves it under a key the reading agent trusts, or when it follows from accepted claims. A wrong proposal is a claim that stays not accepted.\n\n`query` reads what is accepted, what is not yet accepted, what is contested, what is in a contradiction, and what waits for the person to prove. `mutate` writes a claim, a claim with premises, a NOT, a revision, or an assignment.",
                         })),
                     )
                 }

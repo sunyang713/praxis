@@ -1,4 +1,3 @@
-use crate::Worker;
 use praxis_core::{
     Cause, Claim, Reason, Reconciliation, Revision, Term, action, assign, claim, diff, discover,
     last, leases, open, query, revise, withdraw,
@@ -159,7 +158,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
         )?;
         let me = options.key.as_deref().map_or_else(
             || crate::person(&home),
-            |file| crate::holder(&start.join(file)),
+            |file| crate::from_key(&start.join(file)),
         );
         let tag = options.tag.as_deref().unwrap_or(crate::TAG);
         let entry = |rest: &[String]| -> Result<Claim, Box<dyn Error>> {
@@ -194,11 +193,11 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                     (None, _, _) => entry(rest).map(Revision::Claim),
                     (Some(_), _, _) => Err(usage.clone().into()),
                 }?;
-                let signer = me.clone()?;
-                let made = crate::by(&signer, |by| {
+                let agent = me.clone()?;
+                let made = crate::by(&agent, |by| {
                     revise(&mut store, &revision, &options.revises, by)
                 })?;
-                crate::moved(&home, &me, &signer.key, &options.revises, &made)?;
+                crate::moved(&home, &me, &agent.key, &options.revises, &made)?;
                 Ok((vec![made], Clean::Yes))
             }
             ("withdraw", assigns @ [_, ..]) => {
@@ -227,7 +226,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                     &mut store,
                     &crate::trusted(&home, tag, &me)?,
                     &term,
-                    &Worker {
+                    &crate::Agent {
                         me: &me.clone()?,
                         terminal: terminal.as_ref(),
                     },

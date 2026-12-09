@@ -46,7 +46,7 @@ fn the_hook_writes_the_commit_at_a_branchs_new_tip_as_a_revision_of_the_earlier_
     std::os::unix::fs::symlink(target.join("release").join("praxis"), bin.join("praxis")).unwrap();
     key(&home.join(".ssh").join("id_ed25519"));
     let factory = dir.join("factory");
-    let signer = key(&factory);
+    let signed_by = key(&factory);
     let path = std::env::join_paths(
         std::iter::once(bin).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
     )
@@ -104,7 +104,7 @@ fn the_hook_writes_the_commit_at_a_branchs_new_tip_as_a_revision_of_the_earlier_
         &machine,
         [
             std::fs::read(target.join("release").join("git-commit")).unwrap(),
-            signer.into_bytes(),
+            signed_by.into_bytes(),
         ]
         .concat(),
     )

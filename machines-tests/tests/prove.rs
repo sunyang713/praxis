@@ -368,7 +368,7 @@ fn git_commit_proves_a_commit_that_the_key_its_file_ends_with_signed() {
             .collect();
         (file, id)
     };
-    let (factory, signer) = keyed("factory");
+    let (factory, signed_by) = keyed("factory");
     let (_, other) = keyed("other");
     let git = |args: &[&str]| -> Vec<u8> {
         let ran = Command::new("git")
@@ -414,10 +414,10 @@ fn git_commit_proves_a_commit_that_the_key_its_file_ends_with_signed() {
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o700)).unwrap();
         file.to_str().unwrap().to_owned()
     };
-    let factorys = machine("factorys", &signer);
+    let factorys = machine("factorys", &signed_by);
     assert_eq!(
         run(&factorys, &path, &context(&signed)),
-        (Some(0), format!("the key {signer} signed the commit\n"))
+        (Some(0), format!("the key {signed_by} signed the commit\n"))
     );
     assert_eq!(
         run(&machine("others", &other), &path, &context(&signed)),
@@ -425,7 +425,7 @@ fn git_commit_proves_a_commit_that_the_key_its_file_ends_with_signed() {
             Some(1),
             format!(
                 "the key {other} did not sign the commit; the keys whose SSH signatures on it \
-                 hold: {signer}\n"
+                 hold: {signed_by}\n"
             )
         ),
         "another key's machine does not prove the commit"

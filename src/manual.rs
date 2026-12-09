@@ -88,15 +88,15 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
     (
         "work",
         "[--store DIR] [--key FILE] [--tag TAG] [QUERY]",
-        "Runs a worker for one pass. The worker runs each machine that the tag trusts on each \
+        "Runs one pass of work: it runs each machine that the tag trusts on each \
          current claim that is assigned to the machine, has no sign from it, and has every \
          premise accepted. It signs each run's exit with your key, and it stops when no such claim \
          is left.\n\n\
          A machine reads the claim on its standard input and exits 0 when it proves the claim and \
-         1 when it does not; any other exit gives nothing to sign. The worker prints a line for \
+         1 when it does not; any other exit gives nothing to sign. It prints a line for \
          each run, proved, not proved, or no sign, with what the machine wrote to its standard \
          error, and prints nothing to work when it ran none. A query narrows the claims.\n\n\
-         A machine that asks a person asks at the worker's terminal. So praxis work in a terminal \
+         A machine that asks a person asks at the terminal praxis work runs in. So praxis work in a terminal \
          is how you prove the claims assigned to your own machine: it shows each claim and takes \
          yes or no.",
     ),
@@ -124,7 +124,7 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
          trusts both its machine and the key that signed it: a counted sign of exit 0 is an \
          accept, and one of exit 1 is a reject, and an \
          assignment counts when the tag trusts its machine. A tag is yours and is in no store, so \
-         another reader of the same store may trust other machines and read it otherwise.",
+         another agent reading the same store may trust other machines and read it otherwise.",
     ),
     (
         "distrust",
@@ -156,7 +156,7 @@ pub const OPTIONS: [(&str, &str); 3] = [
     ),
     (
         "--key FILE",
-        "The command signs with that key and reads as its holder. FILE is a private key's file, \
+        "The command signs with that key and reads as the agent with that key. FILE is a private key's file, \
          or a public key's file whose private half ssh-agent holds. Without this option the key \
          is the first of id_mldsa44_ed25519, id_ed25519, id_ecdsa, and id_rsa in ~/.ssh.",
     ),
@@ -235,7 +235,7 @@ pub fn page() -> String {
              work to do.\n\n\
              A store is a log of signed actions, and the log is its only state: an action is \
              added and never changed. Every reading of a store is computed from the log and from \
-             a tag, the machines and the keys that the reader trusts.\n\n\
+             a tag, the machines and the keys that the agent reading trusts.\n\n\
              The commands claim, revise, assign, and withdraw write to the log. The command work \
              runs machines and signs their exits. The commands query, diff, and tui read. The \
              commands trust and distrust change a tag. The command mcp serves a store to a \
