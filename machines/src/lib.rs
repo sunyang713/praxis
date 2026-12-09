@@ -130,7 +130,8 @@ pub fn premised(claim: &Context) -> Option<String> {
                     "{ASKED} The claim is that its premises give its conclusion. Take every \
                      premise as true. It is proved when the conclusion follows from the premises \
                      by themselves, adding no fact that no premise states, and not proved when \
-                     it does not.\n\n{premises}Conclusion: {}\n",
+                     it does not. A conclusion that a premise states follows from it, even where \
+                     other premises conflict with that premise.\n\n{premises}Conclusion: {}\n",
                     String::from_utf8_lossy(conclusion)
                 )
             },
