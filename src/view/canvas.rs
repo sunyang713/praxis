@@ -7,18 +7,12 @@ use std::error::Error;
 const WITH_CONCLUSION: &str = "(image (converse conclusion) *)";
 const TRAIL: usize = 12;
 const CARD: (i64, i64) = (212, 70);
-const FOCUS: (i64, i64) = (320, 124);
+const FOCUS: (i64, i64) = (320, 150);
 const RULE: (i64, i64) = (132, 30);
-const MORE: (i64, i64) = (164, 30);
 const PAD: i64 = 18;
 const PASSES: usize = 80;
 const MARGIN: i64 = 700;
 const TONES: [&str; 5] = ["accepted", "contested", "contradiction", "open", "version"];
-const MORES: [(&str, i64, i64); 3] = [
-    ("more-above", 0, -190),
-    ("more-below", 0, 190),
-    ("more-nots", 360, 0),
-];
 
 pub enum Show {
     Standing,
@@ -46,7 +40,6 @@ enum Shape {
     Card,
     Focus,
     Rule,
-    More,
 }
 
 #[derive(Clone)]
@@ -76,7 +69,6 @@ fn size(shape: Shape) -> (i64, i64) {
         Shape::Card => CARD,
         Shape::Focus => FOCUS,
         Shape::Rule => RULE,
-        Shape::More => MORE,
     }
 }
 
@@ -260,8 +252,9 @@ fn drawn(
             let tone = tone(&marks);
             let shown: String = marks.iter().map(badge).collect();
             let text = said(read, id);
+            let folds = &node.item.caption;
             format!(
-                r#"<div class="node focus {tone}{marked}" style="{place}" data-focus data-key="{key}"><span class="head"><b class="px">{label}</b>{shown}{change}</span><span class="text">{text}</span></div>"#
+                r#"<div class="node focus {tone}{marked}" style="{place}" data-focus data-key="{key}"><span class="head"><b class="px">{label}</b>{shown}{change}</span><span class="text">{text}</span>{folds}</div>"#
             )
         }
         Shape::Rule => {
@@ -279,12 +272,6 @@ fn drawn(
             let text = said(read, id);
             format!(
                 r#"<a class="node rule{not} {tone}{marked}" style="{place}" href="{href}" data-claim data-key="{key}" title="{text}"><i>{icon}</i><b class="px">{label}</b><span class="glyph">{glyph}</span></a>"#
-            )
-        }
-        Shape::More => {
-            let caption = &node.item.caption;
-            format!(
-                r#"<a class="node more" style="{place}" href="{href}" data-key="{key}">{caption}</a>"#
             )
         }
     }
@@ -398,7 +385,25 @@ pub fn claim(
         .chain(&nots.shown)
         .chain(std::iter::once(&id).filter(|_| !entry.premises.is_empty()))
         .collect();
-    let listed: Vec<Item> = std::iter::once(item(&id, ""))
+    let chips: String = [
+        (gives_it.folded, "give it"),
+        (it_gives.folded, "it gives"),
+        (nots.folded, "NOTs with it"),
+    ]
+    .iter()
+    .filter(|(folded, _)| *folded > 0)
+    .map(|(folded, words)| {
+        format!(
+            r#"<a class="fold" href="{here}&all=1" title="Claims that are not accepted, folded. Click to show them.">+{folded} {words}</a>"#
+        )
+    })
+    .collect();
+    let folds = if chips.is_empty() {
+        String::new()
+    } else {
+        format!(r#"<span class="folds">{chips}</span>"#)
+    };
+    let listed: Vec<Item> = std::iter::once(item(&id, &folds))
         .chain(rules.iter().flat_map(|rule| {
             std::iter::once(item(rule, ""))
                 .chain(premises(read, rule).iter().map(|premise| item(premise, "")))
@@ -412,22 +417,6 @@ pub fn claim(
         }))
         .chain(earlier.shown.iter().map(|version| item(version, "earlier")))
         .chain(later.shown.iter().map(|version| item(version, "later")))
-        .chain(
-            [
-                ("more-above", gives_it.folded),
-                ("more-below", it_gives.folded),
-                ("more-nots", nots.folded),
-            ]
-            .into_iter()
-            .filter(|(_, folded)| *folded > 0)
-            .map(|(key, folded)| Item {
-                key: key.to_owned(),
-                id: String::new(),
-                shape: Shape::More,
-                caption: format!("{folded} not accepted"),
-                href: format!("{here}&all=1"),
-            }),
-        )
         .collect();
     let visible: Vec<Item> = listed.into_iter().fold(Vec::new(), |kept, item| {
         if kept.iter().any(|other: &Item| other.key == item.key) {
@@ -440,21 +429,16 @@ pub fn claim(
     let loose: Vec<Node> = visible
         .iter()
         .map(|item| {
-            let (cx, cy) = MORES.iter().find(|(key, ..)| *key == item.key).map_or_else(
-                || {
-                    world.at.get(&item.id).map_or(home, |&(x, y)| {
-                        let lens = 900.0;
-                        let float = |value: i64| i32::try_from(value).map_or(0.0, f64::from);
-                        let (dx, dy) = (float(x - home.0), float(y - home.1));
-                        let pulled = lens / ((dx * dx + dy * dy).sqrt() + lens);
-                        (
-                            home.0 + (dx * pulled).round() as i64,
-                            home.1 + (dy * pulled).round() as i64,
-                        )
-                    })
-                },
-                |(_, dx, dy)| (home.0 + dx, home.1 + dy),
-            );
+            let (cx, cy) = world.at.get(&item.id).map_or(home, |&(x, y)| {
+                let lens = 900.0;
+                let float = |value: i64| i32::try_from(value).map_or(0.0, f64::from);
+                let (dx, dy) = (float(x - home.0), float(y - home.1));
+                let pulled = lens / ((dx * dx + dy * dy).sqrt() + lens);
+                (
+                    home.0 + (dx * pulled).round() as i64,
+                    home.1 + (dy * pulled).round() as i64,
+                )
+            });
             Node {
                 item: item.clone(),
                 cx,
@@ -470,19 +454,15 @@ pub fn claim(
         .filter(|(star, _)| !shown.contains(star.as_str()))
         .map(|(star, at)| (star, *at))
         .collect();
-    let low = (
-        settled
-            .iter()
-            .map(|node| node.cx - size(node.item.shape).0 / 2)
-            .chain(stars.iter().map(|(_, at)| at.0))
-            .min()
-            .unwrap_or(0),
-        settled
-            .iter()
-            .map(|node| node.cy - size(node.item.shape).1 / 2)
-            .chain(stars.iter().map(|(_, at)| at.1))
-            .min()
-            .unwrap_or(0),
+    let (low, high) = (
+        (
+            world.at.values().map(|at| at.0).min().unwrap_or(0),
+            world.at.values().map(|at| at.1).min().unwrap_or(0),
+        ),
+        (
+            world.at.values().map(|at| at.0).max().unwrap_or(0),
+            world.at.values().map(|at| at.1).max().unwrap_or(0),
+        ),
     );
     let shift = (MARGIN - low.0, MARGIN - low.1);
     let nodes: Vec<Node> = settled
@@ -493,22 +473,7 @@ pub fn claim(
             ..node
         })
         .collect();
-    let (w, h) = (
-        nodes
-            .iter()
-            .map(|node| node.cx + size(node.item.shape).0 / 2)
-            .chain(stars.iter().map(|(_, at)| at.0 + shift.0))
-            .max()
-            .unwrap_or(0)
-            + MARGIN,
-        nodes
-            .iter()
-            .map(|node| node.cy + size(node.item.shape).1 / 2)
-            .chain(stars.iter().map(|(_, at)| at.1 + shift.1))
-            .max()
-            .unwrap_or(0)
-            + MARGIN,
-    );
+    let (w, h) = (high.0 - low.0 + 2 * MARGIN, high.1 - low.1 + 2 * MARGIN);
     let held = |premise: &str| {
         let marks = badges(read, premise);
         let within = |set: &str| marks.iter().any(|mark| mark.0 == set);
@@ -566,11 +531,6 @@ pub fn claim(
                 .shown
                 .iter()
                 .map(|version| ((id.clone(), version.clone()), "version")),
-        )
-        .chain(
-            MORES
-                .iter()
-                .map(|(key, ..)| ((id.clone(), (*key).to_owned()), "open")),
         )
         .collect();
     let placed: BTreeMap<&str, &Node> = nodes
@@ -746,10 +706,15 @@ pub fn claim(
         .collect();
     let back = encode(tag);
     let tone = tone(&marks);
+    let (first, then) = if keep.is_empty() {
+        ("", panel)
+    } else {
+        (panel, "")
+    };
     Ok((
         format!("{label} {}", line(read, &id)),
         format!(
-            r#"<nav class="trail"><a href="/?tag={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane" style="width:{w}px;height:{h}px"><svg class="world" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{dots}</svg><svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><aside class="inspector {tone}">{panel}<h3>The claim</h3><div class="head"><b class="px">{label}</b>{shown}</div>{stated}<p class="reading">{reading}</p><ul class="why">{why}</ul><h3>Machines</h3><ul class="machines">{machines}</ul><h3>Around it</h3><dl class="around">{listed}</dl>{toggle}<p class="id">{id}</p></aside>"#
+            r#"<nav class="trail"><a href="/?tag={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane" style="width:{w}px;height:{h}px"><svg class="world" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{dots}</svg><svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><div class="key"><b>Key</b><span title="A claim: a proposition and a task at once. One that is not accepted is work to do."><span class="k card"></span>a claim</span><span title="A claim with premises: its premises give its conclusion, and a machine proves that they do."><span class="k rule">⇒</span>a claim with premises</span><span title="A NOT: a claim with premises and no conclusion. Its premises are not all true."><span class="k rule not">⊥</span>a NOT</span><span><svg viewBox="0 0 28 8"><path class="line accepted" d="M1 4H27"/></svg>accepted</span><span><svg viewBox="0 0 28 8"><path class="line contested" d="M1 4H27"/></svg>contested</span><span><svg viewBox="0 0 28 8"><path class="line contradiction" d="M1 4H27"/></svg>in a contradiction</span><span><svg viewBox="0 0 28 8"><path class="line" d="M1 4H27"/></svg>not accepted</span><span><svg viewBox="0 0 28 8"><path class="line version" d="M1 4H27"/></svg>a revision</span><span class="how">drag to move · pinch to zoom · double-click to frame</span></div><aside class="inspector {tone}">{first}<h3>The claim</h3><div class="head"><b class="px">{label}</b>{shown}</div>{stated}<p class="reading">{reading}</p><ul class="why">{why}</ul>{then}<h3>Machines</h3><ul class="machines">{machines}</ul><h3>Around it</h3><dl class="around">{listed}</dl>{toggle}<p class="id">{id}</p></aside>"#
         ),
     ))
 }

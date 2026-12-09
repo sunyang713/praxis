@@ -672,11 +672,42 @@ fn panel(
                         kept(toggled)
                     );
                     let text = escape(&stated(read, seen.base.as_ref(), &worse.claim));
-                    let cause = escape(
-                        &worse
+                    let signers: BTreeSet<&String> = worse
+                        .cause
+                        .iter()
+                        .filter_map(|cause| match cause {
+                            Cause::Machine { machine, .. } => Some(machine),
+                            _ => None,
+                        })
+                        .collect();
+                    let signed = signers.iter().map(|signer| {
+                        let claims: Vec<String> = worse
                             .cause
                             .iter()
-                            .map(|cause| caused(read, cause))
+                            .filter_map(|cause| match cause {
+                                Cause::Machine { claim, machine } if machine == *signer => {
+                                    Some(crate::label(read, claim))
+                                }
+                                _ => None,
+                            })
+                            .collect();
+                        let named = claims.split_last().map_or_else(String::new, |(last, rest)| {
+                            match rest {
+                                [] => last.clone(),
+                                _ => format!("{} and {last}", rest.join(", ")),
+                            }
+                        });
+                        format!("the machine {}, which signed {named}", crate::abbrev(signer))
+                    });
+                    let cause = escape(
+                        &signed
+                            .chain(
+                                worse
+                                    .cause
+                                    .iter()
+                                    .filter(|cause| !matches!(cause, Cause::Machine { .. }))
+                                    .map(|cause| caused(read, cause)),
+                            )
                             .collect::<Vec<_>>()
                             .join("; "),
                     );
@@ -707,7 +738,7 @@ fn panel(
         }
     };
     format!(
-        r#"<section class="trust"><h3>Trust</h3><p class="summary">{summary}</p><div class="pills">{reset}{compare}</div><div class="members">{rows}</div>{listed}</section>"#
+        r#"<section class="trust"><h3>Trust</h3><p class="summary">{summary}</p>{listed}<div class="pills">{reset}{compare}</div><div class="members">{rows}</div></section>"#
     )
 }
 
@@ -981,7 +1012,7 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} · Praxis</title><link rel="icon" href="/mark.svg"><style>{CSS}</style></head>
 <body class="{class}" data-last="{last}">
-<header><a class="brand" href="/?tag={tag_q}"><span class="mark light">{MARK}</span><span class="mark dark">{MARK_DARK}</span>Praxis</a><span class="store">{store}</span>
+<header><a class="brand" href="/?tag={tag_q}"><span class="mark light">{MARK}</span><span class="mark dark">{MARK_DARK}</span>Praxis</a><span class="store" title="{store}"><bdi dir="ltr">{store}</bdi></span>
 <nav class="tags" aria-label="tags">{tags}{changed}</nav>
 <form class="search" action="/" method="get"><input name="q" value="{search}" placeholder="Search the statements, or write a query: (image premise &quot;px-3&quot;)" autocomplete="off"><input type="hidden" name="tag" value="{tag}">{hidden}</form></header>
 <nav class="tiles" aria-label="counts">{tiles}</nav>
@@ -994,6 +1025,10 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
 const SCRIPT: &str = r#"
 const MOVE = 1100;
 const EASE = "cubic-bezier(.62, 0, .22, 1)";
+const GRID = 22;
+const PAD = 40;
+const FAR = 0.4;
+const NEAR = 2;
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const canvas = document.querySelector(".canvas");
 const span = (ms) => (still ? 0 : ms);
@@ -1051,20 +1086,56 @@ const vanish = (plane, ghost, from) => {
     })
     .finished.then(() => ghost.remove());
 };
-const aim = (focus) => {
-  const [cx, cy] = middle(box(focus));
-  return { x: cx - canvas.clientWidth / 2, y: cy - canvas.clientHeight / 2 };
+const clamp = (low, high, value) => Math.min(high, Math.max(low, value));
+const camera = (plane) => ({ x: Number(plane.dataset.x), y: Number(plane.dataset.y), s: Number(plane.dataset.s) });
+const show = (plane, { x, y, s }) => {
+  const dx = canvas.clientWidth / 2 - x * s;
+  const dy = canvas.clientHeight / 2 - y * s;
+  Object.assign(plane.dataset, { x: String(x), y: String(y), s: String(s) });
+  plane.style.transform = `translate(${dx}px, ${dy}px) scale(${s})`;
+  canvas.style.backgroundSize = `${GRID * s}px ${GRID * s}px`;
+  canvas.style.backgroundPosition = `${dx}px ${dy}px`;
 };
-const pan = (to, duration) => {
-  const from = { x: canvas.scrollLeft, y: canvas.scrollTop };
+const frame = (plane) => {
+  const boxes = [...plane.querySelectorAll(".node:not(.ghost)")].map(box);
+  const focus = box(plane.querySelector("[data-focus]"));
+  const left = Math.min(...boxes.map((b) => b.x));
+  const right = Math.max(...boxes.map((b) => b.x + b.w));
+  const top = Math.min(...boxes.map((b) => b.y));
+  const bottom = Math.max(...boxes.map((b) => b.y + b.h));
+  const s = clamp(
+    FAR,
+    1,
+    Math.min((canvas.clientWidth - 2 * PAD) / (right - left), (canvas.clientHeight - 2 * PAD) / (bottom - top)),
+  );
+  const reach = { x: (canvas.clientWidth / 2 - PAD) / s, y: (canvas.clientHeight / 2 - PAD) / s };
+  return {
+    x: clamp(focus.x + focus.w - reach.x, focus.x + reach.x, (left + right) / 2),
+    y: clamp(focus.y + focus.h - reach.y, focus.y + reach.y, (top + bottom) / 2),
+    s,
+  };
+};
+const fly = (plane, from, to) => {
+  const low = Math.min(from.s, to.s);
+  const apart = Math.max(
+    (Math.abs(to.x - from.x) * low) / canvas.clientWidth,
+    (Math.abs(to.y - from.y) * low) / canvas.clientHeight,
+  );
+  const rise = Math.max(0, apart - 0.5) / low;
+  const duration = span(Math.min(2400, MOVE + 350 * apart));
   const start = performance.now();
-  const frame = (now) => {
+  canvas.dataset.flight = String(start);
+  const step = (now) => {
     const t = duration === 0 ? 1 : Math.min(1, (now - start) / duration);
     const eased = smooth(t);
-    canvas.scrollTo(from.x + (to.x - from.x) * eased, from.y + (to.y - from.y) * eased);
-    if (t < 1) requestAnimationFrame(frame);
+    show(plane, {
+      x: from.x + (to.x - from.x) * eased,
+      y: from.y + (to.y - from.y) * eased,
+      s: 1 / ((1 - eased) / from.s + eased / to.s + rise * Math.sin(Math.PI * t)),
+    });
+    if (t < 1 && canvas.dataset.flight === String(start)) requestAnimationFrame(step);
   };
-  requestAnimationFrame(frame);
+  requestAnimationFrame(step);
 };
 const swap = (next, selector) => {
   const now = document.querySelector(selector);
@@ -1085,6 +1156,7 @@ const go = (url, push) =>
       const was = new Map([...plane.querySelectorAll(".node")].map((node) => [node.dataset.key, { node, from: box(node) }]));
       const drawn = new Set([...plane.querySelectorAll(".line")].map((line) => `${line.dataset.a} ${line.dataset.b}`));
       const same = plane.style.width === fresh.style.width && plane.style.height === fresh.style.height;
+      const before = camera(plane);
       ["header .tags", ".tiles", ".trail", ".inspector"].forEach((selector) => swap(next, selector));
       document.title = next.title;
       document.body.dataset.last = next.body.dataset.last;
@@ -1092,7 +1164,7 @@ const go = (url, push) =>
       plane.style.height = fresh.style.height;
       plane.replaceChildren(...[...fresh.childNodes].map((child) => document.adoptNode(child)));
       if (push) history.pushState(null, "", url);
-      const target = aim(plane.querySelector("[data-focus]"));
+      const target = frame(plane);
       plane.querySelectorAll(".node").forEach((node) => {
         const old = was.get(node.dataset.key);
         if (old === undefined) appear(node, MOVE * 0.45);
@@ -1106,9 +1178,8 @@ const go = (url, push) =>
         if (!drawn.has(`${line.dataset.a} ${line.dataset.b}`))
           line.animate([{ opacity: 0 }, { opacity: 1 }], { duration: span(500), delay: span(MOVE * 0.5), fill: "backwards" });
       });
-      const distance = Math.hypot(target.x - canvas.scrollLeft, target.y - canvas.scrollTop);
-      if (same) pan(target, span(Math.min(1900, MOVE + distance * 0.25)));
-      else canvas.scrollTo(target.x, target.y);
+      if (same) fly(plane, before, target);
+      else show(plane, target);
       follow(plane, performance.now() + span(MOVE + 900) + 50);
     })
     .catch(() => location.assign(url));
@@ -1128,8 +1199,7 @@ if (canvas === null) {
   });
 } else {
   const plane = canvas.querySelector(".plane");
-  const target = aim(plane.querySelector("[data-focus]"));
-  canvas.scrollTo(target.x, target.y);
+  show(plane, frame(plane));
   plane.querySelectorAll(".node:not([data-focus])").forEach((node) => appear(node, 150));
   const lines = plane.querySelector(".lines");
   if (lines !== null) lines.animate([{ opacity: 0 }, { opacity: 1 }], { duration: span(500), delay: span(300), fill: "backwards" });
@@ -1144,12 +1214,42 @@ if (canvas === null) {
   window.addEventListener("popstate", () => go(location.pathname + location.search, false));
   canvas.addEventListener("pointerdown", (down) => {
     if (down.target.closest("a") !== null) return;
-    const start = { x: down.clientX, y: down.clientY, left: canvas.scrollLeft, top: canvas.scrollTop };
-    const move = (event) => canvas.scrollTo(start.left - event.clientX + start.x, start.top - event.clientY + start.y);
+    canvas.dataset.flight = "";
+    const start = camera(plane);
+    const move = (event) =>
+      show(plane, {
+        x: start.x - (event.clientX - down.clientX) / start.s,
+        y: start.y - (event.clientY - down.clientY) / start.s,
+        s: start.s,
+      });
     canvas.setPointerCapture(down.pointerId);
     canvas.addEventListener("pointermove", move);
-    canvas.addEventListener("pointerup", () => canvas.removeEventListener("pointermove", move), { once: true });
+    canvas.addEventListener("lostpointercapture", () => canvas.removeEventListener("pointermove", move), { once: true });
   });
+  canvas.addEventListener(
+    "wheel",
+    (event) => {
+      event.preventDefault();
+      canvas.dataset.flight = "";
+      const now = camera(plane);
+      const unit = [1, 16, canvas.clientHeight][event.deltaMode];
+      const bounds = canvas.getBoundingClientRect();
+      const px = event.clientX - bounds.left - canvas.clientWidth / 2;
+      const py = event.clientY - bounds.top - canvas.clientHeight / 2;
+      const s = event.ctrlKey ? clamp(FAR / 2, NEAR, now.s * Math.exp(-clamp(-25, 25, event.deltaY * unit) * 0.01)) : now.s;
+      show(
+        plane,
+        event.ctrlKey
+          ? { x: now.x + px / now.s - px / s, y: now.y + py / now.s - py / s, s }
+          : { x: now.x + (event.deltaX * unit) / s, y: now.y + (event.deltaY * unit) / s, s },
+      );
+    },
+    { passive: false },
+  );
+  canvas.addEventListener("dblclick", (event) => {
+    if (event.target.closest("a") === null) fly(plane, camera(plane), frame(plane));
+  });
+  window.addEventListener("resize", () => show(plane, camera(plane)));
   canvas.addEventListener("pointerover", (event) => {
     const node = event.target.closest(".node[data-key]");
     const wires = canvas.querySelector(".lines");
@@ -1203,7 +1303,8 @@ header { display: flex; gap: 16px; align-items: center; padding: 10px 22px; bord
 .mark svg { width: 20px; height: 20px; display: block; }
 .mark.dark { display: none; }
 @media (prefers-color-scheme: dark) { .mark.light { display: none; } .mark.dark { display: block; } }
-.store { color: var(--muted); font: 11px var(--mono); }
+.store { flex: 0 1 auto; min-width: 0; max-width: 26ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  direction: rtl; color: var(--muted); font: 11px var(--mono); }
 .tags { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
 .tags a { padding: 1px 9px; border-radius: 999px; border: 1px solid var(--hair); color: var(--muted); font-size: 11px; }
 .tags a.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
@@ -1212,7 +1313,7 @@ header { display: flex; gap: 16px; align-items: center; padding: 10px 22px; bord
 .search { margin-left: auto; flex: 0 1 440px; }
 .search input { width: 100%; padding: 6px 11px; border-radius: 8px; border: 1px solid var(--hair);
   background: var(--surface); color: var(--ink); font: 12px var(--sans); }
-.tiles { display: flex; gap: 8px; padding: 10px 22px; overflow-x: auto; border-bottom: 1px solid var(--hair); }
+.tiles { flex: none; display: flex; gap: 8px; padding: 10px 22px; overflow-x: auto; border-bottom: 1px solid var(--hair); }
 .tile { flex: 0 0 auto; display: grid; grid-template-columns: auto auto; column-gap: 8px; align-items: baseline;
   padding: 5px 11px; border-radius: 8px; background: var(--surface); border: 1px solid var(--hair);
   border-left: 3px solid var(--tone, var(--hair)); transition: transform .12s, box-shadow .12s; position: relative; }
@@ -1249,16 +1350,18 @@ footer { padding: 16px 22px 26px; border-top: 1px solid var(--hair); color: var(
 body.claim { height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
 body.claim footer { display: none; }
 body.claim main { flex: 1 1 auto; min-height: 0; padding: 0; display: grid;
-  grid-template-columns: minmax(0, 1fr) 370px; grid-template-rows: auto minmax(0, 1fr); }
+  grid-template-columns: minmax(0, 1fr) 370px; grid-template-rows: auto minmax(0, 1fr) auto; }
+body.claim .canvas { grid-column: 1; grid-row: 2; }
+body.claim .inspector { grid-column: 2; grid-row: 2 / 4; }
 .trail { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px 22px;
   border-bottom: 1px solid var(--hair); color: var(--muted); font-size: 11px; }
 .trail a { font-family: var(--mono); }
 .trail a:hover { color: var(--ink); }
 .trail b { font-family: var(--mono); color: var(--ink); }
-.canvas { position: relative; overflow: auto; cursor: grab; background-color: var(--paper); background-attachment: local;
-  background-image: radial-gradient(var(--dot) 1.1px, transparent 1.3px); background-size: 22px 22px; }
+.canvas { position: relative; overflow: hidden; cursor: grab; touch-action: none; user-select: none;
+  background-color: var(--paper); background-image: radial-gradient(var(--dot) 1.1px, transparent 1.3px); background-size: 22px 22px; }
 .canvas:active { cursor: grabbing; }
-.plane { position: relative; margin: 0 auto; }
+.plane { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
 .lines { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .line { fill: none; stroke: var(--faint); stroke-width: 1.4; stroke-dasharray: 3 5; transition: opacity .15s, stroke-width .15s; }
 .line.accepted { stroke: var(--good); stroke-dasharray: none; stroke-width: 2; }
@@ -1281,8 +1384,8 @@ body.claim main { flex: 1 1 auto; min-height: 0; padding: 0; display: grid;
 .more-state { color: var(--muted); font-size: 11px; }
 .caption { margin-left: auto; color: var(--muted); font-size: 9.5px; letter-spacing: .06em; text-transform: uppercase; }
 .node.marked { outline: 2.5px solid var(--mark); outline-offset: 3px; overflow: visible; }
-.node .change { margin-left: auto; padding: 0 6px; border-radius: 999px; font-size: 10px; color: var(--ink);
-  background: color-mix(in srgb, var(--mark) 22%, transparent); border: 1px solid var(--mark); }
+.node .change { position: absolute; top: -13px; right: 10px; padding: 0 7px; border-radius: 999px; font-size: 10px; color: var(--ink);
+  white-space: nowrap; background: color-mix(in srgb, var(--mark) 22%, var(--surface)); border: 1px solid var(--mark); }
 .node.focus { padding: 12px 14px; gap: 6px; border: 1.5px solid var(--ink); border-top: 5px solid var(--tone, var(--ink));
   box-shadow: 0 18px 44px var(--lift); view-transition-name: focus; cursor: default; z-index: 1; }
 .node.focus .head { flex-wrap: wrap; }
@@ -1296,9 +1399,9 @@ body.claim main { flex: 1 1 auto; min-height: 0; padding: 0; display: grid;
 .dot { fill: var(--faint); opacity: .7; transform-box: fill-box; transform-origin: center; transition: transform .15s, opacity .15s; }
 .dot.accepted { fill: var(--good); } .dot.contested { fill: var(--warning); } .dot.contradiction { fill: var(--critical); }
 .world a:hover .dot { transform: scale(2.2); opacity: 1; }
-.node.more { flex-direction: row; align-items: center; justify-content: center; border-style: dashed; border-radius: 999px;
-  color: var(--muted); font-size: 11px; }
-.node.more:hover { color: var(--ink); }
+.folds { display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; }
+.fold { padding: 0 8px; border-radius: 999px; border: 1px dashed var(--faint); color: var(--muted); font-size: 10.5px; }
+.fold:hover { border-color: var(--ink); color: var(--ink); }
 .inspector { overflow: auto; padding: 16px 18px 30px; background: var(--surface); border-left: 1px solid var(--hair);
   border-top: 4px solid var(--tone, var(--hair)); }
 .inspector .statement { margin: 10px 0; max-height: 34vh; overflow: auto; white-space: pre-wrap; font: 16px/1.5 var(--serif); }
@@ -1320,7 +1423,19 @@ body.claim main { flex: 1 1 auto; min-height: 0; padding: 0; display: grid;
 .none { color: var(--muted); font-style: italic; }
 .id { margin: 14px 0 0; color: var(--muted); font-size: 10px; word-break: break-all; }
 .trust { padding-bottom: 8px; border-bottom: 1px solid var(--hair); }
-.trust h3:first-child { margin-top: 0; }
+.inspector > .trust:first-child h3:first-child { margin-top: 0; }
+.why + .trust { margin-top: 14px; border-top: 1px solid var(--hair); }
+.trust .changes { margin-bottom: 10px; }
+.key { grid-column: 1; grid-row: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 6px 22px;
+  border-top: 1px solid var(--hair); color: var(--muted); font-size: 11px; }
+.key > span { display: inline-flex; align-items: center; gap: 6px; }
+.key b { color: var(--ink); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+.key .how { margin-left: auto; font-size: 10.5px; }
+.key svg { width: 24px; height: 8px; overflow: visible; }
+.k { display: grid; place-items: center; height: 14px; color: var(--ink); background: var(--surface); font-size: 9px; }
+.k.card { width: 24px; border: 1px solid var(--hair); border-left: 3px solid var(--good); border-radius: 3px; }
+.k.rule { width: 28px; border: 1.5px solid var(--good); border-radius: 999px; }
+.k.rule.not { border-color: var(--critical); border-radius: 3px; font-weight: 700; }
 .trust .summary { margin: 0 0 8px; color: var(--muted); font-size: 11.5px; }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .pill { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--hair); font-size: 11px; color: var(--muted); }
@@ -1345,7 +1460,8 @@ body.claim main { flex: 1 1 auto; min-height: 0; padding: 0; display: grid;
   background: color-mix(in srgb, var(--tone) 7%, transparent); font-size: 11.5px; }
 .changes a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .changes .cause { color: var(--muted); font-size: 10.5px; }
-@media (max-width: 900px) { body.claim main { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto; }
-  .inspector { max-height: 40vh; border-left: none; border-top: 1px solid var(--hair); }
+@media (max-width: 1200px) { body.claim main { grid-template-columns: minmax(0, 1fr) 300px; } .key .how { display: none; } }
+@media (max-width: 900px) { body.claim main { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+  body.claim .inspector { grid-column: 1; grid-row: 4; max-height: 40vh; border-left: none; border-top: 1px solid var(--hair); }
   body.list main { grid-template-columns: 1fr; } }
 "#;
