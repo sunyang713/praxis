@@ -163,13 +163,19 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
         );
         let tag = options.tag.as_deref().unwrap_or(crate::TAG);
         let entry = |rest: &[String]| -> Result<Claim, Box<dyn Error>> {
-            match rest {
-                [] => Ok(String::new()),
-                [statement] => Ok(statement.clone()),
+            match (
+                rest,
+                options.premises.is_empty() && options.conclusion.is_none(),
+            ) {
+                ([statement], _) => Ok(statement.clone().into_bytes()),
+                ([], true) => io::Read::bytes(io::stdin().lock())
+                    .collect::<io::Result<Vec<u8>>>()
+                    .map_err(Into::into),
+                ([], false) => Ok(Vec::new()),
                 _ => Err(usage.clone().into()),
             }
             .map(|statement| Claim {
-                statement: statement.into_bytes(),
+                statement,
                 premises: options.premises.iter().cloned().collect(),
                 conclusion: options.conclusion.clone(),
             })

@@ -7,6 +7,7 @@ The `praxis` command writes claims and assignments, does work, and reads a store
 | Command | Writes |
 |---|---|
 | `praxis claim "<statement>"` | A claim |
+| `praxis claim < <file>` | A claim whose statement is the bytes of standard input, which may be any bytes; `praxis revise` with no statement reads them the same way |
 | `praxis claim --premise <claim>... --conclusion <claim>` | A claim that its premises give its conclusion |
 | `praxis claim --premise <claim>...` | A NOT: a claim that its premises are not all true |
 | `praxis revise "<statement>" --supersedes <claim>...` | A revision of the claims it supersedes; the premises and conclusion forms of `claim` work here too |

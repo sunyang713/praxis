@@ -28,7 +28,10 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
          accepts it, or when it is the conclusion of an accepted claim whose premises are all \
          accepted. The same statement, premises, and conclusion are the same claim, so writing \
          one that the store holds prints the id it has. A statement that begins with - follows \
-         the argument --.",
+         the argument --.\n\n\
+         With no statement and no premise, the statement is the bytes of standard input, so a \
+         statement may hold any bytes:\n\n  \
+         praxis claim < statement.txt",
     ),
     (
         "revise",
@@ -43,6 +46,8 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
          superseded claim as a premise is built again with the revision as that premise, and each \
          assignment of a superseded claim applies to its revision, so the machines that judged \
          the earlier claims are to judge the new ones.\n\n\
+         With no statement, no premise, and no --machine, the revision's statement is the bytes of \
+         standard input.\n\n\
          With --machine, the file's bytes are a machine that takes over the assignments of each \
          machine named, and a superseded machine is named by the 64 digits of its hash. Each of \
          your tags that trusts a superseded machine then trusts the new one too.",

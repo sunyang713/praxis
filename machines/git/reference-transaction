@@ -1,25 +1,22 @@
 #!/usr/bin/env sh
 [ "$1" = committed ] || exit 0
 store=$(git config --get praxis.store) || exit 0
-tag=$(git config --get praxis.tag) || tag=default
-machine=$(shasum -a 256 "$(git config --get praxis.machine)") || exit 1
-machine=${machine%% *}
-repository=$(git rev-parse --path-format=absolute --git-common-dir) || exit 1
-while read -r _ new ref; do
-	case $ref in
-	refs/heads/*) ;;
-	*) continue ;;
-	esac
+branch=$(git config --get praxis.branch) || exit 0
+stated() {
+	size=$(git cat-file -s "$1") || return 1
+	printf 'commit %s\0' "$size" && git cat-file commit "$1"
+}
+while read -r old new ref; do
+	[ "$ref" = "refs/heads/$branch" ] || continue
 	case $new in
 	*[!0]*) ;;
 	*) continue ;;
 	esac
-	stated="${ref#refs/heads/} of $repository has reached commit"
-	listed=$(praxis query --store "$store" --tag "$tag" \
-		"(minus (intersect current (image (converse assignment) \"$machine\") (match \"$stated \")) (match \"$stated $new\"))" </dev/null) || exit 1
-	set --
-	for claim in $(printf '%s\n' "$listed" | cut -d ' ' -f 1); do
-		set -- "$@" --supersedes "$claim"
-	done
-	[ $# -eq 0 ] || praxis revise --store "$store" "$stated $new" "$@" </dev/null || exit 1
+	case $old in
+	*[!0]*) ;;
+	*) old=$(git rev-parse --quiet --verify "$ref@{1}") || continue ;;
+	esac
+	[ "$old" != "$new" ] || continue
+	earlier=$(stated "$old" | shasum -a 256) || exit 1
+	stated "$new" | praxis revise --store "$store" --supersedes "${earlier%% *}" || exit 1
 done
