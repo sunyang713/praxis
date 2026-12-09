@@ -35,7 +35,9 @@ fn main() -> ExitCode {
                          statement that states a rule for a kind of case, such as what happens \
                          when a deploy fails or what every rollback needs, holds of cases of that \
                          kind that occur: translate it as the rule together with the existence \
-                         of a case of that kind, in the one term for that statement. Give \
+                         of a case of that kind, in the one term for that statement. Assert no \
+                         fact that no statement states, such as that a case of one kind is a \
+                         case of another. Give \
                          `declarations`, the SMT-LIB lines that declare them, and `assertions`, \
                          one SMT-LIB term of sort Bool for each statement, in the statements' \
                          order.\n\n{}",

@@ -125,8 +125,9 @@ pub fn premised(claim: &Context) -> Option<String> {
                      premise that states a rule for a kind of case, such as what happens when a \
                      deploy fails or what every rollback needs, holds of cases of that kind that \
                      occur: rules that no case of a kind they govern could satisfy together \
-                     cannot all hold, though no premise says that such a case occurs.\
-                     \n\n{premises}"
+                     cannot all hold, though no premise says that such a case occurs. Use no \
+                     fact that no premise states, such as that a case of one kind is a case of \
+                     another.\n\n{premises}"
                 )
             },
             |conclusion| {
