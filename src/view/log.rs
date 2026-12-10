@@ -65,18 +65,14 @@ pub fn frame(world: &World) -> ((i64, i64), (i64, i64)) {
 }
 
 pub fn stroke(read: &Reconciliation, id: &str) -> &'static str {
-    let accepted = read.sets.get("accepted");
-    match read.claims.get(id) {
-        Some(entry)
-            if !entry.premises.is_empty()
-                && entry.conclusion.is_none()
-                && accepted.is_some_and(|set| {
-                    set.contains(id) && entry.premises.iter().all(|premise| set.contains(premise))
-                }) =>
-        {
-            "contradiction"
-        }
-        _ => tone(&badges(read, id)),
+    if read
+        .sets
+        .get("refuting")
+        .is_some_and(|set| set.contains(id))
+    {
+        "contradiction"
+    } else {
+        tone(&badges(read, id))
     }
 }
 
@@ -91,24 +87,17 @@ fn held(read: &Reconciliation, id: &str) -> &'static str {
 }
 
 pub fn shade(read: &Reconciliation, from: &str, to: &str, edge: Edge) -> &'static str {
-    match edge {
-        Edge::Premise => match read.claims.get(to) {
-            Some(rule) if rule.conclusion.is_none() && stroke(read, to) == "contradiction" => {
-                "contradiction"
-            }
-            _ => held(read, from),
-        },
-        Edge::Conclusion => match (
-            read.sets.get("accepted").zip(read.claims.get(from)),
-            held(read, from),
-        ) {
-            (Some((set, rule)), _)
-                if set.contains(from)
-                    && rule.premises.iter().all(|premise| set.contains(premise)) =>
-            {
-                "accepted"
-            }
-            (_, "contested") => "contested",
+    let within = |set: &str, id: &str| {
+        read.sets
+            .get(set)
+            .is_some_and(|members| members.contains(id))
+    };
+    match (edge, within("refuting", to), within("giving", from)) {
+        (Edge::Premise, true, _) => "contradiction",
+        (Edge::Premise, false, _) => held(read, from),
+        (Edge::Conclusion, _, true) => "accepted",
+        (Edge::Conclusion, _, false) => match held(read, from) {
+            "contested" => "contested",
             _ => "open",
         },
     }

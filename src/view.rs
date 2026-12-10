@@ -290,6 +290,7 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                         &BTreeSet::new(),
                         &trusted,
                     )
+                    .and_then(named)
                 };
                 let moment = Seen {
                     read: if at == total {
@@ -581,6 +582,55 @@ fn kept(toggled: &Toggled) -> String {
         .collect()
 }
 
+const SETS: [(&str, &str); 9] = [
+    (
+        "nots",
+        "(minus (image (converse premise) *) (image (converse conclusion) *))",
+    ),
+    (
+        "refuting",
+        "(minus (intersect nots accepted) (image (converse premise) (minus * accepted)))",
+    ),
+    (
+        "giving",
+        "(minus (intersect accepted (image (converse conclusion) *)) \
+         (image (converse premise) (minus * accepted)))",
+    ),
+    (
+        "assigned",
+        "(image (converse assignment) (image assignment *))",
+    ),
+    ("running", "(minus (intersect leased current) accepted)"),
+    ("ready-now", "(minus (minus ready leased) accepted)"),
+    (
+        "waiting",
+        "(minus (intersect unsigned current) (union ready (union leased accepted)))",
+    ),
+    (
+        "not-proved",
+        "(minus (intersect assigned current) (union unsigned (union leased accepted)))",
+    ),
+    (
+        "no-machine",
+        "(minus (minus current accepted) (union assigned leased))",
+    ),
+];
+
+fn named(read: Reconciliation) -> Result<Reconciliation, Box<dyn Error>> {
+    SETS.iter().try_fold(read, |read, (name, text)| {
+        let members = query(&read, &text.parse::<Term>()?)?.into_iter().collect();
+        Ok(Reconciliation {
+            sets: read
+                .sets
+                .clone()
+                .into_iter()
+                .chain([((*name).to_owned(), members)])
+                .collect(),
+            ..read
+        })
+    })
+}
+
 fn now(served: &Served, tag: &str, toggled: &Toggled) -> Result<Seen, Box<dyn Error>> {
     let store = open(&served.store)?;
     let at = last(&store)?;
@@ -590,11 +640,11 @@ fn now(served: &Served, tag: &str, toggled: &Toggled) -> Result<Seen, Box<dyn Er
         &crate::parted(&tagged, &members(&toggled.drop)),
         &members(&toggled.add),
     );
-    let read = crate::read(&store, &at, &live, &changed)?;
+    let read = named(crate::read(&store, &at, &live, &changed)?)?;
     let base = if changed == tagged {
         None
     } else {
-        Some(crate::read(&store, &at, &live, &tagged)?)
+        Some(named(crate::read(&store, &at, &live, &tagged)?)?)
     };
     Ok(Seen {
         read,
@@ -1719,10 +1769,11 @@ body.work .trail { padding: 6px 0; margin-bottom: 4px; }
 .lane { display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 230px); padding: 10px 10px 4px;
   border-radius: 12px; background: color-mix(in srgb, var(--ink) 4%, var(--paper)); border: 1px solid var(--hair);
   border-top: 4px solid var(--tone, var(--faint)); }
-.lane.ready { --tone: var(--good); }
+.lane.ready-now { --tone: var(--good); }
 .lane.running { --tone: var(--ink); }
 .lane.waiting { --tone: var(--warning); }
-.lane.refused { --tone: var(--critical); }
+.lane.not-proved { --tone: var(--critical); }
+.lane h2[title] { cursor: help; }
 .lane h2 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 2px; font: 600 13px var(--sans); }
 .lane h2 b { font: 600 15px var(--sans); font-variant-numeric: tabular-nums; }
 .lane > .note { margin: 4px 2px 8px; font-size: 11px; }
