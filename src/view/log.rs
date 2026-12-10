@@ -113,7 +113,7 @@ fn shape(read: &Reconciliation, id: &str) -> (&'static str, (i64, i64), &'static
     }
 }
 
-fn named(read: &Reconciliation, action: &Action) -> BTreeSet<String> {
+pub fn named(read: &Reconciliation, action: &Action) -> BTreeSet<String> {
     match &action.r#type {
         Type::Claim { claim } | Type::Assign { claim, .. } | Type::Sign { claim, .. } => {
             BTreeSet::from([claim.clone()])
@@ -135,7 +135,7 @@ fn named(read: &Reconciliation, action: &Action) -> BTreeSet<String> {
     }
 }
 
-fn told(
+pub fn told(
     read: &Reconciliation,
     action: &Action,
     claim: &dyn Fn(&str) -> String,
@@ -382,23 +382,25 @@ pub fn page(moment: &Moment<'_>) -> (String, String) {
             } else {
                 ""
             };
-            let machine = match &action.r#type {
-                Type::Sign { machine, .. } => Some(machine),
-                Type::Claim { .. } | Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => {
-                    None
-                }
+            let (machine, what) = match &action.r#type {
+                Type::Sign { machine, .. } => (Some(machine), Some("sign")),
+                Type::Assign { machine, .. } => (Some(machine), Some("assignment")),
+                Type::Revise { .. } => (None, Some("revision")),
+                Type::Withdraw { .. } => (None, Some("withdrawal")),
+                Type::Claim { .. } => (None, None),
             };
             let tagged = escape(tag);
             let untrusted = match (
+                what,
                 end.keys.contains(&action.key),
                 machine.is_none_or(|machine| end.machines.contains(machine)),
             ) {
-                (true, true) => String::new(),
-                (false, _) => format!(
-                    r#"<p class="note untrusted">This action counts in no reading of the tag {tagged}, which does not trust the key <code>{key}</code>.</p>"#
+                (None, ..) | (Some(_), true, true) => String::new(),
+                (Some(what), false, _) => format!(
+                    r#"<p class="note untrusted">This {what} counts in no reading of the tag {tagged}, which does not trust the key <code>{key}</code>.</p>"#
                 ),
-                (true, false) => format!(
-                    r#"<p class="note untrusted">This sign counts in no reading of the tag {tagged}, which does not trust the machine <code>{}</code>.</p>"#,
+                (Some(what), true, false) => format!(
+                    r#"<p class="note untrusted">This {what} counts in no reading of the tag {tagged}, which does not trust the machine <code>{}</code>.</p>"#,
                     machine.map_or_else(String::new, |machine| crate::abbrev(machine))
                 ),
             };

@@ -543,13 +543,105 @@ pub fn timed(
             escape(&String::from_utf8_lossy(&entry.statement))
         )
     } else {
-        format!(r#"<p class="shape">{}</p>"#, said(read, &id))
+        format!(r#"<div class="statement shape">{}</div>"#, said(read, &id))
     };
     let reading = escape(&crate::reading(read, &id));
-    let why: String = crate::unaccepted(read, tag, &id)
+    let link = |to: &str| {
+        format!(
+            r#"<a href="{}" data-key="{to}">{}</a>"#,
+            href(to),
+            escape(&crate::label(end, to))
+        )
+    };
+    let within = |set: &str, claim: &str| {
+        read.sets
+            .get(set)
+            .is_some_and(|members| members.contains(claim))
+    };
+    let signers = |pairs: &BTreeSet<(String, String)>| {
+        pairs
+            .iter()
+            .filter(|(claim, _)| *claim == id)
+            .map(|(_, machine)| format!("<code>{}</code>", crate::abbrev(machine)))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let givers: Vec<String> = read
+        .order
         .iter()
-        .map(|line| format!("<li>{}</li>", escape(line)))
+        .filter(|rule| {
+            within("giving", rule)
+                && read
+                    .claims
+                    .get(*rule)
+                    .is_some_and(|entry| entry.conclusion.as_deref() == Some(id.as_str()))
+        })
+        .map(|rule| link(rule))
         .collect();
+    let refuting: Vec<String> = read
+        .order
+        .iter()
+        .filter(|not| {
+            within("refuting", not)
+                && read
+                    .claims
+                    .get(*not)
+                    .is_some_and(|entry| entry.premises.contains(&id))
+        })
+        .map(|not| {
+            let others: Vec<String> = premises(read, not)
+                .iter()
+                .filter(|premise| **premise != id)
+                .map(|premise| link(premise))
+                .collect();
+            if others.is_empty() {
+                format!(
+                    "In a contradiction: the NOT {} is accepted, and so is this claim, its one premise.",
+                    link(not)
+                )
+            } else {
+                format!(
+                    "In a contradiction: the NOT {} is accepted, and so are this claim and {}, its premises.",
+                    link(not),
+                    others.join(", ")
+                )
+            }
+        })
+        .collect();
+    let (proved, refused) = (signers(&read.accept), signers(&read.reject));
+    let breaking = within("refuting", &id).then(|| {
+        format!(
+            "This NOT is accepted, and so is every premise of it, so {} are in a contradiction.",
+            premises(read, &id)
+                .iter()
+                .map(|premise| link(premise))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    });
+    let waiting: Vec<String> = crate::unaccepted(read, tag, &id)
+        .iter()
+        .map(|line| escape(line))
+        .collect();
+    let more = waiting.len().saturating_sub(6);
+    let why: String = [
+        (!proved.is_empty()).then(|| format!("Proved by the machine {proved}.")),
+        (!refused.is_empty()).then(|| format!("Not proved by the machine {refused}.")),
+        (!givers.is_empty()).then(|| {
+            format!(
+                "Follows from {}, whose premises are all accepted.",
+                givers.join(", ")
+            )
+        }),
+        breaking,
+    ]
+    .into_iter()
+    .flatten()
+    .chain(refuting)
+    .chain(waiting.into_iter().take(6))
+    .chain((more > 0).then(|| format!("and {more} more ways it would follow")))
+    .map(|line| format!("<li>{line}</li>"))
+    .collect();
     let assigned: BTreeSet<&String> = [&read.assignment, &read.accept, &read.reject]
         .into_iter()
         .flat_map(|pairs| {
@@ -610,23 +702,44 @@ pub fn timed(
         ("Its later versions", &later),
     ])
     .collect();
-    let listed: String = directions
+    let row = |to: &str| {
+        let marks = badges(read, to);
+        let tone = super::tone(&marks);
+        let shown: String = marks.iter().map(badge).collect();
+        format!(
+            r#"<a class="row {tone}" href="{}" data-key="{to}"><span class="head"><b class="px">{}</b>{shown}</span><span class="said">{}</span></a>"#,
+            href(to),
+            escape(&crate::label(end, to)),
+            said(read, to)
+        )
+    };
+    let linked: String = directions
         .iter()
+        .filter(|(_, around)| !around.shown.is_empty() || around.folded > 0)
         .map(|(title, around)| {
             let q = encode(&around.term);
             let tag = encode(tag);
             let term = escape(&around.term);
-            let shown = crate::plural(around.shown.len(), "claim");
+            let count = around.shown.len();
+            let rows: String = around.shown.iter().map(|to| row(to)).collect();
             let folded = if around.folded == 0 {
                 String::new()
             } else {
-                format!(", {} not accepted and folded", around.folded)
+                format!(
+                    r#"<p class="folded">and {} not accepted, folded</p>"#,
+                    around.folded
+                )
             };
             format!(
-                r#"<dt>{title}</dt><dd>{shown} shown{folded} <a class="term" href="/?q={q}&tag={tag}{keep}" title="list these claims">{term}</a></dd>"#
+                r#"<section class="links"><h4><span>{title}</span><b>{count}</b><a class="term" href="/?q={q}&tag={tag}{keep}" title="{term}">as a query</a></h4><div class="rows">{rows}</div>{folded}</section>"#
             )
         })
         .collect();
+    let listed = if linked.is_empty() {
+        r#"<p class="none">No claim joins it yet.</p>"#.to_owned()
+    } else {
+        linked
+    };
     let toggle = match (show, directions.iter().any(|(_, around)| around.folded > 0)) {
         (Show::All, _) => format!(
             r#"<p><a class="toggle" href="{here}">Fold the claims that are not accepted</a></p>"#
@@ -651,10 +764,16 @@ pub fn timed(
         .collect();
     let back = encode(tag);
     let tone = tone(&marks);
+    let trust = format!(
+        r#"<details class="trustbox"{}><summary>Trust: what the tag {} trusts{}</summary>{panel}</details>"#,
+        if keep.is_empty() { "" } else { " open" },
+        escape(tag),
+        if keep.is_empty() { "" } else { ", changed" }
+    );
     let (first, then) = if keep.is_empty() {
-        ("", panel)
+        (String::new(), trust)
     } else {
-        (panel, "")
+        (trust, String::new())
     };
     use super::log::KEY;
     let reader = if super::source::sources(read).contains(&&id) {
@@ -682,10 +801,48 @@ pub fn timed(
             r#"<p class="note untrusted">The page reads the store after its first {at} of {total} actions, so the claim's neighbourhood is as it stood then.</p>"#
         )
     };
+    let plain = |to: &str| escape(&crate::label(end, to));
+    let acted: Vec<(usize, &praxis_core::Action)> = read
+        .actions
+        .iter()
+        .enumerate()
+        .filter(|(_, action)| super::log::named(end, action).contains(&id))
+        .map(|(index, action)| (index + 1, action))
+        .collect();
+    let history: String = acted
+        .iter()
+        .map(|(number, action)| {
+            let (icon, sentence) = super::log::told(end, action, &plain);
+            let trusted = end.keys.contains(&action.key);
+            let counts = match &action.r#type {
+                praxis_core::Type::Claim { .. } => true,
+                praxis_core::Type::Sign { machine, .. } | praxis_core::Type::Assign { machine, .. } => {
+                    trusted && end.machines.contains(machine)
+                }
+                praxis_core::Type::Revise { .. } | praxis_core::Type::Withdraw { .. } => trusted,
+            };
+            let (class, aside) = if counts {
+                ("", "")
+            } else {
+                (" foreign", " · counts in no reading of the tag")
+            };
+            format!(
+                r#"<a class="act{class}" href="/claim/{}?tag={}{keep}&at={number}" title="the claim as it stood after action {number}"><span class="n">{number}</span><i>{icon}</i><span class="said">{sentence}{aside}</span></a>"#,
+                encode(&label),
+                encode(tag)
+            )
+        })
+        .collect();
+    let written = acted.first().map_or_else(String::new, |(number, action)| {
+        format!(
+            "at action {number}, under the key <code>{}</code>",
+            crate::abbrev(&action.key)
+        )
+    });
     Ok((
         format!("{label} {}", line(read, &id)),
         format!(
-            r#"<nav class="trail"><a href="/?tag={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane" style="width:{w}px;height:{h}px">{dots}<svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><div class="strip"><div class="scrub"><button type="button" data-step="-1" title="the action before">◀</button><button type="button" class="play">▶ play</button><button type="button" data-step="1" title="the action after">▶</button><input type="range" min="{earliest}" max="{total}" value="{at}" aria-label="the actions read"><span class="at">{at} / {total}</span></div></div><aside class="inspector {tone}">{moment}{first}<h3>The claim</h3><div class="head"><b class="px">{label}</b>{shown}</div>{stated}{reader}<p class="reading">{reading}</p><ul class="why">{why}</ul>{then}<h3>Machines</h3><ul class="machines">{machines}</ul><h3>Around it</h3><dl class="around">{listed}</dl>{toggle}<p class="id">{id}</p>{KEY}</aside>"#
+            r#"<nav class="trail"><a href="/?tag={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane" style="width:{w}px;height:{h}px">{dots}<svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><div class="strip"><div class="scrub"><button type="button" data-step="-1" title="the action before">◀</button><button type="button" class="play">▶ play</button><button type="button" data-step="1" title="the action after">▶</button><input type="range" min="{earliest}" max="{total}" value="{at}" aria-label="the actions read"><span class="at">{at} / {total}</span></div></div><aside class="inspector doc {tone}">{moment}{first}<div class="title"><b class="px">{label}</b>{shown}</div>{stated}{reader}<section class="because"><h3>Why it reads so</h3><p class="reading">{reading}</p><ul>{why}</ul></section><h3>Linked claims</h3>{listed}{toggle}<h3>Machines</h3><ul class="machines">{machines}</ul><h3>History</h3><div class="acts">{history}</div><h3>Details</h3><dl class="details"><dt>Number</dt><dd>{label}</dd><dt>Written</dt><dd>{written}</dd><dt>Id</dt><dd><code>{id}</code></dd></dl>{then}{KEY}</aside>"#
         ),
     ))
 }

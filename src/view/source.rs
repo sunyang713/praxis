@@ -222,7 +222,7 @@ pub fn page(
     Ok((
         format!("{label} as a source"),
         format!(
-            r#"<nav class="trail"><a href="/?tag={tagged}{keep}">the store</a> › <a href="/source?tag={tagged}{keep}">sources</a> › <b>{label}</b></nav><div class="reading"><article class="document {tone}"><div class="head"><b class="px">{label}</b>{shown}<a class="map" href="{map}">on the map</a></div><div class="body">{text}</div></article><section class="propositions"><h2>{counted}</h2><p class="note">Reading the source proves only that the source states a proposition, and never the proposition. Each proposition below is a claim of its own, and a claim with premises joins it to the source.</p>{back}{cards}</section></div>"#
+            r#"<nav class="trail"><a href="/?tag={tagged}{keep}">the store</a> › <a href="/source?tag={tagged}{keep}">sources</a> › <b>{label}</b></nav><div class="beside"><article class="document {tone}"><div class="head"><b class="px">{label}</b>{shown}<a class="map" href="{map}">on the map</a></div><div class="body">{text}</div></article><section class="propositions"><h2>{counted}</h2><p class="note">Reading the source proves only that the source states a proposition, and never the proposition. Each proposition below is a claim of its own, and a claim with premises joins it to the source.</p>{back}{cards}</section></div>"#
         ),
     ))
 }
