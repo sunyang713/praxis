@@ -28,7 +28,7 @@ Agents write actions to the log through interfaces, and the log checks an action
 
 Every section of this file is derived from these statements, and where a section disagrees with them, the statements prevail. A change to the design is a change to these statements first.
 
-1. The log holds five actions: `claim`, `revise`, `assign`, `withdraw`, and `sign`.
+1. The log's actions are of five types: `claim`, `revise`, `assign`, `withdraw`, and `sign`.
 2. Every action is signed by a key, and Praxis checks the signature.
 3. A machine is an executable. Run on a claim, it exits 0 when it proves the claim, 1 when it does not, or neither.
 4. A machine proves a claim by computing, by asking a model, by asking a person, or by making the claim so.
