@@ -262,7 +262,12 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                             keep: &keep,
                             toggled: &toggled,
                             title: asked.clone(),
-                            body: format!(r#"{body}<aside class="panel">{trust}</aside>"#),
+                            body: format!(
+                                r#"<details class="trustbox"{}><summary>Trust: what the tag {} trusts{}</summary>{trust}</details>{body}"#,
+                                if keep.is_empty() { "" } else { " open" },
+                                escape(&tag),
+                                if keep.is_empty() { "" } else { ", changed" }
+                            ),
                             tagged: &|other| {
                                 format!("/?q={}&tag={}", encode(&asked), encode(other))
                             },
@@ -1083,7 +1088,7 @@ fn card(read: &Reconciliation, id: &str, href: &str) -> String {
     let shown: String = marks.iter().map(badge).collect();
     let text = said(read, id);
     format!(
-        r#"<a class="card {tone}" href="{href}" data-claim><span class="head"><span class="px">{label}</span>{shown}</span><span class="text">{text}</span></a>"#
+        r#"<a class="item {tone}" href="{href}" data-claim><span class="head"><span class="px">{label}</span>{shown}</span><span class="text">{text}</span></a>"#
     )
 }
 
@@ -1093,7 +1098,7 @@ fn machine(read: &Reconciliation, id: &str, tag: &str, keep: &str) -> String {
     let abbrev = crate::abbrev(id);
     let counted = escape(&crate::counted(read, id));
     format!(
-        r#"<a class="card machine" href="/?q={q}&tag={tag}{keep}"><span class="head"><span class="px">machine {abbrev}</span></span><span class="text">{counted}</span></a>"#
+        r#"<a class="item machine" href="/?q={q}&tag={tag}{keep}"><span class="head"><span class="px">machine {abbrev}</span></span><span class="text">{counted}</span></a>"#
     )
 }
 
@@ -1143,6 +1148,47 @@ fn listing(
             crate::plural(members.len() - claims, "machine")
         )
     };
+    let narrowed = COUNTS.iter().find_map(|(set, within)| {
+        term.strip_prefix("(intersect ")
+            .and_then(|rest| rest.strip_suffix(&format!(" {within})")))
+            .map(|base| (*set, base.to_owned()))
+    });
+    let base = narrowed
+        .as_ref()
+        .map_or_else(|| term.clone(), |(_, base)| base.clone());
+    let chips: String = std::iter::once(("all", "", base.clone()))
+        .chain(COUNTS.iter().map(|(set, within)| {
+            let (_, icon, _) = READINGS
+                .iter()
+                .find(|(named, ..)| named == set)
+                .copied()
+                .unwrap_or((set, "", set));
+            (*set, icon, format!("(intersect {base} {within})"))
+        }))
+        .map(|(set, icon, narrow)| {
+            let words = READINGS
+                .iter()
+                .find(|(named, ..)| *named == set)
+                .map_or(set, |(_, _, words)| words);
+            let counted = narrow
+                .parse::<Term>()
+                .ok()
+                .and_then(|term| query(read, &term).ok())
+                .map_or(0, |members| members.len());
+            let on = match &narrowed {
+                Some((active, _)) if *active == set => " on",
+                None if set == "all" => " on",
+                Some(_) | None => "",
+            };
+            let zero = if counted == 0 { " zero" } else { "" };
+            format!(
+                r#"<a class="chip {set}{on}{zero}" href="/?q={}&tag={}{keep}" title="{}"><i>{icon}</i>{words}<b>{counted}</b></a>"#,
+                encode(&narrow),
+                encode(tag),
+                escape(&narrow)
+            )
+        })
+        .collect();
     let term = escape(&term);
     let cards: String = members
         .iter()
@@ -1163,7 +1209,7 @@ fn listing(
         })
         .collect();
     Ok(format!(
-        r#"<section class="listing"><h1>{count}</h1><p class="query"><code>{term}</code></p>{note}<div class="grid">{cards}</div></section>"#
+        r#"<section class="listing"><div class="above"><h1>{count}</h1><button type="button" class="order" title="the order of the list">oldest first</button></div><p class="query"><code>{term}</code></p>{note}<nav class="filters" aria-label="readings">{chips}</nav><div class="items">{cards}</div><p class="hint">↑ ↓ to move, Enter to open, / to search</p></section>"#
     ))
 }
 
@@ -1591,7 +1637,7 @@ const suggest = () => {
       .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status)))))
       .then((html) => {
         const next = new DOMParser().parseFromString(html, "text/html");
-        const cards = [...next.querySelectorAll(".listing .grid a.card")];
+        const cards = [...next.querySelectorAll(".listing .items a.item")];
         const heading = next.querySelector(".listing h1");
         const all = document.createElement("div");
         all.className = "all";
@@ -1600,7 +1646,7 @@ const suggest = () => {
           found.replaceChildren(
             ...cards.slice(0, 8).map((card) => {
               const hit = document.createElement("a");
-              hit.className = card.className.replace("card", "hit");
+              hit.className = card.className.replace("item", "hit");
               hit.href = card.getAttribute("href");
               hit.innerHTML = card.innerHTML;
               return hit;
@@ -1670,6 +1716,28 @@ if (canvas === null) {
     const link = event.target.closest("a[data-claim]");
     if (link !== null) link.style.viewTransitionName = "focus";
   });
+  const items = document.querySelector(".items");
+  const order = document.querySelector(".order");
+  if (items !== null && order !== null) {
+    order.addEventListener("click", () => {
+      items.classList.toggle("newest");
+      order.textContent = items.classList.contains("newest") ? "newest first" : "oldest first";
+    });
+    document.addEventListener("keydown", (event) => {
+      const by = { ArrowDown: 1, ArrowUp: -1, j: 1, k: -1 }[event.key];
+      const rows = [...items.querySelectorAll(".item")];
+      const shown = items.classList.contains("newest") ? rows.toReversed() : rows;
+      const at = shown.findIndex((row) => row.classList.contains("on"));
+      if (event.target === document.body && by !== undefined && shown.length > 0) {
+        event.preventDefault();
+        const next = shown[clamp(0, shown.length - 1, at + by)];
+        shown.forEach((row) => row.classList.toggle("on", row === next));
+        next.scrollIntoView({ block: "nearest" });
+      } else if (event.target === document.body && event.key === "Enter" && at >= 0) {
+        location.assign(shown[at].getAttribute("href"));
+      }
+    });
+  }
 } else {
   const plane = canvas.querySelector(".plane");
   show(plane, home(plane));
@@ -1712,6 +1780,20 @@ if (canvas === null) {
   window.addEventListener("popstate", () => {
     stop();
     go(location.pathname + location.search, false);
+  });
+  document.addEventListener("keydown", (event) => {
+    const by = { j: 1, k: -1 }[event.key];
+    const rows = [...document.querySelectorAll(".inspector .row")];
+    const at = rows.findIndex((row) => row.classList.contains("on"));
+    if (event.target === document.body && by !== undefined && rows.length > 0) {
+      const next = rows[clamp(0, rows.length - 1, at + by)];
+      rows.forEach((row) => row.classList.toggle("on", row === next));
+      next.scrollIntoView({ block: "nearest" });
+      light(next.dataset.key);
+    } else if (event.target === document.body && event.key === "Enter" && at >= 0) {
+      stop();
+      go(rows[at].getAttribute("href"), true);
+    }
   });
   canvas.addEventListener("pointerdown", (down) => {
     if (down.target.closest("a") !== null) return;
@@ -1848,10 +1930,30 @@ header { display: flex; gap: 16px; align-items: center; padding: 10px 22px; bord
   transition: opacity .15s; }
 .tile:hover .term { opacity: 1; }
 main { padding: 6px 22px 28px; }
-body.list main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 22px; align-items: start; }
-body.list .panel { position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow: auto; padding: 14px 16px;
-  margin-top: 10px; border-radius: 12px; background: var(--surface); border: 1px solid var(--hair); }
+body.list main { max-width: 1240px; margin: 0 auto; padding-top: 12px; }
+body.list .trustbox { margin: 0 0 6px; }
 .listing h1 { font: 600 17px var(--sans); margin: 10px 0 2px; }
+.above { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.order { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--hair); background: var(--surface); color: var(--muted);
+  font: 11.5px var(--sans); cursor: pointer; }
+.order:hover { border-color: var(--ink); color: var(--ink); }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.chip { display: inline-flex; gap: 5px; align-items: center; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--hair);
+  background: var(--surface); color: var(--muted); font-size: 12px; }
+.chip i { color: var(--tone, var(--muted)); }
+.chip b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.chip.zero { opacity: .5; }
+.chip:hover { border-color: var(--ink); color: var(--ink); }
+.chip.on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.chip.on b, .chip.on i { color: var(--paper); }
+.items { display: flex; flex-direction: column; margin-top: 10px; border-top: 1px solid var(--hair); }
+.items.newest { flex-direction: column-reverse; }
+.item { display: grid; grid-template-columns: minmax(180px, 250px) minmax(0, 1fr); gap: 14px; align-items: baseline;
+  padding: 8px 12px; border-bottom: 1px solid var(--hair); border-left: 3px solid var(--tone, transparent); }
+.item:hover, .item.on { background: var(--surface); }
+.item.on { outline: 1px solid var(--ink); outline-offset: -1px; }
+.item .text { font: 14.5px/1.4 var(--serif); -webkit-line-clamp: 1; }
+.hint { margin: 10px 0 0; color: var(--muted); font-size: 11px; }
 .query { margin: 0 0 6px; color: var(--muted); font-size: 11px; }
 .note { color: var(--muted); font-size: 12px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 14px; margin-top: 12px; }
@@ -2069,6 +2171,7 @@ body.claim .plane:not(.far) .spot:hover { transform: none; opacity: 1; color: va
 .row { display: grid; gap: 3px; padding: 7px 10px; border-radius: 8px; background: var(--paper); border: 1px solid var(--hair);
   border-left: 3px solid var(--tone, var(--hair)); }
 .row:hover { border-color: var(--ink); border-left-color: var(--tone, var(--ink)); }
+.row.on { outline: 2px solid var(--ink); outline-offset: -1px; }
 .row .head { gap: 6px; }
 .row .said { font: 13.5px/1.38 var(--serif); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .folded { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
@@ -2138,6 +2241,6 @@ body.claim .plane:not(.far) .spot.beacon { transform: none; }
 @media (max-width: 900px) { body.claim main, body.log main { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto auto; }
   body.claim .inspector, body.log .inspector { grid-column: 1; grid-row: 4; max-height: 40vh; border-left: none;
     border-top: 1px solid var(--hair); }
-  body.list main { grid-template-columns: 1fr; }
+  .item { grid-template-columns: 1fr; gap: 3px; }
   .beside { grid-template-columns: 1fr; } .document { position: static; max-height: none; } }
 "#;
