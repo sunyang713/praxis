@@ -1,6 +1,6 @@
 # The fleet sample
 
-The targets of [`sample/Makefile`](../sample/Makefile) write a fleet's claims into an empty store and then change the fleet's size, and `praxis diff` shows what the change broke. A store is a folder `.praxis` that holds claims and a log of the actions written to the store, and a claim is a statement in a store. [A change in the fleet](20-change.md) follows the same change in SPEC's words, with the person's machine in place of the what-if machine that proves the sample's facts.
+The targets of [`sample/Makefile`](../sample/Makefile) write a fleet's claims into an empty store and then change the fleet's size, and `praxis diff` shows what the change broke. A store is a folder `.praxis` that contains claims and a log of the actions written to the store, and a claim is a statement in a store. [A change in the fleet](20-change.md) follows the same change in SPEC's words, with the person's machine in place of the what-if machine that proves the sample's facts.
 
 ## The store
 
@@ -27,7 +27,7 @@ The target then assigns two machines, programs that run on a claim and prove the
 
 No machine is assigned to px-4 or px-8, so each of the two is accepted only when it follows, as the conclusion of an accepted claim whose premises are all accepted: px-4 from px-5, and px-8 from px-9.
 
-The what-if machine proves every claim it runs on, so the tag accepts px-1, px-2, px-3, px-6, and px-7 without any check of a fleet. The calculator computes from its claim's context alone, so every run of the sample gives the same exits.
+The what-if machine proves every claim it runs on, so px-1, px-2, px-3, px-6, and px-7 are accepted in the tag without any check of a fleet. The calculator computes from its claim's context alone, so every run of the sample gives the same exits.
 
 ## The run
 
@@ -40,13 +40,11 @@ praxis work --store /tmp/fleet --tag fleet
 praxis diff --store /tmp/fleet --tag fleet <revise action>
 ```
 
-| Step | Does |
-|---|---|
-| `make store` | Writes the nine claims, the seven assignments, and the tag |
-| The first `praxis work` | Runs both machines. The calculator proves px-5 and px-9, and the query reads all nine claims as accepted |
-| `make change` | Writes "The fleet has 10 nodes" as px-10, a revision of px-1, and builds px-5 again with px-10 in the place of px-1 |
-| The second `praxis work` | Runs the what-if machine on px-10, and the calculator on the claim built again, which the calculator does not prove, since 10 × 1,000 is 10,000 |
-| `praxis diff` | Lists px-4 and px-8 as no longer following, and names the revision as the cause |
+1. `make store` writes the nine claims, the seven assignments, and the tag.
+2. The first `praxis work` runs both machines. The calculator proves px-5 and px-9, and the query reads all nine claims as accepted.
+3. `make change` writes "The fleet has 10 nodes" as px-10, a revision of px-1. The same write builds px-5 again as px-11, with px-10 in the place of px-1.
+4. The second `praxis work` runs the what-if machine on px-10 and the calculator on px-11. The calculator does not prove px-11, since 10 × 1,000 is 10,000.
+5. `praxis diff` lists px-4 and px-8 as no longer following, and names the revision as the cause.
 
 For `<revise action>`, give the id of the `revise` action that wrote px-10. The history of px-10 in `praxis tui --store /tmp/fleet` shows the id.
 
@@ -127,4 +125,4 @@ flowchart LR
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-The two diagrams are the store in the tag `fleet` after the first `praxis work` and after the second, drawn by a test from the store that the commands of this page make. Green is accepted, gray is not accepted, and gray with a dashed border is revised. A rounded box is a claim with premises, a box with doubled sides is a machine, and each line from a claim to a machine names what the machine's run gave.
+The two diagrams are the store in the tag `fleet` after the first `praxis work` and after the second, drawn by a test from the store that the commands of this page make. Green is accepted, gray is not accepted, and gray with a dashed border is revised. A rounded box is a claim with premises, a box with doubled sides is a machine, and each line from a claim to a machine is an assignment, labeled proved, not proved, or unsigned.

@@ -1,6 +1,6 @@
 ---
 name: what-if
-description: Read, in a Praxis store, what would follow if a claim were accepted, while the person's own tag reads the claim as before. Use when the person asks what would follow from a hypothesis, a proposal, a document, or a change, or whether one of those would contradict what the store holds.
+description: Read, in a Praxis store, what would follow if a claim were accepted, while the person's own tag reads the claim as before. Use when the person asks what would follow from a hypothesis, a proposal, a document, or a change, or whether one of those would contradict the claims in the store.
 ---
 
 # A what-if
@@ -11,7 +11,7 @@ The what-if machine is the file `libexec/praxis/what-if` beside the `bin/` folde
 
 ## A what-if on a claim
 
-1. If the store does not hold the claim, write it: `praxis claim "<statement>"`.
+1. If the claim is not in the store, write it: `praxis claim "<statement>"`.
 2. Assign the what-if machine to the claim: `praxis assign <claim> <what-if>`.
 3. Add the what-if machine, and each machine that the person's own tag trusts, to the tag `what-if`: `praxis trust --tag what-if <what-if> <each machine of the person's tag>`.
 4. Run the work in the tag `what-if`: `praxis work --tag what-if`. The what-if machine proves the claim, and each claim that the proof makes ready runs.
@@ -32,4 +32,4 @@ praxis diff --with what-if
 
 ## What a what-if leaves
 
-Each `sign` that `praxis work --tag what-if` writes for a machine other than the what-if machine stands on its exact claim, and counts in any tag that trusts that machine and the key that signed the `sign`. When a machine of the person's own tag later proves the claim, only the work that makes claims so is left. Report to the person what follows from the what-if and each contradiction that the what-if leads to, as accepted under the what-if and not accepted in the person's own tag.
+Each `sign` that `praxis work --tag what-if` writes for a machine other than the what-if machine names its exact claim, and counts in any tag that trusts that machine and the key that signed the `sign`. When a machine of the person's own tag later proves the claim, only the work that makes claims so is left. Report to the person what follows from the what-if and each contradiction that the what-if leads to, as accepted under the what-if and not accepted in the person's own tag.

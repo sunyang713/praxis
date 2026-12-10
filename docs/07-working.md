@@ -4,7 +4,7 @@ Work is one run of a machine on a claim. A machine, a program that proves a clai
 
 ## The loop of work
 
-SPEC says "An agent that works runs a loop of its own". Run that loop with `praxis work`, which records each run's exit in a `sign` action that your key signs:
+SPEC says "An agent that works runs a loop of its own". Run that loop with `praxis work`, which records each run's exit in a `sign` action that Praxis signs with your key:
 
 ```sh
 praxis work
@@ -30,40 +30,34 @@ sequenceDiagram
     A->>M: the claim's context, on standard input
     M-->>A: an exit code, and the trace on standard error
     alt exit 0 or exit 1
-      A->>S: a sign of the exit, signed by your key
+      A->>S: a sign of the exit, signed with your key
     else any other exit
       Note over A,S: no sign, and the assignment stays unsigned
     end
   end
 ```
 
-The diagram shows one pass of `praxis work`, drawn by hand as a sequence of messages between you, the store, and a machine. You read the ready assignments, take the lease, hand the machine the claim's context, and sign an exit of 0 or 1 under your key, and the pass reads the store again before each run, so a claim that one run makes ready runs in the same pass.
+The diagram shows one pass of `praxis work`, drawn by hand as a sequence of messages between you, the store, and a machine. You read the ready assignments, take the lease, hand the machine the claim's context, and sign an exit of 0 or 1 under your key, and the pass reads the store again before each run, so a machine runs in the same pass on a claim that an earlier run made ready.
 
-| Command | Does |
-|---|---|
-| `praxis work` | Runs each trusted machine on each ready claim assigned to it |
-| `praxis work '<query>'` | Runs the machines on the ready claims among the query's claims, such as `praxis work '"px-3"'` for one claim |
-| `praxis query ready` | Lists the claims that `praxis work` would take: each is current, has every premise accepted, and has an assignment with no `sign` |
-| `praxis query unsigned` | Lists every claim with an assignment that has no `sign` |
+- `praxis work` runs each trusted machine on each ready claim assigned to it.
+- `praxis work '<query>'` runs the machines on the ready claims among the query's claims, such as `praxis work '"px-3"'` for one claim.
+- `praxis query ready` lists the claims that `praxis work` would take: each is current, has every premise accepted, and has an assignment with no `sign`.
+- `praxis query unsigned` lists every claim with an assignment that has no `sign`.
 
-An assignment is a claim and a machine, and asks that the machine run on the claim. Three events leave claims for `praxis work`:
+An assignment is a claim and a machine, and asks that the machine run on the claim. Three events give `praxis work` unsigned assignments:
 
-| Event | Leaves |
-|---|---|
-| A new assignment | The claim, unsigned |
-| A revision of a claim | The revision, and each claim built again with it, unsigned for each machine that was assigned to the claim it came from |
-| A commit, in a repository with [git's hook](13-git.md) | The new commit's claim, which is a revision of the earlier commit's, and each claim about the code, built again |
+- A new assignment: its claim, unsigned for its machine.
+- A revision of a claim: the revision, and each claim built again with it, unsigned for each machine assigned to the claim that it revises or was built from.
+- A commit, in a repository with [git's hook](13-git.md): the new commit's claim, which is a revision of the earlier commit's claim, and each claim about the code, built again.
 
-The log takes one `sign` from a key for one machine on one claim and refuses a second, so the first exit that your key signs for a machine on a claim stands. To correct a machine that proves wrongly, [revise it](05-machines.md#a-changed-machine).
+The log takes one `sign` from a key for one machine on one claim and refuses a second, so the first exit that you sign for a machine on a claim is final. To correct a machine that proves wrongly, [revise it](05-machines.md#a-changed-machine).
 
 ## Proving a claim yourself
 
-SPEC says "A claim that a person is to prove is assigned to that person's machine, and the person sees it among their unsigned assignments." Your machine, the machine that asks you, is built into `praxis` and carries the id of your key. Your machine gets a claim through an assignment, which you or a model's session writes:
+SPEC says "A claim that a person is to prove is assigned to that person's machine, and the person sees it among their unsigned assignments." Your machine, the machine that asks you, is built into `praxis`, and its bytes contain the id of your key. Your machine gets a claim through an assignment, which you or a model's session writes:
 
-| Where | How |
-|---|---|
-| `praxis tui` | Press `A` on a claim to assign your machine to it, and the TUI asks you at once |
-| A model's session | The session assigns your machine by the hash that its replies name, as [Claude Code and Codex](12-agents.md) describes |
+- In `praxis tui`, press `A` on a claim to assign your machine to it, and the TUI asks you at once.
+- A model's session assigns your machine by the hash that its replies name, as [Claude Code and Codex](12-agents.md) describes.
 
 Then run `praxis work` in a terminal, and your machine asks you about each such claim that is ready:
 
@@ -81,4 +75,4 @@ yes or no?
 | `no` or `n` | 1, and does not prove the claim | `exit 1` |
 | Anything else | 2 | Nothing, and your machine asks about the claim again at the next `praxis work` |
 
-Your `sign` stands. To say later that a claim is untrue, write its revision, or write the claim's NOT, a claim whose one premise is the claim and which has no conclusion, and prove the NOT through your machine.
+Your `sign` is final. To say later that a claim is untrue, write its revision, or write the claim's NOT, a claim whose one premise is the claim and which has no conclusion, and prove the NOT through your machine.

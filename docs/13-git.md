@@ -1,6 +1,6 @@
 # Git
 
-A repository enters a store as one claim, the commit at a branch's tip, whose statement is the bytes that git hashes for the commit. The commit's machine proves that claim when the key that the machine carries signed the commit. Each time the branch moves, git's hook writes the commit at the new tip as a revision of the claim. The machine `git-entails` runs on claims about the code at a commit.
+A repository enters a store as one claim, the commit at a branch's tip, whose statement is the bytes that git hashes for the commit. The commit's machine contains the id of one key, and proves that claim when that key signed the commit. Each time the branch moves, git's hook writes the commit at the new tip as a revision of the claim. The machine `git-entails` runs on claims about the code at a commit.
 
 ```mermaid
 flowchart BT
@@ -30,7 +30,7 @@ A claim's id is the SHA-256 of its statement, so `praxis claim` prints one of tw
 
 ## The commit's machine
 
-The commit's machine is the bytes of the file `$PREFIX/libexec/praxis/git-commit` followed by the id of one key, where `$PREFIX` is [the install's directory](02-install.md#what-an-install-holds). The machine proves a commit that the key signed, and the machine tells that the key signed the commit from the statement alone. SPEC says the machine "stands for the agent that holds the key and lets a commit into the repository, as a person's machine stands for a person", so a tag that trusts the machine once trusts it for every commit the key signs.
+The commit's machine is the bytes of the file `$PREFIX/libexec/praxis/git-commit` followed by the id of one key, where `$PREFIX` is [the install's directory](02-install.md#what-an-install-contains). The machine proves a commit that the key signed, and the machine tells that the key signed the commit from the statement alone. SPEC says the machine "stands for the agent that holds the key and lets a commit into the repository, as a person's machine stands for a person", so a tag that trusts the machine once trusts it for every commit the key signs.
 
 A key's id is the SHA-256 of the public key's encoding in the SSH protocol, in 64 hex digits. Make the machine, in the file `commit-machine`, for the key that git signs your commits with, here `~/.ssh/id_ed25519.pub`:
 
@@ -41,7 +41,7 @@ chmod +x commit-machine
 
 | The claim's statement | The machine exits |
 |---|---|
-| A commit with an SSH signature of the key the machine carries | 0: it proves the claim |
+| A commit with an SSH signature of the key whose id the machine contains | 0: it proves the claim |
 | A commit with no signature, with another key's signature, or with a signature that is not SSH's | 1: it does not prove the claim |
 | Any other statement | 2, which gives nothing to sign |
 
@@ -51,17 +51,15 @@ The installed file alone, with no key's id after its bytes, exits 2 on every cla
 
 The machine `git-entails` is the file `$PREFIX/libexec/praxis/git-entails`. It runs on a claim with premises, exactly one of which is a commit's claim, in three steps:
 
-| Step | What the machine does |
-|---|---|
-| Finds the repository | Reads each absolute path between backticks in the conclusion and the other premises, and takes the first folder that is a repository holding the commit |
-| Reads the code | Puts the commit's files in a temporary directory |
-| Asks a model | Asks a model, which reads only those files, whether the conclusion holds of that code, with the other premises taken as true, and proves the claim when the model says yes |
+1. The machine finds the repository: it reads each absolute path between backticks in the conclusion and the other premises, and takes the first folder that is a repository containing the commit.
+2. The machine puts the commit's files in a temporary directory.
+3. The machine asks a model, which reads only those files, whether the conclusion is true of that code, with the other premises taken as true, and proves the claim when the model says yes.
 
-So name the repository's folder, as an absolute path between backticks, in the words of each claim about code, as the conclusion in the diagram does. The machine exits 2 and gives nothing to sign when no premise or more than one is a commit, or when no path between backticks names a folder that holds the commit. The machine runs Claude Code's `claude` from `PATH`, so install Claude Code and log in to `claude`.
+So name the repository's folder, as an absolute path between backticks, in the words of each claim about code, as the conclusion in the diagram does. The machine exits 2 and gives nothing to sign when no premise or more than one is a commit, or when no path between backticks names a folder that contains the commit. The machine runs Claude Code's `claude` from `PATH`, so install Claude Code and log in to `claude`.
 
 ## Setting up a repository
 
-The hook writes a revision of a commit's claim that the store already holds, so write the first commit's claim yourself. Run these commands in the repository, with the store's directory in place of `<store>`, the id that `praxis claim` prints in place of `<the claim>`, and the file that you made earlier as `commit-machine`:
+The hook writes a revision of a commit's claim already in the store, so write the first commit's claim yourself. Run these commands in the repository, with the store's directory in place of `<store>`, the id that `praxis claim` prints in place of `<the claim>`, and the file that you made earlier as `commit-machine`:
 
 ```sh
 { printf 'commit %s\0' "$(git cat-file -s master)"; git cat-file commit master; } | praxis claim --store <store>
@@ -73,9 +71,9 @@ git config praxis.branch master
 cp $PREFIX/share/praxis/git/reference-transaction "$(git rev-parse --git-common-dir)/hooks/reference-transaction"
 ```
 
-`praxis trust` adds both machines to the tag `default`, and `praxis work` then runs the commit's machine, which proves the commit. An install holds the hook file at `$PREFIX/share/praxis/git/reference-transaction`, a copy of [`machines/git/reference-transaction`](../machines/git/reference-transaction). Git runs the hook only when the file is executable, as the installed file is and as `cp` keeps it.
+`praxis trust` adds both machines to the tag `default`, and `praxis work` then runs the commit's machine, which proves the commit. An install puts the hook file at `$PREFIX/share/praxis/git/reference-transaction`, a copy of [`machines/git/reference-transaction`](../machines/git/reference-transaction). Git runs the hook only when the file is executable. The installed file is executable, and `cp` copies the file with its mode.
 
-| Setting | Holds | Without it |
+| Setting | Value | Without it |
 |---|---|---|
 | `praxis.store` | The store's directory | The hook does nothing |
 | `praxis.branch` | The name of the one branch the hook follows | The hook does nothing |
@@ -84,18 +82,15 @@ cp $PREFIX/share/praxis/git/reference-transaction "$(git rev-parse --git-common-
 
 Git runs the hook after each change to a branch. When the branch that `praxis.branch` names moves, the hook writes the commit at the new tip as a revision of the commit at the earlier tip. The hook reads only those two tips, never a parent or the history. A change to any other branch writes nothing.
 
-| After the hook | Reading |
-|---|---|
-| Before `praxis work` runs | The new commit's claim is not accepted, and the earlier commit's claim is still current beside it. Each claim about the code is built again with the new commit and has no `sign` |
-| After `praxis work` | The commit's machine has proved the new commit's claim, so the earlier one is revised, and `git-entails` has run on each claim about the code that was built again |
+Until `praxis work` runs, the new commit's claim is not accepted, and the earlier commit's claim is still current beside it; each claim about the code is built again with the new commit and has no `sign`. After `praxis work`, the commit's machine has proved the new commit's claim, so the earlier one is revised, and `git-entails` has run on each claim about the code that was built again.
 
-The hook writes the revision and runs no machine, so run [`praxis work`](07-working.md) after a commit: it runs the commit's machine and then `git-entails`. The hook writes only revisions. If the store does not hold the earlier tip's claim, `praxis revise` refuses the revision, the hook prints the refusal, and the commit stands. After a branch moves back to a commit it was at before, a tag reads both commits' claims as current, as SPEC states of [a restatement](../SPEC.md#revised-and-current).
+The hook writes the revision and runs no machine, so run [`praxis work`](07-working.md) after a commit: it runs the commit's machine and then `git-entails`. The hook writes only revisions. If the earlier tip's claim is not in the store, `praxis revise` refuses the revision, the hook prints the refusal, and git keeps the commit. After a branch moves back to a commit it was at before, a tag reads both commits' claims as current, as SPEC states of [a restatement](../SPEC.md#revised-and-current).
 
 [Truth over time](09-revisions.md#a-claim-about-code-as-the-code-changes) shows what an agent sees as the branch moves.
 
 ## After an upgrade of Praxis
 
-The commit's machine is a file made from the installed `git-commit`, and a store keeps each machine's bytes as they were written, so an upgrade changes neither. To run a later release's machines, make `commit-machine` again and write each new file as a revision of the earlier machine. `praxis revise` also adds the new machine to each of your tags that trusts the earlier machine and your key:
+The commit's machine is a file made from the installed `git-commit`, and a store contains each machine's bytes as they were written, so an upgrade changes neither. To run a later release's machines, make `commit-machine` again and write each new file as a revision of the earlier machine. `praxis revise` also adds the new machine to each of your tags that trusts the earlier machine and your key:
 
 ```sh
 praxis revise --store <store> --machine commit-machine --revises <the earlier machine's hash>

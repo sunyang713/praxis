@@ -40,7 +40,7 @@ brew trust sunyang713/praxis
 brew install --HEAD sunyang713/praxis/praxis
 ```
 
-Your SSH key signs each action that you write, and Praxis checks the signature. [Installing](docs/02-install.md) lists the key files that Praxis reads, a build from source, and the other requirements.
+Praxis signs each action that you write with your SSH key, and checks each signature. [Installing](docs/02-install.md) lists the key files that Praxis reads, a build from source, and the other requirements.
 
 ## Try it
 
@@ -76,13 +76,12 @@ claude plugin marketplace add sunyang713/praxis
 claude plugin install praxis@praxis
 ```
 
-In a session, `Use praxis to ingest notes.md and show me its contradictions.` writes the file as one claim, the propositions it states as claims checked against it, and each proposition against the store, and reports what cannot all hold. [A first session](docs/01-first-session.md) walks through it.
+In a session, `Use praxis to ingest notes.md and show me its contradictions.` writes the file as one claim, the propositions it states as claims checked against it, and each proposition against the store, and reports the statements that cannot all be true. [A first session](docs/01-first-session.md) walks through it.
 
 ## Learn more
 
-| Read | For |
-|---|---|
-| [docs/](docs/README.md) | Twenty-two pages in reading order: a first session, the graph, machines, the work, git's hook, strategies, and a larger sample |
-| [SPEC.md](SPEC.md) | The design of Praxis |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Where to report a defect or ask a question |
+- [docs/](docs/README.md): twenty-two pages in reading order, from a first session, the graph, machines, and the work to git's hook, strategies, and a larger sample.
+- [SPEC.md](SPEC.md): the design of Praxis.
+- [CONTRIBUTING.md](CONTRIBUTING.md): where to report a defect or ask a question.
+
 Praxis is at version 0.0.0, and its license is [AGPL-3.0-only](LICENSE).

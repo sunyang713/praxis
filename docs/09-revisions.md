@@ -1,6 +1,6 @@
 # Revisions
 
-A claim never changes once it is written, because its id is the hash of its bytes. A change is a revision: a new claim, and a `revise` action that names the new claim and each claim that it revises. The revision starts work. Each claim that names a revised claim as a premise is built again with the revision in that premise's place, and the machines assigned to the earlier claim run on the claim built again. `praxis diff` then prints what the change made worse: the claims no longer accepted, and the claims newly in a contradiction. [SPEC's section on truth over time](../SPEC.md#truth-over-time) states the whole design.
+A claim never changes once it is written, because its id is the hash of its bytes. A change is a revision: a new claim, and a `revise` action that names the new claim and each claim that it revises. The revision starts work. Each claim that names a revised claim as a premise is built again with the revision in that premise's place, and every assignment of the claim it was built from applies to the claim built again. `praxis diff` then prints what the change made worse: the claims no longer accepted, and the claims newly in a contradiction. [SPEC's section on truth over time](../SPEC.md#truth-over-time) states the whole design.
 
 ```mermaid
 flowchart LR
@@ -71,11 +71,9 @@ A revision of a claim with premises takes `--premise` and `--conclusion` as `pra
 
 A claim that a revision revises is revised, and a claim that is not revised is current. The reading that `praxis query` and the TUI show is among the current claims.
 
-| Case | Reading |
-|---|---|
-| The earlier claim is not accepted | The earlier claim reads revised as soon as the revision is written |
-| The earlier claim is accepted | The earlier claim stays current until the revision is accepted, and until then the revision is a candidate beside the earlier claim |
-| Two revisions of one claim, written apart | Both revisions are current, and a later claim that revises both joins them |
+- If the earlier claim is not accepted, it reads revised as soon as the revision is written.
+- If the earlier claim is accepted, it stays current until the revision is accepted, and until then the revision is a candidate beside the earlier claim.
+- If two revisions of one claim are written unseen by each other, both revisions are current, and a later claim that revises both joins them.
 
 Restating an earlier claim gives that earlier claim, because the same bytes are the same claim, so a restatement leaves the later claim current. To go back so that the later claim reads revised, write a new claim that names its own version, such as "the fleet has 100 nodes under scaling order 12".
 

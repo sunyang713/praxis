@@ -45,7 +45,7 @@ The diagram is the store after the work, drawn by a test from the store that the
 
 ## What each command did
 
-Each `praxis` command writes actions to the store's log, changes your tag, or reads the store. `cat` and `chmod` write a file outside any store. The store is the folder `.praxis` that the first `praxis claim` makes, and an action is one entry of the store's log, signed by your SSH key. Your tag is the named set of the machines and the keys that you trust, kept outside the store.
+Each `praxis` command writes actions to the store's log, changes your tag, or reads the store. `cat` and `chmod` write a file outside any store. The store is the folder `.praxis` that the first `praxis claim` makes, and an action is one entry of the store's log, signed with your SSH key. Your tag is the named set of the machines and the keys that you trust, kept outside the store.
 
 | Command | Writes | Result |
 |---|---|---|
@@ -59,7 +59,7 @@ Each `praxis` command writes actions to the store's log, changes your tag, or re
 
 ## The machine
 
-A machine reads a claim's context on standard input: a record that holds the claim's statement and the statement's length in bytes. The context of the claim "2 + 2 = 4" is two lines:
+A machine reads a claim's context on standard input: a record that contains the claim's statement and the statement's length in bytes. The context of the claim "2 + 2 = 4" is two lines:
 
 ```text
 statement 9
@@ -87,21 +87,21 @@ Run `praxis tui` to open the same store in the terminal. The left pane lists the
  , . tag default  [ ] live 3a17da2a                                     1 of 3 · ? keys
 ```
 
-px-1 reads accepted: `sum` proved it, and your tag trusts both `sum` and the key that signed the exit. px-2 has no word beside it, because `sum` did not prove it and the list gives no word to a claim that is only not accepted. px-3 reads ready, the word for a claim whose assignment has no `sign` and whose premises are all accepted, so the next `praxis work` runs `sum` on px-3 again. The history lines are the actions that name the claim, each by the first digits of the action's id. Your own store shows other ids, because an action's id is the hash of the action's lines, which hold the id of the key that signs the action, and your key differs from the key that made this screen.
+px-1 reads accepted: `sum` proved it, and your tag trusts both `sum` and the key that signed the exit. px-2 has no word beside it, because `sum` did not prove it and the list gives no word to a claim that is only not accepted. px-3 reads ready, the word for a claim whose assignment has no `sign` and whose premises are all accepted, so the next `praxis work` runs `sum` on px-3 again. The history lines are the actions that name the claim, each by the first digits of the action's id. Your own store shows other ids, because an action's id is the hash of the action's lines, which contain the id of the key that signs the action, and your key differs from the key that made this screen.
 
-The line above the last names the query, here `current`, and the last line names the tag and the action at which the store is read. Ten keys serve a first use of the terminal interface, and `?` lists every key:
+The line above the last names the query, here `current`, and the last line names the tag and the action at which the store is read. These keys cover a first use of the terminal interface:
 
-| Key | Does |
+| Key | Action |
 |---|---|
-| `j`, `k` | Moves the cursor down and up |
-| `Enter` | Goes in: the list becomes the claim and what it reaches, and `Esc` comes back out |
-| `Tab` | Crosses to the machines, and back to the claims |
-| `n` | Narrows the list to a named set, such as `unsigned` or `accepted` |
-| `C` | Writes a new claim |
-| `M` | Assigns a machine to the claim |
-| `A` | Has you answer the claim yourself |
-| `W` | Runs `praxis work` on the claims on screen |
-| `?` | Lists every key |
-| `q` | Quits |
+| `j`, `k` | Move the cursor down, up |
+| `Enter`, `Esc` | Open the claim and what it reaches; go back |
+| `Tab` | Switch between the claims and the machines |
+| `n` | Narrow the list to a named set, such as `unsigned` or `accepted` |
+| `C` | Write a new claim |
+| `M` | Assign a machine to the claim |
+| `A` | Answer the claim yourself |
+| `W` | Run `praxis work` on the claims on screen |
+| `?` | List every key |
+| `q` | Quit |
 
-On the machines' side, each line is a machine by the first digits of its hash, with its claims and its `sign` actions. `yours` marks your own machine; `bytes` marks a machine whose bytes the store holds; and `trusted` marks a machine that the tag trusts.
+On the machines' side, each line is a machine by the first digits of its hash, with its claims and its `sign` actions. `yours` marks your own machine; `bytes` marks a machine whose bytes are in the store; and `trusted` marks a machine that the tag trusts.

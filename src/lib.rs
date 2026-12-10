@@ -359,7 +359,7 @@ pub fn machine(
             .map_err(|e| {
                 format!(
                     "{}: {e}. Name a machine by its file, or by the 64-digit hash of your own \
-                     machine or of a machine whose bytes the store holds",
+                     machine or of a machine whose bytes are in the store",
                     start.join(text).display()
                 )
                 .into()
@@ -380,7 +380,7 @@ pub fn machine(
                     Ok(Machine::Hash(hash))
                 } else {
                     Err(format!(
-                        "the store holds no bytes of the machine {hash}: name the machine's file"
+                        "no bytes of the machine {hash} in the store: name the machine's file"
                     )
                     .into())
                 }
@@ -628,7 +628,7 @@ pub fn worked(
             let stated =
                 context(&read.claims, &claim).ok_or_else(|| format!("no claim {claim}"))?;
             let outcome = match read.bytes.get(&machine) {
-                None => "no sign, the store holds no bytes of the machine: assign the machine \
+                None => "no sign, no bytes of the machine in the store: assign the machine \
                          by its file"
                     .to_owned(),
                 Some(bytes) => {

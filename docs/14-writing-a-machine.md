@@ -15,13 +15,13 @@ flowchart LR
   E --> S
 ```
 
-`praxis work` builds the context, runs the machine, prints the trace, and writes the exit as a `sign` action under the key of the agent that runs `praxis work`. The machine itself holds no key and reaches no store: it reads its context and gives an exit.
+`praxis work` builds the context, runs the machine, prints the trace, and writes the exit as a `sign` action under the key of the agent that runs `praxis work`. The machine itself holds no key and reaches no store: it reads its context and exits.
 
 ## The context
 
-The context is a sequence of records, each a word, a space, the length of the value in bytes, a newline, and the value. The length ends each value, so a value may hold any bytes, newlines among them.
+The context is a sequence of records, each a word, a space, the length of the value in bytes, a newline, and the value. The length ends each value, so a value may contain any bytes, newlines among them.
 
-| Record | Holds | Present |
+| Record | Value | Present |
 |---|---|---|
 | `statement` | the claim's statement | for a claim with no premises |
 | `premise` | one premise's statement | once for each premise, in the order of the premises' ids |
@@ -34,7 +34,7 @@ statement 9
 2 + 2 = 4
 ```
 
-The context of a claim with premises, `{a, b} ⇒ c`, holds a `premise` record for each premise and a `conclusion` record. The context of a NOT, `{a, b}` with no conclusion, holds the same records without the `conclusion` record:
+The context of a claim with premises, `{a, b} ⇒ c`, contains a `premise` record for each premise and a `conclusion` record. The context of a NOT, `{a, b}` with no conclusion, contains the same records without the `conclusion` record:
 
 ```text
 premise 26
@@ -52,7 +52,7 @@ premise 24
 Alice is in London today
 ```
 
-The context holds statements alone, with no id, no proof of a premise, and nothing else of the store, so a machine proves a claim from the statements alone.
+The context contains statements alone, with no id, no proof of a premise, and nothing else of the store, so a machine proves a claim from the statements alone.
 
 ## The exit
 
@@ -77,7 +77,7 @@ sed -n 2p | { read -r a plus b equals c; test "$plus$equals" = '+=' || exit 2; t
 
 ## A machine that asks a model
 
-Name the model, the effort, and the prompt in the machine's own bytes. To ask a model whether a NOT's premises can all hold, run Claude Code's `claude` with a JSON schema for the reply, and read the reply's `proved` with `jq`:
+Name the model, the effort, and the prompt in the machine's own bytes. To ask a model whether a NOT's premises can all be true, run Claude Code's `claude` with a JSON schema for the reply, and read the reply's `proved` with `jq`:
 
 ```sh
 #!/usr/bin/env sh
@@ -104,7 +104,7 @@ praxis assign px-1 ./mine
 praxis work
 ```
 
-The store keeps the bytes it was given, and an edit to the file makes another machine, with another hash, that no assignment names. To carry the earlier machine's assignments to the edited machine, write the edited machine as a revision of the earlier one: `praxis revise --machine ./mine --revises <the earlier machine's hash>`. The revision also adds the edited machine to each of your tags that trusts the earlier machine and your key. [A changed machine](05-machines.md#a-changed-machine) shows what each tag reads after the revision.
+The store contains the bytes it was given, and an edit to the file makes another machine, with another hash, that no assignment names. To carry the earlier machine's assignments to the edited machine, write the edited machine as a revision of the earlier one: `praxis revise --machine ./mine --revises <the earlier machine's hash>`. The revision also adds the edited machine to each of your tags that trusts the earlier machine and your key. [A changed machine](05-machines.md#a-changed-machine) shows what each tag reads after the revision.
 
 ## What a run covers
 

@@ -2,14 +2,6 @@
 
 Each part of Praxis's design takes a result from logic, from provenance, from the theory of distributed systems, or from a standard such as POSIX. [SPEC](../SPEC.md) cites each result where the design uses the result.
 
-| Part of the design | Takes from |
-|---|---|
-| The graph of claims | The rules of logic programming |
-| A reading that needs no coordination | Monotonic logic |
-| A change to a claim as a new claim | Content addressing and provenance |
-| A machine's exit code | `test` |
-| The lease | The theory of failure detectors |
-
 ```mermaid
 flowchart LR
   accTitle: Each part of the design and the result that it takes
@@ -34,11 +26,11 @@ A claim, Praxis's one unit of knowledge and of work, either has a statement or n
 
 Prolog takes a rule as given, but Praxis takes a claim with premises as a claim to prove. A machine, a program that runs on a claim and proves the claim or does not, proves a claim with premises before the claim gives its conclusion. The proof is needed because a claim with premises can be untrue: a claim with premises that counted with no proof would let any agent make any conclusion follow.
 
-Truth maintenance systems keep the same structure. [Doyle's truth maintenance system](https://dspace.mit.edu/handle/1721.1/5733) serves reasoning programs that must "revise their beliefs when discoveries contradict these assumptions", and the system serves them "by recording and maintaining the reasons for program beliefs". [Lecture notes on the field](https://cis.temple.edu/~giorgio/cis587/readings/tms.html) say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." A claim with premises stands where that field says "justification", and an accept, a proof recorded by a machine and a key that the reader trusts, stands where that field has a belief at the base.
+Truth maintenance systems have the same structure. [Doyle's truth maintenance system](https://dspace.mit.edu/handle/1721.1/5733) serves reasoning programs that must "revise their beliefs when discoveries contradict these assumptions", and the system serves them "by recording and maintaining the reasons for program beliefs". [Lecture notes on the field](https://cis.temple.edu/~giorgio/cis587/readings/tms.html) say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." A claim with premises stands where that field says "justification", and an accept, a `sign` of exit 0 that counts for the agent, stands where that field has a belief at the base.
 
 ## Monotonic logic
 
-Praxis reads a store, the folder `.praxis` that holds claims and a log of the actions written to the store, with no coordination among the agents that write to the store: the people, LLM sessions, and scripts whose keys sign the actions. Accepted is built of AND and OR alone, so adding an accept never removes one, and no reading depends on the order in which machines ran or in which actions arrived.
+Praxis reads a store, the folder `.praxis` that contains claims and a log of the actions written to the store, with no coordination among the agents that write to the store: the people, LLM sessions, and scripts that sign the actions with their keys. Accepted is built of AND and OR alone, so adding an accept never removes one, and no reading depends on the order in which machines ran or in which actions arrived.
 
 The CALM theorem, in [Hellerstein and Alvaro's statement](https://arxiv.org/abs/1901.01930), gives the general form: "the programs that have consistent, coordination-free distributed implementations are exactly the programs that can be expressed in monotonic logic". The order of the `sign` actions changes when a reading arrives and what work is spent, but never what the reading is.
 

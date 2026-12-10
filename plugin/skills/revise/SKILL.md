@@ -1,6 +1,6 @@
 ---
 name: revise
-description: Write a change to a Praxis store as a revision, so that each claim built on the earlier claim is built again and proved again. Use when something the store holds has changed, when the person corrects a claim, or when a machine did not prove a claim because what the claim states is wrong.
+description: Write a change to a Praxis store as a revision, so that each claim built on the earlier claim is built again and proved again. Use when something that a claim in the store states has changed, when the person corrects a claim, or when a machine did not prove a claim because what the claim states is wrong.
 ---
 
 # Revising a claim

@@ -14,13 +14,11 @@ praxis work --tag what-if
 praxis diff --with what-if
 ```
 
-| Command | Does |
-|---|---|
-| `praxis assign` | Assigns the what-if machine to the claim. Your own tag leaves the what-if machine out, so your own tag reads no such assignment |
-| `praxis trust --tag what-if` | Makes the tag `what-if`, which trusts your key, the machine that asks you, the what-if machine, and the machines named |
-| `praxis work --tag what-if` | Runs the what-if machine on the claim, then each machine on each claim that the claim's accept makes ready |
-| `praxis diff --with what-if` | Prints what your own tag reads worse once it also trusts what `what-if` trusts, such as a contradiction that the what-if leads to |
-| `praxis query --tag what-if accepted` | Lists what is accepted in the what-if |
+- `praxis assign` assigns the what-if machine to the claim. Your own tag leaves the what-if machine out, so your own tag reads no such assignment.
+- `praxis trust --tag what-if` makes the tag `what-if`, which trusts your key, the machine that asks you, the what-if machine, and the machines named.
+- `praxis work --tag what-if` runs the what-if machine on the claim, then each machine on each claim that the claim's accept makes ready.
+- `praxis diff --with what-if` prints what your own tag reads worse once it also trusts what `what-if` trusts, such as a contradiction that the what-if leads to.
+- `praxis query --tag what-if accepted` lists what is accepted in the what-if.
 
 ## A what-if on a revision
 
@@ -44,8 +42,8 @@ Capacity is 100,000
 
 The diff is the what-if's result. Your own tag leaves the what-if's key out, so your own tag reads the what-if's revision as one more claim that is not accepted, and the claim that the revision would revise stays current and accepted.
 
-In the tag `what-if`, the machines assigned to the revised claim apply to the revision too, so `praxis work --tag what-if` runs each of them on the revision. If your own machine is among them, it asks you at the terminal.
+In the tag `what-if`, the assignments of the revised claim apply to the revision too, so `praxis work --tag what-if` runs each of them on the revision. If your own machine is among them, it asks you at the terminal.
 
-## What stands afterward
+## What stays in the log
 
-Each `sign` that `praxis work --tag what-if` writes for a machine other than the what-if machine stands on its exact claim and counts in any tag that trusts that machine and your key.
+Each `sign` that `praxis work --tag what-if` writes for a machine other than the what-if machine stays in the log, on its exact claim, and counts in any tag that trusts that machine and your key.

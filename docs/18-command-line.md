@@ -1,6 +1,6 @@
 # The command line
 
-The `praxis` command writes claims, the statements that a store holds, and assignments, which ask that a machine run on a claim; it runs the machines, and it reads the store. `praxis help` prints every command with the command's options, `praxis help <command>` describes one command, and `man praxis` shows the manual page, which holds every description. `--help` after any command prints what `praxis help` prints and writes nothing. To write a statement that begins with `-`, put `--` before the statement, as in `praxis claim -- "-40 is where Celsius meets Fahrenheit"`. `praxis` refuses any other argument that begins with `-` and names no option.
+The `praxis` command writes claims, the statements in a store, and assignments, which ask that a machine run on a claim; it runs the machines, and it reads the store. `praxis help` prints every command with the command's options, `praxis help <command>` describes one command, and `man praxis` shows the manual page, which contains every description. `--help` after any command prints what `praxis help` prints and writes nothing. To write a statement that begins with `-`, put `--` before the statement, as in `praxis claim -- "-40 is where Celsius meets Fahrenheit"`. `praxis` refuses any other argument that begins with `-` and names no option.
 
 ```mermaid
 flowchart LR
@@ -25,13 +25,15 @@ Each arrow is labeled with what it does: a command writes to the store's log or 
 | Command | Writes |
 |---|---|
 | `praxis claim "<statement>"` | A claim |
-| `praxis claim < <file>` | A claim whose statement is the bytes of standard input, whatever the bytes are; `praxis revise` with no statement, no premise, and no `--machine` reads standard input the same way |
+| `praxis claim < <file>` | A claim whose statement is the bytes of standard input, whatever the bytes are |
 | `praxis claim --premise <claim>... --conclusion <claim>` | A claim that its premises give its conclusion |
 | `praxis claim --premise <claim>...` | A NOT: a claim that its premises are not all true |
-| `praxis revise "<statement>" --revises <claim>...` | A revision of the claims named after `--revises`; `--premise` and `--conclusion` work here as they do for `claim` |
-| `praxis revise --machine <file> --revises <machine>...` | A revision of a machine, which takes over the earlier machine's assignments; each of your tags that trusts both the earlier machine and your key then trusts the revision too |
+| `praxis revise "<statement>" --revises <claim>...` | A revision of the claims named after `--revises` |
+| `praxis revise --machine <file> --revises <machine>...` | A revision of a machine, which carries the earlier machine's assignments forward |
 | `praxis assign <claim> <machine file or hash>` | An assignment: the machine is to run on the claim |
 | `praxis withdraw <assign action>...` | The end of the assignments that the named `assign` actions made |
+
+`praxis revise` with no statement, no premise, and no `--machine` reads its statement from standard input, as `praxis claim` does, and `--premise` and `--conclusion` work for `revise` as they do for `claim`. After a revision of a machine, each of your tags that trusts both the earlier machine and your key also trusts the revision.
 
 ## Working
 
@@ -48,7 +50,7 @@ For `trust` and `distrust`, name a machine by the machine's file or hash, and a 
 | Command | Shows |
 |---|---|
 | `praxis tui` | The terminal interface, where `?` lists the keyboard shortcuts |
-| `praxis view` | Nothing: it serves the store to a web browser on this computer and prints the address. The page counts the claims in each reading, and a claim's page links to the claims that give it, the claims it gives, the NOTs that name it, and its versions |
+| `praxis view` | Nothing: it serves the store to a web browser on this computer and prints the address |
 | `praxis query '<query>'` | The claims and machines a query selects; a query is an s-expression such as `'(accepted *)'`, or a name such as `accepted` |
 | `praxis diff <action>` | The claims that read worse now than at that action: claims no longer accepted, and claims newly in a contradiction |
 | `praxis diff <first action> <second action>` | The same, from the store at the first action to the store at the second |
@@ -56,7 +58,7 @@ For `trust` and `distrust`, name a machine by the machine's file or hash, and a 
 | `praxis diff --narrow '<query>'` | The same, for the query's claims alone |
 | `praxis mcp` | Nothing: it serves the store to a model's session over MCP, the Model Context Protocol |
 
-[The query](../SPEC.md#the-query) in SPEC gives the query's grammar and the query for each reading.
+The page that `praxis view` serves counts the claims in each reading, and a claim's page links to the claims that give it, the claims it gives, the NOTs that name it, and its versions. [The query](../SPEC.md#the-query) in SPEC gives the query's grammar and the query for each reading.
 
 ## What a command opens
 
@@ -67,4 +69,4 @@ For `trust` and `distrust`, name a machine by the machine's file or hash, and a 
 | Its tag | `--tag TAG`, which reads with that tag's machines and keys | The tag `default` |
 | Its key | `--key FILE`, a private key's file or a public key's file whose private half ssh-agent holds | The first key in `~/.ssh` that [Installing](02-install.md#requirements) lists |
 
-A tag is a file of `~/.config/praxis/tags/`. Until a tag has a file, the tag trusts your key and your own machine, the machine that asks you whether a claim holds.
+A tag is a file of `~/.config/praxis/tags/`. Until a tag has a file, the tag trusts your key and your own machine, the machine that asks you whether a claim is true.

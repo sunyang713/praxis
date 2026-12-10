@@ -4,7 +4,7 @@ Work in code and work outside code take one structure in Praxis: claims, their p
 
 ## Incompatibilities known ahead of time
 
-An agent that knows ahead of time which claims cannot all hold writes a NOT of those claims, a claim with premises and no conclusion, which states that its premises are not all true. An agent runs the NOT's machine once every premise is accepted, so the contradiction arrives when the last premise is accepted and the machine proves the NOT.
+An agent that knows ahead of time which claims cannot all be true writes a NOT of those claims, a claim with premises and no conclusion, which states that its premises are not all true. An agent runs the NOT's machine once every premise is accepted, so the contradiction arrives when the last premise is accepted and the machine proves the NOT.
 
 | Field | NOT | Its machine | The contradiction arrives when |
 |---|---|---|---|
@@ -16,7 +16,7 @@ An agent that knows ahead of time which claims cannot all hold writes a NOT of t
 
 ## A what-if in a hospital
 
-A doctor asks what follows if the hospital prescribes high-dose aspirin to a patient who takes warfarin. The hospital's store holds the NOT {the patient takes warfarin, the patient takes high-dose aspirin}, assigned to the pharmacy's interaction table.
+A doctor asks what follows if the hospital prescribes high-dose aspirin to a patient who takes warfarin. The hospital's store contains the NOT {the patient takes warfarin, the patient takes high-dose aspirin}, assigned to the pharmacy's interaction table.
 
 | Step | In the set that has the what-if machine | Accepted there | Reading |
 |---|---|---|---|
@@ -28,13 +28,11 @@ The set of machines that the hospital relies on leaves the what-if machine out. 
 
 ## Approvals
 
-An approval is a claim, and a person proves a claim through the person's own machine, which shows the claim to the person and asks. Separation of duties and dual control therefore take the form of claims and machines, with no gate, and approving again in each environment has no counterpart:
+An approval is a claim, and a person proves a claim through the person's own machine, which shows the claim to the person and asks. Separation of duties and dual control therefore take the form of claims and machines, with no gate:
 
-| Practice | In Praxis |
-|---|---|
-| Separation of duties: one person requests and another approves | The NOT {Bob requested P, Bob approved P} |
-| Dual control: two people both approve | Two people's machines assigned to one claim, both trusted with their keys, both proving it |
-| The same approval again in each environment | None: a person's accept counts in every reconciliation that trusts the person's machine and key |
+- Separation of duties, in which one person requests and another approves, is the NOT {Bob requested P, Bob approved P}.
+- Dual control, in which two people both approve, is two people's machines assigned to one claim, each trusted with its person's key, and both proving the claim.
+- The same approval again in each environment has no counterpart: a person's accept counts in every reconciliation that trusts the person's machine and key.
 
 ## Shipping code
 
@@ -61,15 +59,15 @@ flowchart LR
   classDef contested fill:#fff3cd,stroke:#b58900,color:#000
 ```
 
-The one claim is assigned to three machines, and each line names what that machine's run gave. Yellow, labeled "contested", is a claim with an accept and a reject, read in a tag that trusts all three machines and their keys. The diagram is drawn by hand.
+The one claim is assigned to three machines, and each line is an assignment, labeled proved or not proved. Yellow, labeled "contested", is a claim with an accept and a reject, read in a tag that trusts all three machines and their keys. The diagram is drawn by hand.
 
-To go back to an earlier commit Z, write a new claim that names the release exactly, such as "release 8 runs commit Z". Restating "commit Z runs" gives the earlier claim, which already has a `sign` from the machine of prod's deployer, so the deployer's assignment on that claim is signed and gives no work. A claim about the world that can become untrue again names its own exact version, as a premise names the code at an exact commit.
+To go back to an earlier commit Z, write a new claim that names the release exactly, such as "release 8 runs commit Z". Restating "commit Z runs" gives the earlier claim, which already has a `sign` from the machine of prod's deployer, so the deployer's assignment to that claim has its `sign` already, and the deployer's machine does not run on it again. A claim about the world that can become untrue again names its own exact version, as a premise names the code at an exact commit.
 
 ## Sources
 
 A claim about a source names the source's own number for one version, in a premise or in the claim's own statement, and the source's machine asks the source at that version. Where the source names a version by the hash of the version's bytes, as git names a commit, the premise is those bytes.
 
-| Field | The claim the graph holds | Its machine asks | The source's own number |
+| Field | The claim in the graph | Its machine asks | The source's own number |
 |---|---|---|---|
 | Code | {commit A, as the bytes git hashes for it} ⇒ In the repository at `/path/to/praxis`, `run` takes a lease before it runs a machine | Git | The commit's hash |
 | A wiki | {page 12's bytes at revision 7} ⇒ the on-call engineer is paged within five minutes | `entails`, which reads the page's bytes in the premise | The hash of the page's bytes |
@@ -86,12 +84,10 @@ The code at a commit is the thing that a claim about the code describes, so read
 
 Two environments differ only in their sets of machines, and both read the one set of claims:
 
-| Wanted | In Praxis |
-|---|---|
-| A load test in staging and not in prod | Prod's set leaves out the load tester's machine |
-| A deploy to us-west and to us-east | Two deployers, each with a machine and a key |
-| A deploy in two waves | `praxis work` run on a query for the first wave, and later on a query for the second |
-| A scanner that runs on a claim in beta and not in prod, while prod trusts the scanner for other claims | A second scanner in prod's set, whose bytes leave out that check |
+- A load test in staging and not in prod: prod's set leaves out the load tester's machine.
+- A deploy to us-west and to us-east: two deployers, each with a machine and a key.
+- A deploy in two waves: `praxis work` runs on a query for the first wave, and later on a query for the second.
+- A scanner that runs on a claim in beta and not in prod, while prod trusts the scanner for other claims: a second scanner in prod's set, whose bytes leave out that check.
 
 ## A tracker
 
@@ -115,4 +111,4 @@ A person who dispatches work by hand and an agent that dispatches work without e
 | A person | A reconciliation, the unsigned assignments, and a what-if's diff, as a plan is read before it is applied | A query of one claim or a selection |
 | An agent that runs the loop of work without end | The store, each time actions arrive | The query `*`, as a controller reconciles in a loop |
 
-Each keeps its schedule in the query it runs and the leases it takes, outside the log.
+The schedule of each is the query it runs and the leases it takes, outside the log.

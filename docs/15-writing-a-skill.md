@@ -1,6 +1,6 @@
 # Writing a skill
 
-A skill is a file of steps, `SKILL.md`, which a model's session loads when a task fits the skill's description. The steps are Praxis's writes and reads: a fundamental such as [where a new claim joins](08-joining.md), a guide such as [ingesting a document](11-ingest.md), or a strategy such as [the search](16-search.md). A skill writes the same actions as any agent, each an entry of a store's log signed by a key, so a store means the same whatever skill wrote to it. A wrong step leaves a claim not accepted, because only a machine's proof under a key that the reading agent trusts accepts a claim.
+A skill is a file of steps, `SKILL.md`, which a model's session loads when a task fits the skill's description. The steps are Praxis's writes and reads: a fundamental such as [where a new claim joins](08-joining.md), a guide such as [ingesting a document](11-ingest.md), or a strategy such as [the search](16-search.md). A session that follows a skill writes the same actions as any agent, each an entry of a store's log signed by a key, so a store means the same whichever skill the session followed. A wrong step leaves a claim not accepted, because only a machine's proof under a key that the reading agent trusts accepts a claim.
 
 ```mermaid
 flowchart LR
@@ -20,14 +20,14 @@ flowchart LR
 
 The circle is the agent, a model's session; the parallelograms are the skill's file and the session's writes, work, and reads, and each arrow names its relation. The diagram is drawn by hand.
 
-## What a skill holds
+## What a skill contains
 
 A skill is a folder with one file, `SKILL.md`. The file opens with two fields between `---` lines, `name` and `description`. A session loads the skill when the session's task fits the description. The body gives the steps, each a command of [the command line](18-command-line.md) or a call of the MCP server's `query` or `mutate`. A skill that sets a person's decision against the store has three steps:
 
 ```markdown
 ---
 name: check-a-decision
-description: Set a decision the person states against what the store holds. Use when the person decides something.
+description: Set a decision the person states against the claims in the store. Use when the person decides something.
 ---
 
 # Checking a decision
@@ -41,12 +41,14 @@ description: Set a decision the person states against what the store holds. Use 
 
 A skill's steps are an agent's writing and reading. SPEC bounds an agent's writing: "its writing accepts nothing: a claim it writes is accepted only when a machine assigned to it proves it."
 
-| A skill may | A skill does not |
-|---|---|
-| Write claims, revisions, and assignments | Accept a claim: only a machine's proof under a trusted key accepts one |
-| Choose which machine to assign to which claim | Report a claim as accepted where no reading shows it accepted |
-| Run `praxis work` on the claims a query selects | Edit a store's files or a tag's file |
-| Keep a key of its own for actions that only some tags count, as a [what-if](10-what-if.md#a-what-if-on-a-revision) and [the search](16-search.md) do | Sign with the person's key what only those tags should count |
+A session that follows a skill may do four things:
+
+- write claims, revisions, and assignments;
+- choose which machine to assign to which claim;
+- run `praxis work` on the claims a query selects;
+- keep a key of its own for actions that only some tags count, as a [what-if](10-what-if.md#a-what-if-on-a-revision) and [the search](16-search.md) do.
+
+The session never accepts a claim, since a claim is accepted only when a trusted machine proves it under a trusted key. It never reports a claim as accepted where no reading shows it accepted, never edits a store's files or a tag's file, and never signs with the person's key an action that only those tags should count.
 
 ## Where a skill goes
 

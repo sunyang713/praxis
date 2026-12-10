@@ -1,6 +1,6 @@
 # Installing
 
-Homebrew or `make install` builds Praxis from source. An install writes files under one directory, `$PREFIX`, and leaves every store and every tag as it was. A store is a folder `.praxis` that holds claims and a log of the actions written to the store, and a tag is a named set of the machines and the keys that you trust.
+Homebrew or `make install` builds Praxis from source. An install writes files under one directory, `$PREFIX`, and leaves every store and every tag as it was. A store is a folder `.praxis` that contains claims and a log of the actions written to the store, and a tag is a named set of the machines and the keys that you trust.
 
 ## Homebrew
 
@@ -22,9 +22,9 @@ In a clone of this repository, build and install Praxis with `make install`:
 make install PREFIX="$HOME/.local"
 ```
 
-## What an install holds
+## What an install contains
 
-| Path | Holds |
+| Path | Contains |
 |---|---|
 | `$PREFIX/bin/praxis` | The `praxis` command, which serves the command line, the terminal interface, and the MCP server |
 | `$PREFIX/libexec/praxis/` | The machines `entails`, `git-commit`, `git-entails`, `oracle`, `solver`, and `what-if`: programs that each run on a claim and prove the claim (exit 0) or do not (exit 1) |
@@ -62,7 +62,7 @@ The diagram shows the files that an install writes under `$PREFIX` and what runs
 
 Before you upgrade, print the hash of each installed machine with `shasum -a 256 $PREFIX/libexec/praxis/*`, because the upgrade replaces the files. [A changed machine](05-machines.md#a-changed-machine) gives the command that takes each earlier hash. To upgrade with Homebrew, run `brew upgrade --fetch-HEAD sunyang713/praxis/praxis`, which builds the latest commit again; in a clone, run `make install` again. An upgrade replaces the installed files and leaves every store and every tag as it was.
 
-Praxis names a machine by the hash of its bytes, so a file whose bytes the upgrade changed is a new machine. A store keeps the bytes of each machine that it was given, and each earlier machine keeps its assignments, which ask that it run on claims, and its `sign` actions, which record its runs' exits. Write each new machine as a revision of the earlier one: the revision carries the earlier machine's assignments to the new machine and adds the new machine to each of your tags that trusts the earlier one and your key. Until you write the revision, the new machine runs on no claim.
+Praxis names a machine by the hash of its bytes, so a file whose bytes the upgrade changed is a new machine. A store contains the bytes of each machine that it was given, and the earlier machine's assignments, which ask that it run on claims, and its `sign` actions, which record its runs' exits, still name the earlier machine. Write each new machine as a revision of the earlier one: the revision carries the earlier machine's assignments forward to the new machine and adds the new machine to each of your tags that trusts the earlier one and your key. Until you write the revision, the new machine runs on no claim.
 
 ## Requirements
 
@@ -70,7 +70,7 @@ Praxis names a machine by the hash of its bytes, so a file whose bytes the upgra
 |---|---|
 | Rust 1.100.1, the version in [`rust-toolchain.toml`](../rust-toolchain.toml) | Building from a clone |
 | An SSH key: the first of `id_mldsa44_ed25519`, `id_ed25519`, `id_ecdsa`, and `id_rsa` in `~/.ssh`, each with its `.pub` file, or the key that `--key FILE` names | Signing each action that you write |
-| ssh-agent holding the key, after `ssh-add` | Signing with a key that has a passphrase |
+| The key added to ssh-agent with `ssh-add` | Signing with a key that has a passphrase |
 | OpenSSH 10.6 or later first on `PATH` | Signing with an `ssh-mldsa44-ed25519` key |
 | Claude Code's `claude` on `PATH` | The machines `entails`, `git-entails`, `oracle`, and `solver`, which ask a model |
 | `z3` on `PATH` | The machine `solver` |

@@ -21,7 +21,7 @@ pub const COMMANDS: [(&str, &str, &str); 13] = [
         "Serves a store to a web browser on this computer, and prints the address to open. The \
          page shows the store as a tag reads it: a count of the claims in each reading, a search, \
          and a map of the store. Every claim has one place on the map, set by its premises and \
-         conclusions alone, so it keeps that place for every tag. A claim's page shows the claim, \
+         conclusions alone, so its place is the same in every tag. A claim's page shows the claim, \
          the claims that give it, the claims it gives, the NOTs that name it, and its versions as \
          cards joined by lines, with every other claim as a dot, and following a link moves the \
          view across the map to the claim it names.\n\n  \
@@ -46,11 +46,11 @@ pub const COMMANDS: [(&str, &str, &str); 13] = [
          Writing a claim accepts nothing. A claim is accepted when a machine assigned to it \
          proves it, and the tag trusts the machine and the key that signed the exit, or when it \
          is the conclusion of an accepted claim whose premises are all accepted. The same \
-         statement, premises, and conclusion are the same claim, so writing a claim that the \
-         store already holds prints that claim's id. Put -- before a statement that begins \
+         statement, premises, and conclusion are the same claim, so writing a claim already in \
+         the store prints that claim's id. Put -- before a statement that begins \
          with -.\n\n\
          With no statement and no premise, praxis claim reads the statement from standard input, \
-         so a statement may hold any bytes:\n\n  \
+         so a statement may contain any bytes:\n\n  \
          praxis claim < statement.txt",
     ),
     (
@@ -69,7 +69,8 @@ pub const COMMANDS: [(&str, &str, &str); 13] = [
          With no statement, no premise, and no --machine, praxis revise reads the revision's \
          statement from standard input.\n\n\
          A claim revises only claims, each named by its number or its id. With --machine, the \
-         file's bytes are a machine that takes over the assignments of each machine named. A \
+         file's bytes are a machine, and the revision carries forward the assignments of each \
+         machine named. A \
          machine revises only machines that an assignment, a sign, or a revision of the store \
          already names; name each by its hash or by the first digits of the hash that no other \
          such machine shares. Each of your tags that trusts both a revised machine and your key \
@@ -82,8 +83,8 @@ pub const COMMANDS: [(&str, &str, &str); 13] = [
          machine run on a claim and on each revision of the claim, until a withdraw action ends \
          the assignment.\n\n  \
          praxis assign px-1 ./sum\n\n\
-         A machine is any executable. Name it by its file, whose bytes the store then keeps, or \
-         by the 64 digits of its hash when it is your own machine or the store holds its bytes. \
+         A machine is any executable. Name it by its file, whose bytes then enter the store, or \
+         by the 64 digits of its hash when it is your own machine or its bytes are in the store. \
          An assignment counts in a tag that trusts the machine; praxis trust adds a machine to a \
          tag.",
     ),
@@ -113,7 +114,7 @@ pub const COMMANDS: [(&str, &str, &str); 13] = [
         "[--store DIR] [--key FILE] [--tag TAG] [QUERY]",
         "Runs one pass of work: it runs each machine that the tag trusts on each current claim \
          that is assigned to the machine, has no sign from the machine, and has every premise \
-         accepted. It records each run's exit in a sign action that your key signs, and stops \
+         accepted. It records each run's exit in a sign action signed with your key, and stops \
          when no such claim is left.\n\n\
          A machine reads the claim's context on its standard input and exits 0 when it proves the \
          claim and 1 when it does not; any other exit gives nothing to sign. praxis work prints a \
@@ -180,8 +181,8 @@ pub const OPTIONS: [(&str, &str); 4] = [
     ),
     (
         "--key FILE",
-        "That key signs the command's actions, and the command reads as the agent that holds \
-         the key. FILE is a private key's file, or a public key's file whose private half \
+        "Praxis signs the command's actions with that key, and the command reads as the agent \
+         that holds the key. FILE is a private key's file, or a public key's file whose private half \
          ssh-agent holds. Without this option the key is the one whose public file is the first \
          of id_mldsa44_ed25519.pub, id_ed25519.pub, id_ecdsa.pub, and id_rsa.pub in ~/.ssh.",
     ),
@@ -263,7 +264,7 @@ pub fn page() -> String {
              proves a claim and 1 when it does not. A claim is accepted when a machine you trust \
              proved it under a key you trust, or when it follows from accepted claims. A claim \
              that is not accepted is work to do.\n\n\
-             A store holds claims, the bytes of machines, and a log of signed actions, and \
+             A store contains claims, the bytes of machines, and a log of signed actions, and \
              everything in a store enters through an action of its log. An action is added once \
              and never changed. Every reading of a store is computed from the log and from a tag, \
              the machines and the keys that the agent reading trusts.\n\n\
@@ -277,13 +278,13 @@ pub fn page() -> String {
         format!(".SH OPTIONS\n{options}"),
         ".SH FILES\n".to_owned(),
         roff(
-            ".praxis/praxis.db holds a store: its claims, its log of signed actions, and the bytes \
-             of each machine it was given.\n\n\
-             ~/.config/praxis/tags/ holds one file for each tag, with a line for each machine \
+            ".praxis/praxis.db contains a store: its claims, its log of signed actions, and the \
+             bytes of each machine it was given.\n\n\
+             ~/.config/praxis/tags/ contains one file for each tag, with a line for each machine \
              and each key the tag trusts.\n\n\
-             ~/.ssh holds the key that signs. Praxis runs ssh-keygen to sign and asks for no \
-             passphrase, so a key with a passphrase signs only while ssh-agent holds it: add the \
-             key with ssh-add.",
+             ~/.ssh contains the key that Praxis signs with. Praxis runs ssh-keygen to sign and \
+             asks for no passphrase, so Praxis signs with a key that has a passphrase only while \
+             ssh-agent holds the key: add the key with ssh-add.",
         ),
         ".SH EXIT STATUS\n".to_owned(),
         roff(

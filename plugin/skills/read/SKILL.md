@@ -1,11 +1,11 @@
 ---
 name: read
-description: Read what a Praxis store holds before answering or writing: what is accepted and why, what is not yet accepted, what is contested, and what is in a contradiction. Use when the person asks a question the store may answer, asks why something is believed, or before writing a claim the store may already hold.
+description: Read what a Praxis store contains before answering or writing: what is accepted and why, what is not yet accepted, what is contested, and what is in a contradiction. Use when the person asks a question the store may answer, asks why something is believed, or before writing a claim that may already be in the store.
 ---
 
 # Reading a store
 
-A store holds claims, and a tag, a named set of the machines and the keys that the person trusts, reads them. A claim is accepted in a tag when a machine that the tag trusts proved the claim under a key that the tag trusts, or when the claim is the conclusion of an accepted claim whose premises are all accepted. Not accepted means that no trusted machine has proved the claim and that the claim does not follow; not accepted never means false. In each answer from the store, name the claim, how the claim reads, and why.
+A store contains claims, and a tag, a named set of the machines and the keys that the person trusts, reads them. A claim is accepted in a tag when a machine that the tag trusts proved the claim under a key that the tag trusts, or when the claim is the conclusion of an accepted claim whose premises are all accepted. Not accepted means that no trusted machine has proved the claim and that the claim does not follow; not accepted never means false. In each answer from the store, name the claim, how the claim reads, and why.
 
 The MCP server's tool `query` reads the store. `query {q}` takes a query, and `query {id}` takes one claim, by px-N or id, and returns the claim in full: its statement, its premises and conclusion, the claims that name it, its revisions, and the machines assigned to it.
 
@@ -14,7 +14,7 @@ The MCP server's tool `query` reads the store. `query {q}` takes a query, and `q
 | A claim in the person's words | `(match "<words>")` |
 | What is accepted | `accepted` |
 | What is not yet accepted | `(minus current accepted)` |
-| The work still to do: each claim not accepted that no trusted machine has failed to prove | `(minus (minus current accepted) (image (converse reject) (image reject *)))` |
+| The work still to do: each claim that is not accepted and has no reject | `(minus (minus current accepted) (image (converse reject) (image reject *)))` |
 | What a machine ran on and did not prove | `(intersect (minus current accepted) (image (converse reject) (image reject *)))` |
 | Contested claims: a machine proved the claim and another did not | `contested` |
 | Claims in a contradiction: each a premise of an accepted NOT, a claim with premises and no conclusion, whose premises are all accepted | `contradiction` |
@@ -22,7 +22,7 @@ The MCP server's tool `query` reads the store. `query {q}` takes a query, and `q
 | The claims that give a claim | `(image (converse conclusion) "px-N")` |
 | The claims that name a claim as a premise | `(image (converse premise) "px-N")` |
 | The machines that proved a claim | `(image accept "px-N")` |
-| Claims with an assignment whose machine has neither proved nor failed to prove them | `unsigned` |
+| Claims with an assignment whose machine has neither an accept nor a reject on them | `unsigned` |
 
 ## Why a claim is accepted
 
@@ -34,4 +34,4 @@ A tag that trusts the what-if machine reads each claim that the what-if machine 
 
 ## Answering
 
-Answer from the store when the store holds the answer, and name each claim by its px-N with how the claim reads. If the store holds a contradiction or a contested claim that bears on the question, report it first, with the claims on each side. If the store holds no claim that bears on the question, say so, and mark the answer as one from outside the store.
+Answer from the store when the store contains the answer, and name each claim by its px-N with how the claim reads. If a contradiction or a contested claim in the store bears on the question, report it first, with the claims on each side. If no claim in the store bears on the question, say so, and mark the answer as one from outside the store.

@@ -1,6 +1,6 @@
 ---
 name: write
-description: Write claims and assignments to a Praxis store with the Praxis MCP server's query and mutate tools, and set each new claim against the claims the store holds. Use when the person asks to put a claim of their own into Praxis, when the session learns or decides something worth keeping, to break a claim into premises, to bring a repository's code into a store, or to hydrate a store.
+description: Write claims and assignments to a Praxis store with the Praxis MCP server's query and mutate tools, and set each new claim against the claims in the store. Use when the person asks to put a claim of their own into Praxis, when the session learns or decides something worth keeping, to break a claim into premises, to bring a repository's code into a store, or to hydrate a store.
 ---
 
 # The loop of writing
@@ -20,17 +20,17 @@ flowchart TD
 
 ## The loop
 
-1. Take a claim that is not accepted. The first is the person's own claim, in the person's words. Write it with `mutate {statement}`, whether or not it joins a claim the store holds.
+1. Take a claim that is not accepted. The first is the person's own claim, in the person's words. Write it with `mutate {statement}`, whether or not it joins a claim in the store.
 2. Search the store for a claim that states it, with `query {q: "(match \"<words>\")"}`, and for the claims that give it, with `query {q: "(image (converse conclusion) \"px-N\")"}`.
    - If a claim states it in other words, write a claim with premises each way, `{premises: [a], conclusion: b}` and `{premises: [b], conclusion: a}`, which together state that the two claims are equivalent.
    - If claims already give it, take their premises at step 4 before you propose others.
 3. Propose premises that together give the claim. Write each premise with `mutate {statement}`, write the claim with premises with `mutate {premises: [...], conclusion: "px-N"}`, and assign it a machine with `mutate {id, machine}`.
 4. Take each premise in turn:
-   - For a claim that the store holds, name the claim by its px-N.
+   - For a claim in the store, name the claim by its px-N.
    - For a proposition about a repository's code, name the repository's folder between backticks in the proposition, and write the proposition as the conclusion of a claim with premises whose one premise is the repository's commit. Assign `git-entails` to that claim with premises.
    - For a statement that only the person can prove, assign the person's machine with `mutate {id, machine}`, where `machine` is the hash that each reply's first line gives after "your machine is". The person answers yes or no with `praxis work` in a terminal.
    - Leave any other premise not accepted, for step 1 to take.
-5. Set each claim with no premises that you just wrote, other than the person's own claim, against the current claims with no premises that the store holds, `query {q: "(minus current (image (converse premise) *))"}`. Two checks do it, and the person chooses whether to run the second:
+5. Set each claim with no premises that you just wrote, other than the person's own claim, against the current claims with no premises in the store, `query {q: "(minus current (image (converse premise) *))"}`. Two checks do it, and the person chooses whether to run the second:
    - One NOT, first: check the NOT of the new claims and the store's claims, and halve it if a machine proves it, as the skill `ingest`'s section on the search gives it. It takes one claim and two runs when nothing conflicts, and finds conflicts only.
    - Pair by pair, the thorough check: for a new claim P and a claim C, write three claims and assign `entails` to each, and `solver` to the NOT:
      - `mutate {premises: [C], conclusion: P}`: C gives P.
@@ -39,11 +39,11 @@ flowchart TD
 
      The claims that a machine proves are how P joins C, and if a machine proves none of the three, P and C share nothing. The check also finds a conflict of a pair that a machine can miss in a NOT of many claims. It takes three claims and four runs for each claim of the store, so in a shell, write the claims with a loop over the pairs, `praxis claim --premise ... --conclusion ...` and `praxis assign`, and run `praxis work` on them in the background while the person goes on.
 
-The loop ends when each premise that you wrote is a claim the store held, a claim about a source, or a statement assigned to the person's machine. Then report to the person the claims you wrote, the claims still not accepted, and the claims the person is to prove.
+The loop ends when each premise that you wrote is a claim already in the store, a claim about a source, or a statement assigned to the person's machine. Then report to the person the claims you wrote, the claims still not accepted, and the claims the person is to prove.
 
 ## A statement
 
-A machine reads a claim's statements and nothing else, so write each statement to stand alone: name each thing that the statement speaks of, so that a reader with no other text understands it, and state one proposition in each statement. Where a statement can become untrue, name the exact version that it holds of, such as a commit's hash or a release's number, in place of a time such as "now".
+A machine reads a claim's statements and nothing else, so write each statement to stand alone: name each thing that the statement speaks of, so that a reader with no other text understands it, and state one proposition in each statement. Where a statement can become untrue, name the exact version that it is true of, such as a commit's hash or a release's number, in place of a time such as "now".
 
 A claim is written before another claim can name it, so a claim that joins no claim of the store at step 5 stays written, and the claims that set it against the store stay not accepted.
 
@@ -58,7 +58,7 @@ A repository enters the store as one claim: the commit at a branch's tip, whose 
 | SHA-256 | `git -C <folder> rev-parse <branch>` |
 | SHA-1 | `{ printf 'commit %s\0' "$(git -C <folder> cat-file -s <branch>)"; git -C <folder> cat-file commit <branch>; } \| shasum -a 256` |
 
-`git -C <folder> rev-parse --show-object-format` prints which hash the repository uses, and `query {id: "<id>"}` returns the claim. If the reply holds no claim with that id, the repository is not set up, or the store is behind the branch. Tell the person that the store holds no claim for the commit, and write claims about the code only once the store holds it.
+`git -C <folder> rev-parse --show-object-format` prints which hash the repository uses, and `query {id: "<id>"}` returns the claim. If the reply contains no claim with that id, the repository is not set up, or the store is behind the branch. Tell the person that the store contains no claim for the commit, and write claims about the code only once the commit's claim is in the store.
 
 A claim about the code names the repository's folder in its own words, as an absolute path between backticks, such as ``In the repository at `<folder>`, the function `run` takes a lease``. The machine `git-entails` finds the repository by that path and reads the files of the commit in the premise.
 

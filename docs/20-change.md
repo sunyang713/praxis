@@ -4,7 +4,7 @@ A person revises a fleet's size from 100 nodes to 10. Step by step, in the words
 
 ## The change
 
-The fleet's graph has five claims with statements and two claims with premises, each of which states that its premises give its conclusion. The diagrams follow [the docs' notation](README.md#the-diagrams): a claim with premises is a rounded box, and a NOT is a hexagon. Every diagram of this page is drawn by hand, because the person's machine asks the person at a terminal, which the test that draws the other pages' stores cannot give. Two machines, programs that run on a claim and prove the claim or do not, are assigned to the graph's claims:
+The fleet's graph has five claims with statements and two claims with premises, each of which states that its premises give its conclusion. The diagrams follow [the docs' notation](README.md#the-diagrams): a claim with premises is a rounded box, and a NOT is a hexagon. Every diagram of this page is drawn by hand, because the person's machine asks the person at a terminal, and the test that draws the other pages' diagrams runs with no person at a terminal. Two machines, programs that run on a claim and prove the claim or do not, are assigned to the graph's claims:
 
 | Machine | Assigned to |
 |---|---|
@@ -44,7 +44,7 @@ Green is accepted. The diagram is drawn by hand.
 
 The person writes "the fleet has 10 nodes" as a revision of "the fleet has 100 nodes", and the person's machine proves the revision on the person's yes. The same write builds again the claim with premises that named the earlier claim, with the revision in that premise's place.
 
-| Claim | Reads | Because |
+| Claim | Reading | Because |
 |---|---|---|
 | "The fleet has 100 nodes" | Revised | Its revision is accepted, so the revision counts |
 | The claim with premises that named it | Current, and concludes nothing | Its own revision is not accepted yet, and its premise is revised |
@@ -84,7 +84,7 @@ The second agent runs the calculator on the claim built again, and the calculato
 
 A person or another agent then writes two claims: "capacity is 10,000", as a revision of the conclusion, and the claim with premises that concludes it, as a revision of the claim that the calculator did not prove. The calculator proves that claim with premises.
 
-The claim with premises accepted at t0 now has an accepted revision, through the claim that the calculator did not prove, so the claim of t0 is revised. The next claim with premises named the earlier capacity, so the write of the capacity's revision built that claim again, and the calculator's assignment on the claim built again is unsigned.
+The claim with premises accepted at t0 now has an accepted revision, through the claim that the calculator did not prove, so the claim of t0 is revised. The next claim with premises named the earlier capacity, so the write of the capacity's revision built that claim again. The calculator's assignment applies to the claim built again and is unsigned.
 
 ```mermaid
 flowchart LR
@@ -167,19 +167,19 @@ flowchart LR
   classDef contradiction fill:#f8d7da,stroke:#c0392b,stroke-width:3px,color:#000
 ```
 
-Green is accepted, gray is not accepted, and red with a thick border is in a contradiction: each premise of the accepted NOT. The contradiction is read from the accepts, and no entry stores it. The diagram is drawn by hand.
+Green is accepted, gray is not accepted, and red with a thick border is in a contradiction: each premise of the accepted NOT. The contradiction is read from the accepts and is never an entry. The diagram is drawn by hand.
 
 ### Before and after
 
 | Claim | t0 | t3, a conclusion only | t3, also proved by the person |
 |---|---|---|---|
-| The fleet has 100 nodes | accepted | revised by its revision | revised by its revision |
-| Capacity is 100,000 | accepted | revised by its revision | revised by its revision |
+| The fleet has 100 nodes | accepted | revised | revised |
+| Capacity is 100,000 | accepted | revised | revised |
 | The fleet serves peak load | accepted | not accepted | accepted, in a contradiction |
 
 ## The diff's provenance
 
-The diff of the store at t0 and at t3 holds "the fleet serves peak load", and the claim's provenance leads from that claim down to the cause. In the second case, the provenance ends at four claims with accepts, and one of the four, "the fleet has 10 nodes", is the revision that the person made at t1.
+The diff of the store at t0 and at t3 contains "the fleet serves peak load", and the claim's provenance leads from that claim down to the cause. In the second case, the provenance ends at four claims with accepts, and one of the four, "the fleet has 10 nodes", is the revision that the person made at t1.
 
 ```mermaid
 flowchart BT

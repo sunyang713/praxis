@@ -26,7 +26,7 @@ A rectangle is a claim with a statement, a rounded box is a claim with premises 
 
 ## The shapes of a claim
 
-A claim's premises and its conclusion are claims written before it, so a claim with premises names claims that the store already holds. The premises and the conclusion decide what a claim states:
+A claim's premises and its conclusion are claims written before it, so a claim with premises names claims already in the store. The premises and the conclusion decide what a claim states:
 
 | Premises | Conclusion | The claim states |
 |---|---|---|
@@ -57,10 +57,10 @@ A claim follows when it is the conclusion of an accepted claim whose premises ar
 
 ## A NOT and a contradiction
 
-A machine proves a NOT when the statements of the NOT's premises cannot all hold, as a calendar tells that one person is not in two cities at 3pm. A NOT gives no conclusion and takes no claim away. A contradiction is an accepted NOT whose premises are all accepted, and each of those premises is then in a contradiction. `praxis work` runs a NOT's machine only once every premise of the NOT is accepted, so a NOT written early waits, as a constraint, until its premises arrive.
+A machine proves a NOT when the statements of the NOT's premises cannot all be true, as a calendar tells that one person is not in two cities at 3pm. A NOT gives no conclusion and takes no claim away. A contradiction is an accepted NOT whose premises are all accepted, and each of those premises is then in a contradiction. `praxis work` runs a NOT's machine only once every premise of the NOT is accepted, so a NOT written early waits, as a constraint, until its premises arrive.
 
-A contradiction leaves every accept as it stands. Answer a contradiction by revising one of its premises, which [Revisions](09-revisions.md) covers, or with a second machine's reject of the NOT, which leaves the NOT contested, a claim with an accept and a reject, while the contradiction stands.
+A contradiction leaves every accept as it stands. Answer a contradiction by revising one of its premises, which [Revisions](09-revisions.md) covers, or with a second machine's reject of the NOT, which leaves the NOT contested, a claim with an accept and a reject, while the contradiction remains.
 
-## What a claim holds
+## What a claim contains
 
-A claim holds its statement, or its premises and its conclusion, and nothing else: no time, no key, and no machine. An assignment and a `sign` name a claim from outside the claim. A claim's id is the SHA-256 of its bytes, so the same statement is the same claim in every store, and writing it again gives the claim that the store already holds. A store also numbers its claims px-1, px-2, and on, in the order that it took them in, and only the id crosses from one store to another.
+A claim contains its statement, or its premises and its conclusion, and nothing else: no time, no key, and no machine. An assignment and a `sign` name a claim from outside the claim. A claim's id is the SHA-256 of its bytes, so the same statement is the same claim in every store, and writing it again gives the claim already in the store. A store also numbers its claims px-1, px-2, and on, in the order that it took them in, and only the id crosses from one store to another.

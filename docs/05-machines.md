@@ -1,19 +1,21 @@
 # Machines
 
-A machine is any executable that reads a claim's context, the claim's statement or the statements of the claim's premises and conclusion, and exits 0 when it proves the claim and 1 when it does not; any other exit gives nothing to sign. An install of Praxis holds six machines, and an agent can write others. A machine's assignments and `sign` actions count only in a tag, a named set of the machines and the keys an agent trusts, that trusts the machine.
+A machine is any executable that reads a claim's context, the claim's statement or the statements of the claim's premises and conclusion, and exits 0 when it proves the claim and 1 when it does not; any other exit gives nothing to sign. Praxis installs six machines, and an agent can write others. A machine's assignments and `sign` actions count only in a tag, a named set of the machines and the keys an agent trusts, that trusts the machine.
 
-## The machines an install holds
+## The machines that Praxis installs
 
-Each machine of an install is a file in `$PREFIX/libexec/praxis/`, where `$PREFIX` is [the install's directory](02-install.md#what-an-install-holds):
+Each machine of an install is a file in `$PREFIX/libexec/praxis/`, where `$PREFIX` is [the install's directory](02-install.md#what-an-install-contains):
 
 | Machine | Runs on | By |
 |---|---|---|
-| `entails` | A claim with premises, and a NOT | Asking a model whether the premises give the conclusion, or, for a NOT, whether the premises cannot all hold, from the statements alone |
+| `entails` | A claim with premises, and a NOT | Asking a model whether the premises give the conclusion, or, for a NOT, whether the premises cannot all be true |
 | `git-commit` | A git commit's claim, once the 64 hex digits of a key's id follow the file's bytes | Computing whether that key signed the commit; [Git](13-git.md#the-commits-machine) covers the machine |
 | `git-entails` | A claim with premises one of which is a git commit's claim | Asking a model that reads the files of the commit; [Git](13-git.md#claims-about-the-code) covers the machine |
-| `oracle` | Any claim: a claim with no premises, a claim with premises, or a NOT | Asking a model whether the claim holds, from the statements alone; the model answers proved only when the model is sure, so the machine exits 1 on a claim that the model cannot tell |
-| `solver` | A claim with premises, and a NOT | Asking a model to translate the statements into SMT-LIB, then asking the solver `z3` whether the statements can all hold, with the conclusion denied where the claim has one; the trace names `z3`'s unsat core, the statements that cannot all hold together, and an error in the translation gives nothing to sign |
+| `oracle` | Any claim: a claim with no premises, a claim with premises, or a NOT | Asking a model whether the claim is true |
+| `solver` | A claim with premises, and a NOT | Asking a model to translate the statements into SMT-LIB, then asking the solver `z3` whether the statements can all be true, with the conclusion denied where the claim has one |
 | `what-if` | Any claim | Nothing: the machine reads nothing and proves every claim it runs on; [A what-if](10-what-if.md) covers the machine |
+
+`entails` and `oracle` send the model the statements alone. `oracle`'s model answers proved only when the model is sure, so `oracle` exits 1 on a claim that the model cannot tell. `solver`'s trace lists `z3`'s unsat core, the statements that cannot all be true together, and an error in the translation gives nothing to sign.
 
 ## Trusting a machine
 
@@ -25,11 +27,9 @@ praxis trust $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/git-entails
 
 `praxis trust` prints the tag's machines and keys. Until a tag trusts a machine, each command that reads with that tag leaves the machine out:
 
-| Command | Without the machine in the tag |
-|---|---|
-| `praxis query unsigned` | Lists none of the machine's assignments |
-| `praxis work` | Does not run the machine |
-| `praxis query accepted` | Counts none of the machine's `sign` actions |
+- `praxis query unsigned` lists none of the machine's assignments.
+- `praxis work` does not run the machine.
+- `praxis query accepted` counts none of the machine's `sign` actions.
 
 The what-if machine proves every claim it runs on, so keep the what-if machine out of the tag that you rely on, and trust it only in a tag kept for a what-if, such as `what-if`.
 
@@ -50,13 +50,13 @@ The diagram shows one claim assigned to two machines, read in a tag that trusts 
 
 ## Assigning a machine
 
-`praxis assign <claim> <machine>` writes an assignment, which asks that the machine run on the claim and on each revision of the claim until a `withdraw` ends the assignment. Name the machine by its file, or by its hash when the machine is your own machine or the store already holds the machine's bytes:
+`praxis assign <claim> <machine>` writes an assignment, which asks that the machine run on the claim and on each revision of the claim until a `withdraw` ends the assignment. Name the machine by its file, or by its hash when the machine is your own machine or the machine's bytes are already in the store:
 
 ```sh
 praxis assign px-3 $PREFIX/libexec/praxis/entails
 ```
 
-The store keeps the bytes of each machine that a command names by its file, so `praxis work` runs the store's copy, and the copy stays when you move or delete the file.
+The store contains a copy of the bytes of each machine that a command names by its file, so `praxis work` runs the store's copy, and the copy remains when you move or delete the file.
 
 ## A machine of your own
 
@@ -69,7 +69,7 @@ praxis assign px-1 ./mine
 
 ## A changed machine
 
-Praxis names a machine by the SHA-256 of the machine's bytes, so an edited file, or a machine's file from a later release of Praxis, is another machine. The store still holds the earlier machine with the earlier machine's assignments and `sign` actions. The new bytes have no assignment, so `praxis work` runs them on no claim, and prints `nothing to work` when no other assignment is ready. To carry the earlier machine's assignments to the new bytes, write a revision:
+Praxis names a machine by the SHA-256 of the machine's bytes, so an edited file, or a machine's file from a later release of Praxis, is another machine. The store still contains the earlier machine, and the log still contains the earlier machine's assignments and `sign` actions. The new bytes have no assignment, so `praxis work` runs them on no claim, and prints `nothing to work` when no other assignment is ready. To carry the earlier machine's assignments forward to the new bytes, write a revision:
 
 ```sh
 praxis revise --machine ./mine --revises <the earlier machine's hash>
