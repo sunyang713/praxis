@@ -2,7 +2,7 @@
 
 This plugin connects a session of Claude Code or Codex to a [Praxis](../README.md) store. It starts Praxis's MCP server, and it adds six skills.
 
-- The MCP server, `praxis mcp`, gives a session two tools: `query` reads the store, and `mutate` writes claims and assignments to it.
+- The MCP server, `praxis mcp`, gives a session three tools: `query` reads the store, `mutate` writes claims and assignments to it, and `trust` asks the person before it changes what a tag trusts.
 - The skill `write` has a session write claims by the loop of writing in [SPEC](../SPEC.md), and set each new claim against the claims in the store. A session is an agent that writes claims and assignments, and its writing accepts nothing.
 - The skill `ingest` ingests a document: its bytes become one claim, its propositions are checked against it both ways, and a what-if reads where it contradicts itself or the store.
 - The skill `read` has a session answer from the store: what is accepted and why, and what is contested or in a contradiction.

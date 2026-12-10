@@ -45,7 +45,7 @@ Start Claude Code in the folder whose store you will use. Praxis opens the neare
 
 A machine's exit counts for you when your tag trusts the machine and the key that signed the exit. A tag is a named set of the machines and the keys you trust, and your own tag is `default`. Type the three requests in order:
 
-1. Type `Set up praxis.` The skill `work` checks your key, trusts the machines `entails`, `solver`, and `oracle` in your tag `default` and in the tag `what-if`, and runs `praxis work`, which runs each trusted machine on the claims assigned to it. The request takes seconds.
+1. Type `Set up praxis.` The skill `work` checks your key, asks you to trust the machines `entails`, `solver`, and `oracle` in your tag `default` and in the tag `what-if`, and runs `praxis work`, which runs each trusted machine on the claims assigned to it. Accept each of the two questions; Claude Code shows each as a dialog. The request takes seconds.
 2. Type `Use praxis to ingest notes.md and show me its contradictions.` The skill `ingest` writes the file's bytes as one claim and each proposition that the file states as a claim of its own. It checks each proposition against the file, sets each proposition against the store's claims, searches for sets of claims that cannot all be true, and runs the machines. Each run of a machine takes about 5 seconds: in an empty store, a page of seven propositions takes about a hundred runs, and each proposition of a later page takes four runs for each claim in the store.
 3. Type `What does praxis say about the deploy policy?` The skill `read` answers from the store and names each claim that the answer rests on, whether the claim is accepted, and the machine that proved the claim. The request takes seconds.
 
