@@ -4,18 +4,21 @@ A new claim joins a store's claims through claims that a machine proves: as what
 
 ```mermaid
 flowchart BT
+  accTitle: The three claims that set a new claim against a claim of the store
   C["c, the new claim"]
-  D["d, a claim the store holds"]
+  D["d, a claim in the store"]
   G1(["{d} ⇒ c"])
   G2(["{c} ⇒ d"])
-  N(["NOT {c, d}"])
+  N{{"NOT {c, d}"}}
   D --> G1 --> C
   C --> G2 --> D
   C --> N
   D --> N
 ```
 
-| Claim | States | Proved, it means |
+A rectangle is a claim with a statement, a rounded box is a claim with premises and a conclusion, and the hexagon is a NOT. Each arrow runs from a premise to the claim that names it, or from a claim with premises to its conclusion. The diagram is drawn by hand.
+
+| Claim | States | When a machine proves it |
 |---|---|---|
 | `{d} ⇒ c` | d gives c | c follows wherever d is accepted |
 | `{c} ⇒ d` | c gives d | d follows wherever c is accepted; with the first, the two are equivalent |
@@ -56,4 +59,4 @@ One new claim in a store of n claims takes 3n claims and 4n runs, at about five 
 | What c cannot stand with | `contradiction`, once c and d are both accepted |
 | Where `entails` and `solver` disagree on a NOT | `contested` |
 
-A NOT of two states that a pair of claims cannot stand together. Three or more claims can conflict though every two of them can stand together, and [the search](16-search.md) finds such claims.
+A NOT of two states that two claims are not both true. Some claims cannot all be true though every two of them can, and [the search](16-search.md) finds such claims.

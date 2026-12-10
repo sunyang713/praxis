@@ -1,19 +1,23 @@
 # The search for a NOT of three or more
 
-A NOT, a claim with premises and no conclusion, states that its premises are not all true, and a NOT of two states that a pair of claims cannot stand together. Some claims cannot all hold though every two of them can, such as "every deploy to production needs two approvals", "a rollback is a deploy to production", and "a rollback needs no approval", and only a NOT of the three states their conflict. The agent that searches writes one NOT over many claims. Where a machine proves that NOT, the agent halves the NOT's premises until the agent holds a minimal NOT, a NOT from which no premise can be left out, then assigns the minimal NOT under the person's key.
+A NOT, a claim with premises and no conclusion, states that its premises are not all true, and a NOT of two states that two claims are not both true. Some claims cannot all be true though every two of them can, such as "every deploy to production needs two approvals", "a rollback is a deploy to production", and "a rollback needs no approval", and only a NOT of the three states their conflict. The agent that searches writes one NOT over many claims. Where a machine proves that NOT, the agent halves the NOT's premises until the agent has a minimal NOT, a NOT from which no premise can be left out, then assigns the minimal NOT under the person's key.
 
 ```mermaid
 flowchart LR
-  A["NOT over every claim, under the search's key"]
-  H["halving: NOTs of halves, under the search's key"]
-  M["the minimal NOT, assigned under the person's key"]
-  C["a contradiction in the tag what-if"]
-  A -->|"proved"| H
-  H --> M
-  M -->|"proved"| C
+  accTitle: The search, from one NOT over many claims to a minimal NOT
+  A{{"NOT over every claim, under the search's key"}}
+  H{{"NOTs of halves, under the search's key"}}
+  M{{"the minimal NOT, under the person's key"}}
+  P["the minimal NOT's premises: in a contradiction"]:::contradiction
+  A -->|"proved, so halved into"| H
+  H -->|"halving ends at"| M
+  P --> M
+  classDef contradiction fill:#f8d7da,stroke:#c0392b,stroke-width:3px,color:#000
 ```
 
-SPEC states the halving's bound in [The agent's own choices](../SPEC.md#the-agents-own-choices): "Halving the premises of a NOT accepted there finds a NOT from which no premise can be left out, in at most 2k·log₂(n/k) + 2k runs for n premises and a smallest NOT of k".
+Each hexagon is a NOT. Once a machine proves the minimal NOT under the person's key, its premises, red with a thick border, are in a contradiction in the tag `what-if`. The diagram is drawn by hand.
+
+SPEC states the halving's bound in [The agent's own choices](../SPEC.md#the-agents-own-choices): "Halving the premises of a NOT accepted there finds a NOT from which no premise can be left out, in at most 2k·log₂(n/k) + 2k runs for n premises and a NOT found of k premises".
 
 ## The search's key
 
@@ -38,24 +42,24 @@ praxis work --key search-key --tag search '"<the NOT>"'
 praxis query --tag search '(intersect accepted "<the NOT>")'
 ```
 
-The check passes when the last command prints the NOT. When `solver` proves a NOT, `solver`'s trace names the premises in `z3`'s unsat core, a set that `z3` reduced and that cannot all hold. Check exactly those premises first, and the halving starts from a few claims in place of all of them.
+The check passes when the last command prints the NOT. When `solver` proves a NOT, `solver`'s trace lists the premises in `z3`'s unsat core, a set that `z3` reduced and that cannot all be true. Check exactly those premises first, and the halving starts from a few claims in place of all of them.
 
 ## Halving
 
 Halving follows Junker's QuickXplain [1]. `find(B, C)` returns the claims of C that, with the claims B, make a NOT from which no claim can be left out:
 
 1. If the caller added claims to B and the check of B passes, return no claims.
-2. If C holds one claim, return that claim.
+2. If C contains one claim, return that claim.
 3. Split C into a first half C1 and a second half C2.
 4. Let D2 be `find(B and C1, C2)`.
 5. Let D1 be `find(B and D2, C1)`.
 6. Return D1 and D2.
 
-`find(no claims, the claims of the proved NOT)` returns a minimal NOT. A minimal NOT can hold more claims than the smallest conflict among the same claims. Each call makes at most one check, so a NOT of k claims among n takes at most 2k·log₂(n/k) + 2k checks, against the n checks of leaving out one claim at a time.
+`find(no claims, the claims of the proved NOT)` returns a minimal NOT. A minimal NOT can contain more claims than the smallest conflict among the same claims. Each call makes at most one check, so a NOT of k claims among n takes at most 2k·log₂(n/k) + 2k checks, against the n checks of leaving out one claim at a time.
 
 ## On the sample's document
 
-The deploy policy in [`sample/`](../sample), with the two propositions added that the policy's completeness check names, states that every deploy to production needs two approvals (A), that a rollback is a deploy to production (R), and that a rollback needs no approval (N), among six other propositions. Every two of A, R, and N can stand together, and among the NOTs of pairs the machines prove only the NOT of the weekday rule and the Saturday deploy. The session that ran the search left out the weekday rule, one claim of that proved NOT, and checked the other eight propositions:
+The deploy policy in [`sample/`](../sample), with the two propositions added that the policy's completeness check names, states that every deploy to production needs two approvals (A), that a rollback is a deploy to production (R), and that a rollback needs no approval (N), among six other propositions. Every two of A, R, and N can be true together, and among the NOTs of pairs the machines prove only the NOT of the weekday rule and the Saturday deploy. The session that ran the search left out the weekday rule, one claim of that proved NOT, and checked the other eight propositions:
 
 | Check | Claims | `entails` | `solver` | Passes |
 |---|---|---|---|---|
@@ -75,7 +79,7 @@ Assign the minimal NOT to `solver` and to `entails` under the person's key, with
 
 ## A new claim against the whole store
 
-The search also checks one new claim c against everything the store holds, the way a person reads a new fact against everything the person knows at once and looks closer only where something seems off. Check the NOT of c and every current claim with no premises, other than a document, as [A check](#a-check) gives it. If the check does not pass, neither machine found a conflict, in two runs. If it passes, halve with c held in every half: `find(c, the store's claims)` returns the claims that make a minimal NOT with c, and the NOT of c and those claims is the conflict to assign under the person's key.
+The search also checks one new claim c against every claim in the store, the way a person reads a new fact against everything the person knows at once and looks closer only where something seems off. Check the NOT of c and every current claim with no premises, other than a document, as [A check](#a-check) gives it. If the check does not pass, neither machine found a conflict, in two runs. If it passes, halve, with c in every half: `find(c, the store's claims)` returns the claims that make a minimal NOT with c, and the NOT of c and those claims is the conflict to assign under the person's key.
 
 The check finds no claim that c gives or that gives c, which only [the three claims of each pair](08-joining.md) find, and a machine handed many premises can miss a conflict that it proves in a pair. The machine cases in [`machines/eval/`](../machines/eval) measure the second, each case run five times:
 
@@ -89,7 +93,7 @@ The check finds no claim that c gives or that gives c, which only [the three cla
 | The approval conflict among other statements | 27 | 5 | 5 |
 | The same 24 other statements with two paging rules that do not conflict | 26 | 5, no NOT proved | 4, no NOT proved, and 1 run with no `sign` |
 
-On these cases the one NOT found the planted conflicts at 26 and 27 premises as often as in a pair, and proved no NOT where nothing conflicts. The approval conflict alone did worse than among 27 statements, where its three premises come in another order. The order of a NOT's premises, which is the order of their ids, may change a machine's verdict; a case that changes only the order would test it. Where a miss matters, write the pairs' claims as well, and run them later in the background, since a claim that no machine has run on stays work to do.
+On these cases the one NOT found the planted conflicts at 26 and 27 premises as often as in a pair, and proved no NOT where nothing conflicts. The approval conflict alone did worse than among 27 statements, where its three premises come in another order. The order of a NOT's premises, which is the order of their ids, may change a machine's exit; a case that changes only the order would test it. Where a miss matters, write the pairs' claims as well, and run them later in the background, since a claim that no machine has run on stays work to do.
 
 ---
 
