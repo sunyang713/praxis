@@ -252,7 +252,8 @@ fn drawn(
     }
 }
 
-pub fn claim(
+pub fn timed(
+    end: &Reconciliation,
     read: &Reconciliation,
     scene: &Scene<'_>,
     name: &str,
@@ -267,12 +268,12 @@ pub fn claim(
         panel,
         world,
     } = *scene;
-    let id = crate::named(read, name)?;
+    let id = crate::named(end, name)?;
     let entry = read
         .claims
         .get(&id)
-        .ok_or_else(|| format!("no claim {name}"))?;
-    let label = crate::label(read, &id);
+        .ok_or_else(|| format!("{name} is not yet written at this point of the log"))?;
+    let label = crate::label(end, &id);
     let hop = trail
         .iter()
         .chain([&label])
@@ -283,7 +284,7 @@ pub fn claim(
     let href = |to: &str| {
         format!(
             "/claim/{}?tag={}{keep}&trail={}",
-            encode(&crate::label(read, to)),
+            encode(&crate::label(end, to)),
             encode(tag),
             encode(&hop)
         )
@@ -521,7 +522,7 @@ pub fn claim(
             super::log::spot(
                 star,
                 &super::log::Spot {
-                    end: read,
+                    end,
                     then: read,
                     at: (x + shift.0, y + shift.1),
                     classes: "",
@@ -665,10 +666,26 @@ pub fn claim(
     } else {
         String::new()
     };
+    let total = end.actions.len();
+    let at = read.actions.len();
+    let earliest = end
+        .actions
+        .iter()
+        .position(
+            |action| matches!(&action.r#type, praxis_core::Type::Claim { claim } if *claim == id),
+        )
+        .map_or(1, |index| index + 1);
+    let moment = if at == total {
+        String::new()
+    } else {
+        format!(
+            r#"<p class="note untrusted">The page reads the store after its first {at} of {total} actions, so the claim's neighbourhood is as it stood then.</p>"#
+        )
+    };
     Ok((
         format!("{label} {}", line(read, &id)),
         format!(
-            r#"<nav class="trail"><a href="/?tag={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane" style="width:{w}px;height:{h}px">{dots}<svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><div class="strip">{KEY}</div><aside class="inspector {tone}">{first}<h3>The claim</h3><div class="head"><b class="px">{label}</b>{shown}</div>{stated}{reader}<p class="reading">{reading}</p><ul class="why">{why}</ul>{then}<h3>Machines</h3><ul class="machines">{machines}</ul><h3>Around it</h3><dl class="around">{listed}</dl>{toggle}<p class="id">{id}</p></aside>"#
+            r#"<nav class="trail"><a href="/?tag={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane" style="width:{w}px;height:{h}px">{dots}<svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><div class="strip"><div class="scrub"><button type="button" data-step="-1" title="the action before">◀</button><button type="button" class="play">▶ play</button><button type="button" data-step="1" title="the action after">▶</button><input type="range" min="{earliest}" max="{total}" value="{at}" aria-label="the actions read"><span class="at">{at} / {total}</span></div></div><aside class="inspector {tone}">{moment}{first}<h3>The claim</h3><div class="head"><b class="px">{label}</b>{shown}</div>{stated}{reader}<p class="reading">{reading}</p><ul class="why">{why}</ul>{then}<h3>Machines</h3><ul class="machines">{machines}</ul><h3>Around it</h3><dl class="around">{listed}</dl>{toggle}<p class="id">{id}</p>{KEY}</aside>"#
         ),
     ))
 }

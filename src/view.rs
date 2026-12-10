@@ -361,8 +361,41 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                             kept(other)
                         )
                     });
-                    let (title, body) = canvas::claim(
+                    let total = seen.read.actions.len();
+                    let id = crate::named(&seen.read, &name)?;
+                    let earliest = seen
+                        .read
+                        .actions
+                        .iter()
+                        .position(|action| matches!(&action.r#type, Type::Claim { claim } if *claim == id))
+                        .map_or(1, |index| index + 1);
+                    let at = param("at")
+                        .and_then(|at| at.parse::<usize>().ok())
+                        .map_or(total, |at| at.clamp(earliest, total.max(earliest)));
+                    let moment = if at == total {
+                        None
+                    } else {
+                        let store = open(&served.store)?;
+                        let trusted = crate::joined(
+                            &crate::parted(&seen.tagged, &members(&toggled.drop)),
+                            &members(&toggled.add),
+                        );
+                        Some(Seen {
+                            read: named(crate::read(
+                                &store,
+                                &log::frontier(seen.read.actions.get(..at).unwrap_or_default()),
+                                &BTreeSet::new(),
+                                &trusted,
+                            )?)?,
+                            base: None,
+                            tagged: seen.tagged.clone(),
+                            last: seen.last.clone(),
+                        })
+                    };
+                    let shown = moment.as_ref().unwrap_or(&seen);
+                    let (title, body) = canvas::timed(
                         &seen.read,
+                        &shown.read,
                         &canvas::Scene {
                             tag: &tag,
                             keep: &keep,
@@ -377,7 +410,7 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                     )?;
                     shell(
                         served,
-                        &seen,
+                        shown,
                         &Page {
                             class: "claim",
                             tag: &tag,
@@ -1355,12 +1388,16 @@ const go = (url, push) =>
         .filter((animation) => Number.isFinite(animation.effect.getComputedTiming().endTime))
         .forEach((animation) => animation.finish());
       plane.querySelectorAll(".ghost").forEach((ghost) => ghost.remove());
-      stop();
       const was = new Map([...plane.querySelectorAll(".node, .spot")].map((node) => [node.dataset.key, { node, from: box(node) }]));
       const drawn = new Set([...plane.querySelectorAll(".line")].map((line) => `${line.dataset.a} ${line.dataset.b}`));
       const sized = plane.style.width === fresh.style.width && plane.style.height === fresh.style.height;
       const before = camera(plane);
+      const playing = button() !== null && button().dataset.on === "1";
       ["header .views", "header .tags", ".tiles", ".trail", ".inspector", "main > .strip"].forEach((selector) => swap(next, selector));
+      if (playing && button() !== null) {
+        button().dataset.on = "1";
+        button().textContent = "❚❚ pause";
+      }
       document.body.className = next.body.className;
       document.title = next.title;
       document.body.dataset.last = next.body.dataset.last;
@@ -1368,6 +1405,7 @@ const go = (url, push) =>
       plane.style.height = fresh.style.height;
       plane.replaceChildren(...[...fresh.childNodes].map((child) => document.adoptNode(child)));
       if (push) history.pushState(null, "", url);
+      else history.replaceState(null, "", url);
       const target = home(plane);
       plane.querySelectorAll(".node, .spot").forEach((node) => {
         const old = was.get(node.dataset.key);
@@ -1386,7 +1424,7 @@ const go = (url, push) =>
       if (sized) fly(plane, before, target);
       else show(plane, target);
       follow(plane, performance.now() + span(MOVE + 900) + 50);
-      if (mode() === "log") scrubbing(plane);
+      if (range() !== null) scrubbing(plane);
     })
     .catch(() => location.assign(url));
 
@@ -1446,7 +1484,7 @@ const advance = () => {
   const play = button();
   if (slider !== null && play.dataset.on === "1" && slider.value === plane.dataset.drawn) {
     if (Number(slider.value) < Number(slider.max)) {
-      const stride = Math.max(1, Math.round(Number(slider.max) / 240));
+      const stride = Math.max(1, Math.round((Number(slider.max) - Number(slider.min)) / (mode() === "log" ? 240 : 60)));
       slider.value = String(Math.min(Number(slider.max), Number(slider.value) + stride));
       sync();
     } else stop();
@@ -1456,7 +1494,12 @@ const sync = () => {
   const plane = document.querySelector(".plane");
   const slider = range();
   const at = slider === null ? plane.dataset.drawn : slider.value;
-  if (mode() === "log" && plane.dataset.drawing === plane.dataset.drawn && at !== plane.dataset.drawn) {
+  const idle = plane.dataset.drawing === plane.dataset.drawn && at !== plane.dataset.drawn;
+  if (mode() === "claim" && idle) {
+    plane.dataset.drawing = at;
+    go(address(at), false).then(() => setTimeout(advance, span(MOVE)));
+  }
+  if (mode() === "log" && idle) {
     plane.dataset.drawing = at;
     fetch(address(at))
       .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status)))))
@@ -1483,7 +1526,7 @@ const sync = () => {
 };
 const start = () => {
   const slider = range();
-  if (slider.value === slider.max) slider.value = "1";
+  if (slider.value === slider.max) slider.value = slider.min;
   button().dataset.on = "1";
   button().textContent = "❚❚ pause";
   sync();
@@ -1492,7 +1535,7 @@ const start = () => {
 const step = (by) => {
   const slider = range();
   stop();
-  slider.value = String(clamp(1, Number(slider.max), Number(slider.value) + by));
+  slider.value = String(clamp(Number(slider.min), Number(slider.max), Number(slider.value) + by));
   sync();
 };
 const scrubbing = (plane) => {
@@ -1528,8 +1571,8 @@ if (canvas === null) {
   const plane = canvas.querySelector(".plane");
   show(plane, home(plane));
   plane.dataset.pick = "";
-  if (mode() === "log") scrubbing(plane);
-  else {
+  if (range() !== null) scrubbing(plane);
+  if (mode() === "claim") {
     plane.querySelectorAll(".node:not([data-focus])").forEach((node) => appear(node, 150));
     const lines = plane.querySelector(".lines");
     if (lines !== null) lines.animate([{ opacity: 0 }, { opacity: 1 }], { duration: span(500), delay: span(300), fill: "backwards" });
@@ -1552,14 +1595,21 @@ if (canvas === null) {
       sync();
     } else if (plain(event) && link !== null) {
       event.preventDefault();
-      go(link.getAttribute("href"), true);
+      const slider = range();
+      const behind = slider !== null && slider.value !== slider.max && !url.searchParams.has("at");
+      if (behind) url.searchParams.set("at", slider.value);
+      stop();
+      go(url.pathname + url.search, true);
     }
   });
   document.addEventListener("keydown", (event) => {
     const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-    if (mode() === "log" && event.target === document.body && by !== undefined) step(by);
+    if (range() !== null && event.target === document.body && by !== undefined) step(by);
   });
-  window.addEventListener("popstate", () => go(location.pathname + location.search, false));
+  window.addEventListener("popstate", () => {
+    stop();
+    go(location.pathname + location.search, false);
+  });
   canvas.addEventListener("pointerdown", (down) => {
     if (down.target.closest("a") !== null) return;
     canvas.dataset.flight = "";

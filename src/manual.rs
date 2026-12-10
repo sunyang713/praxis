@@ -27,7 +27,9 @@ pub const COMMANDS: [(&str, &str, &str); 13] = [
          view across the map to the claim it names. The graph's page shows the whole map after any \
          number of the log's actions: a slider reads the store after its first actions, each claim \
          appears when it is written, and the page names each action, the key that signed it, and \
-         what it changed. Clicking a count there lights its claims on the map. A source's page shows a source of prose beside its propositions, each \
+         what it changed. Clicking a count there lights its claims on the map. A claim's page \
+         has the same slider, and a link between the graph and a claim moves the view across one \
+         map and keeps the point of the log. A source's page shows a source of prose beside its propositions, each \
          with its reading, whether a machine proved that the source states it, and the NOTs it is \
          under. The work's page sorts each claim that is not accepted by where its work stands: \
          no machine assigned, waiting on premises, ready to run, running under a lease, or signed \
