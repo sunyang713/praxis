@@ -23,7 +23,21 @@ The first command prints one row a case and one column a machine; `CASES` names 
 
 | Cases | What they measure |
 |---|---|
-| `paging`, `every-deploy-rollback`, `weekdays-saturday`, `stages`, and the other NOTs in `proved/` | Conflicts planted in two documents of the run of 2026-12-09 |
+| `paging`, `every-deploy-rollback`, `weekdays-saturday`, `stages-one-pipeline`, and the other NOTs in `proved/` | Conflicts planted in the sample's documents |
+| `stages` in `not-proved/` | A conflict planted in the sample's documents that its statements do not state |
 | `hook-*` in `not-proved/` | A rule and its exception, which a page means together, from the git page's setup and hook sections |
-| `*-gives-*` | Implications that hold, in `proved/`, and that do not, in `not-proved/` |
-| `paging-among-*`, `every-deploy-among-27`, `no-conflict-among-26` | One NOT of many premises, as one NOT of a new claim against a whole store is: a planted conflict among 6 to 24 consistent statements, and the same statements with no conflict |
+| `*-gives-*` | Implications that are true, in `proved/`, and that are not, in `not-proved/` |
+| `paging-among-*`, `every-deploy-among-27`, `no-conflict-among-26` | One NOT of many premises, as one NOT of a new claim and a whole store is: a planted conflict among 6 to 24 consistent statements, and the same statements with no conflict |
+
+## Documents
+
+The sample's documents are the inputs of a check of a whole document, which ingests the document and reads which contradictions come up. Beside each document, a `.txt` file lists the propositions that the document states, one a line, as `make -C sample ingest` reads `deploy-policy.txt`.
+
+| Document | Planted | Propositions | The machines' reading on 2026-12-09 |
+|---|---|---|---|
+| `sample/deploy-policy.md` | A conflict of two | Deploys run only on weekdays; the payments service was deployed on a Saturday | Proved by `entails` and `solver` |
+| `sample/deploy-policy.md` | A conflict of three, with no conflict of two | Every deploy needs two approvals; a rollback is a deploy; a rollback needs no approval | Found by the search |
+| `sample/deploy-policy.md` and `sample/on-call-handbook.md` | A conflict across documents | Paged within five minutes; never paged sooner than ten minutes | Proved by both machines since `12a9ec1` |
+| `sample/deploy-policy.md` and `sample/on-call-handbook.md` | A conflict that the statements do not state | Three stages; four stages | Not proved, since no statement says that the release train and the deploys are one pipeline |
+| `sample/on-call-handbook.md` | A proposition with no conflict | Each on-call shift lasts one week | Proved in no NOT |
+| `sample/deploy-policy-2.md`, a revision of `sample/deploy-policy.md` | Propositions that the later version drops | The Saturday deploy, its reason, and the page within five minutes | No longer follow; the page within twelve minutes and "never sooner than ten" do not conflict |

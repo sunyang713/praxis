@@ -1,0 +1,5 @@
+At Acme, the on-call engineer is paged within fifteen minutes of a failed deploy to production.
+At Acme, the on-call engineer is never paged sooner than ten minutes after a failed deploy to production.
+At Acme, the page to the on-call engineer after a failed deploy to production waits so that automatic retries can finish first.
+At Acme, each on-call shift lasts one week.
+Acme's deploys move through four stages: staging, canary, beta, and production.
