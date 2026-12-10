@@ -1054,6 +1054,8 @@ An interface's own state belongs to the interface and enters no store: an agent'
 
 A reconciliation that trusts no machine and no key reads no claim as accepted and has no assignment. So an interface offers a first tag that trusts the agent's own machine and key.
 
+What a tag trusts decides what reads as accepted in it, so an interface changes a person's tag on the person's own word alone. The command line takes the person's command. A model's session asks the person through its client, which shows the person the question or answers it by a hook that the person set up, and the interface changes the tag only on an accept. A session whose client cannot ask the person changes no tag, and gives the person the command that changes it.
+
 ### `core`'s functions
 
 `core`'s functions are the writes and reads this file names, each whole and callable alone.

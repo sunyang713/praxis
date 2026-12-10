@@ -1,4 +1,4 @@
-use crate::{Person, labels, reading};
+use crate::{Person, Trusted, labels, reading};
 use praxis_core::{
     Claim, Reconciliation, Revision, Store, Term, Type, assign, claim, last, leases, open, query,
     revise,
@@ -34,6 +34,30 @@ pub struct Mutation {
     machine: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Change {
+    tag: Option<String>,
+    #[serde(default)]
+    trust: Vec<String>,
+    #[serde(default)]
+    distrust: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Asks {
+    Person,
+    Nobody,
+}
+
+#[derive(Clone, Debug)]
+pub struct Asking {
+    question: Value,
+    call: Value,
+    tag: String,
+    after: Trusted,
+}
+
 #[derive(Clone, Debug)]
 pub struct Session {
     pub tag: String,
@@ -41,6 +65,8 @@ pub struct Session {
     pub home: PathBuf,
     pub start: PathBuf,
     pub abbrev: String,
+    pub asks: Asks,
+    pub asking: Option<Asking>,
 }
 
 const READ: &str = "`q` and `id` both given or both missing: pass exactly one, `q` for a query \
@@ -50,8 +76,13 @@ const READ: &str = "`q` and `id` both given or both missing: pass exactly one, `
 const WRITE: &str = "pass `statement`, or `premises` with at most one `conclusion`, for a claim; \
                      add `revises` to either for a revision of those claims; or pass `id` and \
                      `machine` for an assignment. In a shell, `praxis work` runs machines, \
-                     `praxis trust` changes what a tag trusts, `praxis withdraw` ends an \
-                     assignment, and `--key` names the key that a command signs with";
+                     `praxis withdraw` ends an assignment, and `--key` names the key that a \
+                     command signs with; the tool `trust` asks the person to change what a tag \
+                     trusts";
+
+const CHANGE: &str = "pass `trust`, `distrust`, or both, each a list of machines and keys: a \
+                      machine's file path or hash, a public key's file path, or `key:` and a \
+                      key's id; and at most one `tag`, the session's tag when omitted";
 
 fn read(store: &Store, session: &Session) -> Result<Reconciliation, Failure> {
     crate::read(
@@ -350,6 +381,8 @@ pub fn main(args: &[String]) -> ExitCode {
             abbrev: format!("{:.6}", praxis_core::hash(&fs::read(env::current_exe()?)?)),
             home,
             start,
+            asks: Asks::Nobody,
+            asking: None,
         };
         io::stdin()
             .lock()
@@ -372,11 +405,28 @@ pub fn main(args: &[String]) -> ExitCode {
 }
 
 #[derive(Deserialize)]
-struct Request {
-    id: Option<Value>,
-    method: String,
-    #[serde(default)]
-    params: Value,
+#[serde(untagged)]
+enum Message {
+    Request {
+        id: Value,
+        method: String,
+        #[serde(default)]
+        params: Value,
+    },
+    Answer {
+        id: Value,
+        #[serde(default)]
+        result: Value,
+    },
+    Notification {
+        #[serde(rename = "method")]
+        _method: String,
+    },
+}
+
+enum Sent {
+    Reply(Result<Value, (i64, String)>),
+    Ask(Value),
 }
 
 #[derive(Deserialize)]
@@ -391,14 +441,111 @@ fn failure(id: &Value, code: i64, message: &str) -> Value {
 
 const QUERY: &str = "A query: an s-expression whose value is a sequence of claims and machines, read from the store as it is, with the machines and the keys this session's tag trusts. The reply's first line names the store's last action, the tag, and the hash of your machine, the machine that asks the person; then one line per member, in creation order unless sorted: a claim as px-N, [how it reads], and its statement's first line, or for a claim with premises `{premises} ⇒ conclusion` or `{premises}, no conclusion` (a NOT); a machine as its hash.\n\nquery = S | (sort created S) | (sort (topo R) S)\nset = * | \"px-N\" | name | (union S S) | (intersect S ...) | (minus S S) | (image R S) | (accepted S) | (match \"text\")\nrelation = name | (converse R) | (closure R) | (union R R) | (intersect R ...) | (minus R R)\n\n`*` is every claim, revised ones too. (accepted S) is the claims of S accepted among S: each claim with an accept, a `sign` of exit 0 whose machine and key the tag trusts, and each conclusion of an accepted claim whose premises are all accepted. Relations: premise, conclusion, revises (claim to each claim it revises), each claim to claim; assignment, accept, reject, lease, each claim to machine. (image R S) is one step of R from S; (closure R) is R one or more times; (match \"t\") is the claims whose id, px-N, or statement contains t, ignoring case. A sort is outermost.\n\nNamed sets, each a query already made: revised, each claim with a counted revision that the claim does not revise in turn; current, (minus * revised); accepted, (accepted current); contested, the claims with an accept and a reject; contradiction, the premises of an accepted NOT whose premises are all accepted; unsigned, the claims with an assignment whose machine has neither an accept nor a reject on the claim; ready, the unsigned current claims whose premises are all accepted; leased, the claims with a live lease.\n\nThe current claims: current. Not accepted: (minus current accepted). Premises of x: (image premise \"x\"). The claims that conclude x: (image (converse conclusion) \"x\"). The machines that accepted x: (image accept \"x\"). Assigned to a machine: (image (converse assignment) \"<hash>\").";
 
-const MUTATE: &str = "Writes to the Praxis log, after the store's last action. Each call is one write, chosen by the fields given. The log only grows, so a correction is a new write, such as a revision. Every action you write is signed with the session's key, and the log checks the signature. Name a claim by its px-N or its id.\n- {statement}: a claim that states those words.\n- {premises, conclusion}: a claim that its premises give its conclusion. It has no statement, and its conclusion is a claim with no premises: write {a} ⇒ ({b} ⇒ c) as {a, b} ⇒ c.\n- {premises}: a NOT, the claim that its premises are not all true.\n- any of those with {revises}: a revision of those claims. Each claim that names a revised claim as a premise is built again with the revision in that premise's place, and every assignment of the claim it was built from applies to the claim built again.\n- {id, machine}: an assignment, which asks that the machine run on the claim and on each revision of the claim. Name the machine by a file's path, whose bytes the store takes as the machine, or by the 64-hex hash of your machine or of a machine whose bytes are in the store. Assign a claim that the person is to prove to your machine, the machine that asks the person, by the hash that each reply's first line gives after \"your machine is\".\nA write accepts no claim: a claim is accepted when a machine that the tag trusts proves it under a key that the tag trusts, or when it follows from accepted claims. In a shell, `praxis work` runs the machines, and `praxis trust` changes what a tag trusts. The reply lists each claim that the write made or touched, with the claim's reading, and under each claim that is not accepted, what the claim waits for.\nWriting a claim already in the store returns that claim, since the same statement, premises, and conclusion are the same claim.";
+const MUTATE: &str = "Writes to the Praxis log, after the store's last action. Each call is one write, chosen by the fields given. The log only grows, so a correction is a new write, such as a revision. Every action you write is signed with the session's key, and the log checks the signature. Name a claim by its px-N or its id.\n- {statement}: a claim that states those words.\n- {premises, conclusion}: a claim that its premises give its conclusion. It has no statement, and its conclusion is a claim with no premises: write {a} ⇒ ({b} ⇒ c) as {a, b} ⇒ c.\n- {premises}: a NOT, the claim that its premises are not all true.\n- any of those with {revises}: a revision of those claims. Each claim that names a revised claim as a premise is built again with the revision in that premise's place, and every assignment of the claim it was built from applies to the claim built again.\n- {id, machine}: an assignment, which asks that the machine run on the claim and on each revision of the claim. Name the machine by a file's path, whose bytes the store takes as the machine, or by the 64-hex hash of your machine or of a machine whose bytes are in the store. Assign a claim that the person is to prove to your machine, the machine that asks the person, by the hash that each reply's first line gives after \"your machine is\".\nA write accepts no claim: a claim is accepted when a machine that the tag trusts proves it under a key that the tag trusts, or when it follows from accepted claims. In a shell, `praxis work` runs the machines, and the tool `trust` asks the person to change what a tag trusts. The reply lists each claim that the write made or touched, with the claim's reading, and under each claim that is not accepted, what the claim waits for.\nWriting a claim already in the store returns that claim, since the same statement, premises, and conclusion are the same claim.";
+
+#[derive(Clone, Copy)]
+enum Outcome {
+    Done,
+    Failed,
+}
+
+fn content(text: &str, outcome: Outcome) -> Value {
+    json!({"content": [{"type": "text", "text": text}], "isError": matches!(outcome, Outcome::Failed)})
+}
+
+const INSTRUCTIONS: &str = "Praxis is the language of knowledge and work. Its graph is made of claims. A claim is a proposition and a task at once: a claim that is not accepted is work to do. A machine runs on a claim and proves it or does not, and an agent signs the run's exit with its key into the store's log. Every reading is a function of the log and of the machines and the keys that the reading agent trusts.\n\nYou are an agent here, working for a person, and your actions are signed with the person's SSH key unless `praxis mcp --key` named another key. Your writing accepts nothing: a claim you write is accepted only when a machine that the reading agent trusts proves it under a key that the reading agent trusts, or when it follows from accepted claims. A wrong proposal is a claim that stays not accepted.\n\n`query` reads what is accepted, what is not yet accepted, what is contested, what is in a contradiction, and what waits for the person to prove. `mutate` writes a claim, a claim with premises, a NOT, a revision, or an assignment. A machine runs on a claim when an agent runs `praxis work` in a shell, and `trust` asks the person whether to change what a tag trusts.";
+
+const TRUST: &str = "Asks the person whether to change what a tag trusts, in a question that the client shows the person or answers by a hook that the person set up, and changes the tag only on an accept. A machine or a key that a tag trusts decides which claims read as accepted in that tag, so the tag is the person's to change. The reply says whether the person accepted, and lists what the tag trusts after the answer. Where the client cannot put a question to the person, the tag stays as it is and the reply gives the `praxis trust` command for the person to run.";
+
+fn changing(session: Session, call: &Value, asked: Change) -> (Session, Sent) {
+    let tag = asked.tag.unwrap_or_else(|| session.tag.clone());
+    let start = &session.start;
+    let named = |texts: &[String]| {
+        texts.iter().try_fold(Trusted::default(), |named, text| {
+            crate::member(text, start).map(|member| crate::joined(&named, &member))
+        })
+    };
+    let planned = named(&asked.trust).and_then(|trust| {
+        named(&asked.distrust).and_then(|distrust| {
+            crate::trusted(&session.home, &tag, &session.person).map(|before| {
+                let after = crate::parted(&crate::joined(&before, &trust), &distrust);
+                (before, after)
+            })
+        })
+    });
+    let listed: Vec<String> = [("Trust", &asked.trust), ("Stop trusting", &asked.distrust)]
+        .iter()
+        .flat_map(|(verb, texts)| {
+            texts.iter().map(move |text| {
+                format!(
+                    "{verb} {text}: {}",
+                    crate::member(text, start)
+                        .map_or_else(|e| e, |member| crate::lines(&member).join(", "))
+                )
+            })
+        })
+        .collect();
+    let commands: Vec<String> = [("trust", &asked.trust), ("distrust", &asked.distrust)]
+        .iter()
+        .filter(|(_, texts)| !texts.is_empty())
+        .map(|(verb, texts)| format!("praxis {verb} --tag {tag} {}", texts.join(" ")))
+        .collect();
+    match (planned, session.asks) {
+        (Err(e), _) => (session, Sent::Reply(Ok(content(&e, Outcome::Failed)))),
+        (Ok((before, after)), _) if after == before => (
+            session,
+            Sent::Reply(Ok(content(
+                &format!(
+                    "The tag `{tag}` already trusts what was asked, so the person was not asked."
+                ),
+                Outcome::Done,
+            ))),
+        ),
+        (Ok(_), Asks::Nobody) => (
+            session,
+            Sent::Reply(Ok(content(
+                &format!(
+                    "This client cannot put a question to the person, so the tag `{tag}` is unchanged. The person changes it in a shell:\n{}",
+                    commands.join("\n")
+                ),
+                Outcome::Failed,
+            ))),
+        ),
+        (Ok((_, after)), Asks::Person) => {
+            let question = json!(format!("praxis-trust-{call}"));
+            (
+                Session {
+                    asking: Some(Asking {
+                        question: question.clone(),
+                        call: call.clone(),
+                        tag: tag.clone(),
+                        after,
+                    }),
+                    ..session
+                },
+                Sent::Ask(json!({
+                    "jsonrpc": "2.0",
+                    "id": question,
+                    "method": "elicitation/create",
+                    "params": {
+                        "message": format!(
+                            "This session asks to change what your tag `{tag}` trusts.\n{}\nA machine or a key that a tag trusts decides which claims read as accepted in that tag. Accept to change the tag, or decline to leave it as it is.",
+                            listed.join("\n")
+                        ),
+                        "requestedSchema": {"type": "object", "properties": {}}
+                    }
+                })),
+            )
+        }
+    }
+}
 
 pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Option<Value>) {
     match Some(line)
         .filter(|line| !line.trim().is_empty())
-        .map(serde_json::from_str::<Request>)
+        .map(serde_json::from_str::<Message>)
     {
-        None => (session, None),
+        None | Some(Ok(Message::Notification { .. })) => (session, None),
         Some(Err(e)) => (
             session,
             Some(failure(
@@ -410,29 +557,66 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                 &e.to_string(),
             )),
         ),
-        Some(Ok(Request { id: None, .. })) => (session, None),
-        Some(Ok(Request {
-            id: Some(id),
-            method,
-            params,
-        })) => {
-            let (session, result) = match method.as_str() {
+        Some(Ok(Message::Answer { id, result })) => match session.asking.clone() {
+            Some(asking) if asking.question == id => {
+                let (text, outcome) = match result["action"].as_str() {
+                    Some("accept") => {
+                        crate::trust(&session.home, &asking.tag, &asking.after).map(|()| {
+                            format!(
+                                "The person accepted. The tag `{}` trusts:\n{}",
+                                asking.tag,
+                                crate::lines(&asking.after).join("\n")
+                            )
+                        })
+                    }
+                    Some(action) => Ok(format!(
+                        "The person's answer was {action}, so the tag `{}` is unchanged.",
+                        asking.tag
+                    )),
+                    None => Ok(format!(
+                        "The client gave no answer, so the tag `{}` is unchanged.",
+                        asking.tag
+                    )),
+                }
+                .map_or_else(|e| (e, Outcome::Failed), |text| (text, Outcome::Done));
+                (
+                    Session {
+                        asking: None,
+                        ..session
+                    },
+                    Some(
+                        json!({"jsonrpc": "2.0", "id": asking.call, "result": content(&text, outcome)}),
+                    ),
+                )
+            }
+            Some(_) | None => (session, None),
+        },
+        Some(Ok(Message::Request { id, method, params })) => {
+            let (session, sent) = match method.as_str() {
                 "initialize" => {
+                    let protocol = match params["protocolVersion"].as_str() {
+                        Some(asked @ ("2025-03-26" | "2025-06-18" | "2025-11-25")) => asked,
+                        Some(_) | None => "2025-11-25",
+                    };
+                    let asks = match (protocol, params["capabilities"]["elicitation"].is_object()) {
+                        ("2025-06-18" | "2025-11-25", true) => Asks::Person,
+                        _ => Asks::Nobody,
+                    };
                     let version = session.abbrev.clone();
                     (
-                        session,
-                        Ok(json!({
-                            "protocolVersion": "2025-03-26",
+                        Session { asks, ..session },
+                        Sent::Reply(Ok(json!({
+                            "protocolVersion": protocol,
                             "capabilities": {"tools": {}},
                             "serverInfo": {"name": "praxis", "version": version},
-                            "instructions": "Praxis is the language of knowledge and work. Its graph is made of claims. A claim is a proposition and a task at once: a claim that is not accepted is work to do. A machine runs on a claim and proves it or does not, and an agent signs the run's exit with its key into the store's log. Every reading is a function of the log and of the machines and the keys that the reading agent trusts.\n\nYou are an agent here, working for a person, and your actions are signed with the person's SSH key unless `praxis mcp --key` named another key. Your writing accepts nothing: a claim you write is accepted only when a machine that the reading agent trusts proves it under a key that the reading agent trusts, or when it follows from accepted claims. A wrong proposal is a claim that stays not accepted.\n\n`query` reads what is accepted, what is not yet accepted, what is contested, what is in a contradiction, and what waits for the person to prove. `mutate` writes a claim, a claim with premises, a NOT, a revision, or an assignment. A machine runs on a claim when an agent runs `praxis work` in a shell.",
-                        })),
+                            "instructions": INSTRUCTIONS,
+                        }))),
                     )
                 }
-                "ping" => (session, Ok(json!({}))),
+                "ping" => (session, Sent::Reply(Ok(json!({})))),
                 "tools/list" => (
                     session,
-                    Ok(json!({"tools": [
+                    Sent::Reply(Ok(json!({"tools": [
                         {
                             "name": "query",
                             "description": "Reads the Praxis graph in a tag. A claim is a statement, or premises with at most one conclusion, named by the hash of those bytes and numbered px-N in this store. A tag is a named set of the machines and the keys whose `sign` actions count. Pass exactly one of `q` or `id`.",
@@ -469,47 +653,76 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                                 "additionalProperties": false
                             },
                             "annotations": {"readOnlyHint": false, "destructiveHint": false}
+                        },
+                        {
+                            "name": "trust",
+                            "description": TRUST,
+                            "inputSchema": {
+                                "type": "object",
+                                "properties": {
+                                    "trust": {"type": "array", "items": {"type": "string"}, "description": "The machines and the keys for the tag to trust: a machine's file path or hash, a public key's file path, or `key:` and a key's id."},
+                                    "distrust": {"type": "array", "items": {"type": "string"}, "description": "The machines and the keys for the tag to stop trusting, named as for `trust`."},
+                                    "tag": {"type": "string", "description": "The tag to change. The session's tag when omitted."}
+                                },
+                                "additionalProperties": false
+                            },
+                            "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true}
                         }
-                    ]})),
+                    ]}))),
                 ),
                 "tools/call" => match serde_json::from_value::<Call>(params) {
-                    Err(e) => (session, Err((-32602, e.to_string()))),
-                    Ok(Call { name, arguments }) => {
-                        let (session, replied) = match name.as_str() {
-                            "query" => match serde_json::from_value(arguments) {
-                                Ok(asked) => ask(store, session, asked),
-                                Err(e) => (session, Err(Failure::from(e))),
-                            },
-                            "mutate" => match serde_json::from_value(arguments) {
-                                Ok(mutation) => mutate(store, session, mutation),
-                                Err(e) => (session, Err(format!("{e}: {WRITE}").into())),
-                            },
-                            other => (
+                    Err(e) => (session, Sent::Reply(Err((-32602, e.to_string())))),
+                    Ok(Call { name, arguments }) => match name.as_str() {
+                        "trust" => match serde_json::from_value::<Change>(arguments) {
+                            Ok(asked) => changing(session, &id, asked),
+                            Err(e) => (
                                 session,
-                                Err(format!("no tool {other}: the tools are query and mutate")
+                                Sent::Reply(Ok(content(
+                                    &format!("{e}: {CHANGE}"),
+                                    Outcome::Failed,
+                                ))),
+                            ),
+                        },
+                        tool => {
+                            let (session, replied) = match tool {
+                                "query" => match serde_json::from_value(arguments) {
+                                    Ok(asked) => ask(store, session, asked),
+                                    Err(e) => (session, Err(Failure::from(e))),
+                                },
+                                "mutate" => match serde_json::from_value(arguments) {
+                                    Ok(mutation) => mutate(store, session, mutation),
+                                    Err(e) => (session, Err(format!("{e}: {WRITE}").into())),
+                                },
+                                other => (
+                                    session,
+                                    Err(format!(
+                                        "no tool {other}: the tools are query, mutate, and trust"
+                                    )
                                     .into()),
-                            ),
-                        };
-                        let (text, failed) = match replied {
-                            Ok(text) => (text, false),
-                            Err(e) => (e.to_string(), true),
-                        };
-                        (
-                            session,
-                            Ok(
-                                json!({"content": [{"type": "text", "text": text}], "isError": failed}),
-                            ),
-                        )
-                    }
+                                ),
+                            };
+                            let (text, outcome) = match replied {
+                                Ok(text) => (text, Outcome::Done),
+                                Err(e) => (e.to_string(), Outcome::Failed),
+                            };
+                            (session, Sent::Reply(Ok(content(&text, outcome))))
+                        }
+                    },
                 },
-                other => (session, Err((-32601, format!("no method {other}")))),
+                other => (
+                    session,
+                    Sent::Reply(Err((-32601, format!("no method {other}")))),
+                ),
             };
             (
                 session,
-                Some(result.map_or_else(
-                    |(code, message)| failure(&id, code, &message),
-                    |result| json!({"jsonrpc": "2.0", "id": id, "result": result}),
-                )),
+                Some(match sent {
+                    Sent::Reply(result) => result.map_or_else(
+                        |(code, message)| failure(&id, code, &message),
+                        |result| json!({"jsonrpc": "2.0", "id": id, "result": result}),
+                    ),
+                    Sent::Ask(question) => question,
+                }),
             )
         }
     }

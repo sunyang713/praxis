@@ -77,4 +77,4 @@ The machines are files in the install's folder `libexec/praxis/`; pass a machine
 | `oracle` | `libexec/praxis/oracle` | any claim, by asking a model about the statements alone; it proves a claim only when the model is sure |
 | the person's machine | none: the hash in each reply's first line | any claim, by showing the claim to the person at a terminal and asking |
 
-`mutate` writes an assignment to a machine that the person's tag does not trust, and the reply gives the `praxis trust` command that trusts the machine. `praxis work` runs the machine once the tag trusts it, so give that command to the person in your report.
+`mutate` writes an assignment to a machine that the person's tag does not trust, and the reply names the machine. `praxis work` runs the machine once the tag trusts it, so ask the person with the tool `trust`, `trust {trust: ["<the machine>"]}`, which shows the person a dialog and changes the tag only when the person accepts.

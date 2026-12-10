@@ -13,7 +13,7 @@ The what-if machine is the file `libexec/praxis/what-if` beside the `bin/` folde
 
 1. If the claim is not in the store, write it: `praxis claim "<statement>"`.
 2. Assign the what-if machine to the claim: `praxis assign <claim> <what-if>`.
-3. Add the what-if machine, and each machine that the person's own tag trusts, to the tag `what-if`: `praxis trust --tag what-if <what-if> <each machine of the person's tag>`.
+3. Add the what-if machine, and each machine that the person's own tag trusts, to the tag `what-if`, with the Praxis tool `trust`, which asks the person and changes the tag only when the person accepts: `trust {tag: "what-if", trust: ["<what-if>", <each machine of the person's tag>]}`.
 4. Run the work in the tag `what-if`: `praxis work --tag what-if`. The what-if machine proves the claim, and each claim that the proof makes ready runs.
 5. Read what the what-if makes worse: `praxis diff --with what-if`. Each claim newly in a contradiction is printed with the NOT, its cause, and its provenance down to the claim that the what-if machine proved.
 
@@ -25,10 +25,9 @@ A revision counts in each tag that trusts the key that signed the revision, so a
 ssh-keygen -t ed25519 -N '' -f <folder>/what-if-key
 praxis revise --key <folder>/what-if-key "<statement>" --revises <claim>
 praxis assign --key <folder>/what-if-key <the revision> <what-if>
-praxis trust --tag what-if <folder>/what-if-key.pub <what-if> <each machine of the person's tag>
-praxis work --tag what-if
-praxis diff --with what-if
 ```
+
+Ask the person with the tool `trust`, `trust {tag: "what-if", trust: ["<folder>/what-if-key.pub", "<what-if>", <each machine of the person's tag>]}`, then run `praxis work --tag what-if` and `praxis diff --with what-if`.
 
 ## What a what-if leaves
 

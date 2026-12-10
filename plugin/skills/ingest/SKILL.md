@@ -50,12 +50,7 @@ Run each command of the steps in a shell, in the folder whose store the person u
    praxis claim --premise <proposition 1> --premise <proposition 2> ... --conclusion <document>
    praxis assign <that claim> <entails>
    ```
-5. Read the document under a what-if: assign the what-if machine to the document's claim, and add the machines to the tag `what-if`:
-   ```sh
-   praxis assign <document> <what-if>
-   praxis trust --tag what-if <what-if> <entails> <solver>
-   ```
-   The tag `what-if` reads the document as accepted, and the person's own tag, which leaves the what-if machine out, reads the document as not accepted.
+5. Read the document under a what-if: assign the what-if machine to the document's claim with `praxis assign <document> <what-if>`, and add the machines to the tag `what-if` with the Praxis tool `trust`, `trust {tag: "what-if", trust: ["<what-if>", "<entails>", "<solver>"]}`, which asks the person and changes the tag only when the person accepts. The tag `what-if` reads the document as accepted, and the person's own tag, which leaves the what-if machine out, reads the document as not accepted.
 6. Run the work on the document's claims in the tag `what-if`: `praxis work --tag what-if '(union (image (converse premise) "<document>") (image (converse conclusion) "<document>"))'`. The machines check each proposition against the document, and the propositions together against the document. The query leaves out the pairs' claims of an earlier document, which may still wait to run.
 7. Correct the propositions:
    - If a machine did not prove a claim `{document} ⇒ proposition`, the document does not state that proposition as written. Revise the proposition to what the document states, with `praxis revise "<proposition>" --revises <proposition>`. Each claim that names the proposition as a premise is built again with the revision, and every assignment of the claim it was built from applies to it.
@@ -86,8 +81,8 @@ The search is the fast check of the propositions against the store: one NOT over
 1. Make the search's key and tag, once for each folder. The tag starts with the person's key and machine, and the command adds the machines of the tag `what-if` and the search's key:
    ```sh
    ssh-keygen -t ed25519 -N '' -f <folder>/search-key
-   praxis trust --tag search <what-if> <entails> <solver> <folder>/search-key.pub
    ```
+   Then ask the person with the tool `trust`: `trust {tag: "search", trust: ["<what-if>", "<entails>", "<solver>", "<folder>/search-key.pub"]}`.
 2. To check a set of claims X, write the NOT of X under the search's key, assign both machines to it, run them, and read whether the tag `search` accepts the NOT:
    ```sh
    praxis claim --key <folder>/search-key --premise <x1> --premise <x2> ...

@@ -1,6 +1,6 @@
 ---
 name: work
-description: Set up Praxis for a first session, and run the machines on the claims assigned to them so that each claim is proved or not proved. Use at the start of a session that uses Praxis, after writing claims and assignments, when the person asks to check or prove what is in the store, or when a reply names a `praxis trust` command.
+description: Set up Praxis for a first session, and run the machines on the claims assigned to them so that each claim is proved or not proved. Use at the start of a session that uses Praxis, after writing claims and assignments, when the person asks to check or prove what is in the store, or when a reply says that a tag does not trust a machine.
 ---
 
 # The loop of work
@@ -12,12 +12,11 @@ An assignment asks that a machine, a program that proves a claim or does not, ru
 Run each command of this section in a shell. The machines that Praxis installs are files in the folder `libexec/praxis/` beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints. In the commands, `<entails>`, `<solver>`, `<oracle>`, and `<what-if>` stand for the paths of the files of those names in that folder.
 
 1. Check the key: run `praxis query accepted`. If the command fails because none of the key files that Praxis reads is in `~/.ssh`, tell the person to make a key with `ssh-keygen -t ed25519` in a terminal of their own, or with `! ssh-keygen -t ed25519` in Claude Code, and wait until the person has made it. The person makes the key in `~/.ssh`; you give the command.
-2. Trust the starter machines in the person's own tag, `default`, and in the tag `what-if`:
-   ```sh
-   praxis trust <entails> <solver> <oracle>
-   praxis trust --tag what-if <what-if> <entails> <solver> <oracle>
-   ```
-   Each command prints the tag's machines and keys. A new tag starts with the person's key and the person's own machine, the machine that asks the person, so the one machine of the output that is not a file of the command is the person's machine. Keep its hash for the claims that wait for the person.
+2. Trust the starter machines in the person's own tag, `default`, and in the tag `what-if`, with the Praxis tool `trust`. The tool asks the person in a dialog, and changes a tag only when the person accepts:
+   - `trust {trust: ["<entails>", "<solver>", "<oracle>"]}`
+   - `trust {tag: "what-if", trust: ["<what-if>", "<entails>", "<solver>", "<oracle>"]}`
+
+   Each reply says whether the person accepted, and lists the tag's machines and keys. A new tag starts with the person's key and the person's own machine, the machine that asks the person, so the one machine of the list that is not a file of the call is the person's machine. Keep its hash for the claims that wait for the person. If the reply says that the client cannot ask the person, give the person the commands that the reply names, to run in a terminal.
 3. Run the work: `praxis work`, then `praxis work --tag what-if`.
 
 | Machine | Proves |
