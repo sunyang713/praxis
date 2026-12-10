@@ -1,6 +1,7 @@
 mod canvas;
 mod log;
 mod source;
+mod work;
 mod world;
 
 use canvas::Show;
@@ -397,6 +398,33 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                 }),
             )
         }
+        (true, "/work", _) => html(
+            stream,
+            now(served, &tag, &toggled).and_then(|seen| {
+                let scope = param("mine").map_or(work::Scope::All, |_| work::Scope::Mine);
+                let (title, body) = work::page(
+                    &seen.read,
+                    &tag,
+                    &keep,
+                    served.me.as_ref().ok().map(|me| me.id.as_str()),
+                    scope,
+                );
+                shell(
+                    served,
+                    &seen,
+                    &Page {
+                        class: "work",
+                        tag: &tag,
+                        search: "",
+                        keep: &keep,
+                        toggled: &toggled,
+                        title,
+                        body,
+                        tagged: &|other| format!("/work?tag={}", encode(other)),
+                    },
+                )
+            }),
+        ),
         (true, "/source", _) => html(
             stream,
             now(served, &tag, &toggled).and_then(|seen| {
@@ -1108,6 +1136,7 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
         ("/", ["list", "claim"], "claims"),
         ("/source", ["sources", "sources"], "sources"),
         ("/log", ["log", "log"], "the log"),
+        ("/work", ["work", "work"], "the work"),
     ]
     .iter()
     .map(|(path, classes, words)| {
@@ -1642,6 +1671,37 @@ body.sources main { padding: 10px 22px 30px; }
 .nots li { padding: 3px 8px; border-radius: 6px; border-left: 3px solid var(--tone, var(--faint));
   background: color-mix(in srgb, var(--tone, var(--faint)) 8%, transparent); }
 .card .tally { margin-top: 2px; }
+body.work main { padding: 0 22px 24px; }
+body.work .trail { padding: 6px 0; margin-bottom: 4px; }
+.intro { display: flex; gap: 16px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.intro .note { margin: 0; max-width: 820px; }
+.intro .toggle { margin: 0; flex: none; }
+.board { display: grid; grid-template-columns: repeat(5, minmax(230px, 1fr)); gap: 14px; overflow-x: auto; align-items: start; }
+.lane { display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 230px); padding: 10px 10px 4px;
+  border-radius: 12px; background: color-mix(in srgb, var(--ink) 4%, var(--paper)); border: 1px solid var(--hair);
+  border-top: 4px solid var(--tone, var(--faint)); }
+.lane.ready { --tone: var(--good); }
+.lane.running { --tone: var(--ink); }
+.lane.waiting { --tone: var(--warning); }
+.lane.refused { --tone: var(--critical); }
+.lane h2 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 2px; font: 600 13px var(--sans); }
+.lane h2 b { font: 600 15px var(--sans); font-variant-numeric: tabular-nums; }
+.lane > .note { margin: 4px 2px 8px; font-size: 11px; }
+.jobs { display: grid; gap: 6px; overflow: auto; padding-bottom: 8px; }
+.jobs:empty::before { content: "None at present."; padding: 2px 4px 6px; color: var(--muted); font-size: 11.5px; font-style: italic; }
+.job { padding: 7px 9px; border-radius: 8px; background: var(--surface); border: 1px solid var(--hair); }
+.job .head { justify-content: space-between; gap: 6px; }
+.job .px:hover, .waits a:hover { text-decoration: underline; }
+.job .text { margin: 4px 0 0; font: 12.5px/1.35 var(--serif); display: -webkit-box; -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical; overflow: hidden; }
+.machines { display: flex; flex-wrap: wrap; gap: 3px; justify-content: flex-end; }
+.machine { display: inline-flex; gap: 2px; align-items: center; padding: 0 5px; border-radius: 999px; font: 9.5px var(--mono);
+  color: var(--muted); border: 1px solid var(--hair); }
+.machine.accepted { color: var(--good); border-color: color-mix(in srgb, var(--good) 45%, transparent); }
+.machine.rejected { color: var(--critical); border-color: color-mix(in srgb, var(--critical) 45%, transparent); }
+.machine.leased { color: var(--ink); border-color: var(--ink); }
+.machine.yours { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.waits { margin: 4px 0 0; color: var(--muted); font: 10.5px var(--mono); }
 .untrusted { padding: 6px 9px; border-radius: 7px; border-left: 3px solid var(--warning);
   background: color-mix(in srgb, var(--warning) 10%, transparent); color: var(--ink); }
 .claims { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 2px 0 8px; font: 11.5px var(--mono); }

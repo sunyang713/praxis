@@ -29,7 +29,9 @@ pub const COMMANDS: [(&str, &str, &str); 13] = [
          appears when it is written, and the page names each action, the key that signed it, and \
          what it changed. A source's page shows a source of prose beside its propositions, each \
          with its reading, whether a machine proved that the source states it, and the NOTs it is \
-         under.\n\n  \
+         under. The work's page sorts each claim that is not accepted by where its work stands: \
+         no machine assigned, waiting on premises, ready to run, running under a lease, or signed \
+         by every machine and proved by none.\n\n  \
          praxis view\n\n\
          Each count is a query, and so is each direction from a claim, and the page shows the \
          query beside it. A \
