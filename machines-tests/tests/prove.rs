@@ -31,15 +31,20 @@ fn model(name: &str, reply: &str) -> PathBuf {
     std::fs::write(
         &claude,
         format!(
-            "#!/bin/sh\ndir=\"$(/usr/bin/dirname \"$0\")\"\n\
+            "#!/bin/sh\ndir=\"$(dirname \"$0\")\"\n\
              for arg in \"$@\"; do echo \"$arg\"; done >\"$dir/args\"\n\
-             /bin/cat >\"$dir/asked\"\n/bin/pwd >\"$dir/cwd\"\n\
-             [ -f work.rs ] && /bin/cat work.rs >\"$dir/seen\"\n{reply}\n"
+             cat >\"$dir/asked\"\npwd >\"$dir/cwd\"\n\
+             [ -f work.rs ] && cat work.rs >\"$dir/seen\"\n{reply}\n"
         ),
     )
     .unwrap();
     std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o700)).unwrap();
     dir
+}
+
+fn searched(fake: &Path, path: &std::ffi::OsStr) -> std::ffi::OsString {
+    std::env::join_paths(std::iter::once(fake.to_path_buf()).chain(std::env::split_paths(path)))
+        .unwrap()
 }
 
 enum Answer {
@@ -80,9 +85,10 @@ fn run(machine: &str, path: impl AsRef<std::ffi::OsStr>, context: &str) -> (Opti
 
 #[test]
 fn entails_asks_the_model_with_no_tools_and_reads_whether_it_proved_from_the_replys_schema() {
+    let path = std::env::var_os("PATH").unwrap();
     let proving = model("proving", &replied(Answer::Proved));
     assert_eq!(
-        run(ENTAILS, &proving, GIVES),
+        run(ENTAILS, searched(&proving, &path), GIVES),
         (
             Some(0),
             "3 and 4 share no factor\nproved\nclaude-haiku-5-5 at low effort: 1300 ms, turns 2\n"
@@ -112,14 +118,20 @@ fn entails_asks_the_model_with_no_tools_and_reads_whether_it_proved_from_the_rep
         serde_json::json!({"type": "boolean"})
     );
     let unproving = model("unproving", &replied(Answer::NotProved));
-    assert_eq!(run(ENTAILS, &unproving, GIVES).0, Some(1));
+    assert_eq!(run(ENTAILS, searched(&unproving, &path), GIVES).0, Some(1));
 }
 
 #[test]
 fn entails_asks_of_a_not_whether_its_premises_can_all_be_true() {
+    let path = std::env::var_os("PATH").unwrap();
     let unproving = model("not", &replied(Answer::NotProved));
     assert_eq!(
-        run(ENTAILS, &unproving, "premise 6\nx is 2premise 6\nx is 3").0,
+        run(
+            ENTAILS,
+            searched(&unproving, &path),
+            "premise 6\nx is 2premise 6\nx is 3"
+        )
+        .0,
         Some(1)
     );
     let asked = std::fs::read_to_string(unproving.join("asked")).unwrap();
@@ -132,14 +144,15 @@ fn entails_asks_of_a_not_whether_its_premises_can_all_be_true() {
 
 #[test]
 fn entails_gives_nothing_to_sign_on_a_claim_with_no_premises_and_asks_no_model() {
+    let path = std::env::var_os("PATH").unwrap();
     let proving = model("unasked", &replied(Answer::Proved));
     assert_eq!(
-        run(ENTAILS, &proving, "statement 9\n2 + 2 = 4"),
+        run(ENTAILS, searched(&proving, &path), "statement 9\n2 + 2 = 4"),
         (Some(2), "entails proves a claim with premises\n".to_owned())
     );
     assert!(!proving.join("asked").exists());
     assert_eq!(
-        run(ENTAILS, &proving, "premise 99\nshort\n").0,
+        run(ENTAILS, searched(&proving, &path), "premise 99\nshort\n").0,
         Some(2),
         "a context off the grammar is no claim"
     );
@@ -147,6 +160,7 @@ fn entails_gives_nothing_to_sign_on_a_claim_with_no_premises_and_asks_no_model()
 
 #[test]
 fn a_run_whose_model_gives_no_answer_gives_nothing_to_sign() {
+    let path = std::env::var_os("PATH").unwrap();
     [
         ("exited", format!("{}\nexit 1", replied(Answer::Proved))),
         (
@@ -159,7 +173,7 @@ fn a_run_whose_model_gives_no_answer_gives_nothing_to_sign() {
     ]
     .iter()
     .for_each(|(name, reply)| {
-        let (code, trace) = run(ENTAILS, model(name, reply), GIVES);
+        let (code, trace) = run(ENTAILS, searched(&model(name, reply), &path), GIVES);
         assert!(
             code == Some(2) && trace.contains("no answer: claude"),
             "{name}: {code:?} {trace}"
@@ -170,14 +184,18 @@ fn a_run_whose_model_gives_no_answer_gives_nothing_to_sign() {
     let (code, trace) = run(ENTAILS, &none, GIVES);
     assert!(
         code == Some(2) && trace.starts_with("entails: "),
-        "{code:?} {trace}"
+        "a PATH whose one folder contains no claude: {code:?} {trace}"
     );
 }
 
 #[test]
 fn oracle_asks_the_model_with_no_tools_of_a_claim_with_a_statement() {
+    let path = std::env::var_os("PATH").unwrap();
     let proving = model("oracle", &replied(Answer::Proved));
-    assert_eq!(run(ORACLE, &proving, "statement 9\n2 + 2 = 4").0, Some(0));
+    assert_eq!(
+        run(ORACLE, searched(&proving, &path), "statement 9\n2 + 2 = 4").0,
+        Some(0)
+    );
     let asked = std::fs::read_to_string(proving.join("asked")).unwrap();
     assert!(
         asked.contains("what the claim states is so") && asked.ends_with("\n\nClaim: 2 + 2 = 4\n"),
@@ -188,9 +206,9 @@ fn oracle_asks_the_model_with_no_tools_of_a_claim_with_a_statement() {
             .unwrap()
             .contains("\n--tools\n\n--restricted\n--safe-mode\n")
     );
-    assert_eq!(run(ORACLE, &proving, GIVES).0, Some(0));
+    assert_eq!(run(ORACLE, searched(&proving, &path), GIVES).0, Some(0));
     assert_eq!(
-        run(ORACLE, &proving, "conclusion 1\nc"),
+        run(ORACLE, searched(&proving, &path), "conclusion 1\nc"),
         (
             Some(2),
             "oracle proves a statement, premises with a conclusion, or a NOT\n".to_owned()
@@ -216,7 +234,7 @@ fn solving(dir: &Path, said: &str) {
     let z3 = dir.join("z3");
     std::fs::write(
         &z3,
-        format!("#!/bin/sh\n/bin/cat >\"$(/usr/bin/dirname \"$0\")/script\"\nprintf '{said}'\n"),
+        format!("#!/bin/sh\ncat >\"$(dirname \"$0\")/script\"\nprintf '{said}'\n"),
     )
     .unwrap();
     std::fs::set_permissions(&z3, std::fs::Permissions::from_mode(0o700)).unwrap();
@@ -224,12 +242,17 @@ fn solving(dir: &Path, said: &str) {
 
 #[test]
 fn solver_asks_for_a_translation_and_proves_a_not_whose_assertions_the_solver_cannot_satisfy() {
+    let path = std::env::var_os("PATH").unwrap();
     let dir = model(
         "solver-not",
         &translated("(declare-const x Int)", &["(= x 2)", "(= x 3)"]),
     );
     solving(&dir, "unsat\\n(s1 s2)\\n");
-    let (code, trace) = run(SOLVER, &dir, "premise 6\nx is 2premise 6\nx is 3");
+    let (code, trace) = run(
+        SOLVER,
+        searched(&dir, &path),
+        "premise 6\nx is 2premise 6\nx is 3",
+    );
     assert!(
         code == Some(0)
             && trace.starts_with(
@@ -252,6 +275,7 @@ fn solver_asks_for_a_translation_and_proves_a_not_whose_assertions_the_solver_ca
 
 #[test]
 fn solver_denies_the_conclusion_and_does_not_prove_a_claim_the_solver_can_satisfy() {
+    let path = std::env::var_os("PATH").unwrap();
     let dir = model(
         "solver-gives",
         &translated("(declare-const y Int)", &["(> y 1)", "(< y 9)", "(= y 4)"]),
@@ -259,7 +283,7 @@ fn solver_denies_the_conclusion_and_does_not_prove_a_claim_the_solver_can_satisf
     solving(&dir, "sat\\n(error \"unsat core is not available\")\\n");
     let (code, trace) = run(
         SOLVER,
-        &dir,
+        searched(&dir, &path),
         &[
             record("premise", "y is above 1"),
             record("premise", "y is below 9"),
@@ -280,6 +304,7 @@ fn solver_denies_the_conclusion_and_does_not_prove_a_claim_the_solver_can_satisf
 
 #[test]
 fn solver_gives_nothing_to_sign_on_an_error_before_the_result_a_short_translation_or_no_premises() {
+    let path = std::env::var_os("PATH").unwrap();
     let not = "premise 6\nx is 2premise 6\nx is 3";
     let erred = model(
         "solver-erred",
@@ -289,13 +314,13 @@ fn solver_gives_nothing_to_sign_on_an_error_before_the_result_a_short_translatio
         &erred,
         "(error \"line 4 column 20: invalid assert command\")\\nunsat\\n(s2)\\n",
     );
-    assert_eq!(run(SOLVER, &erred, not).0, Some(2));
+    assert_eq!(run(SOLVER, searched(&erred, &path), not).0, Some(2));
     let short = model("solver-short", &translated("", &["(= 1 2)"]));
     solving(&short, "unsat\\n(s1)\\n");
-    assert_eq!(run(SOLVER, &short, not).0, Some(2));
+    assert_eq!(run(SOLVER, searched(&short, &path), not).0, Some(2));
     assert!(!short.join("script").exists(), "z3 is not asked");
     assert_eq!(
-        run(SOLVER, &short, "statement 9\n2 + 2 = 4"),
+        run(SOLVER, searched(&short, &path), "statement 9\n2 + 2 = 4"),
         (Some(2), "solver proves a claim with premises\n".to_owned())
     );
 }
@@ -339,11 +364,6 @@ fn repository(name: &str) -> (PathBuf, [(String, String); 2]) {
     let first = committed("fn run() {}\n");
     let second = committed("fn run() { lease(); }\n");
     (dir, [first, second])
-}
-
-fn searched(fake: &Path, path: &std::ffi::OsStr) -> std::ffi::OsString {
-    std::env::join_paths(std::iter::once(fake.to_path_buf()).chain(std::env::split_paths(path)))
-        .unwrap()
 }
 
 #[test]
