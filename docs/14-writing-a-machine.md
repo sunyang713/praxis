@@ -108,4 +108,4 @@ The store contains the bytes it was given, and an edit to the file makes another
 
 ## What a run covers
 
-A run covers what the machine read. A machine that computes from its context alone gives the same exit to every agent that runs it, as a calculator does. A machine that reads a source, such as a repository or a web page, proves a claim whose premise is the source's statement of one version. When the source moves, the agent that follows the source writes the later version as a revision of the earlier one, and the revision starts the work again. [Git](13-git.md) shows the case of a commit.
+A run covers what the machine read. A machine that computes from its context alone gives the same exit to every agent that runs it, as a calculator does. A machine that reads a source, such as a repository or a web page, proves a claim whose premise is the source's statement of one version. When the source moves, the agent that tracks the source writes the later version as a revision of the earlier one, and the revision starts the work again. [Git](13-git.md) shows the case of a commit.

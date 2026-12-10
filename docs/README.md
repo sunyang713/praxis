@@ -36,7 +36,7 @@ Each guide gives the steps of one task.
 
 ## Strategies
 
-Each strategy is a pattern of writes and reads that an agent chooses to follow. Praxis builds in no strategy: SPEC's [The agent's own choices](../SPEC.md#the-agents-own-choices) says that the search is the agent's own.
+Each strategy is a pattern of writes and reads that an agent chooses to use. Praxis builds in no strategy: SPEC's [The agent's own choices](../SPEC.md#the-agents-own-choices) says that the search is the agent's own.
 
 - 16 [The search for a NOT of three or more](16-search.md): a NOT over many claims, worked under a key kept for the search and halved to a minimal NOT, from which no claim can be left out; and one NOT of a new claim and the whole store, the fast check of where the claim joins.
 - 17 [Two machines on one claim](17-two-machines.md): `entails` and `solver` on each NOT, where they disagree, and comparing a machine with its revision.

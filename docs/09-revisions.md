@@ -77,7 +77,7 @@ A claim that a revision revises is revised, and a claim that is not revised is c
 
 Restating an earlier claim gives that earlier claim, because the same bytes are the same claim, so a restatement leaves the later claim current. To go back so that the later claim reads revised, write a new claim that names its own version, such as "the fleet has 100 nodes under scaling order 12".
 
-The earlier claim keeps every accept it had. Accepted among every claim, `(accepted *)`, reads no revision, so that reading never shrinks as actions are added, while the reading among the current claims follows the revisions.
+The earlier claim keeps every accept it had. Accepted among every claim, `(accepted *)`, reads no revision, so that reading never shrinks as actions are added, while the reading among the current claims changes with the revisions.
 
 ## The work a revision starts
 

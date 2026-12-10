@@ -43,7 +43,7 @@ Each arrow is labeled with what it does: a command writes to the store's log or 
 | `praxis trust <machine or key>...` | Adds machines and keys to a tag, a named set of the machines and the keys you trust |
 | `praxis distrust <machine or key>...` | Removes machines and keys from a tag |
 
-For `trust` and `distrust`, name a machine by the machine's file or hash, and a key by the key's file or by `key:` followed by the key's id.
+For `trust` and `distrust`, name a machine by the machine's file or hash, and a key by the key's file or by `key:` and then the key's id.
 
 ## Reading
 

@@ -42,7 +42,7 @@ A `revise` action, the entry of a store's log that records a revision, names a r
 
 ## Exit codes, signatures, and termination
 
-A machine's exit codes and an action's signature follow existing standards, and a run's time limit follows from Turing's result on termination.
+A machine's exit codes and an action's signature use existing standards, and a run's time limit comes from Turing's result on termination.
 
 A machine's exit codes are those of `test`, for which [POSIX](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/test.html) states "The following exit values shall be returned": 0, "expression evaluated to true"; 1, "expression evaluated to false or expression was missing"; and more than 1, "An error occurred". An exit above 1 gives nothing to sign.
 
@@ -52,7 +52,7 @@ Every action carries an SSH signature in the namespace `praxis`, the signature t
 
 ## Leases and failure detection
 
-An agent takes a lease, a lock on one claim and one machine, before the agent works, so that two agents do not do the same work twice. The lease's design follows the theory of distributed systems.
+An agent takes a lease, a lock on one claim and one machine, before the agent works, so that two agents do not do the same work twice. The lease's design takes from the theory of distributed systems.
 
 [Alpern and Schneider](https://doi.org/10.1016/0020-0190(85)90056-0) showed that every property of a system is the intersection of a safety property, that nothing bad happens, and a liveness property, that something good eventually happens. The lease's safety, one agent at a time on one claim for one machine, needs no clock: the agent receives a fencing token each time it takes a lease, and the resource that the agent changes checks the token. [Kleppmann](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html) describes a fencing token as "simply a number that increases (e.g. incremented by the lock service)".
 

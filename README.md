@@ -1,6 +1,6 @@
 # <picture><source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-dark.svg"><img src="brand/wordmark.svg" alt="Praxis" height="36"></picture>
 
-Praxis is the language of knowledge and work. A claim is true or false, and until something checks it, it is a task. Praxis records claims, has a machine run on each one, and computes what follows.
+Praxis is the language of knowledge and work. A claim is true or false, and a claim that is not yet accepted is work to do. Praxis records claims, runs the machines assigned to them when you run `praxis work`, and computes which claims are accepted: those that a machine you trust proved, and those that follow from them.
 
 ```mermaid
 flowchart BT

@@ -4,7 +4,7 @@ A person revises a fleet's size from 100 nodes to 10. Step by step, in the words
 
 ## The change
 
-The fleet's graph has five claims with statements and two claims with premises, each of which states that its premises give its conclusion. The diagrams follow [the docs' notation](README.md#the-diagrams): a claim with premises is a rounded box, and a NOT is a hexagon. Every diagram of this page is drawn by hand, because the person's machine asks the person at a terminal, and the test that draws the other pages' diagrams runs with no person at a terminal. Two machines, programs that run on a claim and prove the claim or do not, are assigned to the graph's claims:
+The fleet's graph has five claims with statements and two claims with premises, each of which states that its premises give its conclusion. The diagrams use [the docs' notation](README.md#the-diagrams): a claim with premises is a rounded box, and a NOT is a hexagon. Every diagram of this page is drawn by hand, because the person's machine asks the person at a terminal, and the test that draws the other pages' diagrams runs with no person at a terminal. Two machines, programs that run on a claim and prove the claim or do not, are assigned to the graph's claims:
 
 | Machine | Assigned to |
 |---|---|

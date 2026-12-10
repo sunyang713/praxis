@@ -46,7 +46,7 @@ The check passes when the last command prints the NOT. When `solver` proves a NO
 
 ## Halving
 
-Halving follows Junker's QuickXplain [1]. `find(B, C)` returns the claims of C that, with the claims B, make a NOT from which no claim can be left out:
+Halving is Junker's QuickXplain [1]. `find(B, C)` returns the claims of C that, with the claims B, make a NOT from which no claim can be left out:
 
 1. If the caller added claims to B and the check of B passes, return no claims.
 2. If C contains one claim, return that claim.

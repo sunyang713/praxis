@@ -30,7 +30,7 @@ A claim's id is the SHA-256 of its statement, so `praxis claim` prints one of tw
 
 ## The commit's machine
 
-The commit's machine is the bytes of the file `$PREFIX/libexec/praxis/git-commit` followed by the id of one key, where `$PREFIX` is [the install's directory](02-install.md#what-an-install-contains). The machine proves a commit that the key signed, and the machine tells that the key signed the commit from the statement alone. SPEC says the machine "stands for the agent that holds the key and lets a commit into the repository, as a person's machine stands for a person", so a tag that trusts the machine once trusts it for every commit the key signs.
+The commit's machine is the bytes of the file `$PREFIX/libexec/praxis/git-commit` and then the id of one key, where `$PREFIX` is [the install's directory](02-install.md#what-an-install-contains). The machine proves a commit that the key signed, and the machine tells that the key signed the commit from the statement alone. SPEC says the machine "stands for the agent that holds the key and lets a commit into the repository, as a person's machine stands for a person", so a tag that trusts the machine once trusts it for every commit the key signs.
 
 A key's id is the SHA-256 of the public key's encoding in the SSH protocol, in 64 hex digits. Make the machine, in the file `commit-machine`, for the key that git signs your commits with, here `~/.ssh/id_ed25519.pub`:
 
@@ -49,11 +49,11 @@ The installed file alone, with no key's id after its bytes, exits 2 on every cla
 
 ## Claims about the code
 
-The machine `git-entails` is the file `$PREFIX/libexec/praxis/git-entails`. It runs on a claim with premises, exactly one of which is a commit's claim, in three steps:
+The machine `git-entails` is the file `$PREFIX/libexec/praxis/git-entails`. It runs on a claim with premises, and on a NOT, exactly one of whose premises is a commit's claim, in three steps:
 
 1. The machine finds the repository: it reads each absolute path between backticks in the conclusion and the other premises, and takes the first folder that is a repository containing the commit.
 2. The machine puts the commit's files in a temporary directory.
-3. The machine asks a model, which reads only those files, whether the conclusion is true of that code, with the other premises taken as true, and proves the claim when the model says yes.
+3. The machine asks a model, which reads only those files, whether the conclusion is true of that code with the other premises taken as true, or, for a NOT, whether the other premises cannot all be true of that code, and proves the claim when the model says yes.
 
 So name the repository's folder, as an absolute path between backticks, in the words of each claim about code, as the conclusion in the diagram does. The machine exits 2 and gives nothing to sign when no premise or more than one is a commit, or when no path between backticks names a folder that contains the commit. The machine runs Claude Code's `claude` from `PATH`, so install Claude Code and log in to `claude`.
 
@@ -76,7 +76,7 @@ cp $PREFIX/share/praxis/git/reference-transaction "$(git rev-parse --git-common-
 | Setting | Value | Without it |
 |---|---|---|
 | `praxis.store` | The store's directory | The hook does nothing |
-| `praxis.branch` | The name of the one branch the hook follows | The hook does nothing |
+| `praxis.branch` | The name of the one branch the hook watches | The hook does nothing |
 
 ## What the hook does
 

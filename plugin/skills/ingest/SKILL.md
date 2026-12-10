@@ -38,7 +38,7 @@ The machines are files in the folder `libexec/praxis/` beside the `bin/` folder 
 
 Run each command of the steps in a shell, in the folder whose store the person uses.
 
-1. If an earlier version of the file is in the store, follow the section on a later version in place of these steps. Otherwise, write the document's claim from its bytes: `praxis claim < <file>`, which prints the claim's id.
+1. If an earlier version of the file is in the store, take the steps of the section on a later version in place of these. Otherwise, write the document's claim from its bytes: `praxis claim < <file>`, which prints the claim's id.
 2. Read the document, and write each proposition that it states as a claim: `praxis claim "<proposition>"`. Write each proposition to stand alone: name each thing that the proposition speaks of, so that a reader with no other text understands it, and state one thing in each. Write every proposition that the document states, and only those.
 3. For each proposition, write the claim with premises `{document} ⇒ proposition`, which states that the document states the proposition, and assign `entails` to that claim:
    ```sh
@@ -106,7 +106,7 @@ The search is the fast check of the propositions against the store: one NOT over
 
 ### Halving
 
-Halving follows Junker's QuickXplain. `find(B, C)` returns the claims of C that, with the claims B, make a NOT from which no claim can be left out. Check the NOT of B alone only where the step that called `find` added claims to B.
+Halving is Junker's QuickXplain. `find(B, C)` returns the claims of C that, with the claims B, make a NOT from which no claim can be left out. Check the NOT of B alone only where the step that called `find` added claims to B.
 
 1. If the caller added claims to B and the check of B passes, return no claims.
 2. If C contains one claim, return that claim.

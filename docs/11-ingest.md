@@ -59,7 +59,7 @@ The rule that every deploy needs two approvals, the rule that a rollback is a de
 
 ## Running it with Claude Code
 
-In a Claude Code session with the plugin, type a request to ingest the file. The skill `ingest` follows the same steps, and the session proposes the propositions. The request of [A first session](01-first-session.md) is one such request:
+In a Claude Code session with the plugin, type a request to ingest the file. The skill `ingest` takes the same steps, and the session proposes the propositions. The request of [A first session](01-first-session.md) is one such request:
 
 ```text
 Use praxis to ingest notes.md and show me its contradictions.

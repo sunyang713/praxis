@@ -12,7 +12,7 @@ brew trust sunyang713/praxis
 brew install --HEAD sunyang713/praxis/praxis
 ```
 
-With `--HEAD`, Homebrew builds the repository's latest commit, the commit that [the plugin](12-agents.md) also follows. Keep `--HEAD`: the formula's release, `0.0.0`, is older than the plugin, whose skills read replies that only later commits of `praxis` print.
+With `--HEAD`, Homebrew builds the repository's latest commit, the commit that [the plugin](12-agents.md) also tracks. Keep `--HEAD`: the formula's release, `0.0.0`, is older than the plugin, whose skills read replies that only later commits of `praxis` print.
 
 ## From a clone
 
