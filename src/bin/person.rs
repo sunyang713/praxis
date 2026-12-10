@@ -48,7 +48,7 @@ fn main() -> ExitCode {
         let mut terminal = OpenOptions::new().read(true).write(true).open("/dev/tty")?;
         write!(
             terminal,
-            "\nPraxis asks {name} whether this claim holds:\n\n{claim}\nyes or no? "
+            "\nPraxis asks {name} whether this claim is true:\n\n{claim}\nyes or no? "
         )?;
         let mut answer = String::new();
         BufReader::new(&terminal).read_line(&mut answer)?;

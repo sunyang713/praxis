@@ -3,7 +3,7 @@ use std::process::{Command, ExitCode, Stdio};
 
 const PROVES: &str = "git-entails proves a claim with premises of which exactly one is a commit, and \
                       whose other premises or conclusion name, as an absolute path between \
-                      backticks, the folder of a repository that holds the commit";
+                      backticks, the folder of a repository that contains the commit";
 
 fn held(folder: &str, commit: &[u8]) -> std::io::Result<Result<String, String>> {
     let mut hashing = Command::new("git")
@@ -28,7 +28,7 @@ fn held(folder: &str, commit: &[u8]) -> std::io::Result<Result<String, String>> 
         Ok(id)
     } else {
         Err(format!(
-            "{folder} holds no such commit: {}{}",
+            "no such commit in {folder}: {}{}",
             String::from_utf8_lossy(&hashed.stderr),
             String::from_utf8_lossy(&found.stderr)
         ))
@@ -81,7 +81,7 @@ fn main() -> ExitCode {
                     {
                         Some((folder, id)) => {
                             let named = format!(
-                                "The current directory holds the files of commit {id} of the \
+                                "The current directory contains the files of commit {id} of the \
                                  repository at {folder}, and that commit is a premise of the \
                                  claim: read the files, and say whether the claim is proved of \
                                  that code."
@@ -91,7 +91,7 @@ fn main() -> ExitCode {
                                     format!(
                                         "{} The claim is that its premises are not all true \
                                          together. {named} It is proved when the other premises \
-                                         cannot all hold of that code, and not proved when they \
+                                         cannot all be true of that code, and not proved when they \
                                          can.\n\n{premised}",
                                         praxis_machines::ASKED
                                     )
@@ -100,8 +100,8 @@ fn main() -> ExitCode {
                                     format!(
                                         "{} The claim is that its premises give its conclusion. \
                                          {named} Take every other premise as true. It is proved \
-                                         when the conclusion holds of that code with the other \
-                                         premises, and not proved when it does \
+                                         when the conclusion is true of that code with the other \
+                                         premises, and not proved when it is \
                                          not.\n\n{premised}Conclusion: {conclusion}\n",
                                         praxis_machines::ASKED
                                     )

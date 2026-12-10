@@ -35,8 +35,8 @@ fn main() -> ExitCode {
                          together. Use one symbol for one concept across every statement, and \
                          declare every sort, function, and constant the statements use. A \
                          statement that states a rule for a kind of case, such as what happens \
-                         when a deploy fails or what every rollback needs, holds of cases of that \
-                         kind that occur: translate it as the rule together with the existence \
+                         when a deploy fails or what every rollback needs, applies to cases of \
+                         that kind that occur: translate it as the rule together with the existence \
                          of a case of that kind, in the one term for that statement. Assert no \
                          fact that no statement states, such as that a case of one kind is a \
                          case of another. Give \
@@ -156,7 +156,7 @@ fn main() -> ExitCode {
                                 "{word}\n{}{spent}\nz3, {}:\n{script}z3 said:\n{said}{}",
                                 match core.is_empty() {
                                     true => String::new(),
-                                    false => format!("cannot all hold together:\n{core}"),
+                                    false => format!("cannot all be true together:\n{core}"),
                                 },
                                 ended.status,
                                 String::from_utf8_lossy(&ended.stderr)

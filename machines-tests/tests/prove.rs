@@ -116,7 +116,7 @@ fn entails_asks_the_model_with_no_tools_and_reads_whether_it_proved_from_the_rep
 }
 
 #[test]
-fn entails_asks_of_a_not_whether_its_premises_can_all_hold() {
+fn entails_asks_of_a_not_whether_its_premises_can_all_be_true() {
     let unproving = model("not", &replied(Answer::NotProved));
     assert_eq!(
         run(ENTAILS, &unproving, "premise 6\nx is 2premise 6\nx is 3").0,
@@ -233,7 +233,7 @@ fn solver_asks_for_a_translation_and_proves_a_not_whose_assertions_the_solver_ca
     assert!(
         code == Some(0)
             && trace.starts_with(
-                "proved\ncannot all hold together:\npremise 1: x is 2\npremise 2: x is 3\n\
+                "proved\ncannot all be true together:\npremise 1: x is 2\npremise 2: x is 3\n\
                  claude-haiku-5-5 at low effort: 900 ms, turns 2\n"
             ),
         "{code:?} {trace}"
@@ -374,7 +374,7 @@ fn git_entails_asks_the_model_of_the_code_at_the_premises_commit_in_a_folder_it_
     assert_eq!(
         std::fs::read_to_string(proving.join("seen")).unwrap(),
         "fn run() {}\n",
-        "the model's folder holds the files of the premise's commit, not of master"
+        "the model's folder contains the files of the premise's commit, not of master"
     );
     let folder = std::fs::read_to_string(proving.join("cwd")).unwrap();
     assert!(!Path::new(folder.trim()).exists(), "{folder}");
@@ -392,7 +392,8 @@ fn git_entails_asks_the_model_of_the_code_at_the_premises_commit_in_a_folder_it_
 }
 
 #[test]
-fn git_entails_gives_nothing_to_sign_on_a_claim_that_names_no_commit_or_no_folder_that_holds_it() {
+fn git_entails_gives_nothing_to_sign_on_a_claim_that_names_no_commit_or_no_folder_that_contains_it()
+{
     let path = std::env::var_os("PATH").unwrap();
     let (dir, [(_, commit), _]) = repository("unfound");
     let unasked = model("unfound", &replied(Answer::Proved));
@@ -416,8 +417,8 @@ fn git_entails_gives_nothing_to_sign_on_a_claim_that_names_no_commit_or_no_folde
     );
     let (code, trace) = ran(&commit, "In the repository at `/`, run is safe");
     assert!(
-        code == Some(2) && trace.starts_with("/ holds no such commit: "),
-        "a folder that holds no such commit: {code:?} {trace}"
+        code == Some(2) && trace.starts_with("no such commit in /: "),
+        "a folder that contains no such commit: {code:?} {trace}"
     );
     assert_eq!(
         run(
@@ -516,7 +517,7 @@ fn git_commit_proves_a_commit_that_the_key_its_file_ends_with_signed() {
             Some(1),
             format!(
                 "the key {other} did not sign the commit; the keys whose SSH signatures on it \
-                 hold: {signed_by}\n"
+                 are valid: {signed_by}\n"
             )
         ),
         "another key's machine does not prove the commit"

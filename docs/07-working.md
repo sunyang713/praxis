@@ -62,7 +62,7 @@ SPEC says "A claim that a person is to prove is assigned to that person's machin
 Then run `praxis work` in a terminal, and your machine asks you about each such claim that is ready:
 
 ```text
-Praxis asks the person whose key is 4287a675… whether this claim holds:
+Praxis asks the person whose key is 4287a675… whether this claim is true:
 
 The fleet has 100 nodes
 

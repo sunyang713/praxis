@@ -104,7 +104,7 @@ fn main() -> ExitCode {
                                 1,
                                 format!(
                                     "the key {key} did not sign the commit; the keys whose SSH \
-                                     signatures on it hold: {}",
+                                     signatures on it are valid: {}",
                                     if signers.is_empty() {
                                         "none".to_owned()
                                     } else {
