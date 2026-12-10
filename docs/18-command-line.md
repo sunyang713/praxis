@@ -54,7 +54,7 @@ praxis init
 | `praxis trust <machine or key>...` | Adds machines and keys to a tag, a named set of the machines and the keys you trust |
 | `praxis distrust <machine or key>...` | Removes machines and keys from a tag |
 
-For `trust` and `distrust`, name a machine by the machine's file or hash, and a key by the key's file or by `key:` and then the key's id.
+`praxis work` prints one line for each run on standard output, and each machine's trace, under a line `trace of` and the run, on standard error. For `trust` and `distrust`, name a machine by the machine's file or hash, and a key by the key's file or by `key:` and then the key's id.
 
 ## Reading
 

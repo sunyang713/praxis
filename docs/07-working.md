@@ -15,7 +15,7 @@ px-1 7778955c: proved
 px-2 7778955c: not proved
 ```
 
-Each line names a claim, the first eight digits of the machine's hash, and the run's result. `praxis work` runs the machines of one tag, a named set of the machines and the keys you trust. It makes one pass and stops when no assignment is ready. When it runs no machine, it prints `nothing to work`.
+Each line names a claim, the first eight digits of the machine's hash, and the run's result. A machine's trace, what the machine wrote to its standard error, goes to the standard error of `praxis work`, under a line `trace of` and the run, so `praxis work 2>traces` keeps the result lines on the screen and the traces in the file `traces`. `praxis work` runs the machines of one tag, a named set of the machines and the keys you trust. It makes one pass and stops when no assignment is ready. When it runs no machine, it prints `nothing to work`.
 
 ```mermaid
 sequenceDiagram

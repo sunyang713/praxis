@@ -249,10 +249,14 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                         me: &me.clone()?,
                         terminal: terminal.as_ref(),
                     },
-                    &mut |line| {
+                    &mut |line, trace| {
                         let mut out = io::stdout().lock();
                         out.write_all(format!("{line}\n").as_bytes())
                             .and_then(|()| out.flush())
+                            .and_then(|()| match trace {
+                                "" => Ok(()),
+                                trace => io::stderr().write_all(format!("{trace}\n").as_bytes()),
+                            })
                     },
                 )?;
                 Ok((

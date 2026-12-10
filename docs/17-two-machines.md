@@ -32,7 +32,7 @@ List the contested claims in the tag `what-if`:
 praxis query --tag what-if contested
 ```
 
-A contested NOT is accepted, because it has an accept, so its premises are in a contradiction once they are all accepted. SPEC says "Two counting `sign` actions on a claim, one of exit 0 and one of exit 1, make it contested, and nothing resolves it." Read the traces of the two runs, which `praxis work` printed: each trace contains the model's reasons for its machine's exit. Then revise a premise, or stop trusting one of the two machines in your tag.
+A contested NOT is accepted, because it has an accept, so its premises are in a contradiction once they are all accepted. SPEC says "Two counting `sign` actions on a claim, one of exit 0 and one of exit 1, make it contested, and nothing resolves it." Read the traces of the two runs, which `praxis work` printed on its standard error: each trace contains the model's reasons for its machine's exit. Then revise a premise, or stop trusting one of the two machines in your tag.
 
 ## Where they disagreed
 

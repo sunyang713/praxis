@@ -15,7 +15,7 @@ flowchart LR
   E --> S
 ```
 
-`praxis work` builds the context, runs the machine, prints the trace, and writes the exit as a `sign` action under the key of the agent that runs `praxis work`. The machine itself holds no key and reaches no store: it reads its context and exits.
+`praxis work` builds the context, runs the machine, prints the trace on its own standard error, and writes the exit as a `sign` action under the key of the agent that runs `praxis work`. The machine itself holds no key and reaches no store: it reads its context and exits.
 
 ## The context
 

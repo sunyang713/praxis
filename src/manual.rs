@@ -139,9 +139,11 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          when no such claim is left.\n\n\
          A machine reads the claim's context on its standard input and exits 0 when it proves the \
          claim and 1 when it does not; any other exit gives nothing to sign. praxis work prints a \
-         line for each run, proved, not proved, or no sign, with what the machine wrote to its \
-         standard error, and prints \"nothing to work\" when it ran no machine. A query narrows \
-         the claims.\n\n\
+         line for each run on standard output, proved, not proved, or no sign, and prints \
+         \"nothing to work\" when it ran no machine. What the machine wrote to its standard \
+         error, the run's trace, goes to the standard error of praxis work, under a line that \
+         names the run, so praxis work 2>traces keeps each trace in a file. A query narrows the \
+         claims.\n\n\
          A machine that asks a person asks at the terminal that praxis work runs in. To prove the \
          claims assigned to your own machine, run praxis work in a terminal: your machine shows \
          each claim and takes yes or no.",

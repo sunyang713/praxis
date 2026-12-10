@@ -590,7 +590,7 @@ pub fn worked(
     trusted: &Trusted,
     term: &Term,
     agent: &Agent<'_>,
-    emit: &mut dyn FnMut(&str) -> std::io::Result<()>,
+    emit: &mut dyn FnMut(&str, &str) -> std::io::Result<()>,
 ) -> Result<usize, Box<dyn Error>> {
     let trusted = joined(
         trusted,
@@ -627,16 +627,22 @@ pub fn worked(
             };
             let stated =
                 context(&read.claims, &claim).ok_or_else(|| format!("no claim {claim}"))?;
-            let outcome = match read.bytes.get(&machine) {
-                None => "no sign, no bytes of the machine in the store: assign the machine \
-                         by its file"
-                    .to_owned(),
+            let (outcome, trace) = match read.bytes.get(&machine) {
+                None => (
+                    "no sign, no bytes of the machine in the store: assign the machine \
+                     by its file"
+                        .to_owned(),
+                    Vec::new(),
+                ),
                 Some(bytes) => {
                     let held = lease(store, &claim, &machine)?;
                     let again = crate::read(store, &last(store)?, &BTreeSet::new(), &trusted)?;
                     let pair = (claim.clone(), machine.clone());
                     if again.accept.contains(&pair) || again.reject.contains(&pair) {
-                        "another run signed it during the wait for the lease".to_owned()
+                        (
+                            "another run signed it during the wait for the lease".to_owned(),
+                            Vec::new(),
+                        )
                     } else {
                         let ran = work::run(
                             &store.dir,
@@ -660,20 +666,18 @@ pub fn worked(
                                 format!("no sign, {end}")
                             }
                         };
-                        let trace = String::from_utf8_lossy(&ran.trace);
-                        if trace.trim().is_empty() {
-                            said
-                        } else {
-                            format!("{said}\n{}", trace.trim_end())
-                        }
+                        (said, ran.trace)
                     }
                 }
             };
-            emit(&format!(
-                "{} {}: {outcome}",
-                label(&read, &claim),
-                abbrev(&machine)
-            ))?;
+            let run = format!("{} {}", label(&read, &claim), abbrev(&machine));
+            emit(
+                &format!("{run}: {outcome}"),
+                &match String::from_utf8_lossy(&trace).trim_end() {
+                    "" => String::new(),
+                    text => format!("trace of {run}:\n{text}"),
+                },
+            )?;
             Ok(Some((claim, machine)))
         })();
         match step {

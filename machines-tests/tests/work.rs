@@ -1,0 +1,60 @@
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
+use std::process::{Command, Output};
+
+fn praxis(home: &Path, folder: &Path, args: &[&str]) -> (Option<i32>, String, String) {
+    let Output {
+        status,
+        stdout,
+        stderr,
+    } = Command::new(std::fs::canonicalize("../target/release/praxis").unwrap())
+        .args(args)
+        .current_dir(folder)
+        .env("HOME", home)
+        .output()
+        .unwrap();
+    (
+        status.code(),
+        String::from_utf8(stdout).unwrap(),
+        String::from_utf8(stderr).unwrap(),
+    )
+}
+
+#[test]
+fn work_prints_each_run_on_standard_output_and_its_trace_on_standard_error() {
+    let dir = std::fs::canonicalize("../target")
+        .expect("the target directory")
+        .join("tmp")
+        .join("praxis-work-trace");
+    dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
+    let home = dir.join("home");
+    std::fs::create_dir_all(home.join(".ssh")).unwrap();
+    let made = Command::new("ssh-keygen")
+        .args(["-q", "-t", "ed25519", "-N", "", "-C", "", "-f"])
+        .arg(home.join(".ssh").join("id_ed25519"))
+        .status()
+        .unwrap();
+    assert!(made.success(), "ssh-keygen: {made}");
+    let sum = dir.join("sum");
+    std::fs::write(&sum, "#!/bin/sh\necho 'the sum is right' >&2\nexit 0\n").unwrap();
+    std::fs::set_permissions(&sum, std::fs::Permissions::from_mode(0o700)).unwrap();
+    [
+        &["claim", "--store", ".", "2 + 2 = 4"][..],
+        &["assign", "px-1", "sum"],
+        &["trust", "sum"],
+    ]
+    .iter()
+    .for_each(|args| {
+        let ran = praxis(&home, &dir, args);
+        assert_eq!(ran.0, Some(0), "praxis {args:?}: {ran:?}");
+    });
+    let (code, out, err) = praxis(&home, &dir, &["work"]);
+    let run = out
+        .strip_suffix(": proved\n")
+        .unwrap_or_else(|| panic!("one run's line: {out:?}"));
+    assert!(
+        code == Some(0) && run.starts_with("px-1 ") && run.len() == "px-1 ".len() + 8,
+        "{code:?} {out:?}"
+    );
+    assert_eq!(err, format!("trace of {run}:\nthe sum is right\n"));
+}
