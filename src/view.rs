@@ -340,6 +340,7 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
             let crumbs: Vec<String> = trail
                 .split(',')
                 .filter(|crumb| !crumb.is_empty())
+                .take_while(|crumb| *crumb != name.as_str())
                 .map(str::to_owned)
                 .collect();
             let show = param("all").map_or(Show::Standing, |_| Show::All);
@@ -1048,10 +1049,19 @@ fn line(read: &Reconciliation, id: &str) -> String {
     read.claims.get(id).map_or_else(
         || crate::abbrev(id),
         |entry| {
-            if entry.premises.is_empty() {
-                crate::first_line(&entry.statement)
-            } else {
-                crate::label(read, id)
+            let premises = read
+                .order
+                .iter()
+                .filter(|premise| entry.premises.contains(*premise))
+                .map(|premise| crate::label(read, premise))
+                .collect::<Vec<_>>()
+                .join(" ∧ ");
+            match (entry.premises.is_empty(), &entry.conclusion) {
+                (true, _) => crate::first_line(&entry.statement),
+                (false, Some(conclusion)) => {
+                    format!("{premises} ⇒ {}", crate::label(read, conclusion))
+                }
+                (false, None) => format!("{premises} ⇒ ⊥"),
             }
         },
     )
@@ -1061,21 +1071,13 @@ fn said(read: &Reconciliation, id: &str) -> String {
     read.claims.get(id).map_or_else(
         || format!("machine {}", crate::abbrev(id)),
         |entry| {
-            let premises = read
-                .order
-                .iter()
-                .filter(|premise| entry.premises.contains(*premise))
-                .map(|premise| crate::label(read, premise))
-                .collect::<Vec<_>>()
-                .join(" ∧ ");
+            let shape = escape(&line(read, id));
             match (entry.premises.is_empty(), &entry.conclusion) {
-                (true, _) => escape(&crate::first_line(&entry.statement)),
-                (false, Some(conclusion)) => format!(
-                    "{premises} ⇒ {}: {}",
-                    crate::label(read, conclusion),
-                    escape(&line(read, conclusion))
-                ),
-                (false, None) => format!("{premises} ⇒ ⊥: not all true"),
+                (true, _) => shape,
+                (false, Some(conclusion)) => {
+                    format!("{shape}: {}", escape(&line(read, conclusion)))
+                }
+                (false, None) => format!("{shape}: not all true"),
             }
         },
     )
