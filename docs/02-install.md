@@ -19,7 +19,7 @@ With `--HEAD`, Homebrew builds the repository's latest commit, the commit that [
 In a clone of this repository, build and install Praxis with `make install`:
 
 ```sh
-make install PREFIX="$HOME/.local"
+make install prefix="$HOME/.local"
 ```
 
 ## What an install contains
@@ -69,6 +69,7 @@ Praxis names a machine by the hash of its bytes, so a file whose bytes the upgra
 | Requirement | Needed for |
 |---|---|
 | Rust 1.100.1, the version in [`rust-toolchain.toml`](../rust-toolchain.toml) | Building from a clone |
+| `cargo-nextest` and `cargo-deny` | `make install`, which runs the tests and the license check before it copies |
 | An SSH key: the first of `id_mldsa44_ed25519`, `id_ed25519`, `id_ecdsa`, and `id_rsa` in `~/.ssh`, each with its `.pub` file, or the key that `--key FILE` names | Signing each action that you write |
 | The key added to ssh-agent with `ssh-add` | Signing with a key that has a passphrase |
 | OpenSSH 10.6 or later first on `PATH` | Signing with an `ssh-mldsa44-ed25519` key |

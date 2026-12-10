@@ -21,15 +21,13 @@ jobs:
           git checkout --quiet FETCH_HEAD
           git config --global user.name "Praxis CI"
           git config --global user.email "ci@praxis.invalid"
-      - name: Install OpenSSH and cargo-nextest
+      - name: Install OpenSSH, cargo-nextest and cargo-deny
         run: |
-          brew install openssh cargo-nextest
+          brew install openssh cargo-nextest cargo-deny
           echo "$(brew --prefix openssh)/bin" >> "$GITHUB_PATH"
       - name: Show the toolchain
         run: |
           ssh -V
           make toolchain
-      - name: Build
-        run: make target/release/praxis
-      - name: Test
-        run: make test
+      - name: Build and check
+        run: make

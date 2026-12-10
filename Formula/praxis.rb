@@ -6,11 +6,13 @@ class Praxis < Formula
   license "AGPL-3.0-only"
   head "https://github.com/sunyang713/praxis.git", branch: "master"
 
+  depends_on "cargo-deny" => :build
+  depends_on "cargo-nextest" => :build
   depends_on "rust" => :build
   depends_on "z3"
 
   def install
-    system "make", "install", "PREFIX=#{prefix}"
+    system "make", "install", "prefix=#{prefix}"
   end
 
   test do

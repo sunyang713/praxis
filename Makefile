@@ -1,35 +1,36 @@
+prefix = /usr/local
+bindir = $(prefix)/bin
+libexecdir = $(prefix)/libexec
+datarootdir = $(prefix)/share
+INSTALL = install -S
 CARGO_HOME ?= $(HOME)/.cargo
 CARGO := cargo --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$(CARGO_HOME)=/cargo\"]"
-MACHINES := entails git-commit git-entails oracle solver what-if
 
-test:
+all:
 	$(CARGO) build --release --locked --workspace
+	target/release/praxis help --roff > target/release/praxis.1
 	$(CARGO) nextest run --release --workspace
-
-licenses:
 	$(CARGO) deny --workspace check licenses
+
+check: all
+
+install: all
+	mkdir -p $(DESTDIR)$(bindir) $(DESTDIR)$(libexecdir)/praxis $(DESTDIR)$(datarootdir)/praxis/git $(DESTDIR)$(datarootdir)/man/man1
+	$(INSTALL) target/release/entails target/release/git-commit target/release/git-entails target/release/oracle target/release/solver target/release/what-if $(DESTDIR)$(libexecdir)/praxis
+	$(INSTALL) machines/git/reference-transaction $(DESTDIR)$(datarootdir)/praxis/git/reference-transaction
+	$(INSTALL) -m 644 target/release/praxis.1 $(DESTDIR)$(datarootdir)/man/man1/praxis.1
+	$(INSTALL) target/release/praxis $(DESTDIR)$(bindir)/praxis
+
+uninstall:
+	rm -f $(DESTDIR)$(bindir)/praxis $(DESTDIR)$(datarootdir)/man/man1/praxis.1
+	rm -rf $(DESTDIR)$(libexecdir)/praxis $(DESTDIR)$(datarootdir)/praxis
+
+clean:
+	cargo clean
 
 toolchain:
 	@$(CARGO) -vV
 	@$(CARGO) nextest --version
 	@rustc -vV
 
-target/release/praxis: .FORCE
-	$(CARGO) build --release --locked --workspace
-
-install: target/release/praxis
-	@test -n "$(PREFIX)" || { echo "make install PREFIX=<directory>" >&2; exit 2; }
-	mkdir -p $(PREFIX)/bin $(PREFIX)/libexec/praxis $(PREFIX)/share/praxis/git $(PREFIX)/share/man/man1
-	cp target/release/praxis $(PREFIX)/bin/praxis.tmp
-	mv -f $(PREFIX)/bin/praxis.tmp $(PREFIX)/bin/praxis
-	target/release/praxis help --roff > $(PREFIX)/share/man/man1/praxis.1.tmp
-	mv -f $(PREFIX)/share/man/man1/praxis.1.tmp $(PREFIX)/share/man/man1/praxis.1
-	cp machines/git/reference-transaction $(PREFIX)/share/praxis/git/reference-transaction.tmp
-	mv -f $(PREFIX)/share/praxis/git/reference-transaction.tmp $(PREFIX)/share/praxis/git/reference-transaction
-	for machine in $(MACHINES); do \
-		cp target/release/$$machine $(PREFIX)/libexec/praxis/$$machine.tmp && \
-		mv -f $(PREFIX)/libexec/praxis/$$machine.tmp $(PREFIX)/libexec/praxis/$$machine || exit 1; \
-	done
-
-.FORCE:
-.PHONY: test licenses toolchain install .FORCE
+.PHONY: all check install uninstall clean toolchain
