@@ -1135,7 +1135,7 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
     let views: String = [
         ("/", ["list", "claim"], "claims"),
         ("/source", ["sources", "sources"], "sources"),
-        ("/log", ["log", "log"], "the log"),
+        ("/log", ["log", "log"], "the graph"),
         ("/work", ["work", "work"], "the work"),
     ]
     .iter()
@@ -1380,7 +1380,33 @@ if (canvas === null) {
       url.searchParams.set("at", at);
       return url.pathname + url.search;
     };
-    Object.assign(plane.dataset, { drawn: range.value, drawing: range.value });
+    Object.assign(plane.dataset, { drawn: range.value, drawing: range.value, pick: "" });
+    const pick = () => {
+      const set = plane.dataset.pick;
+      plane.classList.toggle("picking", set !== "");
+      plane.querySelectorAll(".spot").forEach((spot) => {
+        spot.classList.toggle("picked", set !== "" && spot.dataset.sets.split(" ").includes(set));
+      });
+      const lit = new Set([...plane.querySelectorAll(".spot.picked")].map((spot) => spot.dataset.key));
+      const lines = [...plane.querySelectorAll(".line")].map((line) => {
+        const ends = [lit.has(line.dataset.a), lit.has(line.dataset.b)];
+        const refuting = line.classList.contains("contradiction") && (ends[0] || ends[1]);
+        line.classList.toggle("lit", (ends[0] && ends[1]) || refuting);
+        return line;
+      });
+      const near = new Set(lines.filter((line) => line.classList.contains("lit")).flatMap((line) => [line.dataset.a, line.dataset.b]));
+      plane.querySelectorAll(".spot").forEach((spot) => spot.classList.toggle("near", near.has(spot.dataset.key) && !lit.has(spot.dataset.key)));
+      document.querySelectorAll(".tile").forEach((tile) => tile.classList.toggle("picked", tile.classList.contains(set)));
+    };
+    document.addEventListener("click", (event) => {
+      const tile = event.target.closest(".tile");
+      if (tile !== null && plain(event)) {
+        event.preventDefault();
+        const set = tile.classList[1];
+        plane.dataset.pick = plane.dataset.pick === set ? "" : set;
+        pick();
+      }
+    });
     const stop = () => {
       play.dataset.on = "";
       play.textContent = "▶ play";
@@ -1403,9 +1429,13 @@ if (canvas === null) {
             const next = new DOMParser().parseFromString(text, "text/html");
             next.querySelectorAll(".plane [data-key]").forEach((fresh) => {
               const old = keyed.get(fresh.dataset.key);
-              if (old !== undefined) old.setAttribute("class", fresh.getAttribute("class"));
+              if (old !== undefined) {
+                old.setAttribute("class", fresh.getAttribute("class"));
+                if (fresh.dataset.sets !== undefined) old.dataset.sets = fresh.dataset.sets;
+              }
             });
             ["header .tags", ".tiles", ".inspector", ".scrub .at"].forEach((selector) => swap(next, selector));
+            pick();
             document.title = next.title;
             history.replaceState(null, "", address(at));
             plane.dataset.drawn = at;
@@ -1629,6 +1659,15 @@ body.claim .inspector, body.log .inspector { grid-column: 2; grid-row: 2 / 4; }
 @keyframes ring { from { opacity: .9; transform: scale(.7); } to { opacity: 0; transform: scale(1.6); } }
 @media (prefers-reduced-motion: reduce) { .spot.now::after { animation: none; opacity: .6; } }
 .plane.far .spot { transform: scale(calc(0.45 / var(--s))); color: transparent; }
+.plane.picking .spot:not(.picked) { opacity: .12; }
+.plane.picking .spot.unborn { opacity: 0; }
+.plane.picking .lines .line:not(.lit) { opacity: .03; }
+.plane.picking .spot.near { opacity: .85; z-index: 1; }
+.plane.picking .lines .line.lit:not(.unborn) { opacity: 1; }
+.plane.picking .spot.picked { z-index: 2; box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--tone, var(--ink)); }
+.plane.far.picking .spot.picked { transform: scale(calc(0.7 / var(--s))); }
+body.log .tile { cursor: pointer; }
+.tile.picked { outline: 2px solid var(--ink); outline-offset: 2px; }
 .plane.far .line { vector-effect: non-scaling-stroke; stroke-width: .8; }
 .plane.far .line.accepted, .plane.far .line.contested { stroke-width: 1; opacity: .75; }
 .plane.far .line.contradiction { stroke-width: 1.6; }
