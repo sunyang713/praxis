@@ -251,7 +251,13 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                     let trust = panel(served, &seen, &tag, &toggled, &changes, &|other| {
                         format!("/?q={}&tag={}{}", encode(&asked), encode(&tag), kept(other))
                     });
-                    let body = listing(&seen.read, &tag, &keep, &asked)?;
+                    let body = listing(
+                        &seen.read,
+                        &tag,
+                        &keep,
+                        &asked,
+                        served.me.as_ref().ok().map(|me| me.id.as_str()),
+                    )?;
                     shell(
                         served,
                         &seen,
@@ -1045,6 +1051,70 @@ fn badge(&(set, icon, words): &Reading) -> String {
     format!(r#"<span class="badge {set}"><i>{icon}</i>{words}</span>"#)
 }
 
+const FEW: usize = 8;
+
+fn pending(read: &Reconciliation, id: &str) -> String {
+    let later: Vec<String> = read
+        .revises
+        .iter()
+        .filter(|(_, earlier)| earlier == id)
+        .map(|(later, _)| crate::label(read, later))
+        .collect();
+    let revised = read
+        .sets
+        .get("revised")
+        .is_some_and(|members| members.contains(id));
+    if later.is_empty() || revised {
+        String::new()
+    } else {
+        format!(
+            r#"<span class="badge pending" title="a revision that is not accepted yet: {}"><i>↻</i>{} waits</span>"#,
+            escape(&later.join(", ")),
+            escape(&later.join(", "))
+        )
+    }
+}
+
+fn status(read: &Reconciliation, id: &str, me: Option<&str>) -> Reading {
+    let member = |set: &str| {
+        read.sets
+            .get(set)
+            .is_some_and(|members| members.contains(id))
+    };
+    let mine = me.is_some_and(|me| {
+        let pair = (id.to_owned(), me.to_owned());
+        read.assignment.contains(&pair)
+            && !read.accept.contains(&pair)
+            && !read.reject.contains(&pair)
+    });
+    let given = read
+        .claims
+        .values()
+        .any(|entry| entry.conclusion.as_deref() == Some(id));
+    [
+        (member("contradiction"), READINGS[0]),
+        (member("contested"), READINGS[1]),
+        (member("accepted"), READINGS[2]),
+        (member("revised"), READINGS[4]),
+        (member("running"), ("leased", "⧗", "running")),
+        (
+            member("ready-now") && mine,
+            ("mine", "▸", "waiting for you"),
+        ),
+        (member("ready-now"), ("ready", "▸", "ready to run")),
+        (
+            member("waiting"),
+            ("waiting", "…", "waiting on its premises"),
+        ),
+        (member("not-proved"), ("rejected", "✗", "not proved")),
+        (given, ("waiting", "…", "waiting on what gives it")),
+        (member("no-machine"), ("none", "∅", "no machine")),
+    ]
+    .into_iter()
+    .find_map(|(holds, reading)| holds.then_some(reading))
+    .unwrap_or(READINGS[3])
+}
+
 fn line(read: &Reconciliation, id: &str) -> String {
     read.claims.get(id).map_or_else(
         || crate::abbrev(id),
@@ -1083,14 +1153,21 @@ fn said(read: &Reconciliation, id: &str) -> String {
     )
 }
 
-fn card(read: &Reconciliation, id: &str, href: &str) -> String {
-    let marks = badges(read, id);
-    let tone = tone(&marks);
+fn card(read: &Reconciliation, id: &str, href: &str, me: Option<&str>) -> String {
+    let now = status(read, id, me);
+    let tone = now.0;
     let label = crate::label(read, id);
-    let shown: String = marks.iter().map(badge).collect();
+    let shown = format!("{}{}", badge(&now), pending(read, id));
+    let every = escape(
+        &badges(read, id)
+            .iter()
+            .map(|(_, _, words)| *words)
+            .collect::<Vec<_>>()
+            .join(", "),
+    );
     let text = said(read, id);
     format!(
-        r#"<a class="item {tone}" href="{href}" data-claim><span class="head"><span class="px">{label}</span>{shown}</span><span class="text">{text}</span></a>"#
+        r#"<a class="item {tone}" href="{href}" data-claim title="{every}"><span class="head"><span class="px">{label}</span>{shown}</span><span class="text">{text}</span></a>"#
     )
 }
 
@@ -1109,6 +1186,7 @@ fn listing(
     tag: &str,
     keep: &str,
     asked: &str,
+    me: Option<&str>,
 ) -> Result<String, Box<dyn Error>> {
     let found = asked
         .parse::<Term>()
@@ -1191,6 +1269,11 @@ fn listing(
             )
         })
         .collect();
+    let caption = if term == STATEMENTS {
+        "The current claims that state something, each without premises"
+    } else {
+        "The claims of the query"
+    };
     let term = escape(&term);
     let cards: String = members
         .iter()
@@ -1204,6 +1287,7 @@ fn listing(
                         encode(&crate::label(read, id)),
                         encode(tag)
                     ),
+                    me,
                 )
             } else {
                 machine(read, id, tag, keep)
@@ -1211,7 +1295,7 @@ fn listing(
         })
         .collect();
     Ok(format!(
-        r#"<section class="listing"><div class="above"><h1>{count}</h1><button type="button" class="order" title="the order of the list">oldest first</button></div><p class="query"><code>{term}</code></p>{note}<nav class="filters" aria-label="readings">{chips}</nav><div class="items">{cards}</div><p class="hint">↑ ↓ to move, Enter to open, / to search</p></section>"#
+        r#"<section class="listing"><div class="above"><h1>{count}</h1><button type="button" class="order" title="the order of the list">oldest first</button></div><details class="query"><summary>{caption}</summary><code>{term}</code></details>{note}<nav class="filters" aria-label="readings">{chips}</nav><div class="items">{cards}</div><p class="hint">↑ ↓ to move, Enter to open, / to search</p></section>"#
     ))
 }
 
@@ -1981,7 +2065,29 @@ body.list .trustbox { margin: 0 0 6px; }
 .item.on { outline: 1px solid var(--ink); outline-offset: -1px; }
 .item .text { font: 14.5px/1.4 var(--serif); -webkit-line-clamp: 1; }
 .hint { margin: 10px 0 0; color: var(--muted); font-size: 11px; }
-.query { margin: 0 0 6px; color: var(--muted); font-size: 11px; }
+.query { margin: 0 0 6px; color: var(--muted); font-size: 12px; }
+.query summary { cursor: pointer; }
+.query code { display: block; margin-top: 3px; font-size: 11px; }
+.mine { --tone: #2f7de1; }
+.pending { --tone: var(--muted); border-style: dashed; }
+.rejected { --tone: color-mix(in srgb, var(--critical) 50%, var(--muted)); }
+.waiting, .none, .ready, .leased { --tone: var(--muted); }
+.tree, .tree ul { list-style: none; margin: 0; padding: 0; }
+.tree ul { margin-left: 9px; padding-left: 12px; border-left: 1px solid var(--hair); }
+.tree li { margin: 3px 0; }
+.tree summary { list-style: none; cursor: pointer; display: block; }
+.tree summary::-webkit-details-marker { display: none; }
+.tree summary::before { content: "▸"; display: inline-block; width: 12px; margin-left: -12px; color: var(--muted); font-size: 10px; }
+.tree details[open] > summary::before { content: "▾"; }
+.twig { display: inline; line-height: 1.5; }
+.twig .badge { margin-right: 6px; }
+.twig .px { margin-right: 6px; }
+.twig .said { font: 13.5px/1.4 var(--serif); }
+.twig.given .said { color: var(--muted); font: italic 12.5px var(--sans); }
+.twig:hover .said { text-decoration: underline; }
+.tree .folded { color: var(--muted); font-size: 12px; }
+.tree .clash { color: var(--muted); font-size: 12px; }
+.tree .clash .twig { display: block; margin-top: 2px; }
 .note { color: var(--muted); font-size: 12px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 14px; margin-top: 12px; }
 .card { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 9px; background: var(--surface);

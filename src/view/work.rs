@@ -85,14 +85,14 @@ pub fn page(
                                 (false, false, true) => ("rejected", "✗", "did not prove it"),
                                 (false, false, false) => ("open", "◌", "has not run on it"),
                             };
-                            let yours = if mine == Some(machine.as_str()) {
-                                " yours"
-                            } else {
-                                ""
-                            };
                             let abbrev = crate::abbrev(machine);
+                            let (yours, shown) = if mine == Some(machine.as_str()) {
+                                (" yours", "you".to_owned())
+                            } else {
+                                ("", abbrev.clone())
+                            };
                             format!(
-                                r#"<span class="machine {state}{yours}" title="the machine {abbrev} {ran}"><i>{icon}</i>{abbrev}</span>"#
+                                r#"<span class="machine {state}{yours}" title="the machine {abbrev} {ran}"><i>{icon}</i>{shown}</span>"#
                             )
                         })
                         .collect();
