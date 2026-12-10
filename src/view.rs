@@ -1,4 +1,5 @@
 mod canvas;
+mod log;
 mod world;
 
 use canvas::Show;
@@ -268,6 +269,63 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                 }),
             )
         }
+        (true, "/log", _) => html(
+            stream,
+            now(served, &tag, &toggled).and_then(|seen| {
+                let total = seen.read.actions.len();
+                let at = param("at")
+                    .and_then(|at| at.parse::<usize>().ok())
+                    .map_or(total, |at| at.clamp(1, total.max(1)));
+                let store = open(&served.store)?;
+                let trusted = crate::joined(
+                    &crate::parted(&seen.tagged, &members(&toggled.drop)),
+                    &members(&toggled.add),
+                );
+                let past = |count: usize| {
+                    crate::read(
+                        &store,
+                        &log::frontier(seen.read.actions.get(..count).unwrap_or_default()),
+                        &BTreeSet::new(),
+                        &trusted,
+                    )
+                };
+                let moment = Seen {
+                    read: if at == total {
+                        seen.read.clone()
+                    } else {
+                        past(at)?
+                    },
+                    base: Some(past(at.saturating_sub(1))?),
+                    tagged: seen.tagged.clone(),
+                    last: seen.last.clone(),
+                };
+                let changes = changes(&moment);
+                let (title, body) = log::page(&log::Moment {
+                    tag: &tag,
+                    keep: &keep,
+                    mine: served.me.as_ref().ok().map(|me| me.key.as_str()),
+                    world: &world::world(&seen.read),
+                    end: &seen.read,
+                    then: &moment.read,
+                    changes: &changes,
+                    at,
+                });
+                shell(
+                    served,
+                    &moment,
+                    &Page {
+                        class: "log",
+                        tag: &tag,
+                        search: "",
+                        keep: &keep,
+                        toggled: &toggled,
+                        title,
+                        body,
+                        tagged: &|other| format!("/log?tag={}&at={at}", encode(other)),
+                    },
+                )
+            }),
+        ),
         (true, _, Some(name)) => {
             let name = decode(name);
             let trail = param("trail").unwrap_or_default();
@@ -998,6 +1056,16 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
         })
         .collect();
     let class = page.class;
+    let views: String = [
+        ("/", ["list", "claim"], "claims"),
+        ("/log", ["log", "log"], "the log"),
+    ]
+    .iter()
+    .map(|(path, classes, words)| {
+        let on = if classes.contains(&class) { "on" } else { "" };
+        format!(r#"<a class="{on}" href="{path}?tag={tag_q}{keep}">{words}</a>"#)
+    })
+    .collect();
     let title = escape(&page.title);
     let store = escape(&served.store.strip_prefix(&served.home).map_or_else(
         |_| served.store.display().to_string(),
@@ -1012,7 +1080,7 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} · Praxis</title><link rel="icon" href="/mark.svg"><style>{CSS}</style></head>
 <body class="{class}" data-last="{last}">
-<header><a class="brand" href="/?tag={tag_q}"><span class="mark light">{MARK}</span><span class="mark dark">{MARK_DARK}</span>Praxis</a><span class="store" title="{store}"><bdi dir="ltr">{store}</bdi></span>
+<header><a class="brand" href="/?tag={tag_q}"><span class="mark light">{MARK}</span><span class="mark dark">{MARK_DARK}</span>Praxis</a><nav class="views" aria-label="views">{views}</nav><span class="store" title="{store}"><bdi dir="ltr">{store}</bdi></span>
 <nav class="tags" aria-label="tags">{tags}{changed}</nav>
 <form class="search" action="/" method="get"><input name="q" value="{search}" placeholder="Search the statements, or write a query: (image premise &quot;px-3&quot;)" autocomplete="off"><input type="hidden" name="tag" value="{tag}">{hidden}</form></header>
 <nav class="tiles" aria-label="counts">{tiles}</nav>
@@ -1091,9 +1159,12 @@ const camera = (plane) => ({ x: Number(plane.dataset.x), y: Number(plane.dataset
 const show = (plane, { x, y, s }) => {
   const dx = canvas.clientWidth / 2 - x * s;
   const dy = canvas.clientHeight / 2 - y * s;
+  const grid = GRID * s * Math.pow(2, Math.max(0, Math.ceil(Math.log2(11 / (GRID * s)))));
   Object.assign(plane.dataset, { x: String(x), y: String(y), s: String(s) });
   plane.style.transform = `translate(${dx}px, ${dy}px) scale(${s})`;
-  canvas.style.backgroundSize = `${GRID * s}px ${GRID * s}px`;
+  plane.style.setProperty("--s", String(s));
+  plane.classList.toggle("far", s < FAR + 0.05);
+  canvas.style.backgroundSize = `${grid}px ${grid}px`;
   canvas.style.backgroundPosition = `${dx}px ${dy}px`;
 };
 const frame = (plane) => {
@@ -1184,11 +1255,31 @@ const go = (url, push) =>
     })
     .catch(() => location.assign(url));
 
+const log = document.body.classList.contains("log");
+const plain = (event) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+const whole = (plane) => {
+  const boxes = [...plane.querySelectorAll(".spot")].map(box);
+  const left = Math.min(...boxes.map((b) => b.x));
+  const right = Math.max(...boxes.map((b) => b.x + b.w));
+  const top = Math.min(...boxes.map((b) => b.y));
+  const bottom = Math.max(...boxes.map((b) => b.y + b.h));
+  return boxes.length === 0
+    ? { x: plane.offsetWidth / 2, y: plane.offsetHeight / 2, s: 1 }
+    : {
+        x: (left + right) / 2,
+        y: (top + bottom) / 2,
+        s: Math.min(1, (canvas.clientWidth - 2 * PAD) / (right - left), (canvas.clientHeight - 2 * PAD) / (bottom - top)),
+      };
+};
+const home = (plane) => (log ? whole(plane) : frame(plane));
+
 new EventSource("/events").addEventListener("message", (event) => {
   if (event.data !== document.body.dataset.last) {
     document.body.dataset.last = event.data;
-    if (canvas !== null) go(location.pathname + location.search, false);
-    else location.reload();
+    const range = document.querySelector(".scrub input");
+    const following = range === null || range.value === range.max;
+    if (canvas !== null && !log) go(location.pathname + location.search, false);
+    else if (following) location.reload();
   }
 });
 
@@ -1199,19 +1290,100 @@ if (canvas === null) {
   });
 } else {
   const plane = canvas.querySelector(".plane");
-  show(plane, frame(plane));
-  plane.querySelectorAll(".node:not([data-focus])").forEach((node) => appear(node, 150));
-  const lines = plane.querySelector(".lines");
-  if (lines !== null) lines.animate([{ opacity: 0 }, { opacity: 1 }], { duration: span(500), delay: span(300), fill: "backwards" });
-  follow(plane, performance.now() + span(900) + 50);
-  document.addEventListener("click", (event) => {
-    const link = event.target.closest("a[href^='/claim/']");
-    if (link !== null && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-      event.preventDefault();
-      go(link.getAttribute("href"), true);
-    }
-  });
-  window.addEventListener("popstate", () => go(location.pathname + location.search, false));
+  show(plane, home(plane));
+  const lowest = Math.min(FAR / 2, camera(plane).s * 0.8);
+  if (log) {
+    const range = document.querySelector(".scrub input");
+    const play = document.querySelector(".scrub .play");
+    const keyed = new Map([...plane.querySelectorAll("[data-key]")].map((node) => [node.dataset.key, node]));
+    const stride = Math.max(1, Math.round(Number(range.max) / 240));
+    const address = (at) => {
+      const url = new URL(location.href);
+      url.searchParams.set("at", at);
+      return url.pathname + url.search;
+    };
+    Object.assign(plane.dataset, { drawn: range.value, drawing: range.value });
+    const stop = () => {
+      play.dataset.on = "";
+      play.textContent = "▶ play";
+    };
+    const advance = () => {
+      if (play.dataset.on === "1" && range.value === plane.dataset.drawn) {
+        if (Number(range.value) < Number(range.max)) {
+          range.value = String(Math.min(Number(range.max), Number(range.value) + stride));
+          sync();
+        } else stop();
+      }
+    };
+    const sync = () => {
+      const at = range.value;
+      if (plane.dataset.drawing === plane.dataset.drawn && at !== plane.dataset.drawn) {
+        plane.dataset.drawing = at;
+        fetch(address(at))
+          .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status)))))
+          .then((text) => {
+            const next = new DOMParser().parseFromString(text, "text/html");
+            next.querySelectorAll(".plane [data-key]").forEach((fresh) => {
+              const old = keyed.get(fresh.dataset.key);
+              if (old !== undefined) old.setAttribute("class", fresh.getAttribute("class"));
+            });
+            ["header .tags", ".tiles", ".inspector", ".scrub .at"].forEach((selector) => swap(next, selector));
+            document.title = next.title;
+            history.replaceState(null, "", address(at));
+            plane.dataset.drawn = at;
+            setTimeout(advance, span(150));
+            sync();
+          })
+          .catch(() => location.assign(address(at)));
+      }
+    };
+    const start = () => {
+      if (range.value === range.max) range.value = "1";
+      play.dataset.on = "1";
+      play.textContent = "❚❚ pause";
+      sync();
+      advance();
+    };
+    const step = (by) => {
+      stop();
+      range.value = String(clamp(1, Number(range.max), Number(range.value) + by));
+      sync();
+    };
+    play.addEventListener("click", () => (play.dataset.on === "1" ? stop() : start()));
+    range.addEventListener("input", () => {
+      stop();
+      sync();
+    });
+    document.querySelectorAll(".scrub [data-step]").forEach((button) =>
+      button.addEventListener("click", () => step(Number(button.dataset.step))),
+    );
+    document.addEventListener("keydown", (event) => {
+      const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+      if (event.target === document.body && by !== undefined) step(by);
+    });
+    document.addEventListener("click", (event) => {
+      const link = event.target.closest("a[href^='/log']");
+      if (link !== null && plain(event)) {
+        event.preventDefault();
+        stop();
+        range.value = new URL(link.href).searchParams.get("at");
+        sync();
+      }
+    });
+  } else {
+    plane.querySelectorAll(".node:not([data-focus])").forEach((node) => appear(node, 150));
+    const lines = plane.querySelector(".lines");
+    if (lines !== null) lines.animate([{ opacity: 0 }, { opacity: 1 }], { duration: span(500), delay: span(300), fill: "backwards" });
+    follow(plane, performance.now() + span(900) + 50);
+    document.addEventListener("click", (event) => {
+      const link = event.target.closest("a[href^='/claim/']");
+      if (link !== null && plain(event)) {
+        event.preventDefault();
+        go(link.getAttribute("href"), true);
+      }
+    });
+    window.addEventListener("popstate", () => go(location.pathname + location.search, false));
+  }
   canvas.addEventListener("pointerdown", (down) => {
     if (down.target.closest("a") !== null) return;
     canvas.dataset.flight = "";
@@ -1236,7 +1408,7 @@ if (canvas === null) {
       const bounds = canvas.getBoundingClientRect();
       const px = event.clientX - bounds.left - canvas.clientWidth / 2;
       const py = event.clientY - bounds.top - canvas.clientHeight / 2;
-      const s = event.ctrlKey ? clamp(FAR / 2, NEAR, now.s * Math.exp(-clamp(-25, 25, event.deltaY * unit) * 0.01)) : now.s;
+      const s = event.ctrlKey ? clamp(lowest, NEAR, now.s * Math.exp(-clamp(-25, 25, event.deltaY * unit) * 0.01)) : now.s;
       show(
         plane,
         event.ctrlKey
@@ -1247,11 +1419,11 @@ if (canvas === null) {
     { passive: false },
   );
   canvas.addEventListener("dblclick", (event) => {
-    if (event.target.closest("a") === null) fly(plane, camera(plane), frame(plane));
+    if (event.target.closest("a") === null) fly(plane, camera(plane), home(plane));
   });
   window.addEventListener("resize", () => show(plane, camera(plane)));
   canvas.addEventListener("pointerover", (event) => {
-    const node = event.target.closest(".node[data-key]");
+    const node = event.target.closest(".node[data-key], .spot[data-key]");
     const wires = canvas.querySelector(".lines");
     if (node !== null && wires !== null) {
       wires.classList.add("hovering");
@@ -1262,7 +1434,7 @@ if (canvas === null) {
   });
   canvas.addEventListener("pointerout", (event) => {
     const wires = canvas.querySelector(".lines");
-    if (event.target.closest(".node") !== null && wires !== null) wires.classList.remove("hovering");
+    if (event.target.closest(".node, .spot") !== null && wires !== null) wires.classList.remove("hovering");
   });
 }
 "#;
@@ -1305,6 +1477,10 @@ header { display: flex; gap: 16px; align-items: center; padding: 10px 22px; bord
 @media (prefers-color-scheme: dark) { .mark.light { display: none; } .mark.dark { display: block; } }
 .store { flex: 0 1 auto; min-width: 0; max-width: 26ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   direction: rtl; color: var(--muted); font: 11px var(--mono); }
+.views { display: flex; gap: 2px; flex: none; padding: 2px; border-radius: 9px; background: var(--surface); border: 1px solid var(--hair); }
+.views a { padding: 2px 10px; border-radius: 7px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.views a:hover { color: var(--ink); }
+.views a.on { background: var(--ink); color: var(--paper); }
 .tags { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
 .tags a { padding: 1px 9px; border-radius: 999px; border: 1px solid var(--hair); color: var(--muted); font-size: 11px; }
 .tags a.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
@@ -1347,12 +1523,63 @@ footer { padding: 16px 22px 26px; border-top: 1px solid var(--hair); color: var(
 .legend { display: flex; flex-wrap: wrap; gap: 6px; }
 .failed { padding: 40px; }
 .failed pre { white-space: pre-wrap; font: 13px var(--mono); }
-body.claim { height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
-body.claim footer { display: none; }
-body.claim main { flex: 1 1 auto; min-height: 0; padding: 0; display: grid;
+body.claim, body.log { height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+body.claim footer, body.log footer { display: none; }
+body.claim main, body.log main { flex: 1 1 auto; min-height: 0; padding: 0; display: grid;
   grid-template-columns: minmax(0, 1fr) 370px; grid-template-rows: auto minmax(0, 1fr) auto; }
-body.claim .canvas { grid-column: 1; grid-row: 2; }
-body.claim .inspector { grid-column: 2; grid-row: 2 / 4; }
+body.claim .canvas, body.log .canvas { grid-column: 1; grid-row: 2; }
+body.claim .inspector, body.log .inspector { grid-column: 2; grid-row: 2 / 4; }
+.scrub { grid-column: 1; grid-row: 3; display: flex; align-items: center; gap: 8px; padding: 7px 22px; border-top: 1px solid var(--hair); }
+.scrub input { flex: 1 1 auto; min-width: 0; accent-color: var(--ink); }
+.scrub button { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--hair); background: var(--surface); color: var(--ink);
+  font: 11.5px var(--sans); cursor: pointer; }
+.scrub button:hover { border-color: var(--ink); }
+.scrub .play { min-width: 76px; }
+.scrub .at { min-width: 92px; text-align: right; color: var(--muted); font: 11px var(--mono); }
+.spot { position: absolute; display: flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap;
+  border-radius: 6px; border: 1px solid color-mix(in srgb, var(--tone, var(--faint)) 70%, transparent);
+  background: color-mix(in srgb, var(--tone, var(--faint)) 18%, var(--surface)); color: var(--ink); font: 600 11px var(--mono);
+  transition: opacity .4s, background-color .4s, border-color .4s, box-shadow .4s; }
+.spot:hover { z-index: 3; border-color: var(--ink); }
+.spot.rule { border-radius: 999px; border-width: 1.5px; font-size: 10px; color: var(--muted); }
+.spot.rule.not { border-radius: 4px; }
+.spot.revised { opacity: .45; border-style: dashed; }
+.spot.unborn, .line.unborn { opacity: 0; pointer-events: none; }
+.spot.now { z-index: 2; box-shadow: 0 0 0 4px var(--paper), 0 0 0 7px var(--ink); }
+.spot.now::after { content: ""; position: absolute; inset: -22px -16px; border: 3px solid var(--ink); border-radius: 999px;
+  animation: ring 1.4s cubic-bezier(.2, .6, .3, 1) infinite; pointer-events: none; }
+@keyframes ring { from { opacity: .9; transform: scale(.7); } to { opacity: 0; transform: scale(1.6); } }
+@media (prefers-reduced-motion: reduce) { .spot.now::after { animation: none; opacity: .6; } }
+.plane.far .spot { transform: scale(calc(0.45 / var(--s))); color: transparent; }
+.plane.far .line { vector-effect: non-scaling-stroke; stroke-width: .8; }
+.plane.far .line.accepted, .plane.far .line.contested { stroke-width: 1; opacity: .75; }
+.plane.far .line.contradiction { stroke-width: 1.6; }
+.spot.m-lost, .spot.m-broken, .spot.m-gained, .spot.m-mended { outline: 3px solid var(--mark); outline-offset: 4px; }
+body.log .line { transition: opacity .4s, stroke .4s, stroke-width .15s; }
+body.log .line.accepted { marker-end: url(#m-accepted); }
+body.log .line.contested { marker-end: url(#m-contested); }
+body.log .line.contradiction { marker-end: url(#m-contradiction); }
+body.log .line.open { marker-end: url(#m-open); }
+.told { display: flex; gap: 8px; align-items: baseline; margin: 6px 0; font: 15px/1.45 var(--serif); }
+.told i { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; font: 12px var(--sans);
+  border: 1px solid var(--hair); }
+.told.proved i { border-color: var(--good); color: var(--good); }
+.told.rejected i { border-color: var(--critical); color: var(--critical); }
+.told code, .act code { font-size: .85em; }
+.by { margin: 4px 0; color: var(--muted); font-size: 11.5px; }
+.untrusted { padding: 6px 9px; border-radius: 7px; border-left: 3px solid var(--warning);
+  background: color-mix(in srgb, var(--warning) 10%, transparent); color: var(--ink); }
+.claims { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 2px 0 8px; font: 11.5px var(--mono); }
+.claims a:hover { text-decoration: underline; }
+.acts { display: grid; gap: 2px; }
+.act { display: grid; grid-template-columns: 38px 16px minmax(0, 1fr); gap: 6px; align-items: baseline; padding: 3px 6px;
+  border-radius: 6px; font-size: 11.5px; color: var(--muted); }
+.act:hover { background: var(--paper); color: var(--ink); }
+.act.current { background: var(--paper); color: var(--ink); outline: 1px solid var(--ink); }
+.act .n { font: 10.5px var(--mono); text-align: right; }
+.act .said { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inspector .key { margin-top: 18px; padding: 10px 0 0; }
+.inspector .key .how { margin-left: 0; }
 .trail { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px 22px;
   border-bottom: 1px solid var(--hair); color: var(--muted); font-size: 11px; }
 .trail a { font-family: var(--mono); }
@@ -1460,8 +1687,9 @@ body.claim .inspector { grid-column: 2; grid-row: 2 / 4; }
   background: color-mix(in srgb, var(--tone) 7%, transparent); font-size: 11.5px; }
 .changes a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .changes .cause { color: var(--muted); font-size: 10.5px; }
-@media (max-width: 1200px) { body.claim main { grid-template-columns: minmax(0, 1fr) 300px; } .key .how { display: none; } }
-@media (max-width: 900px) { body.claim main { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto auto; }
-  body.claim .inspector { grid-column: 1; grid-row: 4; max-height: 40vh; border-left: none; border-top: 1px solid var(--hair); }
+@media (max-width: 1200px) { body.claim main, body.log main { grid-template-columns: minmax(0, 1fr) 300px; } .key .how { display: none; } }
+@media (max-width: 900px) { body.claim main, body.log main { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+  body.claim .inspector, body.log .inspector { grid-column: 1; grid-row: 4; max-height: 40vh; border-left: none;
+    border-top: 1px solid var(--hair); }
   body.list main { grid-template-columns: 1fr; } }
 "#;

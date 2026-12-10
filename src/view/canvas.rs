@@ -93,21 +93,7 @@ fn around(
     })
 }
 
-fn stroke(read: &Reconciliation, id: &str) -> &'static str {
-    let accepted = read.sets.get("accepted");
-    match read.claims.get(id) {
-        Some(entry)
-            if !entry.premises.is_empty()
-                && entry.conclusion.is_none()
-                && accepted.is_some_and(|set| {
-                    set.contains(id) && entry.premises.iter().all(|premise| set.contains(premise))
-                }) =>
-        {
-            "contradiction"
-        }
-        _ => tone(&badges(read, id)),
-    }
-}
+use super::log::stroke;
 
 fn premises(read: &Reconciliation, id: &str) -> Vec<String> {
     read.claims.get(id).map_or_else(Vec::new, |entry| {
@@ -174,18 +160,7 @@ fn bounds(node: &Node) -> (f64, f64, f64, f64) {
     (float(node.cx), float(node.cy), float(w), float(h))
 }
 
-fn rim((cx, cy, w, h): (f64, f64, f64, f64), (tx, ty): (f64, f64)) -> (f64, f64) {
-    let (dx, dy) = (tx - cx, ty - cy);
-    let across = |half: f64, delta: f64| {
-        if delta == 0.0 {
-            f64::INFINITY
-        } else {
-            half / delta.abs()
-        }
-    };
-    let t = across(w / 2.0, dx).min(across(h / 2.0, dy)).min(1.0);
-    (cx + dx * t, cy + dy * t)
-}
+use super::log::rim;
 
 fn curve(a: &Node, b: &Node) -> String {
     let (ab, bb) = (bounds(a), bounds(b));
@@ -474,49 +449,24 @@ pub fn claim(
         })
         .collect();
     let (w, h) = (high.0 - low.0 + 2 * MARGIN, high.1 - low.1 + 2 * MARGIN);
-    let held = |premise: &str| {
-        let marks = badges(read, premise);
-        let within = |set: &str| marks.iter().any(|mark| mark.0 == set);
-        match (within("contested"), within("accepted")) {
-            (true, _) => "contested",
-            (false, true) => "accepted",
-            (false, false) => "open",
-        }
-    };
-    let fires = |rule: &str| match (
-        read.sets.get("accepted").zip(read.claims.get(rule)),
-        held(rule),
-    ) {
-        (Some((set, entry)), _)
-            if set.contains(rule) && entry.premises.iter().all(|premise| set.contains(premise)) =>
-        {
-            "accepted"
-        }
-        (_, "contested") => "contested",
-        _ => "open",
-    };
+    use super::log::{Edge, shade};
     let edges: BTreeMap<(String, String), &'static str> = rules
         .iter()
         .flat_map(|rule| {
-            let refutes = read
-                .claims
-                .get(*rule)
-                .is_some_and(|entry| entry.conclusion.is_none());
             premises(read, rule)
                 .into_iter()
                 .map(|premise| {
-                    let shade = if refutes && stroke(read, rule) == "contradiction" {
-                        "contradiction"
-                    } else {
-                        held(&premise)
-                    };
-                    ((premise, (*rule).clone()), shade)
+                    let tone = shade(read, &premise, rule, Edge::Premise);
+                    ((premise, (*rule).clone()), tone)
                 })
                 .chain(
                     read.claims
                         .get(*rule)
                         .and_then(|entry| entry.conclusion.clone())
-                        .map(|conclusion| (((*rule).clone(), conclusion), fires(rule))),
+                        .map(|conclusion| {
+                            let tone = shade(read, rule, &conclusion, Edge::Conclusion);
+                            (((*rule).clone(), conclusion), tone)
+                        }),
                 )
                 .collect::<Vec<_>>()
         })
@@ -711,10 +661,11 @@ pub fn claim(
     } else {
         (panel, "")
     };
+    use super::log::KEY;
     Ok((
         format!("{label} {}", line(read, &id)),
         format!(
-            r#"<nav class="trail"><a href="/?tag={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane" style="width:{w}px;height:{h}px"><svg class="world" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{dots}</svg><svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><div class="key"><b>Key</b><span title="A claim: a proposition and a task at once. One that is not accepted is work to do."><span class="k card"></span>a claim</span><span title="A claim with premises: its premises give its conclusion, and a machine proves that they do."><span class="k rule">⇒</span>a claim with premises</span><span title="A NOT: a claim with premises and no conclusion. Its premises are not all true."><span class="k rule not">⊥</span>a NOT</span><span><svg viewBox="0 0 28 8"><path class="line accepted" d="M1 4H27"/></svg>accepted</span><span><svg viewBox="0 0 28 8"><path class="line contested" d="M1 4H27"/></svg>contested</span><span><svg viewBox="0 0 28 8"><path class="line contradiction" d="M1 4H27"/></svg>in a contradiction</span><span><svg viewBox="0 0 28 8"><path class="line" d="M1 4H27"/></svg>not accepted</span><span><svg viewBox="0 0 28 8"><path class="line version" d="M1 4H27"/></svg>a revision</span><span class="how">drag to move · pinch to zoom · double-click to frame</span></div><aside class="inspector {tone}">{first}<h3>The claim</h3><div class="head"><b class="px">{label}</b>{shown}</div>{stated}<p class="reading">{reading}</p><ul class="why">{why}</ul>{then}<h3>Machines</h3><ul class="machines">{machines}</ul><h3>Around it</h3><dl class="around">{listed}</dl>{toggle}<p class="id">{id}</p></aside>"#
+            r#"<nav class="trail"><a href="/?tag={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane" style="width:{w}px;height:{h}px"><svg class="world" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{dots}</svg><svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div>{KEY}<aside class="inspector {tone}">{first}<h3>The claim</h3><div class="head"><b class="px">{label}</b>{shown}</div>{stated}<p class="reading">{reading}</p><ul class="why">{why}</ul>{then}<h3>Machines</h3><ul class="machines">{machines}</ul><h3>Around it</h3><dl class="around">{listed}</dl>{toggle}<p class="id">{id}</p></aside>"#
         ),
     ))
 }
