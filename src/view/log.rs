@@ -211,6 +211,44 @@ fn told(
     }
 }
 
+pub struct Spot<'a> {
+    pub end: &'a Reconciliation,
+    pub then: &'a Reconciliation,
+    pub at: (i64, i64),
+    pub classes: &'a str,
+    pub href: &'a str,
+}
+
+pub fn spot(id: &str, spot: &Spot<'_>) -> String {
+    let Spot {
+        end,
+        then,
+        at: (x, y),
+        classes,
+        href,
+    } = *spot;
+    let (kind, (sw, sh), glyph) = shape(end, id);
+    let label = crate::label(end, id);
+    let title = escape(&format!("{label} {}", line(end, id)));
+    let (tone, sets) = if then.claims.contains_key(id) {
+        (
+            stroke(then, id),
+            badges(then, id)
+                .iter()
+                .map(|mark| mark.0)
+                .collect::<Vec<_>>()
+                .join(" "),
+        )
+    } else {
+        ("unborn", String::new())
+    };
+    format!(
+        r#"<a class="spot {kind} {tone}{classes}" style="left:{}px;top:{}px;width:{sw}px;height:{sh}px" href="{href}" data-key="{id}" data-sets="{sets}" title="{title}">{label}{glyph}</a>"#,
+        x - sw / 2,
+        y - sh / 2
+    )
+}
+
 pub fn page(moment: &Moment<'_>) -> (String, String) {
     let Moment {
         tag,
@@ -250,28 +288,24 @@ pub fn page(moment: &Moment<'_>) -> (String, String) {
         .at
         .iter()
         .map(|(id, (x, y))| {
-            let (kind, (sw, sh), glyph) = shape(end, id);
-            let tone = if born(id) { stroke(then, id) } else { "unborn" };
             let current = if now.contains(id) { " now" } else { "" };
             let mark = marked
                 .get(id)
                 .map_or_else(String::new, |class| format!(" m-{class}"));
-            let label = crate::label(end, id);
-            let title = escape(&format!("{label} {}", line(end, id)));
-            let href = format!("/claim/{}?tag={}{keep}", encode(&label), encode(tag));
-            let sets = if born(id) {
-                badges(then, id)
-                    .iter()
-                    .map(|mark| mark.0)
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            } else {
-                String::new()
-            };
-            format!(
-                r#"<a class="spot {kind} {tone}{current}{mark}" style="left:{}px;top:{}px;width:{sw}px;height:{sh}px" href="{href}" data-key="{id}" data-sets="{sets}" title="{title}">{label}{glyph}</a>"#,
-                x + dx - sw / 2,
-                y + dy - sh / 2
+            let href = format!(
+                "/claim/{}?tag={}{keep}",
+                encode(&crate::label(end, id)),
+                encode(tag)
+            );
+            spot(
+                id,
+                &Spot {
+                    end,
+                    then,
+                    at: (x + dx, y + dy),
+                    classes: &format!("{current}{mark}"),
+                    href: &href,
+                },
             )
         })
         .collect();
@@ -417,7 +451,7 @@ pub fn page(moment: &Moment<'_>) -> (String, String) {
     (
         format!("the graph after {at} of {total} actions"),
         format!(
-            r#"<nav class="trail"><a href="/?tag={back}{keep}">the store</a> › <b>the graph</b></nav><div class="canvas"><div class="plane" style="width:{w}px;height:{h}px"><svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{spots}</div></div><div class="scrub"><button type="button" data-step="-1" title="the action before">◀</button><button type="button" class="play">▶ play</button><button type="button" data-step="1" title="the action after">▶</button><input type="range" min="1" max="{total}" value="{at}" aria-label="the actions read"><span class="at">{at} / {total}</span></div><aside class="inspector"><h3>The log</h3><p class="note">The log is the store's actions, and no action in it changes. A key signs each action, and a reading is a function of the log and of the machines and keys that the tag trusts. The map reads the store after its first {at} actions, and after the last it is the whole graph as the tag reads it now. Click a count to light its claims on the map.</p>{detail}<h3>What it changed</h3>{changed}<h3>Around it</h3><div class="acts">{rows}</div>{KEY}</aside>"#
+            r#"<nav class="trail"><a href="/?tag={back}{keep}">the store</a> › <b>the graph</b></nav><div class="canvas"><div class="plane" style="width:{w}px;height:{h}px"><svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{spots}</div></div><div class="strip"><div class="scrub"><button type="button" data-step="-1" title="the action before">◀</button><button type="button" class="play">▶ play</button><button type="button" data-step="1" title="the action after">▶</button><input type="range" min="1" max="{total}" value="{at}" aria-label="the actions read"><span class="at">{at} / {total}</span></div></div><aside class="inspector"><h3>The log</h3><p class="note">The log is the store's actions, and no action in it changes. A key signs each action, and a reading is a function of the log and of the machines and keys that the tag trusts. The map reads the store after its first {at} actions, and after the last it is the whole graph as the tag reads it now. Click a count to light its claims on the map.</p>{detail}<h3>What it changed</h3>{changed}<h3>Around it</h3><div class="acts">{rows}</div>{KEY}</aside>"#
         ),
     )
 }

@@ -518,21 +518,15 @@ pub fn claim(
     let dots: String = stars
         .iter()
         .map(|(star, (x, y))| {
-            let tone = kind(stroke(read, star));
-            let (x, y) = (x + shift.0, y + shift.1);
-            let r = if read
-                .claims
-                .get(*star)
-                .is_some_and(|entry| entry.premises.is_empty())
-            {
-                4
-            } else {
-                2
-            };
-            let link = href(star);
-            let title = escape(&format!("{} {}", crate::label(read, star), line(read, star)));
-            format!(
-                r#"<a href="{link}"><circle class="dot {tone}" cx="{x}" cy="{y}" r="{r}"><title>{title}</title></circle></a>"#
+            super::log::spot(
+                star,
+                &super::log::Spot {
+                    end: read,
+                    then: read,
+                    at: (x + shift.0, y + shift.1),
+                    classes: "",
+                    href: &href(star),
+                },
             )
         })
         .collect();
@@ -674,7 +668,7 @@ pub fn claim(
     Ok((
         format!("{label} {}", line(read, &id)),
         format!(
-            r#"<nav class="trail"><a href="/?tag={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane" style="width:{w}px;height:{h}px"><svg class="world" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{dots}</svg><svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div>{KEY}<aside class="inspector {tone}">{first}<h3>The claim</h3><div class="head"><b class="px">{label}</b>{shown}</div>{stated}{reader}<p class="reading">{reading}</p><ul class="why">{why}</ul>{then}<h3>Machines</h3><ul class="machines">{machines}</ul><h3>Around it</h3><dl class="around">{listed}</dl>{toggle}<p class="id">{id}</p></aside>"#
+            r#"<nav class="trail"><a href="/?tag={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane" style="width:{w}px;height:{h}px">{dots}<svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><div class="strip">{KEY}</div><aside class="inspector {tone}">{first}<h3>The claim</h3><div class="head"><b class="px">{label}</b>{shown}</div>{stated}{reader}<p class="reading">{reading}</p><ul class="why">{why}</ul>{then}<h3>Machines</h3><ul class="machines">{machines}</ul><h3>Around it</h3><dl class="around">{listed}</dl>{toggle}<p class="id">{id}</p></aside>"#
         ),
     ))
 }

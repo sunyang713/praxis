@@ -1350,40 +1350,47 @@ const go = (url, push) =>
       const plane = document.querySelector(".plane");
       const fresh = next.querySelector(".plane");
       if (plane === null || fresh === null) return location.assign(url);
-      document.getAnimations().forEach((animation) => animation.finish());
+      document
+        .getAnimations()
+        .filter((animation) => Number.isFinite(animation.effect.getComputedTiming().endTime))
+        .forEach((animation) => animation.finish());
       plane.querySelectorAll(".ghost").forEach((ghost) => ghost.remove());
-      const was = new Map([...plane.querySelectorAll(".node")].map((node) => [node.dataset.key, { node, from: box(node) }]));
+      stop();
+      const was = new Map([...plane.querySelectorAll(".node, .spot")].map((node) => [node.dataset.key, { node, from: box(node) }]));
       const drawn = new Set([...plane.querySelectorAll(".line")].map((line) => `${line.dataset.a} ${line.dataset.b}`));
-      const same = plane.style.width === fresh.style.width && plane.style.height === fresh.style.height;
+      const sized = plane.style.width === fresh.style.width && plane.style.height === fresh.style.height;
       const before = camera(plane);
-      ["header .tags", ".tiles", ".trail", ".inspector"].forEach((selector) => swap(next, selector));
+      ["header .views", "header .tags", ".tiles", ".trail", ".inspector", "main > .strip"].forEach((selector) => swap(next, selector));
+      document.body.className = next.body.className;
       document.title = next.title;
       document.body.dataset.last = next.body.dataset.last;
       plane.style.width = fresh.style.width;
       plane.style.height = fresh.style.height;
       plane.replaceChildren(...[...fresh.childNodes].map((child) => document.adoptNode(child)));
       if (push) history.pushState(null, "", url);
-      const target = frame(plane);
-      plane.querySelectorAll(".node").forEach((node) => {
+      const target = home(plane);
+      plane.querySelectorAll(".node, .spot").forEach((node) => {
         const old = was.get(node.dataset.key);
         if (old === undefined) appear(node, MOVE * 0.45);
         else {
           was.delete(node.dataset.key);
-          travel(node, old.from);
+          const now = box(node);
+          if (now.x !== old.from.x || now.y !== old.from.y || now.w !== old.from.w || now.h !== old.from.h) travel(node, old.from);
         }
       });
       was.forEach(({ node, from }) => vanish(plane, node, from));
-      plane.querySelectorAll(".line").forEach((line) => {
-        if (!drawn.has(`${line.dataset.a} ${line.dataset.b}`))
-          line.animate([{ opacity: 0 }, { opacity: 1 }], { duration: span(500), delay: span(MOVE * 0.5), fill: "backwards" });
-      });
-      if (same) fly(plane, before, target);
+      const fresher = [...plane.querySelectorAll(".line")].filter((line) => !drawn.has(`${line.dataset.a} ${line.dataset.b}`));
+      const reveal = { duration: span(500), delay: span(MOVE * 0.5), fill: "backwards" };
+      if (fresher.length > 120) plane.querySelector(".lines").animate([{ opacity: 0 }, { opacity: 1 }], reveal);
+      else fresher.forEach((line) => line.animate([{ opacity: 0 }, { opacity: 1 }], reveal));
+      if (sized) fly(plane, before, target);
       else show(plane, target);
       follow(plane, performance.now() + span(MOVE + 900) + 50);
+      if (mode() === "log") scrubbing(plane);
     })
     .catch(() => location.assign(url));
 
-const log = document.body.classList.contains("log");
+const mode = () => (document.body.classList.contains("log") ? "log" : "claim");
 const plain = (event) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 const whole = (plane) => {
   const boxes = [...plane.querySelectorAll(".spot")].map(box);
@@ -1399,15 +1406,116 @@ const whole = (plane) => {
         s: Math.min(1, (canvas.clientWidth - 2 * PAD) / (right - left), (canvas.clientHeight - 2 * PAD) / (bottom - top)),
       };
 };
-const home = (plane) => (log ? whole(plane) : frame(plane));
+const home = (plane) => (mode() === "log" ? whole(plane) : frame(plane));
+
+const range = () => document.querySelector(".scrub input");
+const button = () => document.querySelector(".scrub .play");
+const address = (at) => {
+  const url = new URL(location.href);
+  url.searchParams.set("at", at);
+  return url.pathname + url.search;
+};
+const pick = () => {
+  const plane = document.querySelector(".plane");
+  const set = plane.dataset.pick === undefined ? "" : plane.dataset.pick;
+  plane.classList.toggle("picking", set !== "");
+  plane.querySelectorAll(".spot").forEach((spot) => {
+    spot.classList.toggle("picked", set !== "" && spot.dataset.sets.split(" ").includes(set));
+  });
+  const lit = new Set([...plane.querySelectorAll(".spot.picked")].map((spot) => spot.dataset.key));
+  const lines = [...plane.querySelectorAll(".line")].map((line) => {
+    const ends = [lit.has(line.dataset.a), lit.has(line.dataset.b)];
+    const refuting = line.classList.contains("contradiction") && (ends[0] || ends[1]);
+    line.classList.toggle("lit", (ends[0] && ends[1]) || refuting);
+    return line;
+  });
+  const near = new Set(lines.filter((line) => line.classList.contains("lit")).flatMap((line) => [line.dataset.a, line.dataset.b]));
+  plane.querySelectorAll(".spot").forEach((spot) => spot.classList.toggle("near", near.has(spot.dataset.key) && !lit.has(spot.dataset.key)));
+  document.querySelectorAll(".tile").forEach((tile) => tile.classList.toggle("picked", tile.classList.contains(set)));
+};
+const stop = () => {
+  const play = button();
+  if (play !== null) {
+    play.dataset.on = "";
+    play.textContent = "▶ play";
+  }
+};
+const advance = () => {
+  const plane = document.querySelector(".plane");
+  const slider = range();
+  const play = button();
+  if (slider !== null && play.dataset.on === "1" && slider.value === plane.dataset.drawn) {
+    if (Number(slider.value) < Number(slider.max)) {
+      const stride = Math.max(1, Math.round(Number(slider.max) / 240));
+      slider.value = String(Math.min(Number(slider.max), Number(slider.value) + stride));
+      sync();
+    } else stop();
+  }
+};
+const sync = () => {
+  const plane = document.querySelector(".plane");
+  const slider = range();
+  const at = slider === null ? plane.dataset.drawn : slider.value;
+  if (mode() === "log" && plane.dataset.drawing === plane.dataset.drawn && at !== plane.dataset.drawn) {
+    plane.dataset.drawing = at;
+    fetch(address(at))
+      .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status)))))
+      .then((text) => {
+        const next = new DOMParser().parseFromString(text, "text/html");
+        const keyed = new Map([...plane.querySelectorAll("[data-key]")].map((node) => [node.dataset.key, node]));
+        next.querySelectorAll(".plane [data-key]").forEach((fresh) => {
+          const old = keyed.get(fresh.dataset.key);
+          if (old !== undefined) {
+            old.setAttribute("class", fresh.getAttribute("class"));
+            if (fresh.dataset.sets !== undefined) old.dataset.sets = fresh.dataset.sets;
+          }
+        });
+        ["header .tags", ".tiles", ".inspector", ".scrub .at"].forEach((selector) => swap(next, selector));
+        pick();
+        document.title = next.title;
+        history.replaceState(null, "", address(at));
+        plane.dataset.drawn = at;
+        setTimeout(advance, span(150));
+        sync();
+      })
+      .catch(() => location.assign(address(at)));
+  }
+};
+const start = () => {
+  const slider = range();
+  if (slider.value === slider.max) slider.value = "1";
+  button().dataset.on = "1";
+  button().textContent = "❚❚ pause";
+  sync();
+  advance();
+};
+const step = (by) => {
+  const slider = range();
+  stop();
+  slider.value = String(clamp(1, Number(slider.max), Number(slider.value) + by));
+  sync();
+};
+const scrubbing = (plane) => {
+  const slider = range();
+  Object.assign(plane.dataset, { drawn: slider.value, drawing: slider.value });
+  button().addEventListener("click", () => (button().dataset.on === "1" ? stop() : start()));
+  slider.addEventListener("input", () => {
+    stop();
+    sync();
+  });
+  document.querySelectorAll(".scrub [data-step]").forEach((stepper) =>
+    stepper.addEventListener("click", () => step(Number(stepper.dataset.step))),
+  );
+  pick();
+};
 
 new EventSource("/events").addEventListener("message", (event) => {
   if (event.data !== document.body.dataset.last) {
     document.body.dataset.last = event.data;
-    const range = document.querySelector(".scrub input");
-    const following = range === null || range.value === range.max;
-    if (canvas !== null && !log) go(location.pathname + location.search, false);
-    else if (following) location.reload();
+    const slider = range();
+    const following = slider === null || slider.value === slider.max;
+    if (canvas === null) location.reload();
+    else if (following) go(location.pathname + location.search, false);
   }
 });
 
@@ -1419,129 +1527,39 @@ if (canvas === null) {
 } else {
   const plane = canvas.querySelector(".plane");
   show(plane, home(plane));
-  const lowest = Math.min(FAR / 2, camera(plane).s * 0.8);
-  if (log) {
-    const range = document.querySelector(".scrub input");
-    const play = document.querySelector(".scrub .play");
-    const keyed = new Map([...plane.querySelectorAll("[data-key]")].map((node) => [node.dataset.key, node]));
-    const stride = Math.max(1, Math.round(Number(range.max) / 240));
-    const address = (at) => {
-      const url = new URL(location.href);
-      url.searchParams.set("at", at);
-      return url.pathname + url.search;
-    };
-    Object.assign(plane.dataset, { drawn: range.value, drawing: range.value, pick: "" });
-    const pick = () => {
-      const set = plane.dataset.pick;
-      plane.classList.toggle("picking", set !== "");
-      plane.querySelectorAll(".spot").forEach((spot) => {
-        spot.classList.toggle("picked", set !== "" && spot.dataset.sets.split(" ").includes(set));
-      });
-      const lit = new Set([...plane.querySelectorAll(".spot.picked")].map((spot) => spot.dataset.key));
-      const lines = [...plane.querySelectorAll(".line")].map((line) => {
-        const ends = [lit.has(line.dataset.a), lit.has(line.dataset.b)];
-        const refuting = line.classList.contains("contradiction") && (ends[0] || ends[1]);
-        line.classList.toggle("lit", (ends[0] && ends[1]) || refuting);
-        return line;
-      });
-      const near = new Set(lines.filter((line) => line.classList.contains("lit")).flatMap((line) => [line.dataset.a, line.dataset.b]));
-      plane.querySelectorAll(".spot").forEach((spot) => spot.classList.toggle("near", near.has(spot.dataset.key) && !lit.has(spot.dataset.key)));
-      document.querySelectorAll(".tile").forEach((tile) => tile.classList.toggle("picked", tile.classList.contains(set)));
-    };
-    document.addEventListener("click", (event) => {
-      const tile = event.target.closest(".tile");
-      if (tile !== null && plain(event)) {
-        event.preventDefault();
-        const set = tile.classList[1];
-        plane.dataset.pick = plane.dataset.pick === set ? "" : set;
-        pick();
-      }
-    });
-    const stop = () => {
-      play.dataset.on = "";
-      play.textContent = "▶ play";
-    };
-    const advance = () => {
-      if (play.dataset.on === "1" && range.value === plane.dataset.drawn) {
-        if (Number(range.value) < Number(range.max)) {
-          range.value = String(Math.min(Number(range.max), Number(range.value) + stride));
-          sync();
-        } else stop();
-      }
-    };
-    const sync = () => {
-      const at = range.value;
-      if (plane.dataset.drawing === plane.dataset.drawn && at !== plane.dataset.drawn) {
-        plane.dataset.drawing = at;
-        fetch(address(at))
-          .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status)))))
-          .then((text) => {
-            const next = new DOMParser().parseFromString(text, "text/html");
-            next.querySelectorAll(".plane [data-key]").forEach((fresh) => {
-              const old = keyed.get(fresh.dataset.key);
-              if (old !== undefined) {
-                old.setAttribute("class", fresh.getAttribute("class"));
-                if (fresh.dataset.sets !== undefined) old.dataset.sets = fresh.dataset.sets;
-              }
-            });
-            ["header .tags", ".tiles", ".inspector", ".scrub .at"].forEach((selector) => swap(next, selector));
-            pick();
-            document.title = next.title;
-            history.replaceState(null, "", address(at));
-            plane.dataset.drawn = at;
-            setTimeout(advance, span(150));
-            sync();
-          })
-          .catch(() => location.assign(address(at)));
-      }
-    };
-    const start = () => {
-      if (range.value === range.max) range.value = "1";
-      play.dataset.on = "1";
-      play.textContent = "❚❚ pause";
-      sync();
-      advance();
-    };
-    const step = (by) => {
-      stop();
-      range.value = String(clamp(1, Number(range.max), Number(range.value) + by));
-      sync();
-    };
-    play.addEventListener("click", () => (play.dataset.on === "1" ? stop() : start()));
-    range.addEventListener("input", () => {
-      stop();
-      sync();
-    });
-    document.querySelectorAll(".scrub [data-step]").forEach((button) =>
-      button.addEventListener("click", () => step(Number(button.dataset.step))),
-    );
-    document.addEventListener("keydown", (event) => {
-      const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-      if (event.target === document.body && by !== undefined) step(by);
-    });
-    document.addEventListener("click", (event) => {
-      const link = event.target.closest("a[href^='/log']");
-      if (link !== null && plain(event)) {
-        event.preventDefault();
-        stop();
-        range.value = new URL(link.href).searchParams.get("at");
-        sync();
-      }
-    });
-  } else {
+  plane.dataset.pick = "";
+  if (mode() === "log") scrubbing(plane);
+  else {
     plane.querySelectorAll(".node:not([data-focus])").forEach((node) => appear(node, 150));
     const lines = plane.querySelector(".lines");
     if (lines !== null) lines.animate([{ opacity: 0 }, { opacity: 1 }], { duration: span(500), delay: span(300), fill: "backwards" });
     follow(plane, performance.now() + span(900) + 50);
-    document.addEventListener("click", (event) => {
-      const link = event.target.closest("a[href^='/claim/']");
-      if (link !== null && plain(event)) {
-        event.preventDefault();
-        go(link.getAttribute("href"), true);
-      }
-    });
-    window.addEventListener("popstate", () => go(location.pathname + location.search, false));
   }
+  document.addEventListener("click", (event) => {
+    const tile = event.target.closest(".tile");
+    const link = event.target.closest("a[href^='/claim/'], a[href^='/log']");
+    const url = link === null ? undefined : new URL(link.href);
+    const scrubbed = url !== undefined && mode() === "log" && url.pathname === "/log" && url.searchParams.has("at");
+    if (plain(event) && tile !== null && mode() === "log") {
+      event.preventDefault();
+      const set = tile.classList[1];
+      plane.dataset.pick = plane.dataset.pick === set ? "" : set;
+      pick();
+    } else if (plain(event) && scrubbed) {
+      event.preventDefault();
+      stop();
+      range().value = url.searchParams.get("at");
+      sync();
+    } else if (plain(event) && link !== null) {
+      event.preventDefault();
+      go(link.getAttribute("href"), true);
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (mode() === "log" && event.target === document.body && by !== undefined) step(by);
+  });
+  window.addEventListener("popstate", () => go(location.pathname + location.search, false));
   canvas.addEventListener("pointerdown", (down) => {
     if (down.target.closest("a") !== null) return;
     canvas.dataset.flight = "";
@@ -1566,6 +1584,7 @@ if (canvas === null) {
       const bounds = canvas.getBoundingClientRect();
       const px = event.clientX - bounds.left - canvas.clientWidth / 2;
       const py = event.clientY - bounds.top - canvas.clientHeight / 2;
+      const lowest = Math.min(FAR / 2, whole(plane).s * 0.8);
       const s = event.ctrlKey ? clamp(lowest, NEAR, now.s * Math.exp(-clamp(-25, 25, event.deltaY * unit) * 0.01)) : now.s;
       show(
         plane,
@@ -1697,7 +1716,7 @@ body.claim .inspector, body.log .inspector { grid-column: 2; grid-row: 2 / 4; }
 .spot { position: absolute; display: flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap;
   border-radius: 6px; border: 1px solid color-mix(in srgb, var(--tone, var(--faint)) 70%, transparent);
   background: color-mix(in srgb, var(--tone, var(--faint)) 18%, var(--surface)); color: var(--ink); font: 600 11px var(--mono);
-  transition: opacity .4s, background-color .4s, border-color .4s, box-shadow .4s; }
+  transition: opacity .4s, background-color .4s, border-color .4s, box-shadow .4s, transform .35s, color .35s; }
 .spot:hover { z-index: 3; border-color: var(--ink); }
 .spot.rule { border-radius: 999px; border-width: 1.5px; font-size: 10px; color: var(--muted); }
 .spot.rule.not { border-radius: 4px; }
@@ -1847,10 +1866,9 @@ body.work .trail { padding: 6px 0; margin-bottom: 4px; }
 .node.rule .glyph { color: var(--muted); font-size: 13px; }
 .node.rule.not { border-radius: 5px; }
 .node.rule.not .glyph { color: var(--ink); font-weight: 700; }
-.world { position: absolute; left: 0; top: 0; overflow: visible; }
-.dot { fill: var(--faint); opacity: .7; transform-box: fill-box; transform-origin: center; transition: transform .15s, opacity .15s; }
-.dot.accepted { fill: var(--good); } .dot.contested { fill: var(--warning); } .dot.contradiction { fill: var(--critical); }
-.world a:hover .dot { transform: scale(2.2); opacity: 1; }
+.strip { grid-column: 1; grid-row: 3; min-width: 0; }
+body.claim .plane:not(.far) .spot { transform: scale(.5); opacity: .55; color: transparent; }
+body.claim .plane:not(.far) .spot:hover { transform: none; opacity: 1; color: var(--ink); }
 .folds { display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; }
 .fold { padding: 0 8px; border-radius: 999px; border: 1px dashed var(--faint); color: var(--muted); font-size: 10.5px; }
 .fold:hover { border-color: var(--ink); color: var(--ink); }
