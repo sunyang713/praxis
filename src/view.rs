@@ -1367,9 +1367,10 @@ const show = (plane, { x, y, s }) => {
   const dx = canvas.clientWidth / 2 - x * s;
   const dy = canvas.clientHeight / 2 - y * s;
   const grid = GRID * s * Math.pow(2, Math.max(0, Math.ceil(Math.log2(11 / (GRID * s)))));
+  const scale = String(Math.pow(2, Math.round(Math.log2(s) * 8) / 8));
   Object.assign(plane.dataset, { x: String(x), y: String(y), s: String(s) });
   plane.style.transform = `translate(${dx}px, ${dy}px) scale(${s})`;
-  plane.style.setProperty("--s", String(s));
+  if (plane.style.getPropertyValue("--s") !== scale) plane.style.setProperty("--s", scale);
   plane.classList.toggle("far", s < FAR + 0.05);
   canvas.style.backgroundSize = `${grid}px ${grid}px`;
   canvas.style.backgroundPosition = `${dx}px ${dy}px`;
@@ -1819,8 +1820,9 @@ if (canvas === null) {
       const bounds = canvas.getBoundingClientRect();
       const px = event.clientX - bounds.left - canvas.clientWidth / 2;
       const py = event.clientY - bounds.top - canvas.clientHeight / 2;
-      const lowest = Math.min(FAR / 2, whole(plane).s * 0.8);
-      const s = event.ctrlKey ? clamp(lowest, NEAR, now.s * Math.exp(-clamp(-25, 25, event.deltaY * unit) * 0.01)) : now.s;
+      const s = event.ctrlKey
+        ? clamp(Math.min(FAR / 2, whole(plane).s * 0.8), NEAR, now.s * Math.exp(-clamp(-25, 25, event.deltaY * unit) * 0.01))
+        : now.s;
       show(
         plane,
         event.ctrlKey
@@ -1988,7 +1990,7 @@ body.claim .inspector, body.log .inspector { grid-column: 2; grid-row: 2 / 4; }
 .spot { position: absolute; display: flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap;
   border-radius: 6px; border: 1px solid color-mix(in srgb, var(--tone, var(--faint)) 70%, transparent);
   background: color-mix(in srgb, var(--tone, var(--faint)) 18%, var(--surface)); color: var(--ink); font: 600 11px var(--mono);
-  transition: opacity .4s, background-color .4s, border-color .4s, box-shadow .4s, transform .35s, color .35s; }
+  transition: opacity .4s, background-color .4s, border-color .4s, box-shadow .4s, color .35s; }
 .spot:hover { z-index: 3; border-color: var(--ink); }
 .spot.rule { border-radius: 999px; border-width: 1.5px; font-size: 10px; color: var(--muted); }
 .spot.rule.not { border-radius: 4px; }
@@ -2002,19 +2004,19 @@ body.claim .inspector, body.log .inspector { grid-column: 2; grid-row: 2 / 4; }
 .plane.far .spot { transform: scale(calc(0.45 / var(--s))); color: transparent; }
 .plane.picking .spot:not(.picked) { opacity: .12; }
 .plane.picking .spot.unborn { opacity: 0; }
-.plane.picking .lines .line:not(.lit) { opacity: .03; }
+.plane.picking .lines .line:not(.lit) { stroke-opacity: .03; marker-end: none; }
 .plane.picking .spot.near { opacity: .85; z-index: 1; }
-.plane.picking .lines .line.lit:not(.unborn) { opacity: 1; }
+.plane.picking .lines .line.lit { stroke-opacity: 1; }
 .plane.picking .spot.picked { z-index: 2; box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--tone, var(--ink)); }
 .plane.far.picking .spot.picked { transform: scale(calc(0.7 / var(--s))); }
 body.log .tile { cursor: pointer; }
 .tile.picked { outline: 2px solid var(--ink); outline-offset: 2px; }
 .plane.far .line { vector-effect: non-scaling-stroke; stroke-width: .8; }
-.plane.far .line.accepted, .plane.far .line.contested { stroke-width: 1; opacity: .75; }
+.plane.far .line.accepted, .plane.far .line.contested { stroke-width: 1; stroke-opacity: .75; }
 .plane.far .line.contradiction { stroke-width: 1.6; }
 body.log .plane.far .lines .line:not(.lit) { opacity: 0; }
 .spot.m-lost, .spot.m-broken, .spot.m-gained, .spot.m-mended { outline: 3px solid var(--mark); outline-offset: 4px; }
-body.log .line { transition: opacity .4s, stroke .4s, stroke-width .15s; }
+body.log .line { transition: stroke .4s; }
 body.log .line.accepted { marker-end: url(#m-accepted); }
 body.log .line.contested { marker-end: url(#m-contested); }
 body.log .line.contradiction { marker-end: url(#m-contradiction); }
@@ -2107,13 +2109,13 @@ body.work .trail { padding: 6px 0; margin-bottom: 4px; }
 .canvas:active { cursor: grabbing; }
 .plane { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
 .lines { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
-.line { fill: none; stroke: var(--faint); stroke-width: 1.4; stroke-dasharray: 3 5; transition: opacity .15s, stroke-width .15s; }
+.line { fill: none; stroke: var(--faint); stroke-width: 1.4; stroke-dasharray: 3 5; }
 .line.accepted { stroke: var(--good); stroke-dasharray: none; stroke-width: 2; }
 .line.contested { stroke: var(--warning); stroke-dasharray: none; stroke-width: 2; }
 .line.contradiction { stroke: var(--critical); stroke-dasharray: none; stroke-width: 2.6; }
 .line.version { stroke: var(--muted); stroke-dasharray: 1 6; stroke-linecap: round; stroke-width: 2; }
-.lines.hovering .line { opacity: .15; }
-.lines.hovering .line.lit { opacity: 1; stroke-width: 3; }
+.lines.hovering .line:not(.lit) { stroke-opacity: .15; marker-end: none; }
+.lines.hovering .line.lit { stroke-opacity: 1; stroke-width: 3; }
 .tip { fill: var(--faint); }
 .tip.accepted { fill: var(--good); } .tip.contested { fill: var(--warning); }
 .tip.contradiction { fill: var(--critical); } .tip.version { fill: var(--muted); }
