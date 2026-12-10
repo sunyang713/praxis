@@ -1242,8 +1242,8 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
 <title>{title} · Praxis</title><link rel="icon" href="/mark.svg"><style>{CSS}</style></head>
 <body class="{class}" data-last="{last}">
 <header><a class="brand" href="/?tag={tag_q}"><span class="mark light">{MARK}</span><span class="mark dark">{MARK_DARK}</span>Praxis</a><nav class="views" aria-label="views">{views}</nav><span class="store" title="{store}"><bdi dir="ltr">{store}</bdi></span>
-<nav class="tags" aria-label="tags">{tags}{changed}</nav>
-<form class="search" action="/" method="get"><input name="q" value="{search}" placeholder="Search the statements, or write a query: (image premise &quot;px-3&quot;)" autocomplete="off"><input type="hidden" name="tag" value="{tag}">{hidden}</form></header>
+<details class="tags"><summary title="the tag whose trust the pages read with"><span>tag</span><b>{tag}</b>{changed}</summary><nav aria-label="tags">{tags}</nav></details>
+<form class="search" action="/" method="get"><input name="q" value="{search}" placeholder="Search the claims, or write a query  ·  press /" autocomplete="off"><input type="hidden" name="tag" value="{tag}">{hidden}</form></header>
 <nav class="tiles" aria-label="counts">{tiles}</nav>
 <main>{body}</main>
 <footer><p class="legend">{legend}</p><p>The tag {tag} reads this store. Each count is a query: point at a count to read its query, and click it to list its claims. Each claim links to its own page, and the page reloads when the store changes.</p></footer>
@@ -1564,6 +1564,88 @@ const light = (key) => {
     }
   }
 };
+document.addEventListener("click", (event) => {
+  document.querySelectorAll("details.tags[open]").forEach((menu) => {
+    if (!menu.contains(event.target)) menu.open = false;
+  });
+});
+
+const search = document.querySelector(".search input[name=q]");
+const found = document.createElement("div");
+found.className = "found";
+search.after(found);
+const hits = () => [...found.querySelectorAll(".hit")];
+const choose = (index) => hits().forEach((hit, at) => hit.classList.toggle("on", at === index));
+const open = (href) => {
+  found.replaceChildren();
+  search.blur();
+  if (canvas === null) location.assign(href);
+  else go(href, true);
+};
+const suggest = () => {
+  const text = search.value.trim();
+  const tag = document.querySelector(".search input[name=tag]").value;
+  if (text === "") found.replaceChildren();
+  else
+    fetch(`/?q=${encodeURIComponent(text)}&tag=${encodeURIComponent(tag)}`)
+      .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status)))))
+      .then((html) => {
+        const next = new DOMParser().parseFromString(html, "text/html");
+        const cards = [...next.querySelectorAll(".listing .grid a.card")];
+        const heading = next.querySelector(".listing h1");
+        const all = document.createElement("div");
+        all.className = "all";
+        all.textContent = `${heading === null ? "" : heading.textContent} · Enter opens the first, and the search lists them all`;
+        if (search.value.trim() === text)
+          found.replaceChildren(
+            ...cards.slice(0, 8).map((card) => {
+              const hit = document.createElement("a");
+              hit.className = card.className.replace("card", "hit");
+              hit.href = card.getAttribute("href");
+              hit.innerHTML = card.innerHTML;
+              return hit;
+            }),
+            all,
+          );
+        choose(0);
+      })
+      .catch((error) => found.replaceChildren(Object.assign(document.createElement("div"), { className: "all", textContent: error.message })));
+};
+search.addEventListener("input", () => {
+  clearTimeout(Number(search.dataset.timer));
+  search.dataset.timer = String(setTimeout(suggest, 140));
+});
+search.addEventListener("keydown", (event) => {
+  const list = hits();
+  const at = list.findIndex((hit) => hit.classList.contains("on"));
+  const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+  if (by !== undefined && list.length > 0) {
+    event.preventDefault();
+    choose(clamp(0, list.length - 1, at + by));
+  } else if (event.key === "Enter" && at >= 0 && list.length > 0) {
+    event.preventDefault();
+    open(list[at].getAttribute("href"));
+  } else if (event.key === "Escape") {
+    found.replaceChildren();
+    search.blur();
+  }
+});
+search.addEventListener("blur", () => setTimeout(() => found.replaceChildren(), 200));
+found.addEventListener("pointerdown", (event) => {
+  const hit = event.target.closest(".hit");
+  if (hit !== null && plain(event)) {
+    event.preventDefault();
+    open(hit.getAttribute("href"));
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "/" && event.target === document.body) {
+    event.preventDefault();
+    search.focus();
+    search.select();
+  }
+});
+
 document.addEventListener("pointerover", (event) => {
   const row = event.target.closest(".inspector [data-key]");
   if (row !== null) light(row.dataset.key);
@@ -1729,12 +1811,28 @@ header { display: flex; gap: 16px; align-items: center; padding: 10px 22px; bord
 .views a { padding: 2px 10px; border-radius: 7px; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .views a:hover { color: var(--ink); }
 .views a.on { background: var(--ink); color: var(--paper); }
-.tags { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
-.tags a { padding: 1px 9px; border-radius: 999px; border: 1px solid var(--hair); color: var(--muted); font-size: 11px; }
-.tags a.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.tags { position: relative; flex: none; }
+.tags summary { display: flex; gap: 6px; align-items: center; padding: 3px 10px; border-radius: 8px; border: 1px solid var(--hair);
+  background: var(--surface); cursor: pointer; list-style: none; font-size: 12px; }
+.tags summary::-webkit-details-marker { display: none; }
+.tags summary::after { content: "▾"; color: var(--muted); font-size: 10px; }
+.tags summary span { color: var(--muted); }
+.tags summary:hover, .tags[open] summary { border-color: var(--ink); }
+.tags nav { position: absolute; top: calc(100% + 6px); left: 0; z-index: 10; display: grid; min-width: 180px; padding: 5px;
+  border-radius: 10px; background: var(--surface); border: 1px solid var(--hair); box-shadow: 0 12px 30px var(--lift); }
+.tags nav a { padding: 4px 10px; border-radius: 6px; color: var(--ink); font-size: 12.5px; }
+.tags nav a:hover { background: var(--paper); }
+.tags nav a.on { background: var(--ink); color: var(--paper); }
 .changed { margin-left: 4px; padding: 1px 9px; border-radius: 999px; font-size: 11px; color: var(--ink);
   background: color-mix(in srgb, var(--warning) 30%, transparent); border: 1px solid var(--warning); }
-.search { margin-left: auto; flex: 0 1 440px; }
+.search { position: relative; margin-left: auto; flex: 0 1 440px; }
+.found { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 10; display: grid; gap: 2px; padding: 5px;
+  border-radius: 10px; background: var(--surface); border: 1px solid var(--hair); box-shadow: 0 14px 34px var(--lift); }
+.found:empty { display: none; }
+.found .hit { display: grid; gap: 2px; padding: 6px 9px; border-radius: 7px; border-left: 3px solid var(--tone, var(--hair)); }
+.found .hit.on, .found .hit:hover { background: var(--paper); }
+.found .hit .text { font: 13px/1.3 var(--serif); -webkit-line-clamp: 1; }
+.found .all { padding: 4px 9px 2px; color: var(--muted); font-size: 11px; }
 .search input { width: 100%; padding: 6px 11px; border-radius: 8px; border: 1px solid var(--hair);
   background: var(--surface); color: var(--ink); font: 12px var(--sans); }
 .tiles { flex: none; display: flex; gap: 8px; padding: 10px 22px; overflow-x: auto; border-bottom: 1px solid var(--hair); }
@@ -1812,6 +1910,7 @@ body.log .tile { cursor: pointer; }
 .plane.far .line { vector-effect: non-scaling-stroke; stroke-width: .8; }
 .plane.far .line.accepted, .plane.far .line.contested { stroke-width: 1; opacity: .75; }
 .plane.far .line.contradiction { stroke-width: 1.6; }
+body.log .plane.far .lines .line:not(.lit) { opacity: 0; }
 .spot.m-lost, .spot.m-broken, .spot.m-gained, .spot.m-mended { outline: 3px solid var(--mark); outline-offset: 4px; }
 body.log .line { transition: opacity .4s, stroke .4s, stroke-width .15s; }
 body.log .line.accepted { marker-end: url(#m-accepted); }
