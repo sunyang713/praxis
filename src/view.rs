@@ -2157,7 +2157,8 @@ body.claim .inspector, body.log .inspector { grid-column: 2; grid-row: 2 / 4; }
   animation: ring 1.4s cubic-bezier(.2, .6, .3, 1) infinite; pointer-events: none; }
 @keyframes ring { from { opacity: .9; transform: scale(.7); } to { opacity: 0; transform: scale(1.6); } }
 @media (prefers-reduced-motion: reduce) { .spot.now::after { animation: none; opacity: .6; } }
-.plane.far .spot { transform: scale(calc(0.45 / var(--s))); color: transparent; }
+.plane.far.dense .spot { transform: scale(calc(0.45 / var(--s))); color: transparent; }
+.plane.far:not(.dense) .spot { transform: scale(calc(0.8 / var(--s))); }
 .plane.picking .spot:not(.picked) { opacity: .12; }
 .plane.picking .spot.unborn { opacity: 0; }
 .plane.picking .lines .line:not(.lit) { stroke-opacity: .03; marker-end: none; }
@@ -2170,7 +2171,7 @@ body.log .tile { cursor: pointer; }
 .plane.far .line { vector-effect: non-scaling-stroke; stroke-width: .8; }
 .plane.far .line.accepted, .plane.far .line.contested { stroke-width: 1; stroke-opacity: .75; }
 .plane.far .line.contradiction { stroke-width: 1.6; }
-body.log .plane.far .lines .line:not(.lit) { opacity: 0; }
+body.log .plane.far.dense .lines .line:not(.lit) { opacity: 0; }
 .spot.m-lost, .spot.m-broken, .spot.m-gained, .spot.m-mended { outline: 3px solid var(--mark); outline-offset: 4px; }
 body.log .line { transition: stroke .4s; }
 body.log .line.accepted { marker-end: url(#m-accepted); }

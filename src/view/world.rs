@@ -2,6 +2,7 @@ use praxis_core::{Line, Reconciliation, Type};
 use std::collections::BTreeMap;
 
 const LENGTH: f64 = 250.0;
+const REACH: f64 = 4.0 * LENGTH;
 const FALL: f64 = 0.8;
 const PULL: f64 = 0.12;
 const GRAVITY: f64 = 0.012;
@@ -20,6 +21,12 @@ pub struct World {
     pub at: BTreeMap<String, (i64, i64)>,
 }
 
+impl World {
+    pub fn dense(&self) -> &'static str {
+        if self.at.len() > 60 { " dense" } else { "" }
+    }
+}
+
 fn index(value: usize) -> f64 {
     u32::try_from(value).map_or(f64::MAX, f64::from)
 }
@@ -32,7 +39,9 @@ fn step(points: &[(f64, f64)], ties: &[Vec<(usize, Tie)>], heat: f64) -> Vec<(f6
             let pushed = points
                 .iter()
                 .enumerate()
-                .filter(|(other, _)| *other != at)
+                .filter(|&(other, &(ox, oy))| {
+                    other != at && (x - ox).powi(2) + (y - oy).powi(2) < REACH * REACH
+                })
                 .fold((0.0, 0.0), |(fx, fy), (_, &(ox, oy))| {
                     let (dx, dy) = (x - ox, y - oy);
                     let near = (dx * dx + dy * dy).max(1.0);
