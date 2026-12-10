@@ -662,10 +662,19 @@ pub fn claim(
         (panel, "")
     };
     use super::log::KEY;
+    let reader = if super::source::sources(read).contains(&&id) {
+        format!(
+            r#"<p><a class="toggle" href="/source/{}?tag={}{keep}">Read it as a source, beside its propositions</a></p>"#,
+            encode(&label),
+            encode(tag)
+        )
+    } else {
+        String::new()
+    };
     Ok((
         format!("{label} {}", line(read, &id)),
         format!(
-            r#"<nav class="trail"><a href="/?tag={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane" style="width:{w}px;height:{h}px"><svg class="world" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{dots}</svg><svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div>{KEY}<aside class="inspector {tone}">{first}<h3>The claim</h3><div class="head"><b class="px">{label}</b>{shown}</div>{stated}<p class="reading">{reading}</p><ul class="why">{why}</ul>{then}<h3>Machines</h3><ul class="machines">{machines}</ul><h3>Around it</h3><dl class="around">{listed}</dl>{toggle}<p class="id">{id}</p></aside>"#
+            r#"<nav class="trail"><a href="/?tag={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane" style="width:{w}px;height:{h}px"><svg class="world" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{dots}</svg><svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div>{KEY}<aside class="inspector {tone}">{first}<h3>The claim</h3><div class="head"><b class="px">{label}</b>{shown}</div>{stated}{reader}<p class="reading">{reading}</p><ul class="why">{why}</ul>{then}<h3>Machines</h3><ul class="machines">{machines}</ul><h3>Around it</h3><dl class="around">{listed}</dl>{toggle}<p class="id">{id}</p></aside>"#
         ),
     ))
 }

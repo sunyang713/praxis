@@ -1,5 +1,6 @@
 mod canvas;
 mod log;
+mod source;
 mod world;
 
 use canvas::Show;
@@ -396,12 +397,59 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                 }),
             )
         }
-        (true, _, None) => respond(
+        (true, "/source", _) => html(
             stream,
-            "404 Not Found",
-            TEXT,
-            format!("praxis view has no page {path}\n").as_bytes(),
+            now(served, &tag, &toggled).and_then(|seen| {
+                let (title, body) = source::listing(&seen.read, &tag, &keep);
+                shell(
+                    served,
+                    &seen,
+                    &Page {
+                        class: "sources",
+                        tag: &tag,
+                        search: "",
+                        keep: &keep,
+                        toggled: &toggled,
+                        title,
+                        body,
+                        tagged: &|other| format!("/source?tag={}", encode(other)),
+                    },
+                )
+            }),
         ),
+        (true, _, None) => match path.strip_prefix("/source/") {
+            Some(name) => {
+                let name = decode(name);
+                html(
+                    stream,
+                    now(served, &tag, &toggled).and_then(|seen| {
+                        let (title, body) = source::page(&seen.read, &tag, &keep, &name)?;
+                        shell(
+                            served,
+                            &seen,
+                            &Page {
+                                class: "sources",
+                                tag: &tag,
+                                search: "",
+                                keep: &keep,
+                                toggled: &toggled,
+                                title,
+                                body,
+                                tagged: &|other| {
+                                    format!("/source/{}?tag={}", encode(&name), encode(other))
+                                },
+                            },
+                        )
+                    }),
+                )
+            }
+            None => respond(
+                stream,
+                "404 Not Found",
+                TEXT,
+                format!("praxis view has no page {path}\n").as_bytes(),
+            ),
+        },
     }
 }
 
@@ -1058,6 +1106,7 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
     let class = page.class;
     let views: String = [
         ("/", ["list", "claim"], "claims"),
+        ("/source", ["sources", "sources"], "sources"),
         ("/log", ["log", "log"], "the log"),
     ]
     .iter()
@@ -1567,6 +1616,32 @@ body.log .line.open { marker-end: url(#m-open); }
 .told.rejected i { border-color: var(--critical); color: var(--critical); }
 .told code, .act code { font-size: .85em; }
 .by { margin: 4px 0; color: var(--muted); font-size: 11.5px; }
+.rejected { --tone: var(--critical); }
+.tally { color: var(--muted); font-size: 11px; }
+body.sources main { padding: 10px 22px 30px; }
+.reading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 26px; align-items: start; }
+.document { position: sticky; top: 64px; max-height: calc(100vh - 90px); overflow: auto; padding: 16px 22px 22px;
+  border-radius: 12px; background: var(--surface); border: 1px solid var(--hair); border-top: 4px solid var(--tone, var(--hair)); }
+.document .head { gap: 6px; }
+.document .map { margin-left: auto; color: var(--muted); font-size: 11px; }
+.document .map:hover { color: var(--ink); }
+.document .body { margin-top: 12px; white-space: pre-wrap; font: 15px/1.6 var(--serif); }
+.propositions h2 { margin: 4px 0 2px; font: 600 17px var(--sans); }
+.prop { margin-top: 10px; padding: 10px 13px; border-radius: 10px; background: var(--surface); border: 1px solid var(--hair);
+  border-left: 3px solid var(--tone, var(--hair)); }
+.prop .head { gap: 6px; }
+.prop .px a:hover, .states a:hover, .whole a:hover, .nots a:hover { text-decoration: underline; }
+.prop .text { margin: 6px 0; font: 14.5px/1.45 var(--serif); }
+.states, .whole { display: flex; gap: 7px; align-items: baseline; margin: 4px 0 0; color: var(--muted); font-size: 11.5px; }
+.states i, .whole i { flex: none; color: var(--tone, var(--muted)); font-weight: 700; }
+.whole { margin-top: 10px; padding: 8px 12px; border-radius: 10px; border: 1px dashed var(--tone, var(--faint)); color: var(--ink); }
+.nots { display: grid; gap: 3px; margin: 7px 0 0; padding: 0; list-style: none; font-size: 11.5px; }
+.nots:empty { display: none; }
+.nots li.open, .states.open, .whole.open { --tone: var(--faint); }
+.nots li.open { color: var(--muted); }
+.nots li { padding: 3px 8px; border-radius: 6px; border-left: 3px solid var(--tone, var(--faint));
+  background: color-mix(in srgb, var(--tone, var(--faint)) 8%, transparent); }
+.card .tally { margin-top: 2px; }
 .untrusted { padding: 6px 9px; border-radius: 7px; border-left: 3px solid var(--warning);
   background: color-mix(in srgb, var(--warning) 10%, transparent); color: var(--ink); }
 .claims { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 2px 0 8px; font: 11.5px var(--mono); }
@@ -1691,5 +1766,6 @@ body.log .line.open { marker-end: url(#m-open); }
 @media (max-width: 900px) { body.claim main, body.log main { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto auto; }
   body.claim .inspector, body.log .inspector { grid-column: 1; grid-row: 4; max-height: 40vh; border-left: none;
     border-top: 1px solid var(--hair); }
-  body.list main { grid-template-columns: 1fr; } }
+  body.list main { grid-template-columns: 1fr; }
+  .reading { grid-template-columns: 1fr; } .document { position: static; max-height: none; } }
 "#;

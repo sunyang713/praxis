@@ -27,7 +27,9 @@ pub const COMMANDS: [(&str, &str, &str); 13] = [
          view across the map to the claim it names. The log's page shows the whole map after any \
          number of the log's actions: a slider reads the store after its first actions, each claim \
          appears when it is written, and the page names each action, the key that signed it, and \
-         what it changed.\n\n  \
+         what it changed. A source's page shows a source of prose beside its propositions, each \
+         with its reading, whether a machine proved that the source states it, and the NOTs it is \
+         under.\n\n  \
          praxis view\n\n\
          Each count is a query, and so is each direction from a claim, and the page shows the \
          query beside it. A \
