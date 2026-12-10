@@ -34,4 +34,4 @@ A tag that trusts the what-if machine reads each claim that the what-if machine 
 
 ## Answering
 
-Answer from the store when the store contains the answer, and name each claim by its px-N with how the claim reads. If a contradiction or a contested claim in the store bears on the question, report it first, with the claims on each side. If no claim in the store bears on the question, say so, and mark the answer as one from outside the store.
+Answer from the store when the store contains the answer, in plain sentences. Name each claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", with how the claim reads, and each machine by its name, such as `entails`; leave ids, hashes, and the replies of `query` out of the answer. If a contradiction or a contested claim in the store bears on the question, report it first, with the claims on each side. If no claim in the store bears on the question, say so, and mark the answer as one from outside the store.

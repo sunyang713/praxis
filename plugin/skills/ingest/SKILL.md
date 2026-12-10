@@ -7,6 +7,15 @@ description: Ingest a document into a Praxis store, so that its contradictions, 
 
 A document describes a world outside itself, so reading the document proves only that the document states a proposition, and never the proposition itself. Write the document's bytes as one claim, which states that what the document says is so; the claim reads not accepted in the person's own tag until a machine that the tag trusts proves it. Write each proposition that the document states as a claim of its own, check each against the document, and check that the propositions together state all of the document. Then check the propositions against the claims in the store: first by one NOT over all of them, halved to the claims that conflict, and then, where the person chooses the thorough check, pair by pair. Read the document under a what-if: the what-if machine, which proves every claim it runs on, is assigned to the document's claim, so the document's contradictions, with itself and with the store, appear in the tag `what-if`, and the person's own tag shows none of them.
 
+## What the person sees
+
+The person reads your replies and sees each command that you run, so keep both plain and short:
+
+- In a reply, name a claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and a machine by its name, such as `entails`. Leave ids and hashes out of every reply.
+- In a command, name a claim by its number once you know the number. Run each step as one command. Where your shell takes a description of a command, describe what the step does in the person's words, such as "Check whether px-2, px-3, and px-5 can all be true". Write no script file.
+- `praxis work` prints one line for each run on standard output, and each machine's trace, under a line `trace of` and the run, on standard error. Append the traces to a file outside the person's folder, as `praxis work 2>>/tmp/praxis-traces`, and read a trace only where a step asks for a machine's reasons. Give the reasons in a sentence of your own.
+- Before a step that runs machines, say in one sentence what the step checks. After it, say in one sentence what the step found.
+
 ```mermaid
 flowchart LR
   D["the document's bytes: one claim, assigned to the what-if machine"]
@@ -45,20 +54,28 @@ Run each command of the steps in a shell, in the folder whose store the person u
    praxis claim --premise <document> --conclusion <proposition>
    praxis assign <that claim> <entails>
    ```
+   Then list the document and its propositions with their numbers, and name each by its number from here on:
+   ```sh
+   praxis query '(union "<document>" (image conclusion (image (converse premise) "<document>")))'
+   ```
 4. Write the claim with premises `{every proposition} ⇒ document`, which states that the propositions together state all that the document states, and assign `entails` to that claim:
    ```sh
    praxis claim --premise <proposition 1> --premise <proposition 2> ... --conclusion <document>
    praxis assign <that claim> <entails>
    ```
-5. Read the document under a what-if: assign the what-if machine to the document's claim with `praxis assign <document> <what-if>`, and add the machines to the tag `what-if` with the Praxis tool `trust`, `trust {tag: "what-if", trust: ["<what-if>", "<entails>", "<solver>"]}`, which asks the person and changes the tag only when the person accepts. The tag `what-if` reads the document as accepted, and the person's own tag, which leaves the what-if machine out, reads the document as not accepted.
-6. Run the work on the document's claims in the tag `what-if`: `praxis work --tag what-if '(union (image (converse premise) "<document>") (image (converse conclusion) "<document>"))'`. The machines check each proposition against the document, and the propositions together against the document. The query leaves out the pairs' claims of an earlier document, which may still wait to run.
+5. Read the document under a what-if: assign the what-if machine to the document's claim with `praxis assign <document> <what-if>`. If the skill `work` has not set up the tag `what-if`, add the machines to it with the Praxis tool `trust`, `trust {tag: "what-if", trust: ["<what-if>", "<entails>", "<solver>"]}`, which asks the person and changes the tag only when the person accepts. The tag `what-if` reads the document as accepted, and the person's own tag, which leaves the what-if machine out, reads the document as not accepted.
+6. Run the work on the document and its checks in the tag `what-if`:
+   ```sh
+   praxis work --tag what-if '(union "<document>" (union (image (converse premise) "<document>") (image (converse conclusion) "<document>")))' 2>>/tmp/praxis-traces
+   ```
+   The what-if machine proves the document's claim first, and the checks that the proof makes ready run in the same pass: the machines check each proposition against the document, and the propositions together against the document. The query leaves out the pairs' claims of an earlier document, which may still wait to run.
 7. Correct the propositions:
    - If a machine did not prove a claim `{document} ⇒ proposition`, the document does not state that proposition as written. Revise the proposition to what the document states, with `praxis revise "<proposition>" --revises <proposition>`. Each claim that names the proposition as a premise is built again with the revision, and every assignment of the claim it was built from applies to it.
-   - If the claim of step 4 is not proved, read the trace that `praxis work` printed for it, which lists what the propositions leave out. Write each proposition that the trace lists, as in steps 2 and 3, and write the claim of step 4 again with every proposition, as a revision of the earlier claim: `praxis revise --premise ... --conclusion <document> --revises <earlier claim>`.
+   - If the claim of step 4 is not proved, read its trace in `/tmp/praxis-traces`, under the line `trace of` and the claim's number, which lists what the propositions leave out. Write each proposition that the trace lists, as in steps 2 and 3, and write the claim of step 4 again with every proposition, as a revision of the earlier claim: `praxis revise --premise ... --conclusion <document> --revises <earlier claim>`.
    - Then run step 6 again. Stop correcting when every claim of steps 3 and 4 is proved, or when a proposition stays not proved after one revision.
 8. Check the propositions against the store by one NOT, as the section on the search gives it.
 9. Ask the person whether to set each proposition against the store pair by pair, as the section on setting a claim against the store pair by pair gives it. Say what it costs and what it finds that the search does not.
-10. Read the result, as the section on reading the result gives it.
+10. Read the result, and report it, as the section on reading the result gives it.
 
 ## Setting a claim against the store pair by pair
 
@@ -71,27 +88,27 @@ The pair-by-pair check is the thorough one. For each new proposition and each cl
    praxis claim --premise <P> --conclusion <C>     # P gives C
    praxis claim --premise <P> --premise <C>        # P and C are not both true
    ```
-   The claims that a machine proves are how P joins C, and if a machine proves none of the three, P and C share nothing. A store of n such claims and a document of m propositions take three claims for each of m × n + m × (m − 1) / 2 pairs, so write them with a shell loop over the pairs.
-3. Run `praxis work --tag what-if` in the background, and read its output when it ends. A NOT of a pair that a machine proves puts both claims in a contradiction in the tag `what-if`. If `entails` proves a NOT and `solver` does not, the NOT is contested, a claim with an accept and a reject, and the two machines' traces give each machine's reasons.
+   The claims that a machine proves are how P joins C, and if a machine proves none of the three, P and C share nothing. A store of n such claims and a document of m propositions take three claims for each of m × n + m × (m − 1) / 2 pairs, so write them with a shell loop over the pairs, in one command.
+3. Run `praxis work --tag what-if 2>>/tmp/praxis-traces` in the background, and read its output when it ends. A NOT of a pair that a machine proves puts both claims in a contradiction in the tag `what-if`. If `entails` proves a NOT and `solver` does not, the NOT is contested, a claim with an accept and a reject, and the two machines' traces give each machine's reasons.
 
 ## The search
 
 The search is the fast check of the propositions against the store: one NOT over the propositions and the store's claims, two runs when nothing conflicts. A NOT of three or more claims also states what no NOT of two states: claims that cannot all be true though every two of them can. Write one NOT over many claims, and, if a machine proves it, halve its premises until no premise can be left out. The search finds conflicts only, and a machine handed many claims can miss a conflict that it proves in a pair. A NOT proved over many claims would put every one of them in a contradiction, so assign and work the search's NOTs under a key kept for the search, which only the tag `search` trusts. Assign under the person's key only the minimal NOT that the search finds, a NOT from which no claim can be left out.
 
-1. Make the search's key and tag, once for each folder. The tag starts with the person's key and machine, and the command adds the machines of the tag `what-if` and the search's key:
+1. If `~/.config/praxis/search-key` is not a file, make the search's key and tag, once for the person's home, beside the person's tags and outside every project folder:
    ```sh
-   ssh-keygen -t ed25519 -N '' -f <folder>/search-key
+   mkdir -p ~/.config/praxis && ssh-keygen -q -t ed25519 -N '' -C 'praxis search' -f ~/.config/praxis/search-key
    ```
-   Then ask the person with the tool `trust`: `trust {tag: "search", trust: ["<what-if>", "<entails>", "<solver>", "<folder>/search-key.pub"]}`.
-2. To check a set of claims X, write the NOT of X under the search's key, assign both machines to it, run them, and read whether the tag `search` accepts the NOT:
+   Then ask the person with the tool `trust`: `trust {tag: "search", trust: ["<what-if>", "<entails>", "<solver>", "<home>/.config/praxis/search-key.pub"]}`, with `<home>` the person's home folder. The tag starts with the person's key and machine, so it reads the document as the tag `what-if` does, and reads the search's NOTs besides.
+2. To check a set of claims X, write the NOT of X under the search's key, assign both machines to it, run them, and read whether the tag `search` accepts the NOT, all in one command:
    ```sh
-   praxis claim --key <folder>/search-key --premise <x1> --premise <x2> ...
-   praxis assign --key <folder>/search-key <that NOT> <solver>
-   praxis assign --key <folder>/search-key <that NOT> <entails>
-   praxis work --key <folder>/search-key --tag search '"<that NOT>"'
-   praxis query --tag search '(intersect accepted "<that NOT>")'
+   not=$(praxis claim --key ~/.config/praxis/search-key --premise <x1> --premise <x2> ...) &&
+     praxis assign --key ~/.config/praxis/search-key "$not" <solver> >/dev/null &&
+     praxis assign --key ~/.config/praxis/search-key "$not" <entails> >/dev/null &&
+     praxis work --key ~/.config/praxis/search-key --tag search "\"$not\"" >/dev/null 2>>/tmp/praxis-traces &&
+     praxis query --tag search "(intersect accepted \"$not\")"
    ```
-   The check passes when the last command prints the NOT, as it does once either machine proves the NOT. The same claims make the same NOT, so for a set checked before, or for a pair whose NOT you wrote while setting a claim against the store, run the last command alone. Name a claim in a query by its px-N or its whole id, because a query reads the first digits of an id as no claim.
+   Name each claim of X by its number, and describe the command as a check of those numbers. The check passes when the command prints the NOT, as it does once either machine proves the NOT. The same claims make the same NOT, so for a set checked before, or for a pair whose NOT you wrote while setting a claim against the store, run the last line alone with the NOT's number.
 3. Take as the search's claims every proposition of the document, and every current claim with no premises that the tag `what-if` reads as accepted, other than the documents, which are the claims assigned to the what-if machine. Put the what-if machine's hash, which the first command prints, in place of `<what-if hash>`:
    ```sh
    shasum -a 256 <what-if>
@@ -99,9 +116,13 @@ The search is the fast check of the propositions against the store: one NOT over
    ```
    Leave out one claim of each NOT that a machine has proved under the person's key, whether a pair's NOT or a NOT that an earlier search found, since that conflict is already found.
 4. Check the search's claims. If the check does not pass, end the search.
-5. If `solver` proved the NOT, its trace lists the statements of `z3`'s unsat core, which cannot all be true together. Check exactly the claims that the trace lists. If that check passes, those claims are the claims to halve; otherwise, all of the search's claims are.
+5. If `solver` proved the NOT, its trace in `/tmp/praxis-traces` lists the statements of `z3`'s unsat core, which cannot all be true together. Check exactly the claims whose statements the trace lists. If that check passes, those claims are the claims to halve; otherwise, all of the search's claims are.
 6. Halve the claims to halve, as the section on halving gives it, into a minimal NOT.
-7. Assign that NOT under the person's key, `praxis assign <the NOT> <solver>` and `praxis assign <the NOT> <entails>`, and run `praxis work --tag what-if '"<the NOT>"'`. Once a machine proves the minimal NOT, its claims are in a contradiction in the tag `what-if`.
+7. Assign that NOT under the person's key, and run its machines:
+   ```sh
+   praxis assign <the NOT> <solver> && praxis assign <the NOT> <entails> && praxis work --tag what-if '"<the NOT>"' 2>>/tmp/praxis-traces
+   ```
+   Once a machine proves the minimal NOT, its claims are in a contradiction in the tag `what-if`.
 8. To find the next conflict, leave out one claim of that NOT, and go to step 4 with the claims left.
 
 ### Halving
@@ -115,14 +136,14 @@ Halving is Junker's QuickXplain. `find(B, C)` returns the claims of C that, with
 5. Let D1 be `find(B and D2, C1)`, which has added D2 to B.
 6. Return D1 and D2.
 
-`find(no claims, the claims to halve)` returns the claims of a minimal NOT. Write down the calls in the order that you make them: each call makes at most one check, and a NOT of k claims among n takes at most 2k·log₂(n/k) + 2k checks.
+`find(no claims, the claims to halve)` returns the claims of a minimal NOT. Make each check as its own command, as step 2 of the search gives it, and keep the calls in your own notes in the order that you make them: each call makes at most one check, and a NOT of k claims among n takes at most 2k·log₂(n/k) + 2k checks.
 
 ## A later version
 
 A claim's id is the SHA-256 of its bytes, so name the earlier version of a file by the id that step 1 printed, or by the hash of the earlier bytes, such as `git show <commit>:<path> | shasum -a 256` for a file in a repository.
 
 1. Write the later bytes as a revision of the earlier bytes: `praxis revise --revises <earlier id> < <file>`. Each claim `{document} ⇒ proposition` is built again with the later version, and its assignment to `entails` applies to the claim built again, as the what-if machine's assignment applies to the later version.
-2. Run `praxis work --tag what-if '(image (converse premise) "<later id>")'`. The machines check each proposition again against the later version, and the claim of a proposition that the later version drops is not proved.
+2. Run `praxis work --tag what-if '(union "<later id>" (image (converse premise) "<later id>"))' 2>>/tmp/praxis-traces`. The machines check each proposition again against the later version, and the claim of a proposition that the later version drops is not proved.
 3. The claim of step 4 names the earlier version as its conclusion, so the revision leaves it as it was. Write the propositions that the later version adds, as in steps 2 and 3, and write the claim of step 4 for the later version, with every proposition that the later version states.
 
 ## Reading the result
@@ -136,4 +157,15 @@ A claim's id is the SHA-256 of its bytes, so name the earlier version of a file 
 | The work still to do: claims that are not accepted and have no reject | `praxis query --tag what-if '(minus (minus current accepted) (image (converse reject) (image reject *)))'` |
 | What a machine ran on and did not prove | `praxis query --tag what-if '(intersect (minus current accepted) (image (converse reject) (image reject *)))'` |
 
-Report to the person each contradiction, with the statements that cannot all be true, the document each came from, and the machines that proved its NOT; each contested NOT, with both machines' traces; each proposition that the document's check did not prove; and what each proposition gives or is given by among the store's claims. Read not accepted as work still to do, and never as false: a claim that no machine proved stays work to do, and the claims of a pair that no machine joins share nothing.
+Start `praxis view` in the background, as your shell allows. Its first line names the address of the page, and the document's page is that address followed by `source/<the document's number>?tag=what-if`. The page shows the document beside its propositions, each with whether a machine proved that the document states it, and the NOTs that it is under.
+
+Report to the person in this order, one short line for each item:
+
+1. Each contradiction: its claims, each by its number and its words, and the machines that proved its NOT.
+2. Each contested NOT: its claims, and each machine's reason, from its trace, in a sentence of your own.
+3. Each proposition that the document's check did not prove, and what the document states in its place.
+4. What each proposition gives, or is given by, among the store's claims, where the pair-by-pair check ran.
+5. The work still to do, in one sentence.
+6. The address of the document's page.
+
+Read not accepted as work still to do, and never as false: a claim that no machine proved stays work to do, and the claims of a pair that no machine joins share nothing.

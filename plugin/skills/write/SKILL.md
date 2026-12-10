@@ -37,9 +37,9 @@ flowchart TD
      - `mutate {premises: [P], conclusion: C}`: P gives C.
      - `mutate {premises: [P, C]}`: P and C are not both true, a NOT.
 
-     The claims that a machine proves are how P joins C, and if a machine proves none of the three, P and C share nothing. The check also finds a conflict of a pair that a machine can miss in a NOT of many claims. It takes three claims and four runs for each claim of the store, so in a shell, write the claims with a loop over the pairs, `praxis claim --premise ... --conclusion ...` and `praxis assign`, and run `praxis work` on them in the background while the person goes on.
+     The claims that a machine proves are how P joins C, and if a machine proves none of the three, P and C share nothing. The check also finds a conflict of a pair that a machine can miss in a NOT of many claims. It takes three claims and four runs for each claim of the store, so in a shell, write the claims with a loop over the pairs, `praxis claim --premise ... --conclusion ...` and `praxis assign`, in one command, and run `praxis work 2>>/tmp/praxis-traces` on them in the background while the person goes on. `praxis work` prints each machine's trace on standard error, so the traces go to that file.
 
-The loop ends when each premise that you wrote is a claim already in the store, a claim about a source, or a statement assigned to the person's machine. Then report to the person the claims you wrote, the claims still not accepted, and the claims the person is to prove.
+The loop ends when each premise that you wrote is a claim already in the store, a claim about a source, or a statement assigned to the person's machine. Then report to the person the claims you wrote, the claims still not accepted, and the claims the person is to prove, each claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and each machine by its name. Leave ids, hashes, traces, and the tools' replies out of the report.
 
 ## A statement
 

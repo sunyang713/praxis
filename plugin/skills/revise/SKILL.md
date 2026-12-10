@@ -26,4 +26,4 @@ Restating an earlier claim gives that earlier claim, since the same bytes are th
 
 1. Run the work with the skill `work`, so that the machines run on the claims built again.
 2. Read what the change made worse, in a shell: `praxis diff <the store's last action before the revision>`. `praxis diff` prints each claim no longer accepted with its provenance and its cause, the revision.
-3. Report to the person the claims built again, those proved again, and those that no longer follow.
+3. Report to the person the claims built again, those proved again, and those that no longer follow, each claim by its number and its own words, and each machine by its name. Leave ids, hashes, traces, and the commands' output out of the report.

@@ -22,13 +22,14 @@ praxis diff --with what-if
 
 ## A what-if on a revision
 
-A revision counts in each tag that trusts the key that signed the revision, so a what-if's revision signed with your own key would be a candidate in the tag you rely on. SPEC says "A revision or an assignment made for the what-if is signed by a key kept for the what-if and trusted only where the what-if machine is trusted, so a reconciliation without that key reads none of it." Make that key as an SSH key in a file of its own, and name the file with `--key` on each action that you write for the what-if:
+A revision counts in each tag that trusts the key that signed the revision, so a what-if's revision signed with your own key would be a candidate in the tag you rely on. SPEC says "A revision or an assignment made for the what-if is signed by a key kept for the what-if and trusted only where the what-if machine is trusted, so a reconciliation without that key reads none of it." Make that key once, as an SSH key in a file of its own beside your tags in `~/.config/praxis/`, so that its private half stays out of every project folder, and name the file with `--key` on each action that you write for the what-if:
 
 ```sh
-ssh-keygen -t ed25519 -N "" -f what-if-key
-praxis revise --key what-if-key "The fleet has 10 nodes" --revises px-1
-praxis assign --key what-if-key <the revision> $PREFIX/libexec/praxis/what-if
-praxis trust --tag what-if what-if-key.pub $PREFIX/libexec/praxis/what-if <each machine of your own tag>
+mkdir -p ~/.config/praxis
+ssh-keygen -q -t ed25519 -N "" -C "praxis what-if" -f ~/.config/praxis/what-if-key
+praxis revise --key ~/.config/praxis/what-if-key "The fleet has 10 nodes" --revises px-1
+praxis assign --key ~/.config/praxis/what-if-key <the revision> $PREFIX/libexec/praxis/what-if
+praxis trust --tag what-if ~/.config/praxis/what-if-key.pub $PREFIX/libexec/praxis/what-if <each machine of your own tag>
 praxis work --tag what-if
 praxis diff --with what-if
 ```

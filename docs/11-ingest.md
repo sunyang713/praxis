@@ -64,3 +64,5 @@ In a Claude Code session with the plugin, type a request to ingest the file. The
 ```text
 Use praxis to ingest notes.md and show me its contradictions.
 ```
+
+The session ends with a short report: each contradiction with its claims by number and words and the machines that proved it, each contested NOT with each machine's reason, and the address of the document's page in `praxis view`, which shows the document beside its propositions and the NOTs that each proposition is under.

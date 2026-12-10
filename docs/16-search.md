@@ -21,11 +21,12 @@ SPEC states the halving's bound in [The agent's own choices](../SPEC.md#the-agen
 
 ## The search's key
 
-A NOT accepted with every premise accepted puts each of its premises in a contradiction. A proved NOT over every proposition of a document would put every proposition in a contradiction and hide the few propositions that conflict. Sign the search's assignments and `sign` actions, the actions that record each run's exit, with a key kept for the search, and trust that key in the tag `search` alone, as only the tag `what-if` trusts a what-if's key. Make the key and the tag:
+A NOT accepted with every premise accepted puts each of its premises in a contradiction. A proved NOT over every proposition of a document would put every proposition in a contradiction and hide the few propositions that conflict. Sign the search's assignments and `sign` actions, the actions that record each run's exit, with a key kept for the search, and trust that key in the tag `search` alone, as only the tag `what-if` trusts a what-if's key. Make the key and the tag once, beside your tags in `~/.config/praxis/`, so that the key's private half stays out of every project folder and out of every repository:
 
 ```sh
-ssh-keygen -t ed25519 -N '' -f search-key
-praxis trust --tag search $PREFIX/libexec/praxis/what-if $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/solver search-key.pub
+mkdir -p ~/.config/praxis
+ssh-keygen -q -t ed25519 -N '' -C 'praxis search' -f ~/.config/praxis/search-key
+praxis trust --tag search $PREFIX/libexec/praxis/what-if $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/solver ~/.config/praxis/search-key.pub
 ```
 
 A new tag starts with the person's key and the person's machine, so the tag `search` reads the document as the tag `what-if` does, and reads the search's NOTs besides.
@@ -35,10 +36,10 @@ A new tag starts with the person's key and the person's machine, so the tag `sea
 To check a set of claims, write the claims' NOT under the search's key, assign `solver` and `entails` to the NOT, run the two machines, and read whether the tag `search` accepts the NOT:
 
 ```sh
-praxis claim --key search-key --premise <x1> --premise <x2> ...
-praxis assign --key search-key <the NOT> $PREFIX/libexec/praxis/solver
-praxis assign --key search-key <the NOT> $PREFIX/libexec/praxis/entails
-praxis work --key search-key --tag search '"<the NOT>"'
+praxis claim --key ~/.config/praxis/search-key --premise <x1> --premise <x2> ...
+praxis assign --key ~/.config/praxis/search-key <the NOT> $PREFIX/libexec/praxis/solver
+praxis assign --key ~/.config/praxis/search-key <the NOT> $PREFIX/libexec/praxis/entails
+praxis work --key ~/.config/praxis/search-key --tag search '"<the NOT>"'
 praxis query --tag search '(intersect accepted "<the NOT>")'
 ```
 

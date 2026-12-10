@@ -86,5 +86,6 @@ SPEC says "An agent writes claims and assignments by a loop of its own, and its 
 - It assigns your machine to each claim that only you can prove, by the hash that the first line of each of the server's replies names as your machine.
 - With the skill `work`, it asks you through the tool `trust` to trust the starter machines, and runs `praxis work` in the session's shell, since no tool runs a machine.
 - It leaves to you each claim assigned to your own machine, a machine that asks you at a terminal of your own.
+- It reports to you in plain sentences: each claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and each machine by its name. It keeps the machines' traces in `/tmp/praxis-traces` and gives a machine's reasons in a sentence of its own.
 
 A claim that the session writes is accepted only when a machine assigned to the claim proves the claim under a key your tag trusts, or when the claim follows from accepted claims, so a wrong proposal stays not accepted. [Doing the work](07-working.md) covers `praxis work` and the claims that wait for you, and [Machines](05-machines.md#trusting-a-machine) covers trust.
