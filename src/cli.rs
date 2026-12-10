@@ -150,12 +150,15 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
             return Ok((vec![usage], Clean::Yes));
         }
         let options = options(args, Options::default())?;
-        let mut store = open(
-            options
-                .store
-                .as_deref()
-                .map_or_else(|| discover(&start, &home), Path::new),
-        )?;
+        let place = options.store.as_deref().map_or_else(
+            || match verb {
+                "init" => start.as_path(),
+                _ => discover(&start, &home),
+            },
+            Path::new,
+        );
+        let found = place.join(".praxis").join("praxis.db").is_file();
+        let opened = || open(place);
         let me = options.key.as_deref().map_or_else(
             || crate::person(&home),
             |file| crate::from_key(&start.join(file)),
@@ -180,12 +183,25 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
             })
         };
         match (verb, options.rest.as_slice()) {
+            ("init", []) => {
+                let folder = std::fs::canonicalize(&opened()?.dir)?;
+                Ok((
+                    vec![if found {
+                        format!("found a store in {}; nothing changed", folder.display())
+                    } else {
+                        format!("made a store in {}", folder.display())
+                    }],
+                    Clean::Yes,
+                ))
+            }
             ("claim", rest) => {
+                let mut store = opened()?;
                 let entry = entry(rest)?;
                 let made = crate::by(&me?, |by| claim(&mut store, &entry, by))?;
                 Ok((vec![made], Clean::Yes))
             }
             ("revise", rest) if !options.revises.is_empty() => {
+                let mut store = opened()?;
                 let revision = match (&options.machine, rest, options.premises.is_empty()) {
                     (Some(file), [], true) => std::fs::read(start.join(file))
                         .map(Revision::Machine)
@@ -201,10 +217,12 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 Ok((vec![made], Clean::Yes))
             }
             ("withdraw", assigns @ [_, ..]) => {
+                let mut store = opened()?;
                 let made = crate::by(&me?, |by| withdraw(&mut store, assigns, by))?;
                 Ok((vec![made], Clean::Yes))
             }
             ("query", [text]) => {
+                let store = opened()?;
                 let read = crate::read(
                     &store,
                     &last(&store)?,
@@ -220,6 +238,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 ))
             }
             ("work", rest @ ([] | [_])) => {
+                let mut store = opened()?;
                 let term: Term = rest.first().map_or("*", String::as_str).parse()?;
                 let terminal = crate::work::terminal()?;
                 let worked = crate::worked(
@@ -245,6 +264,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 ))
             }
             ("diff", actions @ ([] | [_] | [_, _])) => {
+                let store = opened()?;
                 let trusted = crate::trusted(&home, tag, &me)?;
                 let wider = options.with.as_deref().map_or_else(
                     || Ok(trusted.clone()),
@@ -394,6 +414,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 Ok((crate::lines(&after), Clean::Yes))
             }
             ("assign", [claim, machine]) => {
+                let mut store = opened()?;
                 let machine = crate::machine(&store, &me, machine, &start)?;
                 let assigned = crate::by(&me?, |by| assign(&mut store, claim, &machine, by))?;
                 Ok((vec![assigned], Clean::Yes))

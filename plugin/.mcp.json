@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "praxis": {
+    "store": {
       "command": "praxis",
       "args": ["mcp"]
     }

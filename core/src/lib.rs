@@ -128,7 +128,8 @@ impl fmt::Display for Error {
             Self::Io(e) => write!(f, "{e}"),
             Self::OtherSchema(dir) => write!(
                 f,
-                "{} holds a store of an earlier schema, which this build neither reads nor migrates",
+                "{} is a store whose tables differ from those this version of Praxis makes; \
+                 move the folder aside to start a new store there",
                 dir.display()
             ),
             Self::Malformed(id) => write!(f, "the store's record of {id} is malformed"),

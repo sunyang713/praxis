@@ -5,7 +5,8 @@ The `praxis` command writes claims, the statements in a store, and assignments, 
 ```mermaid
 flowchart LR
   accTitle: What each command writes and reads
-  claim[/"praxis claim"/] -->|writes a claim action| log[("the store's log of actions")]
+  init[/"praxis init"/] -->|makes the store, with no action in its log| log[("the store's log of actions")]
+  claim[/"praxis claim"/] -->|writes a claim action| log
   revise[/"praxis revise"/] -->|writes claim and revise actions| log
   assign[/"praxis assign"/] -->|writes an assign action| log
   withdraw[/"praxis withdraw"/] -->|writes a withdraw action| log
@@ -18,7 +19,17 @@ flowchart LR
   tag -->|read by| work
 ```
 
-Each arrow is labeled with what it does: a command writes to the store's log or to a tag, `praxis work` runs the machines that the tag trusts, and the reading commands read the log with a tag. A tag is a file outside the store, so `praxis trust` changes what a reading counts and writes nothing to the log. The parallelograms are commands and a tag's file, the cylinder is the store's log, and the box with doubled sides is a machine; the diagram is drawn by hand.
+Each arrow is labeled with what it does: `praxis init` makes the store, a command writes to the store's log or to a tag, `praxis work` runs the machines that the tag trusts, and the reading commands read the log with a tag. A tag is a file outside the store, so `praxis trust` changes what a reading counts and writes nothing to the log. The parallelograms are commands and a tag's file, the cylinder is the store's log, and the box with doubled sides is a machine; the diagram is drawn by hand.
+
+## A store
+
+`praxis init` makes a store, the folder `.praxis/`, in the directory that the command runs in, or in `DIR` with `--store DIR`, and prints the store's folder. Each command run in that directory or in a directory below it then opens that store. In a directory that already has a store, `praxis init` changes nothing and says so.
+
+```sh
+mkdir ~/trial
+cd ~/trial
+praxis init
+```
 
 ## Writing
 
@@ -70,3 +81,5 @@ The page that `praxis view` serves counts the claims in each reading, and a clai
 | Its key | `--key FILE`, a private key's file or a public key's file whose private half ssh-agent holds | The first key in `~/.ssh` that [Installing](02-install.md#requirements) lists |
 
 A tag is a file of `~/.config/praxis/tags/`. Until a tag has a file, the tag trusts your key and your own machine, the machine that asks you whether a claim is true.
+
+A command refuses a store whose tables differ from those that its version of Praxis makes, such as a store that an earlier version made. The command stops before it reads or writes the store, and prints the store's folder and the step: move the folder aside, and the next command makes a new store there.

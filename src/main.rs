@@ -3,7 +3,11 @@ use std::process::ExitCode;
 
 fn main() -> ExitCode {
     let commands = [
-        ("tui", tui::main as fn(&[String]) -> ExitCode),
+        (
+            "init",
+            (|args| cli::main("init", args)) as fn(&[String]) -> ExitCode,
+        ),
+        ("tui", tui::main),
         ("mcp", mcp::main),
         ("view", praxis::view::main),
         ("claim", |args| cli::main("claim", args)),

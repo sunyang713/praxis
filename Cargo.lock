@@ -1455,6 +1455,7 @@ dependencies = [
 name = "praxis-machines-tests"
 version = "0.0.0"
 dependencies = [
+ "rusqlite",
  "serde_json",
  "ssh-key",
 ]

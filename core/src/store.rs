@@ -22,24 +22,29 @@ pub fn discover<'a>(start: &'a Path, home: &'a Path) -> &'a Path {
         .unwrap_or(home)
 }
 
+const SCHEMA: &str = include_str!("schema.sql");
+
+fn schema(conn: &Connection) -> Result<BTreeSet<(String, String, Option<String>)>> {
+    Ok(conn
+        .prepare("SELECT type, name, sql FROM sqlite_master")?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
 pub fn open(dir: &Path) -> Result<Store> {
     let dir = dir.join(".praxis");
     std::fs::create_dir_all(&dir)?;
-    let conn = Connection::open(dir.join("praxis.db"))?;
-    let tables: Vec<String> = conn
-        .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")?
-        .query_map([], |r| r.get(0))?
-        .collect::<rusqlite::Result<_>>()?;
-    match (
-        tables.is_empty(),
-        tables.iter().any(|name| name == "action"),
-    ) {
-        (false, false) => Err(Error::OtherSchema(dir)),
-        (true, _) | (false, true) => conn
-            .execute_batch(include_str!("schema.sql"))
-            .map(|()| Store { conn, dir })
-            .map_err(Error::from),
-    }
+    let mut conn = Connection::open(dir.join("praxis.db"))?;
+    let made = Connection::open_in_memory()?;
+    made.execute_batch(SCHEMA)?;
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    match schema(&tx)? {
+        found if found.is_empty() => tx.execute_batch(SCHEMA).map_err(Error::from),
+        found if found == schema(&made)? => Ok(()),
+        _ => Err(Error::OtherSchema(dir.clone())),
+    }?;
+    tx.commit()?;
+    Ok(Store { conn, dir })
 }
 
 pub fn last(store: &Store) -> Result<BTreeSet<String>> {

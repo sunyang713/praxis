@@ -5,7 +5,8 @@ use std::process::{Command, Stdio};
 
 fn served(praxis: &Path, home: &Path, sent: &[Value]) -> Vec<Value> {
     let mut child = Command::new(praxis)
-        .arg("mcp")
+        .args(["mcp", "--store"])
+        .arg(home)
         .current_dir(home)
         .env("HOME", home)
         .stdin(Stdio::piped())

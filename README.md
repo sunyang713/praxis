@@ -76,7 +76,7 @@ claude plugin marketplace add sunyang713/praxis
 claude plugin install praxis@praxis
 ```
 
-In a session, `Use praxis to ingest notes.md and show me its contradictions.` writes the file as one claim, the propositions it states as claims checked against it, and each proposition against the store, and reports the statements that cannot all be true. [A first session](docs/01-first-session.md) walks through it.
+A session uses the nearest `.praxis` in or above the folder that it starts in, or `~/.praxis` when there is none, so `praxis init` in a new folder gives a trial a store of its own. In a session, `Use praxis to ingest notes.md and show me its contradictions.` writes the file as one claim, the propositions it states as claims checked against it, and each proposition against the store, and reports the statements that cannot all be true. [A first session](docs/01-first-session.md) walks through it.
 
 ## Learn more
 

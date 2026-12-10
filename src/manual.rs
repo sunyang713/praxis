@@ -1,4 +1,14 @@
-pub const COMMANDS: [(&str, &str, &str); 13] = [
+pub const COMMANDS: [(&str, &str, &str); 14] = [
+    (
+        "init",
+        "[--store DIR]",
+        "Makes a store, the folder .praxis/, in the directory that the command runs in, or in DIR \
+         with --store, and prints the store's folder. Each command run in that directory or in a \
+         directory below it then opens that store, so a trial in a new directory leaves \
+         ~/.praxis/ as it was.\n\n  \
+         mkdir ~/trial && cd ~/trial && praxis init\n\n\
+         In a directory that already has a store, praxis init changes nothing and says so.",
+    ),
     (
         "tui",
         "[--store DIR] [--key FILE]",
@@ -182,7 +192,9 @@ pub const OPTIONS: [(&str, &str); 4] = [
         "--store DIR",
         "The store is DIR/.praxis/, which the first command to use it makes. Without this \
          option the store is the nearest .praxis/ in or above the directory that the command runs \
-         in, or ~/.praxis/ when no such folder exists.",
+         in, or ~/.praxis/ when no such folder exists. A command refuses a store whose tables \
+         differ from those that this version of Praxis makes, such as a store made by an earlier \
+         version: move that store's folder aside, and the next command makes a new store there.",
     ),
     (
         "--tag TAG",
@@ -279,7 +291,8 @@ pub fn page() -> String {
              everything in a store enters through an action of its log. An action is added once \
              and never changed. Every reading of a store is computed from the log and from a tag, \
              the machines and the keys that the agent reading trusts.\n\n\
-             The commands claim, revise, assign, and withdraw write to the log. The command work \
+             The command init makes a store. The commands claim, revise, assign, and withdraw \
+             write to the log. The command work \
              runs machines and records their exits in sign actions. The commands query, diff, and \
              tui read. The \
              commands trust and distrust change a tag. The command mcp serves a store to a \

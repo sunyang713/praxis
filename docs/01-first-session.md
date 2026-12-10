@@ -1,16 +1,17 @@
 # A first session
 
-To start with Praxis, install Praxis and its plugin for Claude Code, make an SSH key if you have none, and type three requests into a Claude Code session. The session runs Praxis's commands through the plugin's skills: it sets up your store, ingests a document of yours, and reports the document's contradictions: sets of statements that cannot all be true, within the document or together with claims already in the store. A claim is one statement in a store, and a store is a folder `.praxis` that contains claims and a log of the actions written to the store.
+To start with Praxis, install Praxis and its plugin for Claude Code, make an SSH key if you have none, make a store in a new folder, and type three requests into a Claude Code session in that folder. The session runs Praxis's commands through the plugin's skills: it sets up your store, ingests a document of yours, and reports the document's contradictions: sets of statements that cannot all be true, within the document or together with claims already in the store. A claim is one statement in a store, and a store is a folder `.praxis` that contains claims and a log of the actions written to the store.
 
 ```mermaid
 flowchart LR
   accTitle: The steps of a first session
   I[/"Install Praxis and the plugin"/]
   K[/"An SSH key in ~/.ssh"/]
+  F[/"A store in a new folder: praxis init"/]
   S[/"Set up: trust the starter machines"/]
   G[/"Ingest a document"/]
   R[/"Read the contradictions"/]
-  I -->|then| K -->|then| S -->|then| G -->|then| R
+  I -->|then| K -->|then| F -->|then| S -->|then| G -->|then| R
 ```
 
 Each parallelogram is a step of this page, in order; the diagram is drawn by hand.
@@ -39,9 +40,21 @@ ssh-keygen -t ed25519
 
 `ssh-keygen` writes the key to `~/.ssh/id_ed25519` and the key's public half to `~/.ssh/id_ed25519.pub`. If you gave the key a passphrase, add the key to the SSH agent with `ssh-add ~/.ssh/id_ed25519`, because Praxis signs with a key that has a passphrase only through the SSH agent.
 
+## A store
+
+Praxis opens the nearest `.praxis` in the folder where a command or a session starts, or in a folder above it. If none of those folders contains a `.praxis`, Praxis opens `~/.praxis`, your home store. To try Praxis apart from your home store, make a new folder and a store in it:
+
+```sh
+mkdir ~/praxis-first
+cd ~/praxis-first
+praxis init
+```
+
+`praxis init` prints `made a store in` and the store's folder, such as `/Users/you/praxis-first/.praxis`. Every command and every session that starts in `~/praxis-first` then uses that store, and `~/.praxis` stays as it was. To remove the trial's store, delete the folder.
+
 ## The three requests
 
-Start Claude Code in the folder whose store you will use. Praxis opens the nearest `.praxis` in that folder or a folder above it. If none of those folders contains a `.praxis`, Praxis opens `~/.praxis` in your home directory.
+Copy a document of yours into `~/praxis-first` as `notes.md`, and start Claude Code in that folder with `claude`.
 
 A machine's exit counts for you when your tag trusts the machine and the key that signed the exit. A tag is a named set of the machines and the keys you trust, and your own tag is `default`. Type the three requests in order:
 
