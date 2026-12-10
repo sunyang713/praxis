@@ -1087,10 +1087,19 @@ fn status(read: &Reconciliation, id: &str, me: Option<&str>) -> Reading {
             && !read.accept.contains(&pair)
             && !read.reject.contains(&pair)
     });
-    let given = read
+    let within = |set: &str, claim: &str| {
+        read.sets
+            .get(set)
+            .is_some_and(|members| members.contains(claim))
+    };
+    let givers: Vec<&String> = read
         .claims
-        .values()
-        .any(|entry| entry.conclusion.as_deref() == Some(id));
+        .iter()
+        .filter(|(rule, entry)| entry.conclusion.as_deref() == Some(id) && !within("revised", rule))
+        .map(|(rule, _)| rule)
+        .collect();
+    let given = givers.iter().any(|rule| !within("not-proved", rule));
+    let refused = !givers.is_empty() && !given;
     [
         (member("contradiction"), READINGS[0]),
         (member("contested"), READINGS[1]),
@@ -1108,6 +1117,7 @@ fn status(read: &Reconciliation, id: &str, me: Option<&str>) -> Reading {
         ),
         (member("not-proved"), ("rejected", "✗", "not proved")),
         (given, ("waiting", "…", "waiting on what gives it")),
+        (refused, ("rejected", "✗", "nothing gives it")),
         (member("no-machine"), ("none", "∅", "no machine")),
     ]
     .into_iter()
@@ -1881,7 +1891,9 @@ if (canvas === null) {
   });
   document.addEventListener("keydown", (event) => {
     const by = { j: 1, k: -1 }[event.key];
-    const rows = [...document.querySelectorAll(".inspector .row")];
+    const rows = [...document.querySelectorAll(".inspector .row, .inspector .tree .twig[data-key]")].filter(
+      (row) => row.offsetParent !== null,
+    );
     const at = rows.findIndex((row) => row.classList.contains("on"));
     if (event.target === document.body && by !== undefined && rows.length > 0) {
       const next = rows[clamp(0, rows.length - 1, at + by)];
@@ -2088,6 +2100,10 @@ body.list .trustbox { margin: 0 0 6px; }
 .tree .folded { color: var(--muted); font-size: 12px; }
 .tree .clash { color: var(--muted); font-size: 12px; }
 .tree .clash .twig { display: block; margin-top: 2px; }
+.twig.on { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+.inspector details.drawer > summary { margin: 18px 0 6px; color: var(--muted); font: 600 10.5px var(--sans);
+  letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+.inspector details.drawer > summary:hover { color: var(--ink); }
 .note { color: var(--muted); font-size: 12px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 14px; margin-top: 12px; }
 .card { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 9px; background: var(--surface);

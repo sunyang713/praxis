@@ -183,9 +183,11 @@ fn rests(
                 .order
                 .iter()
                 .filter(|not| {
-                    read.sets
-                        .get("refuting")
-                        .is_some_and(|refuting| refuting.contains(*not))
+                    !path.contains(*not)
+                        && read
+                            .sets
+                            .get("refuting")
+                            .is_some_and(|refuting| refuting.contains(*not))
                         && read
                             .claims
                             .get(*not)
@@ -693,7 +695,35 @@ pub fn timed(
             escape(&String::from_utf8_lossy(&entry.statement))
         )
     } else {
-        format!(r#"<div class="statement shape">{}</div>"#, said(read, &id))
+        let joined = match premises(read, &id)
+            .iter()
+            .map(|premise| crate::label(read, premise))
+            .collect::<Vec<_>>()
+            .as_slice()
+        {
+            [] => String::new(),
+            [one] => one.clone(),
+            [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+        };
+        let one = entry.premises.len() == 1;
+        let sentence = match (&entry.conclusion, one) {
+            (Some(conclusion), true) => format!(
+                "{joined} gives {}: {}",
+                escape(&crate::label(read, conclusion)),
+                said(read, conclusion)
+            ),
+            (Some(conclusion), false) => format!(
+                "{joined} give {}: {}",
+                escape(&crate::label(read, conclusion)),
+                said(read, conclusion)
+            ),
+            (None, true) => format!("{joined} is not true."),
+            (None, false) => format!("{joined} cannot all be true."),
+        };
+        format!(
+            r#"<div class="statement shape" title="{}">{sentence}</div>"#,
+            said(read, &id)
+        )
     };
     let reading = escape(&crate::reading(read, &id));
     let link = |to: &str| {
@@ -849,9 +879,15 @@ pub fn timed(
         String::new()
     } else {
         format!(
-            r#"<section class="rests"><h3>What it rests on</h3><ul class="tree">{tree}</ul></section>"#
+            r#"<section class="rests"><h3>{}</h3><ul class="tree">{tree}</ul></section>"#,
+            match (entry.premises.is_empty(), &entry.conclusion) {
+                (true, _) => "What it rests on",
+                (false, Some(_)) => "Its premises",
+                (false, None) => "What it names",
+            }
         )
     };
+    let unfolded = if tree.is_empty() { " open" } else { "" };
     let directions: Vec<(&str, &Around)> = if entry.premises.is_empty() {
         vec![("What gives it", &gives_it), ("What it gives", &it_gives)]
     } else {
@@ -1004,7 +1040,7 @@ pub fn timed(
     Ok((
         format!("{label} {}", line(read, &id)),
         format!(
-            r#"<nav class="trail"><a href="/?tag={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane" style="width:{w}px;height:{h}px">{dots}<svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><div class="strip"><div class="scrub"><button type="button" data-step="-1" title="the action before">◀</button><button type="button" class="play">▶ play</button><button type="button" data-step="1" title="the action after">▶</button><input type="range" min="{earliest}" max="{total}" value="{at}" aria-label="the actions read"><span class="at">{at} / {total}</span></div></div><aside class="inspector doc {tone}">{moment}{first}<div class="title"><b class="px">{label}</b>{shown}</div>{stated}{reader}<section class="because"><h3>Why it reads so</h3><p class="reading">{reading}</p><ul>{why}</ul></section>{rested}<h3>Linked claims</h3>{listed}{toggle}<h3>Machines</h3><ul class="machines">{machines}</ul><h3>History</h3><div class="acts">{history}</div><h3>Details</h3><dl class="details"><dt>Number</dt><dd>{label}</dd><dt>Written</dt><dd>{written}</dd><dt>Id</dt><dd><code>{id}</code></dd></dl>{then}{KEY}</aside>"#
+            r#"<nav class="trail"><a href="/?tag={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane" style="width:{w}px;height:{h}px">{dots}<svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><div class="strip"><div class="scrub"><button type="button" data-step="-1" title="the action before">◀</button><button type="button" class="play">▶ play</button><button type="button" data-step="1" title="the action after">▶</button><input type="range" min="{earliest}" max="{total}" value="{at}" aria-label="the actions read"><span class="at">{at} / {total}</span></div></div><aside class="inspector doc {tone}">{moment}{first}<div class="title"><b class="px">{label}</b>{shown}</div>{stated}{reader}<section class="because"><h3>Why it reads so</h3><p class="reading">{reading}</p><ul>{why}</ul></section>{rested}<details class="drawer"{unfolded}><summary>Linked claims</summary>{listed}{toggle}</details><h3>Machines</h3><ul class="machines">{machines}</ul><h3>History</h3><div class="acts">{history}</div><details class="drawer"><summary>Details</summary><dl class="details"><dt>Number</dt><dd>{label}</dd><dt>Written</dt><dd>{written}</dd><dt>Id</dt><dd><code>{id}</code></dd></dl></details>{then}{KEY}</aside>"#
         ),
     ))
 }
