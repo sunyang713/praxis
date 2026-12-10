@@ -22,7 +22,7 @@ const MARGIN: i64 = 700;
 const NEAR: usize = 6;
 const TONES: [&str; 4] = ["accepted", "contested", "contradiction", "open"];
 
-pub const KEY: &str = r#"<div class="key"><b>Key</b><span title="A claim: a proposition and a task at once. One that is not accepted is work to do."><span class="k card"></span>a claim</span><span title="A claim with premises: its premises give its conclusion, and a machine proves that they do."><span class="k rule">⇒</span>a claim with premises</span><span title="A NOT: a claim with premises and no conclusion. Its premises are not all true."><span class="k rule not">⊥</span>a NOT</span><span><svg viewBox="0 0 28 8"><path class="line accepted" d="M1 4H27"/></svg>accepted</span><span><svg viewBox="0 0 28 8"><path class="line contested" d="M1 4H27"/></svg>contested</span><span><svg viewBox="0 0 28 8"><path class="line contradiction" d="M1 4H27"/></svg>in a contradiction</span><span><svg viewBox="0 0 28 8"><path class="line" d="M1 4H27"/></svg>not accepted</span><span><svg viewBox="0 0 28 8"><path class="line version" d="M1 4H27"/></svg>a revision</span><span class="how">drag to move · pinch to zoom · double-click to frame</span></div>"#;
+pub const KEY: &str = r#"<div class="key"><b>Key</b><span title="A claim: a proposition and a task at once. One that is not accepted is work to do."><span class="k card"></span>a claim</span><span title="A claim with premises: its premises give its conclusion, and a machine proves that they do."><span class="k rule">⇒</span>a claim with premises</span><span title="A NOT: a claim with premises and no conclusion. Its premises are not all true."><span class="k rule not">⊥</span>a NOT</span><span title="Claims with premises that join the same claims, as one mark. Point at it to open it."><span class="k rule bundle">⇒⇒⊥</span>claims that join the same claims</span><span><svg viewBox="0 0 28 8"><path class="line accepted" d="M1 4H27"/></svg>accepted</span><span><svg viewBox="0 0 28 8"><path class="line contested" d="M1 4H27"/></svg>contested</span><span><svg viewBox="0 0 28 8"><path class="line contradiction" d="M1 4H27"/></svg>in a contradiction</span><span><svg viewBox="0 0 28 8"><path class="line" d="M1 4H27"/></svg>not accepted</span><span><svg viewBox="0 0 28 8"><path class="line version" d="M1 4H27"/></svg>a revision</span><span class="how">drag to move · pinch to zoom · double-click to frame</span></div>"#;
 
 #[derive(Clone, Copy)]
 pub enum Edge {
@@ -249,6 +249,128 @@ pub fn spot(id: &str, spot: &Spot<'_>) -> String {
     )
 }
 
+fn severest(tones: &[&str]) -> &'static str {
+    match (
+        tones.iter().all(|tone| *tone == "unborn"),
+        ["contradiction", "contested", "accepted"]
+            .into_iter()
+            .find(|shown| tones.contains(shown)),
+    ) {
+        (true, _) => "unborn",
+        (false, Some(shown)) => shown,
+        (false, None) => "open",
+    }
+}
+
+pub struct Bundle<'a> {
+    pub key: String,
+    pub members: Vec<&'a String>,
+    pub at: (i64, i64),
+    pub width: i64,
+}
+
+pub fn bundles<'a>(
+    end: &'a Reconciliation,
+    placed: &[(&'a String, (i64, i64))],
+) -> Vec<Bundle<'a>> {
+    let joints: Vec<_> = placed
+        .iter()
+        .filter_map(|&(id, at)| {
+            end.claims
+                .get(id)
+                .filter(|entry| !entry.premises.is_empty())
+                .map(|entry| {
+                    let joint: BTreeSet<&String> =
+                        entry.premises.iter().chain(&entry.conclusion).collect();
+                    (joint, id, at)
+                })
+        })
+        .collect();
+    let distinct: BTreeSet<_> = joints.iter().map(|(joint, ..)| joint).collect();
+    distinct
+        .into_iter()
+        .map(|joint| {
+            let members: Vec<_> = joints.iter().filter(|(other, ..)| other == joint).collect();
+            (joint, members)
+        })
+        .filter(|(_, members)| members.len() > 1)
+        .map(|(joint, members)| {
+            let count = i64::try_from(members.len()).unwrap_or(1);
+            let x: i64 = members.iter().map(|(_, _, at)| at.0).sum();
+            let y: i64 = members.iter().map(|(_, _, at)| at.1).sum();
+            Bundle {
+                key: format!(
+                    "bundle-{}",
+                    joint
+                        .iter()
+                        .map(|id| crate::label(end, id))
+                        .collect::<Vec<_>>()
+                        .join("+")
+                ),
+                members: members
+                    .iter()
+                    .map(|(_, id, _)| (end.numbers.get(*id).copied().unwrap_or(0), *id))
+                    .collect::<BTreeMap<_, _>>()
+                    .into_values()
+                    .collect(),
+                at: (x / count, y / count),
+                width: 16 + 14 * count,
+            }
+        })
+        .collect()
+}
+
+impl Bundle<'_> {
+    pub fn spot(&self, end: &Reconciliation, then: &Reconciliation, (x, y): (i64, i64)) -> String {
+        let shown = |id: &str| {
+            if then.claims.contains_key(id) {
+                stroke(then, id)
+            } else {
+                "unborn"
+            }
+        };
+        let glyphs: String = self
+            .members
+            .iter()
+            .map(|id| {
+                let (_, _, glyph) = shape(end, id);
+                format!(r#"<b class="{}">{glyph}</b>"#, shown(id))
+            })
+            .collect();
+        let tone = severest(&self.members.iter().map(|id| shown(id)).collect::<Vec<_>>());
+        let sets = self
+            .members
+            .iter()
+            .filter(|id| then.claims.contains_key(id.as_str()))
+            .flat_map(|id| badges(then, id))
+            .map(|mark| mark.0)
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let title = escape(
+            &self
+                .members
+                .iter()
+                .map(|id| format!("{} {}", crate::label(end, id), line(end, id)))
+                .collect::<Vec<_>>()
+                .join("\n"),
+        );
+        let members = self
+            .members
+            .iter()
+            .map(|id| id.as_str())
+            .collect::<Vec<_>>()
+            .join(" ");
+        let (key, width, height) = (&self.key, self.width, RULE.1);
+        format!(
+            r#"<span class="spot rule bundle {tone}" style="left:{}px;top:{}px;width:{width}px;height:{height}px" data-key="{key}" data-members="{members}" data-sets="{sets}" title="{title}">{glyphs}</span>"#,
+            x - width / 2,
+            y - height / 2
+        )
+    }
+}
+
 pub fn page(moment: &Moment<'_>) -> (String, String) {
     let Moment {
         tag,
@@ -284,6 +406,17 @@ pub fn page(moment: &Moment<'_>) -> (String, String) {
         })
         .collect();
     let born = |id: &str| then.claims.contains_key(id);
+    let places: Vec<(&String, (i64, i64))> = world.at.iter().map(|(id, at)| (id, *at)).collect();
+    let bundled = bundles(end, &places);
+    let within: BTreeMap<&String, &str> = bundled
+        .iter()
+        .flat_map(|bundle| {
+            bundle
+                .members
+                .iter()
+                .map(move |id| (*id, bundle.key.as_str()))
+        })
+        .collect();
     let spots: String = world
         .at
         .iter()
@@ -292,6 +425,11 @@ pub fn page(moment: &Moment<'_>) -> (String, String) {
             let mark = marked
                 .get(id)
                 .map_or_else(String::new, |class| format!(" m-{class}"));
+            let member = if within.contains_key(id) {
+                " bundled"
+            } else {
+                ""
+            };
             let href = format!(
                 "/claim/{}?tag={}{keep}",
                 encode(&crate::label(end, id)),
@@ -303,19 +441,45 @@ pub fn page(moment: &Moment<'_>) -> (String, String) {
                     end,
                     then,
                     at: (x + dx, y + dy),
-                    classes: &format!("{current}{mark}"),
+                    classes: &format!("{current}{mark}{member}"),
                     href: &href,
                 },
             )
         })
+        .chain(
+            bundled
+                .iter()
+                .map(|bundle| bundle.spot(end, then, (bundle.at.0 + dx, bundle.at.1 + dy))),
+        )
         .collect();
-    let placed = |id: &str| {
-        world.at.get(id).map(|&(x, y)| {
+    let boxes: BTreeMap<&str, (f64, f64, f64, f64)> = world
+        .at
+        .iter()
+        .map(|(id, &(x, y))| {
             let (_, (sw, sh), _) = shape(end, id);
-            (float(x + dx), float(y + dy), float(sw), float(sh))
+            (
+                id.as_str(),
+                (float(x + dx), float(y + dy), float(sw), float(sh)),
+            )
         })
+        .chain(bundled.iter().map(|bundle| {
+            let (x, y) = (bundle.at.0 + dx, bundle.at.1 + dy);
+            (
+                bundle.key.as_str(),
+                (float(x), float(y), float(bundle.width), float(RULE.1)),
+            )
+        }))
+        .collect();
+    let bend = |from: (f64, f64, f64, f64), to: (f64, f64, f64, f64)| {
+        let (x1, y1) = rim(from, (to.0, to.1));
+        let (x2, y2) = rim(to, (from.0, from.1));
+        let (mx, my) = (
+            (x1 + x2) / 2.0 - (y2 - y1) * 0.15,
+            (y1 + y2) / 2.0 + (x2 - x1) * 0.15,
+        );
+        format!("M{x1:.0} {y1:.0} Q{mx:.0} {my:.0} {x2:.0} {y2:.0}")
     };
-    let paths: String = end
+    let edges: Vec<(&String, &String, &str)> = end
         .claims
         .iter()
         .flat_map(|(rule, entry)| {
@@ -330,24 +494,56 @@ pub fn page(moment: &Moment<'_>) -> (String, String) {
                         .map(move |conclusion| (rule, conclusion, Edge::Conclusion)),
                 )
         })
-        .filter_map(|(a, b, edge)| {
-            let (from, to) = (placed(a)?, placed(b)?);
-            let (x1, y1) = rim(from, (to.0, to.1));
-            let (x2, y2) = rim(to, (from.0, from.1));
-            let (mx, my) = (
-                (x1 + x2) / 2.0 - (y2 - y1) * 0.15,
-                (y1 + y2) / 2.0 + (x2 - x1) * 0.15,
-            );
+        .map(|(a, b, edge)| {
             let tone = if born(a) && born(b) {
                 shade(then, a, b, edge)
             } else {
                 "unborn"
             };
-            Some(format!(
-                r#"<path class="line {tone}" data-key="{a}>{b}" data-a="{a}" data-b="{b}" d="M{x1:.0} {y1:.0} Q{mx:.0} {my:.0} {x2:.0} {y2:.0}"/>"#
-            ))
+            (a, b, tone)
         })
         .collect();
+    let lines = edges.iter().filter_map(|&(a, b, tone)| {
+        let d = bend(*boxes.get(a.as_str())?, *boxes.get(b.as_str())?);
+        let (member, bundle) = [a, b]
+            .into_iter()
+            .find_map(|id| within.get(id))
+            .map_or((String::new(), String::new()), |key| {
+                (" bundled".to_owned(), format!(r#" data-bundle="{key}""#))
+            });
+        Some(format!(
+            r#"<path class="line {tone}{member}" data-key="{a}>{b}" data-a="{a}" data-b="{b}"{bundle} d="{d}"/>"#
+        ))
+    });
+    let ties = bundled.iter().flat_map(|bundle| {
+        let members: BTreeSet<&String> = bundle.members.iter().copied().collect();
+        let touching: Vec<(&String, &str)> = edges
+            .iter()
+            .filter_map(|&(a, b, tone)| match (members.contains(&a), members.contains(&b)) {
+                (true, false) => Some((b, tone)),
+                (false, true) => Some((a, tone)),
+                (true, true) | (false, false) => None,
+            })
+            .collect();
+        let sides: BTreeSet<&String> = touching.iter().map(|(side, _)| *side).collect();
+        let key = bundle.key.as_str();
+        sides
+            .into_iter()
+            .filter_map(|side| {
+                let tones: Vec<&str> = touching
+                    .iter()
+                    .filter(|(other, _)| *other == side)
+                    .map(|(_, tone)| *tone)
+                    .collect();
+                let tone = severest(&tones);
+                let d = bend(*boxes.get(side.as_str())?, *boxes.get(key)?);
+                Some(format!(
+                    r#"<path class="line {tone} tie" data-key="{side}>{key}" data-a="{side}" data-b="{key}" data-bundle="{key}" d="{d}"/>"#
+                ))
+            })
+            .collect::<Vec<_>>()
+    });
+    let paths: String = lines.chain(ties).collect();
     let markers: String = TONES
         .iter()
         .map(|shown| {

@@ -1453,6 +1453,7 @@ const go = (url, push) =>
       plane.style.width = fresh.style.width;
       plane.style.height = fresh.style.height;
       plane.replaceChildren(...[...fresh.childNodes].map((child) => document.adoptNode(child)));
+      plane.dataset.spread = "";
       if (push) history.pushState(null, "", url);
       else history.replaceState(null, "", url);
       const target = home(plane);
@@ -1520,6 +1521,14 @@ const pick = () => {
   plane.querySelectorAll(".spot").forEach((spot) => spot.classList.toggle("near", near.has(spot.dataset.key) && !lit.has(spot.dataset.key)));
   document.querySelectorAll(".tile").forEach((tile) => tile.classList.toggle("picked", tile.classList.contains(set)));
 };
+const spread = (plane) => {
+  const bundle = plane.querySelector(`.bundle[data-key="${CSS.escape(String(plane.dataset.spread))}"]`);
+  const keys = new Set(bundle === null ? [] : [bundle.dataset.key, ...bundle.dataset.members.split(" ")]);
+  plane.querySelectorAll(".bundle, .bundled, .tie").forEach((node) => {
+    node.classList.toggle("spread", keys.has(node.dataset.key) || keys.has(node.dataset.bundle));
+  });
+  return keys;
+};
 const stop = () => {
   const play = button();
   if (play !== null) {
@@ -1560,8 +1569,10 @@ const sync = () => {
           if (old !== undefined) {
             old.setAttribute("class", fresh.getAttribute("class"));
             if (fresh.dataset.sets !== undefined) old.dataset.sets = fresh.dataset.sets;
+            if (fresh.classList.contains("bundle")) old.replaceChildren(...[...fresh.childNodes].map((child) => document.adoptNode(child)));
           }
         });
+        spread(plane);
         ["header .tags", ".tiles", ".inspector", ".scrub .at"].forEach((selector) => swap(next, selector));
         pick();
         document.title = next.title;
@@ -1841,10 +1852,22 @@ if (canvas === null) {
   canvas.addEventListener("pointerover", (event) => {
     const node = event.target.closest(".node[data-key], .spot[data-key]");
     const wires = canvas.querySelector(".lines");
+    clearTimeout(Number(plane.dataset.closing));
+    if (node !== null && node.classList.contains("bundle")) plane.dataset.spread = node.dataset.key;
+    const keys = spread(plane);
+    if (keys.size > 0 && (node === null || !keys.has(node.dataset.key))) {
+      plane.dataset.closing = String(
+        setTimeout(() => {
+          plane.dataset.spread = "";
+          spread(plane);
+        }, 900),
+      );
+    }
     if (node !== null && wires !== null) {
+      const lit = node.classList.contains("bundle") ? keys : new Set([node.dataset.key]);
       wires.classList.add("hovering");
       wires.querySelectorAll(".line").forEach((line) => {
-        line.classList.toggle("lit", line.dataset.a === node.dataset.key || line.dataset.b === node.dataset.key);
+        line.classList.toggle("lit", lit.has(line.dataset.a) || lit.has(line.dataset.b));
       });
     }
   });
@@ -1997,6 +2020,15 @@ body.claim .inspector, body.log .inspector { grid-column: 2; grid-row: 2 / 4; }
 .spot.rule { border-radius: 999px; border-width: 1.5px; font-size: 10px; color: var(--muted); }
 .spot.rule.not { border-radius: 4px; }
 .spot.revised { opacity: .45; border-style: dashed; }
+.spot.bundle { gap: 2px; cursor: default; }
+.spot.bundle b { font-weight: 700; color: var(--muted); }
+.spot.bundle b.accepted { color: var(--good); }
+.spot.bundle b.contested { color: var(--warning); }
+.spot.bundle b.contradiction { color: var(--critical); }
+.spot.bundle b.unborn { opacity: .3; }
+.plane.far .spot.bundle b { color: transparent; }
+.spot.bundle.spread { opacity: .35; }
+.spot.bundled:not(.spread), .line.bundled:not(.spread), .line.tie.spread { visibility: hidden; }
 .spot.unborn, .line.unborn { opacity: 0; pointer-events: none; }
 .spot.now { z-index: 2; box-shadow: 0 0 0 4px var(--paper), 0 0 0 7px var(--ink); }
 .spot.now::after { content: ""; position: absolute; inset: -22px -16px; border: 3px solid var(--ink); border-radius: 999px;
@@ -2023,6 +2055,7 @@ body.log .line.accepted { marker-end: url(#m-accepted); }
 body.log .line.contested { marker-end: url(#m-contested); }
 body.log .line.contradiction { marker-end: url(#m-contradiction); }
 body.log .line.open { marker-end: url(#m-open); }
+body.log .line.tie { marker-end: none; }
 .told { display: flex; gap: 8px; align-items: baseline; margin: 6px 0; font: 15px/1.45 var(--serif); }
 .told i { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; font: 12px var(--sans);
   border: 1px solid var(--hair); }
@@ -2216,6 +2249,7 @@ body.claim .plane:not(.far) .spot.beacon { transform: none; }
 .k.card { width: 24px; border: 1px solid var(--hair); border-left: 3px solid var(--good); border-radius: 3px; }
 .k.rule { width: 28px; border: 1.5px solid var(--good); border-radius: 999px; }
 .k.rule.not { border-color: var(--critical); border-radius: 3px; font-weight: 700; }
+.k.rule.bundle { width: 40px; border-color: var(--faint); letter-spacing: 1px; }
 .trust .summary { margin: 0 0 8px; color: var(--muted); font-size: 11.5px; }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .pill { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--hair); font-size: 11px; color: var(--muted); }

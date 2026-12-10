@@ -516,21 +516,34 @@ pub fn timed(
             )
         })
         .collect();
-    let dots: String = stars
+    let bundled = super::log::bundles(end, &stars);
+    let within: BTreeSet<&String> = bundled
         .iter()
-        .map(|(star, (x, y))| {
-            super::log::spot(
-                star,
-                &super::log::Spot {
-                    end,
-                    then: read,
-                    at: (x + shift.0, y + shift.1),
-                    classes: "",
-                    href: &href(star),
-                },
-            )
-        })
+        .flat_map(|bundle| bundle.members.iter().copied())
         .collect();
+    let dots: String =
+        stars
+            .iter()
+            .map(|(star, (x, y))| {
+                super::log::spot(
+                    star,
+                    &super::log::Spot {
+                        end,
+                        then: read,
+                        at: (x + shift.0, y + shift.1),
+                        classes: if within.contains(star) {
+                            " bundled"
+                        } else {
+                            ""
+                        },
+                        href: &href(star),
+                    },
+                )
+            })
+            .chain(bundled.iter().map(|bundle| {
+                bundle.spot(end, read, (bundle.at.0 + shift.0, bundle.at.1 + shift.1))
+            }))
+            .collect();
     let cards: String = nodes
         .iter()
         .map(|node| drawn(read, node, changed))
