@@ -68,3 +68,56 @@ fn revise_writes_the_revision_and_builds_no_claim_again() {
     );
     assert_eq!(labels(&praxis(&made, &["query", "revised"])), ["px-1"]);
 }
+
+#[test]
+fn an_accepted_not_named_as_the_revision_of_its_premise_makes_that_premise_revised() {
+    let made = scratch("praxis-revise-not");
+    let what_if = made.target.join("release").join("what-if");
+    let what_if = what_if.to_str().unwrap();
+    praxis(&made, &["init"]);
+    praxis(&made, &["trust", what_if]);
+    praxis(&made, &["claim", "Deploys run only on weekdays"]);
+    praxis(&made, &["claim", "The payments deploy runs on Saturday"]);
+    praxis(&made, &["claim", "--premise", "px-1", "--premise", "px-2"]);
+    ["px-1", "px-2", "px-3"].iter().for_each(|claim| {
+        praxis(&made, &["assign", claim, what_if]);
+    });
+    praxis(&made, &["work", "(union \"px-1\" \"px-2\")"]);
+    praxis(
+        &made,
+        &[
+            "revise",
+            "--premise",
+            "px-1",
+            "--premise",
+            "px-2",
+            "--revises",
+            "px-1",
+        ],
+    );
+    assert_eq!(
+        labels(&praxis(&made, &["query", "revised"])),
+        Vec::<&str>::new(),
+        "the NOT is not accepted, so its revision of the accepted px-1 does not count yet"
+    );
+    assert_eq!(
+        labels(&praxis(&made, &["query", "*"])),
+        ["px-1", "px-2", "px-3"]
+    );
+    praxis(&made, &["work"]);
+    assert_eq!(
+        labels(&praxis(&made, &["query", "accepted"])),
+        ["px-2", "px-3"]
+    );
+    assert_eq!(labels(&praxis(&made, &["query", "revised"])), ["px-1"]);
+    assert_eq!(
+        labels(&praxis(&made, &["query", "contradiction"])),
+        Vec::<&str>::new(),
+        "with px-1 revised, the NOT's premises are not all current and accepted"
+    );
+    assert_eq!(
+        labels(&praxis(&made, &["query", "(accepted *)"])),
+        ["px-1", "px-2", "px-3"],
+        "truth reads no revision"
+    );
+}
