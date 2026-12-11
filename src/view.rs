@@ -6,7 +6,8 @@ mod world;
 
 use canvas::Show;
 use praxis_core::{
-    Cause, Reason, Reconciliation, Term, Type, Worse, diff, discover, last, leases, open, query,
+    Cause, Reason, Term, Type, View as Reconciliation, Worse, diff, discover, last, leases, open,
+    query,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;

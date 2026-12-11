@@ -1,4 +1,4 @@
-use praxis_core::{Line, Reconciliation, Type};
+use praxis_core::{Line, Type, View as Reconciliation};
 use std::collections::BTreeMap;
 
 const LENGTH: f64 = 250.0;

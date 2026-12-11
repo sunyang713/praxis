@@ -1,6 +1,6 @@
 use super::world::World;
 use super::{CHANGES, Change, badges, encode, escape, line, said, tone};
-use praxis_core::{Action, Exit, Line, Reconciliation, Type, Worse};
+use praxis_core::{Action, Exit, Line, Type, View as Reconciliation, Worse};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub fn rim((cx, cy, w, h): (f64, f64, f64, f64), (tx, ty): (f64, f64)) -> (f64, f64) {

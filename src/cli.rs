@@ -1,6 +1,6 @@
 use praxis_core::{
-    Cause, Claim, Reason, Reconciliation, Revision, Term, action, assign, claim, diff, discover,
-    last, leases, open, query, revise, withdraw,
+    Cause, Claim, Reason, Revision, Term, View, action, assign, claim, diff, discover, last,
+    leases, open, query, revise, withdraw,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
@@ -117,7 +117,7 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
     }
 }
 
-fn statement(read: &Reconciliation, claim: &str) -> String {
+fn statement(read: &View, claim: &str) -> String {
     read.claims.get(claim).map_or_else(
         || crate::abbrev(claim),
         |entry| {
@@ -279,7 +279,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 )?;
                 let read = |given: Option<&String>,
                             trusted: &crate::Trusted|
-                 -> Result<Reconciliation, Box<dyn Error>> {
+                 -> Result<View, Box<dyn Error>> {
                     match given {
                         None => crate::read(&store, &last(&store)?, &leases(&store)?, trusted),
                         Some(prefix) => crate::read(

@@ -1,6 +1,6 @@
 use super::{Effect, Input, Read, State, Time, Write, update};
 use crate::Person;
-use praxis_core::{Claim, Revision, Store, assign, claim, last, leases, reconcile, revise};
+use praxis_core::{Claim, Revision, Store, assign, claim, last, leases, revise, view as reconcile};
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::ops::ControlFlow;

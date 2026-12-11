@@ -1,7 +1,6 @@
 use crate::{Person, Trusted, labels, reading};
 use praxis_core::{
-    Claim, Reconciliation, Revision, Store, Term, Type, assign, claim, last, leases, open, query,
-    revise,
+    Claim, Revision, Store, Term, Type, View, assign, claim, last, leases, open, query, revise,
 };
 use serde::Deserialize;
 use serde_json::error::Category;
@@ -84,7 +83,7 @@ const CHANGE: &str = "pass `trust`, `distrust`, or both, each a list of machines
                       machine's file path or hash, a public key's file path, or `key:` and a \
                       key's id; and at most one `tag`, the session's tag when omitted";
 
-fn read(store: &Store, session: &Session) -> Result<Reconciliation, Failure> {
+fn read(store: &Store, session: &Session) -> Result<View, Failure> {
     crate::read(
         store,
         &last(store)?,
@@ -93,7 +92,7 @@ fn read(store: &Store, session: &Session) -> Result<Reconciliation, Failure> {
     )
 }
 
-fn header(read: &Reconciliation, session: &Session) -> String {
+fn header(read: &View, session: &Session) -> String {
     format!(
         "at {} in the tag {}, which trusts {} and {}; {}",
         read.actions.last().map_or_else(
@@ -110,7 +109,7 @@ fn header(read: &Reconciliation, session: &Session) -> String {
     )
 }
 
-fn list(read: &Reconciliation, session: &Session, members: &[String]) -> String {
+fn list(read: &View, session: &Session, members: &[String]) -> String {
     std::iter::once(header(read, session))
         .chain(if members.is_empty() {
             vec!["nothing".to_owned()]
@@ -126,7 +125,7 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
         tag: asked.tag.clone().unwrap_or(session.tag),
         ..session
     };
-    let show = |read: &Reconciliation, claim: &String| -> String {
+    let show = |read: &View, claim: &String| -> String {
         let entry = read.claims.get(claim);
         let assigns: BTreeSet<&String> = read
             .actions

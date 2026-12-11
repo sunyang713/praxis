@@ -1,5 +1,5 @@
 use super::{SETS, encode, escape, said};
-use praxis_core::Reconciliation;
+use praxis_core::View as Reconciliation;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Scope {

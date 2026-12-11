@@ -4,19 +4,17 @@ use std::path::PathBuf;
 mod context;
 mod entry;
 mod query;
-mod reconcile;
 mod store;
+mod view;
 mod write;
 
 pub use context::context;
 pub use entry::{Action, Claim, Exit, Line, Type};
 pub use query::{Name, Order, Relation, Set, Term, Unknown, query};
-pub use reconcile::{
-    Cause, Provenance, Reason, Reconciliation, Worse, accepted, diff, provenance, reconcile,
-};
 pub use store::cas::{hash, hex};
 pub use store::live::{Lease, lease, leases};
 pub use store::{Store, action, discover, last, open};
+pub use view::{Cause, Provenance, Reason, View, Worse, accepted, diff, provenance, view};
 pub use write::{Key, Machine, Revision, assign, claim, revise, sign, withdraw};
 
 #[derive(Debug)]

@@ -1,4 +1,4 @@
-use crate::reconcile::{Reconciliation, accepted, closure};
+use crate::view::{View, accepted, closure};
 use std::collections::BTreeSet;
 use std::fmt;
 use std::ops::ControlFlow;
@@ -631,23 +631,20 @@ impl fmt::Display for Unknown {
 
 impl std::error::Error for Unknown {}
 
-pub fn query(reconciliation: &Reconciliation, term: &Term) -> Result<Vec<String>, Unknown> {
+pub fn query(view: &View, term: &Term) -> Result<Vec<String>, Unknown> {
     let created = |members: &BTreeSet<String>| -> Vec<String> {
-        reconciliation
-            .order
+        view.order
             .iter()
             .filter(|member| members.contains(*member))
             .cloned()
             .collect()
     };
     match term {
-        Term::Set(set) | Term::Sort(Order::Created, set) => {
-            Ok(created(&eval(set, reconciliation)?))
-        }
+        Term::Set(set) | Term::Sort(Order::Created, set) => Ok(created(&eval(set, view)?)),
         Term::Sort(Order::Topo(r), set) => {
-            let members = eval(set, reconciliation)?;
+            let members = eval(set, view)?;
             let before: BTreeSet<(String, String)> =
-                denote(&Relation::Closure(Box::new(r.clone())), reconciliation)?
+                denote(&Relation::Closure(Box::new(r.clone())), view)?
                     .into_iter()
                     .filter(|(x, y)| x != y && members.contains(x) && members.contains(y))
                     .collect();
@@ -678,45 +675,40 @@ pub fn query(reconciliation: &Reconciliation, term: &Term) -> Result<Vec<String>
     }
 }
 
-fn eval(term: &Set, reconciliation: &Reconciliation) -> Result<BTreeSet<String>, Unknown> {
-    let numbered = |claim: &String| {
-        reconciliation
-            .numbers
-            .get(claim)
-            .map(|number| format!("px-{number}"))
-    };
+fn eval(term: &Set, view: &View) -> Result<BTreeSet<String>, Unknown> {
+    let numbered = |claim: &String| view.numbers.get(claim).map(|number| format!("px-{number}"));
     match term {
-        Set::All => Ok(reconciliation.claims.keys().cloned().collect()),
-        Set::Literal(id) => Ok(reconciliation
+        Set::All => Ok(view.claims.keys().cloned().collect()),
+        Set::Literal(id) => Ok(view
             .order
             .iter()
             .filter(|member| *member == id || numbered(member).as_ref() == Some(id))
             .cloned()
             .collect()),
-        Set::Named(name) => reconciliation
+        Set::Named(name) => view
             .sets
             .get(&name.0)
             .cloned()
             .ok_or_else(|| Unknown::Set(name.clone())),
-        Set::Union(a, b) => Ok(&eval(a, reconciliation)? | &eval(b, reconciliation)?),
+        Set::Union(a, b) => Ok(&eval(a, view)? | &eval(b, view)?),
         Set::Intersect(terms) => terms.iter().try_fold(
-            reconciliation.claims.keys().cloned().collect(),
-            |members: BTreeSet<String>, term| Ok(&members & &eval(term, reconciliation)?),
+            view.claims.keys().cloned().collect(),
+            |members: BTreeSet<String>, term| Ok(&members & &eval(term, view)?),
         ),
-        Set::Minus(a, b) => Ok(&eval(a, reconciliation)? - &eval(b, reconciliation)?),
+        Set::Minus(a, b) => Ok(&eval(a, view)? - &eval(b, view)?),
         Set::Image(r, s) => {
-            let pairs = denote(r, reconciliation)?;
-            let from = eval(s, reconciliation)?;
+            let pairs = denote(r, view)?;
+            let from = eval(s, view)?;
             Ok(pairs
                 .into_iter()
                 .filter(|(x, _)| from.contains(x))
                 .map(|(_, y)| y)
                 .collect())
         }
-        Set::Accepted(s) => Ok(accepted(reconciliation, &eval(s, reconciliation)?)),
+        Set::Accepted(s) => Ok(accepted(view, &eval(s, view)?)),
         Set::Match(text) => {
             let needle = text.to_lowercase();
-            Ok(reconciliation
+            Ok(view
                 .claims
                 .iter()
                 .filter(|(claim, entry)| {
@@ -735,25 +727,19 @@ fn eval(term: &Set, reconciliation: &Reconciliation) -> Result<BTreeSet<String>,
     }
 }
 
-fn denote(
-    term: &Relation,
-    reconciliation: &Reconciliation,
-) -> Result<BTreeSet<(String, String)>, Unknown> {
+fn denote(term: &Relation, view: &View) -> Result<BTreeSet<(String, String)>, Unknown> {
     match term {
-        Relation::Named(name) => reconciliation
+        Relation::Named(name) => view
             .relation(&name.0)
             .cloned()
             .ok_or_else(|| Unknown::Relation(name.clone())),
-        Relation::Converse(r) => Ok(denote(r, reconciliation)?
-            .into_iter()
-            .map(|(x, y)| (y, x))
-            .collect()),
-        Relation::Closure(r) => denote(r, reconciliation).map(|r| closure(&r)),
-        Relation::Union(a, b) => Ok(&denote(a, reconciliation)? | &denote(b, reconciliation)?),
-        Relation::Minus(a, b) => Ok(&denote(a, reconciliation)? - &denote(b, reconciliation)?),
+        Relation::Converse(r) => Ok(denote(r, view)?.into_iter().map(|(x, y)| (y, x)).collect()),
+        Relation::Closure(r) => denote(r, view).map(|r| closure(&r)),
+        Relation::Union(a, b) => Ok(&denote(a, view)? | &denote(b, view)?),
+        Relation::Minus(a, b) => Ok(&denote(a, view)? - &denote(b, view)?),
         Relation::Intersect(terms) => terms
             .iter()
-            .map(|term| denote(term, reconciliation))
+            .map(|term| denote(term, view))
             .collect::<Result<Vec<BTreeSet<(String, String)>>, Unknown>>()
             .map(|relations| {
                 relations

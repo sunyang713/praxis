@@ -1,6 +1,6 @@
 use super::log::stroke;
 use super::{badge, badges, encode, escape, said, tone};
-use praxis_core::Reconciliation;
+use praxis_core::View as Reconciliation;
 use std::collections::BTreeSet;
 use std::error::Error;
 

@@ -199,7 +199,7 @@ pub fn revise(
                         .map(|(claim, named)| (claim.clone(), named.clone()))
                         .chain([(id.clone(), entry.clone())])
                         .collect::<BTreeMap<String, Claim>>(),
-                    crate::reconcile::led(log.actions.iter(), entry::Line::claim)
+                    crate::view::led(log.actions.iter(), entry::Line::claim)
                         .into_iter()
                         .map(|(_, revised)| revised)
                         .chain(of.iter().cloned())
@@ -382,8 +382,8 @@ pub fn sign(
                     Type::Sign { claim: on, machine: of, .. } if *on == claim && *of == machine
                 )
         });
-        let revised = crate::reconcile::led(log.actions.iter(), entry::Line::claim);
-        let moved = crate::reconcile::led(log.actions.iter(), entry::Line::machine);
+        let revised = crate::view::led(log.actions.iter(), entry::Line::claim);
+        let moved = crate::view::led(log.actions.iter(), entry::Line::machine);
         let withdrawn: BTreeSet<&String> = log
             .actions
             .iter()

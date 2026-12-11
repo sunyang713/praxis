@@ -6,8 +6,7 @@ pub mod view;
 pub mod work;
 
 use praxis_core::{
-    Key, Machine, Name, Reconciliation, Store, Term, Type, context, last, lease, leases, query,
-    reconcile, sign,
+    Key, Machine, Name, Store, Term, Type, View, context, last, lease, leases, query, sign,
 };
 use ssh_key::{HashAlg, PublicKey};
 use std::collections::BTreeSet;
@@ -66,13 +65,13 @@ pub fn abbrev(id: &str) -> String {
     format!("{id:.8}")
 }
 
-pub fn label(read: &Reconciliation, id: &str) -> String {
+pub fn label(read: &View, id: &str) -> String {
     read.numbers
         .get(id)
         .map_or_else(|| abbrev(id), |n| format!("px-{n}"))
 }
 
-pub fn named(read: &Reconciliation, name: &str) -> Result<String, String> {
+pub fn named(read: &View, name: &str) -> Result<String, String> {
     read.claims
         .keys()
         .find(|id| *id == name || label(read, id) == name)
@@ -80,7 +79,7 @@ pub fn named(read: &Reconciliation, name: &str) -> Result<String, String> {
         .ok_or_else(|| format!("no claim {name}"))
 }
 
-pub fn reading(read: &Reconciliation, id: &str) -> String {
+pub fn reading(read: &View, id: &str) -> String {
     let within = |set: &str| {
         read.sets
             .get(set)
@@ -123,7 +122,7 @@ pub fn reading(read: &Reconciliation, id: &str) -> String {
     }
 }
 
-pub fn without(read: &Reconciliation, id: &str) -> Vec<(&'static str, BTreeSet<String>)> {
+pub fn without(read: &View, id: &str) -> Vec<(&'static str, BTreeSet<String>)> {
     let set = |name: &str| read.sets.get(name).cloned().unwrap_or_default();
     let accepted = set("accepted");
     let held = praxis_core::provenance(read, &accepted, id);
@@ -149,7 +148,7 @@ pub fn without(read: &Reconciliation, id: &str) -> Vec<(&'static str, BTreeSet<S
     .collect()
 }
 
-pub fn counted(read: &Reconciliation, machine: &str) -> String {
+pub fn counted(read: &View, machine: &str) -> String {
     let contested = read.sets.get("contested").cloned().unwrap_or_default();
     let by = |signed: &BTreeSet<(String, String)>| -> BTreeSet<String> {
         signed
@@ -171,7 +170,7 @@ pub fn plural(count: usize, noun: &str) -> String {
     format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
 }
 
-pub fn labels<'a>(read: &Reconciliation, ids: impl IntoIterator<Item = &'a String>) -> String {
+pub fn labels<'a>(read: &View, ids: impl IntoIterator<Item = &'a String>) -> String {
     let labels: Vec<String> = ids
         .into_iter()
         .map(|id| (read.numbers.get(id), id))
@@ -194,7 +193,7 @@ pub fn first_line(statement: &[u8]) -> String {
     )
 }
 
-pub fn listed(read: &Reconciliation, id: &str) -> String {
+pub fn listed(read: &View, id: &str) -> String {
     read.claims.get(id).map_or_else(
         || format!("machine {id}"),
         |entry| {
@@ -218,7 +217,7 @@ pub fn listed(read: &Reconciliation, id: &str) -> String {
     )
 }
 
-pub fn unaccepted(read: &Reconciliation, tag: &str, id: &str) -> Vec<String> {
+pub fn unaccepted(read: &View, tag: &str, id: &str) -> Vec<String> {
     let within = |set: &str, id: &str| {
         read.sets
             .get(set)
@@ -367,7 +366,7 @@ pub fn machine(
         Some(hash) => match me.as_ref().ok().filter(|me| me.id == hash) {
             Some(me) => Ok(me.machine.clone()),
             None => {
-                if reconcile(
+                if praxis_core::view(
                     store,
                     &last(store)?,
                     &BTreeSet::new(),
@@ -461,12 +460,12 @@ pub fn read(
     at: &BTreeSet<String>,
     leases: &BTreeSet<(String, String)>,
     trusted: &Trusted,
-) -> Result<Reconciliation, Box<dyn Error>> {
+) -> Result<View, Box<dyn Error>> {
     VOCABULARY.iter().try_fold(
-        reconcile(store, at, leases, &trusted.machines, &trusted.keys)?,
+        praxis_core::view(store, at, leases, &trusted.machines, &trusted.keys)?,
         |read, (name, text)| {
             let members = query(&read, &text.parse::<Term>()?)?.into_iter().collect();
-            Ok(Reconciliation {
+            Ok(View {
                 sets: read
                     .sets
                     .clone()

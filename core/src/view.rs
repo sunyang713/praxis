@@ -5,7 +5,7 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Reconciliation {
+pub struct View {
     pub machines: BTreeSet<String>,
     pub keys: BTreeSet<String>,
     pub bytes: BTreeMap<String, Vec<u8>>,
@@ -23,7 +23,7 @@ pub struct Reconciliation {
     pub sets: BTreeMap<String, BTreeSet<String>>,
 }
 
-impl Reconciliation {
+impl View {
     pub fn relation(&self, name: &str) -> Option<&BTreeSet<(String, String)>> {
         [
             ("premise", &self.premise),
@@ -107,17 +107,17 @@ fn follows(
     )
 }
 
-pub fn accepted(reconciliation: &Reconciliation, among: &BTreeSet<String>) -> BTreeSet<String> {
-    follows(&reconciliation.claims, &reconciliation.accept, among)
+pub fn accepted(view: &View, among: &BTreeSet<String>) -> BTreeSet<String> {
+    follows(&view.claims, &view.accept, among)
 }
 
-pub fn reconcile(
+pub fn view(
     store: &Store,
     at: &BTreeSet<String>,
     leases: &BTreeSet<(String, String)>,
     machines: &BTreeSet<String>,
     keys: &BTreeSet<String>,
-) -> Result<Reconciliation> {
+) -> Result<View> {
     let (log, bytes) = store.read(|conn| {
         Ok((
             log::read(conn)?,
@@ -281,7 +281,7 @@ pub fn reconcile(
         .into_iter()
         .rev()
         .collect();
-    Ok(Reconciliation {
+    Ok(View {
         machines: machines.clone(),
         keys: keys.clone(),
         bytes,
@@ -328,19 +328,14 @@ pub fn reconcile(
     })
 }
 
-fn current(reconciliation: &Reconciliation) -> BTreeSet<String> {
-    let revised: BTreeSet<&String> = reconciliation
+fn current(view: &View) -> BTreeSet<String> {
+    let revised: BTreeSet<&String> = view
         .revises
         .iter()
-        .filter(|(revision, earlier)| {
-            !reconciliation
-                .revises
-                .contains(&(earlier.clone(), revision.clone()))
-        })
+        .filter(|(revision, earlier)| !view.revises.contains(&(earlier.clone(), revision.clone())))
         .map(|(_, earlier)| earlier)
         .collect();
-    reconciliation
-        .claims
+    view.claims
         .keys()
         .filter(|claim| !revised.contains(claim))
         .cloned()
@@ -430,17 +425,9 @@ fn chain(
         .unwrap_or(0)
 }
 
-pub fn provenance(
-    reconciliation: &Reconciliation,
-    accepted: &BTreeSet<String>,
-    claim: &str,
-) -> Provenance {
-    let signed: BTreeSet<&String> = reconciliation
-        .accept
-        .iter()
-        .map(|(claim, _)| claim)
-        .collect();
-    let supported: Vec<(&String, &Claim)> = reconciliation
+pub fn provenance(view: &View, accepted: &BTreeSet<String>, claim: &str) -> Provenance {
+    let signed: BTreeSet<&String> = view.accept.iter().map(|(claim, _)| claim).collect();
+    let supported: Vec<(&String, &Claim)> = view
         .claims
         .iter()
         .filter(|(id, entry)| accepted.contains(*id) && entry.premises.is_subset(accepted))
@@ -475,7 +462,7 @@ pub fn provenance(
     });
     let rests = rests_of(&reached);
     Provenance {
-        keys: reconciliation
+        keys: view
             .actions
             .iter()
             .filter_map(|action| match &action.r#type {
@@ -484,8 +471,8 @@ pub fn provenance(
                     machine,
                     exit: crate::entry::Exit::Proved,
                 } => (reached.contains(claim)
-                    && reconciliation.machines.contains(machine)
-                    && reconciliation.keys.contains(&action.key))
+                    && view.machines.contains(machine)
+                    && view.keys.contains(&action.key))
                 .then(|| (claim.clone(), machine.clone(), action.key.clone())),
                 Type::Sign { .. }
                 | Type::Claim { .. }
@@ -496,15 +483,15 @@ pub fn provenance(
             .collect(),
         chain: chain(
             &rests,
-            &reconciliation.premise,
+            &view.premise,
             claim,
             &BTreeSet::from([claim.to_owned()]),
         ),
         contested: reached
             .iter()
             .filter(|claim| {
-                reconciliation.accept.iter().any(|(on, _)| on == *claim)
-                    && reconciliation.reject.iter().any(|(on, _)| on == *claim)
+                view.accept.iter().any(|(on, _)| on == *claim)
+                    && view.reject.iter().any(|(on, _)| on == *claim)
             })
             .cloned()
             .collect(),
@@ -513,7 +500,7 @@ pub fn provenance(
             .filter(|claim| signed.contains(claim) && !rests.iter().any(|(from, _)| from == *claim))
             .cloned()
             .collect(),
-        accepts: reconciliation
+        accepts: view
             .accept
             .iter()
             .filter(|(claim, _)| reached.contains(claim))
@@ -523,11 +510,7 @@ pub fn provenance(
     }
 }
 
-fn cause(
-    provenance: &Provenance,
-    read: &Reconciliation,
-    other: &Reconciliation,
-) -> BTreeSet<Cause> {
+fn cause(provenance: &Provenance, read: &View, other: &View) -> BTreeSet<Cause> {
     read.revises
         .symmetric_difference(&other.revises)
         .filter(|(revision, revised)| {
@@ -578,7 +561,7 @@ fn cause(
         .collect()
 }
 
-pub fn diff(first: &Reconciliation, second: &Reconciliation) -> Vec<Worse> {
+pub fn diff(first: &View, second: &View) -> Vec<Worse> {
     let before = accepted(first, &current(first));
     let after = accepted(second, &current(second));
     let stood: BTreeSet<&String> = contradictions(&first.claims, &before)

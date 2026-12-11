@@ -1,6 +1,6 @@
 use super::world::World;
 use super::{badge, badges, encode, escape, line, said, tone};
-use praxis_core::{Reconciliation, Term, query};
+use praxis_core::{Term, View as Reconciliation, query};
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 

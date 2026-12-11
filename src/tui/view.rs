@@ -2,7 +2,7 @@ use super::{
     CLAIMS, Drawn, FIELDS, KEYS, Mode, Pane, Purpose, RENDERINGS, Shift, State, Time, active,
     directed, screen, shapes, side,
 };
-use praxis_core::{Action, Reconciliation, Relation, Set, Term, Type, query};
+use praxis_core::{Action, Relation, Set, Term, Type, View as Reconciliation, query};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Constraint, Layout, Margin, Rect};

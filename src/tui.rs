@@ -7,7 +7,7 @@ mod view;
 use draw::Row;
 use layer::{Layers, Toward};
 pub use main::main;
-use praxis_core::{Name, Reconciliation, Relation, Set, Term, query};
+use praxis_core::{Name, Relation, Set, Term, View as Reconciliation, query};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ModifierKeyCode};
 use std::collections::{BTreeMap, BTreeSet};
 
