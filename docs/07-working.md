@@ -75,4 +75,4 @@ yes or no?
 | `no` or `n` | 1, and does not prove the claim | `exit 1` |
 | Anything else | 2 | Nothing, and your machine asks about the claim again at the next `praxis work` |
 
-Your `sign` is final. To say later that a claim is untrue, write its revision, or write the claim's NOT, a claim whose one premise is the claim and which has no conclusion, and prove the NOT through your machine.
+Your `sign` is final. To say later that a claim is untrue, write its revision, or write the claim's NOT, a claim whose one premise is the claim and which has no conclusion, prove the NOT through your machine, and write a `revise` in which the NOT revises the claim. [Giving up a claim](25-giving-up-a-claim.md) gives each way.

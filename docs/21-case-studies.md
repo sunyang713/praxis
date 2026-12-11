@@ -109,6 +109,6 @@ A person who dispatches work by hand and an agent that dispatches work without e
 | Who | Reads | Works |
 |---|---|---|
 | A person | A view, the unsigned assignments, and a what-if's diff, as a plan is read before it is applied | A query of one claim or a selection |
-| An agent that runs the loop of work without end | The store, each time actions arrive | The query `*`, as each loop of reconciliation takes what is wanted less what is there |
+| An agent that runs the loop of work without end | The store, each time actions arrive | The query `*`, as each of [the four loops](23-four-loops.md) takes what is wanted less what is there |
 
 The schedule of each is the query it runs and the leases it takes, outside the log.

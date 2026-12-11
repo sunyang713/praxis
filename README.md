@@ -80,7 +80,7 @@ A session uses the nearest `.praxis` in or above the folder that it starts in, o
 
 ## Learn more
 
-- [docs/](docs/README.md): twenty-two pages in reading order, from a first session, the graph, machines, and the work to git's hook, strategies, and a larger sample.
+- [docs/](docs/README.md): twenty-five pages on two paths: a first session, the graph, machines, the work, and git's hook, with no strategy kept; then the four loops, levels, the search, and giving up a claim.
 - [SPEC.md](SPEC.md): the design of Praxis.
 - [CONTRIBUTING.md](CONTRIBUTING.md): where to report a defect or ask a question.
 

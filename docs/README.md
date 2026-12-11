@@ -2,9 +2,19 @@
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../brand/hero-dark.svg"><img src="../brand/hero.svg" alt="Praxis: the language of knowledge and work"></picture>
 
-Read the pages in order, since each page builds on the pages before it. The pages fall under six kinds, and a page's kind says what the page is for. To start with Claude Code, read [A first session](01-first-session.md), which gives every step of a first session; to start with the command line, read [A first store](03-first-store.md). [SPEC.md](../SPEC.md) states the design.
+Two paths run through these pages. On the first, an agent writes claims, assigns machines, runs the work, and reads what is accepted, and keeps no strategy: Praxis needs none to read a store soundly, because a claim is accepted only when a machine the agent trusts proves it under a key the agent trusts, or when it follows. On the second, the agent chooses strategies, such as a level, building again, or the search, which write the claims and revisions that find what the first path leaves unasked: a conflict among accepted claims is a contradiction only once a NOT of those claims is written and proved. Read the first path in order; the second path builds on it. To start with Claude Code, read [A first session](01-first-session.md), which gives every step of a first session; to start with the command line, read [A first store](03-first-store.md). [SPEC.md](../SPEC.md) states the design.
 
-## Start
+```text
+first path    01 ─► 02 ─► 03 ─► 04 ─► 05 ─► 06 ─► 07 ─► 09 ─► 10 ─► 11 ─► 12 ─► 13 ─► 14 ─► 15
+                                                  │
+second path                                       └─► 23 ─► 08 ─► 24 ─► 16 ─► 25 ─► 17
+```
+
+Each number is a page, and each arrow runs from a page to the page that builds on it. The second path leaves the first after 07, the loop of work, at the four loops. The reference, 18, and the background, 19 to 22, serve both paths.
+
+## The first path: claims, machines, and work
+
+### Start
 
 The start pages take you from nothing installed to a first store.
 
@@ -12,7 +22,7 @@ The start pages take you from nothing installed to a first store.
 - 02 [Installing](02-install.md): Homebrew, a build from source, and what Praxis needs at run time.
 - 03 [A first store](03-first-store.md): a machine that checks sums and three claims, command by command on the command line, and the same store in the terminal interface.
 
-## Fundamentals
+### Fundamentals
 
 Each fundamental explains one part of Praxis that every later page uses.
 
@@ -20,11 +30,10 @@ Each fundamental explains one part of Praxis that every later page uses.
 - 05 [Machines](05-machines.md): the machines that Praxis installs, trusting and assigning one, a machine of your own, and a changed machine.
 - 06 [How Praxis reads a store](06-reading.md): the log, keys, the function `view`, named views, accepted, contested, and two agents' views of one log.
 - 07 [Doing the work](07-working.md): the loop of work, and proving a claim yourself.
-- 08 [Where a new claim joins](08-joining.md): three claims for each pair of a new claim and a claim of the store, which find what the new claim gives, what gives the new claim, and what the new claim cannot stand with; this pair-by-pair check is the thorough one.
 - 09 [Revisions](09-revisions.md): a revision, revised and current claims, the work a revision starts, a claim about code as the code changes, and what a change made worse.
 - 10 [A what-if](10-what-if.md): what a claim or a revision would lead to, read in a second named view.
 
-## Guides
+### Guides
 
 Each guide gives the steps of one task.
 
@@ -34,15 +43,16 @@ Each guide gives the steps of one task.
 - 14 [Writing a machine](14-writing-a-machine.md): the context, the trace, and the exit, with a machine that computes and one that asks a model.
 - 15 [Writing a skill](15-writing-a-skill.md): a `SKILL.md`, what a skill may do, and the plugin's skills.
 
-## Strategies
+## The second path: strategies
 
-Each strategy is a pattern of writes and reads that an agent chooses to use. Praxis builds in no strategy: SPEC's [The agent's own choices](../SPEC.md#the-agents-own-choices) says that the search is the agent's own.
+A strategy is what an agent wants of a relation, said with its loop: a function from the store's relations to what the loop writes. Each strategy runs outside the core, and which strategies an agent keeps is the agent's own, as SPEC's [The agent's own choices](../SPEC.md#the-agents-own-choices) states.
 
-- 16 [The search for a NOT of three or more](16-search.md): a NOT over many claims, worked under a key kept for the search and halved to a smaller NOT, from which no claim can be left out where the machine proves every NOT that is true; and one NOT of a new claim and the whole store, the fast check of where the claim joins.
-- 17 [Two machines on one claim](17-two-machines.md): `entails` and `solver` on each NOT, where they disagree, and comparing a machine with its revision.
 - 23 [Reconciliation: the four loops](23-four-loops.md): the loops of claiming, revising, assigning, and work, each keeping one relation; strategies; the two ways a claim comes to be.
+- 08 [Where a new claim joins](08-joining.md): three claims for each pair of a new claim and a claim of the store, which find what the new claim gives, what gives the new claim, and what the new claim cannot stand with.
 - 24 [Levels and strategies](24-levels-and-strategies.md): the k + 1 claims of a set of k, the property at level k, narrowings, and building again.
+- 16 [The search for a NOT of three or more](16-search.md): a NOT over many claims, worked under a key kept for the search and halved to a smaller NOT, from which no claim can be left out where the machine proves every NOT that is true; and one NOT of a new claim and the whole store, the fast check of where the claim joins.
 - 25 [Giving up a claim](25-giving-up-a-claim.md): a correction, a NOT that revises one of its premises, a denial or doubt, and a reject.
+- 17 [Two machines on one claim](17-two-machines.md): `entails` and `solver` on each NOT, where they disagree, and comparing a machine with its revision.
 
 ## Reference
 

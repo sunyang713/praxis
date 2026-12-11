@@ -47,7 +47,7 @@ An action counts in an agent's view when the agent trusts the key that signed th
 - A claim is accepted when it has an accept, or when it is the conclusion of an accepted claim whose premises are all accepted.
 - A claim is contested when it has an accept and a reject.
 
-The states of a ticket tracker map to words like these, which Praxis computes and no agent sets. A ticket is a claim, a blocker is a premise, and an assignee is a machine assigned to the claim. A ticket is work to do while the ticket's assignment has no `sign`, and the ticket is done once the ticket is accepted.
+The states of a ticket tracker map to words like these, which Praxis computes and no agent sets. A ticket is a claim, a blocker is a premise, and an assignee is a machine assigned to the claim. A ticket is work to do while the ticket's assignment has no `sign`, and the ticket is done once the ticket is accepted. [Reconciliation: the four loops](23-four-loops.md) gives, for each relation, the loop that keeps it.
 
 ## Two agents, one log
 

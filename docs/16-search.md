@@ -1,6 +1,6 @@
 # The search for a NOT of three or more
 
-A NOT, a claim with premises and no conclusion, states that its premises are not all true, and a NOT of two states that two claims are not both true. Some claims cannot all be true though every two of them can, such as "every deploy to production needs two approvals", "a rollback is a deploy to production", and "a rollback needs no approval", and only a NOT of the three states their conflict. The agent that searches writes one NOT over many claims. Where a machine proves that NOT, the agent halves the NOT's premises to a smaller NOT, then assigns that NOT under the person's key. The search is a narrowing: it writes fewer claims than a level, it writes NOTs only, and nothing checks what it left.
+A NOT, a claim with premises and no conclusion, states that its premises are not all true, and a NOT of two states that two claims are not both true. Some claims cannot all be true though every two of them can, such as "every deploy to production needs two approvals", "a rollback is a deploy to production", and "a rollback needs no approval", and only a NOT of the three states their conflict. The agent that searches writes one NOT over many claims. Where a machine proves that NOT, the agent halves the NOT's premises to a smaller NOT, then assigns that NOT under the person's key. The search is a narrowing: it writes fewer claims than a level, it writes NOTs only, and nothing checks what it left. [Levels and strategies](24-levels-and-strategies.md#narrowings) compares the two.
 
 ```mermaid
 flowchart LR

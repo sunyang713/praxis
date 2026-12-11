@@ -59,7 +59,7 @@ A claim follows when it is the conclusion of an accepted claim whose premises ar
 
 A machine proves a NOT when the statements of the NOT's premises cannot all be true, as a calendar tells that one person is not in two cities at 3pm. A NOT gives no conclusion and takes no claim away. A contradiction is an accepted NOT whose premises are all accepted, and each of those premises is then in a contradiction. `praxis work` runs a NOT's machine only once every premise of the NOT is accepted, so a NOT written early waits, as a constraint, until its premises arrive.
 
-A contradiction leaves every accept as it stands. A contradiction among the current claims ends when an accepted revision revises one of the NOT's premises, or the NOT, which [Revisions](09-revisions.md) covers. It ends in one agent's view when that agent ceases to trust a machine or a key behind one of the accepts. A second machine's reject of the NOT leaves the NOT contested, a claim with an accept and a reject, and a contested claim is still accepted, so the contradiction stands.
+A contradiction leaves every accept as it stands. A contradiction among the current claims ends when an accepted revision revises one of the NOT's premises, or the NOT, which [Revisions](09-revisions.md) covers. It ends in one agent's view when that agent ceases to trust a machine or a key behind one of the accepts. A second machine's reject of the NOT leaves the NOT contested, a claim with an accept and a reject, and a contested claim is still accepted, so the contradiction stands. [Giving up a claim](25-giving-up-a-claim.md) gives the ways to give up one of the premises.
 
 ## What a claim contains
 
