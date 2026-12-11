@@ -5,41 +5,54 @@ description: Write claims and assignments to a Praxis store with the Praxis MCP 
 
 # The loop of claiming
 
-Your writing accepts nothing. A claim that you write is accepted only when a machine assigned to the claim proves it under a key that the reading agent trusts, or when the claim follows from accepted claims. A claim is a statement in a store, or a claim with premises, which states that its premises give its conclusion, and a machine is a program that runs on a claim and proves the claim or does not. Work backward from the person's own claim: write premises that give the claim, and assign each claim a machine that can prove it, so that the claims that no machine has proved are the work still to do. `mutate` writes claims, revisions, and assignments, and `praxis work` runs the machines; the skill `work` runs `praxis work` in your shell.
+Your writing accepts nothing. A claim that you write is accepted only when a machine assigned to the claim proves it under a key that the reading agent trusts, or when the claim follows from accepted claims. A claim is a statement in a store, or a claim with premises, which states that its premises give its conclusion, and a machine is a program that runs on a claim and proves the claim or does not. Work backward from the person's own claim: write premises that give the claim, so that the claims that no machine has proved are the work still to do. Writing claims is the loop of claiming, and assigning a machine to each claim is the loop of assigning, a loop of its own that reads the claims the first wrote. `mutate` writes claims, revisions, and assignments, and `praxis work` runs the machines; the skill `work` runs `praxis work` in your shell.
 
 ```mermaid
 flowchart TD
   T["1. Take a claim that is not accepted"]
   S["2. Search the store for it and for claims that give it"]
-  P["3. Write premises, the claim with premises, and its assignment"]
+  P["3. Divide it: write premises and the claim with premises"]
   E["4. Take each premise"]
-  N["5. Check each new claim against the store's claims: one NOT, then pairs if chosen"]
-  T --> S --> P --> E --> N
-  E -- "a premise that no machine runs on yet" --> T
+  N["5. Check each new claim against the store's claims: one NOT, then level 2 if chosen"]
+  A["6. Assign a machine to each claim written"]
+  T --> S --> P --> E --> N --> A
+  E -- "a premise that is not accepted" --> T
 ```
 
-## The loop
+## The loop of claiming
 
 1. Take a claim that is not accepted. The first is the person's own claim, in the person's words. Write it with `mutate {statement}`, whether or not it joins a claim in the store.
 2. Search the store for a claim that states it, with `query {q: "(match \"<words>\")"}`, and for the claims that give it, with `query {q: "(image (converse conclusion) \"px-N\")"}`.
    - If a claim states it in other words, write a claim with premises each way, `{premises: [a], conclusion: b}` and `{premises: [b], conclusion: a}`, which together state that the two claims are equivalent.
    - If claims already give it, take their premises at step 4 before you propose others.
-3. Propose premises that together give the claim. Write each premise with `mutate {statement}`, write the claim with premises with `mutate {premises: [...], conclusion: "px-N"}`, and assign it a machine with `mutate {id, machine}`.
+3. Divide the claim: propose premises that together give it, which needs a model and is yours to do. Write each premise with `mutate {statement}`, and the claim with premises with `mutate {premises: [...], conclusion: "px-N"}`.
 4. Take each premise in turn:
    - For a claim in the store, name the claim by its px-N.
-   - For a proposition about a repository's code, name the repository's folder between backticks in the proposition, and write the proposition as the conclusion of a claim with premises whose one premise is the repository's commit. Assign `git-entails` to that claim with premises.
-   - For a statement that only the person can prove, assign the person's machine with `mutate {id, machine}`, where `machine` is the hash that each reply's first line gives after "your machine is". The person answers yes or no with `praxis work` in a terminal.
+   - For a proposition about a repository's code, name the repository's folder between backticks in the proposition, and write the proposition as the conclusion of a claim with premises whose one premise is the repository's commit.
+   - A statement that only the person can prove stays as it is, for the person's machine at step 6.
    - Leave any other premise not accepted, for step 1 to take.
 5. Set each claim with no premises that you just wrote, other than the person's own claim, against the current claims with no premises in the store, `query {q: "(minus current (image (converse premise) *))"}`. Two checks do it, and the person chooses whether to run the second:
    - One NOT, first: check the NOT of the new claims and the store's claims, and halve it if a machine proves it, as the skill `ingest`'s section on the search gives it. It takes one claim and two runs when nothing conflicts, and finds conflicts only.
-   - Pair by pair, the thorough check: for a new claim P and a claim C, write three claims and assign `entails` to each, and `solver` to the NOT:
-     - `mutate {premises: [C], conclusion: P}`: C gives P.
-     - `mutate {premises: [P], conclusion: C}`: P gives C.
-     - `mutate {premises: [P, C]}`: P and C are not both true, a NOT.
+   - Level 2, the thorough check: for each pair of claims P and C, three claims, `{C} ⇒ P`, C gives P; `{P} ⇒ C`, P gives C; and the NOT `{P, C}`, P and C are not both true. The claims that a machine proves are how P joins C, and if a machine proves none of the three, P and C share nothing. The check also finds a conflict of a pair that a machine can miss in a NOT of many claims. The program `level`, a strategy that needs no model, writes them, in a shell: `<level> 2` writes the three claims of every pair of current claims with no premises that the store lacks, and prints the id of each claim it writes; `<level> --check 2 | wc -l` counts the pairs that lack a claim. `<level>` stands for the file `libexec/praxis/level` beside the machines. A claim already in the store writes nothing, so a new claim in a store of n claims gives three claims for each of its n pairs. Keep the ids that `level` prints for step 6.
 
-     The claims that a machine proves are how P joins C, and if a machine proves none of the three, P and C share nothing. The check also finds a conflict of a pair that a machine can miss in a NOT of many claims. It takes three claims and four runs for each claim of the store, so in a shell, write the claims with a loop over the pairs, `praxis claim --premise ... --conclusion ...` and `praxis assign`, in one command, and run `praxis work 2>>/tmp/praxis-traces` on them in the background while the person goes on. `praxis work` prints each machine's trace on standard error, so the traces go to that file.
+The loop ends when each premise that you wrote is a claim already in the store, a claim about a source, or a statement that only the person can prove.
 
-The loop ends when each premise that you wrote is a claim already in the store, a claim about a source, or a statement assigned to the person's machine. Then report to the person the claims you wrote, the claims still not accepted, and the claims the person is to prove, each claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and each machine by its name. Leave ids, hashes, traces, and the tools' replies out of the report.
+## The loop of assigning
+
+6. Assign a machine to each claim that you wrote, with `mutate {id, machine}`, as the section on the machines gives it:
+   - A claim with premises: `entails`, and `solver` too where it is a NOT.
+   - A claim with premises whose one premise is a repository's commit: `git-entails`.
+   - A statement that only the person can prove: the person's machine, whose hash each reply's first line gives after "your machine is". The person answers yes or no with `praxis work` in a terminal.
+   - The claims that `level` wrote at step 5, in a shell, from the ids that it printed:
+     ```sh
+     for c in <the ids>; do
+       praxis assign "$c" <entails> >/dev/null &&
+         if [ -n "$(praxis query "(minus \"$c\" (image (converse conclusion) *))")" ]; then praxis assign "$c" <solver> >/dev/null; fi || exit 1
+     done
+     ```
+     Then run `praxis work 2>>/tmp/praxis-traces` on them in the background while the person goes on. `praxis work` prints each machine's trace on standard error, so the traces go to that file.
+
+Then report to the person the claims you wrote, the claims still not accepted, and the claims the person is to prove, each claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and each machine by its name. Leave ids, hashes, traces, and the tools' replies out of the report.
 
 ## A statement
 

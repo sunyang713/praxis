@@ -35,7 +35,7 @@ flowchart LR
 
 ## The machines
 
-The machines are files in the folder `libexec/praxis/` beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints. In each command, `<entails>`, `<solver>`, and `<what-if>` stand for the paths of the files of those names there.
+The machines are files in the folder `libexec/praxis/` beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints. In each command, `<entails>`, `<solver>`, and `<what-if>` stand for the paths of the files of those names there. The same folder has two strategy programs, which need no model: `level` writes the claims of a level, and `build-again` writes the claims built again after a revision. `<level>` and `<build-again>` stand for their paths. Proposing a document's propositions needs a model, and you do it.
 
 | Machine | Proves |
 |---|---|
@@ -70,7 +70,7 @@ Run each command of the steps in a shell, in the folder whose store the person u
    ```
    The what-if machine proves the document's claim first, and the checks that the proof makes ready run in the same pass: the machines check each proposition against the document, and the propositions together against the document. The query leaves out the pairs' claims of an earlier document, which may still wait to run.
 7. Correct the propositions:
-   - If a machine did not prove a claim `{document} ⇒ proposition`, the document does not state that proposition as written. Revise the proposition to what the document states, with `praxis revise "<proposition>" --revises <proposition>`. Each claim that names the proposition as a premise is built again with the revision, and every assignment of the claim it was built from applies to it.
+   - If a machine did not prove a claim `{document} ⇒ proposition`, the document does not state that proposition as written. Revise the proposition to what the document states, with `praxis revise "<proposition>" --revises <proposition>`, which builds no claim again. Then build again each claim that names the proposition, with the revision in its place, and write each claim built again as a revision of the claim it was built from, so that every assignment of that claim applies to it: `<build-again> --view keys claiming && <build-again> --view keys revising`. `keys` is a name with no file in `~/.config/praxis/views/`, which has the person's key and the person's own machine; `build-again` reads with a named view whose machines accepted nothing, and exits 2, writing nothing, when a claim is accepted in the named view it reads.
    - If the claim of step 4 is not proved, read its trace in `/tmp/praxis-traces`, under the line `trace of` and the claim's number, which lists what the propositions leave out. Write each proposition that the trace lists, as in steps 2 and 3, and write the claim of step 4 again with every proposition, as a revision of the earlier claim: `praxis revise --premise ... --conclusion <document> --revises <earlier claim>`.
    - Then run step 6 again. Stop correcting when every claim of steps 3 and 4 is proved, or when a proposition stays not proved after one revision.
 8. Check the propositions against the store by one NOT, as the section on the search gives it.
@@ -79,16 +79,27 @@ Run each command of the steps in a shell, in the folder whose store the person u
 
 ## Setting a claim against the store pair by pair
 
-The pair-by-pair check is the thorough one. For each new proposition and each claim with a statement in the store, other than a document, it writes three claims, which find what the proposition gives, what gives the proposition, and a conflict of the two that a machine can miss in a NOT of many claims. It takes three claims and four runs for each pair, at about five seconds a run, so one new proposition in a store of 300 claims takes about 100 minutes. Write its claims after the search, and run them in the background, as your shell allows, while the person goes on.
+The pair-by-pair check is the thorough one, level 2. For a pair of claims P and C, it writes three claims, which find what P gives, what gives P, and a conflict of the two that a machine can miss in a NOT of many claims:
 
-1. Find the claims to set each proposition against, with the query of step 3 of the section on the search.
-2. For each pair of a new proposition P and another claim C of that list, taken once, write three claims. Assign `entails` to the first two, and `entails` and `solver` to the third, the NOT:
+```text
+C ──► ({C}, P) ──► P          C gives P
+P ──► ({P}, C) ──► C          P gives C
+P ──┐
+    ├──► ({P, C}, none)       P and C are not both true
+C ──┘
+```
+
+The claims that a machine proves are how P joins C, and if a machine proves none of the three, P and C share nothing. The program `level` writes them for every pair of current claims with no premises, the documents among them, since a level reads no type of claim. A claim already in the store writes nothing, so the pairs written before are not written again, and a new proposition in a store of n such claims takes three claims and four runs for each of its n pairs, at about five seconds a run: about 100 minutes for 300 claims. Write the claims after the search, and run them in the background, as your shell allows, while the person goes on.
+
+1. List the pairs that lack a claim, and tell the person their count: `<level> --view what-if --check 2 | wc -l`. The command reads the current claims in the named view `what-if`.
+2. Write the pairs' claims, and assign machines to each claim that `level` writes: `entails` to each, and `solver` too to each NOT. Assigning is a loop of its own, after the claims are written:
    ```sh
-   praxis claim --premise <C> --conclusion <P>     # C gives P
-   praxis claim --premise <P> --conclusion <C>     # P gives C
-   praxis claim --premise <P> --premise <C>        # P and C are not both true
+   for c in $(<level> --view what-if 2); do
+     praxis assign "$c" <entails> >/dev/null &&
+       if [ -n "$(praxis query "(minus \"$c\" (image (converse conclusion) *))")" ]; then praxis assign "$c" <solver> >/dev/null; fi || exit 1
+   done
    ```
-   The claims that a machine proves are how P joins C, and if a machine proves none of the three, P and C share nothing. A store of n such claims and a document of m propositions take three claims for each of m × n + m × (m − 1) / 2 pairs, so write them with a shell loop over the pairs, in one command.
+   `level` prints the id of each claim it writes, and the query prints the claim when it has no conclusion, a NOT.
 3. Run `praxis work --view what-if 2>>/tmp/praxis-traces` in the background, and read its output when it ends. A NOT of a pair that a machine proves puts both claims in a contradiction in the named view `what-if`. If `entails` proves a NOT and `solver` does not, the NOT is contested, a claim with an accept and a reject, and the two machines' traces give each machine's reasons.
 
 ## The search
@@ -142,9 +153,14 @@ Halving is Junker's QuickXplain. `find(B, C)` returns the claims of C that, with
 
 A claim's id is the SHA-256 of its bytes, so name the earlier version of a file by the id that step 1 printed, or by the hash of the earlier bytes, such as `git show <commit>:<path> | shasum -a 256` for a file in a repository.
 
-1. Write the later bytes as a revision of the earlier bytes: `praxis revise --revises <earlier id> < <file>`. Each claim `{document} ⇒ proposition` is built again with the later version, and its assignment to `entails` applies to the claim built again, as the what-if machine's assignment applies to the later version.
-2. Run `praxis work --view what-if '(union "<later id>" (image (converse premise) "<later id>"))' 2>>/tmp/praxis-traces`. The machines check each proposition again against the later version, and the claim of a proposition that the later version drops is not proved.
-3. The claim of step 4 names the earlier version as its conclusion, so the revision leaves it as it was. Write the propositions that the later version adds, as in steps 2 and 3, and write the claim of step 4 for the later version, with every proposition that the later version states.
+1. Write the later bytes as a revision of the earlier bytes, then build again each claim that names the earlier version, and write each claim built again as a revision of the claim it was built from:
+   ```sh
+   praxis revise --revises <earlier id> < <file> &&
+     <build-again> --view keys claiming && <build-again> --view keys revising
+   ```
+   `praxis revise` builds no claim again, and `build-again` does: each claim `{document} ⇒ proposition` is built again with the later version as its premise, and the claim of step 4 with the later version as its conclusion. By each `revise` that `build-again revising` writes, the assignment to `entails` of the claim it was built from applies to the claim built again, as the what-if machine's assignment applies to the later version. `keys` is a name with no file in `~/.config/praxis/views/`, which has the person's key and the person's own machine; `build-again` reads with a named view whose machines accepted nothing, and exits 2, writing nothing, when a claim is accepted in the named view it reads.
+2. Run `praxis work --view what-if '(union "<later id>" (union (image (converse premise) "<later id>") (image (converse conclusion) "<later id>")))' 2>>/tmp/praxis-traces`. The machines check each proposition again against the later version, and the claim of a proposition that the later version drops is not proved.
+3. Where the later version states more than the propositions do, a machine does not prove the claim of step 4 built again. Write the propositions that the later version adds, as in steps 2 and 3, and write the claim of step 4 for the later version, with every proposition that the later version states.
 
 ## Reading the result
 

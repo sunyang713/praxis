@@ -33,12 +33,16 @@ A revision counts in each named view that has the key that signed the revision, 
 mkdir -p ~/.config/praxis && ssh-keygen -q -t ed25519 -N '' -C 'praxis what-if' -f ~/.config/praxis/what-if-key
 ```
 
-Then write the revision and its assignment under that key:
+Then write the revision and its assignment under that key, and build again, under the same key, each claim that names the revised claim:
 
 ```sh
 praxis revise --key ~/.config/praxis/what-if-key "<statement>" --revises <claim>
 praxis assign --key ~/.config/praxis/what-if-key <the revision> <what-if>
+<build-again> --key ~/.config/praxis/what-if-key --view keys claiming
+<build-again> --key ~/.config/praxis/what-if-key --view keys revising
 ```
+
+`praxis revise` builds no claim again. `<build-again>` stands for the file `libexec/praxis/build-again` beside the what-if machine. `build-again claiming` writes each claim built again, with the revision in the revised claim's place, and `build-again revising` writes a `revise` in which each claim built again revises the claim it was built from, so the assignments of that claim apply to it. `keys` is a name with no file in `~/.config/praxis/views/`, so with `--key` it has the what-if's key and that key's own machine, the machine that asks a person. `build-again` reads with a named view whose machines accepted nothing, and exits 2, writing nothing, when a claim is accepted in the named view it reads. The claims built again and their `revise` actions are signed with the what-if's key, so they count only where that key is trusted.
 
 Ask the person with the tool `trust`, `trust {view: "what-if", trust: ["<home>/.config/praxis/what-if-key.pub", "<what-if>", <each machine of the person's named view>]}`, with `<home>` the person's home folder, then run `praxis work --view what-if 2>>/tmp/praxis-traces` and `praxis diff --with what-if`.
 
