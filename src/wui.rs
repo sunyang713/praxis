@@ -1,4 +1,5 @@
 mod canvas;
+mod levels;
 mod log;
 mod source;
 mod work;
@@ -467,6 +468,37 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                         title,
                         body,
                         address: &|other| format!("/work?view={}", encode(other)),
+                    },
+                )
+            }),
+        ),
+        (true, "/levels", _) => html(
+            stream,
+            now(served, &named_view, &Toggled::default()).and_then(|seen| {
+                let asked: BTreeSet<usize> = params
+                    .iter()
+                    .filter(|(name, _)| name == "level")
+                    .filter_map(|(_, value)| value.parse::<usize>().ok())
+                    .filter(|k| levels::OFFERED.contains(k))
+                    .collect();
+                let chosen = if asked.is_empty() {
+                    BTreeSet::from([levels::FIRST])
+                } else {
+                    asked
+                };
+                let (title, body) = levels::page(&seen.read, &named_view, &served.store, &chosen)?;
+                shell(
+                    served,
+                    &seen,
+                    &Page {
+                        class: "levels",
+                        named_view: &named_view,
+                        search: "",
+                        keep: "",
+                        toggled: &Toggled::default(),
+                        title,
+                        body,
+                        address: &|other| format!("/levels?view={}", encode(other)),
                     },
                 )
             }),
@@ -1364,6 +1396,7 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
         ("/source", ["sources", "sources"], "sources"),
         ("/log", ["log", "log"], "the graph"),
         ("/work", ["work", "work"], "the work"),
+        ("/levels", ["levels", "levels"], "levels"),
     ]
     .iter()
     .map(|(path, classes, words)| {
@@ -2216,6 +2249,10 @@ body.sources main { padding: 10px 22px 30px; }
 .card .tally { margin-top: 2px; }
 body.work main { padding: 0 22px 24px; }
 body.work .trail { padding: 6px 0; margin-bottom: 4px; }
+.levels { max-width: 820px; }
+.levels .level { display: block; margin: 6px 0; font-size: 13px; }
+.levels .level b { font-variant-numeric: tabular-nums; }
+.levels pre { padding: 8px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--hair); white-space: pre-wrap; word-break: break-all; font-size: 12px; }
 .intro { display: flex; gap: 16px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .intro .note { margin: 0; max-width: 820px; }
 .intro .toggle { margin: 0; flex: none; }

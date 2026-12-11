@@ -31,7 +31,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
         "Serves a store to a web browser on this computer, and prints the address to open. The \
          page shows the store in a named view: a count of the claims that each word of a view \
          names, such as accepted and contested, a search, and a map of the store. A row of tabs \
-         at the top leads to the claims, the sources, the graph, and the work. The address names \
+         at the top leads to the claims, the sources, the graph, the work, and the levels. The address names \
          the named view, as ?view=NAME, and without it the page reads with the named view \
          default. Every claim has one place on the map, set by its premises and conclusions \
          alone, so its place is the same in every named view. A claim's page shows the claim, \
@@ -48,7 +48,10 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          propositions, each with how it reads, whether a machine proved that the source states it, and the NOTs it is \
          under. The work's page sorts each claim that is not accepted by where its work stands: \
          no machine assigned, waiting on premises, ready to run, running under a lease, or signed \
-         by every machine and proved by none.\n\n  \
+         by every machine and proved by none. The levels' page offers levels 1, 2, and 3, each \
+         with the count of the sets of exactly that many current claims with no premises that \
+         lack one of their claims, and gives the command of the program level that writes the \
+         missing claims of the levels chosen; the page itself writes nothing.\n\n  \
          praxis wui\n\n\
          Each count is a query, and so is each direction from a claim, and the page shows the \
          query beside it. A \
