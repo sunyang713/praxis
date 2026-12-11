@@ -83,10 +83,13 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          praxis revise \"The fleet has 12 nodes\" --revises px-1\n  \
          praxis revise --machine ./sum --revises 7778955c\n\n\
          An accepted claim stays current until its revision is accepted, but a claim that is not \
-         accepted reads revised at once. Each claim that names a revised claim as a premise is \
-         built again with the revision as that premise, and each assignment of a revised claim \
-         applies to its revision, so the machines that ran on the earlier claims are to run on \
-         the new ones.\n\n\
+         accepted reads revised at once. Each assignment of a revised claim applies to its \
+         revision, so the machines that ran on the earlier claim are to run on the new one.\n\n\
+         The command writes the revision and its revise action and builds no claim again. A \
+         claim that names a revised claim, as a premise or as its conclusion, keeps naming it \
+         and no longer follows through it, until an agent writes the claim built again, with the \
+         revision in that place, as a revision of the claim it was built from:\n\n  \
+         praxis revise --premise px-10 --premise px-2 --conclusion px-4 --revises px-5\n\n\
          With no statement, no premise, and no --machine, praxis revise reads the revision's \
          statement from standard input.\n\n\
          A claim revises only claims, each named by its number or its id. With --machine, the \

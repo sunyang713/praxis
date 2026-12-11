@@ -22,7 +22,9 @@ store: given empty
 	$(PRAXIS) trust --view $(VIEW) $(MACHINES)/what-if $(CURDIR)/calculator
 
 change: given
-	$(PRAXIS) revise --store $(STORE) "The fleet has 10 nodes" --revises px-1
+	revision=$$($(PRAXIS) revise --store $(STORE) "The fleet has 10 nodes" --revises px-1) && \
+	echo $$revision && \
+	$(PRAXIS) revise --store $(STORE) --premise $$revision --premise px-2 --premise px-3 --conclusion px-4 --revises px-5
 
 ingest: given empty
 	document=$$($(STATED) < deploy-policy.md) && \

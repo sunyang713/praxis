@@ -4,7 +4,7 @@ use crate::store::{Conn, Store, cas};
 use crate::{Error, Refusal, Result};
 use ssh_key::encoding::Encode;
 use ssh_key::{HashAlg, PublicKey, SshSig};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Machine {
@@ -192,109 +192,17 @@ pub fn revise(
                     .map(|name| log::resolve(log, name))
                     .collect::<Result<_>>()?;
                 itself(&id, &of)?;
-                let start = (
-                    vec![(id.clone(), of.clone())],
-                    log.claims
-                        .iter()
-                        .map(|(claim, named)| (claim.clone(), named.clone()))
-                        .chain([(id.clone(), entry.clone())])
-                        .collect::<BTreeMap<String, Claim>>(),
-                    crate::view::led(log.actions.iter(), entry::Line::claim)
-                        .into_iter()
-                        .map(|(_, revised)| revised)
-                        .chain(of.iter().cloned())
-                        .collect::<BTreeSet<String>>(),
+                Ok((
+                    id.clone(),
                     vec![
                         Type::Claim { claim: id.clone() },
                         Type::Revise {
-                            revision: entry::Line::Claim(id.clone()),
+                            revision: entry::Line::Claim(id),
                             revises: of,
                         },
                     ],
                     vec![entry],
-                );
-                let (types, entries) = std::iter::successors(
-                    Some(start),
-                    |(frontier, claims, revised, types, entries)| {
-                        (!frontier.is_empty()).then(|| {
-                            frontier.iter().fold(
-                                (
-                                    Vec::new(),
-                                    claims.clone(),
-                                    revised.clone(),
-                                    types.clone(),
-                                    entries.clone(),
-                                ),
-                                |(frontier, claims, revised, types, entries), (revision, of)| {
-                                    claims.clone().into_iter().fold(
-                                        (frontier, claims, revised, types, entries),
-                                        |(frontier, claims, revised, types, entries),
-                                         (claim, named)| {
-                                            if claim == *revision
-                                                || named.premises.is_disjoint(of)
-                                                || revised.contains(&claim)
-                                            {
-                                                (frontier, claims, revised, types, entries)
-                                            } else {
-                                                let again = Claim {
-                                                    premises: named
-                                                        .premises
-                                                        .iter()
-                                                        .map(|premise| {
-                                                            if of.contains(premise) {
-                                                                revision.clone()
-                                                            } else {
-                                                                premise.clone()
-                                                            }
-                                                        })
-                                                        .collect(),
-                                                    ..named
-                                                };
-                                                let again_id = again.id();
-                                                (
-                                                    frontier
-                                                        .into_iter()
-                                                        .chain([(
-                                                            again_id.clone(),
-                                                            BTreeSet::from([claim.clone()]),
-                                                        )])
-                                                        .collect(),
-                                                    claims
-                                                        .into_iter()
-                                                        .chain([(again_id.clone(), again.clone())])
-                                                        .collect(),
-                                                    revised
-                                                        .into_iter()
-                                                        .chain([claim.clone()])
-                                                        .collect(),
-                                                    types
-                                                        .into_iter()
-                                                        .chain([
-                                                            Type::Claim {
-                                                                claim: again_id.clone(),
-                                                            },
-                                                            Type::Revise {
-                                                                revision: entry::Line::Claim(
-                                                                    again_id,
-                                                                ),
-                                                                revises: BTreeSet::from([claim]),
-                                                            },
-                                                        ])
-                                                        .collect(),
-                                                    entries.into_iter().chain([again]).collect(),
-                                                )
-                                            }
-                                        },
-                                    )
-                                },
-                            )
-                        })
-                    },
-                )
-                .fold((Vec::new(), Vec::new()), |_, (_, _, _, types, entries)| {
-                    (types, entries)
-                });
-                Ok((id, types, entries))
+                ))
             }
             Revision::Machine(command) => {
                 let id = cas::put(conn, command)?;
