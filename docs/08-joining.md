@@ -1,6 +1,6 @@
 # Where a new claim joins
 
-A new claim joins a store's claims through claims that a machine proves: as what a claim gives, as what gives a claim, or under a NOT with a claim, where a NOT is a claim with premises and no conclusion, which states that its premises are not all true. To set a new claim c against a claim d, an agent writes three claims and assigns to each a machine, a program that runs on a claim and proves the claim or does not. The claims that a machine proves are how c joins d. SPEC's section [Where a claim joins](../SPEC.md#where-a-claim-joins) states the rule.
+A new claim joins a store's claims through claims that a machine proves: as what a claim gives, as what gives a claim, or under a NOT with a claim, where a NOT is a claim with premises and no conclusion, which states that its premises are not all true. To set a new claim c against a claim d, an agent pairs them: it writes three claims, and each machine assigned to them, a program that runs on a claim and proves the claim or does not, runs on them. The claims that a machine proves are how c joins d. SPEC's section [Where a claim joins](../SPEC.md#where-a-claim-joins) states the rule.
 
 ```mermaid
 flowchart BT
@@ -26,11 +26,11 @@ A rectangle is a claim with a statement, a rounded box is a claim with premises 
 
 Where no machine proves any of the three, c and d share nothing. A claim is written before any claim names it, so a claim that joins no claim of the store stays written, and the three claims that set it against each claim of the store stay not accepted.
 
-Writing the three claims for c and each claim of the store is the thorough check of where c joins, and the slow one. The fast check is [one NOT of c and the whole store](16-search.md#a-new-claim-against-the-whole-store), which finds whether c conflicts with the store's claims in two runs, halves to the claims that conflict, and finds no claim that c gives or that gives c. Which check an agent runs, and when, is the agent's choice, as SPEC's [The agent's own choices](../SPEC.md#the-agents-own-choices) states.
+Writing the three claims for c and each claim of the store is the thorough check of where c joins, and the slow one. Kept for every two current claims with no premises, it is level 2, the level of pairs. The fast check is [one NOT of c and the whole store](16-search.md#a-new-claim-against-the-whole-store), which finds whether c conflicts with the store's claims in two runs, halves to the claims that conflict, and finds no claim that c gives or that gives c. Which check an agent runs, and when, is the agent's choice, as SPEC's [The agent's own choices](../SPEC.md#the-agents-own-choices) states.
 
 ## The commands
 
-Set c against each current claim with no premises, other than a document. A document is a claim assigned to the what-if machine, the machine that proves every claim it runs on. List the claims to set c against:
+Set c against each current claim with no premises. The commands below also leave out a document, a claim assigned to the what-if machine, the machine that proves every claim it runs on. No claim has a type, so leaving the document out is a narrowing, the agent's choice, and the document's propositions stand in its place. List the claims to set c against:
 
 ```sh
 praxis query '(minus (minus current (image (converse premise) *)) (image (converse assignment) "<what-if hash>"))'
@@ -49,7 +49,7 @@ praxis assign <the NOT> $PREFIX/libexec/praxis/solver
 praxis work
 ```
 
-One new claim in a store of n claims takes 3n claims and 4n runs, at about five seconds a run with the starter machines. Each of m new claims is also set against each other new claim, so m new claims take three claims for each of m × n + m × (m − 1) / 2 pairs; write them with a shell loop, and run `praxis work` on them in the background. The plugin's skills `write` and `ingest` run the one NOT first, and write the pairs' claims where the person chooses the thorough check.
+One new claim in a store of n claims takes 3n claims and 4n runs, at about five seconds a run with the starter machines. Each of m new claims is also set against each other new claim, so m new claims take three claims for each of m × n + m × (m − 1) / 2 pairs; write them with a shell loop, and run `praxis work` on them in the background. The plugin's skills `write` and `ingest` run the one NOT first, and write the pairs' claims where the person chooses the thorough check. A strategy for a level writes the same claims for every pair at once.
 
 ## Reading what joined
 

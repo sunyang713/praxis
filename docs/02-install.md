@@ -1,6 +1,6 @@
 # Installing
 
-Homebrew or `make install` builds Praxis from source. An install writes files under one directory, `$PREFIX`, and leaves every store and every tag as it was. A store is a folder `.praxis` that contains claims and a log of the actions written to the store, and a tag is a named set of the machines and the keys that you trust.
+Homebrew or `make install` builds Praxis from source. An install writes files under one directory, `$PREFIX`, and leaves every store and every named view as it was. A store is a folder `.praxis` that contains claims and a log of the actions written to the store, and a named view is the name that an interface keeps for a set of machines and keys that you trust.
 
 ## Homebrew
 
@@ -60,11 +60,11 @@ The diagram shows the files that an install writes under `$PREFIX` and what runs
 
 ## Upgrading
 
-Before you upgrade, print the hash of each installed machine with `shasum -a 256 $PREFIX/libexec/praxis/*`, because the upgrade replaces the files. [A changed machine](05-machines.md#a-changed-machine) gives the command that takes each earlier hash. To upgrade with Homebrew, run `brew upgrade --fetch-HEAD sunyang713/praxis/praxis`, which builds the latest commit again; in a clone, run `make install` again. An upgrade replaces the installed files and leaves every store and every tag as it was.
+Before you upgrade, print the hash of each installed machine with `shasum -a 256 $PREFIX/libexec/praxis/*`, because the upgrade replaces the files. [A changed machine](05-machines.md#a-changed-machine) gives the command that takes each earlier hash. To upgrade with Homebrew, run `brew upgrade --fetch-HEAD sunyang713/praxis/praxis`, which builds the latest commit again; in a clone, run `make install` again. An upgrade replaces the installed files and leaves every store and every named view as it was.
 
 A store is a SQLite database, and each version of Praxis makes the database's tables in one way. When an upgrade changes those tables, the new version refuses a store that an earlier version made: the command stops before it reads or writes the store, and prints the store's folder and the step to take. Move that folder aside, as with `mv ~/.praxis ~/.praxis.old`, and the next command makes a new store there. Praxis converts no store from one version's tables to another's.
 
-Praxis names a machine by the hash of its bytes, so a file whose bytes the upgrade changed is a new machine. A store contains the bytes of each machine that it was given, and the earlier machine's assignments, which ask that it run on claims, and its `sign` actions, which record its runs' exits, still name the earlier machine. Write each new machine as a revision of the earlier one: the revision carries the earlier machine's assignments forward to the new machine and adds the new machine to each of your tags that trusts the earlier one and your key. Until you write the revision, the new machine runs on no claim.
+Praxis names a machine by the hash of its bytes, so a file whose bytes the upgrade changed is a new machine. A store contains the bytes of each machine that it was given, and the earlier machine's assignments, which ask that it run on claims, and its `sign` actions, which record its runs' exits, still name the earlier machine. Write each new machine as a revision of the earlier one: the revision carries the earlier machine's assignments forward to the new machine, and the command line adds the new machine to each of your named views that trusts the earlier one and your key. Until you write the revision, the new machine runs on no claim.
 
 ## Requirements
 

@@ -45,7 +45,7 @@ The diagram is the store after the work, drawn by a test from the store that the
 
 ## What each command did
 
-Each `praxis` command writes actions to the store's log, changes your tag, or reads the store. `cat` and `chmod` write a file outside any store. The store is the folder `.praxis` that the first `praxis claim` makes, and an action is one entry of the store's log, signed with your SSH key. Your tag is the named set of the machines and the keys that you trust, kept outside the store.
+Each `praxis` command writes actions to the store's log, changes your named view, or reads the store. `cat` and `chmod` write a file outside any store. The store is the folder `.praxis` that the first `praxis claim` makes, and an action is one entry of the store's log, signed with your SSH key. Your named view is the name that the command line keeps for a set of machines and keys that you trust, outside the store.
 
 | Command | Writes | Result |
 |---|---|---|
@@ -53,7 +53,7 @@ Each `praxis` command writes actions to the store's log, changes your tag, or re
 | `praxis claim --store . "2 + 2 = 4"` | A `claim` action | The store `.praxis/` in the directory, and the claim px-1, the store's number for the claim; every later command finds this store the way git finds `.git` |
 | `praxis claim`, twice more | Two `claim` actions | px-2 and px-3 |
 | `praxis assign`, three times | Three `assign` actions | `sum` is to run on each claim |
-| `praxis trust sum` | The tag `default`, outside the store | The tag trusts `sum`, your key, and your own machine, the machine that asks you |
+| `praxis trust sum` | The named view `default`, outside the store | You trust `sum`, your key, and your own machine, the machine that asks you, in `default` |
 | `praxis work` | Two `sign` actions | `sum` proves px-1, does not prove px-2, and exits 2 on px-3, so nothing is signed for px-3 |
 | `praxis query accepted` | Nothing | `px-1 [accepted] 2 + 2 = 4` |
 
@@ -87,9 +87,9 @@ Run `praxis tui` to open the same store in the terminal. The left pane lists the
  , . tag default  [ ] live 3a17da2a                                     1 of 3 · ? keys
 ```
 
-px-1 reads accepted: `sum` proved it, and your tag trusts both `sum` and the key that signed the exit. px-2 has no word beside it, because `sum` did not prove it and the list gives no word to a claim that is only not accepted. px-3 reads ready, the word for a claim whose assignment has no `sign` and whose premises are all accepted, so the next `praxis work` runs `sum` on px-3 again. The history lines are the actions that name the claim, each by the first digits of the action's id. Your own store shows other ids, because an action's id is the hash of the action's lines, which contain the id of the key that signs the action, and your key differs from the key that made this screen.
+px-1 reads accepted: `sum` proved it, and you trust both `sum` and the key that signed the exit. px-2 has no word beside it, because `sum` did not prove it and the list gives no word to a claim that is only not accepted. px-3 reads ready, the word for a claim whose assignment has no `sign` and whose premises are all accepted, so the next `praxis work` runs `sum` on px-3 again. The history lines are the actions that name the claim, each by the first digits of the action's id. Your own store shows other ids, because an action's id is the hash of the action's lines, which contain the id of the key that signs the action, and your key differs from the key that made this screen.
 
-The line above the last names the query, here `current`, and the last line names the tag and the action at which the store is read. These keys cover a first use of the terminal interface:
+The line above the last names the query, here `current`, and the last line names the named view and the action at which the store is read. These keys cover a first use of the terminal interface:
 
 | Key | Action |
 |---|---|
@@ -104,4 +104,4 @@ The line above the last names the query, here `current`, and the last line names
 | `?` | List every key |
 | `q` | Quit |
 
-On the machines' side, each line is a machine by the first digits of its hash, with its claims and its `sign` actions. `yours` marks your own machine; `bytes` marks a machine whose bytes are in the store; and `trusted` marks a machine that the tag trusts.
+On the machines' side, each line is a machine by the first digits of its hash, with its claims and its `sign` actions. `yours` marks your own machine; `bytes` marks a machine whose bytes are in the store; and `trusted` marks a machine that you trust in the named view.

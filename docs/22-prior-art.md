@@ -7,8 +7,8 @@ flowchart LR
   accTitle: Each part of the design and the result that it takes
   horn[/"Horn clauses, from logic programming"/] -->|gives| claims[/"The graph of claims"/]
   tms[/"Justifications, from truth maintenance"/] -->|gives| claims
-  claims -->|is monotone, so gives| reading[/"A reading that needs no coordination"/]
-  calm[/"The CALM theorem, from monotonic logic"/] -->|gives| reading
+  claims -->|is monotone, so gives| view[/"A view that needs no coordination"/]
+  calm[/"The CALM theorem, from monotonic logic"/] -->|gives| view
   hash[/"Content addressing"/] -->|gives| change[/"A change to a claim as a new claim"/]
   prov[/"wasRevisionOf, from W3C PROV"/] -->|gives| change
   posix[/"The exit values of POSIX test"/] -->|gives| code[/"A machine's exit code"/]
@@ -18,7 +18,7 @@ flowchart LR
   fencing[/"Fencing tokens"/] -->|gives| lease
 ```
 
-Each parallelogram on the left is a result from another field, and each arrow, labeled "gives", runs to the part of Praxis's design that takes the result. The graph of claims is built of AND and OR alone, so the graph also gives the reading that needs no coordination. The diagram is drawn by hand.
+Each parallelogram on the left is a result from another field, and each arrow, labeled "gives", runs to the part of Praxis's design that takes the result. The graph of claims is built of AND and OR alone, so the graph also gives a view that needs no coordination. The diagram is drawn by hand.
 
 ## Logic programming and truth maintenance
 
@@ -26,13 +26,13 @@ A claim, Praxis's one unit of knowledge and of work, either has a statement or n
 
 Prolog takes a rule as given, but Praxis takes a claim with premises as a claim to prove. A machine, a program that runs on a claim and proves the claim or does not, proves a claim with premises before the claim gives its conclusion. The proof is needed because a claim with premises can be untrue: a claim with premises that counted with no proof would let any agent make any conclusion follow.
 
-Truth maintenance systems have the same structure. [Doyle's truth maintenance system](https://dspace.mit.edu/handle/1721.1/5733) serves reasoning programs that must "revise their beliefs when discoveries contradict these assumptions", and the system serves them "by recording and maintaining the reasons for program beliefs". [Lecture notes on the field](https://cis.temple.edu/~giorgio/cis587/readings/tms.html) say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." A claim with premises stands where that field says "justification", and an accept, a `sign` of exit 0 that counts for the agent, stands where that field has a belief at the base.
+Truth maintenance systems have the same structure. [Doyle's truth maintenance system](https://dspace.mit.edu/handle/1721.1/5733) serves reasoning programs that must "revise their beliefs when discoveries contradict these assumptions", and the system serves them "by recording and maintaining the reasons for program beliefs". [Lecture notes on the field](https://cis.temple.edu/~giorgio/cis587/readings/tms.html) say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." A claim with premises stands where that field says "justification", and an accept, a `sign` of exit 0 that counts in the agent's view, stands where that field has a belief at the base.
 
 ## Monotonic logic
 
-Praxis reads a store, the folder `.praxis` that contains claims and a log of the actions written to the store, with no coordination among the agents that write to the store: the people, LLM sessions, and scripts that sign the actions with their keys. Accepted is built of AND and OR alone, so adding an accept never removes one, and no reading depends on the order in which machines ran or in which actions arrived.
+Praxis reads a store, the folder `.praxis` that contains claims and a log of the actions written to the store, with no coordination among the agents that write to the store: the people, LLM sessions, and scripts that sign the actions with their keys. Accepted is built of AND and OR alone, so adding an accept never removes one, and no view depends on the order in which machines ran or in which actions arrived.
 
-The CALM theorem, in [Hellerstein and Alvaro's statement](https://arxiv.org/abs/1901.01930), gives the general form: "the programs that have consistent, coordination-free distributed implementations are exactly the programs that can be expressed in monotonic logic". The order of the `sign` actions changes when a reading arrives and what work is spent, but never what the reading is.
+The CALM theorem, in [Hellerstein and Alvaro's statement](https://arxiv.org/abs/1901.01930), gives the general form: "the programs that have consistent, coordination-free distributed implementations are exactly the programs that can be expressed in monotonic logic". The order of the `sign` actions changes when an answer arrives and what work is spent, and never what the answer is.
 
 ## Content addressing and provenance
 

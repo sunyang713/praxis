@@ -56,17 +56,17 @@ praxis init
 
 Copy a document of yours into `~/praxis-first` as `notes.md`, and start Claude Code in that folder with `claude`.
 
-A machine's exit counts for you when your tag trusts the machine and the key that signed the exit. A tag is a named set of the machines and the keys you trust, and your own tag is `default`. Type the three requests in order:
+A machine's exit counts in your view when you trust the machine and the key that signed the exit. A named view is the name that an interface keeps for a set of machines and keys you trust, and your first named view is `default`. Type the three requests in order:
 
-1. Type `Set up praxis.` The skill `work` checks your key, asks you to trust the machines `entails`, `solver`, and `oracle` in your tag `default` and in the tag `what-if`, and runs `praxis work`, which runs each trusted machine on the claims assigned to it. Accept each of the two questions; Claude Code shows each as a dialog. The request takes seconds.
+1. Type `Set up praxis.` The skill `work` checks your key, asks you to trust the machines `entails`, `solver`, and `oracle` in your named view `default` and in the named view `what-if`, and runs `praxis work`, which runs each trusted machine on the claims assigned to it. Accept each of the two questions; Claude Code shows each as a dialog. The request takes seconds.
 2. Type `Use praxis to ingest notes.md and show me its contradictions.` The skill `ingest` writes the file's bytes as one claim and each proposition that the file states as a claim of its own. It checks each proposition against the file, sets each proposition against the store's claims, searches for sets of claims that cannot all be true, and runs the machines. Each run of a machine takes about 5 seconds: in an empty store, a page of seven propositions takes about a hundred runs, and each proposition of a later page takes four runs for each claim in the store.
 3. Type `What does praxis say about the deploy policy?` The skill `read` answers from the store and names each claim that the answer rests on, whether the claim is accepted, and the machine that proved the claim. The request takes seconds.
 
-The session reports each contradiction with the statements that cannot all be true and the machines that proved the contradiction. The session reads the document under a what-if: the tag `what-if` trusts the what-if machine, which proves the document's own claim, so in `what-if` the document's propositions follow and their contradictions appear. Your tag `default` leaves the what-if machine out, so in `default` the document is not accepted and none of its contradictions appears. To list what the document makes worse, run `praxis diff --with what-if`.
+The session reports each contradiction with the statements that cannot all be true and the machines that proved the contradiction. The session reads the document under a what-if: the named view `what-if` trusts the what-if machine, which proves the document's own claim, so in `what-if` the document's propositions follow and their contradictions appear. Your named view `default` leaves the what-if machine out, so in `default` the document is not accepted and none of its contradictions appears. To list what the document makes worse, run `praxis diff --with what-if`.
 
 ## What to read next
 
 - [Ingesting a document](11-ingest.md): what the session wrote, and the same steps on a sample without a session.
 - [Claims and the graph](04-the-graph.md): the claims in a store, and how one claim follows from others.
 - [A first store](03-first-store.md): the command line, from a first claim to a machine of one line.
-- [How Praxis reads a store](06-reading.md): accepted, contested, a contradiction, and tags.
+- [How Praxis reads a store](06-reading.md): accepted, contested, a contradiction, and named views.

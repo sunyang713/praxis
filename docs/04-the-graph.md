@@ -1,6 +1,6 @@
 # Claims and the graph
 
-A store's claims form a graph. A claim is either a statement, such as "2 + 2 = 4", or a claim with premises, which names other claims of the store: with a conclusion, it states that its premises give its conclusion, and with no conclusion it is a NOT, which states that its premises are not all true. A claim is accepted when a machine that your tag trusts proves the claim, or when the claim follows: when it is the conclusion of an accepted claim whose premises are all accepted. A claim that is not accepted is work to do. [SPEC's section on premises and a conclusion](../SPEC.md#premises-and-a-conclusion) states the whole design.
+A store's claims form a graph. A claim is either a statement, such as "2 + 2 = 4", or a claim with premises, which names other claims of the store: with a conclusion, it states that its premises give its conclusion, and with no conclusion it is a NOT, which states that its premises are not all true. A claim is accepted in your view when a machine that you trust proves the claim under a key that you trust, or when the claim follows: when it is the conclusion of an accepted claim whose premises are all accepted. A claim that is not accepted is work to do. [SPEC's section on premises and a conclusion](../SPEC.md#premises-and-a-conclusion) states the whole design.
 
 ```mermaid
 flowchart LR
@@ -22,7 +22,7 @@ flowchart LR
   end
 ```
 
-A rectangle is a claim with a statement, a rounded box is a claim with premises and a conclusion, and a hexagon is a NOT. Each arrow runs from a premise to the claim that names it, and from a claim with premises to its conclusion. The diagram is drawn by hand, and its claims have no color, since it shows shapes and no reading.
+A rectangle is a claim with a statement, a rounded box is a claim with premises and a conclusion, and a hexagon is a NOT. Each arrow runs from a premise to the claim that names it, and from a claim with premises to its conclusion. The diagram is drawn by hand, and its claims have no color, since it shows shapes and no view.
 
 ## The shapes of a claim
 
@@ -59,7 +59,7 @@ A claim follows when it is the conclusion of an accepted claim whose premises ar
 
 A machine proves a NOT when the statements of the NOT's premises cannot all be true, as a calendar tells that one person is not in two cities at 3pm. A NOT gives no conclusion and takes no claim away. A contradiction is an accepted NOT whose premises are all accepted, and each of those premises is then in a contradiction. `praxis work` runs a NOT's machine only once every premise of the NOT is accepted, so a NOT written early waits, as a constraint, until its premises arrive.
 
-A contradiction leaves every accept as it stands. Answer a contradiction by revising one of its premises, which [Revisions](09-revisions.md) covers, or with a second machine's reject of the NOT, which leaves the NOT contested, a claim with an accept and a reject, while the contradiction remains.
+A contradiction leaves every accept as it stands. A contradiction among the current claims ends when an accepted revision revises one of the NOT's premises, or the NOT, which [Revisions](09-revisions.md) covers. It ends in one agent's view when that agent ceases to trust a machine or a key behind one of the accepts. A second machine's reject of the NOT leaves the NOT contested, a claim with an accept and a reject, and a contested claim is still accepted, so the contradiction stands.
 
 ## What a claim contains
 

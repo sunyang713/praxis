@@ -1,6 +1,6 @@
 # A change in the fleet
 
-A person revises a fleet's size from 100 nodes to 10. Step by step, in the words of [SPEC](../SPEC.md), the change builds claims again, a calculator proves or does not prove each claim built again, and the diff of the store before and after names what the change broke, with the person's revision as the cause. [The fleet sample](19-fleet.md) runs the same change at the command line.
+A person revises a fleet's size from 100 nodes to 10. Step by step, in the words of [SPEC](../SPEC.md), building again writes claims again, a calculator proves or does not prove each claim built again, and the diff of the store before and after names what the change broke, with the person's revision as the cause. [The fleet sample](19-fleet.md) runs the same change at the command line.
 
 ## The change
 
@@ -13,7 +13,7 @@ The fleet's graph has five claims with statements and two claims with premises, 
 
 The agent that reads the store trusts both machines, the person's key, and the key of a second agent. The second agent runs the calculator on each claim assigned to the calculator that has no `sign` from the calculator yet and whose premises are all accepted, and signs each exit, 0 or 1.
 
-Each of t0 to t3 is the store after the actions of that step, and each reading is among the current claims, the claims that are not revised.
+Each of t0 to t3 is the store after the actions of that step, and at each step accepted is read among the current claims, the claims that are not revised. Building again is a strategy that an agent runs outside the core; in this page it runs after each revision.
 
 ### t0: before the change
 
@@ -42,9 +42,9 @@ Green is accepted. The diagram is drawn by hand.
 
 ### t1: the person revises the fleet's size
 
-The person writes "the fleet has 10 nodes" as a revision of "the fleet has 100 nodes", and the person's machine proves the revision on the person's yes. The same write builds again the claim with premises that named the earlier claim, with the revision in that premise's place.
+The person writes "the fleet has 10 nodes" as a revision of "the fleet has 100 nodes", and the person's machine proves the revision on the person's yes. Building again writes the claim with premises that named the earlier claim again, with the revision in that premise's place.
 
-| Claim | Reading | Because |
+| Claim | In the view | Because |
 |---|---|---|
 | "The fleet has 100 nodes" | Revised | Its revision is accepted, so the revision counts |
 | The claim with premises that named it | Current, and concludes nothing | Its own revision is not accepted yet, and its premise is revised |
@@ -84,7 +84,7 @@ The second agent runs the calculator on the claim built again, and the calculato
 
 A person or another agent then writes two claims: "capacity is 10,000", as a revision of the conclusion, and the claim with premises that concludes it, as a revision of the claim that the calculator did not prove. The calculator proves that claim with premises.
 
-The claim with premises accepted at t0 now has an accepted revision, through the claim that the calculator did not prove, so the claim of t0 is revised. The next claim with premises named the earlier capacity, so the write of the capacity's revision built that claim again. The calculator's assignment applies to the claim built again and is unsigned.
+The claim with premises accepted at t0 now has an accepted revision, through the claim that the calculator did not prove, so the claim of t0 is revised. The next claim with premises named the earlier capacity, so building again wrote that claim again with the capacity's revision. The calculator's assignment applies to the claim built again and is unsigned.
 
 ```mermaid
 flowchart LR
@@ -112,7 +112,7 @@ Green is accepted and gray is not accepted; "unsigned" marks the claim built aga
 
 The second agent runs the calculator on the claim built again with "capacity is 10,000", and the calculator does not prove the claim, because 10,000 is below 60,000. A person or another agent writes the NOT of the capacity, the peak load, and "the fleet serves peak load", a claim with those three premises and no conclusion, which states that the three are not all true, and assigns the calculator to the NOT.
 
-The reading then depends on whether a machine ever proved "the fleet serves peak load" itself. In the first case, "the fleet serves peak load" was only ever a conclusion. The claim is no longer accepted, so the NOT has a premise that is not accepted, and no agent runs the calculator on the NOT. The NOT has no `sign`, and the reconciliation has no contradiction. No unsigned assignment among the current claims has every premise of its claim accepted, so the change has ended.
+The view then depends on whether a machine ever proved "the fleet serves peak load" itself. In the first case, "the fleet serves peak load" was only ever a conclusion. The claim is no longer accepted, so the NOT has a premise that is not accepted, and no agent runs the calculator on the NOT. The NOT has no `sign`, and the view has no contradiction. No unsigned assignment among the current claims has every premise of its claim accepted, so the change has ended.
 
 ```mermaid
 flowchart LR
@@ -140,7 +140,7 @@ flowchart LR
 
 Green is accepted and gray is not accepted, and the hexagon is the NOT. The diagram is drawn by hand.
 
-In the second case, the person's machine also proved "the fleet serves peak load" on the person's yes. The claim then stays accepted from t0 to t3, because no entry withdraws its accept. Every premise of the NOT is then accepted, so an agent runs the calculator on the NOT, the calculator proves the NOT, and the reconciliation has a contradiction.
+In the second case, the person's machine also proved "the fleet serves peak load" on the person's yes. The claim then stays accepted from t0 to t3, because no entry withdraws its accept. Every premise of the NOT is then accepted, so an agent runs the calculator on the NOT, the calculator proves the NOT, and the view has a contradiction.
 
 ```mermaid
 flowchart LR

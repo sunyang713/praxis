@@ -18,11 +18,11 @@ Each fundamental explains one part of Praxis that every later page uses.
 
 - 04 [Claims and the graph](04-the-graph.md): statements, premises, conclusions, and NOTs; AND and OR; when a claim follows; and a contradiction.
 - 05 [Machines](05-machines.md): the machines that Praxis installs, trusting and assigning one, a machine of your own, and a changed machine.
-- 06 [How Praxis reads a store](06-reading.md): the log, keys, `reconcile`, tags, accepted, contested, and two agents reading one log.
+- 06 [How Praxis reads a store](06-reading.md): the log, keys, the function `view`, named views, accepted, contested, and two agents' views of one log.
 - 07 [Doing the work](07-working.md): the loop of work, and proving a claim yourself.
 - 08 [Where a new claim joins](08-joining.md): three claims for each pair of a new claim and a claim of the store, which find what the new claim gives, what gives the new claim, and what the new claim cannot stand with; this pair-by-pair check is the thorough one.
 - 09 [Revisions](09-revisions.md): a revision, revised and current claims, the work a revision starts, a claim about code as the code changes, and what a change made worse.
-- 10 [A what-if](10-what-if.md): what a claim or a revision would lead to, read in a second tag.
+- 10 [A what-if](10-what-if.md): what a claim or a revision would lead to, read in a second named view.
 
 ## Guides
 
@@ -38,14 +38,14 @@ Each guide gives the steps of one task.
 
 Each strategy is a pattern of writes and reads that an agent chooses to use. Praxis builds in no strategy: SPEC's [The agent's own choices](../SPEC.md#the-agents-own-choices) says that the search is the agent's own.
 
-- 16 [The search for a NOT of three or more](16-search.md): a NOT over many claims, worked under a key kept for the search and halved to a minimal NOT, from which no claim can be left out; and one NOT of a new claim and the whole store, the fast check of where the claim joins.
+- 16 [The search for a NOT of three or more](16-search.md): a NOT over many claims, worked under a key kept for the search and halved to a smaller NOT, from which no claim can be left out where the machine proves every NOT that is true; and one NOT of a new claim and the whole store, the fast check of where the claim joins.
 - 17 [Two machines on one claim](17-two-machines.md): `entails` and `solver` on each NOT, where they disagree, and comparing a machine with its revision.
 
 ## Reference
 
 The reference lists every command and option.
 
-- 18 [The command line](18-command-line.md): every command, and how a command finds its store, tag, and key.
+- 18 [The command line](18-command-line.md): every command, and how a command finds its store, named view, and key.
 
 The folder [core/vectors/](../core/vectors) contains claims and signed actions, each in a file named by its id, the SHA-256 of the file's bytes, and the folder's `key.pub` is the key that signed the actions.
 
@@ -70,15 +70,15 @@ Every diagram in these pages draws Praxis in one notation, so a shape, a color, 
 | A box with doubled sides | A machine |
 | A circle | An agent: a person, a model's session, or a script |
 | A cylinder | A store |
-| A parallelogram | A thing outside the graph, such as a file, a command, a tag, or a key |
+| A parallelogram | A thing outside the graph, such as a file, a command, a named view, or a key |
 | A solid arrow with no label | A premise into the claim that names it, or a claim with premises into its conclusion |
 | A solid arrow with a label | The relation that the label names, such as "runs" or "trusts" |
 | A plain line, labeled | An assignment of a claim to a machine, labeled proved, not proved, or unsigned |
 | A dotted arrow labeled "revised by" | A revision, from the earlier claim to the claim that revises it |
-| Green | Accepted in the diagram's tag |
-| Gray | Not accepted in the diagram's tag |
+| Green | Accepted in the diagram's view |
+| Gray | Not accepted in the diagram's view |
 | Gray with a dashed border | Revised |
 | Yellow, labeled "contested" | Contested: an accept and a reject |
 | Red with a thick border, labeled "in a contradiction" | In a contradiction |
 
-A diagram that shows what a store reads is drawn by [`machines-tests/tests/diagrams.rs`](../machines-tests/tests/diagrams.rs) from a store that the page's own commands make, and the test fails when the page's copy differs from the store's drawing. A diagram of a process or of the parts of Praxis is drawn by hand in the same notation.
+A diagram that shows a view of a store is drawn by [`machines-tests/tests/diagrams.rs`](../machines-tests/tests/diagrams.rs) from a store that the page's own commands make, and the test fails when the page's copy differs from the store's drawing. A diagram of a process or of the parts of Praxis is drawn by hand in the same notation.

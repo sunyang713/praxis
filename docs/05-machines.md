@@ -1,6 +1,6 @@
 # Machines
 
-A machine is any executable that reads a claim's context, the claim's statement or the statements of the claim's premises and conclusion, and exits 0 when it proves the claim and 1 when it does not; any other exit gives nothing to sign. Praxis installs six machines, and an agent can write others. A machine's assignments and `sign` actions count only in a tag, a named set of the machines and the keys an agent trusts, that trusts the machine.
+A machine is any executable that reads a claim's context, the claim's statement or the statements of the claim's premises and conclusion, and exits 0 when it proves the claim and 1 when it does not; any other exit gives nothing to sign. Praxis installs six machines, and an agent can write others. A machine's `sign` actions count only in the view of an agent that trusts the machine, and the key that signed each.
 
 ## The machines that Praxis installs
 
@@ -19,34 +19,34 @@ Each machine of an install is a file in `$PREFIX/libexec/praxis/`, where `$PREFI
 
 ## Trusting a machine
 
-SPEC's eighth statement says "A `sign` counts when the agent trusts both its machine and its key." A tag with no file trusts your key and your own machine, the machine that asks you, and no other machine. Before a machine's first use, trust the machine by its file:
+SPEC's eighth statement says "An agent's view includes a `sign` when the agent trusts the machine that the `sign` names and the key that signed it, and that `sign` counts." The command line keeps a named view for each set of machines and keys that you trust, and a named view that you have not changed trusts your key and your own machine, the machine that asks you, and no other machine. Before a machine's first use, trust the machine by its file:
 
 ```sh
 praxis trust $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/git-entails
 ```
 
-`praxis trust` prints the tag's machines and keys. Until a tag trusts a machine, each command that reads with that tag leaves the machine out:
+`praxis trust` prints the named view's machines and keys. Until you trust a machine in a named view, each command that reads with that named view leaves the machine out:
 
 - `praxis query unsigned` lists none of the machine's assignments.
 - `praxis work` does not run the machine.
 - `praxis query accepted` counts none of the machine's `sign` actions.
 
-The what-if machine proves every claim it runs on, so keep the what-if machine out of the tag that you rely on, and trust it only in a tag kept for a what-if, such as `what-if`.
+The what-if machine proves every claim it runs on, so keep the what-if machine out of the named view that you rely on, and trust it only in a named view kept for a what-if, such as `what-if`.
 
 ```mermaid
 flowchart LR
-  accTitle: Which sign counts in a tag
+  accTitle: Which sign counts in your view
   claim["px-3: 2 + 2 = 4"]:::accepted
   sum[["sum"]]
   oracle[["oracle"]]
-  tag[/"your tag: sum and your key"/]
+  you(("you: sum and your key trusted"))
   claim ---|proved, signed by your key| sum
   claim ---|not proved, signed by another agent's key| oracle
-  tag -->|trusts| sum
+  you -->|trusts| sum
   classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
 ```
 
-The diagram shows one claim assigned to two machines, read in a tag that trusts `sum` and your key, drawn by hand. The `sign` of `sum`'s exit under your key counts, so px-3 reads accepted, in green. The `sign` of `oracle`'s exit under another agent's key counts only in a tag that trusts both `oracle` and that key, and in such a tag that also trusts `sum` and your key, px-3 reads contested. The rectangle is a claim with a statement, the double-sided boxes are machines, the parallelogram is your tag, each plain line is an assignment labeled with what the machine's run gave and the key that signed it, and the arrow labeled "trusts" runs from the tag to the machine it trusts.
+The diagram shows one claim assigned to two machines, in the view of an agent that trusts `sum` and your key, drawn by hand. The `sign` of `sum`'s exit under your key counts, so px-3 reads accepted, in green. The `sign` of `oracle`'s exit under another agent's key counts only in the view of an agent that trusts both `oracle` and that key, and where that agent also trusts `sum` and your key, px-3 reads contested. The rectangle is a claim with a statement, the double-sided boxes are machines, the circle is you, an agent, each plain line is an assignment labeled with what the machine's run gave and the key that signed it, and the arrow labeled "trusts" runs from you to the machine you trust.
 
 ## Assigning a machine
 
@@ -75,15 +75,15 @@ Praxis names a machine by the SHA-256 of the machine's bytes, so an edited file,
 praxis revise --machine ./mine --revises <the earlier machine's hash>
 ```
 
-The command also adds the new machine to each of your tags that trusts both the earlier machine and your key, as SPEC's "An interface moves an agent's tag along a machine's revisions" asks. Every other tag stays as it is.
+The command also adds the new machine to each of your named views that trusts both the earlier machine and your key, as SPEC's "An interface moves the machines of an agent's named view along a machine's revisions" asks. Every other named view stays as it is.
 
 `praxis query '(image assignment *)'` prints the hash of each machine that has an assignment, and `shasum -a 256 <file>` prints a file's hash. Before an upgrade of Praxis, note the earlier machine's hash, because the upgrade replaces the installed files.
 
-SPEC says of a machine's revision that "Nothing is grandfathered": which `sign` actions count, and which claims are work to do, depend on the machines that the tag trusts.
+SPEC says of a machine's revision that "Nothing is grandfathered": which `sign` actions count, and which claims are work to do, depend on the machines that you trust.
 
-| The tag trusts | Counts | Work to do |
+| You trust | Counts | Work to do |
 |---|---|---|
-| Both, as a revision leaves a tag | Both machines' `sign` actions | The new machine is to run on every claim assigned to the earlier machine, and each such assignment reads `unsigned` until the new machine's run on the claim is signed |
+| Both, as a revision leaves a named view | Both machines' `sign` actions | The new machine is to run on every claim assigned to the earlier machine, and each such assignment reads `unsigned` until the new machine's run on the claim is signed |
 | The earlier machine alone, after `praxis distrust <the new machine's hash>` | The earlier machine's `sign` actions | None |
 | The new machine alone, after `praxis distrust <the earlier machine's hash>` | The new machine's `sign` actions | The new machine on every claim assigned to the earlier machine |
 

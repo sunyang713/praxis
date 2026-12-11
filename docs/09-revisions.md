@@ -1,6 +1,6 @@
 # Revisions
 
-A claim never changes once it is written, because its id is the hash of its bytes. A change is a revision: a new claim, and a `revise` action that names the new claim and each claim that it revises. The revision starts work. Each claim that names a revised claim as a premise is built again with the revision in that premise's place, and every assignment of the claim it was built from applies to the claim built again. `praxis diff` then prints what the change made worse: the claims no longer accepted, and the claims newly in a contradiction. [SPEC's section on truth over time](../SPEC.md#truth-over-time) states the whole design.
+A claim never changes once it is written, because its id is the hash of its bytes. A change is a revision: a new claim, and a `revise` action that names the new claim and each claim that it revises. The `revise` is one action, and the revision starts work. Building again, a strategy that an agent runs outside the core, writes each claim that names the revised claim again with the revision in that claim's place, and every assignment of the claim it was built from applies to the claim built again. `praxis diff` then prints what the change made worse: the claims no longer accepted, and the claims newly in a contradiction. [SPEC's section on truth over time](../SPEC.md#truth-over-time) states the whole design.
 
 ```mermaid
 flowchart LR
@@ -55,7 +55,7 @@ flowchart LR
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-The two diagrams are the capacity claims of [the fleet sample](19-fleet.md) before and after "The fleet has 10 nodes" revises "The fleet has 100 nodes", drawn by a test from the sample's store. The write of the revision builds px-5 again as px-11, with the new fleet size in the place of px-1, and the calculator does not prove px-11. px-5 keeps its accept, but its premise px-1 is revised, so px-5 no longer gives px-4, and the fleet's capacity no longer follows. Green is accepted, gray is not accepted, gray with a dashed border is revised, and a dotted arrow runs from a revised claim to the claim that revises it.
+The two diagrams are the capacity claims of [the fleet sample](19-fleet.md) before and after "The fleet has 10 nodes" revises "The fleet has 100 nodes", drawn by a test from the sample's store. Building again writes px-5 again as px-11, with the new fleet size in the place of px-1, and the calculator does not prove px-11. px-5 keeps its accept, but its premise px-1 is revised, so px-5 no longer gives px-4, and the fleet's capacity no longer follows. Green is accepted, gray is not accepted, gray with a dashed border is revised, and a dotted arrow runs from a revised claim to the claim that revises it.
 
 ## Writing a revision
 
@@ -69,7 +69,7 @@ A revision of a claim with premises takes `--premise` and `--conclusion` as `pra
 
 ## Revised and current
 
-A claim that a revision revises is revised, and a claim that is not revised is current. The reading that `praxis query` and the TUI show is among the current claims.
+A claim that a revision revises is revised, and a claim that is not revised is current. What `praxis query` and the TUI show is accepted among the current claims.
 
 - If the earlier claim is not accepted, it reads revised as soon as the revision is written.
 - If the earlier claim is accepted, it stays current until the revision is accepted, and until then the revision is a candidate beside the earlier claim.
@@ -77,13 +77,22 @@ A claim that a revision revises is revised, and a claim that is not revised is c
 
 Restating an earlier claim gives that earlier claim, because the same bytes are the same claim, so a restatement leaves the later claim current. To go back so that the later claim reads revised, write a new claim that names its own version, such as "the fleet has 100 nodes under scaling order 12".
 
-The earlier claim keeps every accept it had. Accepted among every claim, `(accepted *)`, reads no revision, so that reading never shrinks as actions are added, while the reading among the current claims changes with the revisions.
+The earlier claim keeps every accept it had. Accepted among every claim, `(accepted *)`, reads no revision, so it never shrinks as actions are added, while accepted among the current claims changes with the revisions.
 
 ## The work a revision starts
 
-In the write of a revision, each claim that names a revised claim as a premise, and that no claim revises, is built again: a new claim with the revision in that premise's place, the same conclusion, and a `revise` action in which the new claim revises the claim it was built from. Every assignment of the claim it was built from applies to the claim built again, which has no `sign` yet, so `praxis work` runs each of those machines on it.
+The core's `revise` writes one action and builds nothing. Building again is a strategy, which an agent runs outside the core, and it keeps two properties of the store, each by its own loop:
 
-A revision of a conclusion starts the same work one claim further on. Write that revision when a machine does not prove a claim built again, as "capacity is 10,000" revises "capacity is 100,000" in [A change in the fleet](20-change.md). The change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.
+| Loop | Property | Writes |
+|---|---|---|
+| Claiming | Every claim that names a claim with a revision, as a premise or as its conclusion, and that no claim revises, has its claim built again | `claim` |
+| Revising | Every claim built again revises the claim it was built from | `revise` |
+
+A claim built again is a new claim with the revision in the place of the claim it names, every such name replaced together, and nothing else changed. The strategy reads the `revise` actions, and not which claims are revised, so a candidate's claims are built before the candidate is accepted. Every assignment of the claim it was built from applies to the claim built again by that `revise`, and the claim built again has no `sign` yet, so `praxis work` runs each of those machines on it.
+
+Until the strategy runs, a claim that followed through the revised claim no longer follows and reads not accepted. A strategy that has not run leaves work to do, and never an accept that is false.
+
+A claim built again with the revision as its conclusion states that the same premises give the revision, and a machine proves that or does not. Where a machine does not prove a claim built again, an agent writes a revision of its conclusion, as "capacity is 10,000" revises "capacity is 100,000" in [A change in the fleet](20-change.md), and the change goes one claim further on. The change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.
 
 ## A claim about code as the code changes
 
@@ -92,7 +101,7 @@ A claim about code has as its premise the commit at which a machine proved the c
 | Event | Actions written | Does the claim about `run` follow? |
 |---|---|---|
 | The commit's machine proves the premise, and `git-entails` proves the claim with premises | Two `sign` actions | Yes |
-| Master moves to commit B, and git's hook writes commit B as a revision of commit A | `revise` actions for the premise and for the claim with premises, which is built again with the new premise | Yes, from commit A, until the new premise is accepted |
+| Master moves to commit B, git's hook writes commit B as a revision of commit A, and building again writes the claim with premises again with the new premise | A `revise` for the premise; a `claim` and a `revise` for the claim built again | Yes, from commit A, until the new premise is accepted |
 | The commit's machine proves the new premise | A `sign` action | No: commit A's claim is revised, and the new claim with premises has no `sign` |
 | `git-entails` proves the new claim with premises | A `sign` action | Yes |
 
@@ -100,7 +109,7 @@ The `sign` actions on commit A stay in the log.
 
 ## What a change made worse
 
-SPEC's diff is "the claims that one reconciliation reads worse than another: claims no longer accepted, and claims newly in a contradiction." `praxis diff` prints each such claim with its reason, its cause, and its provenance, and exits 1 when it prints any. Give it the last action before the change, and it compares the store at that action with the store now:
+SPEC's diff is "the claims that are worse in one view than in another: claims no longer accepted, and claims newly in a contradiction". `praxis diff` prints each such claim with its reason, its cause, and its provenance, and exits 1 when it prints any. Give it the last action before the change, and it compares the store at that action with the store now:
 
 ```sh
 praxis diff <action>
@@ -113,4 +122,4 @@ Capacity is 100,000
   provenance: The fleet has 100 nodes (accepted by 09049738) · px-3 (accepted by 09049738)
 ```
 
-The provenance lists each claim under the one printed, down to the claims with an accept, a `sign` of exit 0 that counts in the tag, and names the machine of each accept. A claim with premises appears as its number in the store. When nothing is made worse, `praxis diff` prints `nothing made worse` and exits 0. [The command line](18-command-line.md#reading) lists the forms of `praxis diff`, and [the fleet sample](19-fleet.md) shows one from start to end.
+The provenance lists each claim under the one printed, down to the claims with an accept, a `sign` of exit 0 that counts in your view, and names the machine of each accept. A claim with premises appears as its number in the store. When nothing is made worse, `praxis diff` prints `nothing made worse` and exits 0. [The command line](18-command-line.md#reading) lists the forms of `praxis diff`, and [the fleet sample](19-fleet.md) shows one from start to end.

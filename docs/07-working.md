@@ -15,16 +15,16 @@ px-1 7778955c: proved
 px-2 7778955c: not proved
 ```
 
-Each line names a claim, the first eight digits of the machine's hash, and the run's result. A machine's trace, what the machine wrote to its standard error, goes to the standard error of `praxis work`, under a line `trace of` and the run, so `praxis work 2>traces` keeps the result lines on the screen and the traces in the file `traces`. `praxis work` runs the machines of one tag, a named set of the machines and the keys you trust. It makes one pass and stops when no assignment is ready. When it runs no machine, it prints `nothing to work`.
+Each line names a claim, the first eight digits of the machine's hash, and the run's result. A machine's trace, what the machine wrote to its standard error, goes to the standard error of `praxis work`, under a line `trace of` and the run, so `praxis work 2>traces` keeps the result lines on the screen and the traces in the file `traces`. `praxis work` runs the machines that you trust in one named view, the name that the command line keeps for a set of machines and keys you trust. It makes one pass and stops when no assignment is ready. When it runs no machine, it prints `nothing to work`.
 
 ```mermaid
 sequenceDiagram
   accTitle: One pass of praxis work
   participant A as You, running praxis work
   participant S as The store
-  participant M as A machine that your tag trusts
+  participant M as A machine that you trust
   loop until no assignment is ready
-    A->>S: read the ready assignments in your tag
+    A->>S: read the ready assignments in your view
     S-->>A: a claim and its machine
     A->>S: take the lease on the claim and the machine
     A->>M: the claim's context, on standard input
@@ -44,11 +44,11 @@ The diagram shows one pass of `praxis work`, drawn by hand as a sequence of mess
 - `praxis query ready` lists the claims that `praxis work` would take: each is current, has every premise accepted, and has an assignment with no `sign`.
 - `praxis query unsigned` lists every claim with an assignment that has no `sign`.
 
-An assignment is a claim and a machine, and asks that the machine run on the claim. Three events give `praxis work` unsigned assignments:
+An assignment is a claim and a machine, and asks that the machine run on the claim. Every `sign` is under an assignment, because an assignment is the one way a run is asked for: a run wanted once is an assignment like any other. Three events give `praxis work` unsigned assignments:
 
 - A new assignment: its claim, unsigned for its machine.
-- A revision of a claim: the revision, and each claim built again with it, unsigned for each machine assigned to the claim that it revises or was built from.
-- A commit, in a repository with [git's hook](13-git.md): the new commit's claim, which is a revision of the earlier commit's claim, and each claim about the code, built again.
+- A revision of a claim: the revision, unsigned for each machine assigned to the claim that it revises. Building again, a strategy that an agent runs outside the core, writes each claim built again with the revision and a `revise` in which the claim built again revises the claim it was built from, so each claim built again is unsigned for each machine assigned to the claim it was built from.
+- A commit, in a repository with [git's hook](13-git.md): the new commit's claim, which is a revision of the earlier commit's claim, and each claim about the code, once building again has written it with the new commit.
 
 The log takes one `sign` from a key for one machine on one claim and refuses a second, so the first exit that you sign for a machine on a claim is final. To correct a machine that proves wrongly, [revise it](05-machines.md#a-changed-machine).
 

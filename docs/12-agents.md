@@ -11,13 +11,13 @@ flowchart LR
   shell[/"the session's shell: praxis work"/]
   terminal[/"your terminal: praxis work"/]
   store[("the store: .praxis")]
-  tags[/"your tags: ~/.config/praxis/tags/"/]
-  machines[["the machines your tag trusts"]]
+  named[/"your named views: ~/.config/praxis/tags/"/]
+  machines[["the machines you trust"]]
   you -->|asks| session
   session -->|calls| server
   server -->|reads, and writes actions signed with your key| store
   server -->|trust asks| you
-  server -->|trust changes, on your accept| tags
+  server -->|trust changes, on your accept| named
   session -->|runs| shell
   shell -->|praxis work runs| machines
   shell -->|praxis work signs each exit into| store
@@ -25,17 +25,17 @@ flowchart LR
   terminal -->|signs your answers into| store
 ```
 
-The diagram shows who reaches the store and through what, drawn by hand. You ask a session; the session reads and writes through the server's tools `query` and `mutate`, changes a tag only through the tool `trust`, which asks you first, and runs `praxis work` in its shell; and you answer your own machine's questions with `praxis work` in a terminal of your own. The circles are agents, the cylinder is the store, the double-sided box shows the machines, each parallelogram is a program, a folder, or a file outside the graph, named in its label, and each labeled arrow names what one part does to another.
+The diagram shows who reaches the store and through what, drawn by hand. You ask a session; the session reads and writes through the server's tools `query` and `mutate`, changes a named view only through the tool `trust`, which asks you first, and runs `praxis work` in its shell; and you answer your own machine's questions with `praxis work` in a terminal of your own. The circles are agents, the cylinder is the store, the double-sided box shows the machines, each parallelogram is a program, a folder, or a file outside the graph, named in its label, and each labeled arrow names what one part does to another.
 
 ## The plugin
 
 The folder [`plugin/`](../plugin) is a plugin for Claude Code and for Codex. Each of its skills names the moment a session uses the skill and what the session then does:
 
-- `praxis:write`, when the session learns or decides something worth keeping: the session writes the claim and the premises that give the claim, and sets each new claim against the claims in the store, by SPEC's loop of writing.
+- `praxis:write`, when the session learns or decides something worth keeping: the session writes the claim and the premises that give the claim, and sets each new claim against the claims in the store, by SPEC's loop of claiming.
 - `praxis:ingest`, when you give the session a document: the session writes the document's bytes as one claim, checks each proposition that the document states against the document both ways, sets each proposition against the store's claims, searches for claims that cannot all be true, and reads under a what-if where the document contradicts itself or the store.
 - `praxis:read`, when you ask what is accepted and why, what is contested, or what is in a contradiction: the session answers from the store.
 - `praxis:work`, when a session starts or claims wait for their machines to run: the session checks your key, asks you to trust the starter machines, and runs `praxis work`.
-- `praxis:what-if`, when you ask what would follow from a claim: the session reads the claim as accepted in the tag `what-if` and leaves your own tag as it is.
+- `praxis:what-if`, when you ask what would follow from a claim: the session reads the claim as accepted in the named view `what-if` and leaves your own named view as it is.
 - `praxis:revise`, when a thing that a claim of the store describes has changed, or when you correct a claim: the session writes the change as a revision.
 
 In Claude Code, install the plugin:
@@ -63,11 +63,11 @@ claude mcp add praxis -- praxis mcp
 codex mcp add praxis -- praxis mcp
 ```
 
-The server has three tools. `query` reads the store with a query in SPEC's grammar. `mutate` writes one claim, one revision of claims, or one assignment in each call. `trust` asks you whether to change what a tag trusts, in a dialog that your client shows or that a hook you set up answers, and changes the tag only when you accept; a client that cannot ask you gets back the `praxis trust` command for you to run. The command line does the rest: `praxis work` runs machines, `--key` names a key, and `praxis withdraw` withdraws an assignment. A session accepts no claim through the tools, and what counts changes only on your accept, as SPEC's [An interface's own state](../SPEC.md#an-interfaces-own-state) states.
+The server has three tools. `query` reads the store with a query in SPEC's grammar. `mutate` writes one claim, one revision of claims, or one assignment in each call. `trust` asks you whether to change what you trust in a named view, in a dialog that your client shows or that a hook you set up answers, and changes the named view only when you accept; a client that cannot ask you gets back the `praxis trust` command for you to run. The command line does the rest: `praxis work` runs machines, `--key` names a key, and `praxis withdraw` withdraws an assignment. A session accepts no claim through the tools, and what counts changes only on your accept, as SPEC's [An interface's own state](../SPEC.md#an-interfaces-own-state) states.
 
-To let a session call the three tools with no permission prompt from Claude Code, add an allow rule to your Claude Code settings: `mcp__plugin_praxis_store__*` for the plugin's server, which Claude Code lists as `plugin:praxis:store`, or `mcp__praxis__*` for a server that you added with `claude mcp add`. [Claude Code's permissions](https://code.claude.com/docs/en/permissions) give the rule's form, and [Claude Code's page on MCP](https://code.claude.com/docs/en/mcp) gives the names of a plugin's tools. The tool `trust` still asks you before it changes a tag.
+To let a session call the three tools with no permission prompt from Claude Code, add an allow rule to your Claude Code settings: `mcp__plugin_praxis_store__*` for the plugin's server, which Claude Code lists as `plugin:praxis:store`, or `mcp__praxis__*` for a server that you added with `claude mcp add`. [Claude Code's permissions](https://code.claude.com/docs/en/permissions) give the rule's form, and [Claude Code's page on MCP](https://code.claude.com/docs/en/mcp) gives the names of a plugin's tools. The tool `trust` still asks you before it changes a named view.
 
-`mutate`'s reply lists each claim that the write made or touched, with the claim's reading, and under each claim that is not accepted, what the claim waits for. For a claim that no machine is assigned to and that follows once two other claims are accepted, the reply reads:
+`mutate`'s reply lists each claim that the write made or touched, with how the claim reads, and under each claim that is not accepted, what the claim waits for. For a claim that no machine is assigned to and that follows once two other claims are accepted, the reply reads:
 
 ```text
 px-2 [not accepted] Capacity is 100,000
@@ -79,13 +79,13 @@ At a session's start, the server also sends instructions of three paragraphs, wh
 
 ## What a session does
 
-SPEC says "An agent writes claims and assignments by a loop of its own, and its writing accepts nothing." A session with the skill `praxis:write` runs that loop as you:
+SPEC says "An agent writes claims by a loop of its own, and its writing accepts nothing." A session with the skill `praxis:write` runs that loop, the loop of claiming, as you, and the loop of assigning beside it:
 
-- It writes your own claim, in your words; the premises that give the claim; and an assignment of each claim to a machine that can prove the claim.
+- It writes your own claim, in your words, and the premises that give the claim; and it assigns each claim to a machine that can prove the claim.
 - It signs with your key, because the session runs as you.
 - It assigns your machine to each claim that only you can prove, by the hash that the first line of each of the server's replies names as your machine.
 - With the skill `work`, it asks you through the tool `trust` to trust the starter machines, and runs `praxis work` in the session's shell, since no tool runs a machine.
 - It leaves to you each claim assigned to your own machine, a machine that asks you at a terminal of your own.
 - It reports to you in plain sentences: each claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and each machine by its name. It keeps the machines' traces in `/tmp/praxis-traces` and gives a machine's reasons in a sentence of its own.
 
-A claim that the session writes is accepted only when a machine assigned to the claim proves the claim under a key your tag trusts, or when the claim follows from accepted claims, so a wrong proposal stays not accepted. [Doing the work](07-working.md) covers `praxis work` and the claims that wait for you, and [Machines](05-machines.md#trusting-a-machine) covers trust.
+A claim that the session writes is accepted only when a machine assigned to the claim proves the claim under a key you trust, or when the claim follows from accepted claims, so a wrong proposal stays not accepted. [Doing the work](07-working.md) covers `praxis work` and the claims that wait for you, and [Machines](05-machines.md#trusting-a-machine) covers trust.

@@ -1,6 +1,6 @@
 # Writing a skill
 
-A skill is a file of steps, `SKILL.md`, which a model's session loads when a task fits the skill's description. The steps are Praxis's writes and reads: a fundamental such as [where a new claim joins](08-joining.md), a guide such as [ingesting a document](11-ingest.md), or a strategy such as [the search](16-search.md). A session that uses a skill writes the same actions as any agent, each an entry of a store's log signed by a key, so a store means the same whichever skill the session used. A wrong step leaves a claim not accepted, because only a machine's proof under a key that the reading agent trusts accepts a claim.
+A skill is a file of steps, `SKILL.md`, which a model's session loads when a task fits the skill's description. The steps are Praxis's writes and reads: a fundamental such as [where a new claim joins](08-joining.md), a guide such as [ingesting a document](11-ingest.md), or a strategy such as [the search](16-search.md). A session that uses a skill writes the same actions as any agent, each an entry of a store's log signed by a key, so a store means the same whichever skill the session used. A wrong step leaves a claim not accepted, because a claim is accepted in an agent's view only by a machine's proof under a key that the agent trusts, or because it follows.
 
 ```mermaid
 flowchart LR
@@ -46,9 +46,9 @@ A session that uses a skill may do four things:
 - write claims, revisions, and assignments;
 - choose which machine to assign to which claim;
 - run `praxis work` on the claims a query selects;
-- keep a key of its own for actions that only some tags count, as a [what-if](10-what-if.md#a-what-if-on-a-revision) and [the search](16-search.md) do.
+- keep a key of its own for actions that count only in some named views, as a [what-if](10-what-if.md#a-what-if-on-a-revision) and [the search](16-search.md) do.
 
-The session never accepts a claim, since a claim is accepted only when a trusted machine proves it under a trusted key. It never reports a claim as accepted where no reading shows it accepted, never edits a store's files or a tag's file, and never signs with the person's key an action that only those tags should count.
+The session never accepts a claim, since a claim is accepted only when a trusted machine proves it under a trusted key. It never reports a claim as accepted where no view shows it accepted, never edits a store's files or a named view's file, and never signs with the person's key an action that should count only in those named views.
 
 ## Where a skill goes
 
@@ -62,9 +62,9 @@ The session never accepts a claim, since a claim is accepted only when a trusted
 
 | Skill | Its steps | Its writes | Its reads |
 |---|---|---|---|
-| `write` | The loop of writing: work backward from the person's claim to premises a machine can prove | Claims, claims with premises, assignments | `(match …)`, what gives a claim |
+| `write` | The loop of claiming: work backward from the person's claim to premises a machine can prove | Claims, claims with premises, assignments | `(match …)`, what gives a claim |
 | `ingest` | [Ingest a document](11-ingest.md), [set each proposition against the store](08-joining.md), and [search](16-search.md) | The document's bytes, its propositions, three claims a pair, the search's NOTs | `contradiction`, `contested`, `praxis diff --with what-if` |
 | `work` | Trust the starter machines and run them | The `sign` of each run | What waits for the person |
-| `what-if` | [Read a claim under a what-if](10-what-if.md) in a tag of its own | An assignment of the what-if machine | `praxis diff --with what-if` |
+| `what-if` | [Read a claim under a what-if](10-what-if.md) in a named view of its own | An assignment of the what-if machine | `praxis diff --with what-if` |
 | `revise` | Write a revision, so that the claims built on the earlier claim are proved again | A revision | `praxis diff` |
 | `read` | Answer from the store | None | Any query |

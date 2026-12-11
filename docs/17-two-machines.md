@@ -1,6 +1,6 @@
 # Two machines on one claim
 
-Any machine may be assigned to any claim. When a second machine runs on the claims that a first machine ran on, each claim on which the two give different exits reads contested, a claim with an accept and a reject, in a tag that trusts both machines. The plugin's skill `ingest` assigns two machines, `entails` and `solver`, to each NOT, a claim with premises and no conclusion, which states that its premises are not all true. The two machines fail in different ways. The query `contested` lists each claim on which they disagree.
+Any machine may be assigned to any claim. When a second machine runs on the claims that a first machine ran on, each claim on which the two give different exits reads contested, a claim with an accept and a reject, in the view of an agent that trusts both machines. The plugin's skill `ingest` assigns two machines, `entails` and `solver`, to each NOT, a claim with premises and no conclusion, which states that its premises are not all true. The two machines fail in different ways. The query `contested` lists each claim on which they disagree.
 
 ```mermaid
 flowchart LR
@@ -19,20 +19,20 @@ The hexagon is the NOT, assigned to both machines, and each line is an assignmen
 
 | Machine | Proves a NOT by | Fails by |
 |---|---|---|
-| `entails` | Asking a model whether the premises can all be true together | The model's reading of the words, which can differ from one run to the next |
+| `entails` | Asking a model whether the premises can all be true together | How the model reads the words, which can differ from one run to the next |
 | `solver` | Asking a model to translate each statement into SMT-LIB, then asking `z3` whether the translation can be satisfied | A translation that loses or adds a meaning |
 
 `solver`'s trace lists `z3`'s unsat core, the premises that cannot all be true together. Zhou et al. found that, where a model translates statements for a solver, "contradictory hypotheses are usually due to language model translation mistakes" [1]. For that reason, `solver` exits 2, which gives nothing to sign, when `z3` reports an error before its result, when `z3` answers neither sat nor unsat, and when the translation contains a different number of assertions than the claim has statements.
 
 ## Reading where they disagree
 
-List the contested claims in the tag `what-if`:
+List the contested claims in the named view `what-if`:
 
 ```sh
 praxis query --tag what-if contested
 ```
 
-A contested NOT is accepted, because it has an accept, so its premises are in a contradiction once they are all accepted. SPEC says "Two counting `sign` actions on a claim, one of exit 0 and one of exit 1, make it contested, and nothing resolves it." Read the traces of the two runs, which `praxis work` printed on its standard error: each trace contains the model's reasons for its machine's exit. Then revise a premise, or stop trusting one of the two machines in your tag.
+A contested NOT is accepted, because it has an accept, so its premises are in a contradiction once they are all accepted. SPEC says "Two counting `sign` actions on a claim, one of exit 0 and one of exit 1, make it contested, and nothing resolves it." Read the traces of the two runs, which `praxis work` printed on its standard error: each trace contains the model's reasons for its machine's exit. Then revise a premise, or stop trusting one of the two machines in your named view.
 
 ## Where they disagreed
 
@@ -44,7 +44,7 @@ A page that states a rule in one place and the conditions under which it does no
 
 ## Comparing a machine with another
 
-Compare a machine's revision with the earlier machine on the claims that the earlier machine ran on, as [A changed machine](05-machines.md#a-changed-machine) shows. Compare two unrelated machines the same way: trust both in one tag, assign the second machine to the claims of the first, run the work in that tag, and list the contested claims in that tag:
+Compare a machine's revision with the earlier machine on the claims that the earlier machine ran on, as [A changed machine](05-machines.md#a-changed-machine) shows. Compare two unrelated machines the same way: trust both in one named view, assign the second machine to the claims of the first, run the work in that named view, and list the contested claims there:
 
 ```sh
 praxis trust --tag compare <first machine> <second machine>

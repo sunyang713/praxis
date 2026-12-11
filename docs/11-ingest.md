@@ -1,11 +1,11 @@
 # Ingesting a document
 
-A document describes a world outside itself, so reading the document proves only that the document states a proposition, and never the proposition itself. To ingest a document, an agent writes the document's bytes as one claim, which states that what the document says is so, and writes each proposition that the document states as a claim of its own. The agent then checks the propositions against the document both ways and sets each proposition against the claims in the store. The document's own claim reads not accepted until a machine that the agent trusts proves it, so the agent reads the document under a what-if. A tag is a named set of the machines and the keys that an agent trusts. The tag `what-if` trusts the what-if machine, which proves every claim it runs on, the document's claim among them. The document's contradictions, with itself and with the store, appear in `what-if`, and a tag that leaves the what-if machine out, such as the person's own, shows none of them.
+A document describes a world outside itself, so reading the document proves only that the document states a proposition, and never the proposition itself. To ingest a document, an agent writes the document's bytes as one claim, which states that what the document says is so, and writes each proposition that the document states as a claim of its own. The agent then checks the propositions against the document both ways and sets each proposition against the claims in the store. The document's own claim reads not accepted until a machine that the agent trusts proves it, so the agent reads the document under a what-if. A named view is the name that an interface keeps for a set of machines and keys that an agent trusts. The named view `what-if` trusts the what-if machine, which proves every claim it runs on, the document's claim among them. The document's contradictions, with itself and with the store, appear in `what-if`, and a named view that leaves the what-if machine out, such as the person's own, shows none of them.
 
 ```mermaid
 flowchart BT
   accTitle: The claims that ingesting a document writes
-  D["the document's bytes: one claim, accepted in the tag what-if"]
+  D["the document's bytes: one claim, accepted in the named view what-if"]
   K1(["{document} ⇒ proposition 1"])
   K2(["{document} ⇒ proposition 2"])
   P1["proposition 1"]
@@ -30,13 +30,13 @@ SPEC's section on [a source of prose](../SPEC.md#a-source-of-prose) states the d
 
 | Claim | States | It is not accepted when |
 |---|---|---|
-| The document's bytes | What the document says is so | A tag leaves out the what-if machine, the one machine assigned to the document |
+| The document's bytes | What the document says is so | The agent does not trust the what-if machine, the one machine assigned to the document |
 | A proposition | One thing the document states, standing alone | It does not follow from accepted claims, such as the document under a what-if, and no machine that an agent assigns to it proves it |
 | `{document} ⇒ proposition`, one for each | The document states the proposition | The document does not state the proposition |
 | `{every proposition} ⇒ document` | The propositions state all that the document states | The propositions leave something out, and the machine's trace lists what |
 | Three claims for each pair of a proposition and a claim of the store | [Where the proposition joins the store](08-joining.md) | The two share nothing |
 
-The document's claim has the SHA-256 of the document's bytes as its id, so `git show <commit>:<path> | shasum -a 256` prints the id of a file's claim at any commit. An agent writes a later version as a revision of the earlier bytes. The write of the revision builds each `{document} ⇒ proposition` again with the later version, and a proposition that the later version drops stops following.
+The document's claim has the SHA-256 of the document's bytes as its id, so `git show <commit>:<path> | shasum -a 256` prints the id of a file's claim at any commit. An agent writes a later version as a revision of the earlier bytes. Building again, a strategy, writes each `{document} ⇒ proposition` again with the later version, and a proposition that the later version drops stops following. It also writes `{every proposition} ⇒ document` again with the later version as its conclusion; where the later version states more than the propositions do, a machine does not prove that claim, and the agent writes the propositions that the later version adds and a claim that gives the later version from all of its propositions.
 
 ## Running it on the sample
 
@@ -48,7 +48,7 @@ praxis work --store /tmp/policy --tag policy
 praxis query --store /tmp/policy --tag policy contradiction
 ```
 
-The make target `ingest` adds the what-if machine, `entails`, and `solver` to the tag `policy`, so the tag `policy` reads the document as accepted and is a what-if for this store. `praxis work` makes about a hundred runs, and each run of `entails` or `solver` asks Claude Haiku and takes about five seconds. The machines prove each check of a proposition against the document and the conflict of the weekday rule with the Saturday deploy:
+The make target `ingest` adds the what-if machine, `entails`, and `solver` to the named view `policy`, so the document reads accepted in `policy`, which is a what-if for this store. `praxis work` makes about a hundred runs, and each run of `entails` or `solver` asks Claude Haiku and takes about five seconds. The machines prove each check of a proposition against the document and the conflict of the weekday rule with the Saturday deploy:
 
 - Each `{document} ⇒ proposition` is proved: the document states each proposition.
 - `{every proposition} ⇒ document` is not proved, and the trace lists the two reasons that the propositions leave out, "since speed matters most when something is broken" and "to fix a billing bug".
@@ -65,4 +65,4 @@ In a Claude Code session with the plugin, type a request to ingest the file. The
 Use praxis to ingest notes.md and show me its contradictions.
 ```
 
-The session ends with a short report: each contradiction with its claims by number and words and the machines that proved it, each contested NOT with each machine's reason, and the address of the document's page in `praxis view`, which shows the document beside its propositions and the NOTs that each proposition is under.
+The session ends with a short report: each contradiction with its claims by number and words and the machines that proved it, each contested NOT with each machine's reason, and the address of the document's page in `praxis wui`, which shows the document beside its propositions and the NOTs that each proposition is under.
