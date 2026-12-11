@@ -25,9 +25,9 @@ const HTML: &str = "text/html; charset=utf-8";
 const TEXT: &str = "text/plain; charset=utf-8";
 const STATEMENTS: &str = "(minus current (image (converse premise) *))";
 
-type Reading = (&'static str, &'static str, &'static str);
+type Word = (&'static str, &'static str, &'static str);
 
-const READINGS: [Reading; 8] = [
+const WORDS: [Word; 8] = [
     ("contradiction", "⊥", "in a contradiction"),
     ("contested", "±", "contested"),
     ("accepted", "✓", "accepted"),
@@ -1030,13 +1030,13 @@ fn decode(text: &str) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
-fn badges(read: &View, id: &str) -> Vec<Reading> {
+fn badges(read: &View, id: &str) -> Vec<Word> {
     let member = |set: &str| {
         read.sets
             .get(set)
             .is_some_and(|members| members.contains(id))
     };
-    READINGS
+    WORDS
         .into_iter()
         .filter(|(set, ..)| match *set {
             "open" => !member("accepted") && !member("revised"),
@@ -1045,11 +1045,11 @@ fn badges(read: &View, id: &str) -> Vec<Reading> {
         .collect()
 }
 
-fn tone(marks: &[Reading]) -> &'static str {
+fn tone(marks: &[Word]) -> &'static str {
     marks.first().map_or("open", |mark| mark.0)
 }
 
-fn badge(&(set, icon, words): &Reading) -> String {
+fn badge(&(set, icon, words): &Word) -> String {
     format!(r#"<span class="badge {set}"><i>{icon}</i>{words}</span>"#)
 }
 
@@ -1077,7 +1077,7 @@ fn pending(read: &View, id: &str) -> String {
     }
 }
 
-fn status(read: &View, id: &str, me: Option<&str>) -> Reading {
+fn status(read: &View, id: &str, me: Option<&str>) -> Word {
     let member = |set: &str| {
         read.sets
             .get(set)
@@ -1103,10 +1103,10 @@ fn status(read: &View, id: &str, me: Option<&str>) -> Reading {
     let given = givers.iter().any(|rule| !within("not-proved", rule));
     let refused = !givers.is_empty() && !given;
     [
-        (member("contradiction"), READINGS[0]),
-        (member("contested"), READINGS[1]),
-        (member("accepted"), READINGS[2]),
-        (member("revised"), READINGS[4]),
+        (member("contradiction"), WORDS[0]),
+        (member("contested"), WORDS[1]),
+        (member("accepted"), WORDS[2]),
+        (member("revised"), WORDS[4]),
         (member("running"), ("leased", "⧗", "running")),
         (
             member("ready-now") && mine,
@@ -1123,8 +1123,8 @@ fn status(read: &View, id: &str, me: Option<&str>) -> Reading {
         (member("no-machine"), ("none", "∅", "no machine")),
     ]
     .into_iter()
-    .find_map(|(holds, reading)| holds.then_some(reading))
-    .unwrap_or(READINGS[3])
+    .find_map(|(applies, word)| applies.then_some(word))
+    .unwrap_or(WORDS[3])
 }
 
 fn line(read: &View, id: &str) -> String {
@@ -1250,7 +1250,7 @@ fn listing(
         .map_or_else(|| term.clone(), |(_, base)| base.clone());
     let chips: String = std::iter::once(("all", "", base.clone()))
         .chain(COUNTS.iter().map(|(set, within)| {
-            let (_, icon, _) = READINGS
+            let (_, icon, _) = WORDS
                 .iter()
                 .find(|(named, ..)| named == set)
                 .copied()
@@ -1258,7 +1258,7 @@ fn listing(
             (*set, icon, format!("(intersect {base} {within})"))
         }))
         .map(|(set, icon, narrow)| {
-            let words = READINGS
+            let words = WORDS
                 .iter()
                 .find(|(named, ..)| *named == set)
                 .map_or(set, |(_, _, words)| words);
@@ -1307,7 +1307,7 @@ fn listing(
         })
         .collect();
     Ok(format!(
-        r#"<section class="listing"><div class="above"><h1>{count}</h1><button type="button" class="order" title="the order of the list">oldest first</button></div><details class="query"><summary>{caption}</summary><code>{term}</code></details>{note}<nav class="filters" aria-label="readings">{chips}</nav><div class="items">{cards}</div><p class="hint">↑ ↓ to move, Enter to open, / to search</p></section>"#
+        r#"<section class="listing"><div class="above"><h1>{count}</h1><button type="button" class="order" title="the order of the list">oldest first</button></div><details class="query"><summary>{caption}</summary><code>{term}</code></details>{note}<nav class="filters" aria-label="words">{chips}</nav><div class="items">{cards}</div><p class="hint">↑ ↓ to move, Enter to open, / to search</p></section>"#
     ))
 }
 
@@ -1320,7 +1320,7 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
         .iter()
         .map(|(set, term)| {
             let count = query(read, &term.parse::<Term>()?)?.len();
-            let (icon, words) = READINGS
+            let (icon, words) = WORDS
                 .iter()
                 .find(|(named, ..)| named == set)
                 .map_or(("", *set), |(_, icon, words)| (*icon, *words));
@@ -1379,7 +1379,7 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
     let search = escape(page.search);
     let body = &page.body;
     let last = &seen.last;
-    let legend: String = READINGS.iter().map(badge).collect();
+    let legend: String = WORDS.iter().map(badge).collect();
     Ok(format!(
         r#"<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -2318,7 +2318,7 @@ body.claim .plane:not(.far) .spot:hover { transform: none; opacity: 1; color: va
 .act.foreign { opacity: .55; }
 .act.foreign i { text-decoration: line-through; }
 .inspector .title .px { font-size: 13px; }
-.reading { margin: 4px 0; color: var(--muted); font-size: 12px; }
+.reads { margin: 4px 0; color: var(--muted); font-size: 12px; }
 .because { padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--tone, var(--faint)) 7%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--tone, var(--faint)) 35%, transparent); }
 .inspector .because h3 { margin-top: 0; }

@@ -720,7 +720,7 @@ pub fn timed(
             said(read, &id)
         )
     };
-    let reading = escape(&crate::reads(read, &id));
+    let reads = escape(&crate::reads(read, &id));
     let link = |to: &str| {
         format!(
             r#"<a href="{}" data-key="{to}">{}</a>"#,
@@ -1036,7 +1036,7 @@ pub fn timed(
     Ok((
         format!("{label} {}", line(read, &id)),
         format!(
-            r#"<nav class="trail"><a href="/?view={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane{dense}" style="width:{w}px;height:{h}px">{dots}<svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><div class="strip"><div class="scrub"><button type="button" data-step="-1" title="the action before">◀</button><button type="button" class="play">▶ play</button><button type="button" data-step="1" title="the action after">▶</button><input type="range" min="{earliest}" max="{total}" value="{at}" aria-label="the actions read"><span class="at">{at} / {total}</span></div></div><aside class="inspector doc {tone}">{moment}{first}<div class="title"><b class="px">{label}</b>{shown}</div>{stated}{reader}<section class="because"><h3>Why it reads so</h3><p class="reading">{reading}</p><ul>{why}</ul></section>{rested}<details class="drawer"{unfolded}><summary>Linked claims</summary>{listed}{toggle}</details><h3>Machines</h3><ul class="machines">{machines}</ul><h3>History</h3><div class="acts">{history}</div><details class="drawer"><summary>Details</summary><dl class="details"><dt>Number</dt><dd>{label}</dd><dt>Written</dt><dd>{written}</dd><dt>Id</dt><dd><code>{id}</code></dd></dl></details>{then}{KEY}</aside>"#
+            r#"<nav class="trail"><a href="/?view={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane{dense}" style="width:{w}px;height:{h}px">{dots}<svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><div class="strip"><div class="scrub"><button type="button" data-step="-1" title="the action before">◀</button><button type="button" class="play">▶ play</button><button type="button" data-step="1" title="the action after">▶</button><input type="range" min="{earliest}" max="{total}" value="{at}" aria-label="the actions read"><span class="at">{at} / {total}</span></div></div><aside class="inspector doc {tone}">{moment}{first}<div class="title"><b class="px">{label}</b>{shown}</div>{stated}{reader}<section class="because"><h3>Why it reads so</h3><p class="reads">{reads}</p><ul>{why}</ul></section>{rested}<details class="drawer"{unfolded}><summary>Linked claims</summary>{listed}{toggle}</details><h3>Machines</h3><ul class="machines">{machines}</ul><h3>History</h3><div class="acts">{history}</div><details class="drawer"><summary>Details</summary><dl class="details"><dt>Number</dt><dd>{label}</dd><dt>Written</dt><dd>{written}</dd><dt>Id</dt><dd><code>{id}</code></dd></dl></details>{then}{KEY}</aside>"#
         ),
     ))
 }

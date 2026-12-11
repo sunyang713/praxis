@@ -147,7 +147,7 @@ pub fn page(
     (
         "the work".to_owned(),
         format!(
-            r#"<nav class="trail"><a href="/?view={named_q}{keep}">the store</a> › <b>the work</b></nav><div class="intro"><p class="note">A claim that is not accepted is work to do, and work is one run of a machine on a claim. No queue exists: each lane below is a reading of the log, as accepted is, and {done} claims are accepted and done. Point at a lane's name to read its query.</p>{filter}</div><div class="board">{lanes}</div>"#
+            r#"<nav class="trail"><a href="/?view={named_q}{keep}">the store</a> › <b>the work</b></nav><div class="intro"><p class="note">A claim that is not accepted is work to do, and work is one run of a machine on a claim. No queue exists: each lane below is read from the log, as accepted is, and {done} claims are accepted and done. Point at a lane's name to read its query.</p>{filter}</div><div class="board">{lanes}</div>"#
         ),
     )
 }
