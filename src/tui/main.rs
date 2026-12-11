@@ -134,13 +134,13 @@ pub fn main(args: &[String]) -> ExitCode {
             answer,
         };
         let first = State::new(
-            read(&store, &shell, crate::TAG, &Time::Live)?,
+            read(&store, &shell, crate::FIRST_VIEW, &Time::Live)?,
             "focus".parse::<Name>()?,
             store.dir.strip_prefix(&home).ok().map_or_else(
                 || store.dir.display().to_string(),
                 |rest| format!("~/{}", rest.display()),
             ),
-            crate::TAG.to_owned(),
+            crate::FIRST_VIEW.to_owned(),
         );
         let mut terminal = ratatui::init();
         let pushed = execute!(io::stdout(), PushKeyboardEnhancementFlags(KEYBOARD));

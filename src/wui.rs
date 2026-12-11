@@ -227,7 +227,7 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
             .map(str::to_owned)
             .collect()
     };
-    let tag = param("tag").unwrap_or_else(|| crate::TAG.to_owned());
+    let tag = param("tag").unwrap_or_else(|| crate::FIRST_VIEW.to_owned());
     let toggled = Toggled {
         drop: listed("drop"),
         add: listed("add"),
@@ -759,7 +759,7 @@ fn panel(
 ) -> String {
     let read = &seen.read;
     let tagged = entries(&seen.tagged);
-    let tags: Vec<(String, BTreeSet<String>)> = crate::tags(&served.home)
+    let tags: Vec<(String, BTreeSet<String>)> = crate::named_views(&served.home)
         .into_iter()
         .filter_map(|other| {
             crate::trusted(&served.home, &other, &served.me)
@@ -1331,7 +1331,7 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
             ))
         })
         .collect::<Result<String, Box<dyn Error>>>()?;
-    let tags: String = crate::tags(&served.home)
+    let tags: String = crate::named_views(&served.home)
         .into_iter()
         .chain([page.tag.to_owned()])
         .collect::<BTreeSet<String>>()

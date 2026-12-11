@@ -725,7 +725,7 @@ pub fn timed(
             said(read, &id)
         )
     };
-    let reading = escape(&crate::reading(read, &id));
+    let reading = escape(&crate::reads(read, &id));
     let link = |to: &str| {
         format!(
             r#"<a href="{}" data-key="{to}">{}</a>"#,

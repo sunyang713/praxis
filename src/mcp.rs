@@ -1,4 +1,4 @@
-use crate::{Person, Trusted, labels, reading};
+use crate::{Person, Trusted, labels};
 use praxis_core::{
     Claim, Revision, Store, Term, Type, View, assign, claim, last, leases, open, query, revise,
 };
@@ -18,7 +18,7 @@ type Failure = Box<dyn std::error::Error>;
 pub struct Query {
     q: Option<String>,
     id: Option<String>,
-    tag: Option<String>,
+    view: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -36,7 +36,7 @@ pub struct Mutation {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Change {
-    tag: Option<String>,
+    view: Option<String>,
     #[serde(default)]
     trust: Vec<String>,
     #[serde(default)]
@@ -53,13 +53,13 @@ pub enum Asks {
 pub struct Asking {
     question: Value,
     call: Value,
-    tag: String,
+    view: String,
     after: Trusted,
 }
 
 #[derive(Clone, Debug)]
 pub struct Session {
-    pub tag: String,
+    pub view: String,
     pub person: Result<Person, String>,
     pub home: PathBuf,
     pub start: PathBuf,
@@ -70,36 +70,36 @@ pub struct Session {
 
 const READ: &str = "`q` and `id` both given or both missing: pass exactly one, `q` for a query \
                     whose claims and machines print one line each, or `id` for one claim in full, \
-                    and at most one `tag`";
+                    and at most one `view`, the name of a named view";
 
 const WRITE: &str = "pass `statement`, or `premises` with at most one `conclusion`, for a claim; \
                      add `revises` to either for a revision of those claims; or pass `id` and \
                      `machine` for an assignment. In a shell, `praxis work` runs machines, \
                      `praxis withdraw` ends an assignment, and `--key` names the key that a \
-                     command signs with; the tool `trust` asks the person to change what a tag \
-                     trusts";
+                     command signs with; the tool `trust` asks the person to change the machines \
+                     and the keys of a named view";
 
 const CHANGE: &str = "pass `trust`, `distrust`, or both, each a list of machines and keys: a \
                       machine's file path or hash, a public key's file path, or `key:` and a \
-                      key's id; and at most one `tag`, the session's tag when omitted";
+                      key's id; and at most one `view`, the session's named view when omitted";
 
 fn read(store: &Store, session: &Session) -> Result<View, Failure> {
     crate::read(
         store,
         &last(store)?,
         &leases(store)?,
-        &crate::trusted(&session.home, &session.tag, &session.person)?,
+        &crate::trusted(&session.home, &session.view, &session.person)?,
     )
 }
 
 fn header(read: &View, session: &Session) -> String {
     format!(
-        "at {} in the tag {}, which trusts {} and {}; {}",
+        "at {} in the named view {}, of {} and {}; {}",
         read.actions.last().map_or_else(
             || "the empty log".to_owned(),
             |action| crate::abbrev(&action.id)
         ),
-        session.tag,
+        session.view,
         crate::plural(read.machines.len(), "machine"),
         crate::plural(read.keys.len(), "key"),
         session
@@ -122,7 +122,7 @@ fn list(read: &View, session: &Session, members: &[String]) -> String {
 
 pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<String, Failure>) {
     let session = Session {
-        tag: asked.tag.clone().unwrap_or(session.tag),
+        view: asked.view.clone().unwrap_or(session.view),
         ..session
     };
     let show = |read: &View, claim: &String| -> String {
@@ -166,7 +166,7 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
                             if read.machines.contains(machine) && read.keys.contains(&action.key) {
                                 ""
                             } else {
-                                ", not counted in this tag"
+                                ", not counted in this named view"
                             }
                         )
                     }),
@@ -274,8 +274,8 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
             "{}\n{} [{}]{}\nid: {claim}\npremises: {}\nconclusion: {}\npremise of: {}\nconcluded by: {}\nrevision of: {}\nrevised by: {}\nassigned to: {}\n{provenance}\nstatement:\n{}\nhistory:\n{}",
             header(read, &session),
             crate::label(read, claim),
-            reading(read, claim),
-            crate::unaccepted(read, &session.tag, claim)
+            crate::reads(read, claim),
+            crate::unaccepted(read, &session.view, claim)
                 .iter()
                 .map(|line| format!("\n  {line}"))
                 .collect::<String>(),
@@ -356,7 +356,7 @@ pub fn mutate(
                     })
                     .flat_map(|id| {
                         std::iter::once(crate::listed(&after, id)).chain(
-                            crate::unaccepted(&after, &session.tag, id)
+                            crate::unaccepted(&after, &session.view, id)
                                 .into_iter()
                                 .map(|line| format!("  {line}")),
                         )
@@ -375,7 +375,7 @@ pub fn main(args: &[String]) -> ExitCode {
         let (dir, person) = crate::started("mcp", args, &home, &start)?;
         let mut store = open(&dir)?;
         let first = Session {
-            tag: crate::TAG.to_owned(),
+            view: crate::FIRST_VIEW.to_owned(),
             person,
             abbrev: format!("{:.6}", praxis_core::hash(&fs::read(env::current_exe()?)?)),
             home,
@@ -438,9 +438,9 @@ fn failure(id: &Value, code: i64, message: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
 }
 
-const QUERY: &str = "A query: an s-expression whose value is a sequence of claims and machines, read from the store as it is, with the machines and the keys this session's tag trusts. The reply's first line names the store's last action, the tag, and the hash of your machine, the machine that asks the person; then one line per member, in creation order unless sorted: a claim as px-N, [how it reads], and its statement's first line, or for a claim with premises `{premises} ⇒ conclusion` or `{premises}, no conclusion` (a NOT); a machine as its hash.\n\nquery = S | (sort created S) | (sort (topo R) S)\nset = * | \"px-N\" | name | (union S S) | (intersect S ...) | (minus S S) | (image R S) | (accepted S) | (match \"text\")\nrelation = name | (converse R) | (closure R) | (union R R) | (intersect R ...) | (minus R R)\n\n`*` is every claim, revised ones too. (accepted S) is the claims of S accepted among S: each claim with an accept, a `sign` of exit 0 whose machine and key the tag trusts, and each conclusion of an accepted claim whose premises are all accepted. Relations: premise, conclusion, revises (claim to each claim it revises), each claim to claim; assignment, accept, reject, lease, each claim to machine. (image R S) is one step of R from S; (closure R) is R one or more times; (match \"t\") is the claims whose id, px-N, or statement contains t, ignoring case. A sort is outermost.\n\nNamed sets, each a query already made: revised, each claim with a counted revision that the claim does not revise in turn; current, (minus * revised); accepted, (accepted current); contested, the claims with an accept and a reject; contradiction, the premises of an accepted NOT whose premises are all accepted; unsigned, the claims with an assignment whose machine has neither an accept nor a reject on the claim; ready, the unsigned current claims whose premises are all accepted; leased, the claims with a live lease.\n\nThe current claims: current. Not accepted: (minus current accepted). Premises of x: (image premise \"x\"). The claims that conclude x: (image (converse conclusion) \"x\"). The machines that accepted x: (image accept \"x\"). Assigned to a machine: (image (converse assignment) \"<hash>\").";
+const QUERY: &str = "A query: an s-expression whose value is a sequence of claims and machines, read from the store as it is, with the machines and the keys of this session's named view. The reply's first line names the store's last action, the named view, and the hash of your machine, the machine that asks the person; then one line per member, in creation order unless sorted: a claim as px-N, [how it reads], and its statement's first line, or for a claim with premises `{premises} ⇒ conclusion` or `{premises}, no conclusion` (a NOT); a machine as its hash.\n\nquery = S | (sort created S) | (sort (topo R) S)\nset = * | \"px-N\" | name | (union S S) | (intersect S ...) | (minus S S) | (image R S) | (accepted S) | (match \"text\")\nrelation = name | (converse R) | (closure R) | (union R R) | (intersect R ...) | (minus R R)\n\n`*` is every claim, revised ones too. (accepted S) is the claims of S accepted among S: each claim with an accept, a `sign` of exit 0 whose machine and key the named view has, and each conclusion of an accepted claim whose premises are all accepted. Relations: premise, conclusion, revises (claim to each claim it revises), each claim to claim; assignment, accept, reject, lease, each claim to machine. (image R S) is one step of R from S; (closure R) is R one or more times; (match \"t\") is the claims whose id, px-N, or statement contains t, ignoring case. A sort is outermost.\n\nNamed sets, each a query already made: revised, each claim with a counted revision that the claim does not revise in turn; current, (minus * revised); accepted, (accepted current); contested, the claims with an accept and a reject; contradiction, the premises of an accepted NOT whose premises are all accepted; unsigned, the claims with an assignment whose machine has neither an accept nor a reject on the claim; ready, the unsigned current claims whose premises are all accepted; leased, the claims with a live lease.\n\nThe current claims: current. Not accepted: (minus current accepted). Premises of x: (image premise \"x\"). The claims that conclude x: (image (converse conclusion) \"x\"). The machines that accepted x: (image accept \"x\"). Assigned to a machine: (image (converse assignment) \"<hash>\").";
 
-const MUTATE: &str = "Writes to the Praxis log, after the store's last action. Each call is one write, chosen by the fields given. The log only grows, so a correction is a new write, such as a revision. Every action you write is signed with the session's key, and the log checks the signature. Name a claim by its px-N or its id.\n- {statement}: a claim that states those words.\n- {premises, conclusion}: a claim that its premises give its conclusion. It has no statement, and its conclusion is a claim with no premises: write {a} ⇒ ({b} ⇒ c) as {a, b} ⇒ c.\n- {premises}: a NOT, the claim that its premises are not all true.\n- any of those with {revises}: a revision of those claims. Each claim that names a revised claim as a premise is built again with the revision in that premise's place, and every assignment of the claim it was built from applies to the claim built again.\n- {id, machine}: an assignment, which asks that the machine run on the claim and on each revision of the claim. Name the machine by a file's path, whose bytes the store takes as the machine, or by the 64-hex hash of your machine or of a machine whose bytes are in the store. Assign a claim that the person is to prove to your machine, the machine that asks the person, by the hash that each reply's first line gives after \"your machine is\".\nA write accepts no claim: a claim is accepted when a machine that the tag trusts proves it under a key that the tag trusts, or when it follows from accepted claims. In a shell, `praxis work` runs the machines, and the tool `trust` asks the person to change what a tag trusts. The reply lists each claim that the write made or touched, with the claim's reading, and under each claim that is not accepted, what the claim waits for.\nWriting a claim already in the store returns that claim, since the same statement, premises, and conclusion are the same claim.";
+const MUTATE: &str = "Writes to the Praxis log, after the store's last action. Each call is one write, chosen by the fields given. The log only grows, so a correction is a new write, such as a revision. Every action you write is signed with the session's key, and the log checks the signature. Name a claim by its px-N or its id.\n- {statement}: a claim that states those words.\n- {premises, conclusion}: a claim that its premises give its conclusion. It has no statement, and its conclusion is a claim with no premises: write {a} ⇒ ({b} ⇒ c) as {a, b} ⇒ c.\n- {premises}: a NOT, the claim that its premises are not all true.\n- any of those with {revises}: a revision of those claims. Each claim that names a revised claim as a premise is built again with the revision in that premise's place, and every assignment of the claim it was built from applies to the claim built again.\n- {id, machine}: an assignment, which asks that the machine run on the claim and on each revision of the claim. Name the machine by a file's path, whose bytes the store takes as the machine, or by the 64-hex hash of your machine or of a machine whose bytes are in the store. Assign a claim that the person is to prove to your machine, the machine that asks the person, by the hash that each reply's first line gives after \"your machine is\".\nA write accepts no claim: a claim is accepted in a named view when a machine of the named view proves it under a key of the named view, or when it follows from accepted claims. In a shell, `praxis work` runs the machines, and the tool `trust` asks the person to change the machines and the keys of a named view. The reply lists each claim that the write made or touched, with how the claim reads, and under each claim that is not accepted, what the claim waits for.\nWriting a claim already in the store returns that claim, since the same statement, premises, and conclusion are the same claim.";
 
 #[derive(Clone, Copy)]
 enum Outcome {
@@ -452,12 +452,12 @@ fn content(text: &str, outcome: Outcome) -> Value {
     json!({"content": [{"type": "text", "text": text}], "isError": matches!(outcome, Outcome::Failed)})
 }
 
-const INSTRUCTIONS: &str = "Praxis is the language of knowledge and work. Its graph is made of claims. A claim is a proposition and a task at once: a claim that is not accepted is work to do. A machine runs on a claim and proves it or does not, and an agent signs the run's exit with its key into the store's log. Every reading is a function of the log and of the machines and the keys that the reading agent trusts.\n\nYou are an agent here, working for a person, and your actions are signed with the person's SSH key unless `praxis mcp --key` named another key. Your writing accepts nothing: a claim you write is accepted only when a machine that the reading agent trusts proves it under a key that the reading agent trusts, or when it follows from accepted claims. A wrong proposal is a claim that stays not accepted.\n\n`query` reads what is accepted, what is not yet accepted, what is contested, what is in a contradiction, and what waits for the person to prove. `mutate` writes a claim, a claim with premises, a NOT, a revision, or an assignment. A machine runs on a claim when an agent runs `praxis work` in a shell, and `trust` asks the person whether to change what a tag trusts.";
+const INSTRUCTIONS: &str = "Praxis is the language of knowledge and work. Its graph is made of claims. A claim is a proposition and a task at once: a claim that is not accepted is work to do. A machine runs on a claim and proves it or does not, and an agent signs the run's exit with its key into the store's log. An agent's view is a function of the log and of the machines and the keys that the agent trusts.\n\nYou are an agent here, working for a person, and your actions are signed with the person's SSH key unless `praxis mcp --key` named another key. Your writing accepts nothing: a claim you write is accepted in an agent's view only when a machine that the agent trusts proves it under a key that the agent trusts, or when it follows from accepted claims. A wrong proposal is a claim that stays not accepted.\n\n`query` reads what is accepted, what is not yet accepted, what is contested, what is in a contradiction, and what waits for the person to prove. `mutate` writes a claim, a claim with premises, a NOT, a revision, or an assignment. A machine runs on a claim when an agent runs `praxis work` in a shell, and `trust` asks the person whether to change the machines and the keys of a named view.";
 
-const TRUST: &str = "Asks the person whether to change what a tag trusts, in a question that the client shows the person or answers by a hook that the person set up, and changes the tag only on an accept. A machine or a key that a tag trusts decides which claims read as accepted in that tag, so the tag is the person's to change. The reply says whether the person accepted, and lists what the tag trusts after the answer. Where the client cannot put a question to the person, the tag stays as it is and the reply gives the `praxis trust` command for the person to run.";
+const TRUST: &str = "Asks the person whether to change the machines and the keys of a named view, in a question that the client shows the person or answers by a hook that the person set up, and changes the named view only on an accept. The machines and the keys of a named view decide which claims read as accepted in it, so the named view is the person's to change. The reply says whether the person accepted, and lists the named view's machines and keys after the answer. Where the client cannot put a question to the person, the named view stays as it is and the reply gives the `praxis trust` command for the person to run.";
 
 fn changing(session: Session, call: &Value, asked: Change) -> (Session, Sent) {
-    let tag = asked.tag.unwrap_or_else(|| session.tag.clone());
+    let view = asked.view.unwrap_or_else(|| session.view.clone());
     let start = &session.start;
     let named = |texts: &[String]| {
         texts.iter().try_fold(Trusted::default(), |named, text| {
@@ -466,7 +466,7 @@ fn changing(session: Session, call: &Value, asked: Change) -> (Session, Sent) {
     };
     let planned = named(&asked.trust).and_then(|trust| {
         named(&asked.distrust).and_then(|distrust| {
-            crate::trusted(&session.home, &tag, &session.person).map(|before| {
+            crate::trusted(&session.home, &view, &session.person).map(|before| {
                 let after = crate::parted(&crate::joined(&before, &trust), &distrust);
                 (before, after)
             })
@@ -487,7 +487,7 @@ fn changing(session: Session, call: &Value, asked: Change) -> (Session, Sent) {
     let commands: Vec<String> = [("trust", &asked.trust), ("distrust", &asked.distrust)]
         .iter()
         .filter(|(_, texts)| !texts.is_empty())
-        .map(|(verb, texts)| format!("praxis {verb} --tag {tag} {}", texts.join(" ")))
+        .map(|(verb, texts)| format!("praxis {verb} --view {view} {}", texts.join(" ")))
         .collect();
     match (planned, session.asks) {
         (Err(e), _) => (session, Sent::Reply(Ok(content(&e, Outcome::Failed)))),
@@ -495,7 +495,7 @@ fn changing(session: Session, call: &Value, asked: Change) -> (Session, Sent) {
             session,
             Sent::Reply(Ok(content(
                 &format!(
-                    "The tag `{tag}` already trusts what was asked, so the person was not asked."
+                    "The named view `{view}` already includes what was asked, so the person was not asked."
                 ),
                 Outcome::Done,
             ))),
@@ -504,7 +504,7 @@ fn changing(session: Session, call: &Value, asked: Change) -> (Session, Sent) {
             session,
             Sent::Reply(Ok(content(
                 &format!(
-                    "This client cannot put a question to the person, so the tag `{tag}` is unchanged. The person changes it in a shell:\n{}",
+                    "This client cannot put a question to the person, so the named view `{view}` is unchanged. The person changes it in a shell:\n{}",
                     commands.join("\n")
                 ),
                 Outcome::Failed,
@@ -517,7 +517,7 @@ fn changing(session: Session, call: &Value, asked: Change) -> (Session, Sent) {
                     asking: Some(Asking {
                         question: question.clone(),
                         call: call.clone(),
-                        tag: tag.clone(),
+                        view: view.clone(),
                         after,
                     }),
                     ..session
@@ -528,7 +528,7 @@ fn changing(session: Session, call: &Value, asked: Change) -> (Session, Sent) {
                     "method": "elicitation/create",
                     "params": {
                         "message": format!(
-                            "This session asks to change what your tag `{tag}` trusts.\n{}\nA machine or a key that a tag trusts decides which claims read as accepted in that tag. Accept to change the tag, or decline to leave it as it is.",
+                            "This session asks to change the machines and the keys of your named view `{view}`.\n{}\nThe machines and the keys of a named view decide which claims read as accepted in it. Accept to change the named view, or decline to leave it as it is.",
                             listed.join("\n")
                         ),
                         "requestedSchema": {"type": "object", "properties": {}}
@@ -560,21 +560,21 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
             Some(asking) if asking.question == id => {
                 let (text, outcome) = match result["action"].as_str() {
                     Some("accept") => {
-                        crate::trust(&session.home, &asking.tag, &asking.after).map(|()| {
+                        crate::trust(&session.home, &asking.view, &asking.after).map(|()| {
                             format!(
-                                "The person accepted. The tag `{}` trusts:\n{}",
-                                asking.tag,
+                                "The person accepted. The named view `{}` has:\n{}",
+                                asking.view,
                                 crate::lines(&asking.after).join("\n")
                             )
                         })
                     }
                     Some(action) => Ok(format!(
-                        "The person's answer was {action}, so the tag `{}` is unchanged.",
-                        asking.tag
+                        "The person's answer was {action}, so the named view `{}` is unchanged.",
+                        asking.view
                     )),
                     None => Ok(format!(
-                        "The client gave no answer, so the tag `{}` is unchanged.",
-                        asking.tag
+                        "The client gave no answer, so the named view `{}` is unchanged.",
+                        asking.view
                     )),
                 }
                 .map_or_else(|e| (e, Outcome::Failed), |text| (text, Outcome::Done));
@@ -618,7 +618,7 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                     Sent::Reply(Ok(json!({"tools": [
                         {
                             "name": "query",
-                            "description": "Reads the Praxis graph in a tag. A claim is a statement, or premises with at most one conclusion, named by the hash of those bytes and numbered px-N in this store. A tag is a named set of the machines and the keys whose `sign` actions count. Pass exactly one of `q` or `id`.",
+                            "description": "Reads the Praxis graph in a named view. A claim is a statement, or premises with at most one conclusion, named by the hash of those bytes and numbered px-N in this store. A named view is a name for a set of machines and keys that the person trusts, and a `sign` counts in it when the set has the machine that the `sign` names and the key that signed it. Pass exactly one of `q` or `id`.",
                             "inputSchema": {
                                 "type": "object",
                                 "properties": {
@@ -627,9 +627,9 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                                         "type": "string",
                                         "description": "A claim, by px-N or id. The reply is that claim in full: how it reads, its id, its premises and conclusion, the claims that name it, its revisions, the machines assigned to it, its provenance, its statement, and its history (every action that names the claim, each with the key that signed the action)."
                                     },
-                                    "tag": {
+                                    "view": {
                                         "type": "string",
-                                        "description": "A tag's name. The session reads in that tag from this call on, and starts in the tag `default`."
+                                        "description": "A named view's name. The session reads in that named view from this call on, and starts in the named view `default`."
                                     }
                                 },
                                 "additionalProperties": false
@@ -659,9 +659,9 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                             "inputSchema": {
                                 "type": "object",
                                 "properties": {
-                                    "trust": {"type": "array", "items": {"type": "string"}, "description": "The machines and the keys for the tag to trust: a machine's file path or hash, a public key's file path, or `key:` and a key's id."},
-                                    "distrust": {"type": "array", "items": {"type": "string"}, "description": "The machines and the keys for the tag to stop trusting, named as for `trust`."},
-                                    "tag": {"type": "string", "description": "The tag to change. The session's tag when omitted."}
+                                    "trust": {"type": "array", "items": {"type": "string"}, "description": "The machines and the keys to add to the named view: a machine's file path or hash, a public key's file path, or `key:` and a key's id."},
+                                    "distrust": {"type": "array", "items": {"type": "string"}, "description": "The machines and the keys to take out of the named view, named as for `trust`."},
+                                    "view": {"type": "string", "description": "The named view to change. The session's named view when omitted."}
                                 },
                                 "additionalProperties": false
                             },

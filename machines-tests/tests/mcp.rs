@@ -61,7 +61,7 @@ fn text(reply: &Value) -> &str {
 }
 
 #[test]
-fn trust_asks_the_person_and_changes_the_tag_only_on_an_accept() {
+fn trust_asks_the_person_and_changes_the_named_view_only_on_an_accept() {
     let target = std::fs::canonicalize("../target").expect("the target directory");
     let dir = target.join("tmp").join("praxis-mcp-trust");
     dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
@@ -74,7 +74,7 @@ fn trust_asks_the_person_and_changes_the_tag_only_on_an_accept() {
         .unwrap();
     assert!(made.success(), "ssh-keygen: {made}");
     let praxis = target.join("release").join("praxis");
-    let tag = home.join(".config/praxis/tags/default");
+    let named = home.join(".config/praxis/views/default");
     let (accepted, declined, unasked) = ("a".repeat(64), "b".repeat(64), "c".repeat(64));
 
     let asked = served(
@@ -105,7 +105,7 @@ fn trust_asks_the_person_and_changes_the_tag_only_on_an_accept() {
     assert_eq!(asked[3]["method"], "elicitation/create", "{asked:?}");
     assert_eq!(asked[4]["id"], 3);
     assert!(text(&asked[4]).contains("unchanged"), "{asked:?}");
-    let trusted = std::fs::read_to_string(&tag).unwrap();
+    let trusted = std::fs::read_to_string(&named).unwrap();
     assert!(
         trusted.contains(&format!("machine {accepted}")) && !trusted.contains(&declined),
         "{trusted}"
@@ -125,8 +125,8 @@ fn trust_asks_the_person_and_changes_the_tag_only_on_an_accept() {
         "{unanswerable:?}"
     );
     assert!(
-        text(&unanswerable[1]).contains(&format!("praxis trust --tag default {unasked}")),
+        text(&unanswerable[1]).contains(&format!("praxis trust --view default {unasked}")),
         "{unanswerable:?}"
     );
-    assert_eq!(std::fs::read_to_string(&tag).unwrap(), trusted);
+    assert_eq!(std::fs::read_to_string(&named).unwrap(), trusted);
 }

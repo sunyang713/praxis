@@ -13,7 +13,7 @@ use std::process::ExitCode;
 struct Options {
     store: Option<String>,
     key: Option<String>,
-    tag: Option<String>,
+    view: Option<String>,
     with: Option<String>,
     narrow: Option<String>,
     premises: Vec<String>,
@@ -39,10 +39,10 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
                 ..parsed
             },
         ),
-        [flag, value, rest @ ..] if flag == "--tag" => options(
+        [flag, value, rest @ ..] if flag == "--view" => options(
             rest,
             Options {
-                tag: Some(value.clone()),
+                view: Some(value.clone()),
                 ..parsed
             },
         ),
@@ -163,7 +163,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
             || crate::person(&home),
             |file| crate::from_key(&start.join(file)),
         );
-        let tag = options.tag.as_deref().unwrap_or(crate::TAG);
+        let view = options.view.as_deref().unwrap_or(crate::FIRST_VIEW);
         let entry = |rest: &[String]| -> Result<Claim, Box<dyn Error>> {
             match (
                 rest,
@@ -227,7 +227,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                     &store,
                     &last(&store)?,
                     &leases(&store)?,
-                    &crate::trusted(&home, tag, &me)?,
+                    &crate::trusted(&home, view, &me)?,
                 )?;
                 Ok((
                     query(&read, &text.parse::<Term>()?)?
@@ -243,7 +243,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 let terminal = crate::work::terminal()?;
                 let worked = crate::worked(
                     &mut store,
-                    &crate::trusted(&home, tag, &me)?,
+                    &crate::trusted(&home, view, &me)?,
                     &term,
                     &crate::Agent {
                         me: &me.clone()?,
@@ -269,7 +269,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
             }
             ("diff", actions @ ([] | [_] | [_, _])) => {
                 let store = opened()?;
-                let trusted = crate::trusted(&home, tag, &me)?;
+                let trusted = crate::trusted(&home, view, &me)?;
                 let wider = options.with.as_deref().map_or_else(
                     || Ok(trusted.clone()),
                     |with| {
@@ -408,13 +408,13 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                     .try_fold(crate::Trusted::default(), |named, text| {
                         crate::member(text, &start).map(|member| crate::joined(&named, &member))
                     })?;
-                let before = crate::trusted(&home, tag, &me)?;
+                let before = crate::trusted(&home, view, &me)?;
                 let after = if verb == "trust" {
                     crate::joined(&before, &named)
                 } else {
                     crate::parted(&before, &named)
                 };
-                crate::trust(&home, tag, &after)?;
+                crate::trust(&home, view, &after)?;
                 Ok((crate::lines(&after), Clean::Yes))
             }
             ("assign", [claim, machine]) => {

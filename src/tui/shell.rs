@@ -45,7 +45,7 @@ pub fn read(store: &Store, shell: &Shell, tag: &str, time: &Time) -> Result<Read
     )?;
     Ok(Read {
         reconciliation,
-        tags: crate::tags(&shell.home),
+        tags: crate::named_views(&shell.home),
         wide,
         person,
     })

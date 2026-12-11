@@ -19,7 +19,7 @@ store: given empty
 	for claim in px-5 px-9; do \
 		$(ASSIGNED) $$claim $(CURDIR)/calculator || exit 1; \
 	done
-	$(PRAXIS) trust --tag $(TAG) $(MACHINES)/what-if $(CURDIR)/calculator
+	$(PRAXIS) trust --view $(VIEW) $(MACHINES)/what-if $(CURDIR)/calculator
 
 change: given
 	$(PRAXIS) revise --store $(STORE) "The fleet has 10 nodes" --revises px-1
@@ -43,12 +43,12 @@ ingest: given empty
 			$(ASSIGNED) $$not $(MACHINES)/solver > /dev/null || exit 1; \
 		done; \
 	done
-	$(PRAXIS) trust --tag $(TAG) $(MACHINES)/what-if $(MACHINES)/entails $(MACHINES)/solver
+	$(PRAXIS) trust --view $(VIEW) $(MACHINES)/what-if $(MACHINES)/entails $(MACHINES)/solver
 
 empty:
 	@test ! -e "$(STORE)/.praxis" || { echo "$(STORE)/.praxis exists: the sample numbers its claims from px-1" >&2; exit 2; }
 
 given:
-	@test -n "$(STORE)" && test -n "$(TAG)" || { echo "make -C sample store STORE=<directory> TAG=<tag>" >&2; exit 2; }
+	@test -n "$(STORE)" && test -n "$(VIEW)" || { echo "make -C sample store STORE=<directory> VIEW=<named view>" >&2; exit 2; }
 
 .PHONY: store change ingest empty given

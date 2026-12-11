@@ -29,7 +29,7 @@ struct Claim {
 }
 
 struct View<'a> {
-    tag: &'a str,
+    named: &'a str,
     title: &'a str,
     term: &'a str,
     machines: &'a [(String, &'a str)],
@@ -88,15 +88,15 @@ fn node(label: &str) -> String {
     label.replace(['-', ' '], "")
 }
 
-fn query(scratch: &Scratch, tag: &str, term: &str) -> Vec<String> {
-    shell(scratch, &format!("praxis query --tag {tag} '{term}'"))
+fn query(scratch: &Scratch, named: &str, term: &str) -> Vec<String> {
+    shell(scratch, &format!("praxis query --view {named} '{term}'"))
         .lines()
         .map(str::to_owned)
         .collect()
 }
 
 fn diagram(scratch: &Scratch, view: &View<'_>) -> String {
-    let claims: Vec<Claim> = query(scratch, view.tag, view.term)
+    let claims: Vec<Claim> = query(scratch, view.named, view.term)
         .iter()
         .map(|line| {
             let (label, rest) = line.split_once(" [").unwrap();
@@ -211,7 +211,7 @@ fn diagram(scratch: &Scratch, view: &View<'_>) -> String {
             let on = |relation: &str| {
                 query(
                     scratch,
-                    view.tag,
+                    view.named,
                     &format!("(image {relation} \"{}\")", claim.label),
                 )
             };
@@ -296,7 +296,7 @@ fn the_first_stores_diagram_is_drawn_from_its_store() {
     let drawn = diagram(
         &made,
         &View {
-            tag: "default",
+            named: "default",
             title,
             term: "*",
             machines: &[("sum".to_owned(), "sum")],
@@ -344,7 +344,7 @@ fn the_fleets_diagrams_are_drawn_from_the_fleet_sample() {
             diagram(
                 &made,
                 &View {
-                    tag: "fleet",
+                    named: "fleet",
                     title,
                     term,
                     machines: &machines,

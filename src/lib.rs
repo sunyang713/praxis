@@ -21,7 +21,7 @@ use work::End;
 
 pub const LIMIT: Duration = Duration::from_secs(90 * 60);
 
-pub const TAG: &str = "default";
+pub const FIRST_VIEW: &str = "default";
 
 const PERSON: &[u8] = include_bytes!(env!("PRAXIS_PERSON"));
 
@@ -79,7 +79,7 @@ pub fn named(read: &View, name: &str) -> Result<String, String> {
         .ok_or_else(|| format!("no claim {name}"))
 }
 
-pub fn reading(read: &View, id: &str) -> String {
+pub fn reads(read: &View, id: &str) -> String {
     let within = |set: &str| {
         read.sets
             .get(set)
@@ -200,7 +200,7 @@ pub fn listed(read: &View, id: &str) -> String {
             format!(
                 "{} [{}] {}",
                 label(read, id),
-                reading(read, id),
+                reads(read, id),
                 match (entry.premises.is_empty(), &entry.conclusion) {
                     (true, _) => first_line(&entry.statement),
                     (false, Some(conclusion)) => format!(
@@ -217,7 +217,7 @@ pub fn listed(read: &View, id: &str) -> String {
     )
 }
 
-pub fn unaccepted(read: &View, tag: &str, id: &str) -> Vec<String> {
+pub fn unaccepted(read: &View, named: &str, id: &str) -> Vec<String> {
     let within = |set: &str, id: &str| {
         read.sets
             .get(set)
@@ -285,13 +285,13 @@ pub fn unaccepted(read: &View, tag: &str, id: &str) -> Vec<String> {
                 .into_iter()
                 .map(|machine| {
                     format!(
-                        "the machine {} is assigned to it, and the tag {tag} does not trust that \
-                         machine; to trust it, the person runs `praxis trust{} {machine}`",
+                        "the machine {} is assigned to it, and the named view {named} does not \
+                         include that machine; to add it, the person runs `praxis trust{} {machine}`",
                         abbrev(machine),
-                        if tag == TAG {
+                        if named == FIRST_VIEW {
                             String::new()
                         } else {
-                            format!(" --tag {tag}")
+                            format!(" --view {named}")
                         }
                     )
                 }),
@@ -691,44 +691,54 @@ pub fn worked(
     .map(|done| done.len())
 }
 
-fn tagged(home: &Path, tag: &str) -> Result<PathBuf, String> {
-    tag.parse::<Name>()
-        .map(|name| home.join(".config/praxis/tags").join(name.to_string()))
-        .map_err(|e| format!("a tag is a name: {e}"))
+const FOLDERS: [&str; 2] = [".config/praxis/views", ".config/praxis/tags"];
+
+fn kept(home: &Path, view: &str) -> Result<[PathBuf; 2], String> {
+    view.parse::<Name>()
+        .map(|name| FOLDERS.map(|folder| home.join(folder).join(name.to_string())))
+        .map_err(|e| format!("a named view's name is a name: {e}"))
 }
 
-pub fn trusted(home: &Path, tag: &str, me: &Result<Person, String>) -> Result<Trusted, String> {
-    let file = tagged(home, tag)?;
-    match std::fs::read_to_string(&file) {
-        Ok(text) => text.lines().try_fold(Trusted::default(), |trusted, line| {
-            match line.split_once(' ') {
-                Some(("machine", hash)) => Ok(Trusted {
-                    machines: &trusted.machines | &BTreeSet::from([hash.to_owned()]),
-                    ..trusted
-                }),
-                Some(("key", id)) => Ok(Trusted {
-                    keys: &trusted.keys | &BTreeSet::from([id.to_owned()]),
-                    ..trusted
-                }),
-                _ => Err(format!(
-                    "{}: {line:?} is neither `machine <hash>` nor `key <id>`",
-                    file.display()
-                )),
-            }
-        }),
-        Err(e) if e.kind() == ErrorKind::NotFound => me
-            .as_ref()
-            .map(|me| Trusted {
-                machines: BTreeSet::from([me.id.clone()]),
-                keys: BTreeSet::from([me.key.clone()]),
-            })
-            .map_err(Clone::clone),
-        Err(e) => Err(format!("{}: {e}", file.display())),
-    }
+pub fn trusted(home: &Path, view: &str, me: &Result<Person, String>) -> Result<Trusted, String> {
+    kept(home, view)?
+        .into_iter()
+        .find_map(|file| match std::fs::read_to_string(&file) {
+            Err(e) if e.kind() == ErrorKind::NotFound => None,
+            read => Some(
+                read.map_err(|e| format!("{}: {e}", file.display()))
+                    .and_then(|text| {
+                        text.lines().try_fold(Trusted::default(), |trusted, line| {
+                            match line.split_once(' ') {
+                                Some(("machine", hash)) => Ok(Trusted {
+                                    machines: &trusted.machines
+                                        | &BTreeSet::from([hash.to_owned()]),
+                                    ..trusted
+                                }),
+                                Some(("key", id)) => Ok(Trusted {
+                                    keys: &trusted.keys | &BTreeSet::from([id.to_owned()]),
+                                    ..trusted
+                                }),
+                                _ => Err(format!(
+                                    "{}: {line:?} is neither `machine <hash>` nor `key <id>`",
+                                    file.display()
+                                )),
+                            }
+                        })
+                    }),
+            ),
+        })
+        .unwrap_or_else(|| {
+            me.as_ref()
+                .map(|me| Trusted {
+                    machines: BTreeSet::from([me.id.clone()]),
+                    keys: BTreeSet::from([me.key.clone()]),
+                })
+                .map_err(Clone::clone)
+        })
 }
 
-pub fn trust(home: &Path, tag: &str, trusted: &Trusted) -> Result<(), String> {
-    let file = tagged(home, tag)?;
+pub fn trust(home: &Path, view: &str, trusted: &Trusted) -> Result<(), String> {
+    let [file, _] = kept(home, view)?;
     file.parent()
         .map_or(Ok(()), std::fs::create_dir_all)
         .and_then(|()| {
@@ -750,44 +760,46 @@ pub fn moved(
     revised: &[String],
     revision: &str,
 ) -> Result<Vec<String>, String> {
-    tags(home).into_iter().try_fold(Vec::new(), |moved, tag| {
-        let before = trusted(home, &tag, person)?;
-        if before.keys.contains(key)
-            && revised.iter().any(|named| {
-                before
-                    .machines
-                    .iter()
-                    .any(|machine| machine.starts_with(named.as_str()))
-            })
-        {
-            trust(
-                home,
-                &tag,
-                &joined(
-                    &before,
-                    &Trusted {
-                        machines: BTreeSet::from([revision.to_owned()]),
-                        ..Trusted::default()
-                    },
-                ),
-            )?;
-            Ok(moved.into_iter().chain([tag]).collect())
-        } else {
-            Ok(moved)
-        }
-    })
+    named_views(home)
+        .into_iter()
+        .try_fold(Vec::new(), |moved, named| {
+            let before = trusted(home, &named, person)?;
+            if before.keys.contains(key)
+                && revised.iter().any(|prefix| {
+                    before
+                        .machines
+                        .iter()
+                        .any(|machine| machine.starts_with(prefix.as_str()))
+                })
+            {
+                trust(
+                    home,
+                    &named,
+                    &joined(
+                        &before,
+                        &Trusted {
+                            machines: BTreeSet::from([revision.to_owned()]),
+                            ..Trusted::default()
+                        },
+                    ),
+                )?;
+                Ok(moved.into_iter().chain([named]).collect())
+            } else {
+                Ok(moved)
+            }
+        })
 }
 
-pub fn tags(home: &Path) -> Vec<String> {
-    std::fs::read_dir(home.join(".config/praxis/tags"))
-        .into_iter()
-        .flatten()
+pub fn named_views(home: &Path) -> Vec<String> {
+    FOLDERS
+        .iter()
+        .flat_map(|folder| std::fs::read_dir(home.join(folder)).into_iter().flatten())
         .filter_map(|entry| {
             entry
                 .ok()
                 .and_then(|entry| entry.file_name().into_string().ok())
         })
-        .chain([TAG.to_owned()])
+        .chain([FIRST_VIEW.to_owned()])
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect()

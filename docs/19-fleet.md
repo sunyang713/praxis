@@ -32,12 +32,12 @@ The what-if machine proves every claim it runs on, so px-1, px-2, px-3, px-6, an
 ## The run
 
 ```sh
-make -C sample store STORE=/tmp/fleet TAG=fleet
-praxis work --store /tmp/fleet --tag fleet
-praxis query --store /tmp/fleet --tag fleet accepted
-make -C sample change STORE=/tmp/fleet TAG=fleet
-praxis work --store /tmp/fleet --tag fleet
-praxis diff --store /tmp/fleet --tag fleet <revise action>
+make -C sample store STORE=/tmp/fleet VIEW=fleet
+praxis work --store /tmp/fleet --view fleet
+praxis query --store /tmp/fleet --view fleet accepted
+make -C sample change STORE=/tmp/fleet VIEW=fleet
+praxis work --store /tmp/fleet --view fleet
+praxis diff --store /tmp/fleet --view fleet <revise action>
 ```
 
 1. `make store` writes the nine claims, the seven assignments, and the named view.

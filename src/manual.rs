@@ -13,7 +13,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
         "tui",
         "[--store DIR] [--key FILE]",
         "Opens the terminal interface on a store. The interface shows the store's claims and \
-         machines as a tag reads them, and writes claims, revisions, and assignments. Press ? to \
+         machines as they read in a named view, and writes claims, revisions, and assignments. Press ? to \
          list the keyboard shortcuts, and q to quit.",
     ),
     (
@@ -23,7 +23,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          and standard output. Claude Code or Codex starts this command for a session.\n\n\
          The session has two tools. The tool query reads the store. The tool mutate writes a \
          claim, a revision of claims, or an assignment. Neither tool runs a machine or changes a \
-         tag, so what a session writes through them accepts nothing.",
+         named view, so what a session writes through them accepts nothing.",
     ),
     (
         "wui",
@@ -65,7 +65,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          The first states those words. The second states that px-1 and px-2 together give px-3. \
          The third has no conclusion and is a NOT: px-1 and px-4 are not both true.\n\n\
          Writing a claim accepts nothing. A claim is accepted when a machine assigned to it \
-         proves it, and the tag trusts the machine and the key that signed the exit, or when it \
+         proves it, and the named view has the machine and the key that signed the exit, or when it \
          is the conclusion of an accepted claim whose premises are all accepted. The same \
          statement, premises, and conclusion are the same claim, so writing a claim already in \
          the store prints that claim's id. Put -- before a statement that begins \
@@ -94,8 +94,8 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          machine named. A \
          machine revises only machines that an assignment, a sign, or a revision of the store \
          already names; name each by its hash or by the first digits of the hash that no other \
-         such machine shares. Each of your tags that trusts both a revised machine and your key \
-         then trusts the new machine too.",
+         such machine shares. Each of your named views that has both a revised machine and your \
+         key then has the new machine too.",
     ),
     (
         "assign",
@@ -106,8 +106,8 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          praxis assign px-1 ./sum\n\n\
          A machine is any executable. Name it by its file, whose bytes then enter the store, or \
          by the 64 digits of its hash when it is your own machine or its bytes are in the store. \
-         An assignment counts in a tag that trusts the machine; praxis trust adds a machine to a \
-         tag.",
+         An assignment counts in a named view that has the machine; praxis trust adds a machine \
+         to a named view.",
     ),
     (
         "withdraw",
@@ -118,7 +118,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
     ),
     (
         "query",
-        "[--store DIR] [--key FILE] [--tag TAG] <query>",
+        "[--store DIR] [--key FILE] [--view NAME] <query>",
         "Prints the claims and the machines that a query selects, one to a line: a claim as its \
          number in the store, how it reads, and its statement.\n\n  \
          praxis query accepted\n  \
@@ -132,8 +132,8 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
     ),
     (
         "work",
-        "[--store DIR] [--key FILE] [--tag TAG] [QUERY]",
-        "Runs one pass of work: it runs each machine that the tag trusts on each current claim \
+        "[--store DIR] [--key FILE] [--view NAME] [QUERY]",
+        "Runs one pass of work: it runs each machine of the named view on each current claim \
          that is assigned to the machine, has no sign from the machine, and has every premise \
          accepted. It records each run's exit in a sign action signed with your key, and stops \
          when no such claim is left.\n\n\
@@ -150,35 +150,38 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
     ),
     (
         "diff",
-        "[--store DIR] [--key FILE] [--tag TAG] [--with TAG] [--narrow QUERY] [<first action> \
+        "[--store DIR] [--key FILE] [--view NAME] [--with NAME] [--narrow QUERY] [<first action> \
          [<second action>]]",
-        "Prints the claims that a second reading of the store makes worse than a first: a claim \
+        "Prints the claims that a second view of the store makes worse than a first: a claim \
          no longer accepted, or newly in a contradiction, each with its cause and its \
          provenance. It exits 1 when a claim reads worse, and prints \"nothing made worse\" and \
          exits 0 when no claim does.\n\n  \
          praxis diff 4a8b30a4\n  \
          praxis diff --with what-if\n\n\
-         With one action, the first reading is the store at that action and the second is the \
-         store now. With two actions, the readings are the store at each. With --with, the \
-         second reading also trusts that tag's machines and keys, as praxis diff --with what-if \
-         does to read a what-if. With --narrow, the lines are those of the query's claims.",
+         With one action, the first view is of the store at that action and the second is of \
+         the store now. With two actions, the views are of the store at each. With --with, the \
+         second view also has the machines and the keys of that named view, as praxis diff \
+         --with what-if does to read a what-if. With --narrow, the lines are those of the query's claims.",
     ),
     (
         "trust",
-        "[--key FILE] [--tag TAG] <machine file, machine hash, key file, or key:ID>...",
-        "Adds machines and keys to a tag, and prints the tag.\n\n  \
+        "[--key FILE] [--view NAME] <machine file, machine hash, key file, or key:ID>...",
+        "Adds machines and keys to a named view, and prints the named view's machines and \
+         keys.\n\n  \
          praxis trust ./sum\n\n\
-         A tag is the machines and the keys whose signs you count. A sign counts when the tag \
-         trusts both its machine and the key that signed it: a sign of exit 0 that counts is an \
-         accept, and one of exit 1 is a reject. An assignment counts when the tag trusts its \
-         machine. A tag is a file of yours outside every store, so another agent that reads the \
-         same store can trust other machines and read the store otherwise.",
+         A named view is a name for a set of machines and keys that you trust. A sign counts in \
+         it when the set has both the machine that the sign names and the key that signed it: a \
+         sign of exit 0 that counts is an accept, and one of exit 1 is a reject. An assignment \
+         counts when the set has its machine. A named view is a file of yours outside every \
+         store, so another agent that reads the same store can trust other machines and read \
+         the store otherwise.",
     ),
     (
         "distrust",
-        "[--key FILE] [--tag TAG] <machine file, machine hash, key file, or key:ID>...",
-        "Removes machines and keys from a tag, and prints the tag. The signs of a machine \
-         removed from a tag stay in the store but no longer count in that tag.",
+        "[--key FILE] [--view NAME] <machine file, machine hash, key file, or key:ID>...",
+        "Removes machines and keys from a named view, and prints the named view's machines and \
+         keys. The signs of a machine removed from a named view stay in the store but no longer \
+         count in that named view.",
     ),
     (
         "help",
@@ -199,10 +202,10 @@ pub const OPTIONS: [(&str, &str); 4] = [
          version: move that store's folder aside, and the next command makes a new store there.",
     ),
     (
-        "--tag TAG",
-        "The command reads with the machines and the keys of that tag, a file of \
-         ~/.config/praxis/tags/. Without this option the tag is default. A tag with no file \
-         trusts your key and your own machine.",
+        "--view NAME",
+        "The command reads with the machines and the keys of the named view NAME, a file of \
+         ~/.config/praxis/views/. Without this option the named view is default. A named view \
+         with no file has your key and your own machine.",
     ),
     (
         "--key FILE",
@@ -291,13 +294,13 @@ pub fn page() -> String {
              that is not accepted is work to do.\n\n\
              A store contains claims, the bytes of machines, and a log of signed actions, and \
              everything in a store enters through an action of its log. An action is added once \
-             and never changed. Every reading of a store is computed from the log and from a tag, \
-             the machines and the keys that the agent reading trusts.\n\n\
+             and never changed. An agent's view of a store is computed from the log and from \
+             the machines and the keys that the agent trusts, which a named view names.\n\n\
              The command init makes a store. The commands claim, revise, assign, and withdraw \
              write to the log. The command work \
              runs machines and records their exits in sign actions. The commands query, diff, and \
              tui read. The \
-             commands trust and distrust change a tag. The command mcp serves a store to a \
+             commands trust and distrust change a named view. The command mcp serves a store to a \
              model's session.",
         ),
         format!(".SH COMMANDS\n{commands}"),
@@ -306,8 +309,10 @@ pub fn page() -> String {
         roff(
             ".praxis/praxis.db contains a store: its claims, its log of signed actions, and the \
              bytes of each machine it was given.\n\n\
-             ~/.config/praxis/tags/ contains one file for each tag, with a line for each machine \
-             and each key the tag trusts.\n\n\
+             ~/.config/praxis/views/ contains one file for each named view, with a line for each \
+             machine and each key that it names. A named view with no file there is read from \
+             ~/.config/praxis/tags/, the folder of earlier versions of Praxis, and praxis trust \
+             and praxis distrust write the changed named view to ~/.config/praxis/views/.\n\n\
              ~/.ssh contains the key that Praxis signs with. Praxis runs ssh-keygen to sign and \
              asks for no passphrase, so Praxis signs with a key that has a passphrase only while \
              ssh-agent holds the key: add the key with ssh-add.",
