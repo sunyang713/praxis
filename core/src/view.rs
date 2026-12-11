@@ -63,24 +63,29 @@ pub(crate) fn closure(relation: &BTreeSet<(String, String)>) -> BTreeSet<(String
     })
 }
 
+fn pairs<'a>(
+    actions: impl Iterator<Item = &'a Action>,
+    of: fn(&crate::entry::Line) -> Option<&String>,
+) -> BTreeSet<(String, String)> {
+    actions
+        .flat_map(|action| match &action.r#type {
+            Type::Revise { revision, revises } => of(revision)
+                .into_iter()
+                .flat_map(|new| revises.iter().map(move |old| (new.clone(), old.clone())))
+                .collect(),
+            Type::Claim { .. }
+            | Type::Assign { .. }
+            | Type::Withdraw { .. }
+            | Type::Sign { .. } => Vec::new(),
+        })
+        .collect()
+}
+
 pub(crate) fn led<'a>(
     actions: impl Iterator<Item = &'a Action>,
     of: fn(&crate::entry::Line) -> Option<&String>,
 ) -> BTreeSet<(String, String)> {
-    closure(
-        &actions
-            .flat_map(|action| match &action.r#type {
-                Type::Revise { revision, revises } => of(revision)
-                    .into_iter()
-                    .flat_map(|new| revises.iter().map(move |old| (new.clone(), old.clone())))
-                    .collect(),
-                Type::Claim { .. }
-                | Type::Assign { .. }
-                | Type::Withdraw { .. }
-                | Type::Sign { .. } => Vec::new(),
-            })
-            .collect(),
-    )
+    closure(&pairs(actions, of))
 }
 
 fn follows(
@@ -202,7 +207,6 @@ pub fn view(
             .collect()
     };
     let accept = signed(crate::entry::Exit::Proved);
-    let truth = follows(&claims, &accept, &claims.keys().cloned().collect());
     let removed: BTreeSet<&String> = counting
         .iter()
         .flat_map(|action| match &action.r#type {
@@ -314,10 +318,7 @@ pub fn view(
                     .map(|conclusion| (id.clone(), conclusion.clone()))
             })
             .collect(),
-        revises: revised
-            .into_iter()
-            .filter(|(revision, earlier)| truth.contains(revision) || !truth.contains(earlier))
-            .collect(),
+        revises: pairs(counting.iter().copied(), crate::entry::Line::claim),
         assignment,
         reject: signed(crate::entry::Exit::NotProved),
         accept,
@@ -328,11 +329,10 @@ pub fn view(
     })
 }
 
-fn current(view: &View) -> BTreeSet<String> {
-    let revised: BTreeSet<&String> = view
-        .revises
+fn current(view: &View, revisions: &BTreeSet<(String, String)>) -> BTreeSet<String> {
+    let revised: BTreeSet<&String> = revisions
         .iter()
-        .filter(|(revision, earlier)| !view.revises.contains(&(earlier.clone(), revision.clone())))
+        .filter(|(revision, earlier)| !revisions.contains(&(earlier.clone(), revision.clone())))
         .map(|(_, earlier)| earlier)
         .collect();
     view.claims
@@ -510,9 +510,13 @@ pub fn provenance(view: &View, accepted: &BTreeSet<String>, claim: &str) -> Prov
     }
 }
 
-fn cause(provenance: &Provenance, read: &View, other: &View) -> BTreeSet<Cause> {
-    read.revises
-        .symmetric_difference(&other.revises)
+fn cause(
+    provenance: &Provenance,
+    read: &View,
+    other: &View,
+    [was, now]: [&BTreeSet<(String, String)>; 2],
+) -> BTreeSet<Cause> {
+    was.symmetric_difference(now)
         .filter(|(revision, revised)| {
             provenance.ends.contains(revision) || provenance.ends.contains(revised)
         })
@@ -561,9 +565,19 @@ fn cause(provenance: &Provenance, read: &View, other: &View) -> BTreeSet<Cause> 
         .collect()
 }
 
+pub fn revisions(view: &View) -> BTreeSet<(String, String)> {
+    let truth = accepted(view, &view.claims.keys().cloned().collect());
+    closure(&view.revises)
+        .into_iter()
+        .filter(|(revision, earlier)| truth.contains(revision) || !truth.contains(earlier))
+        .collect()
+}
+
 pub fn diff(first: &View, second: &View) -> Vec<Worse> {
-    let before = accepted(first, &current(first));
-    let after = accepted(second, &current(second));
+    let was = revisions(first);
+    let now = revisions(second);
+    let before = accepted(first, &current(first, &was));
+    let after = accepted(second, &current(second, &now));
     let stood: BTreeSet<&String> = contradictions(&first.claims, &before)
         .iter()
         .filter_map(|not| first.claims.get(not))
@@ -573,8 +587,7 @@ pub fn diff(first: &View, second: &View) -> Vec<Worse> {
         .iter()
         .filter(|claim| {
             !after.contains(*claim)
-                && !second
-                    .revises
+                && !now
                     .iter()
                     .any(|(revision, revised)| revised == *claim && after.contains(revision))
         })
@@ -583,7 +596,7 @@ pub fn diff(first: &View, second: &View) -> Vec<Worse> {
             Worse {
                 claim: claim.clone(),
                 reason: Reason::NoLongerAccepted,
-                cause: cause(&provenance, first, second),
+                cause: cause(&provenance, first, second, [&was, &now]),
                 provenance,
             }
         })
@@ -593,7 +606,7 @@ pub fn diff(first: &View, second: &View) -> Vec<Worse> {
                 .filter_map(|not| second.claims.get(&not).map(|entry| (not, entry)))
                 .flat_map(|(not, entry)| {
                     let provenance = provenance(second, &after, &not);
-                    let cause = cause(&provenance, second, first);
+                    let cause = cause(&provenance, second, first, [&now, &was]);
                     entry
                         .premises
                         .iter()

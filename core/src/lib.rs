@@ -14,7 +14,9 @@ pub use query::{Name, Order, Relation, Set, Term, Unknown, query};
 pub use store::cas::{hash, hex};
 pub use store::live::{Lease, lease, leases};
 pub use store::{Store, action, discover, last, open};
-pub use view::{Cause, Provenance, Reason, View, Worse, accepted, diff, provenance, view};
+pub use view::{
+    Cause, Provenance, Reason, View, Worse, accepted, diff, provenance, revisions, view,
+};
 pub use write::{Key, Machine, Revision, assign, claim, revise, sign, withdraw};
 
 #[derive(Debug)]

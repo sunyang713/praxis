@@ -131,6 +131,11 @@ fn an_accepted_not_named_as_the_revision_of_its_premise_makes_that_premise_revis
         "the NOT is not accepted, so its revision of the accepted px-1 does not count yet"
     );
     assert_eq!(
+        labels(&praxis(&made, &["query", "(image revises \"px-3\")"])),
+        ["px-1"],
+        "revises is what the revise actions name, before the revision is accepted"
+    );
+    assert_eq!(
         labels(&praxis(&made, &["query", "*"])),
         ["px-1", "px-2", "px-3"]
     );

@@ -29,7 +29,11 @@ const PERSON: &[u8] = include_bytes!(env!("PRAXIS_PERSON"));
 pub const VOCABULARY: [(&str, &str); 8] = [
     (
         "revised",
-        "(image (minus (closure revises) (converse (closure revises))) *)",
+        "(union (intersect (accepted *) \
+         (image (minus (closure revises) (converse (closure revises))) (accepted *))) \
+         (intersect (minus * (accepted *)) \
+         (union (image (minus (closure revises) (converse (closure revises))) *) \
+         (image (closure revises) (accepted *)))))",
     ),
     ("current", "(minus * revised)"),
     ("accepted", "(accepted current)"),
@@ -87,10 +91,11 @@ pub fn reads(read: &View, id: &str) -> String {
             .is_some_and(|members| members.contains(id))
     };
     if within("revised") {
-        read.revises
+        let revisions = praxis_core::revisions(read);
+        revisions
             .iter()
             .find(|(revision, revised)| {
-                revised == id && !read.revises.contains(&(revised.clone(), revision.clone()))
+                revised == id && !revisions.contains(&(revised.clone(), revision.clone()))
             })
             .map_or_else(
                 || "revised".to_owned(),
