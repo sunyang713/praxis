@@ -42,7 +42,7 @@ praxis diff --store /tmp/fleet --view fleet <revise action>
 
 1. `make store` writes the nine claims, the seven assignments, and the named view.
 2. The first `praxis work` runs both machines. The calculator proves px-5 and px-9, and the query reads all nine claims as accepted.
-3. `make change` writes "The fleet has 10 nodes" as px-10, a revision of px-1. Building again writes px-5 again as px-11, with px-10 in the place of px-1, and a `revise` in which px-11 revises px-5.
+3. `make change` writes "The fleet has 10 nodes" as px-10, a revision of px-1, and runs [`build-again`](18-command-line.md#build-again) with `claiming` and then `revising`, in the named view `keys`, which has no file. Building again writes px-5 again as px-11, with px-10 in the place of px-1, and a `revise` in which px-11 revises px-5.
 4. The second `praxis work` runs the what-if machine on px-10 and the calculator on px-11. The calculator does not prove px-11, since 10 × 1,000 is 10,000.
 5. `praxis diff` lists px-4 and px-8 as no longer following, and names the revision as the cause.
 

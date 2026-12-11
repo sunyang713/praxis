@@ -13,7 +13,7 @@ The fleet's graph has five claims with statements and two claims with premises, 
 
 The agent that reads the store trusts both machines, the person's key, and the key of a second agent. The second agent runs the calculator on each claim assigned to the calculator that has no `sign` from the calculator yet and whose premises are all accepted, and signs each exit, 0 or 1.
 
-Each of t0 to t3 is the store after the actions of that step, and at each step accepted is read among the current claims, the claims that are not revised. Building again is a strategy that an agent runs outside the core; in this page it runs after each revision.
+Each of t0 to t3 is the store after the actions of that step, and at each step accepted is read among the current claims, the claims that are not revised. Building again is a strategy that an agent runs outside the core, such as with the program [`build-again`](18-command-line.md#build-again); in this page it runs after each revision.
 
 ### t0: before the change
 

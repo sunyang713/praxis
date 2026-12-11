@@ -84,7 +84,13 @@ Git runs the hook after each change to a branch. When the branch that `praxis.br
 
 Until `praxis work` runs, the new commit's claim is not accepted, and the earlier commit's claim is still current beside it. Building again, a strategy that an agent runs outside the core, writes each claim about the code again with the new commit, and a claim built again has no `sign`. After `praxis work`, the commit's machine has proved the new commit's claim, so the earlier one is revised, and `git-entails` has run on each claim about the code that was built again.
 
-The hook writes the revision and runs no machine, so run [`praxis work`](07-working.md) after a commit: it runs the commit's machine and then `git-entails`. The hook writes only revisions. If the earlier tip's claim is not in the store, `praxis revise` refuses the revision, the hook prints the refusal, and git keeps the commit. After a branch moves back to a commit it was at before, both commits' claims read current in an agent's view, as SPEC states of [a restatement](../SPEC.md#revised-and-current).
+The hook writes the revision, builds no claim again, and runs no machine. So after a commit, run [`build-again`](18-command-line.md#build-again), which writes each claim about the code again with the new commit, and then [`praxis work`](07-working.md), which runs the commit's machine and then `git-entails`:
+
+```sh
+$PREFIX/libexec/praxis/build-again --store <store> --view keys claiming
+$PREFIX/libexec/praxis/build-again --store <store> --view keys revising
+praxis work --store <store>
+``` The hook writes only revisions. If the earlier tip's claim is not in the store, `praxis revise` refuses the revision, the hook prints the refusal, and git keeps the commit. After a branch moves back to a commit it was at before, both commits' claims read current in an agent's view, as SPEC states of [a restatement](../SPEC.md#revised-and-current).
 
 [Truth over time](09-revisions.md#a-claim-about-code-as-the-code-changes) shows what an agent sees as the branch moves.
 

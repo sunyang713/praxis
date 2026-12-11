@@ -90,6 +90,15 @@ The core's `revise` writes one action and builds nothing. Building again is a st
 
 A claim built again is a new claim with the revision in the place of the claim it names, every such name replaced together, and nothing else changed. The strategy reads the `revise` actions, and not which claims are revised, so a candidate's claims are built before the candidate is accepted. Every assignment of the claim it was built from applies to the claim built again by that `revise`, and the claim built again has no `sign` yet, so `praxis work` runs each of those machines on it.
 
+The program `build-again`, which `make install` puts in `$PREFIX/libexec/praxis/`, runs the strategy: `claiming` writes the claims built again, and then `revising` writes their `revise` actions. It reads with a named view whose machines accepted nothing, such as a name with no file, as [the command line](18-command-line.md#build-again) explains:
+
+```sh
+praxis revise "The fleet has 10 nodes" --revises px-1
+$PREFIX/libexec/praxis/build-again --view keys claiming
+$PREFIX/libexec/praxis/build-again --view keys revising
+praxis work
+```
+
 Until the strategy runs, a claim that followed through the revised claim no longer follows and reads not accepted. A strategy that has not run leaves work to do, and never an accept that is false.
 
 A claim built again with the revision as its conclusion states that the same premises give the revision, and a machine proves that or does not. Where a machine does not prove a claim built again, an agent writes a revision of its conclusion, as "capacity is 10,000" revises "capacity is 100,000" in [A change in the fleet](20-change.md), and the change goes one claim further on. The change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.

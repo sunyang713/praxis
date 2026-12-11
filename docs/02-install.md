@@ -27,7 +27,7 @@ make install prefix="$HOME/.local"
 | Path | Contains |
 |---|---|
 | `$PREFIX/bin/praxis` | The `praxis` command, which serves the command line, the terminal interface, and the MCP server |
-| `$PREFIX/libexec/praxis/` | The machines `entails`, `git-commit`, `git-entails`, `oracle`, `solver`, and `what-if`: programs that each run on a claim and prove the claim (exit 0) or do not (exit 1) |
+| `$PREFIX/libexec/praxis/` | The machines `entails`, `git-commit`, `git-entails`, `oracle`, `solver`, and `what-if`: programs that each run on a claim and prove the claim (exit 0) or do not (exit 1); and the strategy programs [`level` and `build-again`](18-command-line.md#the-strategy-programs) |
 | `$PREFIX/share/man/man1/praxis.1` | The manual page, which `man praxis` shows |
 | `$PREFIX/share/praxis/git/reference-transaction` | [Git's hook](13-git.md#setting-up-a-repository), which you copy into a repository's `hooks/` folder |
 

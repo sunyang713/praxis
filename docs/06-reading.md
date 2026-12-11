@@ -89,7 +89,7 @@ flowchart LR
 
 Each panel is the same claims in one view, and the diagram is drawn by hand. Green is accepted and gray is not accepted. A rectangle is a claim with a statement, the rounded box px-4 is the claim that px-1 and px-2 give px-3, the double-sided boxes are machines, and each plain line is an assignment labeled with what its machine's run gave. In the first agent's view the booking system's machine has not yet run on px-2, so px-2 is work to do and px-3 does not follow; in the named view `what-if` the what-if machine proves each claim that it is assigned to, and the whole plan reads accepted.
 
-The command line keeps each named view in a file of `~/.config/praxis/tags/`, with one line for each machine and each key that the agent trusts:
+The command line keeps each named view in a file of `~/.config/praxis/views/`, with one line for each machine and each key that the agent trusts:
 
 ```text
 machine <the SHA-256 of a machine's bytes>

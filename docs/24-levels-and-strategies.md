@@ -55,6 +55,15 @@ A strategy for claiming that needs no model is a program outside the core that r
 
 The check of a level lists the sets of k current claims with no premises that lack one of their k + 1 claims. A claim with premises is its lines of ids, so the ids of a set's claims follow from the ids of its members, and the check compares them with the claims of the store.
 
+The program `level`, which `make install` puts in `$PREFIX/libexec/praxis/`, takes these steps for each level named. With `--check` it writes nothing, prints one line for each set that lacks a claim, and exits 1 when it prints a line. Keep levels 1 and 2 of the named view `default`, then check them:
+
+```sh
+$PREFIX/libexec/praxis/level 1 2
+$PREFIX/libexec/praxis/level --check 1 2
+```
+
+The check prints nothing and exits 0 until the current claims with no premises change, as when a statement arrives and gives the levels more to write. [The command line](18-command-line.md#level) gives every option.
+
 Which machines run on the claims of a level is a choice of the loop of assigning: any machine may be assigned to any claim. A strategy that misses leaves a claim unwritten or not accepted, and never an accept.
 
 ## Narrowings

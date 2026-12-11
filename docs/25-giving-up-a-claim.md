@@ -33,7 +33,7 @@ praxis revise "The fleet has 10 nodes" --revises px-1
 praxis work
 ```
 
-Every assignment of the claim applies to the correction, so `praxis work` runs the same machines on it. Once a machine that you trust proves the correction, the claim is revised. Each claim that named the claim is built again with the correction in its place by the strategy of building again, as [Revisions](09-revisions.md#the-work-a-revision-starts) describes, and the machines of the claim it was built from run on it.
+Every assignment of the claim applies to the correction, so `praxis work` runs the same machines on it. Once a machine that you trust proves the correction, the claim is revised. Each claim that named the claim is built again with the correction in its place by the strategy of building again, which the program [`build-again`](18-command-line.md#build-again) runs, as [Revisions](09-revisions.md#the-work-a-revision-starts) describes, and the machines of the claim it was built from run on it.
 
 ## A NOT that revises one of its premises
 
@@ -43,7 +43,7 @@ Where a NOT of the claim and other claims is accepted, as it is in a contradicti
 praxis revise --premise <a> --premise <b> --revises <a>
 ```
 
-The NOT is already in the store, so the command writes the `revise` and no new claim. The rule for a revision is unchanged: the revision counts once the NOT is in `(accepted *)`, so a machine proves the NOT first, and which premise is given up is the choice of the agent whose key signs the `revise`. Where a revision is a NOT that names the revised claim among its premises, nothing is built again, since nothing takes the premise's place, and the claims that named the premise conclude nothing.
+The NOT is already in the store, so the command writes the `revise` and no new claim, and `build-again` puts the NOT in no claim's place. The rule for a revision is unchanged: the revision counts once the NOT is in `(accepted *)`, so a machine proves the NOT first, and which premise is given up is the choice of the agent whose key signs the `revise`. Where a revision is a NOT that names the revised claim among its premises, nothing is built again, since nothing takes the premise's place, and the claims that named the premise conclude nothing.
 
 With one premise, the NOT is the refutation of the claim, the claim whose one premise is the claim and which has no conclusion. Write it, assign a machine that can find the claim untrue, run the work, and once the machine proves it, write the `revise`:
 

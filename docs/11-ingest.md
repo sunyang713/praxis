@@ -36,16 +36,16 @@ SPEC's section on [a source of prose](../SPEC.md#a-source-of-prose) states the d
 | `{every proposition} ⇒ document` | The propositions state all that the document states | The propositions leave something out, and the machine's trace lists what |
 | Three claims for each pair of a proposition and a claim of the store | [Where the proposition joins the store](08-joining.md) | The two share nothing |
 
-The document's claim has the SHA-256 of the document's bytes as its id, so `git show <commit>:<path> | shasum -a 256` prints the id of a file's claim at any commit. An agent writes a later version as a revision of the earlier bytes. Building again, a strategy, writes each `{document} ⇒ proposition` again with the later version, and a proposition that the later version drops stops following. It also writes `{every proposition} ⇒ document` again with the later version as its conclusion; where the later version states more than the propositions do, a machine does not prove that claim, and the agent writes the propositions that the later version adds and a claim that gives the later version from all of its propositions.
+The document's claim has the SHA-256 of the document's bytes as its id, so `git show <commit>:<path> | shasum -a 256` prints the id of a file's claim at any commit. An agent writes a later version as a revision of the earlier bytes. Building again, a strategy that the program [`build-again`](18-command-line.md#build-again) runs, writes each `{document} ⇒ proposition` again with the later version, and a proposition that the later version drops stops following. It also writes `{every proposition} ⇒ document` again with the later version as its conclusion; where the later version states more than the propositions do, a machine does not prove that claim, and the agent writes the propositions that the later version adds and a claim that gives the later version from all of its propositions.
 
 ## Running it on the sample
 
 The repository's [`sample/`](../sample) contains a deploy policy with three contradictions planted, and the seven propositions that a session proposed for the policy. Write every claim of the table into an empty store with `make -C sample ingest`, then run the machines and read the contradictions:
 
 ```sh
-make -C sample ingest STORE=/tmp/policy TAG=policy
-praxis work --store /tmp/policy --tag policy
-praxis query --store /tmp/policy --tag policy contradiction
+make -C sample ingest STORE=/tmp/policy VIEW=policy
+praxis work --store /tmp/policy --view policy
+praxis query --store /tmp/policy --view policy contradiction
 ```
 
 The make target `ingest` adds the what-if machine, `entails`, and `solver` to the named view `policy`, so the document reads accepted in `policy`, which is a what-if for this store. `praxis work` makes about a hundred runs, and each run of `entails` or `solver` asks Claude Haiku and takes about five seconds. The machines prove each check of a proposition against the document and the conflict of the weekday rule with the Saturday deploy:

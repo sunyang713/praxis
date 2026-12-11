@@ -29,7 +29,7 @@ The hexagon is the NOT, assigned to both machines, and each line is an assignmen
 List the contested claims in the named view `what-if`:
 
 ```sh
-praxis query --tag what-if contested
+praxis query --view what-if contested
 ```
 
 A contested NOT is accepted, because it has an accept, so its premises are in a contradiction once they are all accepted. SPEC says "Two counting `sign` actions on a claim, one of exit 0 and one of exit 1, make it contested, and nothing resolves it." Read the traces of the two runs, which `praxis work` printed on its standard error: each trace contains the model's reasons for its machine's exit. Then revise a premise, or stop trusting one of the two machines in your named view.
@@ -47,10 +47,10 @@ A page that states a rule in one place and the conditions under which it does no
 Compare a machine's revision with the earlier machine on the claims that the earlier machine ran on, as [A changed machine](05-machines.md#a-changed-machine) shows. Compare two unrelated machines the same way: trust both in one named view, assign the second machine to the claims of the first, run the work in that named view, and list the contested claims there:
 
 ```sh
-praxis trust --tag compare <first machine> <second machine>
+praxis trust --view compare <first machine> <second machine>
 praxis assign <claim> <second machine>
-praxis work --tag compare
-praxis query --tag compare contested
+praxis work --view compare
+praxis query --view compare contested
 ```
 
 A build of `entails` that asks Claude Opus in place of Claude Haiku, with the same prompt and the same effort, ran this way on 113 claims of the run and gave the same exit as the Haiku build on 112. The one claim on which the two builds differed is the NOT of "Acme's release train has three stages" and "Acme's deploys move through four stages". The Opus build did not prove it, because Opus read the release train and the deploys as two pipelines, which the words never state to be one.

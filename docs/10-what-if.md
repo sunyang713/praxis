@@ -9,16 +9,16 @@ To see what a new claim would lead to, write the claim, assign the what-if machi
 ```sh
 praxis claim "Each node serves 8,000 requests a second"
 praxis assign <the claim> $PREFIX/libexec/praxis/what-if
-praxis trust --tag what-if $PREFIX/libexec/praxis/what-if <each machine of your own named view>
-praxis work --tag what-if
+praxis trust --view what-if $PREFIX/libexec/praxis/what-if <each machine of your own named view>
+praxis work --view what-if
 praxis diff --with what-if
 ```
 
 - `praxis assign` assigns the what-if machine to the claim. Your own named view leaves the what-if machine out, so your own view reads no such assignment.
-- `praxis trust --tag what-if` makes the named view `what-if`, which trusts your key, the machine that asks you, the what-if machine, and the machines named.
-- `praxis work --tag what-if` runs the what-if machine on the claim, then each machine on each claim that the claim's accept makes ready.
+- `praxis trust --view what-if` makes the named view `what-if`, which trusts your key, the machine that asks you, the what-if machine, and the machines named.
+- `praxis work --view what-if` runs the what-if machine on the claim, then each machine on each claim that the claim's accept makes ready.
 - `praxis diff --with what-if` prints what is worse in your own view once you also trust what `what-if` trusts, such as a contradiction that the what-if leads to.
-- `praxis query --tag what-if accepted` lists what is accepted in the what-if.
+- `praxis query --view what-if accepted` lists what is accepted in the what-if.
 
 ## A what-if on a revision
 
@@ -29,8 +29,8 @@ mkdir -p ~/.config/praxis
 ssh-keygen -q -t ed25519 -N "" -C "praxis what-if" -f ~/.config/praxis/what-if-key
 praxis revise --key ~/.config/praxis/what-if-key "The fleet has 10 nodes" --revises px-1
 praxis assign --key ~/.config/praxis/what-if-key <the revision> $PREFIX/libexec/praxis/what-if
-praxis trust --tag what-if ~/.config/praxis/what-if-key.pub $PREFIX/libexec/praxis/what-if <each machine of your own named view>
-praxis work --tag what-if
+praxis trust --view what-if ~/.config/praxis/what-if-key.pub $PREFIX/libexec/praxis/what-if <each machine of your own named view>
+praxis work --view what-if
 praxis diff --with what-if
 ```
 
@@ -43,8 +43,14 @@ Capacity is 100,000
 
 The diff is the what-if's result. Your own named view leaves the what-if's key out, so your own view reads the what-if's revision as one more claim that is not accepted, and the claim that the revision would revise stays current and accepted.
 
-In the named view `what-if`, the assignments of the revised claim apply to the revision too, so `praxis work --tag what-if` runs each of them on the revision. If your own machine is among them, it asks you at the terminal. The claims that name the revised claim are built again by the strategy of building again, run under the what-if's key, as [Revisions](09-revisions.md#the-work-a-revision-starts) describes.
+In the named view `what-if`, the assignments of the revised claim apply to the revision too, so `praxis work --view what-if` runs each of them on the revision. If your own machine is among them, it asks you at the terminal. The claims that name the revised claim are built again by the strategy of building again, run under the what-if's key, as [Revisions](09-revisions.md#the-work-a-revision-starts) describes. `build-again` passes `--key` to each command it runs, so the `revise` actions it writes are the what-if key's, and a name with no file, here `keys`, reads with that key:
+
+```sh
+$PREFIX/libexec/praxis/build-again --key ~/.config/praxis/what-if-key --view keys claiming
+$PREFIX/libexec/praxis/build-again --key ~/.config/praxis/what-if-key --view keys revising
+praxis work --view what-if
+```
 
 ## What stays in the log
 
-Each `sign` that `praxis work --tag what-if` writes for a machine other than the what-if machine stays in the log, on its exact claim, and counts in the view of any agent that trusts that machine and your key.
+Each `sign` that `praxis work --view what-if` writes for a machine other than the what-if machine stays in the log, on its exact claim, and counts in the view of any agent that trusts that machine and your key.

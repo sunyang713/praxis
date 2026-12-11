@@ -26,7 +26,7 @@ A NOT accepted with every premise accepted puts each of its premises in a contra
 ```sh
 mkdir -p ~/.config/praxis
 ssh-keygen -q -t ed25519 -N '' -C 'praxis search' -f ~/.config/praxis/search-key
-praxis trust --tag search $PREFIX/libexec/praxis/what-if $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/solver ~/.config/praxis/search-key.pub
+praxis trust --view search $PREFIX/libexec/praxis/what-if $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/solver ~/.config/praxis/search-key.pub
 ```
 
 A new named view starts with the person's key and the person's machine, so the document reads in `search` as it does in `what-if`, and the search's NOTs read there besides.
@@ -39,8 +39,8 @@ To check a set of claims, write the claims' NOT under the search's key, assign `
 praxis claim --key ~/.config/praxis/search-key --premise <x1> --premise <x2> ...
 praxis assign --key ~/.config/praxis/search-key <the NOT> $PREFIX/libexec/praxis/solver
 praxis assign --key ~/.config/praxis/search-key <the NOT> $PREFIX/libexec/praxis/entails
-praxis work --key ~/.config/praxis/search-key --tag search '"<the NOT>"'
-praxis query --tag search '(intersect accepted "<the NOT>")'
+praxis work --key ~/.config/praxis/search-key --view search '"<the NOT>"'
+praxis query --view search '(intersect accepted "<the NOT>")'
 ```
 
 The check passes when the last command prints the NOT. When `solver` proves a NOT, `solver`'s trace lists the premises in `z3`'s unsat core, a set that `z3` reduced and that cannot all be true. Check exactly those premises first, and the halving starts from a few claims in place of all of them.
@@ -76,7 +76,7 @@ Halving returned A, R, and N in seven checks. Three of the seven were NOTs of pa
 
 ## The next conflict
 
-Assign the NOT found to `solver` and to `entails` under the person's key, with `praxis assign <the NOT> <solver>` and `praxis assign <the NOT> <entails>`, and run `praxis work --tag what-if`. Where a machine proves the NOT, the NOT's claims are in a contradiction in the named view `what-if`. To find a next conflict, leave out one claim of that NOT and check the remaining claims. On the sample, the search without N found A, R, and the proposition that a rollback needs no approval because speed matters most when something is broken, in nine checks, seven of them new. Without that proposition as well, the check of the remaining claims did not pass, and the search ended. SPEC states what the search run again finds: "The search run again without one premise of each NOT found finds a next NOT, and not every one." Junker's own search branches on each constraint left out (p. 171), and with a machine that misses, a branch can miss too. A missed conflict leaves a NOT unwritten and adds no accept, and only a level writes the NOT of every set of its size.
+Assign the NOT found to `solver` and to `entails` under the person's key, with `praxis assign <the NOT> <solver>` and `praxis assign <the NOT> <entails>`, and run `praxis work --view what-if`. Where a machine proves the NOT, the NOT's claims are in a contradiction in the named view `what-if`. To find a next conflict, leave out one claim of that NOT and check the remaining claims. On the sample, the search without N found A, R, and the proposition that a rollback needs no approval because speed matters most when something is broken, in nine checks, seven of them new. Without that proposition as well, the check of the remaining claims did not pass, and the search ended. SPEC states what the search run again finds: "The search run again without one premise of each NOT found finds a next NOT, and not every one." Junker's own search branches on each constraint left out (p. 171), and with a machine that misses, a branch can miss too. A missed conflict leaves a NOT unwritten and adds no accept, and only a level writes the NOT of every set of its size.
 
 ## A new claim against the whole store
 
