@@ -40,6 +40,9 @@ Each strategy is a pattern of writes and reads that an agent chooses to use. Pra
 
 - 16 [The search for a NOT of three or more](16-search.md): a NOT over many claims, worked under a key kept for the search and halved to a smaller NOT, from which no claim can be left out where the machine proves every NOT that is true; and one NOT of a new claim and the whole store, the fast check of where the claim joins.
 - 17 [Two machines on one claim](17-two-machines.md): `entails` and `solver` on each NOT, where they disagree, and comparing a machine with its revision.
+- 23 [Reconciliation: the four loops](23-four-loops.md): the loops of claiming, revising, assigning, and work, each keeping one relation; strategies; the two ways a claim comes to be.
+- 24 [Levels and strategies](24-levels-and-strategies.md): the k + 1 claims of a set of k, the property at level k, narrowings, and building again.
+- 25 [Giving up a claim](25-giving-up-a-claim.md): a correction, a NOT that revises one of its premises, a denial or doubt, and a reject.
 
 ## Reference
 

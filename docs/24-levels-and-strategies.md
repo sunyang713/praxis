@@ -1,0 +1,79 @@
+# Levels and strategies
+
+A set of k claims has k + 1 claims with premises: one for each member as the conclusion of the others, and one NOT of them all. At level k, every k current claims with no premises have their k + 1 claims. A level is a property of the store, and no event starts it: a strategy for a level writes the claims that are missing, and a check lists the sets that lack one. Which levels an agent keeps, and by which strategy, is the agent's own choice, so an agent keeps any set of levels, or none, and changes its strategy when it chooses. A level is exact, a strategy for a level ends, and a narrowing writes fewer claims than a level. [SPEC's section A level](../SPEC.md#a-level) states the design.
+
+```text
+a ──┐
+    ├──► ({a, b}, c) ──► c          a and b give c
+b ──┘
+
+a ──┐
+    ├──► ({a, c}, b) ──► b          a and c give b
+c ──┘
+
+b ──┐
+    ├──► ({b, c}, a) ──► a          b and c give a
+c ──┘
+
+a ──┐
+b ──┼──► ({a, b, c}, none)          a, b, and c are not all true
+c ──┘
+```
+
+The drawing is the set {a, b, c} at level 3, as SPEC draws it: each letter is a claim with a statement, and each pair in parentheses is a claim with premises, written as its premises and its conclusion. The four claims with premises are the 3 + 1 claims of the set. Those that a machine proves are what the three claims give each other, and whether they can all be true.
+
+## The claims of one set
+
+| Level k | The claims of one set | About this many for n claims |
+|---|---|---|
+| 1 | 1: ({c}, none), since a claim with a conclusion and no premises is refused | n |
+| 2 | 3: the three claims of a pair, ({d}, c), ({c}, d), and ({c, d}, none) | 1.5n² |
+| 3 | 4: the drawing above | n³ |
+| k | k + 1 | nᵏ |
+
+Level 1 is the NOT of each claim alone, which a machine proves when it finds the claim untrue: SPEC's refutation. Level 2 is pairing, which [Reconciliation: the four loops](23-four-loops.md#the-loop-of-claiming) draws and [Where a new claim joins](08-joining.md) gives the commands of. The levels are natural, and stopping at one is a cut by cost: a strategy for level k writes about nᵏ claims for n claims, and each claim written is work for each machine assigned to it.
+
+## What is true of a level
+
+- A level is exact: level k is every set of exactly k claims. An agent keeps any set of levels, such as level 2 alone, or levels 1, 2, and 3.
+- One level does not stand in for a lower one. A NOT of two claims is true of every larger set that contains them, but a machine handed many premises can miss what it proves of two.
+- A strategy for a level ends. It reads only claims with no premises and writes only claims with premises, so it never reads what it wrote, and it writes a fixed count of claims for the statements in the store.
+- A level reads every claim that can follow, since a conclusion has no premises.
+- A statement that arrives gives a level more to write. Dividing is statements arriving and no part of a level, and it stops where a machine can prove each part from its context.
+- Dividing and a NOT of many claims each write some of a set's claims: ({p₁ … pₖ}, g) is one of the k + 1 claims of the set of g and its premises, and the NOT of n claims is the NOT of the one set of n.
+- No level writes a NOT of a claim with premises. A statement about what gives what, such as "a does not give c", conflicts with the claim ({a}, c) and with no statement, and an agent writes that NOT by hand. A level that also read the claims whose premises are all statements would end too, and none does.
+- The current claims are read in a view, so a level is true in a view, and each agent's strategy ends on that agent's own.
+- A level pairs a source's own claim as it pairs any claim, since no claim has a type. A strategy that leaves the source's claim out, and lets its propositions stand in its place, is a narrowing.
+
+## A strategy for a level
+
+A strategy for claiming that needs no model is a program outside the core that reads with `query` and writes with `claim`. A claim already in the store gives its id and writes nothing, so the program writes every claim that it wants each time, and two such programs run on one store. A strategy for a level takes these steps:
+
+1. Read, in the agent's view, the current claims with no premises: the query `(minus current (image (converse premise) *))`.
+2. For each set of exactly k of them, write the k + 1 claims of the set: for each member, the claim whose premises are the other members and whose conclusion is that member, and the NOT of all k.
+3. Leave the claims written. Assigning machines to them is the loop of assigning, and running the machines is the loop of work.
+
+The check of a level lists the sets of k current claims with no premises that lack one of their k + 1 claims. A claim with premises is its lines of ids, so the ids of a set's claims follow from the ids of its members, and the check compares them with the claims of the store.
+
+Which machines run on the claims of a level is a choice of the loop of assigning: any machine may be assigned to any claim. A strategy that misses leaves a claim unwritten or not accepted, and never an accept.
+
+## Narrowings
+
+A narrowing writes fewer claims than a level, and is the agent's choice also. Nothing checks what a narrowing left, so a narrowing finds some of what a level finds, at a lower cost:
+
+| Narrowing | Writes | Leaves |
+|---|---|---|
+| [Pairing one new claim](08-joining.md) with each current claim with no premises | The three claims of each pair that contains the new claim | The pairs of two earlier claims |
+| [One NOT of a new claim and the store](16-search.md#a-new-claim-against-the-whole-store) | One NOT, for the search, under a key kept for the search | Every claim that the new claim gives or that gives it, and a conflict that a machine misses among many premises |
+| [Halving a NOT](16-search.md#halving) accepted under the search's key | NOTs only, each smaller than the one before | Each NOT that the search does not reach; the search run again without one premise of each NOT found finds a next NOT, and not every one |
+| A source's own claim left out of pairing | The pairs of the source's propositions | The pairs of the source's claim |
+
+Two narrowings are sound by logic, and an agent may write fewer claims by them: once ({a, b}, none) is accepted, every NOT of a larger set that contains a and b is true and need not be written; and once ({a}, c) is accepted, ({a, x}, c) is true for every x.
+
+## Building again
+
+Building again is the strategy that keeps the store's claims up with its revisions, and it is a strategy for two loops. For claiming, it writes every claim that names a claim with a revision, as a premise or as its conclusion, again with the revision in that claim's place. For revising, it writes a `revise` in which each claim built again revises the claim it was built from. [Revisions](09-revisions.md#the-work-a-revision-starts) states its properties, and [Giving up a claim](25-giving-up-a-claim.md) gives the one case in which it builds nothing: a NOT that revises one of its own premises.
+
+## Keeping no level
+
+An agent that keeps no level writes claims, assigns machines, and runs the work, and Praxis reads its store as it reads any other. A claim is accepted only when a machine that the agent trusts proves it under a key the agent trusts, or when it follows, so no strategy, and no lack of one, makes a claim accepted. What a missing level costs is a NOT unwritten: a conflict among accepted claims that no machine was asked about, and so no contradiction to show.
