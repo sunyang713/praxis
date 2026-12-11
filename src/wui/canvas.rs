@@ -1,6 +1,6 @@
 use super::world::World;
 use super::{badge, badges, encode, escape, line, said, tone};
-use praxis_core::{Term, View as Reconciliation, query};
+use praxis_core::{Term, View, query};
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 
@@ -20,7 +20,7 @@ pub enum Show {
 }
 
 pub struct Scene<'a> {
-    pub tag: &'a str,
+    pub named_view: &'a str,
     pub keep: &'a str,
     pub trail: &'a [String],
     pub me: Option<&'a str>,
@@ -72,12 +72,7 @@ fn size(shape: Shape) -> (i64, i64) {
     }
 }
 
-fn around(
-    read: &Reconciliation,
-    term: String,
-    show: &Show,
-    fold: &Fold,
-) -> Result<Around, Box<dyn Error>> {
+fn around(read: &View, term: String, show: &Show, fold: &Fold) -> Result<Around, Box<dyn Error>> {
     let members = query(read, &term.parse::<Term>()?)?;
     let few = members.len() <= super::FEW;
     let (shown, folded): (Vec<String>, Vec<String>) =
@@ -96,7 +91,7 @@ fn around(
 
 use super::log::stroke;
 
-fn premises(read: &Reconciliation, id: &str) -> Vec<String> {
+fn premises(read: &View, id: &str) -> Vec<String> {
     read.claims.get(id).map_or_else(Vec::new, |entry| {
         read.order
             .iter()
@@ -108,7 +103,7 @@ fn premises(read: &Reconciliation, id: &str) -> Vec<String> {
 
 const DEPTH: usize = 8;
 
-fn beneath(read: &Reconciliation, id: &str) -> (Vec<String>, usize) {
+fn beneath(read: &View, id: &str) -> (Vec<String>, usize) {
     let entry = read.claims.get(id);
     let givers: Vec<String> = read
         .order
@@ -148,7 +143,7 @@ fn beneath(read: &Reconciliation, id: &str) -> (Vec<String>, usize) {
 }
 
 fn rests(
-    read: &Reconciliation,
+    read: &View,
     id: &str,
     above: &BTreeSet<String>,
     href: &dyn Fn(&str) -> String,
@@ -311,7 +306,7 @@ fn curve(a: &Node, b: &Node) -> String {
 }
 
 fn drawn(
-    read: &Reconciliation,
+    read: &View,
     node: &Node,
     changed: &BTreeMap<String, (&'static str, &'static str)>,
 ) -> String {
@@ -392,13 +387,13 @@ fn drawn(
 }
 
 pub fn timed(
-    end: &Reconciliation,
-    read: &Reconciliation,
+    end: &View,
+    read: &View,
     scene: &Scene<'_>,
     name: &str,
 ) -> Result<(String, String), Box<dyn Error>> {
     let Scene {
-        tag,
+        named_view,
         keep,
         trail,
         me,
@@ -422,16 +417,16 @@ pub fn timed(
         .join(",");
     let href = |to: &str| {
         format!(
-            "/claim/{}?tag={}{keep}&trail={}",
+            "/claim/{}?view={}{keep}&trail={}",
             encode(&crate::label(end, to)),
-            encode(tag),
+            encode(named_view),
             encode(&hop)
         )
     };
     let here = format!(
-        "/claim/{}?tag={}{keep}&trail={}",
+        "/claim/{}?view={}{keep}&trail={}",
         encode(&label),
-        encode(tag),
+        encode(named_view),
         encode(&trail.join(","))
     );
     let named = format!("\"{label}\"");
@@ -799,7 +794,7 @@ pub fn timed(
                 .join(", ")
         )
     });
-    let waiting: Vec<String> = crate::unaccepted(read, tag, &id)
+    let waiting: Vec<String> = crate::unaccepted(read, named_view, &id)
         .iter()
         .map(|line| escape(line))
         .collect();
@@ -836,7 +831,7 @@ pub fn timed(
         })
         .collect();
     let machines: String = if assigned.is_empty() {
-        r#"<li class="none">no machine that the tag trusts is assigned to it</li>"#.to_owned()
+        r#"<li class="none">no machine of the named view is assigned to it</li>"#.to_owned()
     } else {
         assigned
             .iter()
@@ -854,7 +849,7 @@ pub fn timed(
                     (false, false, false) => ("◌", "has not run on it"),
                 };
                 let q = encode(&format!("(image (converse assignment) \"{machine}\")"));
-                let tag = encode(tag);
+                let named_view = encode(named_view);
                 let bytes = read
                     .bytes
                     .get(*machine)
@@ -869,7 +864,7 @@ pub fn timed(
                     ""
                 };
                 format!(
-                    r#"<li><a href="/?q={q}&tag={tag}{keep}" title="{bytes}"><code>{abbrev}</code>{mine}</a> <span class="badge"><i>{icon}</i>{words}</span></li>"#
+                    r#"<li><a href="/?q={q}&view={named_view}{keep}" title="{bytes}"><code>{abbrev}</code>{mine}</a> <span class="badge"><i>{icon}</i>{words}</span></li>"#
                 )
             })
             .collect()
@@ -917,7 +912,7 @@ pub fn timed(
         .filter(|(_, around)| !around.shown.is_empty() || around.folded > 0)
         .map(|(title, around)| {
             let q = encode(&around.term);
-            let tag = encode(tag);
+            let named_view = encode(named_view);
             let term = escape(&around.term);
             let count = around.shown.len();
             let rows: String = around.shown.iter().map(|to| row(to)).collect();
@@ -930,7 +925,7 @@ pub fn timed(
                 )
             };
             format!(
-                r#"<section class="links"><h4><span>{title}</span><b>{count}</b><a class="term" href="/?q={q}&tag={tag}{keep}" title="{term}">as a query</a></h4><div class="rows">{rows}</div>{folded}</section>"#
+                r#"<section class="links"><h4><span>{title}</span><b>{count}</b><a class="term" href="/?q={q}&view={named_view}{keep}" title="{term}">as a query</a></h4><div class="rows">{rows}</div>{folded}</section>"#
             )
         })
         .collect();
@@ -953,20 +948,20 @@ pub fn timed(
         .enumerate()
         .map(|(at, crumb)| {
             format!(
-                r#"<a href="/claim/{}?tag={}{keep}&trail={}">{}</a> › "#,
+                r#"<a href="/claim/{}?view={}{keep}&trail={}">{}</a> › "#,
                 encode(crumb),
-                encode(tag),
+                encode(named_view),
                 encode(&trail.get(..at).unwrap_or_default().join(",")),
                 escape(crumb)
             )
         })
         .collect();
-    let back = encode(tag);
+    let back = encode(named_view);
     let tone = tone(&marks);
     let trust = format!(
-        r#"<details class="trustbox"{}><summary>Trust: what the tag {} trusts{}</summary>{panel}</details>"#,
+        r#"<details class="trustbox"{}><summary>Trust: the machines and the keys of the named view {}{}</summary>{panel}</details>"#,
         if keep.is_empty() { "" } else { " open" },
-        escape(tag),
+        escape(named_view),
         if keep.is_empty() { "" } else { ", changed" }
     );
     let (first, then) = if keep.is_empty() {
@@ -977,9 +972,9 @@ pub fn timed(
     use super::log::KEY;
     let reader = if super::source::sources(read).contains(&&id) {
         format!(
-            r#"<p><a class="toggle" href="/source/{}?tag={}{keep}">Read it as a source, beside its propositions</a></p>"#,
+            r#"<p><a class="toggle" href="/source/{}?view={}{keep}">Read it as a source, beside its propositions</a></p>"#,
             encode(&label),
-            encode(tag)
+            encode(named_view)
         )
     } else {
         String::new()
@@ -1023,12 +1018,12 @@ pub fn timed(
             let (class, aside) = if counts {
                 ("", "")
             } else {
-                (" foreign", " · counts in no reading of the tag")
+                (" foreign", " · does not count in the named view")
             };
             format!(
-                r#"<a class="act{class}" href="/claim/{}?tag={}{keep}&at={number}" title="the claim as it stood after action {number}"><span class="n">{number}</span><i>{icon}</i><span class="said">{sentence}{aside}</span></a>"#,
+                r#"<a class="act{class}" href="/claim/{}?view={}{keep}&at={number}" title="the claim as it stood after action {number}"><span class="n">{number}</span><i>{icon}</i><span class="said">{sentence}{aside}</span></a>"#,
                 encode(&label),
-                encode(tag)
+                encode(named_view)
             )
         })
         .collect();
@@ -1041,7 +1036,7 @@ pub fn timed(
     Ok((
         format!("{label} {}", line(read, &id)),
         format!(
-            r#"<nav class="trail"><a href="/?tag={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane{dense}" style="width:{w}px;height:{h}px">{dots}<svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><div class="strip"><div class="scrub"><button type="button" data-step="-1" title="the action before">◀</button><button type="button" class="play">▶ play</button><button type="button" data-step="1" title="the action after">▶</button><input type="range" min="{earliest}" max="{total}" value="{at}" aria-label="the actions read"><span class="at">{at} / {total}</span></div></div><aside class="inspector doc {tone}">{moment}{first}<div class="title"><b class="px">{label}</b>{shown}</div>{stated}{reader}<section class="because"><h3>Why it reads so</h3><p class="reading">{reading}</p><ul>{why}</ul></section>{rested}<details class="drawer"{unfolded}><summary>Linked claims</summary>{listed}{toggle}</details><h3>Machines</h3><ul class="machines">{machines}</ul><h3>History</h3><div class="acts">{history}</div><details class="drawer"><summary>Details</summary><dl class="details"><dt>Number</dt><dd>{label}</dd><dt>Written</dt><dd>{written}</dd><dt>Id</dt><dd><code>{id}</code></dd></dl></details>{then}{KEY}</aside>"#
+            r#"<nav class="trail"><a href="/?view={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane{dense}" style="width:{w}px;height:{h}px">{dots}<svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><div class="strip"><div class="scrub"><button type="button" data-step="-1" title="the action before">◀</button><button type="button" class="play">▶ play</button><button type="button" data-step="1" title="the action after">▶</button><input type="range" min="{earliest}" max="{total}" value="{at}" aria-label="the actions read"><span class="at">{at} / {total}</span></div></div><aside class="inspector doc {tone}">{moment}{first}<div class="title"><b class="px">{label}</b>{shown}</div>{stated}{reader}<section class="because"><h3>Why it reads so</h3><p class="reading">{reading}</p><ul>{why}</ul></section>{rested}<details class="drawer"{unfolded}><summary>Linked claims</summary>{listed}{toggle}</details><h3>Machines</h3><ul class="machines">{machines}</ul><h3>History</h3><div class="acts">{history}</div><details class="drawer"><summary>Details</summary><dl class="details"><dt>Number</dt><dd>{label}</dd><dt>Written</dt><dd>{written}</dd><dt>Id</dt><dd><code>{id}</code></dd></dl></details>{then}{KEY}</aside>"#
         ),
     ))
 }

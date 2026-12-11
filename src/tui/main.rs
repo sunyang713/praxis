@@ -30,7 +30,7 @@ const KEYBOARD: KeyboardEnhancementFlags =
 
 fn work(
     shell: &Shell,
-    tag: &str,
+    named_view: &str,
     claims: &[String],
     trace: mpsc::Sender<Input>,
 ) -> io::Result<File> {
@@ -61,8 +61,8 @@ fn work(
                 |me| vec!["--key".to_owned(), me.file.display().to_string()],
             ))
             .args([
-                "--tag",
-                tag,
+                "--view",
+                named_view,
                 &claims
                     .iter()
                     .map(|claim| format!("\"{claim}\""))
@@ -201,8 +201,12 @@ pub fn main(args: &[String]) -> ExitCode {
                                 |(state, held), claims: Vec<String>| {
                                     let (input, held) = match (state.run(), held) {
                                         (Run::Idle, _) => {
-                                            match work(&shell, state.tag(), &claims, trace.clone())
-                                            {
+                                            match work(
+                                                &shell,
+                                                state.named_view(),
+                                                &claims,
+                                                trace.clone(),
+                                            ) {
                                                 Ok(terminal) => {
                                                     (Input::Started(claims), Some(terminal))
                                                 }

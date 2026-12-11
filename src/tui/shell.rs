@@ -1,6 +1,6 @@
 use super::{Effect, Input, Read, State, Time, Write, update};
 use crate::Person;
-use praxis_core::{Claim, Revision, Store, assign, claim, last, leases, revise, view as reconcile};
+use praxis_core::{Claim, Revision, Store, assign, claim, last, leases, revise};
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::ops::ControlFlow;
@@ -17,35 +17,40 @@ pub struct Shell {
     pub answer: Sender<String>,
 }
 
-pub fn read(store: &Store, shell: &Shell, tag: &str, time: &Time) -> Result<Read, Box<dyn Error>> {
+pub fn read(
+    store: &Store,
+    shell: &Shell,
+    named_view: &str,
+    time: &Time,
+) -> Result<Read, Box<dyn Error>> {
     let (at, leased) = match time {
         Time::Live => (last(store)?, leases(store)?),
         Time::At(action) => (BTreeSet::from([action.clone()]), BTreeSet::new()),
     };
-    let reconciliation = crate::read(
+    let view = crate::read(
         store,
         &at,
         &leased,
-        &crate::trusted(&shell.home, tag, &shell.person)?,
+        &crate::trusted(&shell.home, named_view, &shell.person)?,
     )?;
     let person = shell.person.as_ref().ok().map(|me| me.id.clone());
-    let wide = reconcile(
+    let wide = praxis_core::view(
         store,
         &at,
         &leased,
-        &reconciliation
+        &view
             .order
             .iter()
-            .filter(|id| !reconciliation.claims.contains_key(*id))
-            .chain(&reconciliation.machines)
+            .filter(|id| !view.claims.contains_key(*id))
+            .chain(&view.machines)
             .chain(&person)
             .cloned()
             .collect(),
-        &reconciliation.keys,
+        &view.keys,
     )?;
     Ok(Read {
-        reconciliation,
-        tags: crate::named_views(&shell.home),
+        view,
+        named_views: crate::named_views(&shell.home),
         wide,
         person,
     })
@@ -59,14 +64,14 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
             ..Claim::default()
         };
         let trusted = || crate::Trusted {
-            machines: state.read.reconciliation.machines.clone(),
-            keys: state.read.reconciliation.keys.clone(),
+            machines: state.read.view.machines.clone(),
+            keys: state.read.view.keys.clone(),
         };
-        let tagged = |trusted: &crate::Trusted| {
-            crate::trust(&shell.home, &state.tag, trusted).map(|()| {
+        let kept = |trusted: &crate::Trusted| {
+            crate::trust(&shell.home, &state.named_view, trusted).map(|()| {
                 format!(
-                    "the tag {} trusts {} and {}",
-                    state.tag,
+                    "the named view {} has {} and {}",
+                    state.named_view,
                     crate::plural(trusted.machines.len(), "machine"),
                     crate::plural(trusted.keys.len(), "key")
                 )
@@ -75,7 +80,7 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
         let answer = match pending.next() {
             None => return ControlFlow::Break(Some(state)),
             Some(Effect::Quit) => return ControlFlow::Break(None),
-            Some(Effect::Read(time)) => Some(read(store, shell, &state.tag, &time).map_or_else(
+            Some(Effect::Read(time)) => Some(read(store, shell, &state.named_view, &time).map_or_else(
                 |e| Input::Failed(e.to_string()),
                 |read| Input::Read(Box::new(read)),
             )),
@@ -119,16 +124,16 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                             "assigned {} to {}{}",
                             claims
                                 .iter()
-                                .map(|claim| crate::label(&state.read.reconciliation, claim))
+                                .map(|claim| crate::label(&state.read.view, claim))
                                 .collect::<Vec<_>>()
                                 .join(" "),
                             crate::abbrev(&machine),
-                            if state.read.reconciliation.machines.contains(&machine) {
+                            if state.read.view.machines.contains(&machine) {
                                 String::new()
                             } else {
                                 format!(
-                                    "; the tag {} does not trust it: press T in the machines to trust it",
-                                    state.tag
+                                    "; the named view {} lacks the machine: press T in the machines to trust it",
+                                    state.named_view
                                 )
                             }
                         );
@@ -143,7 +148,7 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                             .map(|member| crate::joined(&named, &member))
                     })
                     .and_then(|named| {
-                        tagged(&crate::joined(&trusted(), &named)).map(|told| (named, told))
+                        kept(&crate::joined(&trusted(), &named)).map(|told| (named, told))
                     })
                     .map_or_else(Input::Failed, |(named, told)| {
                         match named.machines.into_iter().next() {
@@ -153,7 +158,7 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                     }),
             ),
             Some(Effect::Distrust(machine)) => Some(
-                tagged(&crate::parted(
+                kept(&crate::parted(
                     &trusted(),
                     &crate::Trusted {
                         machines: [machine].into(),
@@ -168,7 +173,7 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                 .and_then(|me| {
                     if state
                         .read
-                        .reconciliation
+                        .view
                         .assignment
                         .contains(&(claim.clone(), me.id.clone()))
                     {

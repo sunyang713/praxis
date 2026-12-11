@@ -1,6 +1,6 @@
 use super::world::World;
 use super::{CHANGES, Change, badges, encode, escape, line, said, tone};
-use praxis_core::{Action, Exit, Line, Type, View as Reconciliation, Worse};
+use praxis_core::{Action, Exit, Line, Type, View, Worse};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub fn rim((cx, cy, w, h): (f64, f64, f64, f64), (tx, ty): (f64, f64)) -> (f64, f64) {
@@ -31,12 +31,12 @@ pub enum Edge {
 }
 
 pub struct Moment<'a> {
-    pub tag: &'a str,
+    pub named_view: &'a str,
     pub keep: &'a str,
     pub mine: Option<&'a str>,
     pub world: &'a World,
-    pub end: &'a Reconciliation,
-    pub then: &'a Reconciliation,
+    pub end: &'a View,
+    pub then: &'a View,
     pub changes: &'a [(Change, Worse)],
     pub at: usize,
 }
@@ -64,7 +64,7 @@ pub fn frame(world: &World) -> ((i64, i64), (i64, i64)) {
     )
 }
 
-pub fn stroke(read: &Reconciliation, id: &str) -> &'static str {
+pub fn stroke(read: &View, id: &str) -> &'static str {
     if read
         .sets
         .get("refuting")
@@ -76,7 +76,7 @@ pub fn stroke(read: &Reconciliation, id: &str) -> &'static str {
     }
 }
 
-fn held(read: &Reconciliation, id: &str) -> &'static str {
+fn held(read: &View, id: &str) -> &'static str {
     let marks = badges(read, id);
     let within = |set: &str| marks.iter().any(|mark| mark.0 == set);
     match (within("contested"), within("accepted")) {
@@ -86,7 +86,7 @@ fn held(read: &Reconciliation, id: &str) -> &'static str {
     }
 }
 
-pub fn shade(read: &Reconciliation, from: &str, to: &str, edge: Edge) -> &'static str {
+pub fn shade(read: &View, from: &str, to: &str, edge: Edge) -> &'static str {
     let within = |set: &str, id: &str| {
         read.sets
             .get(set)
@@ -103,7 +103,7 @@ pub fn shade(read: &Reconciliation, from: &str, to: &str, edge: Edge) -> &'stati
     }
 }
 
-fn shape(read: &Reconciliation, id: &str) -> (&'static str, (i64, i64), &'static str) {
+fn shape(read: &View, id: &str) -> (&'static str, (i64, i64), &'static str) {
     match read.claims.get(id) {
         Some(entry) if !entry.premises.is_empty() && entry.conclusion.is_none() => {
             ("rule not", RULE, "⊥")
@@ -113,7 +113,7 @@ fn shape(read: &Reconciliation, id: &str) -> (&'static str, (i64, i64), &'static
     }
 }
 
-pub fn named(read: &Reconciliation, action: &Action) -> BTreeSet<String> {
+pub fn named(read: &View, action: &Action) -> BTreeSet<String> {
     match &action.r#type {
         Type::Claim { claim } | Type::Assign { claim, .. } | Type::Sign { claim, .. } => {
             BTreeSet::from([claim.clone()])
@@ -136,7 +136,7 @@ pub fn named(read: &Reconciliation, action: &Action) -> BTreeSet<String> {
 }
 
 pub fn told(
-    read: &Reconciliation,
+    read: &View,
     action: &Action,
     claim: &dyn Fn(&str) -> String,
 ) -> (&'static str, String) {
@@ -212,8 +212,8 @@ pub fn told(
 }
 
 pub struct Spot<'a> {
-    pub end: &'a Reconciliation,
-    pub then: &'a Reconciliation,
+    pub end: &'a View,
+    pub then: &'a View,
     pub at: (i64, i64),
     pub classes: &'a str,
     pub href: &'a str,
@@ -269,10 +269,7 @@ pub struct Bundle<'a> {
     pub width: i64,
 }
 
-pub fn bundles<'a>(
-    end: &'a Reconciliation,
-    placed: &[(&'a String, (i64, i64))],
-) -> Vec<Bundle<'a>> {
+pub fn bundles<'a>(end: &'a View, placed: &[(&'a String, (i64, i64))]) -> Vec<Bundle<'a>> {
     let joints: Vec<_> = placed
         .iter()
         .filter_map(|&(id, at)| {
@@ -321,7 +318,7 @@ pub fn bundles<'a>(
 }
 
 impl Bundle<'_> {
-    pub fn spot(&self, end: &Reconciliation, then: &Reconciliation, (x, y): (i64, i64)) -> String {
+    pub fn spot(&self, end: &View, then: &View, (x, y): (i64, i64)) -> String {
         let shown = |id: &str| {
             if then.claims.contains_key(id) {
                 stroke(then, id)
@@ -373,7 +370,7 @@ impl Bundle<'_> {
 
 pub fn page(moment: &Moment<'_>) -> (String, String) {
     let Moment {
-        tag,
+        named_view,
         keep,
         mine,
         world,
@@ -389,9 +386,9 @@ pub fn page(moment: &Moment<'_>) -> (String, String) {
     let link = |id: &str| {
         let label = crate::label(end, id);
         format!(
-            r#"<a href="/claim/{}?tag={}{keep}">{}</a>"#,
+            r#"<a href="/claim/{}?view={}{keep}">{}</a>"#,
             encode(&label),
-            encode(tag),
+            encode(named_view),
             escape(&label)
         )
     };
@@ -431,9 +428,9 @@ pub fn page(moment: &Moment<'_>) -> (String, String) {
                 ""
             };
             let href = format!(
-                "/claim/{}?tag={}{keep}",
+                "/claim/{}?view={}{keep}",
                 encode(&crate::label(end, id)),
-                encode(tag)
+                encode(named_view)
             );
             spot(
                 id,
@@ -585,7 +582,7 @@ pub fn page(moment: &Moment<'_>) -> (String, String) {
                 Type::Withdraw { .. } => (None, Some("withdrawal")),
                 Type::Claim { .. } => (None, None),
             };
-            let tagged = escape(tag);
+            let shown = escape(named_view);
             let untrusted = match (
                 what,
                 end.keys.contains(&action.key),
@@ -593,10 +590,10 @@ pub fn page(moment: &Moment<'_>) -> (String, String) {
             ) {
                 (None, ..) | (Some(_), true, true) => String::new(),
                 (Some(what), false, _) => format!(
-                    r#"<p class="note untrusted">This {what} counts in no reading of the tag {tagged}, which does not trust the key <code>{key}</code>.</p>"#
+                    r#"<p class="note untrusted">This {what} does not count in the named view {shown}, whose keys do not include <code>{key}</code>.</p>"#
                 ),
                 (Some(what), true, false) => format!(
-                    r#"<p class="note untrusted">This {what} counts in no reading of the tag {tagged}, which does not trust the machine <code>{}</code>.</p>"#,
+                    r#"<p class="note untrusted">This {what} does not count in the named view {shown}, whose machines do not include <code>{}</code>.</p>"#,
                     machine.map_or_else(String::new, |machine| crate::abbrev(machine))
                 ),
             };
@@ -640,16 +637,16 @@ pub fn page(moment: &Moment<'_>) -> (String, String) {
             let (icon, sentence) = told(end, action, &plain);
             let current = if number == at { " current" } else { "" };
             format!(
-                r#"<a class="act{current}" href="/log?tag={}&at={number}{keep}"><span class="n">{number}</span><i>{icon}</i><span class="said">{sentence}</span></a>"#,
-                encode(tag)
+                r#"<a class="act{current}" href="/log?view={}&at={number}{keep}"><span class="n">{number}</span><i>{icon}</i><span class="said">{sentence}</span></a>"#,
+                encode(named_view)
             )
         })
         .collect();
-    let back = encode(tag);
+    let back = encode(named_view);
     (
         format!("the graph after {at} of {total} actions"),
         format!(
-            r#"<nav class="trail"><a href="/?tag={back}{keep}">the store</a> › <b>the graph</b></nav><div class="canvas"><div class="plane{}" style="width:{w}px;height:{h}px"><svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{spots}</div></div><div class="strip"><div class="scrub"><button type="button" data-step="-1" title="the action before">◀</button><button type="button" class="play">▶ play</button><button type="button" data-step="1" title="the action after">▶</button><input type="range" min="1" max="{total}" value="{at}" aria-label="the actions read"><span class="at">{at} / {total}</span></div></div><aside class="inspector"><h3>The log</h3><p class="note">The log is the store's actions, and no action in it changes. A key signs each action, and a reading is a function of the log and of the machines and keys that the tag trusts. The map reads the store after its first {at} actions, and after the last it is the whole graph as the tag reads it now. Click a count to light its claims on the map. Zoomed out, the map draws a claim's lines when the pointer rests on it, and every line as the view comes in close.</p>{detail}<h3>What it changed</h3>{changed}<h3>Around it</h3><div class="acts">{rows}</div>{KEY}</aside>"#,
+            r#"<nav class="trail"><a href="/?view={back}{keep}">the store</a> › <b>the graph</b></nav><div class="canvas"><div class="plane{}" style="width:{w}px;height:{h}px"><svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{spots}</div></div><div class="strip"><div class="scrub"><button type="button" data-step="-1" title="the action before">◀</button><button type="button" class="play">▶ play</button><button type="button" data-step="1" title="the action after">▶</button><input type="range" min="1" max="{total}" value="{at}" aria-label="the actions read"><span class="at">{at} / {total}</span></div></div><aside class="inspector"><h3>The log</h3><p class="note">The log is the store's actions, and no action in it changes. A key signs each action, and a view is a function of the log and of the machines and the keys an agent trusts; the page reads with those of the named view. The map reads the store after its first {at} actions, and after the last it is the whole graph in that view now. Click a count to light its claims on the map. Zoomed out, the map draws a claim's lines when the pointer rests on it, and every line as the view comes in close.</p>{detail}<h3>What it changed</h3>{changed}<h3>Around it</h3><div class="acts">{rows}</div>{KEY}</aside>"#,
             world.dense()
         ),
     )

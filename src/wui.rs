@@ -6,8 +6,7 @@ mod world;
 
 use canvas::Show;
 use praxis_core::{
-    Cause, Reason, Term, Type, View as Reconciliation, Worse, diff, discover, last, leases, open,
-    query,
+    Cause, Reason, Term, Type, View, Worse, diff, discover, last, leases, open, query,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
@@ -91,9 +90,9 @@ struct Toggled {
 }
 
 struct Seen {
-    read: Reconciliation,
-    base: Option<Reconciliation>,
-    tagged: crate::Trusted,
+    read: View,
+    base: Option<View>,
+    trusted: crate::Trusted,
     last: String,
 }
 
@@ -104,13 +103,13 @@ enum Ended {
 
 struct Page<'a> {
     class: &'a str,
-    tag: &'a str,
+    named_view: &'a str,
     search: &'a str,
     keep: &'a str,
     toggled: &'a Toggled,
     title: String,
     body: String,
-    tagged: &'a dyn Fn(&str) -> String,
+    address: &'a dyn Fn(&str) -> String,
 }
 
 fn options(args: &[String], parsed: Options) -> Result<Options, String> {
@@ -227,7 +226,7 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
             .map(str::to_owned)
             .collect()
     };
-    let tag = param("tag").unwrap_or_else(|| crate::FIRST_VIEW.to_owned());
+    let named_view = param("view").unwrap_or_else(|| crate::FIRST_VIEW.to_owned());
     let toggled = Toggled {
         drop: listed("drop"),
         add: listed("add"),
@@ -247,14 +246,14 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
             let asked = search.clone().unwrap_or_else(|| STATEMENTS.to_owned());
             html(
                 stream,
-                now(served, &tag, &toggled).and_then(|seen| {
+                now(served, &named_view, &toggled).and_then(|seen| {
                     let changes = changes(&seen);
-                    let trust = panel(served, &seen, &tag, &toggled, &changes, &|other| {
-                        format!("/?q={}&tag={}{}", encode(&asked), encode(&tag), kept(other))
+                    let trust = panel(served, &seen, &named_view, &toggled, &changes, &|other| {
+                        format!("/?q={}&view={}{}", encode(&asked), encode(&named_view), kept(other))
                     });
                     let body = listing(
                         &seen.read,
-                        &tag,
+                        &named_view,
                         &keep,
                         &asked,
                         served.me.as_ref().ok().map(|me| me.id.as_str()),
@@ -264,19 +263,19 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                         &seen,
                         &Page {
                             class: "list",
-                            tag: &tag,
+                            named_view: &named_view,
                             search: search.as_deref().unwrap_or_default(),
                             keep: &keep,
                             toggled: &toggled,
                             title: asked.clone(),
                             body: format!(
-                                r#"<details class="trustbox"{}><summary>Trust: what the tag {} trusts{}</summary>{trust}</details>{body}"#,
+                                r#"<details class="trustbox"{}><summary>Trust: the machines and the keys of the named view {}{}</summary>{trust}</details>{body}"#,
                                 if keep.is_empty() { "" } else { " open" },
-                                escape(&tag),
+                                escape(&named_view),
                                 if keep.is_empty() { "" } else { ", changed" }
                             ),
-                            tagged: &|other| {
-                                format!("/?q={}&tag={}", encode(&asked), encode(other))
+                            address: &|other| {
+                                format!("/?q={}&view={}", encode(&asked), encode(other))
                             },
                         },
                     )
@@ -285,14 +284,14 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
         }
         (true, "/log", _) => html(
             stream,
-            now(served, &tag, &toggled).and_then(|seen| {
+            now(served, &named_view, &toggled).and_then(|seen| {
                 let total = seen.read.actions.len();
                 let at = param("at")
                     .and_then(|at| at.parse::<usize>().ok())
                     .map_or(total, |at| at.clamp(1, total.max(1)));
                 let store = open(&served.store)?;
                 let trusted = crate::joined(
-                    &crate::parted(&seen.tagged, &members(&toggled.drop)),
+                    &crate::parted(&seen.trusted, &members(&toggled.drop)),
                     &members(&toggled.add),
                 );
                 let past = |count: usize| {
@@ -311,12 +310,12 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                         past(at)?
                     },
                     base: Some(past(at.saturating_sub(1))?),
-                    tagged: seen.tagged.clone(),
+                    trusted: seen.trusted.clone(),
                     last: seen.last.clone(),
                 };
                 let changes = changes(&moment);
                 let (title, body) = log::page(&log::Moment {
-                    tag: &tag,
+                    named_view: &named_view,
                     keep: &keep,
                     mine: served.me.as_ref().ok().map(|me| me.key.as_str()),
                     world: &world::world(&seen.read),
@@ -330,13 +329,13 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                     &moment,
                     &Page {
                         class: "log",
-                        tag: &tag,
+                        named_view: &named_view,
                         search: "",
                         keep: &keep,
                         toggled: &toggled,
                         title,
                         body,
-                        tagged: &|other| format!("/log?tag={}&at={at}", encode(other)),
+                        address: &|other| format!("/log?view={}&at={at}", encode(other)),
                     },
                 )
             }),
@@ -353,7 +352,7 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
             let show = param("all").map_or(Show::Standing, |_| Show::All);
             html(
                 stream,
-                now(served, &tag, &toggled).and_then(|seen| {
+                now(served, &named_view, &toggled).and_then(|seen| {
                     let changes = changes(&seen);
                     let marks: BTreeMap<String, (&'static str, &'static str)> = changes
                         .iter()
@@ -365,11 +364,11 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                                 .map(|(_, class, _, words)| (worse.claim.clone(), (*class, *words)))
                         })
                         .collect();
-                    let trust = panel(served, &seen, &tag, &toggled, &changes, &|other| {
+                    let trust = panel(served, &seen, &named_view, &toggled, &changes, &|other| {
                         format!(
-                            "/claim/{}?tag={}&trail={}{}",
+                            "/claim/{}?view={}&trail={}{}",
                             encode(&name),
-                            encode(&tag),
+                            encode(&named_view),
                             encode(&trail),
                             kept(other)
                         )
@@ -390,7 +389,7 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                     } else {
                         let store = open(&served.store)?;
                         let trusted = crate::joined(
-                            &crate::parted(&seen.tagged, &members(&toggled.drop)),
+                            &crate::parted(&seen.trusted, &members(&toggled.drop)),
                             &members(&toggled.add),
                         );
                         Some(Seen {
@@ -401,7 +400,7 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                                 &trusted,
                             )?)?,
                             base: None,
-                            tagged: seen.tagged.clone(),
+                            trusted: seen.trusted.clone(),
                             last: seen.last.clone(),
                         })
                     };
@@ -410,7 +409,7 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                         &seen.read,
                         &shown.read,
                         &canvas::Scene {
-                            tag: &tag,
+                            named_view: &named_view,
                             keep: &keep,
                             trail: &crumbs,
                             me: served.me.as_ref().ok().map(|me| me.id.as_str()),
@@ -426,15 +425,15 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                         shown,
                         &Page {
                             class: "claim",
-                            tag: &tag,
+                            named_view: &named_view,
                             search: "",
                             keep: &keep,
                             toggled: &toggled,
                             title,
                             body,
-                            tagged: &|other| {
+                            address: &|other| {
                                 format!(
-                                    "/claim/{}?tag={}&trail={}",
+                                    "/claim/{}?view={}&trail={}",
                                     encode(&name),
                                     encode(other),
                                     encode(&trail)
@@ -447,11 +446,11 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
         }
         (true, "/work", _) => html(
             stream,
-            now(served, &tag, &toggled).and_then(|seen| {
+            now(served, &named_view, &toggled).and_then(|seen| {
                 let scope = param("mine").map_or(work::Scope::All, |_| work::Scope::Mine);
                 let (title, body) = work::page(
                     &seen.read,
-                    &tag,
+                    &named_view,
                     &keep,
                     served.me.as_ref().ok().map(|me| me.id.as_str()),
                     scope,
@@ -461,33 +460,33 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                     &seen,
                     &Page {
                         class: "work",
-                        tag: &tag,
+                        named_view: &named_view,
                         search: "",
                         keep: &keep,
                         toggled: &toggled,
                         title,
                         body,
-                        tagged: &|other| format!("/work?tag={}", encode(other)),
+                        address: &|other| format!("/work?view={}", encode(other)),
                     },
                 )
             }),
         ),
         (true, "/source", _) => html(
             stream,
-            now(served, &tag, &toggled).and_then(|seen| {
-                let (title, body) = source::listing(&seen.read, &tag, &keep);
+            now(served, &named_view, &toggled).and_then(|seen| {
+                let (title, body) = source::listing(&seen.read, &named_view, &keep);
                 shell(
                     served,
                     &seen,
                     &Page {
                         class: "sources",
-                        tag: &tag,
+                        named_view: &named_view,
                         search: "",
                         keep: &keep,
                         toggled: &toggled,
                         title,
                         body,
-                        tagged: &|other| format!("/source?tag={}", encode(other)),
+                        address: &|other| format!("/source?view={}", encode(other)),
                     },
                 )
             }),
@@ -497,21 +496,21 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                 let name = decode(name);
                 html(
                     stream,
-                    now(served, &tag, &toggled).and_then(|seen| {
-                        let (title, body) = source::page(&seen.read, &tag, &keep, &name)?;
+                    now(served, &named_view, &toggled).and_then(|seen| {
+                        let (title, body) = source::page(&seen.read, &named_view, &keep, &name)?;
                         shell(
                             served,
                             &seen,
                             &Page {
                                 class: "sources",
-                                tag: &tag,
+                                named_view: &named_view,
                                 search: "",
                                 keep: &keep,
                                 toggled: &toggled,
                                 title,
                                 body,
-                                tagged: &|other| {
-                                    format!("/source/{}?tag={}", encode(&name), encode(other))
+                                address: &|other| {
+                                    format!("/source/{}?view={}", encode(&name), encode(other))
                                 },
                             },
                         )
@@ -662,10 +661,10 @@ const SETS: [(&str, &str); 9] = [
     ),
 ];
 
-fn named(read: Reconciliation) -> Result<Reconciliation, Box<dyn Error>> {
+fn named(read: View) -> Result<View, Box<dyn Error>> {
     SETS.iter().try_fold(read, |read, (name, text)| {
         let members = query(&read, &text.parse::<Term>()?)?.into_iter().collect();
-        Ok(Reconciliation {
+        Ok(View {
             sets: read
                 .sets
                 .clone()
@@ -677,25 +676,25 @@ fn named(read: Reconciliation) -> Result<Reconciliation, Box<dyn Error>> {
     })
 }
 
-fn now(served: &Served, tag: &str, toggled: &Toggled) -> Result<Seen, Box<dyn Error>> {
+fn now(served: &Served, named_view: &str, toggled: &Toggled) -> Result<Seen, Box<dyn Error>> {
     let store = open(&served.store)?;
     let at = last(&store)?;
     let live = leases(&store)?;
-    let tagged = crate::trusted(&served.home, tag, &served.me)?;
+    let trusted = crate::trusted(&served.home, named_view, &served.me)?;
     let changed = crate::joined(
-        &crate::parted(&tagged, &members(&toggled.drop)),
+        &crate::parted(&trusted, &members(&toggled.drop)),
         &members(&toggled.add),
     );
     let read = named(crate::read(&store, &at, &live, &changed)?)?;
-    let base = if changed == tagged {
+    let base = if changed == trusted {
         None
     } else {
-        Some(named(crate::read(&store, &at, &live, &tagged)?)?)
+        Some(named(crate::read(&store, &at, &live, &trusted)?)?)
     };
     Ok(Seen {
         read,
         base,
-        tagged,
+        trusted,
         last: tip(&at),
     })
 }
@@ -720,7 +719,7 @@ fn changes(seen: &Seen) -> Vec<(Change, Worse)> {
     })
 }
 
-fn caused(read: &Reconciliation, cause: &Cause) -> String {
+fn caused(read: &View, cause: &Cause) -> String {
     let label = |id: &str| crate::label(read, id);
     match cause {
         Cause::Revision { revision, revised } => {
@@ -752,14 +751,14 @@ fn caused(read: &Reconciliation, cause: &Cause) -> String {
 fn panel(
     served: &Served,
     seen: &Seen,
-    tag: &str,
+    named_view: &str,
     toggled: &Toggled,
     changes: &[(Change, Worse)],
     here: &dyn Fn(&Toggled) -> String,
 ) -> String {
     let read = &seen.read;
-    let tagged = entries(&seen.tagged);
-    let tags: Vec<(String, BTreeSet<String>)> = crate::named_views(&served.home)
+    let trusted = entries(&seen.trusted);
+    let named_views: Vec<(String, BTreeSet<String>)> = crate::named_views(&served.home)
         .into_iter()
         .filter_map(|other| {
             crate::trusted(&served.home, &other, &served.me)
@@ -781,16 +780,16 @@ fn panel(
                 })
         })
         .collect();
-    let known: BTreeSet<&String> = tagged
+    let known: BTreeSet<&String> = trusted
         .iter()
-        .chain(tags.iter().flat_map(|(_, set)| set.iter()))
+        .chain(named_views.iter().flat_map(|(_, set)| set.iter()))
         .chain(&named)
         .collect();
     let me = served.me.as_ref().ok();
     let rows: String = known
         .iter()
         .map(|entry| {
-            let on = (tagged.contains(*entry) && !toggled.drop.contains(*entry))
+            let on = (trusted.contains(*entry) && !toggled.drop.contains(*entry))
                 || toggled.add.contains(*entry);
             let flipped = |set: &BTreeSet<String>| -> BTreeSet<String> {
                 if set.contains(*entry) {
@@ -799,7 +798,7 @@ fn panel(
                     set.iter().cloned().chain([(*entry).clone()]).collect()
                 }
             };
-            let next = if tagged.contains(*entry) {
+            let next = if trusted.contains(*entry) {
                 Toggled {
                     drop: flipped(&toggled.drop),
                     add: toggled.add.clone(),
@@ -838,15 +837,15 @@ fn panel(
                 Some(me) if me.key == id => " · your key",
                 Some(_) | None => "",
             };
-            let trusting: Vec<&str> = tags
+            let trusting: Vec<&str> = named_views
                 .iter()
                 .filter(|(_, set)| set.contains(*entry))
                 .map(|(other, _)| other.as_str())
                 .collect();
-            let trusted_by = if trusting.is_empty() {
-                "no tag".to_owned()
+            let among = if trusting.is_empty() {
+                "in no named view".to_owned()
             } else {
-                trusting.join(", ")
+                format!("in the named views {}", trusting.join(", "))
             };
             let says = read
                 .bytes
@@ -859,15 +858,15 @@ fn panel(
             let state = if on { "on" } else { "off" };
             let mark = if on { "✓" } else { "" };
             format!(
-                r#"<a class="member {state}" href="{href}"><span class="box">{mark}</span><span class="what"><span>{kind} <code>{abbrev}</code>{mine}</span><span class="note">{counted} · trusted by {trusted_by}</span>{says}</span></a>"#
+                r#"<a class="member {state}" href="{href}"><span class="box">{mark}</span><span class="what"><span>{kind} <code>{abbrev}</code>{mine}</span><span class="note">{counted} · {among}</span>{says}</span></a>"#
             )
         })
         .collect();
-    let compare: String = tags
+    let compare: String = named_views
         .iter()
-        .filter(|(other, _)| other != tag)
+        .filter(|(other, _)| other != named_view)
         .map(|(other, set)| {
-            let added: BTreeSet<String> = set.difference(&tagged).cloned().collect();
+            let added: BTreeSet<String> = set.difference(&trusted).cloned().collect();
             let href = here(&Toggled {
                 drop: BTreeSet::new(),
                 add: added,
@@ -880,8 +879,10 @@ fn panel(
         String::new()
     } else {
         let href = here(&Toggled::default());
-        let tag = escape(tag);
-        format!(r#"<a class="pill reset" href="{href}">read with the tag {tag} alone</a>"#)
+        let named_view = escape(named_view);
+        format!(
+            r#"<a class="pill reset" href="{href}">read with the named view {named_view} alone</a>"#
+        )
     };
     let listed: String = CHANGES
         .iter()
@@ -896,9 +897,9 @@ fn panel(
                 .map(|worse| {
                     let label = crate::label(read, &worse.claim);
                     let href = format!(
-                        "/claim/{}?tag={}{}",
+                        "/claim/{}?view={}{}",
                         encode(&label),
-                        encode(tag),
+                        encode(named_view),
                         kept(toggled)
                     );
                     let text = escape(&stated(read, seen.base.as_ref(), &worse.claim));
@@ -958,8 +959,8 @@ fn panel(
         .collect();
     let summary = match (seen.base.is_some(), changes.is_empty()) {
         (false, _) => format!(
-            "The page reads the store with the tag {}. Uncheck a machine or a key to read without it, or check one that the tag lacks, and the page shows what the change makes worse and better. No tag changes.",
-            escape(tag)
+            "The page reads the store with the named view {}. Uncheck a machine or a key to read without it, or check one that the named view lacks, and the page shows what the change makes worse and better. No named view changes.",
+            escape(named_view)
         ),
         (true, true) => "This change of trust makes no claim worse or better.".to_owned(),
         (true, false) => {
@@ -972,7 +973,7 @@ fn panel(
     )
 }
 
-fn stated(read: &Reconciliation, base: Option<&Reconciliation>, id: &str) -> String {
+fn stated(read: &View, base: Option<&View>, id: &str) -> String {
     if read.claims.contains_key(id) {
         line(read, id)
     } else {
@@ -1029,7 +1030,7 @@ fn decode(text: &str) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
-fn badges(read: &Reconciliation, id: &str) -> Vec<Reading> {
+fn badges(read: &View, id: &str) -> Vec<Reading> {
     let member = |set: &str| {
         read.sets
             .get(set)
@@ -1054,7 +1055,7 @@ fn badge(&(set, icon, words): &Reading) -> String {
 
 const FEW: usize = 8;
 
-fn pending(read: &Reconciliation, id: &str) -> String {
+fn pending(read: &View, id: &str) -> String {
     let later: Vec<String> = read
         .revises
         .iter()
@@ -1076,7 +1077,7 @@ fn pending(read: &Reconciliation, id: &str) -> String {
     }
 }
 
-fn status(read: &Reconciliation, id: &str, me: Option<&str>) -> Reading {
+fn status(read: &View, id: &str, me: Option<&str>) -> Reading {
     let member = |set: &str| {
         read.sets
             .get(set)
@@ -1126,7 +1127,7 @@ fn status(read: &Reconciliation, id: &str, me: Option<&str>) -> Reading {
     .unwrap_or(READINGS[3])
 }
 
-fn line(read: &Reconciliation, id: &str) -> String {
+fn line(read: &View, id: &str) -> String {
     read.claims.get(id).map_or_else(
         || crate::abbrev(id),
         |entry| {
@@ -1148,7 +1149,7 @@ fn line(read: &Reconciliation, id: &str) -> String {
     )
 }
 
-fn said(read: &Reconciliation, id: &str) -> String {
+fn said(read: &View, id: &str) -> String {
     read.claims.get(id).map_or_else(
         || format!("machine {}", crate::abbrev(id)),
         |entry| {
@@ -1164,7 +1165,7 @@ fn said(read: &Reconciliation, id: &str) -> String {
     )
 }
 
-fn card(read: &Reconciliation, id: &str, href: &str, me: Option<&str>) -> String {
+fn card(read: &View, id: &str, href: &str, me: Option<&str>) -> String {
     let now = status(read, id, me);
     let tone = now.0;
     let label = crate::label(read, id);
@@ -1182,19 +1183,19 @@ fn card(read: &Reconciliation, id: &str, href: &str, me: Option<&str>) -> String
     )
 }
 
-fn machine(read: &Reconciliation, id: &str, tag: &str, keep: &str) -> String {
+fn machine(read: &View, id: &str, named_view: &str, keep: &str) -> String {
     let q = encode(&format!("(image (converse assignment) \"{id}\")"));
-    let tag = encode(tag);
+    let named_view = encode(named_view);
     let abbrev = crate::abbrev(id);
     let counted = escape(&crate::counted(read, id));
     format!(
-        r#"<a class="item machine" href="/?q={q}&tag={tag}{keep}"><span class="head"><span class="px">machine {abbrev}</span></span><span class="text">{counted}</span></a>"#
+        r#"<a class="item machine" href="/?q={q}&view={named_view}{keep}"><span class="head"><span class="px">machine {abbrev}</span></span><span class="text">{counted}</span></a>"#
     )
 }
 
 fn listing(
-    read: &Reconciliation,
-    tag: &str,
+    read: &View,
+    named_view: &str,
     keep: &str,
     asked: &str,
     me: Option<&str>,
@@ -1273,9 +1274,9 @@ fn listing(
             };
             let zero = if counted == 0 { " zero" } else { "" };
             format!(
-                r#"<a class="chip {set}{on}{zero}" href="/?q={}&tag={}{keep}" title="{}"><i>{icon}</i>{words}<b>{counted}</b></a>"#,
+                r#"<a class="chip {set}{on}{zero}" href="/?q={}&view={}{keep}" title="{}"><i>{icon}</i>{words}<b>{counted}</b></a>"#,
                 encode(&narrow),
-                encode(tag),
+                encode(named_view),
                 escape(&narrow)
             )
         })
@@ -1294,14 +1295,14 @@ fn listing(
                     read,
                     id,
                     &format!(
-                        "/claim/{}?tag={}{keep}",
+                        "/claim/{}?view={}{keep}",
                         encode(&crate::label(read, id)),
-                        encode(tag)
+                        encode(named_view)
                     ),
                     me,
                 )
             } else {
-                machine(read, id, tag, keep)
+                machine(read, id, named_view, keep)
             }
         })
         .collect();
@@ -1312,8 +1313,8 @@ fn listing(
 
 fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dyn Error>> {
     let read = &seen.read;
-    let tag = escape(page.tag);
-    let tag_q = encode(page.tag);
+    let named_view = escape(page.named_view);
+    let named_q = encode(page.named_view);
     let keep = page.keep;
     let tiles = COUNTS
         .iter()
@@ -1327,18 +1328,18 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
             let q = encode(term);
             let term = escape(term);
             Ok(format!(
-                r#"<a class="tile {set}{zero}" href="/?q={q}&tag={tag_q}{keep}" title="{term}"><span class="label"><i>{icon}</i>{words}</span><span class="value">{count}</span><span class="term">{term}</span></a>"#
+                r#"<a class="tile {set}{zero}" href="/?q={q}&view={named_q}{keep}" title="{term}"><span class="label"><i>{icon}</i>{words}</span><span class="value">{count}</span><span class="term">{term}</span></a>"#
             ))
         })
         .collect::<Result<String, Box<dyn Error>>>()?;
-    let tags: String = crate::named_views(&served.home)
+    let named_views: String = crate::named_views(&served.home)
         .into_iter()
-        .chain([page.tag.to_owned()])
+        .chain([page.named_view.to_owned()])
         .collect::<BTreeSet<String>>()
         .iter()
         .map(|other| {
-            let on = if other == page.tag { "on" } else { "" };
-            let href = (page.tagged)(other);
+            let on = if other == page.named_view { "on" } else { "" };
+            let href = (page.address)(other);
             let name = escape(other);
             format!(r#"<a class="{on}" href="{href}">{name}</a>"#)
         })
@@ -1358,7 +1359,7 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
         })
         .collect();
     let class = page.class;
-    let views: String = [
+    let tabs: String = [
         ("/", ["list", "claim"], "claims"),
         ("/source", ["sources", "sources"], "sources"),
         ("/log", ["log", "log"], "the graph"),
@@ -1367,7 +1368,7 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
     .iter()
     .map(|(path, classes, words)| {
         let on = if classes.contains(&class) { "on" } else { "" };
-        format!(r#"<a class="{on}" href="{path}?tag={tag_q}{keep}">{words}</a>"#)
+        format!(r#"<a class="{on}" href="{path}?view={named_q}{keep}">{words}</a>"#)
     })
     .collect();
     let title = escape(&page.title);
@@ -1384,12 +1385,12 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} · Praxis</title><link rel="icon" href="/mark.svg"><style>{CSS}</style></head>
 <body class="{class}" data-last="{last}">
-<header><a class="brand" href="/?tag={tag_q}"><span class="mark light">{MARK}</span><span class="mark dark">{MARK_DARK}</span>Praxis</a><nav class="views" aria-label="views">{views}</nav><span class="store" title="{store}"><bdi dir="ltr">{store}</bdi></span>
-<details class="tags"><summary title="the tag whose trust the pages read with"><span>tag</span><b>{tag}</b>{changed}</summary><nav aria-label="tags">{tags}</nav></details>
-<form class="search" action="/" method="get"><input name="q" value="{search}" placeholder="Search the claims, or write a query  ·  press /" autocomplete="off"><input type="hidden" name="tag" value="{tag}">{hidden}</form></header>
+<header><a class="brand" href="/?view={named_q}"><span class="mark light">{MARK}</span><span class="mark dark">{MARK_DARK}</span>Praxis</a><nav class="tabs" aria-label="tabs">{tabs}</nav><span class="store" title="{store}"><bdi dir="ltr">{store}</bdi></span>
+<details class="named-views"><summary title="the named view whose machines and keys the pages read with"><span>named view</span><b>{named_view}</b>{changed}</summary><nav aria-label="named views">{named_views}</nav></details>
+<form class="search" action="/" method="get"><input name="q" value="{search}" placeholder="Search the claims, or write a query  ·  press /" autocomplete="off"><input type="hidden" name="view" value="{named_view}">{hidden}</form></header>
 <nav class="tiles" aria-label="counts">{tiles}</nav>
 <main>{body}</main>
-<footer><p class="legend">{legend}</p><p>The tag {tag} reads this store. Each count is a query: point at a count to read its query, and click it to list its claims. Each claim links to its own page, and the page reloads when the store changes.</p></footer>
+<footer><p class="legend">{legend}</p><p>The pages read this store with the named view {named_view}. Each count is a query: point at a count to read its query, and click it to list its claims. Each claim links to its own page, and the page reloads when the store changes.</p></footer>
 <script>{SCRIPT}</script></body></html>"#
     ))
 }
@@ -1537,7 +1538,7 @@ const go = (url, push) =>
       const sized = plane.style.width === fresh.style.width && plane.style.height === fresh.style.height;
       const before = camera(plane);
       const playing = button() !== null && button().dataset.on === "1";
-      ["header .views", "header .tags", ".tiles", ".trail", ".inspector", "main > .strip"].forEach((selector) => swap(next, selector));
+      ["header .tabs", "header .named-views", ".tiles", ".trail", ".inspector", "main > .strip"].forEach((selector) => swap(next, selector));
       if (playing && button() !== null) {
         button().dataset.on = "1";
         button().textContent = "❚❚ pause";
@@ -1668,7 +1669,7 @@ const sync = () => {
           }
         });
         spread(plane);
-        ["header .tags", ".tiles", ".inspector", ".scrub .at"].forEach((selector) => swap(next, selector));
+        ["header .named-views", ".tiles", ".inspector", ".scrub .at"].forEach((selector) => swap(next, selector));
         pick();
         document.title = next.title;
         history.replaceState(null, "", address(at));
@@ -1720,7 +1721,7 @@ const light = (key) => {
   }
 };
 document.addEventListener("click", (event) => {
-  document.querySelectorAll("details.tags[open]").forEach((menu) => {
+  document.querySelectorAll("details.named-views[open]").forEach((menu) => {
     if (!menu.contains(event.target)) menu.open = false;
   });
 });
@@ -1739,10 +1740,10 @@ const open = (href) => {
 };
 const suggest = () => {
   const text = search.value.trim();
-  const tag = document.querySelector(".search input[name=tag]").value;
+  const named = document.querySelector(".search input[name=view]").value;
   if (text === "") found.replaceChildren();
   else
-    fetch(`/?q=${encodeURIComponent(text)}&tag=${encodeURIComponent(tag)}`)
+    fetch(`/?q=${encodeURIComponent(text)}&view=${encodeURIComponent(named)}`)
       .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status)))))
       .then((html) => {
         const next = new DOMParser().parseFromString(html, "text/html");
@@ -2013,22 +2014,22 @@ header { display: flex; gap: 16px; align-items: center; padding: 10px 22px; bord
 @media (prefers-color-scheme: dark) { .mark.light { display: none; } .mark.dark { display: block; } }
 .store { flex: 0 1 auto; min-width: 0; max-width: 26ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   direction: rtl; color: var(--muted); font: 11px var(--mono); }
-.views { display: flex; gap: 2px; flex: none; padding: 2px; border-radius: 9px; background: var(--surface); border: 1px solid var(--hair); }
-.views a { padding: 2px 10px; border-radius: 7px; color: var(--muted); font-size: 12px; white-space: nowrap; }
-.views a:hover { color: var(--ink); }
-.views a.on { background: var(--ink); color: var(--paper); }
-.tags { position: relative; flex: none; }
-.tags summary { display: flex; gap: 6px; align-items: center; padding: 3px 10px; border-radius: 8px; border: 1px solid var(--hair);
+.tabs{ display: flex; gap: 2px; flex: none; padding: 2px; border-radius: 9px; background: var(--surface); border: 1px solid var(--hair); }
+.tabsa { padding: 2px 10px; border-radius: 7px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.tabsa:hover { color: var(--ink); }
+.tabsa.on { background: var(--ink); color: var(--paper); }
+.named-views { position: relative; flex: none; }
+.named-views summary { display: flex; gap: 6px; align-items: center; padding: 3px 10px; border-radius: 8px; border: 1px solid var(--hair);
   background: var(--surface); cursor: pointer; list-style: none; font-size: 12px; }
-.tags summary::-webkit-details-marker { display: none; }
-.tags summary::after { content: "▾"; color: var(--muted); font-size: 10px; }
-.tags summary span { color: var(--muted); }
-.tags summary:hover, .tags[open] summary { border-color: var(--ink); }
-.tags nav { position: absolute; top: calc(100% + 6px); left: 0; z-index: 10; display: grid; min-width: 180px; padding: 5px;
+.named-views summary::-webkit-details-marker { display: none; }
+.named-views summary::after { content: "▾"; color: var(--muted); font-size: 10px; }
+.named-views summary span { color: var(--muted); }
+.named-views summary:hover, .named-views[open] summary { border-color: var(--ink); }
+.named-views nav { position: absolute; top: calc(100% + 6px); left: 0; z-index: 10; display: grid; min-width: 180px; padding: 5px;
   border-radius: 10px; background: var(--surface); border: 1px solid var(--hair); box-shadow: 0 12px 30px var(--lift); }
-.tags nav a { padding: 4px 10px; border-radius: 6px; color: var(--ink); font-size: 12.5px; }
-.tags nav a:hover { background: var(--paper); }
-.tags nav a.on { background: var(--ink); color: var(--paper); }
+.named-views nav a { padding: 4px 10px; border-radius: 6px; color: var(--ink); font-size: 12.5px; }
+.named-views nav a:hover { background: var(--paper); }
+.named-views nav a.on { background: var(--ink); color: var(--paper); }
 .changed { margin-left: 4px; padding: 1px 9px; border-radius: 999px; font-size: 11px; color: var(--ink);
   background: color-mix(in srgb, var(--warning) 30%, transparent); border: 1px solid var(--warning); }
 .search { position: relative; margin-left: auto; flex: 0 1 440px; }

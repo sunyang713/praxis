@@ -1,5 +1,5 @@
 use super::{SETS, encode, escape, said};
-use praxis_core::View as Reconciliation;
+use praxis_core::View;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
@@ -11,7 +11,7 @@ const LANES: [(&str, &str, &str); 5] = [
     (
         "no-machine",
         "No machine",
-        "Not accepted, and no machine that the tag trusts is assigned to it. An agent assigns one, or writes premises that give it.",
+        "Not accepted, and no machine of the named view is assigned to it. An agent assigns one, or writes premises that give it.",
     ),
     (
         "waiting",
@@ -36,18 +36,18 @@ const LANES: [(&str, &str, &str); 5] = [
 ];
 
 pub fn page(
-    read: &Reconciliation,
-    tag: &str,
+    read: &View,
+    named_view: &str,
     keep: &str,
     mine: Option<&str>,
     scope: Scope,
 ) -> (String, String) {
-    let tagged = encode(tag);
+    let named_q = encode(named_view);
     let accepted = read.sets.get("accepted");
     let link = |id: &str| {
         let label = crate::label(read, id);
         format!(
-            r#"<a href="/claim/{}?tag={tagged}{keep}">{}</a>"#,
+            r#"<a href="/claim/{}?view={named_q}{keep}">{}</a>"#,
             encode(&label),
             escape(&label)
         )
@@ -117,7 +117,7 @@ pub fn page(
                     };
                     let text = said(read, id);
                     format!(
-                        r#"<article class="job"><div class="head"><a class="px" href="/claim/{}?tag={tagged}{keep}">{label}</a><span class="machines">{machines}</span></div><p class="text">{text}</p>{waits}</article>"#,
+                        r#"<article class="job"><div class="head"><a class="px" href="/claim/{}?view={named_q}{keep}">{label}</a><span class="machines">{machines}</span></div><p class="text">{text}</p>{waits}</article>"#,
                         encode(&label)
                     )
                 })
@@ -138,16 +138,16 @@ pub fn page(
     let filter = match (mine, scope) {
         (None, _) => String::new(),
         (Some(_), Scope::All) => format!(
-            r#"<a class="toggle" href="/work?tag={tagged}{keep}&mine=1">Only the work of your machine</a>"#
+            r#"<a class="toggle" href="/work?view={named_q}{keep}&mine=1">Only the work of your machine</a>"#
         ),
         (Some(_), Scope::Mine) => {
-            format!(r#"<a class="toggle" href="/work?tag={tagged}{keep}">All the work</a>"#)
+            format!(r#"<a class="toggle" href="/work?view={named_q}{keep}">All the work</a>"#)
         }
     };
     (
         "the work".to_owned(),
         format!(
-            r#"<nav class="trail"><a href="/?tag={tagged}{keep}">the store</a> › <b>the work</b></nav><div class="intro"><p class="note">A claim that is not accepted is work to do, and work is one run of a machine on a claim. No queue exists: each lane below is a reading of the log, as accepted is, and {done} claims are accepted and done. Point at a lane's name to read its query.</p>{filter}</div><div class="board">{lanes}</div>"#
+            r#"<nav class="trail"><a href="/?view={named_q}{keep}">the store</a> › <b>the work</b></nav><div class="intro"><p class="note">A claim that is not accepted is work to do, and work is one run of a machine on a claim. No queue exists: each lane below is a reading of the log, as accepted is, and {done} claims are accepted and done. Point at a lane's name to read its query.</p>{filter}</div><div class="board">{lanes}</div>"#
         ),
     )
 }

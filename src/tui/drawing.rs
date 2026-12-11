@@ -2,7 +2,7 @@ use super::{
     CLAIMS, Drawn, FIELDS, KEYS, Mode, Pane, Purpose, RENDERINGS, Shift, State, Time, active,
     directed, screen, shapes, side,
 };
-use praxis_core::{Action, Relation, Set, Term, Type, View as Reconciliation, query};
+use praxis_core::{Action, Relation, Set, Term, Type, View, query};
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::{Constraint, Layout, Margin, Rect};
@@ -33,14 +33,13 @@ fn ended(exit: praxis_core::Exit) -> &'static str {
 }
 
 fn words(state: &State, member: &str) -> (&'static str, Color, &'static str) {
-    let reconciliation = &state.read.reconciliation;
+    let view = &state.read.view;
     let among = |set: &str| {
-        reconciliation
-            .sets
+        view.sets
             .get(set)
             .is_some_and(|members| members.contains(member))
     };
-    if reconciliation.claims.contains_key(member) {
+    if view.claims.contains_key(member) {
         let (truth, color) = TRUTH
             .iter()
             .find(|(set, _)| among(set))
@@ -53,7 +52,7 @@ fn words(state: &State, member: &str) -> (&'static str, Color, &'static str) {
         )
     } else {
         (
-            if reconciliation.machines.contains(member) {
+            if view.machines.contains(member) {
                 "trusted"
             } else {
                 ""
@@ -81,11 +80,7 @@ fn widths<'a>(state: &State, members: impl Iterator<Item = &'a str>) -> (usize, 
 
 fn labelled<'a>(state: &State, members: impl Iterator<Item = &'a str>) -> usize {
     members
-        .map(|member| {
-            crate::label(&state.read.reconciliation, member)
-                .chars()
-                .count()
-        })
+        .map(|member| crate::label(&state.read.view, member).chars().count())
         .max()
         .unwrap_or(0)
 }
@@ -200,7 +195,7 @@ fn wrapped(spans: &[Span<'static>], width: usize) -> Vec<Vec<Span<'static>>> {
 fn label(state: &State, member: &str) -> Span<'static> {
     let (_, color, _) = words(state, member);
     Span::styled(
-        crate::label(&state.read.reconciliation, member),
+        crate::label(&state.read.view, member),
         if state.focused.contains(member) {
             CHOSEN.fg(color)
         } else {
@@ -214,7 +209,7 @@ fn tail(
     member: &str,
     (placed, wired): (&BTreeSet<(String, String)>, &BTreeSet<String>),
 ) -> Vec<Span<'static>> {
-    let reconciliation = &state.read.reconciliation;
+    let view = &state.read.view;
     let wide = &state.read.wide;
     let counted = |pairs: &BTreeSet<(String, String)>, noun: &str| {
         let count = pairs.iter().filter(|(_, by)| by == member).count();
@@ -227,7 +222,7 @@ fn tail(
             }
         )
     };
-    reconciliation.claims.get(member).map_or_else(
+    view.claims.get(member).map_or_else(
         || {
             vec![Span::raw(format!(
                 "{} {} {}",
@@ -237,7 +232,7 @@ fn tail(
             ))]
         },
         |entry| {
-            let premises = reconciliation
+            let premises = view
                 .order
                 .iter()
                 .filter(|id| entry.premises.contains(*id))
@@ -284,37 +279,33 @@ fn tail(
 }
 
 fn said(state: &State, claim: &str) -> Vec<Span<'static>> {
-    let reconciliation = &state.read.reconciliation;
-    reconciliation
-        .claims
-        .get(claim)
-        .map_or_else(Vec::new, |entry| {
-            if entry.premises.is_empty() {
-                vec![Span::raw(
-                    String::from_utf8_lossy(&entry.statement).into_owned(),
-                )]
-            } else {
-                reconciliation
-                    .order
-                    .iter()
-                    .filter(|id| entry.premises.contains(*id))
-                    .enumerate()
-                    .flat_map(|(at, id)| {
-                        [
-                            Span::styled(if at == 0 { "" } else { " ∧ " }, DIM),
-                            Span::raw(super::stated(reconciliation, id)),
-                        ]
-                    })
-                    .chain([
-                        Span::styled(" → ", DIM),
-                        entry.conclusion.as_ref().map_or_else(
-                            || Span::styled("⊥", DIM),
-                            |conclusion| Span::raw(super::stated(reconciliation, conclusion)),
-                        ),
-                    ])
-                    .collect()
-            }
-        })
+    let view = &state.read.view;
+    view.claims.get(claim).map_or_else(Vec::new, |entry| {
+        if entry.premises.is_empty() {
+            vec![Span::raw(
+                String::from_utf8_lossy(&entry.statement).into_owned(),
+            )]
+        } else {
+            view.order
+                .iter()
+                .filter(|id| entry.premises.contains(*id))
+                .enumerate()
+                .flat_map(|(at, id)| {
+                    [
+                        Span::styled(if at == 0 { "" } else { " ∧ " }, DIM),
+                        Span::raw(super::stated(view, id)),
+                    ]
+                })
+                .chain([
+                    Span::styled(" → ", DIM),
+                    entry.conclusion.as_ref().map_or_else(
+                        || Span::styled("⊥", DIM),
+                        |conclusion| Span::raw(super::stated(view, conclusion)),
+                    ),
+                ])
+                .collect()
+        }
+    })
 }
 
 fn expansion(
@@ -324,10 +315,9 @@ fn expansion(
     path: &BTreeSet<String>,
     room: usize,
 ) -> (Vec<Span<'static>>, usize) {
-    let reconciliation = (state.here.read)(&state.read);
+    let view = (state.here.read)(&state.read);
     let clause = |id: &str| {
-        reconciliation
-            .claims
+        view.claims
             .get(id)
             .is_some_and(|entry| !entry.premises.is_empty())
     };
@@ -341,7 +331,7 @@ fn expansion(
     let within: BTreeSet<String> = path.iter().cloned().chain([member.to_owned()]).collect();
     let joint = if clause(member) { " ∧ " } else { " ∨ " };
     query(
-        reconciliation,
+        view,
         &Term::Set(Set::Image(
             relation.clone(),
             Box::new(Set::Literal(member.to_owned())),
@@ -444,7 +434,7 @@ fn reference(
     .collect()
 }
 
-fn paired(wide: &Reconciliation, pair: &(String, String)) -> String {
+fn paired(wide: &View, pair: &(String, String)) -> String {
     let signed: Vec<&str> = [("accept", &wide.accept), ("reject", &wide.reject)]
         .into_iter()
         .filter(|(_, pairs)| pairs.contains(pair))
@@ -463,7 +453,7 @@ fn paired(wide: &Reconciliation, pair: &(String, String)) -> String {
 }
 
 fn crossed(
-    wide: &Reconciliation,
+    wide: &View,
     pairs: &BTreeSet<(String, String)>,
     from: &str,
     to: &str,
@@ -522,7 +512,7 @@ fn field(label: String, rows: Vec<Detail>) -> Vec<Detail> {
 }
 
 pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
-    let reconciliation = &state.read.reconciliation;
+    let view = &state.read.view;
     let wide = &state.read.wide;
     let text = |line: Vec<Span<'static>>| Detail {
         label: String::new(),
@@ -540,7 +530,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
     };
     let tallied = |pair: &(String, String)| Span::raw(format!(" {:<9}", paired(wide, pair)));
     let near = side(&state.read, member);
-    let assigns: BTreeSet<String> = reconciliation
+    let assigns: BTreeSet<String> = view
         .actions
         .iter()
         .filter(|action| {
@@ -553,21 +543,16 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
         .collect();
     [refer(member, Vec::new(), Vec::new())]
         .into_iter()
-        .chain(
-            reconciliation
-                .claims
-                .get(member)
-                .map_or_else(Vec::new, |entry| {
-                    if entry.premises.is_empty() {
-                        String::from_utf8_lossy(&entry.statement)
-                            .lines()
-                            .map(|line| text(vec![Span::raw(line.to_owned())]))
-                            .collect()
-                    } else {
-                        vec![text(said(state, member))]
-                    }
-                }),
-        )
+        .chain(view.claims.get(member).map_or_else(Vec::new, |entry| {
+            if entry.premises.is_empty() {
+                String::from_utf8_lossy(&entry.statement)
+                    .lines()
+                    .map(|line| text(vec![Span::raw(line.to_owned())]))
+                    .collect()
+            } else {
+                vec![text(said(state, member))]
+            }
+        }))
         .chain([Detail {
             label: String::new(),
             lead: Vec::new(),
@@ -586,11 +571,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                     let within = shape.from == shape.to;
                     let reached = |relation: Relation| -> Vec<String> {
                         query(
-                            if within && near == CLAIMS {
-                                reconciliation
-                            } else {
-                                wide
-                            },
+                            if within && near == CLAIMS { view } else { wide },
                             &Term::Set(Set::Image(
                                 relation,
                                 Box::new(Set::Literal(member.to_owned())),
@@ -639,8 +620,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
         )
         .chain(field(
             "sign".to_owned(),
-            reconciliation
-                .actions
+            view.actions
                 .iter()
                 .rev()
                 .filter_map(|action| match &action.r#type {
@@ -657,8 +637,8 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                         vec![
                             Span::raw(format!(" {:<10}", ended(*exit))),
                             Span::raw(
-                                if reconciliation.machines.contains(machine)
-                                    && reconciliation.keys.contains(&action.key)
+                                if view.machines.contains(machine)
+                                    && view.keys.contains(&action.key)
                                 {
                                     " counts"
                                 } else {
@@ -676,17 +656,10 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                 .collect(),
         ))
         .chain({
-            let accepted = reconciliation
-                .sets
-                .get("accepted")
-                .cloned()
-                .unwrap_or_default();
-            match (
-                reconciliation.claims.contains_key(member),
-                accepted.contains(member),
-            ) {
+            let accepted = view.sets.get("accepted").cloned().unwrap_or_default();
+            match (view.claims.contains_key(member), accepted.contains(member)) {
                 (true, true) => {
-                    let held = praxis_core::provenance(reconciliation, &accepted, member);
+                    let held = praxis_core::provenance(view, &accepted, member);
                     field(
                         "accepted by".to_owned(),
                         held.keys
@@ -714,7 +687,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                     ))
                     .chain(field(
                         "depends on".to_owned(),
-                        crate::without(reconciliation, member)
+                        crate::without(view, member)
                             .into_iter()
                             .flat_map(|(which, claims)| {
                                 claims
@@ -735,22 +708,18 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                 (true, false) => Vec::new(),
                 (false, _) => field(
                     "accepts and rejects".to_owned(),
-                    vec![text(vec![Span::raw(crate::counted(
-                        reconciliation,
-                        member,
-                    ))])],
+                    vec![text(vec![Span::raw(crate::counted(view, member))])],
                 ),
             }
         })
         .chain(field(
             "history".to_owned(),
-            reconciliation
-                .actions
+            view.actions
                 .iter()
                 .filter(|action| match &action.r#type {
                     Type::Claim { claim: made } => {
                         made == member
-                            || reconciliation.claims.get(made).is_some_and(|entry| {
+                            || view.claims.get(made).is_some_and(|entry| {
                                 entry.premises.contains(member)
                                     || entry.conclusion.as_deref() == Some(member)
                             })
@@ -1013,7 +982,7 @@ impl Widget for &State {
         ])
         .areas(list);
         let screen = screen(self);
-        let reconciliation = &self.read.reconciliation;
+        let view = &self.read.view;
         let shown = active(self);
         let mark = match self.pane {
             Pane::List => CURSOR,
@@ -1128,15 +1097,14 @@ impl Widget for &State {
             .unwrap_or_else(|| tabs((1, 1, 1)))
             .render(bar, buf);
         let clock: Vec<Span<'static>> = [
-            Span::styled(" , . tag ", DIM),
-            Span::styled(self.tag.clone(), CHOSEN),
+            Span::styled(" , . named view ", DIM),
+            Span::styled(self.named_view.clone(), CHOSEN),
             Span::styled("  [ ] ", DIM),
             Span::styled(
                 match &self.time {
                     Time::Live => format!(
                         "live {}",
-                        reconciliation
-                            .actions
+                        view.actions
                             .last()
                             .map_or_else(|| "empty".to_owned(), |action| crate::abbrev(&action.id))
                     ),
@@ -1153,8 +1121,7 @@ impl Widget for &State {
         ]
         .into_iter()
         .chain(
-            reconciliation
-                .actions
+            view.actions
                 .iter()
                 .find(|entry| Time::At(entry.id.clone()) == self.time)
                 .into_iter()
@@ -1300,7 +1267,7 @@ impl Widget for &State {
                             let state_words = ledger(self, member, size);
                             let indent = span(&lead);
                             let within = room.saturating_sub(indent + span(&state_words));
-                            let said = if reconciliation.claims.contains_key(member) {
+                            let said = if view.claims.contains_key(member) {
                                 said(self, member)
                             } else {
                                 tail(self, member, (&whole, &unwired))
@@ -1392,7 +1359,7 @@ impl Widget for &State {
                             members
                                 .iter()
                                 .map(|member| crossed(wide, pairs, member, id, &word).len())
-                                .chain([crate::label(reconciliation, id).chars().count()])
+                                .chain([crate::label(view, id).chars().count()])
                                 .max()
                                 .unwrap_or(0)
                                 + 1,
@@ -1651,7 +1618,7 @@ impl Widget for &State {
             .map(|row| row.label.chars().count())
             .max()
             .unwrap_or(0);
-        let claimed = |id: &str| reconciliation.claims.contains_key(id);
+        let claimed = |id: &str| view.claims.contains_key(id);
         let referred: Vec<&str> = details
             .iter()
             .filter_map(|row| match &row.content {
@@ -1752,7 +1719,7 @@ impl Widget for &State {
         let assigning = self
             .assigning
             .iter()
-            .map(|claim| crate::label(reconciliation, claim))
+            .map(|claim| crate::label(view, claim))
             .collect::<Vec<_>>()
             .join(" ");
         let right = if matches!(self.mode, Mode::Normal) {
@@ -1762,8 +1729,8 @@ impl Widget for &State {
                     .zip(screen.columns.get(screen.column))
                     .map(|(row, column)| {
                         let held = crossed(&self.read.wide, pairs, &row, column, &word);
-                        let from = crate::label(reconciliation, &row);
-                        let to = crate::label(reconciliation, column);
+                        let from = crate::label(view, &row);
+                        let to = crate::label(view, column);
                         let rest = if held == word {
                             tail(self, column, (&whole, &unwired))
                                 .iter()
@@ -1825,10 +1792,10 @@ impl Widget for &State {
                             ),
                             Purpose::Claim => "new claim".to_owned(),
                             Purpose::Revise { claim } => {
-                                format!("revise {}", crate::label(reconciliation, claim))
+                                format!("revise {}", crate::label(view, claim))
                             }
                             Purpose::Trust =>
-                                format!("trust in the tag {} the machine files, by path", self.tag),
+                                format!("trust in the named view {} the machine files, by path", self.named_view),
                             Purpose::Assign => {
                                 format!("assign {assigning} to the machine file, by path")
                             }

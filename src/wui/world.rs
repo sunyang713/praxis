@@ -1,4 +1,4 @@
-use praxis_core::{Line, Type, View as Reconciliation};
+use praxis_core::{Line, Type, View};
 use std::collections::BTreeMap;
 
 const LENGTH: f64 = 250.0;
@@ -85,7 +85,7 @@ fn tied(pairs: &[(usize, usize)], at: usize, from: Tie, to: Tie) -> Vec<(usize, 
         .collect()
 }
 
-pub fn world(read: &Reconciliation) -> World {
+pub fn world(read: &View) -> World {
     let ids: Vec<&String> = read
         .order
         .iter()
