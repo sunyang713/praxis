@@ -3,9 +3,9 @@ name: write
 description: Write claims and assignments to a Praxis store with the Praxis MCP server's query and mutate tools, and set each new claim against the claims in the store. Use when the person asks to put a claim of their own into Praxis, when the session learns or decides something worth keeping, to break a claim into premises, to bring a repository's code into a store, or to hydrate a store.
 ---
 
-# The loop of writing
+# The loop of claiming
 
-Your writing accepts nothing. A claim that you write is accepted only when a machine assigned to the claim proves it under a key that the reading tag trusts, or when the claim follows from accepted claims. A claim is a statement in a store, or a claim with premises, which states that its premises give its conclusion, and a machine is a program that runs on a claim and proves the claim or does not. Work backward from the person's own claim: write premises that give the claim, and assign each claim a machine that can prove it, so that the claims that no machine has proved are the work still to do. `mutate` writes claims, revisions, and assignments, and `praxis work` runs the machines; the skill `work` runs `praxis work` in your shell.
+Your writing accepts nothing. A claim that you write is accepted only when a machine assigned to the claim proves it under a key that the reading agent trusts, or when the claim follows from accepted claims. A claim is a statement in a store, or a claim with premises, which states that its premises give its conclusion, and a machine is a program that runs on a claim and proves the claim or does not. Work backward from the person's own claim: write premises that give the claim, and assign each claim a machine that can prove it, so that the claims that no machine has proved are the work still to do. `mutate` writes claims, revisions, and assignments, and `praxis work` runs the machines; the skill `work` runs `praxis work` in your shell.
 
 ```mermaid
 flowchart TD
@@ -77,4 +77,4 @@ The machines are files in the install's folder `libexec/praxis/`; pass a machine
 | `oracle` | `libexec/praxis/oracle` | any claim, by asking a model about the statements alone; it proves a claim only when the model is sure |
 | the person's machine | none: the hash in each reply's first line | any claim, by showing the claim to the person at a terminal and asking |
 
-`mutate` writes an assignment to a machine that the person's tag does not trust, and the reply names the machine. `praxis work` runs the machine once the tag trusts it, so ask the person with the tool `trust`, `trust {trust: ["<the machine>"]}`, which shows the person a dialog and changes the tag only when the person accepts.
+`mutate` writes an assignment to a machine that the person's named view lacks, and the reply names the machine. `praxis work` runs the machine once the named view has it, so ask the person with the tool `trust`, `trust {trust: ["<the machine>"]}`, which shows the person a dialog and changes the named view only when the person accepts.

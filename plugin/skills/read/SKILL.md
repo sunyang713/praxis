@@ -5,7 +5,7 @@ description: Read what a Praxis store contains before answering or writing: what
 
 # Reading a store
 
-A store contains claims, and a tag, a named set of the machines and the keys that the person trusts, reads them. A claim is accepted in a tag when a machine that the tag trusts proved the claim under a key that the tag trusts, or when the claim is the conclusion of an accepted claim whose premises are all accepted. Not accepted means that no trusted machine has proved the claim and that the claim does not follow; not accepted never means false. In each answer from the store, name the claim, how the claim reads, and why.
+A store contains claims, and the person reads them in a view: the store read with the machines and the keys that the person trusts. A named view is a name that an interface keeps for one such set of machines and keys. A claim is accepted in a named view when a machine of the named view proved the claim under a key of the named view, or when the claim is the conclusion of an accepted claim whose premises are all accepted. Not accepted means that no trusted machine has proved the claim and that the claim does not follow; not accepted never means false. In each answer from the store, name the claim, how the claim reads, and why.
 
 The MCP server's tool `query` reads the store. `query {q}` takes a query, and `query {id}` takes one claim, by px-N or id, and returns the claim in full: its statement, its premises and conclusion, the claims that name it, its revisions, and the machines assigned to it.
 
@@ -30,7 +30,7 @@ Follow a claim down: `query {id}` shows the claims that give the claim, and each
 
 ## A what-if
 
-A tag that trusts the what-if machine reads each claim that the what-if machine is assigned to as accepted. `query {q, tag: "what-if"}` reads in that tag, and in a shell, `praxis diff --with what-if` prints each claim that the what-if makes worse, with its cause. Tell the person that a claim accepted only in the tag `what-if` is accepted under the what-if and not accepted in the person's own tag.
+A named view that has the what-if machine reads each claim that the what-if machine is assigned to as accepted. `query {q, view: "what-if"}` reads in that named view, and in a shell, `praxis diff --with what-if` prints each claim that the what-if makes worse, with its cause. Tell the person that a claim accepted only in the named view `what-if` is accepted under the what-if and not accepted in the person's own named view.
 
 ## Answering
 

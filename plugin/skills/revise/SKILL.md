@@ -16,7 +16,7 @@ A claim that is not accepted reads revised as soon as it has a revision. An acce
 | A claim with a statement | `mutate {statement: "<new words>", revises: ["px-N"]}` |
 | A claim with premises | `mutate {premises: [...], conclusion: "px-N", revises: ["px-M"]}` |
 | A file's later version, in a shell | `praxis revise --revises <earlier id> < <file>` |
-| A machine, in a shell | `praxis revise --machine <file> --revises <hash>`; each tag that trusts the earlier machine and the person's key then trusts the new one too |
+| A machine, in a shell | `praxis revise --machine <file> --revises <hash>`; each named view that has the earlier machine and the person's key then has the new one too |
 
 To name an earlier version of a file, hash the earlier bytes: a claim's id is the SHA-256 of its bytes.
 
