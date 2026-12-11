@@ -84,7 +84,7 @@ Run `praxis tui` to open the same store in the terminal. The left pane lists the
                                          │                 8086f465 assign   px-1 to 7778955c
                                          │                 7f9d80bd sign     px-1 7778955c proved
  current                                 │
- , . tag default  [ ] live 3a17da2a                                     1 of 3 · ? keys
+ , . named view default  [ ] live 3a17da2a                              1 of 3 · ? keys
 ```
 
 px-1 reads accepted: `sum` proved it, and you trust both `sum` and the key that signed the exit. px-2 has no word beside it, because `sum` did not prove it and the list gives no word to a claim that is only not accepted. px-3 reads ready, the word for a claim whose assignment has no `sign` and whose premises are all accepted, so the next `praxis work` runs `sum` on px-3 again. The history lines are the actions that name the claim, each by the first digits of the action's id. Your own store shows other ids, because an action's id is the hash of the action's lines, which contain the id of the key that signs the action, and your key differs from the key that made this screen.
