@@ -33,10 +33,11 @@ A revision counts in each named view that has the key that signed the revision, 
 mkdir -p ~/.config/praxis && ssh-keygen -q -t ed25519 -N '' -C 'praxis what-if' -f ~/.config/praxis/what-if-key
 ```
 
-Then write the revision and its assignment under that key, and build again, under the same key, each claim that names the revised claim:
+Then write the revision as a claim, revise with it, and write its assignment under that key, and build again, under the same key, each claim that names the revised claim. `praxis claim` prints the revision's id:
 
 ```sh
-praxis revise --key ~/.config/praxis/what-if-key "<statement>" --revises <claim>
+praxis claim --key ~/.config/praxis/what-if-key "<statement>"
+praxis revise --key ~/.config/praxis/what-if-key <the revision> --revises <claim>
 praxis assign --key ~/.config/praxis/what-if-key <the revision> <what-if>
 <build-again> --key ~/.config/praxis/what-if-key --view keys claiming
 <build-again> --key ~/.config/praxis/what-if-key --view keys revising

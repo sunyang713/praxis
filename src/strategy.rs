@@ -89,14 +89,9 @@ pub fn shapes(options: &Options) -> Result<BTreeMap<String, Shape>, String> {
         .map(|lines| lines.iter().filter_map(|line| shape(line)).collect())
 }
 
-pub fn write(
-    options: &Options,
-    verb: &str,
-    shape: &Shape,
-    revises: &[&str],
-) -> Result<String, String> {
+pub fn claim(options: &Options, shape: &Shape) -> Result<String, String> {
     praxis(
-        &std::iter::once(verb.to_owned())
+        &std::iter::once("claim".to_owned())
             .chain(options.given.iter().cloned())
             .chain(
                 shape
@@ -109,11 +104,6 @@ pub fn write(
                     .conclusion
                     .iter()
                     .flat_map(|conclusion| ["--conclusion".to_owned(), conclusion.clone()]),
-            )
-            .chain(
-                revises
-                    .iter()
-                    .flat_map(|revised| ["--revises".to_owned(), (*revised).to_owned()]),
             )
             .collect::<Vec<_>>(),
     )

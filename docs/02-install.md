@@ -51,12 +51,12 @@ flowchart LR
   session -->|runs, through the plugin| praxis
   praxis -->|praxis work runs| machines
   git -->|runs a copy in a repository's hooks/| hook
-  hook -->|runs praxis revise| praxis
+  hook -->|runs praxis claim and praxis revise| praxis
   machines -->|entails, git-entails, oracle, and solver run| claude
   machines -->|solver runs| z3
 ```
 
-The diagram shows the files that an install writes under `$PREFIX` and what runs each of them, drawn by hand: you and a model's session run the command, `praxis work` runs the machines, and git runs its copy of the hook, which writes each new commit as a revision through the command. Each circle is an agent, each parallelogram is a file, a folder, or a program outside the graph, named in its label, and each labeled arrow names what runs what.
+The diagram shows the files that an install writes under `$PREFIX` and what runs each of them, drawn by hand: you and a model's session run the command, `praxis work` runs the machines, and git runs its copy of the hook, which writes each new commit as a claim and then as a revision through the command. Each circle is an agent, each parallelogram is a file, a folder, or a program outside the graph, named in its label, and each labeled arrow names what runs what.
 
 ## Upgrading
 

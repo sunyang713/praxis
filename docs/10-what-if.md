@@ -27,7 +27,8 @@ A revision counts in the view of each agent that trusts the key that signed the 
 ```sh
 mkdir -p ~/.config/praxis
 ssh-keygen -q -t ed25519 -N "" -C "praxis what-if" -f ~/.config/praxis/what-if-key
-praxis revise --key ~/.config/praxis/what-if-key "The fleet has 10 nodes" --revises px-1
+praxis claim --key ~/.config/praxis/what-if-key "The fleet has 10 nodes"
+praxis revise --key ~/.config/praxis/what-if-key <the revision> --revises px-1
 praxis assign --key ~/.config/praxis/what-if-key <the revision> $PREFIX/libexec/praxis/what-if
 praxis trust --view what-if ~/.config/praxis/what-if-key.pub $PREFIX/libexec/praxis/what-if <each machine of your own named view>
 praxis work --view what-if

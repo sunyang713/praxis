@@ -136,10 +136,8 @@ fn building_again_writes_a_candidates_claims_and_their_revise_actions() {
     );
     praxis(&made, &["assign", "px-1", &what_if]);
     praxis(&made, &["work"]);
-    praxis(
-        &made,
-        &["revise", "The fleet has 10 nodes", "--revises", "px-1"],
-    );
+    praxis(&made, &["claim", "The fleet has 10 nodes"]);
+    praxis(&made, &["revise", "px-5", "--revises", "px-1"]);
     assert_eq!(
         listed(&made, &["revised"]),
         Vec::<String>::new(),
@@ -193,18 +191,8 @@ fn building_again_puts_nothing_in_the_place_of_a_premise_that_a_not_revises() {
         &made,
         &["claim", "--premise", "px-1", "--conclusion", "px-3"],
     );
-    praxis(
-        &made,
-        &[
-            "revise",
-            "--premise",
-            "px-1",
-            "--premise",
-            "px-2",
-            "--revises",
-            "px-1",
-        ],
-    );
+    praxis(&made, &["claim", "--premise", "px-1", "--premise", "px-2"]);
+    praxis(&made, &["revise", "px-5", "--revises", "px-1"]);
     assert_eq!(
         ran(&made, "build-again", &["--view", "keys", "claiming"]),
         (Some(0), Vec::new())

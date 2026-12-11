@@ -81,7 +81,7 @@ pub enum Run {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Write {
     Claim(String),
-    Revise { of: String, statement: String },
+    Revise { of: String, revision: String },
 }
 
 #[derive(Debug)]
@@ -1562,22 +1562,11 @@ const KEYS: &[Binding] = &[
         shift: false,
         label: "E",
         group: "write",
-        help: "revise the statement",
+        help: "revise this claim with a claim in the store",
         transition: |state| {
             state.live(|state| {
                 state.on(CLAIMS, |state, x| {
-                    let premised = state
-                        .read
-                        .view
-                        .claims
-                        .get(&x)
-                        .is_some_and(|entry| !entry.premises.is_empty());
-                    if premised {
-                        state.told("a claim with premises has no statement to revise")
-                    } else {
-                        let text = stated(&state.read.view, &x);
-                        state.prompted(Purpose::Revise { claim: x }, text)
-                    }
+                    state.prompted(Purpose::Revise { claim: x }, String::new())
                 })
             })
         },
@@ -1951,7 +1940,7 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                             normal,
                             write(Write::Revise {
                                 of: claim,
-                                statement: text,
+                                revision: text,
                             }),
                         ),
                         (KeyCode::Enter, _, false, Purpose::Assign) => {

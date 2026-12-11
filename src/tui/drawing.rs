@@ -1792,7 +1792,7 @@ impl Widget for &State {
                             ),
                             Purpose::Claim => "new claim".to_owned(),
                             Purpose::Revise { claim } => {
-                                format!("revise {}", crate::label(view, claim))
+                                format!("revise {} with the claim, by px-N or id", crate::label(view, claim))
                             }
                             Purpose::Trust =>
                                 format!("trust in the named view {} the machine files, by path", self.named_view),

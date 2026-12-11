@@ -18,5 +18,6 @@ while read -r old new ref; do
 	esac
 	[ "$old" != "$new" ] || continue
 	earlier=$(stated "$old" | shasum -a 256) || exit 1
-	stated "$new" | praxis revise --store "$store" --revises "${earlier%% *}" || exit 1
+	later=$(stated "$new" | praxis claim --store "$store") || exit 1
+	praxis revise --store "$store" "$later" --revises "${earlier%% *}" || exit 1
 done

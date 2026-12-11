@@ -60,7 +60,7 @@ A machine reads a claim's statements and nothing else, so write each statement t
 
 A claim is written before another claim can name it, so a claim that joins no claim of the store at step 5 stays written, and the claims that set it against the store stay not accepted.
 
-Write a revision, `mutate` with `revises`, in two cases: where the person says what changed, and where a machine did not prove a claim with premises because the source now states other propositions. Leave a repository's commits to git's hook, which writes each commit's claim as a revision of the earlier commit's.
+Write a revision, a claim written first and then `mutate` with its `id` and `revises`, in two cases: where the person says what changed, and where a machine did not prove a claim with premises because the source now states other propositions. Leave a repository's commits to git's hook, which writes each commit's claim as a revision of the earlier commit's.
 
 ## A repository
 

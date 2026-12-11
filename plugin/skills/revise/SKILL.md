@@ -5,18 +5,18 @@ description: Write a change to a Praxis store as a revision, so that each claim 
 
 # Revising a claim
 
-The log only grows, so write a change as a new claim that revises the earlier claim; the earlier claim keeps what it had, its accepts among them. A revision writes one `revise` action and builds no claim again. Building again is a strategy that the program `build-again` runs: for each claim that names the revised claim, as a premise or as its conclusion, `build-again claiming` writes the claim built again, with the revision in that place, and `build-again revising` writes a `revise` in which the claim built again revises the claim it was built from. By that `revise`, every assignment of the claim it was built from applies to the claim built again, so the same machines run on it. Until `build-again` runs, a claim that followed through the revised claim reads not accepted.
+The log only grows, so write a change as a new claim that revises the earlier claim; the earlier claim keeps what it had, its accepts among them. Write the new claim first, as any claim is written; then revise names that claim, which is in the store, and the claims it revises. A revision writes one `revise` action and builds no claim again. Building again is a strategy that the program `build-again` runs: for each claim that names the revised claim, as a premise or as its conclusion, `build-again claiming` writes the claim built again, with the revision in that place, and `build-again revising` writes a `revise` in which the claim built again revises the claim it was built from. By that `revise`, every assignment of the claim it was built from applies to the claim built again, so the same machines run on it. Until `build-again` runs, a claim that followed through the revised claim reads not accepted.
 
 A claim that is not accepted reads revised as soon as it has a revision. An accepted claim stays current until its revision is accepted, and until then the revision is a candidate beside it.
 
 ## Revising
 
-| To revise | Write |
-|---|---|
-| A claim with a statement | `mutate {statement: "<new words>", revises: ["px-N"]}` |
-| A claim with premises | `mutate {premises: [...], conclusion: "px-N", revises: ["px-M"]}` |
-| A file's later version, in a shell | `praxis revise --revises <earlier id> < <file>` |
-| A machine, in a shell | `praxis revise --machine <file> --revises <hash>`; each named view that has the earlier machine and the person's key then has the new one too |
+| To revise | First write | Then write |
+|---|---|---|
+| A claim with a statement | `mutate {statement: "<new words>"}` | `mutate {id: "<its px-N>", revises: ["px-N"]}` |
+| A claim with premises | `mutate {premises: [...], conclusion: "px-N"}` | `mutate {id: "<its px-N>", revises: ["px-M"]}` |
+| A file's later version, in a shell | `praxis claim < <file>`, which prints its id | `praxis revise <its id> --revises <earlier id>` |
+| A machine, in a shell | nothing | `praxis revise --machine <file> --revises <hash>`; each named view that has the earlier machine and the person's key then has the new one too |
 
 To name an earlier version of a file, hash the earlier bytes: a claim's id is the SHA-256 of its bytes.
 

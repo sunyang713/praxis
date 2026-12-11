@@ -22,7 +22,7 @@ store: given empty
 	$(PRAXIS) trust --view $(VIEW) $(MACHINES)/what-if $(CURDIR)/calculator
 
 change: given
-	$(PRAXIS) revise --store $(STORE) "The fleet has 10 nodes" --revises px-1
+	$(PRAXIS) revise --store $(STORE) $$($(STATED) "The fleet has 10 nodes") --revises px-1
 	$(MACHINES)/build-again --store $(STORE) --view keys claiming
 	$(MACHINES)/build-again --store $(STORE) --view keys revising
 

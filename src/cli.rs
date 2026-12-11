@@ -164,24 +164,6 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
             |file| crate::from_key(&start.join(file)),
         );
         let view = options.view.as_deref().unwrap_or(crate::FIRST_VIEW);
-        let entry = |rest: &[String]| -> Result<Claim, Box<dyn Error>> {
-            match (
-                rest,
-                options.premises.is_empty() && options.conclusion.is_none(),
-            ) {
-                ([statement], _) => Ok(statement.clone().into_bytes()),
-                ([], true) => io::Read::bytes(io::stdin().lock())
-                    .collect::<io::Result<Vec<u8>>>()
-                    .map_err(Into::into),
-                ([], false) => Ok(Vec::new()),
-                _ => Err(usage.clone().into()),
-            }
-            .map(|statement| Claim {
-                statement,
-                premises: options.premises.iter().cloned().collect(),
-                conclusion: options.conclusion.clone(),
-            })
-        };
         match (verb, options.rest.as_slice()) {
             ("init", []) => {
                 let folder = std::fs::canonicalize(&opened()?.dir)?;
@@ -196,18 +178,37 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
             }
             ("claim", rest) => {
                 let mut store = opened()?;
-                let entry = entry(rest)?;
+                let entry = match (
+                    rest,
+                    options.premises.is_empty() && options.conclusion.is_none(),
+                ) {
+                    ([statement], _) => Ok(statement.clone().into_bytes()),
+                    ([], true) => io::Read::bytes(io::stdin().lock())
+                        .collect::<io::Result<Vec<u8>>>()
+                        .map_err(Into::into),
+                    ([], false) => Ok(Vec::new()),
+                    _ => Err::<Vec<u8>, Box<dyn Error>>(usage.clone().into()),
+                }
+                .map(|statement| Claim {
+                    statement,
+                    premises: options.premises.iter().cloned().collect(),
+                    conclusion: options.conclusion.clone(),
+                })?;
                 let made = crate::by(&me?, |by| claim(&mut store, &entry, by))?;
                 Ok((vec![made], Clean::Yes))
             }
             ("revise", rest) if !options.revises.is_empty() => {
                 let mut store = opened()?;
-                let revision = match (&options.machine, rest, options.premises.is_empty()) {
+                let revision = match (
+                    &options.machine,
+                    rest,
+                    options.premises.is_empty() && options.conclusion.is_none(),
+                ) {
                     (Some(file), [], true) => std::fs::read(start.join(file))
                         .map(Revision::Machine)
                         .map_err(Into::into),
-                    (None, _, _) => entry(rest).map(Revision::Claim),
-                    (Some(_), _, _) => Err(usage.clone().into()),
+                    (None, [claim], true) => Ok(Revision::Claim(claim.clone())),
+                    (_, _, _) => Err::<Revision, Box<dyn Error>>(usage.clone().into()),
                 }?;
                 let agent = me.clone()?;
                 let made = crate::by(&agent, |by| {

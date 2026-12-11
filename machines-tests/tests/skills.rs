@@ -199,11 +199,8 @@ fn the_revise_skills_recipe_builds_again_and_writes_the_revisions() {
         "praxis",
         &["claim", "--premise", "px-1", "--conclusion", "px-2"],
     );
-    ran(
-        &made,
-        "praxis",
-        &["revise", "The fleet has 10 nodes", "--revises", "px-1"],
-    );
+    ran(&made, "praxis", &["claim", "The fleet has 10 nodes"]);
+    ran(&made, "praxis", &["revise", "px-4", "--revises", "px-1"]);
     let script = filled(
         &made,
         &recipe("revise", "<build-again> --view keys claiming"),

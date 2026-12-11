@@ -82,23 +82,25 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
     ),
     (
         "revise",
-        "[--store DIR] [--key FILE] (<statement> | --premise <claim>... [--conclusion <claim>] | \
-         --machine <file>) --revises <claim or machine>...",
-        "Writes a revision and prints its id: a claim that revises the claims named, or a \
-         machine that revises the machines named.\n\n  \
-         praxis revise \"The fleet has 12 nodes\" --revises px-1\n  \
+        "[--store DIR] [--key FILE] (<claim> | --machine <file>) --revises <claim or machine>...",
+        "Writes one revise action and prints the revision's id: a claim of the store that \
+         revises the claims named, or a machine that revises the machines named. Write the \
+         revision with praxis claim first, which prints its id, and name the revision by that id \
+         or by its number:\n\n  \
+         praxis claim \"The fleet has 12 nodes\"\n  \
+         praxis revise px-2 --revises px-1\n  \
          praxis revise --machine ./sum --revises 7778955c\n\n\
          An accepted claim stays current until its revision is accepted, but a claim that is not \
          accepted reads revised at once. Each assignment of a revised claim applies to its \
          revision, so the machines that ran on the earlier claim are to run on the new one.\n\n\
-         The command writes the revision and its revise action and builds no claim again. A \
-         claim that names a revised claim, as a premise or as its conclusion, keeps naming it \
-         and no longer follows through it, until an agent writes the claim built again, with the \
-         revision in that place, as a revision of the claim it was built from:\n\n  \
-         praxis revise --premise px-10 --premise px-2 --conclusion px-4 --revises px-5\n\n\
-         With no statement, no premise, and no --machine, praxis revise reads the revision's \
-         statement from standard input.\n\n\
-         A claim revises only claims, each named by its number or its id. With --machine, the \
+         The command builds no claim again. A claim that names a revised claim, as a premise or \
+         as its conclusion, keeps naming it and no longer follows through it, until an agent \
+         writes the claim built again, with the revision in that place, and then revises the \
+         claim it was built from with it:\n\n  \
+         praxis claim --premise px-10 --premise px-2 --conclusion px-4\n  \
+         praxis revise px-11 --revises px-5\n\n\
+         A claim revises only claims, each named by its number or its id, and the revision is a \
+         claim already in the store. With --machine, the \
          file's bytes are a machine, and the revision carries forward the assignments of each \
          machine named. A \
          machine revises only machines that an assignment, a sign, or a revision of the store \

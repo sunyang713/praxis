@@ -7,7 +7,7 @@ flowchart LR
   accTitle: What each command and strategy program writes and reads
   init[/"praxis init"/] -->|makes the store, with no action in its log| log[("the store's log of actions")]
   claim[/"praxis claim"/] -->|writes a claim action| log
-  revise[/"praxis revise"/] -->|writes a revise action, and the revision's claim action when the store lacks the claim| log
+  revise[/"praxis revise"/] -->|writes a revise action| log
   assign[/"praxis assign"/] -->|writes an assign action| log
   withdraw[/"praxis withdraw"/] -->|writes a withdraw action| log
   work[/"praxis work"/] -->|runs| machine[["each machine of the named view"]]
@@ -42,15 +42,21 @@ Each writing command takes `--store DIR` and `--key FILE`, and prints the id of 
 | `praxis claim < <file>` | A claim whose statement is the bytes of standard input, whatever the bytes are |
 | `praxis claim --premise <claim>... --conclusion <claim>` | A claim that its premises give its conclusion |
 | `praxis claim --premise <claim>...` | A NOT: a claim that its premises are not all true |
-| `praxis revise "<statement>" --revises <claim>...` | A revision of the claims named after `--revises` |
-| `praxis revise --premise <claim>... [--conclusion <claim>] --revises <claim>...` | A revision that is a claim with premises, or a NOT |
+| `praxis revise <claim> --revises <claim>...` | A revision: the first claim, which is in the store, revises the claims named after `--revises` |
 | `praxis revise --machine <file> --revises <machine>...` | A revision of a machine, which carries the earlier machine's assignments forward |
 | `praxis assign <claim> <machine file or hash>` | An assignment: the machine is to run on the claim and on each revision of the claim |
 | `praxis withdraw <assign action>...` | The end of the assignments that the named `assign` actions made |
 
 Writing a claim already in the store writes nothing and prints that claim's id, since the same statement, premises, and conclusion are the same claim. Put `--` before a statement that begins with `-`, as in `praxis claim -- "-40 is where Celsius meets Fahrenheit"`. `praxis` refuses any other argument that begins with `-` and names no option, with the line `no option` and the argument.
 
-`praxis revise` writes the revision and its `revise` action, and the revision's `claim` action when the store lacks the claim. It builds no claim again: a claim that names a revised claim keeps naming it, and no longer follows through it, until an agent writes the claim built again as a revision of the claim it was built from, by hand or with [`build-again`](#build-again). With no statement, no premise, and no `--machine`, `praxis revise` reads its statement from standard input. A machine revises only machines that an assignment, a `sign`, or a revision of the store already names, each named by its hash or by the first digits of the hash that no other such machine shares. After a revision of a machine, each of your named views that has both the earlier machine and your key also has the revision.
+`praxis revise` writes one `revise` action. A revision of claims is a claim already in the store, so write it first with `praxis claim`, which prints its id, and then name it by that id or its number:
+
+```sh
+praxis claim "The fleet has 10 nodes"
+praxis revise px-5 --revises px-1
+```
+
+`praxis revise` refuses a revision that is no claim of the store with the line `no claim` and the name, and writes nothing. It builds no claim again: a claim that names a revised claim keeps naming it, and no longer follows through it, until an agent writes the claim built again and then revises the claim it was built from with it, by hand or with [`build-again`](#build-again). A machine revises only machines that an assignment, a `sign`, or a revision of the store already names, each named by its hash or by the first digits of the hash that no other such machine shares. After a revision of a machine, each of your named views that has both the earlier machine and your key also has the revision.
 
 `praxis assign` names a machine by its file, whose bytes then enter the store, or by the 64 digits of its hash when it is your own machine or its bytes are in the store. `praxis withdraw` names an action by its id or by the first digits of the id that no other action shares.
 
@@ -123,7 +129,8 @@ $PREFIX/libexec/praxis/build-again [--store DIR] [--key FILE] --view NAME (claim
 `build-again` reads the `revise` actions through the query's `revises`, which leaves out a revision that is not accepted of a claim that is. So `build-again` reads with a named view whose machines accepted nothing, and exits 2 when `(accepted *)` is not empty in the named view it is given. A name with no file serves, since such a named view has your key and your own machine only. The fleet sample's `change` target runs it so:
 
 ```sh
-praxis revise --store /tmp/fleet "The fleet has 10 nodes" --revises px-1
+praxis claim --store /tmp/fleet "The fleet has 10 nodes"
+praxis revise --store /tmp/fleet px-10 --revises px-1
 $PREFIX/libexec/praxis/build-again --store /tmp/fleet --view keys claiming
 $PREFIX/libexec/praxis/build-again --store /tmp/fleet --view keys revising
 ```

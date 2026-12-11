@@ -59,10 +59,6 @@ pub fn read(
 pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> Option<State> {
     match std::iter::repeat(()).try_fold(update(state, input), |(state, effects), ()| {
         let mut pending = effects.into_iter();
-        let stated = |statement: String| Claim {
-            statement: statement.into_bytes(),
-            ..Claim::default()
-        };
         let trusted = || crate::Trusted {
             machines: state.read.view.machines.clone(),
             keys: state.read.view.keys.clone(),
@@ -88,13 +84,20 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                 .person
                 .clone()
                 .and_then(|me| match write {
-                    Write::Claim(statement) => {
-                        crate::by(&me, |by| claim(store, &stated(statement), by))
-                            .map(Some)
-                            .map_err(|e| e.to_string())
-                    }
-                    Write::Revise { of, statement } => crate::by(&me, |by| {
-                        revise(store, &Revision::Claim(stated(statement)), &[of], by)
+                    Write::Claim(statement) => crate::by(&me, |by| {
+                        claim(
+                            store,
+                            &Claim {
+                                statement: statement.into_bytes(),
+                                ..Claim::default()
+                            },
+                            by,
+                        )
+                    })
+                    .map(Some)
+                    .map_err(|e| e.to_string()),
+                    Write::Revise { of, revision } => crate::by(&me, |by| {
+                        revise(store, &Revision::Claim(revision), &[of], by)
                     })
                     .map(Some)
                     .map_err(|e| e.to_string()),

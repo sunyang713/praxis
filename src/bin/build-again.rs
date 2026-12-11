@@ -127,20 +127,26 @@ fn main() -> ExitCode {
                 .filter(|shape| !there.contains_key(shape))
                 .collect::<BTreeSet<&Shape>>()
                 .into_iter()
-                .map(|shape| strategy::write(&options, "claim", shape, &[]))
+                .map(|shape| strategy::claim(&options, shape))
                 .collect::<Result<Vec<String>, String>>(),
             [word] if word == "revising" => again
                 .iter()
                 .filter_map(|built| there.get(&built.again).map(|label| (built, *label)))
                 .map(|(built, label)| {
                     strategy::labels(&options, &format!("(image revises \"{label}\")"))
-                        .map(|revises| (built, revises.contains(&built.from)))
+                        .map(|revises| (built, label, revises.contains(&built.from)))
                 })
                 .collect::<Result<Vec<_>, String>>()?
                 .into_iter()
-                .filter(|(_, done)| !done)
-                .map(|(built, _)| {
-                    strategy::write(&options, "revise", &built.again, &[built.from.as_str()])
+                .filter(|(_, _, done)| !done)
+                .map(|(built, label, _)| {
+                    strategy::praxis(
+                        &std::iter::once("revise".to_owned())
+                            .chain(options.given.iter().cloned())
+                            .chain([label.clone(), "--revises".to_owned(), built.from.clone()])
+                            .collect::<Vec<_>>(),
+                    )
+                    .map(|lines| lines.join("\n"))
                 })
                 .collect::<Result<Vec<String>, String>>(),
             _ => Err(USAGE.to_owned()),

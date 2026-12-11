@@ -102,7 +102,7 @@ fn main() -> ExitCode {
                 lacking
                     .iter()
                     .flat_map(|(_, _, missing)| missing)
-                    .map(|shape| strategy::write(&options, "claim", shape, &[]))
+                    .map(|shape| strategy::claim(&options, shape))
                     .collect::<Result<Vec<String>, String>>()
                     .map(|written| (written, ExitCode::SUCCESS))
             }

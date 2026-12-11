@@ -59,13 +59,14 @@ The two diagrams are the capacity claims of [the fleet sample](19-fleet.md) befo
 
 ## Writing a revision
 
-Write a revision with `praxis revise`, and name each claim that it revises after `--revises`:
+A revision is a claim already in the store. Write the claim with `praxis claim`, which prints its id, then write the `revise` with `praxis revise`: name the revision by its id or its number, and each claim that it revises after `--revises`. In the fleet sample, the new claim is px-10:
 
 ```sh
-praxis revise "The fleet has 10 nodes" --revises px-1
+praxis claim "The fleet has 10 nodes"
+praxis revise px-10 --revises px-1
 ```
 
-A revision of a claim with premises takes `--premise` and `--conclusion` as `praxis claim` does. A machine's revision, which carries the earlier machine's assignments to the new machine, is in [Machines](05-machines.md#a-changed-machine).
+`praxis revise` writes one `revise` action, and refuses a revision that is no claim of the store. A revision that is a claim with premises, or a NOT, is written first with `praxis claim --premise`, as any claim with premises is. A machine's revision, which carries the earlier machine's assignments to the new machine, is in [Machines](05-machines.md#a-changed-machine).
 
 ## Revised and current
 
@@ -93,7 +94,8 @@ A claim built again is a new claim with the revision in the place of the claim i
 The program `build-again`, which `make install` puts in `$PREFIX/libexec/praxis/`, runs the strategy: `claiming` writes the claims built again, and then `revising` writes their `revise` actions. It reads with a named view whose machines accepted nothing, such as a name with no file, as [the command line](18-command-line.md#build-again) explains:
 
 ```sh
-praxis revise "The fleet has 10 nodes" --revises px-1
+praxis claim "The fleet has 10 nodes"
+praxis revise px-10 --revises px-1
 $PREFIX/libexec/praxis/build-again --view keys claiming
 $PREFIX/libexec/praxis/build-again --view keys revising
 praxis work
@@ -110,7 +112,7 @@ A claim about code has as its premise the commit at which a machine proved the c
 | Event | Actions written | Does the claim about `run` follow? |
 |---|---|---|
 | The commit's machine proves the premise, and `git-entails` proves the claim with premises | Two `sign` actions | Yes |
-| Master moves to commit B, git's hook writes commit B as a revision of commit A, and building again writes the claim with premises again with the new premise | A `revise` for the premise; a `claim` and a `revise` for the claim built again | Yes, from commit A, until the new premise is accepted |
+| Master moves to commit B, git's hook writes commit B as a revision of commit A, and building again writes the claim with premises again with the new premise | A `claim` and a `revise` for the premise; a `claim` and a `revise` for the claim built again | Yes, from commit A, until the new premise is accepted |
 | The commit's machine proves the new premise | A `sign` action | No: commit A's claim is revised, and the new claim with premises has no `sign` |
 | `git-entails` proves the new claim with premises | A `sign` action | Yes |
 

@@ -90,7 +90,7 @@ The hook writes the revision, builds no claim again, and runs no machine. So aft
 $PREFIX/libexec/praxis/build-again --store <store> --view keys claiming
 $PREFIX/libexec/praxis/build-again --store <store> --view keys revising
 praxis work --store <store>
-``` The hook writes only revisions. If the earlier tip's claim is not in the store, `praxis revise` refuses the revision, the hook prints the refusal, and git keeps the commit. After a branch moves back to a commit it was at before, both commits' claims read current in an agent's view, as SPEC states of [a restatement](../SPEC.md#revised-and-current).
+``` The hook writes the new tip's claim with `praxis claim` and then the revision with `praxis revise`, and nothing else. If the earlier tip's claim is not in the store, `praxis revise` refuses the revision, the hook prints the refusal, and git keeps the commit; the new tip's claim stays in the store and revises nothing. After a branch moves back to a commit it was at before, both commits' claims read current in an agent's view, as SPEC states of [a restatement](../SPEC.md#revised-and-current).
 
 [Truth over time](09-revisions.md#a-claim-about-code-as-the-code-changes) shows what an agent sees as the branch moves.
 

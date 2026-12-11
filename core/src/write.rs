@@ -14,7 +14,7 @@ pub enum Machine {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Revision {
-    Claim(Claim),
+    Claim(String),
     Machine(Vec<u8>),
 }
 
@@ -184,9 +184,8 @@ pub fn revise(
             }
         };
         match revision {
-            Revision::Claim(entry) => {
-                let entry = shaped(log, entry)?;
-                let id = entry.id();
+            Revision::Claim(name) => {
+                let id = log::resolve(log, name)?;
                 let of: BTreeSet<String> = revises
                     .iter()
                     .map(|name| log::resolve(log, name))
@@ -194,14 +193,11 @@ pub fn revise(
                 itself(&id, &of)?;
                 Ok((
                     id.clone(),
-                    vec![
-                        Type::Claim { claim: id.clone() },
-                        Type::Revise {
-                            revision: entry::Line::Claim(id),
-                            revises: of,
-                        },
-                    ],
-                    vec![entry],
+                    vec![Type::Revise {
+                        revision: entry::Line::Claim(id),
+                        revises: of,
+                    }],
+                    Vec::new(),
                 ))
             }
             Revision::Machine(command) => {

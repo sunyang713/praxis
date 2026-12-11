@@ -26,10 +26,11 @@ The diagram is the second way, drawn by hand in [the docs' notation](README.md#t
 
 ## A corrected statement
 
-Write the correction as a revision of the claim, and run the work:
+Write the correction as a claim with `praxis claim`, which prints the correction's id, then a `revise` in which the correction revises the claim, and run the work:
 
 ```sh
-praxis revise "The fleet has 10 nodes" --revises px-1
+praxis claim "The fleet has 10 nodes"
+praxis revise <the correction> --revises px-1
 praxis work
 ```
 
@@ -37,13 +38,13 @@ Every assignment of the claim applies to the correction, so `praxis work` runs t
 
 ## A NOT that revises one of its premises
 
-Where a NOT of the claim and other claims is accepted, as it is in a contradiction, write a `revise` in which the NOT revises the premise to give up. The NOT is the revision, so write it with its own premises and no conclusion, and name the premise after `--revises`:
+Where a NOT of the claim and other claims is accepted, as it is in a contradiction, write a `revise` in which the NOT revises the premise to give up. The NOT is the revision, so name the NOT first, and the premise after `--revises`:
 
 ```sh
-praxis revise --premise <a> --premise <b> --revises <a>
+praxis revise <the NOT> --revises <a>
 ```
 
-The NOT is already in the store, so the command writes the `revise` and no new claim, and `build-again` puts the NOT in no claim's place. The rule for a revision is unchanged: the revision counts once the NOT is in `(accepted *)`, so a machine proves the NOT first, and which premise is given up is the choice of the agent whose key signs the `revise`. Where a revision is a NOT that names the revised claim among its premises, nothing is built again, since nothing takes the premise's place, and the claims that named the premise conclude nothing.
+The NOT is already in the store, so the command writes the `revise` alone, and `build-again` puts the NOT in no claim's place. The rule for a revision is unchanged: the revision counts once the NOT is in `(accepted *)`, so a machine proves the NOT first, and which premise is given up is the choice of the agent whose key signs the `revise`. Where a revision is a NOT that names the revised claim among its premises, nothing is built again, since nothing takes the premise's place, and the claims that named the premise conclude nothing.
 
 With one premise, the NOT is the refutation of the claim, the claim whose one premise is the claim and which has no conclusion. Write it, assign a machine that can find the claim untrue, run the work, and once the machine proves it, write the `revise`:
 
@@ -51,7 +52,7 @@ With one premise, the NOT is the refutation of the claim, the claim whose one pr
 praxis claim --premise <c>
 praxis assign <the NOT> <machine>
 praxis work
-praxis revise --premise <c> --revises <c>
+praxis revise <the NOT> --revises <c>
 ```
 
 What follows from a NOT that revises one of its premises:
@@ -63,18 +64,19 @@ What follows from a NOT that revises one of its premises:
 - An agent may give up a premise of an accepted NOT before the NOT's other premises are accepted.
 - `(accepted *)` reads no revision, so truth and a merge are as they were.
 
-To undo the choice, write the premise given up as a revision of the NOT. A statement already in the store gives its id, so restating the premise's statement names the premise itself:
+To undo the choice, write a `revise` in which the premise given up revises the NOT. The premise is already in the store, so name it as the revision:
 
 ```sh
-praxis revise "The mutex is a file lock on one kernel" --revises <the NOT>
+praxis revise <a> --revises <the NOT>
 ```
 
 ## A denial, or doubt alone
 
-Write a statement of the denial, or of the doubt, as a revision of the claim, and have a machine that you trust prove it, such as your own machine, which asks you:
+Write a statement of the denial, or of the doubt, as a claim, then a `revise` in which the statement revises the claim, and have a machine that you trust prove it, such as your own machine, which asks you:
 
 ```sh
-praxis revise "<the denial or the doubt, standing alone>" --revises <c>
+praxis claim "<the denial or the doubt, standing alone>"
+praxis revise <the statement> --revises <c>
 praxis work
 ```
 
@@ -94,7 +96,7 @@ praxis query '(accepted (minus current contested))'
 
 A claim with premises, such as ({a}, c), is given up in the same ways except the second:
 
-- A corrected claim with premises revises it: `praxis revise --premise <a2> --conclusion <c> --revises <the claim>`.
+- A corrected claim with premises revises it: `praxis claim --premise <a2> --conclusion <c>`, then `praxis revise <the corrected claim> --revises <the claim>`.
 - A statement of denial or of doubt revises it. Where no claim names it as a premise, as no claim of a level does, nothing is built again.
 - A reject leaves it contested.
 
