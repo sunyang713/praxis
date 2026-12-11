@@ -9,7 +9,7 @@ fn main() -> ExitCode {
         ),
         ("tui", tui::main),
         ("mcp", mcp::main),
-        ("view", praxis::view::main),
+        ("wui", praxis::wui::main),
         ("claim", |args| cli::main("claim", args)),
         ("revise", |args| cli::main("revise", args)),
         ("withdraw", |args| cli::main("withdraw", args)),

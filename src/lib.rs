@@ -2,7 +2,7 @@ pub mod cli;
 pub mod manual;
 pub mod mcp;
 pub mod tui;
-pub mod view;
+pub mod wui;
 pub mod work;
 
 use praxis_core::{

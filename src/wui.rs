@@ -137,7 +137,7 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
             },
         ),
         [] => Ok(parsed),
-        _ => Err("usage: praxis view [--store DIR] [--key FILE] [--port PORT]".to_owned()),
+        _ => Err("usage: praxis wui [--store DIR] [--key FILE] [--port PORT]".to_owned()),
     }
 }
 
@@ -168,17 +168,17 @@ pub fn main(args: &[String]) -> ExitCode {
             home,
         });
         println!(
-            "praxis view: {} at http://127.0.0.1:{port}/",
+            "praxis wui: {} at http://127.0.0.1:{port}/",
             served.store.display()
         );
         listener.incoming().for_each(|stream| match stream {
             Ok(stream) => {
                 let served = Arc::clone(&served);
                 thread::spawn(move || {
-                    answer(&served, &stream).unwrap_or_else(|e| eprintln!("praxis view: {e}"));
+                    answer(&served, &stream).unwrap_or_else(|e| eprintln!("praxis wui: {e}"));
                 });
             }
-            Err(e) => eprintln!("praxis view: {e}"),
+            Err(e) => eprintln!("praxis wui: {e}"),
         });
         Ok(())
     })();
@@ -238,7 +238,7 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
             stream,
             "421 Misdirected Request",
             TEXT,
-            b"praxis view answers a request to 127.0.0.1 or localhost only\n",
+            b"praxis wui answers a request to 127.0.0.1 or localhost only\n",
         ),
         (true, "/events", _) => events(served, stream),
         (true, "/mark.svg", _) => respond(stream, "200 OK", "image/svg+xml", MARK.as_bytes()),
@@ -522,7 +522,7 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                 stream,
                 "404 Not Found",
                 TEXT,
-                format!("praxis view has no page {path}\n").as_bytes(),
+                format!("praxis wui has no page {path}\n").as_bytes(),
             ),
         },
     }
@@ -560,7 +560,7 @@ fn html(stream: &TcpStream, page: Result<String, Box<dyn Error>>) -> Result<(), 
                 HTML,
                 format!(
                     "<!doctype html><meta charset=\"utf-8\"><title>Praxis</title><style>{CSS}</style>\
-                     <main class=\"failed\"><h1>praxis view could not read the store</h1>\
+                     <main class=\"failed\"><h1>praxis wui could not read the store</h1>\
                      <pre>{why}</pre></main>"
                 )
                 .as_bytes(),

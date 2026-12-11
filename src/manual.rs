@@ -26,7 +26,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          tag, so what a session writes through them accepts nothing.",
     ),
     (
-        "view",
+        "wui",
         "[--store DIR] [--key FILE] [--port PORT]",
         "Serves a store to a web browser on this computer, and prints the address to open. The \
          page shows the store as a tag reads it: a count of the claims in each reading, a search, \
@@ -46,7 +46,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          under. The work's page sorts each claim that is not accepted by where its work stands: \
          no machine assigned, waiting on premises, ready to run, running under a lease, or signed \
          by every machine and proved by none.\n\n  \
-         praxis view\n\n\
+         praxis wui\n\n\
          Each count is a query, and so is each direction from a claim, and the page shows the \
          query beside it. A \
          panel lists the machines and the keys that the store names: unchecking one that the tag \
