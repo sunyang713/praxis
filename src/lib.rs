@@ -2,8 +2,8 @@ pub mod cli;
 pub mod manual;
 pub mod mcp;
 pub mod tui;
-pub mod wui;
 pub mod work;
+pub mod wui;
 
 use praxis_core::{
     Key, Machine, Name, Store, Term, Type, View, context, last, lease, leases, query, sign,

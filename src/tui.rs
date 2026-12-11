@@ -1,8 +1,8 @@
 pub mod draw;
+mod drawing;
 pub mod layer;
 mod main;
 pub mod shell;
-mod screen;
 
 use draw::Row;
 use layer::{Layers, Toward};
@@ -702,15 +702,15 @@ impl State {
     fn rowed(self, pick: fn(&[usize], usize) -> Option<usize>) -> (Self, Vec<Effect>) {
         let rows = screen(&self)
             .member()
-            .map_or_else(Vec::new, |member| screen::detail(&self, &member));
+            .map_or_else(Vec::new, |member| drawing::detail(&self, &member));
         let stops: Vec<usize> = rows
             .iter()
             .enumerate()
-            .filter(|(_, row)| !matches!(row.content, screen::Content::Gap))
+            .filter(|(_, row)| !matches!(row.content, drawing::Content::Gap))
             .map(|(at, _)| at)
             .collect();
         let pane = match self.pane {
-            Pane::Detail(row) => screen::stop(&rows, row).map_or(Pane::Detail(row), |here| {
+            Pane::Detail(row) => drawing::stop(&rows, row).map_or(Pane::Detail(row), |here| {
                 Pane::Detail(pick(&stops, here).unwrap_or(here))
             }),
             Pane::List => Pane::List,
@@ -766,12 +766,14 @@ impl State {
         match self.pane {
             Pane::List => listed,
             Pane::Detail(row) => listed.map(|member| {
-                let rows = screen::detail(self, &member);
-                screen::stop(&rows, row)
+                let rows = drawing::detail(self, &member);
+                drawing::stop(&rows, row)
                     .and_then(|at| rows.into_iter().nth(at))
                     .map_or(member.clone(), |row| match row.content {
-                        screen::Content::Member(referred) => referred,
-                        screen::Content::Gap | screen::Content::Text | screen::Content::Action => member,
+                        drawing::Content::Member(referred) => referred,
+                        drawing::Content::Gap | drawing::Content::Text | drawing::Content::Action => {
+                            member
+                        }
                     })
             }),
         }
