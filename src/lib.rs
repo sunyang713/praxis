@@ -1,6 +1,7 @@
 pub mod cli;
 pub mod manual;
 pub mod mcp;
+pub mod strategy;
 pub mod tui;
 pub mod work;
 pub mod wui;

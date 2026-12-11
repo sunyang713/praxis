@@ -16,7 +16,7 @@ check: all
 
 install: all
 	mkdir -p $(DESTDIR)$(bindir) $(DESTDIR)$(libexecdir)/praxis $(DESTDIR)$(datarootdir)/praxis/git $(DESTDIR)$(datarootdir)/man/man1
-	$(INSTALL) target/release/entails target/release/git-commit target/release/git-entails target/release/oracle target/release/solver target/release/what-if $(DESTDIR)$(libexecdir)/praxis
+	$(INSTALL) target/release/entails target/release/git-commit target/release/git-entails target/release/oracle target/release/solver target/release/what-if target/release/level target/release/build-again $(DESTDIR)$(libexecdir)/praxis
 	$(INSTALL) machines/git/reference-transaction $(DESTDIR)$(datarootdir)/praxis/git/reference-transaction
 	$(INSTALL) -m 644 target/release/praxis.1 $(DESTDIR)$(datarootdir)/man/man1/praxis.1
 	$(INSTALL) target/release/praxis $(DESTDIR)$(bindir)/praxis

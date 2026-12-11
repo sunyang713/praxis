@@ -771,9 +771,9 @@ impl State {
                     .and_then(|at| rows.into_iter().nth(at))
                     .map_or(member.clone(), |row| match row.content {
                         drawing::Content::Member(referred) => referred,
-                        drawing::Content::Gap | drawing::Content::Text | drawing::Content::Action => {
-                            member
-                        }
+                        drawing::Content::Gap
+                        | drawing::Content::Text
+                        | drawing::Content::Action => member,
                     })
             }),
         }

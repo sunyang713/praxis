@@ -22,6 +22,14 @@ test = false
 name = "person"
 test = false
 
+[[bin]]
+name = "level"
+test = false
+
+[[bin]]
+name = "build-again"
+test = false
+
 [dependencies]
 libc = "0.2"
 praxis-core = { path = "core" }
