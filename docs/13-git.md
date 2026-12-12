@@ -1,6 +1,6 @@
 # Git
 
-A repository enters a store as one claim, the commit at a branch's tip, whose statement is the bytes that git hashes for the commit. The commit's machine contains the id of one key, and proves that claim when that key signed the commit. Each time the branch moves, git's hook writes the commit at the new tip as a revision of the claim. The machine `git-entails` runs on claims about the code at a commit.
+A store represents a repository by one claim, the commit at a branch's tip, whose statement is the bytes that git hashes for the commit. The commit's machine contains the id of one key, and proves that claim when that key signed the commit. Each time the branch moves, git's hook writes the commit at the new tip as a revision of the claim. The machine `git-entails` runs on claims about the code at a commit.
 
 ```mermaid
 flowchart BT
@@ -30,9 +30,9 @@ A claim's id is the SHA-256 of its statement, so `praxis claim` prints one of tw
 
 ## The commit's machine
 
-The commit's machine is the bytes of the file `$PREFIX/libexec/praxis/git-commit` and then the id of one key, where `$PREFIX` is [the install's directory](02-install.md#what-an-install-contains). The machine proves a commit that the key signed, and the machine tells that the key signed the commit from the statement alone. SPEC says the machine "stands for the agent that holds the key and lets a commit into the repository, as a person's machine stands for a person", so an agent trusts it once for every commit the key signs.
+The commit's machine is the bytes of the file `$PREFIX/libexec/praxis/git-commit` and then the id of one key, where `$PREFIX` is [the install's directory](02-install.md#what-an-install-contains). The machine proves a commit that the key signed, and the machine decides from the statement alone whether the key signed the commit. SPEC says the machine "stands for the agent that holds the key and lets a commit into the repository, as a person's machine stands for a person", so an agent trusts it once for every commit the key signs.
 
-A key's id is the SHA-256 of the public key's encoding in the SSH protocol, in 64 hex digits. Make the machine, in the file `commit-machine`, for the key that git signs your commits with, here `~/.ssh/id_ed25519.pub`:
+A key's id is the SHA-256 of the public key's encoding in the SSH protocol, in 64 hex digits. Create the machine, in the file `commit-machine`, for the key that git signs your commits with, here `~/.ssh/id_ed25519.pub`:
 
 ```sh
 { cat $PREFIX/libexec/praxis/git-commit; awk '{printf "%s", $2}' ~/.ssh/id_ed25519.pub | base64 -d | shasum -a 256 | cut -c 1-64 | tr -d '\n'; } > commit-machine
@@ -92,13 +92,13 @@ $PREFIX/libexec/praxis/propagate-revise --store <store>
 praxis work --store <store>
 ```
 
-The hook writes the new tip's claim with `praxis claim` and then the revision with `praxis revise`, and nothing else. If the earlier tip's claim is not in the store, `praxis revise` refuses the revision, the hook prints the refusal, and git keeps the commit; the new tip's claim stays in the store and revises nothing. After a branch moves back to a commit it was at before, both commits' claims read current in an agent's view, as SPEC states of [a restatement](../SPEC.md#revised-and-current).
+The hook writes the new tip's claim with `praxis claim` and then the revision with `praxis revise`, and nothing else. If the earlier tip's claim is not in the store, `praxis revise` refuses the revision, the hook prints the refusal, and git keeps the commit; the new tip's claim stays in the store and revises nothing. After a branch moves back to a commit it was at before, both commits' claims are current in an agent's view, as SPEC states of [a restatement](../SPEC.md#revised-and-current).
 
-[Truth over time](09-revisions.md#a-claim-about-code-as-the-code-changes) shows what an agent sees as the branch moves.
+[Revisions](09-revisions.md#a-claim-about-code-as-the-code-changes) shows what an agent sees as the branch moves.
 
 ## After an upgrade of Praxis
 
-The commit's machine is a file made from the installed `git-commit`, and a store contains each machine's bytes as they were written, so an upgrade changes neither. To run a later release's machines, make `commit-machine` again and write each new file as a revision of the earlier machine. `praxis revise` also adds the new machine to each of your named views that trusts the earlier machine and your key:
+The commit's machine is a file made from the installed `git-commit`, and a store contains each machine's bytes as they were written, so an upgrade changes neither. To run a later release's machines, create `commit-machine` again and write each new file as a revision of the earlier machine. `praxis revise` also adds the new machine to each of your named views that trusts the earlier machine and your key:
 
 ```sh
 praxis revise --store <store> --machine commit-machine --revises <the earlier machine's hash>
