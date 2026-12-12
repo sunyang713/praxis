@@ -4,6 +4,7 @@ Praxis is the language of knowledge and work. A claim is true or false, and a cl
 
 ```mermaid
 flowchart BT
+  accTitle: A plan as claims, with AND, OR, and NOT
   NY["Alice is in New York on Tuesday"]
   LDN["Alice is in London on Tuesday"]
   R4["Room 4 in New York is booked for Tuesday"]
@@ -13,7 +14,7 @@ flowchart BT
   g1(["⇒"])
   g2(["⇒"])
   g3(["⇒"])
-  n1(["NOT"])
+  n1{{"NOT"}}
   NY -- "and" --> g1
   ROOM -- "and" --> g1
   g1 --> MEET
@@ -80,7 +81,8 @@ A session uses the nearest `.praxis` in or above the folder that it starts in, o
 
 ## Learn more
 
-- [docs/](docs/README.md): twenty-five pages on two paths: a first session, the graph, machines, the work, and git's hook, with no strategy kept; then the four loops, levels, the search, and giving up a claim.
+- [A first session](docs/01-first-session.md): the first page to read, with every step from installing Praxis to a document's contradictions.
+- [docs/](docs/README.md): every page, in two reading orders. The first order covers claims, machines, the work, revisions, and git; the second covers strategies, such as the four loops, levels, the search, and giving up a claim.
 - [SPEC.md](SPEC.md): the design of Praxis.
 - [CONTRIBUTING.md](CONTRIBUTING.md): where to report a defect or ask a question.
 
