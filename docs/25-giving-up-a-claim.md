@@ -4,25 +4,12 @@ No claim is removed, and no entry withdraws an accept. An agent gives up a claim
 
 | The agent has | It writes | Then |
 |---|---|---|
-| A corrected statement | The correction, as a revision of the claim | The claim is revised once the correction is accepted |
-| An accepted NOT that names the claim among its premises | A `revise` in which the NOT revises that premise | The claim is revised, and nothing takes its place |
-| A denial of the claim, or doubt alone | A statement of the denial or of the doubt, as a revision of the claim | The claim is revised once that statement is accepted |
-| Doubt, and no wish to decide for other agents | A `sign` of exit 1 on the claim, by another machine | The claim is contested, and still accepted |
+| [A corrected statement](#a-corrected-statement) | The correction, as a revision of the claim | The claim is revised once the correction is accepted |
+| [An accepted NOT that names the claim among its premises](#a-not-that-revises-one-of-its-premises) | A `revise` in which the NOT revises that premise | The claim is revised, and nothing takes its place |
+| [A denial of the claim, or doubt alone](#a-denial-or-doubt-alone) | A statement of the denial or of the doubt, as a revision of the claim | The claim is revised once that statement is accepted |
+| [Doubt, and no wish to decide for other agents](#doubt-with-no-decision-for-other-agents) | A `sign` of exit 1 on the claim, by another machine | The claim is contested, and still accepted |
 
-```mermaid
-flowchart LR
-  accTitle: A NOT that revises one of its own premises
-  a["a: The mutex is a file lock on one kernel"]:::revised
-  b["b: Praxis may manage a fleet of machines"]:::accepted
-  n{{"NOT {a, b}"}}:::accepted
-  a --> n
-  b --> n
-  a -. revised by .-> n
-  classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
-  classDef revised fill:#e2e3e5,stroke:#6c757d,stroke-dasharray:4 3,color:#000
-```
-
-The diagram is the second way, drawn by hand in [the docs' notation](README.md#the-diagrams): a machine proved the NOT of a and b, and the agent whose key signs the `revise` chose a as the premise to give up. Green is accepted, gray with a dashed border is revised, the hexagon is the NOT, and the dotted arrow runs from the revised claim to the claim that revises it. a and b were in a contradiction; with a revised, the NOT has a premise outside the current claims, and the contradiction among the current claims ends.
+Find the row that matches what you have, and follow its link to the steps.
 
 ## A corrected statement
 
@@ -43,6 +30,21 @@ Where a NOT of the claim and other claims is accepted, as it is in a contradicti
 ```sh
 praxis revise <the NOT> --revises <a>
 ```
+
+```mermaid
+flowchart LR
+  accTitle: A NOT that revises one of its own premises
+  a["a: The mutex is a file lock on one kernel"]:::revised
+  b["b: Praxis may manage a fleet of machines"]:::accepted
+  n{{"NOT {a, b}"}}:::accepted
+  a --> n
+  b --> n
+  a -. revised by .-> n
+  classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
+  classDef revised fill:#e2e3e5,stroke:#6c757d,stroke-dasharray:4 3,color:#000
+```
+
+The diagram is drawn by hand in [the docs' notation](README.md#the-diagrams): a machine proved the NOT of a and b, and the agent whose key signs the `revise` chose a as the premise to give up. Green is accepted, gray with a dashed border is revised, the hexagon is the NOT, and the dotted arrow runs from the revised claim to the claim that revises it. a and b were in a contradiction; with a revised, the NOT has a premise outside the current claims, and the contradiction among the current claims ends.
 
 The NOT is already in the store, so the command writes the `revise` alone, and `propagate-claim` puts the NOT in no claim's place. The rule for a revision is unchanged: the revision counts once the NOT is in `(accepted *)`, so a machine proves the NOT first, and which premise is given up is the choice of the agent whose key signs the `revise`. Where a revision is a NOT that names the revised claim among its premises, the revision does not propagate, since nothing takes the premise's place, and the claims that named the premise conclude nothing.
 
