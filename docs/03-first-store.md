@@ -89,19 +89,20 @@ Run `praxis tui` to open the same store in the terminal. The left pane lists the
 
 px-1 shows accepted: `sum` proved it, and you trust both `sum` and the key that signed the exit. px-2 shows no word, because `sum` did not prove it and the list shows no word for a claim that is only not accepted. px-3 shows ready, the word for a claim whose assignment has no `sign` and whose premises are all accepted, so the next `praxis work` runs `sum` on px-3 again. The history lines are the actions that name the claim, each by the first digits of the action's id. Your own store shows other ids, because an action's id is the hash of the action's lines, which contain the id of the key that signs the action, and your key differs from the key that made this screen.
 
-The line above the last names the query, here `current`, and the last line names the named view and the action at which the store is read. These keys are enough for a first use of the terminal interface:
+The left pane's last line names the query, here `current`, and the screen's last line names the named view and the action at which the store is read. These keys are enough for a first use of the terminal interface:
 
 | Key | Action |
 |---|---|
 | `j`, `k` | Move the cursor down, up |
-| `Enter`, `Esc` | Open the claim and the claims linked to it; go back |
+| `l`, `h` | Move into the right pane, and back to the list |
+| `Enter`, `Esc` | List the claim and the claims that it reaches by the relation, such as its premises; go back |
 | `Tab` | Switch between the claims and the machines |
 | `n` | Narrow the list to a named set, such as `unsigned` or `accepted` |
 | `C` | Write a new claim |
-| `M` | Assign a machine to the claim |
-| `A` | Answer the claim yourself |
+| `M` | Choose a machine for the claim, then press `Enter` on the machine to assign it |
+| `A` | Prove the claim yourself: `praxis work` asks you, and `y` or `n` answers |
 | `W` | Run `praxis work` on the claims on screen |
 | `?` | List every key |
 | `q` | Quit |
 
-On the machines' side, each line is a machine by the first digits of its hash, with its claims and its `sign` actions. `yours` marks your own machine; `bytes` marks a machine whose bytes are in the store; and `trusted` marks a machine that you trust in the named view.
+On the machines' side, each line is a machine by the first digits of its hash, with the count of its claims, its accepts, and its rejects. `yours` marks your own machine; `bytes` marks a machine whose bytes are in the store, and `no bytes` one whose bytes are not; and `trusted` marks a machine that you trust in the named view. [The terminal interface](22-terminal-interface.md) describes every pane and key.
