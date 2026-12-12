@@ -1,5 +1,5 @@
 pub mod rails;
-mod detail;
+mod widget;
 pub mod layer;
 mod main;
 pub mod shell;
@@ -680,15 +680,15 @@ impl State {
     fn rowed(self, pick: fn(&[usize], usize) -> Option<usize>) -> (Self, Vec<Effect>) {
         let rows = screen(&self)
             .member()
-            .map_or_else(Vec::new, |member| detail::detail(&self, &member));
+            .map_or_else(Vec::new, |member| widget::detail(&self, &member));
         let stops: Vec<usize> = rows
             .iter()
             .enumerate()
-            .filter(|(_, row)| !matches!(row.content, detail::Content::Gap))
+            .filter(|(_, row)| !matches!(row.content, widget::Content::Gap))
             .map(|(at, _)| at)
             .collect();
         let pane = match self.pane {
-            Pane::Detail(row) => detail::stop(&rows, row).map_or(Pane::Detail(row), |here| {
+            Pane::Detail(row) => widget::stop(&rows, row).map_or(Pane::Detail(row), |here| {
                 Pane::Detail(pick(&stops, here).unwrap_or(here))
             }),
             Pane::List => Pane::List,
@@ -744,14 +744,14 @@ impl State {
         match self.pane {
             Pane::List => listed,
             Pane::Detail(row) => listed.map(|member| {
-                let rows = detail::detail(self, &member);
-                detail::stop(&rows, row)
+                let rows = widget::detail(self, &member);
+                widget::stop(&rows, row)
                     .and_then(|at| rows.into_iter().nth(at))
                     .map_or(member.clone(), |row| match row.content {
-                        detail::Content::Member(referred) => referred,
-                        detail::Content::Gap
-                        | detail::Content::Text
-                        | detail::Content::Action => member,
+                        widget::Content::Member(referred) => referred,
+                        widget::Content::Gap
+                        | widget::Content::Text
+                        | widget::Content::Action => member,
                     })
             }),
         }
