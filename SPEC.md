@@ -144,7 +144,7 @@ Each letter is a claim with a statement, and each pair in parentheses is a claim
 | OR | c, when ({a}, c) and a are, or when ({b}, c) and b are |
 | NOT | nothing is concluded |
 
-`premise (claim, premise)` and `conclusion (claim, conclusion)` are relations read from each claim's entry. A claim that is some claim's conclusion may also be accepted by an accept of its own.
+`premise (from, to)` and `conclusion (from, to)` are relations read from each claim's entry: `premise` goes from a claim to each of its premises, and `conclusion` goes from a claim to its conclusion. A claim that is some claim's conclusion may also be accepted by an accept of its own.
 
 #### Horn clauses
 
@@ -468,12 +468,14 @@ A revision serves planning and display: `(accepted *)` reads none.
 
 #### Revised and current
 
+`revises (from, to)` is the relation that the `revise` actions give: one pair for each `revise` action that counts, from the claim it names to each claim it revises.
+
 A revision counts in a view in two steps:
 
-1. A claim x is a revision of a claim y when `revise` actions that count lead from x to y, in one step or several.
+1. A claim x is a revision of a claim y when `revises` leads from x to y, in one step or several.
 2. That revision counts once x is in `(accepted *)` or y is outside it.
 
-`revises (claim, revised)` is the relation of the revisions that count. A claim is revised when a revision of it counts and it is no revision of that revision in turn. A claim that is not revised is current.
+A claim is revised when a revision of it counts and it is no revision that counts of that revision in turn. A claim that is not revised is current.
 
 So a claim that is not accepted is revised as soon as it has a revision, and an accepted claim is not revised until a revision of it is accepted. The graph therefore contains candidate claims beside accepted ones.
 
@@ -669,7 +671,7 @@ An `assign` names a machine and never a key: an assignment asks that a machine r
 
 #### Where an assignment applies
 
-`assignment (claim, machine)` is read in a view from the `assign` actions that count and that no counting `withdraw` names:
+`assignment (from, to)`, from a claim to a machine, is read in a view from the `assign` actions that count and that no counting `withdraw` names:
 
 | An assignment of machine m to claim c applies to | Rule |
 |---|---|
@@ -1125,7 +1127,7 @@ A view interprets the names. The core supplies one operator, `accepted`, and the
 |---|---|---|
 | `premise` | a claim, a claim | each claim with each of its premises |
 | `conclusion` | a claim, a claim | each claim with its conclusion |
-| `revises` | a claim, a claim | each revision that counts, with each claim it revises (Truth over time) |
+| `revises` | a claim, a claim | each claim that a `revise` action that counts names, with each claim it revises (Truth over time) |
 | `assignment` | a claim, a machine | the assignments (Assignments and what an agent trusts) |
 | `accept` | a claim, a machine | each accept: a `sign` of exit 0 whose machine and key the agent trusts |
 | `reject` | a claim, a machine | each reject: a `sign` of exit 1 whose machine and key the agent trusts |
