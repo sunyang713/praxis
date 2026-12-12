@@ -9,7 +9,7 @@ pub use main::main;
 use praxis_core::{Name, Relation, Set, Term, View, query};
 use rails::Row;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ModifierKeyCode};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 #[derive(Clone, Debug)]
 pub struct Read {
@@ -36,6 +36,33 @@ fn stated(view: &View, claim: &str) -> String {
             (false, None) => format!("{premises} → ⊥"),
         }
     })
+}
+
+const CARD: usize = 22;
+
+const CARD_LINES: usize = 3;
+
+fn card(view: &View, member: &str) -> Vec<String> {
+    match view.claims.get(member) {
+        Some(entry) if !entry.premises.is_empty() => vec![
+            if entry.conclusion.is_some() {
+                "⇒"
+            } else {
+                "⊥"
+            }
+            .to_owned(),
+        ],
+        Some(entry) => layer::card(
+            &format!(
+                "{} {}",
+                crate::label(view, member),
+                String::from_utf8_lossy(&entry.statement)
+            ),
+            CARD,
+            CARD_LINES,
+        ),
+        None => vec![crate::label(view, member)],
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -117,7 +144,10 @@ const RENDERINGS: [Rendering; 8] = [
     },
     Rendering {
         name: "outline",
-        caption: ("under each, its {}", "under each, what it is {} of"),
+        caption: (
+            "under each, its {}; ↑ marks a row drawn above",
+            "under each, what it is {} of; ↑ marks a row drawn above",
+        ),
         places: FORWARD,
         draw: |view, order, placed| {
             let edges: Pairs = placed.iter().flatten().cloned().collect();
@@ -175,40 +205,30 @@ const RENDERINGS: [Rendering; 8] = [
         caption: ("below each, its {}", "below each, what it is {} of"),
         places: FORWARD,
         draw: |view, order, placed| {
-            let ids: BTreeMap<String, &String> = order
-                .iter()
-                .map(|member| (crate::label(view, member), member))
-                .collect();
-            let labels: Vec<String> = order
-                .iter()
-                .map(|member| crate::label(view, member))
-                .collect();
-            let layers = layer::layout(
-                &labels,
-                &placed
-                    .iter()
-                    .flatten()
-                    .map(|(a, b)| (crate::label(view, a), crate::label(view, b)))
-                    .collect(),
-            );
-            Drawn::Layers(Layers {
-                placed: layers
-                    .placed
-                    .into_iter()
-                    .map(|placed| layer::Placed {
-                        claim: ids
-                            .get(&placed.claim)
-                            .map_or_else(|| placed.claim.clone(), |id| (*id).clone()),
-                        ..placed
-                    })
-                    .collect(),
-                lines: layers.lines,
-            })
+            Drawn::Layers(layer::layout(
+                order,
+                &placed.iter().flatten().cloned().collect(),
+                &|member: &str| {
+                    let lines = card(view, member);
+                    (
+                        lines
+                            .iter()
+                            .map(|line| line.chars().count())
+                            .max()
+                            .unwrap_or(1)
+                            + 2,
+                        lines.len(),
+                    )
+                },
+            ))
         },
     },
     Rendering {
         name: "matrix",
-        caption: ("row's {} is column", "row is {} of column"),
+        caption: (
+            "a dot where the row's {} is the column",
+            "a dot where the row is {} of the column",
+        ),
         places: FORWARD,
         draw: |_, order, placed| {
             Drawn::Matrix(order.to_vec(), placed.iter().flatten().cloned().collect())
@@ -478,6 +498,7 @@ pub struct State {
     assigning: Vec<String>,
     pane: Pane,
     help: bool,
+    whole: bool,
     shift: Shift,
     time: Time,
     mode: Mode,
@@ -615,6 +636,7 @@ impl State {
             assigning: Vec::new(),
             pane: Pane::List,
             help: false,
+            whole: false,
             shift: Shift::Unreported,
             time: Time::Live,
             mode: Mode::Normal,
@@ -748,7 +770,9 @@ impl State {
                 widget::stop(&rows, row)
                     .and_then(|at| rows.into_iter().nth(at))
                     .map_or(member.clone(), |row| match row.content {
-                        widget::Content::Member(referred) => referred,
+                        widget::Content::Head(referred) | widget::Content::Member(referred) => {
+                            referred
+                        }
                         widget::Content::Gap | widget::Content::Text | widget::Content::Action => {
                             member
                         }
@@ -1208,6 +1232,7 @@ const KEYS: &[Binding] = &[
             (Pane::List, None) => (
                 State {
                     pane: Pane::Detail(0),
+                    whole: false,
                     ..state
                 },
                 Vec::new(),
@@ -1665,6 +1690,24 @@ const KEYS: &[Binding] = &[
                     (false, _) => state
                         .told("P takes a machine's file among the machines: Shift-Tab goes there"),
                 },
+            )
+        },
+    },
+    Binding {
+        codes: &[KeyCode::Char('z')],
+        control: false,
+        shift: false,
+        label: "z",
+        group: "screen",
+        help: "the rendering across the whole width, or beside the detail",
+        transition: |state| {
+            (
+                State {
+                    whole: !state.whole,
+                    pane: Pane::List,
+                    ..state
+                },
+                Vec::new(),
             )
         },
     },

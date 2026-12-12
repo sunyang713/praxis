@@ -12,16 +12,16 @@ use ratatui::widgets::{Block, BorderType, Borders, Paragraph, Widget, Wrap};
 use std::collections::BTreeSet;
 
 const TRUTH: [(&str, Color); 4] = [
-    ("revised", Color::DarkGray),
+    ("revised", Color::Reset),
     ("contradiction", Color::Red),
     ("contested", Color::Yellow),
     ("accepted", Color::Green),
 ];
-const DIM: Style = Style::new().fg(Color::DarkGray);
+const INK: Style = Style::new().fg(Color::Reset);
+const LINE: Style = Style::new().fg(Color::DarkGray);
 const CHOSEN: Style = Style::new().add_modifier(Modifier::BOLD);
 const CURSOR: Style = Style::new().add_modifier(Modifier::REVERSED);
 const AWAY: Style = Style::new().bg(Color::DarkGray);
-const PHASE: Style = Style::new().add_modifier(Modifier::SLOW_BLINK);
 const FAILED: Style = Style::new().fg(Color::Red);
 const WORK: [&str; 3] = ["leased", "ready", "unsigned"];
 
@@ -29,6 +29,13 @@ fn ended(exit: praxis_core::Exit) -> &'static str {
     match exit {
         praxis_core::Exit::Proved => "proved",
         praxis_core::Exit::NotProved => "not proved",
+    }
+}
+
+fn outcome(exit: praxis_core::Exit) -> Style {
+    match exit {
+        praxis_core::Exit::Proved => Style::new().fg(Color::Green),
+        praxis_core::Exit::NotProved => FAILED,
     }
 }
 
@@ -112,7 +119,7 @@ fn cut(spans: Vec<Span<'static>>, width: usize) -> Vec<Span<'static>> {
     if span(&spans) > width {
         fitted(spans, width.saturating_sub(1))
             .into_iter()
-            .chain([Span::styled("…", DIM)])
+            .chain([Span::styled("…", INK)])
             .collect()
     } else {
         spans
@@ -239,7 +246,7 @@ fn tail(
                 .enumerate()
                 .flat_map(|(at, id)| {
                     [
-                        Span::styled(if at == 0 { "" } else { " ∧ " }, DIM),
+                        Span::styled(if at == 0 { "" } else { " ∧ " }, INK),
                         label(state, id),
                     ]
                 });
@@ -249,7 +256,7 @@ fn tail(
                 .collect();
             let wire = wired.contains(member);
             let arrow =
-                (!wire).then(|| Span::styled(if body.is_empty() { "→" } else { " →" }, DIM));
+                (!wire).then(|| Span::styled(if body.is_empty() { "→" } else { " →" }, INK));
             match (entry.premises.is_empty(), &entry.conclusion) {
                 (true, _) => vec![Span::raw(
                     String::from_utf8_lossy(&entry.statement)
@@ -271,7 +278,7 @@ fn tail(
                 (false, None) => body
                     .into_iter()
                     .chain(arrow)
-                    .chain([Span::styled(if wire { "⊥" } else { " ⊥" }, DIM)])
+                    .chain([Span::styled(if wire { "⊥" } else { " ⊥" }, INK)])
                     .collect(),
             }
         },
@@ -292,14 +299,14 @@ fn said(state: &State, claim: &str) -> Vec<Span<'static>> {
                 .enumerate()
                 .flat_map(|(at, id)| {
                     [
-                        Span::styled(if at == 0 { "" } else { " ∧ " }, DIM),
+                        Span::styled(if at == 0 { "" } else { " ∧ " }, INK),
                         Span::raw(super::stated(view, id)),
                     ]
                 })
                 .chain([
-                    Span::styled(" → ", DIM),
+                    Span::styled(" → ", INK),
                     entry.conclusion.as_ref().map_or_else(
-                        || Span::styled("⊥", DIM),
+                        || Span::styled("⊥", INK),
                         |conclusion| Span::raw(super::stated(view, conclusion)),
                     ),
                 ])
@@ -322,10 +329,10 @@ fn expansion(
             .is_some_and(|entry| !entry.premises.is_empty())
     };
     let enclosed = |inner: Vec<Span<'static>>| -> Vec<Span<'static>> {
-        [Span::styled("(", DIM)]
+        [Span::styled("(", INK)]
             .into_iter()
             .chain(inner)
-            .chain([Span::styled(")", DIM)])
+            .chain([Span::styled(")", INK)])
             .collect()
     };
     let within: BTreeSet<String> = path.iter().cloned().chain([member.to_owned()]).collect();
@@ -355,7 +362,7 @@ fn expansion(
                     (false, true, false) => inner,
                     (false, true, true) => enclosed(inner),
                     (false, false, _) => enclosed(
-                        [label(state, &far), Span::styled(format!(" {arrow} "), DIM)]
+                        [label(state, &far), Span::styled(format!(" {arrow} "), INK)]
                             .into_iter()
                             .chain(inner)
                             .collect(),
@@ -364,7 +371,7 @@ fn expansion(
                 (
                     spans
                         .into_iter()
-                        .chain((count > 0).then(|| Span::styled(joint, DIM)))
+                        .chain((count > 0).then(|| Span::styled(joint, INK)))
                         .chain(term)
                         .collect(),
                     count + 1,
@@ -388,15 +395,7 @@ fn ledger(state: &State, member: &str, (first, second): (usize, usize)) -> Vec<S
         .into_iter()
         .filter(|(_, width)| *width > 0)
         .skip_while(|(word, _)| word.is_empty())
-        .map(|(word, width)| {
-            Span::styled(
-                format!(" {word:<width$}"),
-                match word {
-                    "leased" => PHASE,
-                    _ => Style::new(),
-                },
-            )
-        })
+        .map(|(word, width)| Span::raw(format!(" {word:<width$}")))
         .collect()
 }
 
@@ -418,7 +417,7 @@ fn reference(
         cut(
             [
                 gutter(state, member),
-                Span::styled(before.to_owned(), DIM),
+                Span::styled(before.to_owned(), LINE),
                 name,
                 Span::raw(" ".repeat(gap)),
             ]
@@ -476,6 +475,7 @@ pub(crate) enum Content {
     Gap,
     Text,
     Action,
+    Head(String),
     Member(String),
 }
 
@@ -493,7 +493,7 @@ fn field(label: String, rows: Vec<Detail>) -> Vec<Detail> {
             label,
             lead: Vec::new(),
             trail: Vec::new(),
-            line: vec![Span::styled("—", DIM)],
+            line: vec![Span::styled("—", INK)],
             content: Content::Gap,
         }]
     } else {
@@ -528,6 +528,13 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
         line: Vec::new(),
         content: Content::Member(to.to_owned()),
     };
+    let gap = || Detail {
+        label: String::new(),
+        lead: Vec::new(),
+        trail: Vec::new(),
+        line: Vec::new(),
+        content: Content::Gap,
+    };
     let tallied = |pair: &(String, String)| Span::raw(format!(" {:<9}", paired(wide, pair)));
     let near = side(&state.read, member);
     let assigns: BTreeSet<String> = view
@@ -541,211 +548,213 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
         })
         .map(|action| action.id.clone())
         .collect();
-    [refer(member, Vec::new(), Vec::new())]
-        .into_iter()
-        .chain(view.claims.get(member).map_or_else(Vec::new, |entry| {
-            if entry.premises.is_empty() {
-                String::from_utf8_lossy(&entry.statement)
-                    .lines()
-                    .map(|line| text(vec![Span::raw(line.to_owned())]))
-                    .collect()
-            } else {
-                vec![text(said(state, member))]
-            }
-        }))
-        .chain([Detail {
-            label: String::new(),
-            lead: Vec::new(),
-            trail: Vec::new(),
-            line: Vec::new(),
-            content: Content::Gap,
-        }])
-        .chain(field(
-            "id".to_owned(),
-            vec![text(vec![Span::raw(member.to_owned())])],
-        ))
-        .chain(
-            shapes(&FIELDS, wide)
-                .into_iter()
-                .flat_map(|(relation, shape)| {
-                    let within = shape.from == shape.to;
-                    let reached = |relation: Relation| -> Vec<String> {
-                        query(
-                            if within && near == CLAIMS { view } else { wide },
-                            &Term::Set(Set::Image(
-                                relation,
-                                Box::new(Set::Literal(member.to_owned())),
-                            )),
-                        )
-                        .into_iter()
-                        .flatten()
-                        .collect()
-                    };
-                    let row = |far: &String, pair: (String, String)| {
-                        refer(
-                            far,
-                            Vec::new(),
-                            if within {
-                                Vec::new()
-                            } else {
-                                vec![tallied(&pair)]
-                            },
-                        )
-                    };
-                    shape
-                        .from
-                        .contains(&near)
-                        .then(|| {
-                            field(
-                                shape.name.to_owned(),
-                                reached(relation.clone())
-                                    .iter()
-                                    .map(|far| row(far, (member.to_owned(), far.clone())))
-                                    .collect(),
-                            )
-                        })
-                        .into_iter()
-                        .chain(shape.to.contains(&near).then(|| {
-                            field(
-                                format!("{} of", shape.name),
-                                reached(Relation::Converse(Box::new(relation.clone())))
-                                    .iter()
-                                    .map(|far| row(far, (far.clone(), member.to_owned())))
-                                    .collect(),
-                            )
-                        }))
-                        .flatten()
-                        .collect::<Vec<_>>()
-                }),
-        )
-        .chain(field(
-            "sign".to_owned(),
-            view.actions
-                .iter()
-                .rev()
-                .filter_map(|action| match &action.r#type {
-                    Type::Sign {
-                        claim: on,
-                        machine,
-                        exit,
-                    } if on == member || machine == member => Some(refer(
-                        if on == member { machine } else { on },
-                        vec![Span::styled(
-                            format!("key {} ", crate::abbrev(&action.key)),
-                            DIM,
-                        )],
-                        vec![
-                            Span::raw(format!(" {:<10}", ended(*exit))),
-                            Span::raw(
-                                if view.machines.contains(machine)
-                                    && view.keys.contains(&action.key)
-                                {
-                                    " counts"
-                                } else {
-                                    ""
-                                },
-                            ),
-                        ],
-                    )),
-                    Type::Claim { .. }
-                    | Type::Revise { .. }
-                    | Type::Assign { .. }
-                    | Type::Withdraw { .. }
-                    | Type::Sign { .. } => None,
-                })
-                .collect(),
-        ))
-        .chain({
-            let accepted = view.sets.get("accepted").cloned().unwrap_or_default();
-            match (view.claims.contains_key(member), accepted.contains(member)) {
-                (true, true) => {
-                    let held = praxis_core::provenance(view, &accepted, member);
-                    field(
-                        "accepted by".to_owned(),
-                        held.keys
-                            .iter()
-                            .map(|(on, machine, key)| {
-                                refer(
-                                    on,
-                                    vec![Span::styled(format!("key {} ", crate::abbrev(key)), DIM)],
-                                    vec![Span::raw(format!(" by {}", crate::abbrev(machine)))],
-                                )
-                            })
-                            .collect(),
+    [if view.claims.contains_key(member) {
+        Detail {
+            content: Content::Head(member.to_owned()),
+            ..gap()
+        }
+    } else {
+        refer(member, Vec::new(), Vec::new())
+    }]
+    .into_iter()
+    .chain(view.claims.get(member).map_or_else(Vec::new, |entry| {
+        if entry.premises.is_empty() {
+            String::from_utf8_lossy(&entry.statement)
+                .lines()
+                .map(|line| text(vec![Span::raw(line.to_owned())]))
+                .collect()
+        } else {
+            vec![text(said(state, member))]
+        }
+    }))
+    .chain([gap()])
+    .chain(field(
+        "id".to_owned(),
+        vec![text(vec![Span::raw(member.to_owned())])],
+    ))
+    .chain([gap()])
+    .chain(
+        shapes(&FIELDS, wide)
+            .into_iter()
+            .flat_map(|(relation, shape)| {
+                let within = shape.from == shape.to;
+                let reached = |relation: Relation| -> Vec<String> {
+                    query(
+                        if within && near == CLAIMS { view } else { wide },
+                        &Term::Set(Set::Image(
+                            relation,
+                            Box::new(Set::Literal(member.to_owned())),
+                        )),
                     )
                     .into_iter()
-                    .chain(field(
-                        "longest chain".to_owned(),
-                        vec![text(vec![Span::raw(held.chain.to_string())])],
-                    ))
-                    .chain(field(
-                        "contested".to_owned(),
-                        held.contested
-                            .iter()
-                            .map(|claim| refer(claim, Vec::new(), Vec::new()))
-                            .collect(),
-                    ))
-                    .chain(field(
-                        "depends on".to_owned(),
-                        crate::without(view, member)
-                            .into_iter()
-                            .flat_map(|(which, claims)| {
-                                claims
-                                    .into_iter()
-                                    .map(|claim| {
-                                        refer(
-                                            &claim,
-                                            vec![Span::styled(format!("{which} "), DIM)],
-                                            Vec::new(),
-                                        )
-                                    })
-                                    .collect::<Vec<_>>()
-                            })
-                            .collect(),
-                    ))
+                    .flatten()
+                    .collect()
+                };
+                let row = |far: &String, pair: (String, String)| {
+                    refer(
+                        far,
+                        Vec::new(),
+                        if within {
+                            Vec::new()
+                        } else {
+                            vec![tallied(&pair)]
+                        },
+                    )
+                };
+                shape
+                    .from
+                    .contains(&near)
+                    .then(|| {
+                        field(
+                            shape.name.to_owned(),
+                            reached(relation.clone())
+                                .iter()
+                                .map(|far| row(far, (member.to_owned(), far.clone())))
+                                .collect(),
+                        )
+                    })
+                    .into_iter()
+                    .chain(shape.to.contains(&near).then(|| {
+                        field(
+                            format!("{} of", shape.name),
+                            reached(Relation::Converse(Box::new(relation.clone())))
+                                .iter()
+                                .map(|far| row(far, (far.clone(), member.to_owned())))
+                                .collect(),
+                        )
+                    }))
+                    .flatten()
                     .collect::<Vec<_>>()
-                }
-                (true, false) => Vec::new(),
-                (false, _) => field(
-                    "accepts and rejects".to_owned(),
-                    vec![text(vec![Span::raw(crate::counted(view, member))])],
-                ),
-            }
-        })
-        .chain(field(
-            "history".to_owned(),
-            view.actions
-                .iter()
-                .filter(|action| match &action.r#type {
-                    Type::Claim { claim: made } => {
-                        made == member
-                            || view.claims.get(made).is_some_and(|entry| {
-                                entry.premises.contains(member)
-                                    || entry.conclusion.as_deref() == Some(member)
-                            })
-                    }
-                    Type::Revise { revision, revises } => {
-                        revision.named() == member || revises.contains(member)
-                    }
-                    Type::Sign {
-                        claim: on, machine, ..
-                    }
-                    | Type::Assign { claim: on, machine } => on == member || machine == member,
-                    Type::Withdraw { assigns: removed } => !removed.is_disjoint(&assigns),
-                })
-                .map(|action| Detail {
-                    label: String::new(),
-                    trail: Vec::new(),
-                    lead: vec![
-                        Span::styled(format!("{} ", crate::abbrev(&action.id)), DIM),
-                        Span::raw(format!("{:<9}", action.r#type.word())),
+            }),
+    )
+    .chain([gap()])
+    .chain(field(
+        "sign".to_owned(),
+        view.actions
+            .iter()
+            .rev()
+            .filter_map(|action| match &action.r#type {
+                Type::Sign {
+                    claim: on,
+                    machine,
+                    exit,
+                } if on == member || machine == member => Some(refer(
+                    if on == member { machine } else { on },
+                    vec![Span::styled(
+                        format!("key {} ", crate::abbrev(&action.key)),
+                        INK,
+                    )],
+                    vec![
+                        Span::styled(format!(" {:<10}", ended(*exit)), outcome(*exit)),
+                        Span::raw(
+                            if view.machines.contains(machine) && view.keys.contains(&action.key) {
+                                " counts"
+                            } else {
+                                ""
+                            },
+                        ),
                     ],
-                    line: change(state, action),
-                    content: Content::Action,
-                })
-                .collect(),
-        ))
-        .collect()
+                )),
+                Type::Claim { .. }
+                | Type::Revise { .. }
+                | Type::Assign { .. }
+                | Type::Withdraw { .. }
+                | Type::Sign { .. } => None,
+            })
+            .collect(),
+    ))
+    .chain({
+        let accepted = view.sets.get("accepted").cloned().unwrap_or_default();
+        match (view.claims.contains_key(member), accepted.contains(member)) {
+            (true, true) => {
+                let held = praxis_core::provenance(view, &accepted, member);
+                field(
+                    "accepted by".to_owned(),
+                    held.keys
+                        .iter()
+                        .map(|(on, machine, key)| {
+                            refer(
+                                on,
+                                vec![Span::styled(format!("key {} ", crate::abbrev(key)), INK)],
+                                vec![Span::raw(format!(" by {}", crate::abbrev(machine)))],
+                            )
+                        })
+                        .collect(),
+                )
+                .into_iter()
+                .chain(field(
+                    "longest chain".to_owned(),
+                    vec![text(vec![Span::raw(held.chain.to_string())])],
+                ))
+                .chain(field(
+                    "contested".to_owned(),
+                    held.contested
+                        .iter()
+                        .map(|claim| refer(claim, Vec::new(), Vec::new()))
+                        .collect(),
+                ))
+                .chain(field(
+                    "depends on".to_owned(),
+                    crate::without(view, member)
+                        .into_iter()
+                        .flat_map(|(which, claims)| {
+                            claims
+                                .into_iter()
+                                .map(|claim| {
+                                    refer(
+                                        &claim,
+                                        vec![Span::styled(format!("{which} "), INK)],
+                                        Vec::new(),
+                                    )
+                                })
+                                .collect::<Vec<_>>()
+                        })
+                        .collect(),
+                ))
+                .collect::<Vec<_>>()
+            }
+            (true, false) => Vec::new(),
+            (false, _) => field(
+                "accepts and rejects".to_owned(),
+                vec![text(vec![Span::raw(crate::counted(view, member))])],
+            ),
+        }
+    })
+    .chain([gap()])
+    .chain(field(
+        "history".to_owned(),
+        view.actions
+            .iter()
+            .filter(|action| match &action.r#type {
+                Type::Claim { claim: made } => {
+                    made == member
+                        || view.claims.get(made).is_some_and(|entry| {
+                            entry.premises.contains(member)
+                                || entry.conclusion.as_deref() == Some(member)
+                        })
+                }
+                Type::Revise { revision, revises } => {
+                    revision.named() == member || revises.contains(member)
+                }
+                Type::Sign {
+                    claim: on, machine, ..
+                }
+                | Type::Assign { claim: on, machine } => on == member || machine == member,
+                Type::Withdraw { assigns: removed } => !removed.is_disjoint(&assigns),
+            })
+            .map(|action| Detail {
+                label: String::new(),
+                trail: Vec::new(),
+                lead: vec![
+                    Span::styled(format!("{} ", crate::abbrev(&action.id)), INK),
+                    Span::raw(format!("{:<9}", action.r#type.word())),
+                ],
+                line: change(state, action),
+                content: Content::Action,
+            })
+            .collect(),
+    ))
+    .collect()
 }
 
 pub(crate) fn stop(rows: &[Detail], row: usize) -> Option<usize> {
@@ -785,7 +794,7 @@ fn change(state: &State, action: &Action) -> Vec<Span<'static>> {
             label(state, claim),
             Span::raw(" "),
             label(state, machine),
-            Span::raw(format!(" {}", ended(*exit))),
+            Span::styled(format!(" {}", ended(*exit)), outcome(*exit)),
         ],
         Type::Assign { claim, machine } => vec![
             label(state, claim),
@@ -897,15 +906,22 @@ impl Widget for &State {
             Constraint::Length(1),
             Constraint::Min(0),
             Constraint::Length(if self.help {
-                u16::try_from(rows + 1).unwrap_or(u16::MAX)
+                u16::try_from(rows + 3).unwrap_or(u16::MAX)
             } else {
                 0
             }),
             Constraint::Length(1),
         ])
         .areas(area);
-        let [list, side] =
-            Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)]).areas(body);
+        let [list, side] = Layout::horizontal([
+            Constraint::Fill(1),
+            if self.whole && self.trace.is_empty() {
+                Constraint::Length(0)
+            } else {
+                Constraint::Fill(1)
+            },
+        ])
+        .areas(body);
         let [side, activity] = Layout::vertical([
             Constraint::Fill(1),
             Constraint::Length(if self.trace.is_empty() {
@@ -922,20 +938,27 @@ impl Widget for &State {
                 super::Run::Idle | super::Run::Working => BorderType::Plain,
             })
             .border_style(match self.run() {
-                super::Run::Idle => DIM,
-                super::Run::Working => PHASE,
-                super::Run::Asking => PHASE.add_modifier(Modifier::BOLD),
-            })
-            .title(match self.run() {
-                super::Run::Idle => " activity ",
-                super::Run::Working => " activity: working ",
-                super::Run::Asking => " activity: y proves it, n does not, Esc signs nothing ",
+                super::Run::Idle => LINE,
+                super::Run::Working => INK,
+                super::Run::Asking => CHOSEN,
             });
-        let tracing = traced.inner(activity).inner(Margin {
-            horizontal: 1,
-            vertical: 0,
-        });
+        let [headed, tracing] = Layout::vertical([Constraint::Length(1), Constraint::Min(0)])
+            .areas(traced.inner(activity).inner(Margin {
+                horizontal: 1,
+                vertical: 0,
+            }));
         traced.render(activity, buf);
+        Line::styled(
+            match self.run() {
+                super::Run::Idle => "praxis work",
+                super::Run::Working => "praxis work: running",
+                super::Run::Asking => {
+                    "praxis work asks: y proves it, n does not, Esc signs nothing"
+                }
+            },
+            CHOSEN,
+        )
+        .render(headed, buf);
         let trail: Vec<String> = self
             .trace
             .lines()
@@ -1005,7 +1028,7 @@ impl Widget for &State {
             .collect();
 
         let dimension = |key: &'static str, values: Vec<(&'static str, Style)>| {
-            [Span::styled(format!(" {key}"), DIM)]
+            [Span::styled(format!(" {key}"), INK)]
                 .into_iter()
                 .chain(
                     values
@@ -1021,16 +1044,16 @@ impl Widget for &State {
                 .saturating_sub(count / 2)
                 .min(total.saturating_sub(count));
             let to = from.saturating_add(count);
-            [("…", DIM)]
+            [("…", INK)]
                 .into_iter()
                 .filter(|_| count > 1 && from > 0)
                 .chain(
                     values
                         .into_iter()
                         .filter(|(_, at)| (from..to).contains(at))
-                        .map(|(name, at)| (name, if at == current { CHOSEN } else { DIM })),
+                        .map(|(name, at)| (name, if at == current { CHOSEN } else { INK })),
                 )
-                .chain([("…", DIM)].into_iter().filter(|_| count > 1 && to < total))
+                .chain([("…", INK)].into_iter().filter(|_| count > 1 && to < total))
                 .collect::<Vec<_>>()
         };
         let sides: Vec<&'static str> = BTreeSet::from([self.here.name, self.there.name])
@@ -1070,7 +1093,7 @@ impl Widget for &State {
                 ))
                 .chain(dimension(
                     "o",
-                    vec![("of", if self.here.of { CHOSEN } else { DIM })],
+                    vec![("of", if self.here.of { CHOSEN } else { INK })],
                 ))
                 .chain(dimension(
                     "v",
@@ -1097,9 +1120,9 @@ impl Widget for &State {
             .unwrap_or_else(|| tabs((1, 1, 1)))
             .render(bar, buf);
         let clock: Vec<Span<'static>> = [
-            Span::styled(" , . named view ", DIM),
+            Span::styled(" , . named view ", INK),
             Span::styled(self.named_view.clone(), CHOSEN),
-            Span::styled("  [ ] ", DIM),
+            Span::styled("  [ ] ", INK),
             Span::styled(
                 match &self.time {
                     Time::Live => format!(
@@ -1139,14 +1162,7 @@ impl Widget for &State {
                 let (forward, turned) = rendering.caption;
                 (if self.here.of { turned } else { forward }).replace("{}", name)
             });
-        Line::styled(
-            format!(" {captioned}"),
-            match (self.run(), &self.pane) {
-                (super::Run::Idle | super::Run::Working, Pane::List) => CHOSEN,
-                (super::Run::Asking, _) | (_, Pane::Detail(_)) => DIM,
-            },
-        )
-        .render(over, buf);
+        Line::styled(format!(" {captioned}"), CHOSEN).render(over, buf);
 
         let asked = format!(" {}", self.here.query.term());
         Line::from(cut(vec![Span::raw(asked)], room)).render(foot, buf);
@@ -1164,7 +1180,7 @@ impl Widget for &State {
                 | Drawn::Said(_)
                 | Drawn::Formula(_),
                 true,
-            ) => Line::styled(" nothing", DIM).render(list, buf),
+            ) => Line::styled(" nothing", INK).render(list, buf),
             (Drawn::Layers(layers), false) => {
                 let cursor = screen.member();
                 let at = layers
@@ -1200,7 +1216,7 @@ impl Widget for &State {
                             list.y.saturating_add(cell(dy)),
                             line.chars().skip(left).collect::<String>(),
                             room,
-                            DIM,
+                            LINE,
                         );
                     });
                 layers
@@ -1215,12 +1231,33 @@ impl Widget for &State {
                         let x = list.x.saturating_add(cell(placed.x - left));
                         let y = list.y.saturating_add(cell(placed.row - top));
                         let name = label(self, &placed.claim);
-                        let node =
-                            Line::from(Span::styled(format!(" {} ", name.content), name.style));
                         let reach = list.right().saturating_sub(x);
-                        buf.set_line(x, y, &node, reach);
+                        let shown = super::card((self.here.read)(&self.read), &placed.claim)
+                            .into_iter()
+                            .enumerate()
+                            .map(|(at, line)| {
+                                let body = match (at, line.strip_prefix(&*name.content)) {
+                                    (0, Some(rest)) => vec![
+                                        Span::styled(name.content.to_string(), name.style),
+                                        Span::styled(rest.to_owned(), INK),
+                                    ],
+                                    (0, None) => vec![Span::styled(line, name.style)],
+                                    _ => vec![Span::styled(line, INK)],
+                                };
+                                Line::from(fitted(
+                                    [Span::raw(" ")].into_iter().chain(body).collect(),
+                                    placed.width,
+                                ))
+                            })
+                            .zip(y..list.bottom())
+                            .map(|(line, row)| buf.set_line(x, row, &line, reach))
+                            .count();
                         (Some(&placed.claim) == cursor.as_ref()).then(|| {
-                            lit(buf, Rect::new(x, y, width(&node).min(reach), 1), mark);
+                            lit(
+                                buf,
+                                Rect::new(x, y, cell(placed.width).min(reach), cell(shown)),
+                                mark,
+                            );
                         });
                     });
             }
@@ -1327,7 +1364,7 @@ impl Widget for &State {
                             let body: Vec<Span<'static>> = if operands.is_empty() {
                                 tail(self, member, (&whole, &unwired))
                             } else {
-                                [Span::styled(format!("{arrow} "), DIM)]
+                                [Span::styled(format!("{arrow} "), INK)]
                                     .into_iter()
                                     .chain(operands)
                                     .collect()
@@ -1358,7 +1395,7 @@ impl Widget for &State {
                             id,
                             members
                                 .iter()
-                                .map(|member| crossed(wide, pairs, member, id, &word).len())
+                                .map(|member| crossed(wide, pairs, member, id, "•").chars().count())
                                 .chain([crate::label(view, id).chars().count()])
                                 .max()
                                 .unwrap_or(0)
@@ -1406,9 +1443,9 @@ impl Widget for &State {
                 let [top, rest] =
                     Layout::vertical([Constraint::Length(1), Constraint::Min(0)]).areas(list);
                 Line::from(
-                    fitted(vec![Span::styled(format!(" {word}"), DIM)], lead)
+                    fitted(vec![Span::styled(format!(" {word}"), CHOSEN)], lead)
                         .into_iter()
-                        .chain([Span::styled(before.clone(), DIM)])
+                        .chain([Span::styled(before.clone(), INK)])
                         .chain(seen.iter().flat_map(|(at, (id, width))| {
                             let name = chosen(label(self, id), Some(*at), Some(screen.column));
                             let pad = width.saturating_sub(name.content.chars().count());
@@ -1416,7 +1453,7 @@ impl Widget for &State {
                         }))
                         .chain(
                             (end < reached.len())
-                                .then(|| Span::styled(format!("+{}", reached.len() - end), DIM)),
+                                .then(|| Span::styled(format!("+{}", reached.len() - end), INK)),
                         )
                         .collect::<Vec<_>>(),
                 )
@@ -1452,7 +1489,7 @@ impl Widget for &State {
                                 .chain(seen.iter().map(|(_, (id, width))| {
                                     Span::raw(format!(
                                         "{:<1$}",
-                                        crossed(wide, pairs, member, id, &word),
+                                        crossed(wide, pairs, member, id, "•"),
                                         *width
                                     ))
                                 }))
@@ -1491,14 +1528,14 @@ impl Widget for &State {
                 let [left, middle, right] = thirds(list);
                 let block = Block::new()
                     .borders(Borders::LEFT | Borders::RIGHT)
-                    .border_style(DIM);
+                    .border_style(LINE);
                 Line::raw(" ".repeat(room)).render(over, buf);
                 captioned
                     .split(" · ")
                     .zip(thirds(over))
                     .zip([Block::new(), block.clone(), Block::new()])
                     .for_each(|((head, area), frame)| {
-                        Line::styled(format!(" {head}"), DIM).render(frame.inner(area), buf);
+                        Line::styled(format!(" {head}"), CHOSEN).render(frame.inner(area), buf);
                     });
                 let column = |pairs: &BTreeSet<(String, String)>, area: Rect, buf: &mut Buffer| {
                     Paragraph::new(
@@ -1571,7 +1608,7 @@ impl Widget for &State {
             })
             .border_style(match (self.run(), &self.pane) {
                 (super::Run::Idle | super::Run::Working, Pane::Detail(_)) => CHOSEN,
-                (super::Run::Asking, _) | (_, Pane::List) => DIM,
+                (super::Run::Asking, _) | (_, Pane::List) => LINE,
             });
         let ring = pane.inner(side);
         pane.render(side, buf);
@@ -1593,7 +1630,7 @@ impl Widget for &State {
             } else {
                 self.store.clone()
             },
-            DIM,
+            INK,
         )
         .right_aligned()
         .render(
@@ -1623,7 +1660,7 @@ impl Widget for &State {
             .iter()
             .filter_map(|row| match &row.content {
                 Content::Member(to) => Some(to.as_str()),
-                Content::Gap | Content::Text | Content::Action => None,
+                Content::Gap | Content::Text | Content::Action | Content::Head(_) => None,
             })
             .collect();
         let visual: Vec<(usize, Line<'static>)> = details
@@ -1632,8 +1669,20 @@ impl Widget for &State {
             .flat_map(|(at, row)| {
                 let indent = if at < fields { 0 } else { labels + 1 };
                 let hang = 1 + indent + span(&row.lead);
-                let named = Span::styled(format!("{:<indent$}", row.label), DIM);
+                let named = Span::styled(format!("{:<indent$}", row.label), CHOSEN);
                 match &row.content {
+                    Content::Head(to) => {
+                        let words = ledger(self, to, widths(self, [to.as_str()].into_iter()));
+                        vec![Line::from(
+                            fitted(
+                                vec![gutter(self, to), label(self, to).patch_style(CHOSEN)],
+                                within.saturating_sub(span(&words)),
+                            )
+                            .into_iter()
+                            .chain(words)
+                            .collect::<Vec<_>>(),
+                        )]
+                    }
                     Content::Member(to) => {
                         let alike = || {
                             referred
@@ -1801,7 +1850,7 @@ impl Widget for &State {
                             }
                         }
                     ),
-                    DIM,
+                    INK,
                 )]
                 .into_iter()
                 .chain([Span::raw(prompt.text.clone()), Span::raw("▏")])
@@ -1823,7 +1872,7 @@ impl Widget for &State {
                             format!(
                                 "Enter assigns {assigning} to the machine · P a machine's file · Esc leaves"
                             ),
-                            DIM,
+                            INK,
                         )],
                         (None, true) => Vec::new(),
                     })
@@ -1840,7 +1889,7 @@ impl Widget for &State {
             })
             .count();
         (usize::from(far) < free).then(|| {
-            Line::styled(right, DIM).render(
+            Line::styled(right, INK).render(
                 Rect {
                     x: status.right().saturating_sub(far),
                     width: far,
@@ -1870,7 +1919,20 @@ impl Widget for &State {
                     .chunk_by(|a, b| a.group == b.group)
                     .map(|keys| {
                         keys.first()
-                            .map(|key| Line::styled(format!(" {}", key.group), DIM))
+                            .map(|key| {
+                                Line::styled(
+                                    format!(
+                                        " {}{}",
+                                        key.group
+                                            .chars()
+                                            .take(1)
+                                            .flat_map(char::to_uppercase)
+                                            .collect::<String>(),
+                                        key.group.chars().skip(1).collect::<String>()
+                                    ),
+                                    CHOSEN,
+                                )
+                            })
                             .into_iter()
                             .chain(keys.iter().map(|key| {
                                 Line::from(format!("  {:<label_width$}{}", key.label, key.help))
@@ -1880,17 +1942,23 @@ impl Widget for &State {
                     .collect(),
                 rows,
             );
-            let block =
-                Block::new()
-                    .borders(Borders::TOP)
-                    .border_style(DIM)
-                    .title(match self.shift {
-                        Shift::Unreported => " keys ",
-                        Shift::Released => " keys; hold Shift for the capitals ",
-                        Shift::Held => " keys with Shift held ",
-                    });
-            let inner = block.inner(help);
+            let block = Block::new().borders(Borders::TOP).border_style(LINE);
+            let [headed, _, inner] = Layout::vertical([
+                Constraint::Length(1),
+                Constraint::Length(1),
+                Constraint::Min(0),
+            ])
+            .areas(block.inner(help));
             block.render(help, buf);
+            Line::styled(
+                match self.shift {
+                    Shift::Unreported => " Keys",
+                    Shift::Released => " Keys; hold Shift for the capitals",
+                    Shift::Held => " Keys with Shift held",
+                },
+                CHOSEN,
+            )
+            .render(headed, buf);
             Layout::horizontal(columns.iter().map(|_| Constraint::Fill(1)))
                 .split(inner)
                 .iter()

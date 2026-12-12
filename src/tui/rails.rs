@@ -12,6 +12,55 @@ const BOX: [char; 16] = [
     ' ', '─', '─', '─', '│', '╭', '╮', '┬', '│', '╰', '╯', '┴', '│', '├', '┤', '┼',
 ];
 
+fn walk<'a>(
+    below: &Below<'a>,
+    wire: &dyn Fn(&str, &str) -> char,
+    (claim, before, lead): (&'a str, String, &str),
+    seen: BTreeSet<&'a str>,
+) -> (Vec<Row>, BTreeSet<&'a str>) {
+    if seen.contains(claim) {
+        (
+            vec![Row {
+                claim: claim.to_owned(),
+                before: format!("{before}↑ "),
+            }],
+            seen,
+        )
+    } else {
+        let under = below.get(claim).map_or(&[][..], Vec::as_slice);
+        let wires: Vec<char> = under.iter().map(|child| wire(claim, child)).collect();
+        let plain = wires.iter().all(|wire| *wire == '─');
+        under.iter().zip(&wires).enumerate().fold(
+            (
+                vec![Row {
+                    claim: claim.to_owned(),
+                    before,
+                }],
+                seen.into_iter().chain([claim]).collect(),
+            ),
+            |(rows, seen), (index, (child, sign))| {
+                let (mark, carry) = if index + 1 == under.len() {
+                    ('└', "   ")
+                } else {
+                    ('├', "│  ")
+                };
+                let before = match (plain, sign) {
+                    (true, _) => format!("{lead}{mark}─ "),
+                    (false, '─') => format!("{lead}{mark}─   "),
+                    (false, sign) => format!("{lead}{mark}─ {sign} "),
+                };
+                let (more, seen) = walk(
+                    below,
+                    wire,
+                    (child, before, &format!("{lead}{carry}")),
+                    seen,
+                );
+                (rows.into_iter().chain(more).collect(), seen)
+            },
+        )
+    }
+}
+
 pub fn rows(
     order: &[String],
     edges: &BTreeSet<(String, String)>,
@@ -37,72 +86,22 @@ pub fn rows(
         })
         .collect();
     let lower: BTreeSet<&str> = below.values().flatten().copied().collect();
-    let under = |root: &String| -> Vec<Row> {
-        std::iter::successors(
-            Some(vec![(
-                Row {
-                    claim: root.clone(),
-                    before: String::new(),
-                },
-                String::new(),
-                vec![root.as_str()],
-            )]),
-            |pending| {
-                pending.split_first().map(|((row, lead, above), rest)| {
-                    let under: Vec<&str> = below
-                        .get(row.claim.as_str())
-                        .map_or(&[][..], Vec::as_slice)
-                        .iter()
-                        .copied()
-                        .filter(|child| !above.contains(child))
-                        .collect();
-                    let wires: Vec<char> =
-                        under.iter().map(|child| wire(&row.claim, child)).collect();
-                    under
-                        .iter()
-                        .zip(&wires)
-                        .enumerate()
-                        .map(|(index, (child, sign))| {
-                            let (mark, carry) = if index + 1 == under.len() {
-                                ('└', "   ")
-                            } else {
-                                ('├', "│  ")
-                            };
-                            (
-                                Row {
-                                    claim: (*child).to_owned(),
-                                    before: match (wires.iter().all(|wire| *wire == '─'), sign) {
-                                        (true, _) => format!("{lead}{mark}─ "),
-                                        (false, '─') => format!("{lead}{mark}─   "),
-                                        (false, sign) => format!("{lead}{mark}─ {sign} "),
-                                    },
-                                },
-                                format!("{lead}{carry}"),
-                                above.iter().copied().chain([*child]).collect(),
-                            )
-                        })
-                        .chain(rest.iter().cloned())
-                        .collect()
-                })
+    order
+        .iter()
+        .filter(|claim| !lower.contains(claim.as_str()))
+        .chain(order)
+        .fold(
+            (Vec::new(), BTreeSet::new()),
+            |(rows, seen): (Vec<Row>, BTreeSet<&str>), claim| {
+                if seen.contains(claim.as_str()) {
+                    (rows, seen)
+                } else {
+                    let (more, seen) = walk(&below, wire, (claim, String::new(), ""), seen);
+                    (rows.into_iter().chain(more).collect(), seen)
+                }
             },
         )
-        .filter_map(|pending| pending.first().map(|(row, _, _)| row.clone()))
-        .collect()
-    };
-    order.iter().fold(
-        order
-            .iter()
-            .filter(|claim| !lower.contains(claim.as_str()))
-            .flat_map(&under)
-            .collect::<Vec<Row>>(),
-        |rows, member| {
-            if rows.iter().any(|row| row.claim == *member) {
-                rows
-            } else {
-                rows.into_iter().chain(under(member)).collect()
-            }
-        },
-    )
+        .0
 }
 
 pub fn rails(order: &[String], edges: &BTreeSet<(String, String)>) -> Vec<Row> {

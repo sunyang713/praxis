@@ -10,6 +10,7 @@ pub struct Placed {
     pub row: usize,
     pub x: usize,
     pub width: usize,
+    pub height: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,11 +27,44 @@ pub enum Toward {
     Right,
 }
 
-pub fn width(claim: &str) -> usize {
-    claim.chars().count() + 2
+pub fn card(text: &str, room: usize, most: usize) -> Vec<String> {
+    let lines = text
+        .split_whitespace()
+        .fold(Vec::<String>::new(), |lines, word| {
+            match lines.split_last() {
+                Some((last, rest)) if last.chars().count() + 1 + word.chars().count() <= room => {
+                    rest.iter()
+                        .cloned()
+                        .chain([format!("{last} {word}")])
+                        .collect()
+                }
+                Some(_) | None => lines
+                    .into_iter()
+                    .chain([word.chars().take(room).collect()])
+                    .collect(),
+            }
+        });
+    let cut = lines.len() > most;
+    lines
+        .into_iter()
+        .take(most)
+        .enumerate()
+        .map(|(at, line)| {
+            if cut && at + 1 == most {
+                format!(
+                    "{}…",
+                    line.chars()
+                        .take(room.saturating_sub(1))
+                        .collect::<String>()
+                )
+            } else {
+                line
+            }
+        })
+        .collect()
 }
 
-const GAP: usize = 1;
+const GAP: usize = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Vertex {
@@ -187,24 +221,42 @@ fn reorder(
 fn crossings(levels: &Levels, segments: &[(Vertex, Vertex)]) -> usize {
     let place = positions(levels);
     let at = |v: &Vertex| place.get(v).copied().unwrap_or((0, 0));
-    segments
+    let spans: Vec<(usize, usize, usize, usize)> = segments
         .iter()
         .enumerate()
         .map(|(index, (a, b))| {
-            segments
+            let (level, top) = at(a);
+            (level, top, at(b).1, index)
+        })
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    spans
+        .chunk_by(|a, b| a.0 == b.0)
+        .map(|level| {
+            level
                 .iter()
-                .skip(index + 1)
-                .filter(|(c, d)| {
-                    let ((la, pa), (lc, pc)) = (at(a), at(c));
-                    let (pb, pd) = (at(b).1, at(d).1);
-                    la == lc && pa != pc && pb != pd && (pa < pc) != (pb < pd)
+                .copied()
+                .enumerate()
+                .map(|(index, (_, pa, pb, _))| {
+                    level
+                        .iter()
+                        .skip(index + 1)
+                        .filter(|(_, pc, pd, _)| {
+                            pa != *pc && pb != *pd && (pa < *pc) != (pb < *pd)
+                        })
+                        .count()
                 })
-                .count()
+                .sum::<usize>()
         })
         .sum()
 }
 
-pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
+pub fn layout(
+    order: &[String],
+    edges: &BTreeSet<(String, String)>,
+    size: &dyn Fn(&str) -> (usize, usize),
+) -> Layers {
     let index: BTreeMap<&str, usize> = order
         .iter()
         .enumerate()
@@ -348,7 +400,11 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
     let slot_of = |v: &Vertex| place.get(v).map_or(0, |(_, p)| *p);
 
     let wide = |v: Vertex| match v {
-        Vertex::Claim(c) => order.get(c).map_or(0, |claim| width(claim)),
+        Vertex::Claim(c) => order.get(c).map_or(1, |claim| size(claim).0),
+        Vertex::Dummy(..) => 1,
+    };
+    let tall = |v: Vertex| match v {
+        Vertex::Claim(c) => order.get(c).map_or(1, |claim| size(claim).1.max(1)),
         Vertex::Dummy(..) => 1,
     };
     let root: BTreeMap<Vertex, Vertex> = best.values().fold(
@@ -492,7 +548,29 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
             .max()
             .unwrap_or(1)
     };
-    let row_in = |g: usize, l: usize| l + (0..l).map(|above| gap(g, above)).sum::<usize>();
+    let bands: BTreeMap<(usize, usize), usize> = vertices
+        .iter()
+        .map(|v| ((group(*v), level_of(*v)), tall(*v)))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let band = |g: usize, l: usize| bands.get(&(g, l)).copied().unwrap_or(1);
+    let starts: BTreeMap<(usize, usize), usize> = groups
+        .iter()
+        .flat_map(|g| {
+            (0..=deepest)
+                .fold(Vec::new(), |starts: Vec<usize>, l| {
+                    let next = starts
+                        .last()
+                        .map_or(0, |last| last + band(*g, l - 1) + gap(*g, l - 1));
+                    starts.into_iter().chain([next]).collect()
+                })
+                .into_iter()
+                .enumerate()
+                .map(move |(l, start)| ((*g, l), start))
+        })
+        .collect();
+    let row_in = |g: usize, l: usize| starts.get(&(g, l)).copied().unwrap_or(0);
 
     let extent: Vec<(usize, usize, usize)> = groups
         .iter()
@@ -502,7 +580,7 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
             (
                 *g,
                 members().map(|v| left(*v) + wide(*v)).max().unwrap_or(0),
-                row_in(*g, deepest) + 1,
+                row_in(*g, deepest) + band(*g, deepest),
             )
         })
         .collect();
@@ -558,6 +636,7 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
                 row,
                 x,
                 width: wide(v),
+                height: tall(v),
             }),
             Vertex::Dummy(..) => None,
         })
@@ -572,7 +651,8 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
     let entries: BTreeSet<((usize, usize), Entry)> = vertices
         .iter()
         .flat_map(|s| {
-            let (s, here, base) = (*s, col(*s), row_of(*s) + 1);
+            let (s, here, top) = (*s, col(*s), row_of(*s));
+            let base = top + band(group(s), level_of(s));
             let last = base + gap(group(s), level_of(s)) - 1;
             let targets: Vec<(Vertex, usize)> = lower(s).into_iter().map(|t| (t, col(t))).collect();
             let turn = base + track.get(&s).copied().unwrap_or(0);
@@ -596,7 +676,7 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
             let at = |row: usize, c: usize, into: Option<Vertex>, dirs: Dirs| {
                 ((row, c), Entry { net: s, into, dirs })
             };
-            let stub = (base..turn).map(move |row| at(row, here, None, vertical));
+            let stub = (top + tall(s)..turn).map(move |row| at(row, here, None, vertical));
             let run = (lo..=hi).map(move |c| {
                 at(
                     turn,
@@ -622,7 +702,13 @@ pub fn layout(order: &[String], edges: &BTreeSet<(String, String)>) -> Layers {
                 .into_iter()
                 .chain((turn + 1..=last).map(move |row| at(row, *c, Some(*t), vertical)))
             });
-            let dummy = matches!(s, Vertex::Dummy(..)).then(|| at(row_of(s), here, None, vertical));
+            let dummy: Vec<_> = if matches!(s, Vertex::Dummy(..)) {
+                (top..base)
+                    .map(|row| at(row, here, None, vertical))
+                    .collect()
+            } else {
+                Vec::new()
+            };
             (if targets.is_empty() {
                 Vec::new()
             } else {
