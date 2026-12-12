@@ -30,12 +30,12 @@ A strategy is what an agent wants of a relation: a function from the store's rel
 
 | Loop | Strategies that SPEC names |
 |---|---|
-| Claiming | A level; dividing a claim into premises; pairing a new claim with the store; ingesting a source; building again, which writes each claim built again |
-| Revising | Building again, which writes the `revise` in which each claim built again revises the claim it was built from; an agent that follows a source and writes each later version as a revision |
+| Claiming | A level; dividing a claim into premises; pairing a new claim with the store; ingesting a source; propagation, which writes each propagated revision |
+| Revising | Propagation, which writes the `revise` in which each propagated revision revises the claim that named the revised claim; an agent that follows a source and writes each later version as a revision |
 | Assigning | Which machine an agent assigns to which claim, which is the agent's own choice |
 | Work | The agent's query, which selects the unsigned assignments that the agent works |
 
-Building again is one strategy for two loops, claiming and revising, and its two halves share only the store. [Revisions](09-revisions.md#the-work-a-revision-starts) states its properties, and [Levels and strategies](24-levels-and-strategies.md) gives the level and the choices of an agent among strategies for claiming.
+Propagation is one strategy for two loops, claiming and revising, and its two halves share only the store. [Revisions](09-revisions.md#the-work-a-revision-starts) states its properties, and [Levels and strategies](24-levels-and-strategies.md) gives the level and the choices of an agent among strategies for claiming.
 
 A strategy that misses leaves a claim unwritten or not accepted, and never an accept: a claim is accepted only when a machine that the agent trusts proves it under a key the agent trusts, or when it follows.
 
@@ -127,7 +127,7 @@ An agent's writing accepts nothing: a claim that it writes is accepted only when
 
 ## The loop of revising
 
-A `revise` writes one action, which names a revision and each claim or machine that it revises. The core builds nothing again. A strategy for revising writes the revisions that an agent wants: building again writes, for each claim built again, a `revise` in which the claim built again revises the claim it was built from, and that `revise` carries the assignments of the earlier claim to the claim built again. An agent that follows a source writes each later version of the source as a revision of the earlier one. [Giving up a claim](25-giving-up-a-claim.md) gives the revisions that give up a claim.
+A `revise` writes one action, which names a revision and each claim or machine that it revises. The core writes nothing else. A strategy for revising writes the revisions that an agent wants: propagation writes, for each propagated revision, a `revise` in which the propagated revision revises the claim that named the revised claim, and by that `revise` every assignment of the earlier claim applies to the propagated revision. An agent that follows a source writes each later version of the source as a revision of the earlier one. [Giving up a claim](25-giving-up-a-claim.md) gives the revisions that give up a claim.
 
 ## The loop of assigning
 

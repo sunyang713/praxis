@@ -1,6 +1,6 @@
 # Revisions
 
-A claim never changes once it is written, because its id is the hash of its bytes. A change is a revision: a new claim, and a `revise` action that names the new claim and each claim that it revises. The `revise` is one action, and the revision starts work. Building again, a strategy that an agent runs outside the core, writes each claim that names the revised claim again with the revision in that claim's place, and every assignment of the claim it was built from applies to the claim built again. `praxis diff` then prints what the change made worse: the claims no longer accepted, and the claims newly in a contradiction. [SPEC's section on truth over time](../SPEC.md#truth-over-time) states the whole design.
+A claim never changes once it is written, because its id is the hash of its bytes. A change is a revision: a new claim, and a `revise` action that names the new claim and each claim that it revises. The `revise` is one action, and the revision starts work. The revision then propagates: propagation, a strategy that an agent runs outside the core, gives each claim that names the revised claim a revision of its own, which names the revision in the revised claim's place, and every assignment of that claim applies to its propagated revision. `praxis diff` then prints what the change made worse: the claims no longer accepted, and the claims newly in a contradiction. [SPEC's section on truth over time](../SPEC.md#truth-over-time) states the whole design.
 
 ```mermaid
 flowchart LR
@@ -82,16 +82,18 @@ The earlier claim keeps every accept it had. Accepted among every claim, `(accep
 
 ## The work a revision starts
 
-The core's `revise` writes one action and builds nothing. Building again is a strategy, which an agent runs outside the core, and it keeps two properties of the store, each by its own loop:
+The core's `revise` writes one action and nothing else. A revision propagates: when a claim has a revision, each claim that names it, as a premise or as its conclusion, gets a revision of its own. That new claim is a propagated revision. It names the revision in the place of the revised claim, with every such name replaced together and nothing else changed. A propagated revision is a revision, so it propagates in turn.
 
-| Loop | Property | Writes |
+Propagation is a strategy, which an agent runs outside the core. Its two halves write to two loops:
+
+| Loop | Property that propagation keeps | Writes |
 |---|---|---|
-| Claiming | Every claim that names a claim with a revision, as a premise or as its conclusion, and that no claim revises, has its claim built again | `claim` |
-| Revising | Every claim built again revises the claim it was built from | `revise` |
+| Claiming | Every claim that names a claim with a revision, and that no claim revises, has its propagated revision in the store | `claim` |
+| Revising | Every propagated revision revises the claim that named the revised claim | `revise` |
 
-A claim built again is a new claim with the revision in the place of the claim it names, every such name replaced together, and nothing else changed. The strategy reads the `revise` actions, and not which claims are revised, so a candidate's claims are built before the candidate is accepted. Every assignment of the claim it was built from applies to the claim built again by that `revise`, and the claim built again has no `sign` yet, so `praxis work` runs each of those machines on it.
+Propagation reads the `revise` actions, and not which claims are revised, so a candidate's propagated revisions are written before the candidate is accepted. Every assignment of a claim applies to its propagated revision through that `revise`. The propagated revision has no `sign` yet, so `praxis work` runs each of those machines on it.
 
-The program `build-again`, which `make install` puts in `$PREFIX/libexec/praxis/`, runs the strategy: `claiming` writes the claims built again, and then `revising` writes their `revise` actions. It reads with a named view whose machines accepted nothing, such as a name with no file, as [the command line](18-command-line.md#build-again) explains:
+The program `build-again`, which `make install` puts in `$PREFIX/libexec/praxis/`, runs propagation: `claiming` writes the propagated revisions, and then `revising` writes their `revise` actions. It reads with a named view whose machines accepted nothing, such as a name with no file, as [the command line](18-command-line.md#build-again) explains:
 
 ```sh
 praxis claim "The fleet has 10 nodes"
@@ -101,9 +103,9 @@ $PREFIX/libexec/praxis/build-again --view keys revising
 praxis work
 ```
 
-Until the strategy runs, a claim that followed through the revised claim no longer follows and reads not accepted. A strategy that has not run leaves work to do, and never an accept that is false.
+Until propagation runs, a claim that followed through the revised claim no longer follows and reads not accepted. So a strategy that has not run leaves work to do, and never a false acceptance.
 
-A claim built again with the revision as its conclusion states that the same premises give the revision, and a machine proves that or does not. Where a machine does not prove a claim built again, an agent writes a revision of its conclusion, as "capacity is 10,000" revises "capacity is 100,000" in [A change in the fleet](20-change.md), and the change goes one claim further on. The change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.
+A propagated revision with the revision as its conclusion states that the same premises give the revision, and a machine proves that or does not. Where a machine does not prove a propagated revision, an agent writes a revision of its conclusion, as "capacity is 10,000" revises "capacity is 100,000" in [A change in the fleet](20-change.md), and the change goes one claim further on. The change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.
 
 ## A claim about code as the code changes
 
@@ -112,7 +114,7 @@ A claim about code has as its premise the commit at which a machine proved the c
 | Event | Actions written | Does the claim about `run` follow? |
 |---|---|---|
 | The commit's machine proves the premise, and `git-entails` proves the claim with premises | Two `sign` actions | Yes |
-| Master moves to commit B, git's hook writes commit B as a revision of commit A, and building again writes the claim with premises again with the new premise | A `claim` and a `revise` for the premise; a `claim` and a `revise` for the claim built again | Yes, from commit A, until the new premise is accepted |
+| Master moves to commit B, git's hook writes commit B as a revision of commit A, and propagation writes the claim with premises' propagated revision, which names the new premise | A `claim` and a `revise` for the premise; a `claim` and a `revise` for the propagated revision | Yes, from commit A, until the new premise is accepted |
 | The commit's machine proves the new premise | A `sign` action | No: commit A's claim is revised, and the new claim with premises has no `sign` |
 | `git-entails` proves the new claim with premises | A `sign` action | Yes |
 

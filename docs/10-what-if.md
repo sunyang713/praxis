@@ -44,7 +44,7 @@ Capacity is 100,000
 
 The diff is the what-if's result. Your own named view leaves the what-if's key out, so your own view reads the what-if's revision as one more claim that is not accepted, and the claim that the revision would revise stays current and accepted.
 
-In the named view `what-if`, the assignments of the revised claim apply to the revision too, so `praxis work --view what-if` runs each of them on the revision. If your own machine is among them, it asks you at the terminal. The claims that name the revised claim are built again by the strategy of building again, run under the what-if's key, as [Revisions](09-revisions.md#the-work-a-revision-starts) describes. `build-again` passes `--key` to each command it runs, so the `revise` actions it writes are the what-if key's, and a name with no file, here `keys`, reads with that key:
+In the named view `what-if`, the assignments of the revised claim apply to the revision too, so `praxis work --view what-if` runs each of them on the revision. If your own machine is among them, it asks you at the terminal. The revision propagates to the claims that name the revised claim when an agent runs propagation under the what-if's key, as [Revisions](09-revisions.md#the-work-a-revision-starts) describes. `build-again` passes `--key` to each command it runs, so the `revise` actions it writes are the what-if key's, and a name with no file, here `keys`, reads with that key:
 
 ```sh
 $PREFIX/libexec/praxis/build-again --key ~/.config/praxis/what-if-key --view keys claiming

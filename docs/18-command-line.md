@@ -56,7 +56,7 @@ praxis claim "The fleet has 10 nodes"
 praxis revise px-5 --revises px-1
 ```
 
-`praxis revise` refuses a revision that is no claim of the store with the line `no claim` and the name, and writes nothing. It builds no claim again: a claim that names a revised claim keeps naming it, and no longer follows through it, until an agent writes the claim built again and then revises the claim it was built from with it, by hand or with [`build-again`](#build-again). A machine revises only machines that an assignment, a `sign`, or a revision of the store already names, each named by its hash or by the first digits of the hash that no other such machine shares. After a revision of a machine, each of your named views that has both the earlier machine and your key also has the revision.
+`praxis revise` refuses a revision that is no claim of the store with the line `no claim` and the name, and writes nothing. It writes nothing else: a claim that names a revised claim still names it, and no longer follows through it, until an agent writes the claim's propagated revision and the `revise` in which the propagated revision revises the claim, by hand or with [`build-again`](#build-again). A machine revises only machines that an assignment, a `sign`, or a revision of the store already names, each named by its hash or by the first digits of the hash that no other such machine shares. After a revision of a machine, each of your named views that has both the earlier machine and your key also has the revision.
 
 `praxis assign` names a machine by its file, whose bytes then enter the store, or by the 64 digits of its hash when it is your own machine or its bytes are in the store. `praxis withdraw` names an action by its id or by the first digits of the id that no other action shares.
 
@@ -93,7 +93,7 @@ The MCP server's tools take the same named views: the tools `query` and `trust` 
 
 ## The strategy programs
 
-`make install` puts `level` and `build-again` in `$PREFIX/libexec/praxis/`, beside the machines, so run each by its path. Each program is a strategy for claiming, and `build-again` is also a strategy for revising. Neither is part of the core: each runs `praxis query` to read and `praxis claim` or `praxis revise` to write, finds `praxis` on `PATH`, and passes its `--store`, `--key`, and `--view` to each command it runs. Each prints the id of each claim or revision it writes, and exits 2, with a line on standard error, when it writes nothing because of an error.
+`make install` puts `level` and `build-again` in `$PREFIX/libexec/praxis/`, beside the machines, so run each by its path. `level` runs a strategy for claiming, and `build-again` runs propagation, a strategy for claiming and for revising. Neither is part of the core: each runs `praxis query` to read and `praxis claim` or `praxis revise` to write, finds `praxis` on `PATH`, and passes its `--store`, `--key`, and `--view` to each command it runs. Each prints the id of each claim or revision it writes, and exits 2, with a line on standard error, when it writes nothing because of an error.
 
 ### level
 
@@ -124,7 +124,7 @@ The number of lines that begin with `2 ` is the count of pairs that lack a claim
 $PREFIX/libexec/praxis/build-again [--store DIR] [--key FILE] --view NAME (claiming | revising)
 ```
 
-`build-again claiming` writes, for each current claim that names a revised claim, as a premise or as its conclusion, the claim built again: the claim with each revised claim's current revisions in its place, all replaced together. `build-again revising` writes, for each claim built again that is in the store, a `revise` in which it revises the claim it was built from, and skips each one already written. Run `claiming`, then `revising`. A revision that is a NOT naming the revised claim among its premises is put in no place, so nothing is built again for it.
+`build-again claiming` writes, for each current claim that names a revised claim, as a premise or as its conclusion, the claim's propagated revision: the claim with each revised claim's current revisions in its place, all replaced together. `build-again revising` writes, for each propagated revision in the store, a `revise` in which it revises the claim that named the revised claim, and skips each one already written. Run `claiming`, then `revising`. A revision that is a NOT naming the revised claim among its premises is put in no place, so it does not propagate.
 
 `build-again` reads the `revise` actions through the query's `revises`, which leaves out a revision that is not accepted of a claim that is. So `build-again` reads with a named view whose machines accepted nothing, and exits 2 when `(accepted *)` is not empty in the named view it is given. A name with no file serves, since such a named view has your key and your own machine only. The fleet sample's `change` target runs it so:
 

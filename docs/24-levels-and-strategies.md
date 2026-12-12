@@ -79,9 +79,9 @@ A narrowing writes fewer claims than a level, and is the agent's choice also. No
 
 Two narrowings are sound by logic, and an agent may write fewer claims by them: once ({a, b}, none) is accepted, every NOT of a larger set that contains a and b is true and need not be written; and once ({a}, c) is accepted, ({a, x}, c) is true for every x.
 
-## Building again
+## Propagation
 
-Building again is the strategy that keeps the store's claims up with its revisions, and it is a strategy for two loops. For claiming, it writes every claim that names a claim with a revision, as a premise or as its conclusion, again with the revision in that claim's place. For revising, it writes a `revise` in which each claim built again revises the claim it was built from. [Revisions](09-revisions.md#the-work-a-revision-starts) states its properties, and [Giving up a claim](25-giving-up-a-claim.md) gives the one case in which it builds nothing: a NOT that revises one of its own premises.
+Propagation is the strategy by which a revision reaches each claim that names the revised claim, and it is a strategy for two loops. For claiming, it writes the propagated revision of every claim that names a claim with a revision, as a premise or as its conclusion: the same claim with the revision in that place. For revising, it writes a `revise` in which each propagated revision revises the claim that named the revised claim. [Revisions](09-revisions.md#the-work-a-revision-starts) states its properties, and [Giving up a claim](25-giving-up-a-claim.md) gives the one case in which a revision does not propagate: a NOT that revises one of its own premises.
 
 ## Keeping no level
 

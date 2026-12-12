@@ -34,7 +34,7 @@ praxis revise <the correction> --revises px-1
 praxis work
 ```
 
-Every assignment of the claim applies to the correction, so `praxis work` runs the same machines on it. Once a machine that you trust proves the correction, the claim is revised. Each claim that named the claim is built again with the correction in its place by the strategy of building again, which the program [`build-again`](18-command-line.md#build-again) runs, as [Revisions](09-revisions.md#the-work-a-revision-starts) describes, and the machines of the claim it was built from run on it.
+Every assignment of the claim applies to the correction, so `praxis work` runs the same machines on it. Once a machine that you trust proves the correction, the claim is revised. The correction then propagates to each claim that named the claim, as [Revisions](09-revisions.md#the-work-a-revision-starts) describes: the program [`build-again`](18-command-line.md#build-again) writes each propagated revision with the correction in the claim's place, and the machines of the claim that it revises run on it.
 
 ## A NOT that revises one of its premises
 
@@ -44,7 +44,7 @@ Where a NOT of the claim and other claims is accepted, as it is in a contradicti
 praxis revise <the NOT> --revises <a>
 ```
 
-The NOT is already in the store, so the command writes the `revise` alone, and `build-again` puts the NOT in no claim's place. The rule for a revision is unchanged: the revision counts once the NOT is in `(accepted *)`, so a machine proves the NOT first, and which premise is given up is the choice of the agent whose key signs the `revise`. Where a revision is a NOT that names the revised claim among its premises, nothing is built again, since nothing takes the premise's place, and the claims that named the premise conclude nothing.
+The NOT is already in the store, so the command writes the `revise` alone, and `build-again` puts the NOT in no claim's place. The rule for a revision is unchanged: the revision counts once the NOT is in `(accepted *)`, so a machine proves the NOT first, and which premise is given up is the choice of the agent whose key signs the `revise`. Where a revision is a NOT that names the revised claim among its premises, the revision does not propagate, since nothing takes the premise's place, and the claims that named the premise conclude nothing.
 
 With one premise, the NOT is the refutation of the claim, the claim whose one premise is the claim and which has no conclusion. Write it, assign a machine that can find the claim untrue, run the work, and once the machine proves it, write the `revise`:
 
@@ -58,7 +58,7 @@ praxis revise <the NOT> --revises <c>
 What follows from a NOT that revises one of its premises:
 
 - The assignments of the premise apply to the NOT, as they do to any revision. So a machine that proved the premise runs on the NOT, and where that machine does not prove the NOT, the NOT is contested.
-- A later correction of the premise is put into the NOT as into any claim that names the premise, and the NOT's machines run on the NOT built again.
+- A later correction of the premise propagates to the NOT as to any claim that names the premise, and the NOT's machines run on the NOT's propagated revision.
 - The choice stands until an agent undoes it. When another premise of the NOT is revised and its revision no longer conflicts, the premise given up stays revised. A `revise` in which that premise revises the NOT makes each a revision of the other, and both are current again.
 - Two agents may give up different premises of one NOT, and an agent that trusts both keys reads both premises as revised.
 - An agent may give up a premise of an accepted NOT before the NOT's other premises are accepted.
@@ -80,7 +80,7 @@ praxis revise <the statement> --revises <c>
 praxis work
 ```
 
-A statement of denial, such as "c is not so", is a claim beside the NOT of c, since the graph reads no statement. Each claim that named c is built again with that statement in c's place, and its machines run on it. The assignments of c apply to the statement too, so each machine that proved c runs on the denial, and where you trust that machine, its exit on the denial counts. [Doing the work](07-working.md#proving-a-claim-yourself) gives the steps to assign your own machine to a claim.
+A statement of denial, such as "c is not so", is a claim beside the NOT of c, since the graph reads no statement. Written as a revision of c, the statement propagates to each claim that named c: the propagated revision names the statement in c's place, and the claim's machines run on it. The assignments of c apply to the statement too, so each machine that proved c runs on the denial, and where you trust that machine, its exit on the denial counts. [Doing the work](07-working.md#proving-a-claim-yourself) gives the steps to assign your own machine to a claim.
 
 ## Doubt, with no decision for other agents
 
@@ -97,7 +97,7 @@ praxis query '(accepted (minus current contested))'
 A claim with premises, such as ({a}, c), is given up in the same ways except the second:
 
 - A corrected claim with premises revises it: `praxis claim --premise <a2> --conclusion <c>`, then `praxis revise <the corrected claim> --revises <the claim>`.
-- A statement of denial or of doubt revises it. Where no claim names it as a premise, as no claim of a level does, nothing is built again.
+- A statement of denial or of doubt revises it. Where no claim names it as a premise, as no claim of a level does, the revision propagates to no claim.
 - A reject leaves it contested.
 
 No level writes a NOT of a claim with premises, and a machine's context could not show one, since a claim with premises has no statement. [Levels and strategies](24-levels-and-strategies.md#what-is-true-of-a-level) gives the case of a statement about what gives what.

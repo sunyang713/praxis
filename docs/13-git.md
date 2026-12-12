@@ -82,9 +82,9 @@ cp $PREFIX/share/praxis/git/reference-transaction "$(git rev-parse --git-common-
 
 Git runs the hook after each change to a branch. When the branch that `praxis.branch` names moves, the hook writes the commit at the new tip as a revision of the commit at the earlier tip. The hook reads only those two tips, never a parent or the history. A change to any other branch writes nothing.
 
-Until `praxis work` runs, the new commit's claim is not accepted, and the earlier commit's claim is still current beside it. Building again, a strategy that an agent runs outside the core, writes each claim about the code again with the new commit, and a claim built again has no `sign`. After `praxis work`, the commit's machine has proved the new commit's claim, so the earlier one is revised, and `git-entails` has run on each claim about the code that was built again.
+Until `praxis work` runs, the new commit's claim is not accepted, and the earlier commit's claim is still current beside it. Propagation, a strategy that an agent runs outside the core, writes a propagated revision of each claim about the code, with the new commit as its premise, and a propagated revision has no `sign`. After `praxis work`, the commit's machine has proved the new commit's claim, so the earlier one is revised, and `git-entails` has run on each propagated revision.
 
-The hook writes the revision, builds no claim again, and runs no machine. So after a commit, run [`build-again`](18-command-line.md#build-again), which writes each claim about the code again with the new commit, and then [`praxis work`](07-working.md), which runs the commit's machine and then `git-entails`:
+The hook writes the revision and nothing else, and runs no machine. So after a commit, run [`build-again`](18-command-line.md#build-again), which writes the propagated revision of each claim about the code, and then [`praxis work`](07-working.md), which runs the commit's machine and then `git-entails`:
 
 ```sh
 $PREFIX/libexec/praxis/build-again --store <store> --view keys claiming
