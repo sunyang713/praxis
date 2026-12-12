@@ -97,13 +97,25 @@ pub fn listing(read: &View, named_view: &str, keep: &str) -> (String, String) {
         .map(|id| {
             let label = crate::label(read, id);
             let marks = badges(read, id);
-            let tone = tone(&marks);
             let shown: String = marks.iter().map(badge).collect();
             let propositions: Vec<&String> = gives(read, id)
                 .into_iter()
                 .map(|(_, proposition)| proposition)
                 .collect();
-            let text = said(read, id);
+            let tone = ["contradiction", "contested"]
+                .into_iter()
+                .find(|set| {
+                    propositions.iter().any(|proposition| {
+                        read.sets
+                            .get(*set)
+                            .is_some_and(|members| members.contains(*proposition))
+                    })
+                })
+                .unwrap_or_else(|| tone(&marks));
+            let text = said(read, id)
+                .trim_start_matches('#')
+                .trim_start()
+                .to_owned();
             let counted = escape(&tally(read, &propositions));
             format!(
                 r#"<a class="card {tone}" href="/source/{}?view={}{keep}"><span class="head"><span class="px">{label}</span>{shown}</span><span class="text">{text}</span><span class="tally">{counted}</span></a>"#,
@@ -116,7 +128,7 @@ pub fn listing(read: &View, named_view: &str, keep: &str) -> (String, String) {
     (
         "sources".to_owned(),
         format!(
-            r#"<section class="listing"><h1>{count}</h1><p class="note">A source of prose, such as a wiki page or a design document, is one claim: its bytes at one version, which state that what the source says is so. Its propositions join it by claims with premises: the source states each proposition, and the propositions state all that the source states.</p><div class="grid">{cards}</div></section>"#
+            r#"<section class="listing"><h1>{count}</h1><div class="grid">{cards}</div></section>"#
         ),
     )
 }
