@@ -2,7 +2,7 @@
 
 Praxis is the language of knowledge and work. Its graph is made of claims, and a claim is a proposition and a task at once. A machine runs on a claim and proves it or does not, a key signs the run's exit into a log, and an agent's view of the log is a function of its actions and of the machines and the keys the agent trusts.
 
-This file is the design, and the code follows it. Every implementation detail is derived again from this file against the technology at hand. The formats that something outside one implementation depends on are part of the design: the encodings of a claim and an action, which give every store the same ids; a machine's context, which machines are written against; and the query's grammar, in which agents write. The open questions and the work are kept outside this file.
+This file is the design, and the code is derived from it. Every implementation detail is derived again from this file against the technology at hand. The formats that something outside one implementation depends on are part of the design: the encodings of a claim and an action, which give every store the same ids; a machine's context, which machines are written against; and the query's grammar, in which agents write. The open questions and the work are kept outside this file.
 
 ```mermaid
 flowchart TB
@@ -48,7 +48,7 @@ Every section of this file is derived from these statements, and where a section
 | Signed actions | Every action carries its key's signature, which Praxis checks, so a record is what the agent that holds its key says and answers for, and whether to believe it is left to the agent that reads it. |
 | Work outside the log | Work is one run of a machine on a claim, and the core runs no machine and starts nothing: the agent that does the work runs the machine and signs the exit, and the log records the `sign` and nothing of the run. |
 | One `sign` from each key | One key signs one exit of one machine on one claim, and the log refuses a second, because a machine that could be run again until it proved a claim would prove anything. |
-| The promise | Praxis represents the exits its keys signed for its machines, never the world itself: a claim is accepted only because an accept names that exact claim or because it follows from accepted claims, and every `sign` is kept forever. |
+| The promise | Praxis represents the exits its keys signed for its machines, never the world itself: a claim is accepted only because an `accept` names that exact claim or because it follows from accepted claims, and every `sign` is kept forever. |
 | An agent's machines and keys | The log is a shared set of signed actions, and which machines and which keys to believe is each agent's, so accepted has no absolute form: the machines and the keys are arguments of `view`, and no action writes them. |
 | The logic is the graph's | How accepted flows through premises (AND) and through several claims with one conclusion (OR), modus ponens, and how a contradiction is read are fixed, and each claim written in that logic, a claim with premises or a NOT, is a claim a machine proves. |
 | No order beside what actions name | Every view is a function of a set of actions, so no view depends on the order in which actions arrived, and an order comes only from what an action names: the actions it was written after, the claims a revision revises, and the `assign` actions a `withdraw` removes. |
@@ -144,11 +144,11 @@ Each letter is a claim with a statement, and each pair in parentheses is a claim
 | OR | c, when ({a}, c) and a are, or when ({b}, c) and b are |
 | NOT | nothing is concluded |
 
-`premise (from, to)` and `conclusion (from, to)` are relations read from each claim's entry: `premise` goes from a claim to each of its premises, and `conclusion` goes from a claim to its conclusion. A claim that is some claim's conclusion may also be accepted by an accept of its own.
+`premise (from, to)` and `conclusion (from, to)` are relations read from each claim's entry: `premise` goes from a claim to each of its premises, and `conclusion` goes from a claim to its conclusion. A claim that is some claim's conclusion may also be accepted by an `accept` of its own.
 
 #### Horn clauses
 
-Read as a circuit, a claim with premises and a conclusion is an AND gate, and the claims with one conclusion are wires that meet for OR. A circuit of AND and OR alone is monotone: turning an input on never turns an output off, so one least answer remains. Unlike a circuit's gate, each such claim passes nothing until it has an accept.
+Read as a circuit, a claim with premises and a conclusion is an AND gate, and the claims with one conclusion are wires that meet for OR. A circuit of AND and OR alone is monotone: turning an input on never turns an output off, so one least answer remains. Unlike a circuit's gate, each such claim passes nothing until it has an `accept`.
 
 The shape is Horn clauses, as in Prolog and Datalog:
 
@@ -176,7 +176,7 @@ Two properties are true by construction, and nothing checks or refuses a cycle:
 | Property | Holds by |
 |---|---|
 | Shape: each claim with premises is a Horn clause, with one conclusion or none | the entry, which contains premises and at most one conclusion, and a conclusion's own premises, which must be none |
-| Well-foundedness: every accepted claim has a finite derivation that ends at accepts | accepted being the least fixpoint of the accepts under the rule above |
+| Well-foundedness: every accepted claim has a finite derivation that ends at `accept`s | accepted being the least fixpoint of the `accept`s under the rule above |
 
 A loop of claims, (1) ⇒ (2) ⇒ (3) ⇒ (1), states an equivalence. Nothing on it is accepted unless a claim on it is accepted another way, and then the claims after it follow one by one.
 
@@ -381,8 +381,8 @@ Each part of a view is read only from the one before it:
 
 | In a view | Read from |
 |---|---|
-| the accepts and the rejects | the `sign` actions that count |
-| `(accepted *)`, accepted among every claim | the accepts |
+| the `accept`s and the `reject`s | the `sign` actions that count |
+| `(accepted *)`, accepted among every claim | the `accept`s |
 | the current claims | the revisions and `(accepted *)` |
 | accepted among the current claims | the current claims |
 
@@ -390,9 +390,9 @@ Each part of a view is read only from the one before it:
 
 An action counts in an agent's view when the agent trusts the key that signed the action, and a `sign` counts when the agent also trusts the machine that the `sign` names.
 
-A `sign` action records a claim, a machine, and the exit the machine gave on the claim, under the key that signed the action: `exit 0`, the machine proved the claim, or `exit 1`, it did not. An accept is a `sign` of exit 0 that counts, and a reject is a `sign` of exit 1 that counts. Proved is what a run did, the same for every agent; accepted is what counts for one agent.
+A `sign` action records a claim, a machine, and the exit the machine gave on the claim, under the key that signed the action: `exit 0`, the machine proved the claim, or `exit 1`, it did not. An `accept` is a `sign` of exit 0 that counts, and a `reject` is a `sign` of exit 1 that counts. Proved is what a run did, the same for every agent; accepted is what counts for one agent.
 
-No other action gives an accept. Nothing stands apart from the machine to prove for it, and each accept names its machine and its key. A person's accept is the `sign` of exit 0 of a machine that asks that person, signed by the person's key.
+No other action gives an `accept`. Nothing stands apart from the machine to prove for it, and each `accept` names its machine and its key. A person's `accept` is the `sign` of exit 0 of a machine that asks that person, signed by the person's key.
 
 The run that a `sign` records happened once, before the `sign` and outside the log, and the log contains nothing of it.
 
@@ -404,13 +404,13 @@ A claim exists for every agent once written, and the key of its `claim` action f
 
 #### Trust is the agent's
 
-A `sign` counts where the agent trusts that exact machine and that exact key, so a claim is accepted relative to what an agent trusts, never absolutely. A faulty machine's accepts stop counting for an agent that stops trusting the machine, and so does every `sign` under a key for an agent that stops trusting the key.
+A `sign` counts where the agent trusts that exact machine and that exact key, so a claim is accepted relative to what an agent trusts, never absolutely. A faulty machine's `accept`s stop counting for an agent that stops trusting the machine, and so does every `sign` under a key for an agent that stops trusting the key.
 
 Praxis ranks no machine above another by its type, since a machine's type is what the machine means to the agent that uses it.
 
 ### Accepted
 
-Accepted is one word, and it takes a set of claims. In a view, `(accepted S)` is the least set such that a claim of S is in it when the claim has an accept, or when it is the conclusion of a claim in `(accepted S)` whose premises are all in `(accepted S)`. A claim follows when it is in the set for the second reason.
+Accepted is one word, and it takes a set of claims. In a view, `(accepted S)` is the least set such that a claim of S is in it when the claim has an `accept`, or when it is the conclusion of a claim in `(accepted S)` whose premises are all in `(accepted S)`. A claim follows when it is in the set for the second reason.
 
 Two sets matter, and each is an argument, never a second word:
 
@@ -423,7 +423,7 @@ Where this file says a claim is accepted and names no set, the set is the curren
 
 #### Not accepted
 
-Not accepted means that the claim has no accept and does not follow. It never means false, and a premise that no trusted machine proves stays not accepted.
+Not accepted means that the claim has no `accept` and does not follow. It never means false, and a premise that no trusted machine proves stays not accepted.
 
 #### Why a claim is accepted, and when it stops
 
@@ -431,24 +431,24 @@ A claim is accepted for one of two reasons, and only the second can stop among t
 
 | Reason | Stops when |
 |---|---|
-| the claim has an accept | never: no entry withdraws an accept |
+| the claim has an `accept` | never: no entry withdraws an `accept` |
 | the claim follows | one of the premises is revised, so the claim that concludes it no longer has all its premises accepted |
 
-No machine inspects a claim that only follows, and no machine withdraws anything when it stops following: the accept of the claim with premises stands, and the premise under it is revised.
+No machine inspects a claim that only follows, and no machine withdraws anything when it stops following: the `accept` of the claim with premises stands, and the premise under it is revised.
 
-A new accept never makes another claim not accepted. Only a revision takes a claim's support away, and only among the current claims.
+A new `accept` never makes another claim not accepted. Only a revision takes a claim's support away, and only among the current claims.
 
 Premise and conclusion are what a claim is to another claim, and one claim is both: the conclusion of one claim and a premise of the next, or of a NOT. A claim that names another changes nothing in it.
 
 #### How a claim is accepted
 
-How a claim is accepted, by which machines or from which premises, is data that an interface shows beside the claim: the machines and the keys of the accepts in its provenance, the length of its longest chain of premises, and the contested claims in it.
+How a claim is accepted, by which machines or from which premises, is data that an interface shows beside the claim: the machines and the keys of the `accept`s in its provenance, the length of its longest chain of premises, and the contested claims in it.
 
-Followed down through premises, a conclusion ends at the accepts under it, such as a person's for a hypothesis or a proof checker's.
+Traced down through premises, a conclusion ends at the `accept`s under it, such as a person's for a hypothesis or a proof checker's.
 
 #### No order
 
-A view does not depend on the order in which machines ran or in which actions arrived. Accepted is built of AND and OR alone, adding an accept never removes one, and everything else in a view is a function of the set of actions.
+A view does not depend on the order in which machines ran or in which actions arrived. Accepted is built of AND and OR alone, adding an `accept` never removes one, and everything else in a view is a function of the set of actions.
 
 The CALM theorem states the general form: "the programs that have consistent, coordination-free distributed implementations are exactly the programs that can be expressed in monotonic logic" [3]. The order of the `sign` actions changes when an answer arrives and what work is spent, and never what the answer is.
 
@@ -460,7 +460,7 @@ A claim's id is the hash of its statement, premises, and conclusion, so they are
 
 A `revise` action names a revision and each claim it revises, as a `withdraw` names its `assign` actions, after W3C PROV's `wasRevisionOf`.
 
-The earlier claim keeps what it had, its accepts among them. A claim names the exact premise it was made with, so a claim whose premise is revised still names that premise.
+The earlier claim keeps what it had, its `accept`s among them. A claim names the exact premise it was made with, so a claim whose premise is revised still names that premise.
 
 Nothing that is read of a revision reads an order. Two revisions of one claim, made unseen by each other, both stand, and a later claim that revises both joins them.
 
@@ -512,7 +512,7 @@ Propagation reads the `revise` actions, in `revises`, and not which claims are r
 
 Every assignment of the claim that a propagated revision revises applies to the propagated revision, by that `revise`, and the propagated revision has no `sign` yet, so each of those assignments is unsigned. Each of those machines proves it or does not.
 
-Until propagation runs, a claim that followed through the revised claim no longer follows and reads not accepted. So a strategy that has not run leaves work to do, and never an accept that is false.
+Until propagation runs, a claim that followed through the revised claim no longer follows and reads not accepted. So a strategy that has not run leaves work to do, and never an `accept` that is false.
 
 A machine writes no claim. A claim that the work calls for, such as a NOT, comes from an agent, which writes it through an interface.
 
@@ -526,7 +526,7 @@ The premise stays true as the source moves to later versions. The source's machi
 
 The source enters the graph as that one statement alone, and the person's own claim is the conclusion.
 
-What becomes untrue is that the version is the source's latest, and an agent that follows the source keeps that current. When the source has a later version, the agent writes the statement of that version as a revision of the statement of the earlier one. An event in the source starts that agent, or another agent starts it.
+What becomes untrue is that the version is the source's latest, and an agent that tracks the source keeps that current. When the source has a later version, the agent writes the statement of that version as a revision of the statement of the earlier one. An event in the source starts that agent, or another agent starts it.
 
 The revision then propagates to each claim with premises that names the earlier claim. Every assignment of that claim applies to its propagated revision, and the source's machine runs on the propagated revision at the new version. So every claim about the source is proved again, or not, at each version the agent writes, the conclusion no longer follows until then, and each `sign` stays true of the version it was given at.
 
@@ -536,19 +536,19 @@ Such an agent writes revisions only, so a source moves only what the graph alrea
 
 A commit's claim is the bytes git hashes for the commit: the word `commit`, the commit's length, a zero byte, and the commit, which contains its tree's hash, its parents, its author, its message, and its signature. In a repository that uses SHA-256 the claim's id is the commit's hash.
 
-The agent that follows a repository follows one branch. When the branch's tip moves, the agent writes the commit at the new tip as a revision of the commit at the earlier tip. It reads no parent and walks no history.
+The agent that tracks a repository tracks one branch. When the branch's tip moves, the agent writes the commit at the new tip as a revision of the commit at the earlier tip. It reads no parent and walks no history.
 
 A commit's claim is proved by a machine whose bytes contain a key's id and that proves a commit that the key signed, which it tells from the statement alone. The machine stands for the agent that holds the key and lets a commit into the repository, as a person's machine stands for a person, so an agent trusts it once for every commit the key signs. That machine does not prove a commit with no signature or with another key's.
 
 The checks a repository runs before a commit exists, such as its types, its tests, and its lint, are that agent's work, and Praxis records none of them: the commit is their result. A check that runs after the commit exists, such as a run of continuous integration or a canary, is a claim of its own with the commit as its premise, proved by a machine that asks that check's source.
 
-A claim with no premises that has an accept stays accepted. So a statement that names no exact version is the work of the agent that writes it to make precise, with what its source names for the thing, such as a commit's hash or a release's number.
+A claim with no premises that has an `accept` stays accepted. So a statement that names no exact version is the work of the agent that writes it to make precise, with what its source names for the thing, such as a commit's hash or a release's number.
 
 ### Contested
 
-A claim is contested when it has an accept and a reject. Nothing resolves the two: every `sign` stands forever, on the exact claim it names, and no query picks a latest one.
+A claim is contested when it has an `accept` and a `reject`. Nothing resolves the two: every `sign` stands forever, on the exact claim it names, and no query picks a latest one.
 
-The accept and the reject are by two machines, or by one machine under two keys, since a machine that asks a model or a person can give two exits on one claim. Contested is read from the `sign` actions alone, and no claim records it. A `sign` on a claim and a `sign` on its revision are on two claims.
+The `accept` and the `reject` are by two machines, or by one machine under two keys, since a machine that asks a model or a person can give two exits on one claim. Contested is read from the `sign` actions alone, and no claim records it. A `sign` on a claim and a `sign` on its revision are on two claims.
 
 Two machines on one claim that disagree show a disagreement in the world: the deployer's machine proves "commit A runs", and a health check's machine that does not prove it leaves it contested. A claim that another agent's machine did not prove reads contested in the view of an agent that trusts both agents' machines and keys, and in neither agent's alone.
 
@@ -579,7 +579,7 @@ A machine proves a NOT when its premises' statements are incompatible, which it 
 
 One invariant is asked of the current claims: those accepted among them can all be true together, so no NOT is accepted with every one of its premises. A contradiction is that invariant broken.
 
-A contradiction comes from accepts and from nothing else. A view gives the accepted claims and, among them, every accepted NOT whose premises are all accepted. That second set is the contradictions, read as accepted is read, and nothing schedules, checks, or writes it.
+A contradiction comes from `accept`s and from nothing else. A view gives the accepted claims and, among them, every accepted NOT whose premises are all accepted. That second set is the contradictions, read as accepted is read, and nothing schedules, checks, or writes it.
 
 Contradiction takes a set of claims as accepted does. Among every claim a contradiction is ordinary, since a claim and its accepted revision are both accepted there, and what an interface shows is the contradictions among the current claims.
 
@@ -611,30 +611,30 @@ flowchart LR
   classDef bad fill:#f8d7da
 ```
 
-Green is accepted and red is the contradiction; the dashed arrow marks that the contradiction is no entry. An accept of the file lock has arrived, the NOT's machine proved the NOT, and the invariant is broken.
+Green is accepted and red is the contradiction; the dashed arrow marks that the contradiction is no entry. An `accept` of the file lock has arrived, the NOT's machine proved the NOT, and the invariant is broken.
 
 #### A refutation
 
-A machine that finds a claim c untrue proves the NOT of c, the claim with the one premise c and no conclusion, so a refutation stands beside the accept it refutes.
+A machine that finds a claim c untrue proves the NOT of c, the claim with the one premise c and no conclusion, so a refutation stands beside the `accept` it refutes.
 
 | A machine | Leaves |
 |---|---|
 | does not prove c | c contested, once another machine proves it |
 | proves the NOT of c | a contradiction, once c is accepted |
 
-A reject states only that its machine did not prove the claim, which is less than a NOT. So a claim may be contested with no NOT that names it, and a contradiction may stand among claims that every machine proved.
+A `reject` states only that its machine did not prove the claim, which is less than a NOT. So a claim may be contested with no NOT that names it, and a contradiction may stand among claims that every machine proved.
 
 A library of NOTs is the graph's guard against conflicts that no revision shows: a drug interaction, a conflict of interest, a separation of duties, a physical limit.
 
 #### What a contradiction changes
 
-A contradiction takes nothing from what is accepted, and no state is false. No entry withdraws, voids, or discounts an accept: every entry is a best attempt at truth, and Praxis reads each as it stands.
+A contradiction takes nothing from what is accepted, and no state is false. No entry withdraws, voids, or discounts an `accept`: every entry is a best attempt at truth, and Praxis reads each as it stands.
 
-An agent answers a contradiction by adding entries. A contradiction among the current claims ends when one of the NOT's premises, or the NOT, is revised, and it ends in one agent's view when that agent ceases to trust a machine or a key behind one of the accepts. A reject of the NOT by another machine leaves the NOT contested, and a contested claim is still accepted, so the contradiction stands.
+An agent answers a contradiction by adding entries. A contradiction among the current claims ends when one of the NOT's premises, or the NOT, is revised, and it ends in one agent's view when that agent ceases to trust a machine or a key behind one of the `accept`s. A `reject` of the NOT by another machine leaves the NOT contested, and a contested claim is still accepted, so the contradiction stands.
 
 #### Giving up a claim
 
-No claim is removed. An agent gives up a claim by a revision of it, or marks the claim by a reject:
+No claim is removed. An agent gives up a claim by a revision of it, or marks the claim by a `reject`:
 
 | The agent has | It writes | Then |
 |---|---|---|
@@ -675,12 +675,12 @@ An `assign` names a machine and never a key: an assignment asks that a machine r
 
 | An assignment of machine m to claim c applies to | Rule |
 |---|---|
-| claims | c, and each claim that `revise` actions that count lead to c, whether or not the revision is accepted yet, so a candidate has the machines that could accept it |
+| claims | c, and each claim that `revise` actions that count lead to c, whether or not the revision is accepted yet, so a candidate has the machines that could prove it |
 | machines | of m and the machines that such `revise` actions lead to m, each one the agent trusts that no other one the agent trusts revises, by the rule that reads a claim as revised, without its condition on accepted |
 
 So no assignment needs a new `assign` when a claim or a machine is revised.
 
-An assignment is unsigned when its machine has neither an accept nor a reject on its claim. It is unsigned even when another machine has already proved its claim, because every machine assigned to a claim is to run on it.
+An assignment is unsigned when its machine has neither an `accept` nor a `reject` on its claim. It is unsigned even when another machine has already proved its claim, because every machine assigned to a claim is to run on it.
 
 #### A change of machine
 
@@ -700,13 +700,13 @@ The core takes an exact set of machines and never picks a latest one. An interfa
 
 Two sets of machines differ only in their machines, and all read the one set of claims. "Commit A runs" is one claim, assigned to one deployer's machine and to another's, and no set of machines has claims of its own.
 
-Sets compose by union in the interface that keeps them. No set stands before another: an accept counted in one forces nothing in another, and which one an agent works first is that agent's.
+Sets compose by union in the interface that keeps them. No set stands before another: an `accept` counted in one forces nothing in another, and which one an agent works first is that agent's.
 
 #### A person's assignments
 
 A person proves claims through their machine. A claim that a person is to prove is assigned to that person's machine, and the person sees it among their unsigned assignments.
 
-A person's accept counts in the view of every agent that trusts the person's machine and the person's key, so one accept serves every agent that trusts both.
+A person's `accept` counts in the view of every agent that trusts the person's machine and the person's key, so one `accept` serves every agent that trusts both.
 
 #### What shrinks
 
@@ -733,14 +733,14 @@ A claim whose revision is accepted has changed and is in no diff. The contradict
 
 #### Provenance
 
-Provenance follows premises downward: from a contradiction to its NOT's premises, and from a claim to the accepted claim that concludes it and on to that claim's premises, until every branch ends at a claim with an accept.
+Provenance traces premises downward: from a contradiction to its NOT's premises, and from a claim to the accepted claim that concludes it and on to that claim's premises, until every branch ends at a claim with an `accept`.
 
 | A claim of the diff | Its provenance |
 |---|---|
 | newly in a contradiction | the contradiction's, read in the second view |
 | no longer accepted | the claim's own, read in the first, where the claim was accepted |
 
-The provenance also lists each claim with each machine that accepted it, so an agent can follow a diff down to a claim and a machine.
+The provenance also lists each claim with each machine that accepted it, so an agent can trace a diff down to a claim and a machine.
 
 #### The cause
 
@@ -763,7 +763,7 @@ The view before a change is taken as it stands, so an interface shows nothing th
 | the diff | what a change makes worse: claims no longer accepted and claims newly in a contradiction, each with its cause |
 | claims that would change | what a change revises |
 | claims not yet accepted | the work still to do |
-| contested claims | where an accept and a reject meet, each machine and key named |
+| contested claims | where an `accept` and a `reject` meet, each machine and key named |
 
 Each line opens into its provenance, down to the machines, and under a what-if the what-if machine is among them.
 
@@ -773,11 +773,11 @@ Work is one run of a machine on a claim's context. The graph starts nothing, and
 
 ### Unsigned assignments
 
-An assignment is unsigned in a view when it is in the view's assignments (Assignments and what an agent trusts) and its machine has neither an accept nor a reject on its claim. Unsigned is read from the log, as accepted is, and nothing writes it: no queue exists.
+An assignment is unsigned in a view when it is in the view's assignments (Assignments and what an agent trusts) and its machine has neither an `accept` nor a `reject` on its claim. Unsigned is read from the log, as accepted is, and nothing writes it: no queue exists.
 
 An agent runs the machine of an unsigned assignment whose claim is current and has every premise accepted, which is a query (Derived vocabulary). An unsigned assignment under a live lease is leased.
 
-The log refuses no `sign` for coming early. An accept of a claim whose premises are not yet accepted stands and waits, since no view depends on the order of the `sign` actions.
+The log refuses no `sign` for coming early. An `accept` of a claim whose premises are not yet accepted stands and waits, since no view depends on the order of the `sign` actions.
 
 ### Work and its `sign`
 
@@ -991,9 +991,9 @@ A level is a property of the store, and no event starts it. At level k: every k 
 
 #### The agent's own choices
 
-Which levels an agent keeps, and by which strategy, is the agent's own, as the query in the loop of work is the agent's. A strategy that misses leaves a claim unwritten or not accepted, and never an accept.
+Which levels an agent keeps, and by which strategy, is the agent's own, as the query in the loop of work is the agent's. A strategy that misses leaves a claim unwritten or not accepted, and never an `accept`.
 
-A narrowing writes fewer claims than a level, and is the agent's choice also. A NOT of many claims, such as the NOT of every proposition a source states, serves to search for a smaller one, since a NOT accepted with every premise accepted puts each of its premises in a contradiction. An assignment and a `sign` made for the search are signed by a key kept for the search, as a what-if's are by the what-if's key, so the search's accepts count only where that key is trusted. Halving the premises of a NOT accepted there finds a smaller NOT in at most 2k·log₂(n/k) + 2k runs for n premises and a NOT found of k premises, and the agent assigns that NOT under its own key. No premise can be left out of the NOT found only where the machine proves every NOT that is true: with a checker that is "correct, but incomplete", the search "always returns a conflict, but not necessarily a minimal one" [13]. A machine that misses on the first run, with every premise, ends the search with nothing found, though it proves the NOT of two of them. So halving is no level: it writes NOTs only, and nothing checks what it left. The search run again without one premise of each NOT found finds a next NOT, and not every one.
+A narrowing writes fewer claims than a level, and is the agent's choice also. A NOT of many claims, such as the NOT of every proposition a source states, serves to search for a smaller one, since a NOT accepted with every premise accepted puts each of its premises in a contradiction. An assignment and a `sign` made for the search are signed by a key kept for the search, as a what-if's are by the what-if's key, so the search's `accept`s count only where that key is trusted. Halving the premises of a NOT accepted there finds a smaller NOT in at most 2k·log₂(n/k) + 2k runs for n premises and a NOT found of k premises, and the agent assigns that NOT under its own key. No premise can be left out of the NOT found only where the machine proves every NOT that is true: with a checker that is "correct, but incomplete", the search "always returns a conflict, but not necessarily a minimal one" [13]. A machine that misses on the first run, with every premise, ends the search with nothing found, though it proves the NOT of two of them. So halving is no level: it writes NOTs only, and nothing checks what it left. The search run again without one premise of each NOT found finds a next NOT, and not every one.
 
 How an agent sets a new claim c against the store is the agent's choice also. The three claims for c and each current claim with no premises find each claim that c gives, each claim that gives c, and each NOT of c and one claim, at three claims and a run of each assigned machine for each claim in the store. One NOT of c and every current claim with no premises, written for the search, finds whether c cannot stand with them, at one claim and a run of each assigned machine; where the search's key is trusted and that NOT is accepted, halving with c in every half finds a NOT that has c among its premises. The one NOT finds no claim that c gives or that gives c, and a machine handed many premises can miss a conflict that it proves in a pair. An agent can write the one NOT first and the pairs' claims after it, which stay work to do until a machine runs on them.
 
@@ -1016,7 +1016,7 @@ Each proposition joins the claims in the store as any claim does (Where a claim 
 
 Until a machine an agent trusts proves the source's claim, as the person's machine does when the person vouches for the source, the source reads not accepted, and a proposition is accepted only where a machine proves it on its own. To read what the source leads to, an agent assigns the what-if machine to the source's claim: in a view that trusts the what-if machine, the source is accepted, every proposition follows, and each contradiction among them or with the store's claims is read with provenance that ends at the source (A what-if).
 
-When the source has a later version, the agent that follows the source writes the later bytes as a revision of the earlier bytes, which it names by their hash. The revision propagates to each claim whose premise is the source: the propagated revision names the later version and keeps the claim's assignments, so each proposition is proved again against the later version, and one the later version no longer states no longer follows. The revision propagates to the claim that concludes the source too, with the later version as the conclusion. Where the later version states more than the propositions do, a machine does not prove that claim, and the agent writes the propositions the later version adds and a claim that gives the later version from all of its propositions.
+When the source has a later version, the agent that tracks the source writes the later bytes as a revision of the earlier bytes, which it names by their hash. The revision propagates to each claim whose premise is the source: the propagated revision names the later version and keeps the claim's assignments, so each proposition is proved again against the later version, and one the later version no longer states no longer follows. The revision propagates to the claim that concludes the source too, with the later version as the conclusion. Where the later version states more than the propositions do, a machine does not prove that claim, and the agent writes the propositions the later version adds and a claim that gives the later version from all of its propositions.
 
 ### A what-if
 
@@ -1039,9 +1039,9 @@ A revision or an assignment made for the what-if is signed by a key kept for the
 
 #### What a what-if leaves
 
-Every accept the what-if gains from another machine stands, on its exact claim, and counts in the view of any agent that trusts that machine, so realizing the what-if later takes only the work that makes claims so.
+Every `accept` the what-if gains from another machine stands, on its exact claim, and counts in the view of any agent that trusts that machine, so realizing the what-if later takes only the work that makes claims so.
 
-Work built on a premise that may never be accepted, such as P ≠ NP, is read in a set of machines in which the what-if machine proves that premise, and every accept such work gains stands, on its exact claim, for any agent that trusts the same machine and key.
+Work built on a premise that may never be accepted, such as P ≠ NP, is read in a set of machines in which the what-if machine proves that premise, and every `accept` such work gains stands, on its exact claim, for any agent that trusts the same machine and key.
 
 #### A what-if done in fact
 
@@ -1110,7 +1110,7 @@ A term's place says whether it is a set or a relation: the first term of `image`
 | `(intersect A B …)` | A ∩ B ∩ …; of sets, any number of terms, and `*` is its identity, so `(intersect)` is every claim; of relations, one or more |
 | `(image R S)` | everything one step of R reaches from S: `{y : x ∈ S, (x, y) ∈ R}` |
 | `(converse R)` | R reversed: `{(y, x) : (x, y) ∈ R}` |
-| `(closure R)` | R followed one or more times: the least transitive relation containing R |
+| `(closure R)` | R composed with itself one or more times: the least transitive relation containing R |
 | `(accepted S)` | the claims of S accepted among S (Accepted) |
 | `(match "text")` | the claims whose id, `px-N`, or statement contains the text, ignoring case; a statement is read as UTF-8, with each invalid byte read as U+FFFD |
 
@@ -1129,8 +1129,8 @@ A view interprets the names. The core supplies one operator, `accepted`, and the
 | `conclusion` | a claim, a claim | each claim with its conclusion |
 | `revises` | a claim, a claim | each claim that a `revise` action that counts names, with each claim it revises (Truth over time) |
 | `assignment` | a claim, a machine | the assignments (Assignments and what an agent trusts) |
-| `accept` | a claim, a machine | each accept: a `sign` of exit 0 whose machine and key the agent trusts |
-| `reject` | a claim, a machine | each reject: a `sign` of exit 1 whose machine and key the agent trusts |
+| `accept` | a claim, a machine | each `accept`: a `sign` of exit 0 whose machine and key the agent trusts |
+| `reject` | a claim, a machine | each `reject`: a `sign` of exit 1 whose machine and key the agent trusts |
 | `lease` | a claim, a machine | the live leases, when the view is of the store as it is; empty otherwise. It is the one relation not read from actions |
 
 An interface adds named sets of its own to a view before it queries it; the named sets are data, and that is the plugin seam. A name the view lacks is an error.
@@ -1174,7 +1174,7 @@ A named view is a name that an interface keeps for a set of machines and keys an
 
 A view with no machine and no key trusted has no accepted claim and no assignment. So an interface offers a first named view, with the agent's own machine and key trusted.
 
-The machines and the keys of a named view decide what is accepted in it, so an interface changes a person's named view on the person's own word alone. The command line takes the person's command. A model's session asks the person through its client, which shows the person the question or answers it by a hook that the person set up, and the interface changes the named view only on an accept. A session whose client cannot ask the person changes no named view, and gives the person the command that changes it.
+The machines and the keys of a named view decide what is accepted in it, so an interface changes a person's named view on the person's own word alone. The command line takes the person's command. A model's session asks the person through its client, which shows the person the question or answers it by a hook that the person set up, and the interface changes the named view only when the person agrees. A session whose client cannot ask the person changes no named view, and gives the person the command that changes it.
 
 ### `core`'s functions
 
@@ -1288,20 +1288,20 @@ Each word below names one thing, in this file and in every interface. A thing wi
 | action | log | a store's set of actions, in which nothing changes |
 | action | exit | what a `sign` action records of a machine's run on a claim: 0, the machine proved the claim; 1, it did not. A run that ends any other way gives nothing to sign |
 | view | counts | an action counts in an agent's view when the agent trusts the key that signed it, and a `sign` counts when the agent also trusts the machine it names |
-| view | accept | a `sign` of exit 0 that counts |
-| view | reject | a `sign` of exit 1 that counts: a trusted machine did not prove the claim, which is no proof that the claim is false |
+| view | `accept` | the relation of the `sign` actions of exit 0 that count, and an `accept` is one of them; written in code font, since it is a relation's name and differs from accepted |
+| view | `reject` | the relation of the `sign` actions of exit 1 that count, and a `reject` is one of them: a trusted machine did not prove the claim, which is no proof that the claim is false |
 | view | assignment | a claim and a machine that an `assign` action names and no `withdraw` action removes: the machine is to run on the claim |
-| view | unsigned | an assignment whose machine has neither an accept nor a reject on its claim |
+| view | unsigned | an assignment whose machine has neither an `accept` nor a `reject` on its claim |
 | view | revision | a claim or a machine that a `revise` action names on its first line, with each claim or machine it revises |
 | view | revised | a claim that a revision revises and that does not revise that revision in turn: at once when the claim is not accepted, and otherwise once the revision is accepted |
 | view | current | a claim that is not revised |
-| view | accepted | among a set of claims: a claim of the set that has an accept, or that follows |
+| view | accepted | among a set of claims: a claim of the set that has an `accept`, or that follows |
 | view | follows | a claim follows when it is the conclusion of an accepted claim whose premises are all accepted |
-| view | contested | a claim that has an accept and a reject |
-| view | contradiction | accepts that cannot all stand: a NOT is accepted, and so is every one of its premises. It is read and never an entry; each of those premises is in the contradiction |
+| view | contested | a claim that has an `accept` and a `reject` |
+| view | contradiction | `accept`s that cannot all stand: a NOT is accepted, and so is every one of its premises. It is read and never an entry; each of those premises is in the contradiction |
 | view | view | the relations and `accepted` that a set of actions gives with the machines and the keys an agent trusts, which `view` computes. Each agent has its own, and a view has no name in the core: its arguments are the whole of it |
 | view | diff | the claims that are worse in one view than in another: claims no longer accepted, and claims newly in a contradiction |
-| view | provenance | the accepted claims that conclude a claim, with their premises, followed down to the claims with an accept |
+| view | provenance | the accepted claims that conclude a claim, with their premises, traced down to the claims with an `accept` |
 | view | change | one revision and the work it starts |
 | outside | work | one run of a machine on a claim |
 | outside | proved | what a machine did on a claim when its run exited 0, the same for every agent, where accepted is what counts for one agent |
@@ -1315,7 +1315,7 @@ Each word below names one thing, in this file and in every interface. A thing wi
 | outside | propagation | the strategy by which a revision reaches each claim that names the revised claim: that claim gets a revision of its own, a propagated revision, which names the revision in that place |
 | outside | level | at level k, every k current claims with no premises have their k + 1 claims with premises |
 
-There is one type of claim. "A claim with premises" and "NOT" say whether a claim has premises and whether it has a conclusion, and nothing else in a claim says which it is. The machines and the keys an agent trusts take no noun: they are arguments of `view`, and a named view is a name that an interface keeps for a set of them. A machine's trace is its stderr (A machine), and provenance is the word for the path from a claim down to the accepts under it. Truth maintenance systems have the same structure under other names: lecture notes on the field say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." [2] Praxis keeps its own words, and "a claim with premises" stands where that field says "justification".
+There is one type of claim. "A claim with premises" and "NOT" say whether a claim has premises and whether it has a conclusion, and nothing else in a claim says which it is. The machines and the keys an agent trusts take no noun: they are arguments of `view`, and a named view is a name that an interface keeps for a set of them. A machine's trace is its stderr (A machine), and provenance is the word for the path from a claim down to the `accept`s under it. Truth maintenance systems have the same structure under other names: lecture notes on the field say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." [2] Praxis keeps its own words, and "a claim with premises" stands where that field says "justification".
 
 ---
 
