@@ -105,15 +105,12 @@ fn a_store_whose_tables_differ_is_refused_before_anything_is_written() {
 }
 
 #[test]
-fn a_named_view_in_the_earlier_folder_is_read_and_its_change_is_written_to_the_views_folder() {
-    let dir = scratch("praxis-earlier-views");
-    let (earlier, views) = (
-        dir.join(".config/praxis/tags"),
-        dir.join(".config/praxis/views"),
-    );
-    std::fs::create_dir_all(&earlier).unwrap();
+fn a_named_view_is_read_from_its_file_in_the_views_folder_and_its_change_is_written_there() {
+    let dir = scratch("praxis-views-folder");
+    let views = dir.join(".config/praxis/views");
+    std::fs::create_dir_all(&views).unwrap();
     let (kept, added) = ("a".repeat(64), "b".repeat(64));
-    std::fs::write(earlier.join("old"), format!("machine {kept}\n")).unwrap();
+    std::fs::write(views.join("old"), format!("machine {kept}\n")).unwrap();
     assert_eq!(
         praxis(&dir, &dir, &["trust", "--view", "old", &added]),
         (
@@ -125,10 +122,5 @@ fn a_named_view_in_the_earlier_folder_is_read_and_its_change_is_written_to_the_v
     assert_eq!(
         std::fs::read_to_string(views.join("old")).unwrap(),
         format!("machine {kept}\nmachine {added}\n")
-    );
-    assert_eq!(
-        std::fs::read_to_string(earlier.join("old")).unwrap(),
-        format!("machine {kept}\n"),
-        "the earlier folder is as it was"
     );
 }

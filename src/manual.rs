@@ -324,9 +324,9 @@ pub fn page() -> String {
             ".praxis/praxis.db contains a store: its claims, its log of signed actions, and the \
              bytes of each machine it was given.\n\n\
              ~/.config/praxis/views/ contains one file for each named view, with a line for each \
-             machine and each key that it names. A named view with no file there is read from \
-             ~/.config/praxis/tags/, the folder of earlier versions of Praxis, and praxis trust \
-             and praxis distrust write the changed named view to ~/.config/praxis/views/.\n\n\
+             machine and each key that it names. A named view with no file there has your key and \
+             your own machine, and praxis trust and praxis distrust write the named view's \
+             file.\n\n\
              ~/.ssh contains the key that Praxis signs with. Praxis runs ssh-keygen to sign and \
              asks for no passphrase, so Praxis signs with a key that has a passphrase only while \
              ssh-agent holds the key: add the key with ssh-add.",

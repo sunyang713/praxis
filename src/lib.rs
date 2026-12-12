@@ -697,54 +697,49 @@ pub fn worked(
     .map(|done| done.len())
 }
 
-const FOLDERS: [&str; 2] = [".config/praxis/views", ".config/praxis/tags"];
+const VIEWS: &str = ".config/praxis/views";
 
-fn kept(home: &Path, view: &str) -> Result<[PathBuf; 2], String> {
+fn kept(home: &Path, view: &str) -> Result<PathBuf, String> {
     view.parse::<Name>()
-        .map(|name| FOLDERS.map(|folder| home.join(folder).join(name.to_string())))
+        .map(|name| home.join(VIEWS).join(name.to_string()))
         .map_err(|e| format!("a named view's name is a name: {e}"))
 }
 
 pub fn trusted(home: &Path, view: &str, me: &Result<Person, String>) -> Result<Trusted, String> {
-    kept(home, view)?
-        .into_iter()
-        .find_map(|file| match std::fs::read_to_string(&file) {
-            Err(e) if e.kind() == ErrorKind::NotFound => None,
-            read => Some(
-                read.map_err(|e| format!("{}: {e}", file.display()))
-                    .and_then(|text| {
-                        text.lines().try_fold(Trusted::default(), |trusted, line| {
-                            match line.split_once(' ') {
-                                Some(("machine", hash)) => Ok(Trusted {
-                                    machines: &trusted.machines
-                                        | &BTreeSet::from([hash.to_owned()]),
-                                    ..trusted
-                                }),
-                                Some(("key", id)) => Ok(Trusted {
-                                    keys: &trusted.keys | &BTreeSet::from([id.to_owned()]),
-                                    ..trusted
-                                }),
-                                _ => Err(format!(
-                                    "{}: {line:?} is neither `machine <hash>` nor `key <id>`",
-                                    file.display()
-                                )),
-                            }
-                        })
-                    }),
-            ),
-        })
-        .unwrap_or_else(|| {
-            me.as_ref()
-                .map(|me| Trusted {
-                    machines: BTreeSet::from([me.id.clone()]),
-                    keys: BTreeSet::from([me.key.clone()]),
+    let file = kept(home, view)?;
+    match std::fs::read_to_string(&file) {
+        Err(e) if e.kind() == ErrorKind::NotFound => me
+            .as_ref()
+            .map(|me| Trusted {
+                machines: BTreeSet::from([me.id.clone()]),
+                keys: BTreeSet::from([me.key.clone()]),
+            })
+            .map_err(Clone::clone),
+        read => read
+            .map_err(|e| format!("{}: {e}", file.display()))
+            .and_then(|text| {
+                text.lines().try_fold(Trusted::default(), |trusted, line| {
+                    match line.split_once(' ') {
+                        Some(("machine", hash)) => Ok(Trusted {
+                            machines: &trusted.machines | &BTreeSet::from([hash.to_owned()]),
+                            ..trusted
+                        }),
+                        Some(("key", id)) => Ok(Trusted {
+                            keys: &trusted.keys | &BTreeSet::from([id.to_owned()]),
+                            ..trusted
+                        }),
+                        _ => Err(format!(
+                            "{}: {line:?} is neither `machine <hash>` nor `key <id>`",
+                            file.display()
+                        )),
+                    }
                 })
-                .map_err(Clone::clone)
-        })
+            }),
+    }
 }
 
 pub fn trust(home: &Path, view: &str, trusted: &Trusted) -> Result<(), String> {
-    let [file, _] = kept(home, view)?;
+    let file = kept(home, view)?;
     file.parent()
         .map_or(Ok(()), std::fs::create_dir_all)
         .and_then(|()| {
@@ -797,9 +792,9 @@ pub fn moved(
 }
 
 pub fn named_views(home: &Path) -> Vec<String> {
-    FOLDERS
-        .iter()
-        .flat_map(|folder| std::fs::read_dir(home.join(folder)).into_iter().flatten())
+    std::fs::read_dir(home.join(VIEWS))
+        .into_iter()
+        .flatten()
         .filter_map(|entry| {
             entry
                 .ok()

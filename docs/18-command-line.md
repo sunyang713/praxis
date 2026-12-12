@@ -144,6 +144,6 @@ $PREFIX/libexec/praxis/build-again --store /tmp/fleet --view keys revising
 | Its named view | `--view NAME`, which reads with the machines and keys of the named view `NAME` | The named view `default` |
 | Its key | `--key FILE`, a private key's file or a public key's file whose private half ssh-agent holds | The first of `id_mldsa44_ed25519.pub`, `id_ed25519.pub`, `id_ecdsa.pub`, and `id_rsa.pub` in `~/.ssh` |
 
-A named view is a file of `~/.config/praxis/views/`, with a line `machine <hash>` for each machine and `key <id>` for each key. A named view with no file there is read from the earlier folder, `~/.config/praxis/tags/`, when that folder has a file of that name, and `praxis trust` and `praxis distrust` write the changed named view to `views/`. A named view with no file in either folder has your key and your own machine, the machine that asks you whether a claim is true.
+A named view is a file of `~/.config/praxis/views/`, with a line `machine <hash>` for each machine and `key <id>` for each key. `praxis trust` and `praxis distrust` write that file. A named view with no file there has your key and your own machine, the machine that asks you whether a claim is true.
 
 A command refuses a store whose tables differ from those that its version of Praxis makes, such as a store that an earlier version made. The command stops before it reads or writes the store, and prints the store's folder and the step: move the folder aside, and the next command makes a new store there.
