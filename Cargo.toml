@@ -30,6 +30,14 @@ test = false
 name = "build-again"
 test = false
 
+[[bin]]
+name = "propagate-claim"
+test = false
+
+[[bin]]
+name = "propagate-revise"
+test = false
+
 [dependencies]
 libc = "0.2"
 praxis-core = { path = "core" }

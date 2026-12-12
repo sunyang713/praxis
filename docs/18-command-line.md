@@ -1,6 +1,6 @@
 # The command line
 
-The `praxis` command writes claims, revisions, and assignments to a store's log, runs the machines that you trust, reads the store in a named view, and changes a named view. Two strategy programs, `level` and `build-again`, are installed beside the machines; each reads with `praxis query` and writes with `praxis claim` or `praxis revise`. `praxis help` prints every command with its options, `praxis help <command>` describes one command, and `man praxis` shows the manual page. `--help` after any command prints the usage and writes nothing. Every command exits 0 when it did what it was asked, and 1, with a line on standard error, when it did not.
+The `praxis` command writes claims, revisions, and assignments to a store's log, runs the machines that you trust, reads the store in a named view, and changes a named view. Three strategy programs, `level`, `propagate-claim`, and `propagate-revise`, are installed beside the machines; each reads with `praxis query` and writes with `praxis claim` or `praxis revise`. `praxis help` prints every command with its options, `praxis help <command>` describes one command, and `man praxis` shows the manual page. `--help` after any command prints the usage and writes nothing. Every command exits 0 when it did what it was asked, and 1, with a line on standard error, when it did not.
 
 ```mermaid
 flowchart LR
@@ -13,7 +13,8 @@ flowchart LR
   work[/"praxis work"/] -->|runs| machine[["each machine of the named view"]]
   work -->|writes a sign action for each exit 0 or 1| log
   mcp[/"praxis mcp"/] -->|writes claim, revise, and assign actions for a session| log
-  strategy[/"level, build-again"/] -->|run praxis claim and praxis revise| log
+  strategy[/"level, propagate-claim"/] -->|run praxis claim| log
+  propagate[/"propagate-revise"/] -->|runs praxis revise| log
   trust[/"praxis trust, praxis distrust"/] -->|writes| named[/"a named view: a file of ~/.config/praxis/views/"/]
   log -->|read by| read[/"praxis query, praxis diff, praxis tui, praxis wui, praxis mcp"/]
   named -->|read by| read
@@ -56,7 +57,7 @@ praxis claim "The fleet has 10 nodes"
 praxis revise px-5 --revises px-1
 ```
 
-`praxis revise` refuses a revision that is no claim of the store with the line `no claim` and the name, and writes nothing. It writes nothing else: a claim that names a revised claim still names it, and no longer follows through it, until an agent writes the claim's propagated revision and the `revise` in which the propagated revision revises the claim, by hand or with [`build-again`](#build-again). A machine revises only machines that an assignment, a `sign`, or a revision of the store already names, each named by its hash or by the first digits of the hash that no other such machine shares. After a revision of a machine, each of your named views that has both the earlier machine and your key also has the revision.
+`praxis revise` refuses a revision that is no claim of the store with the line `no claim` and the name, and writes nothing. It writes nothing else: a claim that names a revised claim still names it, and no longer follows through it, until an agent writes the claim's propagated revision and the `revise` in which the propagated revision revises the claim, by hand or with [`propagate-claim` and `propagate-revise`](#propagate-claim-and-propagate-revise). A machine revises only machines that an assignment, a `sign`, or a revision of the store already names, each named by its hash or by the first digits of the hash that no other such machine shares. After a revision of a machine, each of your named views that has both the earlier machine and your key also has the revision.
 
 `praxis assign` names a machine by its file, whose bytes then enter the store, or by the 64 digits of its hash when it is your own machine or its bytes are in the store. `praxis withdraw` names an action by its id or by the first digits of the id that no other action shares.
 
@@ -93,7 +94,7 @@ The MCP server's tools take the same named views: the tools `query` and `trust` 
 
 ## The strategy programs
 
-`make install` puts `level` and `build-again` in `$PREFIX/libexec/praxis/`, beside the machines, so run each by its path. `level` runs a strategy for claiming, and `build-again` runs propagation, a strategy for claiming and for revising. Neither is part of the core: each runs `praxis query` to read and `praxis claim` or `praxis revise` to write, finds `praxis` on `PATH`, and passes its `--store`, `--key`, and `--view` to each command it runs. Each prints the id of each claim or revision it writes, and exits 2, with a line on standard error, when it writes nothing because of an error.
+`make install` puts `level`, `propagate-claim`, and `propagate-revise` in `$PREFIX/libexec/praxis/`, beside the machines, so run each by its path. `level` and `propagate-claim` are strategies for claiming, and `propagate-revise` is a strategy for revising. None is part of the core: each runs `praxis query` to read and `praxis claim` or `praxis revise` to write, finds `praxis` on `PATH`, and passes its `--store`, `--key`, and `--view` to each command it runs. Each prints the id of each claim or revision it writes, and exits 2, with a line on standard error, when it writes nothing because of an error.
 
 ### level
 
@@ -118,21 +119,26 @@ $ level --check 1 2 3
 
 The number of lines that begin with `2 ` is the count of pairs that lack a claim. [Levels and strategies](24-levels-and-strategies.md) gives what is true of a level.
 
-### build-again
+### propagate-claim and propagate-revise
 
 ```text
-$PREFIX/libexec/praxis/build-again [--store DIR] [--key FILE] --view NAME (claiming | revising)
+$PREFIX/libexec/praxis/propagate-claim [--store DIR] [--key FILE] [--view NAME]
+$PREFIX/libexec/praxis/propagate-revise [--store DIR] [--key FILE] [--view NAME]
 ```
 
-`build-again claiming` writes, for each current claim that names a revised claim, as a premise or as its conclusion, the claim's propagated revision: the claim with each revised claim's current revisions in its place, all replaced together. `build-again revising` writes, for each propagated revision in the store, a `revise` in which it revises the claim that named the revised claim, and skips each one already written. Run `claiming`, then `revising`. A revision that is a NOT naming the revised claim among its premises is put in no place, so it does not propagate.
+The two programs run propagation, one program for each loop. Neither calls the other, and the two share only the store. Each reads the `revise` actions in the named view's relation `revises`, which has one pair for each counted `revise` action, from the claim it names to each claim it revises, whether or not the revision is accepted.
 
-`build-again` reads the `revise` actions through the query's `revises`, which leaves out a revision that is not accepted of a claim that is. So `build-again` reads with a named view whose machines accepted nothing, and exits 2 when `(accepted *)` is not empty in the named view it is given. A name with no file serves, since such a named view has your key and your own machine only. The fleet sample's `change` target runs it so:
+`propagate-claim` reads the claims that name a claim with a revision, as a premise or as a conclusion, and that no claim revises: the query `(minus (union (image (converse premise) (image revises *)) (image (converse conclusion) (image revises *))) (image revises *))`. For each such claim, it writes the propagated revision: the claim with the revision in the revised claim's place, every such name replaced together. Where a chain of revisions leads from the revised claim, the revision in that place is the last of the chain, a claim of `(minus (image (converse (closure revises)) "<the revised claim>") (image revises *))`. A claim already in the store writes nothing. A NOT that names the revised claim among its premises is put in no place, and a claim with premises is put in no conclusion's place, so neither propagates there.
+
+`propagate-revise` writes, for each propagated revision that is in the store, a `revise` in which it revises the claim that names the revised claim, and skips each `revise` already written.
+
+Run `propagate-claim`, then `propagate-revise`. A propagated revision is a revision, so a claim that names a claim that a propagated revision revises gets its own on the next run of the two. Run the two again until `propagate-claim` prints nothing. The fleet sample's `change` target runs them so:
 
 ```sh
 praxis claim --store /tmp/fleet "The fleet has 10 nodes"
 praxis revise --store /tmp/fleet px-10 --revises px-1
-$PREFIX/libexec/praxis/build-again --store /tmp/fleet --view keys claiming
-$PREFIX/libexec/praxis/build-again --store /tmp/fleet --view keys revising
+$PREFIX/libexec/praxis/propagate-claim --store /tmp/fleet --view fleet
+$PREFIX/libexec/praxis/propagate-revise --store /tmp/fleet --view fleet
 ```
 
 ## What a command opens

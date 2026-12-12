@@ -23,8 +23,8 @@ store: given empty
 
 change: given
 	$(PRAXIS) revise --store $(STORE) $$($(STATED) "The fleet has 10 nodes") --revises px-1
-	$(MACHINES)/build-again --store $(STORE) --view keys claiming
-	$(MACHINES)/build-again --store $(STORE) --view keys revising
+	$(MACHINES)/propagate-claim --store $(STORE) --view $(VIEW)
+	$(MACHINES)/propagate-revise --store $(STORE) --view $(VIEW)
 
 ingest: given empty
 	document=$$($(STATED) < deploy-policy.md) && \

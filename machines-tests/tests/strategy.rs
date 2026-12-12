@@ -66,6 +66,29 @@ fn listed(scratch: &Scratch, args: &[&str]) -> Vec<String> {
         .collect()
 }
 
+fn types(scratch: &Scratch) -> Vec<String> {
+    rusqlite::Connection::open(scratch.home.join(".praxis").join("praxis.db"))
+        .unwrap()
+        .prepare("SELECT entry FROM action ORDER BY seq")
+        .unwrap()
+        .query_map([], |row| row.get::<_, String>(0))
+        .unwrap()
+        .map(|entry| {
+            entry
+                .unwrap()
+                .lines()
+                .find_map(|line| line.strip_prefix("type ").map(str::to_owned))
+                .unwrap()
+        })
+        .collect()
+}
+
+fn written(scratch: &Scratch, program: &str) -> (Option<i32>, Vec<String>) {
+    let before = types(scratch).len();
+    let code = ran(scratch, program, &[]).0;
+    (code, types(scratch).split_off(before))
+}
+
 #[test]
 fn a_level_writes_the_claims_that_its_sets_lack_and_its_check_lists_those_sets() {
     let made = scratch("praxis-strategy-level", &std::env::var_os("PATH").unwrap());
@@ -119,8 +142,11 @@ fn a_level_writes_the_claims_that_its_sets_lack_and_its_check_lists_those_sets()
 }
 
 #[test]
-fn building_again_writes_a_candidates_claims_and_their_revise_actions() {
-    let made = scratch("praxis-strategy-again", &std::env::var_os("PATH").unwrap());
+fn propagation_writes_a_candidates_propagated_revisions_and_their_revise_actions() {
+    let made = scratch(
+        "praxis-strategy-propagation",
+        &std::env::var_os("PATH").unwrap(),
+    );
     let what_if = made.release.join("what-if").display().to_string();
     praxis(&made, &["init"]);
     praxis(&made, &["trust", &what_if]);
@@ -143,14 +169,11 @@ fn building_again_writes_a_candidates_claims_and_their_revise_actions() {
         Vec::<String>::new(),
         "px-1 is accepted and its revision px-5 is not, so px-1 is current"
     );
+    assert_eq!(ran(&made, "propagate-claim", &["claiming"]).0, Some(2));
     assert_eq!(
-        ran(&made, "build-again", &["claiming"]).0,
-        Some(2),
-        "the named view default accepts px-1, so its revises leaves out px-5"
-    );
-    assert_eq!(
-        ran(&made, "build-again", &["--view", "keys", "claiming"]).0,
-        Some(0)
+        written(&made, "propagate-claim"),
+        (Some(0), vec!["claim".to_owned(), "claim".to_owned()]),
+        "propagate-claim writes claim actions only"
     );
     assert_eq!(
         listed(&made, &["(image (converse premise) *)"]),
@@ -162,26 +185,67 @@ fn building_again_writes_a_candidates_claims_and_their_revise_actions() {
         ]
     );
     assert_eq!(
-        ran(&made, "build-again", &["--view", "keys", "revising"]).0,
-        Some(0)
+        written(&made, "propagate-revise"),
+        (Some(0), vec!["revise".to_owned(), "revise".to_owned()]),
+        "propagate-revise writes revise actions only"
     );
     assert_eq!(
-        listed(&made, &["--view", "keys", "(image revises \"px-6\")"]),
+        listed(&made, &["(image revises \"px-6\")"]),
         ["px-4 {px-2} ⇒ px-1"]
     );
     assert_eq!(
-        listed(&made, &["--view", "keys", "(image revises \"px-7\")"]),
+        listed(&made, &["(image revises \"px-7\")"]),
         ["px-3 {px-1} ⇒ px-2"]
     );
     assert_eq!(
-        ran(&made, "build-again", &["--view", "keys", "claiming"]),
+        written(&made, "propagate-claim"),
         (Some(0), Vec::new()),
-        "a second pass finds nothing to build"
+        "a second pass of claiming writes nothing"
+    );
+    assert_eq!(
+        written(&made, "propagate-revise"),
+        (Some(0), Vec::new()),
+        "a second pass of revising writes nothing"
     );
 }
 
 #[test]
-fn building_again_puts_nothing_in_the_place_of_a_premise_that_a_not_revises() {
+fn one_pass_of_propagation_follows_a_chain_of_revisions() {
+    let made = scratch("praxis-strategy-chain", &std::env::var_os("PATH").unwrap());
+    praxis(&made, &["init"]);
+    praxis(&made, &["claim", "The fleet has 100 nodes"]);
+    praxis(&made, &["claim", "The fleet serves its peak load"]);
+    praxis(
+        &made,
+        &["claim", "--premise", "px-1", "--conclusion", "px-2"],
+    );
+    praxis(&made, &["claim", "The fleet has 10 nodes"]);
+    praxis(&made, &["revise", "px-4", "--revises", "px-1"]);
+    praxis(&made, &["claim", "The fleet has 20 nodes"]);
+    praxis(&made, &["revise", "px-5", "--revises", "px-4"]);
+    assert_eq!(
+        written(&made, "propagate-claim"),
+        (Some(0), vec!["claim".to_owned()])
+    );
+    assert_eq!(
+        listed(&made, &["(image (converse premise) *)"]),
+        ["px-3 {px-1} ⇒ px-2", "px-6 {px-5} ⇒ px-2"],
+        "the propagated revision names the last revision of the chain"
+    );
+    assert_eq!(
+        written(&made, "propagate-revise"),
+        (Some(0), vec!["revise".to_owned()])
+    );
+    assert_eq!(
+        listed(&made, &["(image revises \"px-6\")"]),
+        ["px-3 {px-1} ⇒ px-2"]
+    );
+    assert_eq!(written(&made, "propagate-claim"), (Some(0), Vec::new()));
+    assert_eq!(written(&made, "propagate-revise"), (Some(0), Vec::new()));
+}
+
+#[test]
+fn propagation_puts_nothing_in_the_place_of_a_premise_that_a_not_revises() {
     let made = scratch("praxis-strategy-not", &std::env::var_os("PATH").unwrap());
     praxis(&made, &["init"]);
     praxis(&made, &["claim", "Deploys run only on weekdays"]);
@@ -193,10 +257,8 @@ fn building_again_puts_nothing_in_the_place_of_a_premise_that_a_not_revises() {
     );
     praxis(&made, &["claim", "--premise", "px-1", "--premise", "px-2"]);
     praxis(&made, &["revise", "px-5", "--revises", "px-1"]);
-    assert_eq!(
-        ran(&made, "build-again", &["--view", "keys", "claiming"]),
-        (Some(0), Vec::new())
-    );
+    assert_eq!(written(&made, "propagate-claim"), (Some(0), Vec::new()));
+    assert_eq!(written(&made, "propagate-revise"), (Some(0), Vec::new()));
     assert_eq!(
         listed(&made, &["(image (converse premise) *)"]),
         ["px-4 {px-1} ⇒ px-3", "px-5 {px-1, px-2}, no conclusion"]

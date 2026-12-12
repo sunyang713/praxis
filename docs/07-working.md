@@ -47,8 +47,8 @@ The diagram shows one pass of `praxis work`, drawn by hand as a sequence of mess
 An assignment is a claim and a machine, and asks that the machine run on the claim. Every `sign` is under an assignment, because an assignment is the one way a run is asked for: a run wanted once is an assignment like any other. Three events give `praxis work` unsigned assignments:
 
 - A new assignment: its claim, unsigned for its machine.
-- A revision of a claim: the revision, unsigned for each machine assigned to the claim that it revises. Propagation, a strategy that an agent runs outside the core, writes a propagated revision of each claim that names the revised claim, so each propagated revision is unsigned for each machine assigned to the claim it revises. The program [`build-again`](18-command-line.md#build-again) runs propagation.
-- A commit, in a repository with [git's hook](13-git.md): the new commit's claim, which is a revision of the earlier commit's claim, and the propagated revision of each claim about the code, once propagation has written it with the new commit.
+- A revision of a claim: the revision, unsigned for each machine assigned to the claim that it revises. Propagation, a strategy that an agent runs outside the core, writes the propagated revision of each claim that names the revised claim, with the revision in its place, and a `revise` in which the propagated revision revises that claim, so each propagated revision is unsigned for each machine assigned to the claim it revises. The programs [`propagate-claim` and `propagate-revise`](18-command-line.md#propagate-claim-and-propagate-revise) run that strategy.
+- A commit, in a repository with [git's hook](13-git.md): the new commit's claim, which is a revision of the earlier commit's claim, and the propagated revision of each claim about the code, which names the new commit.
 
 The log takes one `sign` from a key for one machine on one claim and refuses a second, so the first exit that you sign for a machine on a claim is final. To correct a machine that proves wrongly, [revise it](05-machines.md#a-changed-machine).
 

@@ -646,7 +646,9 @@ pub fn query(view: &View, term: &Term) -> Result<Vec<String>, Unknown> {
             let before: BTreeSet<(String, String)> =
                 denote(&Relation::Closure(Box::new(r.clone())), view)?
                     .into_iter()
-                    .filter(|(x, y)| x != y && members.contains(x) && members.contains(y))
+                    .filter(|(from, to)| {
+                        from != to && members.contains(from) && members.contains(to)
+                    })
                     .collect();
             let left = created(&members);
             Ok(left
@@ -655,7 +657,9 @@ pub fn query(view: &View, term: &Term) -> Result<Vec<String>, Unknown> {
                     let next = left
                         .iter()
                         .position(|member| {
-                            !before.iter().any(|(x, y)| y == member && left.contains(x))
+                            !before
+                                .iter()
+                                .any(|(from, to)| to == member && left.contains(from))
                         })
                         .unwrap_or(0);
                     let (picked, rest): (Vec<_>, Vec<_>) = left
@@ -698,11 +702,11 @@ fn eval(term: &Set, view: &View) -> Result<BTreeSet<String>, Unknown> {
         Set::Minus(a, b) => Ok(&eval(a, view)? - &eval(b, view)?),
         Set::Image(r, s) => {
             let pairs = denote(r, view)?;
-            let from = eval(s, view)?;
+            let members = eval(s, view)?;
             Ok(pairs
                 .into_iter()
-                .filter(|(x, _)| from.contains(x))
-                .map(|(_, y)| y)
+                .filter(|(from, _)| members.contains(from))
+                .map(|(_, to)| to)
                 .collect())
         }
         Set::Accepted(s) => Ok(accepted(view, &eval(s, view)?)),
@@ -733,7 +737,10 @@ fn denote(term: &Relation, view: &View) -> Result<BTreeSet<(String, String)>, Un
             .relation(&name.0)
             .cloned()
             .ok_or_else(|| Unknown::Relation(name.clone())),
-        Relation::Converse(r) => Ok(denote(r, view)?.into_iter().map(|(x, y)| (y, x)).collect()),
+        Relation::Converse(r) => Ok(denote(r, view)?
+            .into_iter()
+            .map(|(from, to)| (to, from))
+            .collect()),
         Relation::Closure(r) => denote(r, view).map(|r| closure(&r)),
         Relation::Union(a, b) => Ok(&denote(a, view)? | &denote(b, view)?),
         Relation::Minus(a, b) => Ok(&denote(a, view)? - &denote(b, view)?),

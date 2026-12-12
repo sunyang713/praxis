@@ -81,7 +81,7 @@ Two narrowings are sound by logic, and an agent may write fewer claims by them: 
 
 ## Propagation
 
-Propagation is the strategy by which a revision reaches each claim that names the revised claim, and it is a strategy for two loops. For claiming, it writes the propagated revision of every claim that names a claim with a revision, as a premise or as its conclusion: the same claim with the revision in that place. For revising, it writes a `revise` in which each propagated revision revises the claim that named the revised claim. [Revisions](09-revisions.md#the-work-a-revision-starts) states its properties, and [Giving up a claim](25-giving-up-a-claim.md) gives the one case in which a revision does not propagate: a NOT that revises one of its own premises.
+Propagation is the strategy by which a revision reaches each claim that names the revised claim, and it is one strategy in two loops, which share only the store. For claiming, the program `propagate-claim` writes, for every claim that names a claim with a revision, as a premise or as its conclusion, and that no claim revises, a propagated revision: a new claim with the revision in that claim's place. For revising, the program `propagate-revise` writes a `revise` in which each propagated revision revises the claim that names the revised claim. [Revisions](09-revisions.md#the-work-a-revision-starts) states its properties, and [Giving up a claim](25-giving-up-a-claim.md) gives the one case in which a revision does not propagate: a NOT that revises one of its own premises.
 
 ## Keeping no level
 

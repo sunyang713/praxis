@@ -34,7 +34,7 @@ praxis revise <the correction> --revises px-1
 praxis work
 ```
 
-Every assignment of the claim applies to the correction, so `praxis work` runs the same machines on it. Once a machine that you trust proves the correction, the claim is revised. The correction then propagates to each claim that named the claim, as [Revisions](09-revisions.md#the-work-a-revision-starts) describes: the program [`build-again`](18-command-line.md#build-again) writes each propagated revision with the correction in the claim's place, and the machines of the claim that it revises run on it.
+Every assignment of the claim applies to the correction, so `praxis work` runs the same machines on it. Once a machine that you trust proves the correction, the claim is revised. The correction then propagates to each claim that named the claim, as [Revisions](09-revisions.md#the-work-a-revision-starts) describes: the programs [`propagate-claim` and `propagate-revise`](18-command-line.md#propagate-claim-and-propagate-revise) write each propagated revision with the correction in the claim's place, and the machines of the claim that it revises run on it.
 
 ## A NOT that revises one of its premises
 
@@ -44,7 +44,7 @@ Where a NOT of the claim and other claims is accepted, as it is in a contradicti
 praxis revise <the NOT> --revises <a>
 ```
 
-The NOT is already in the store, so the command writes the `revise` alone, and `build-again` puts the NOT in no claim's place. The rule for a revision is unchanged: the revision counts once the NOT is in `(accepted *)`, so a machine proves the NOT first, and which premise is given up is the choice of the agent whose key signs the `revise`. Where a revision is a NOT that names the revised claim among its premises, the revision does not propagate, since nothing takes the premise's place, and the claims that named the premise conclude nothing.
+The NOT is already in the store, so the command writes the `revise` alone, and `propagate-claim` puts the NOT in no claim's place. The rule for a revision is unchanged: the revision counts once the NOT is in `(accepted *)`, so a machine proves the NOT first, and which premise is given up is the choice of the agent whose key signs the `revise`. Where a revision is a NOT that names the revised claim among its premises, the revision does not propagate, since nothing takes the premise's place, and the claims that named the premise conclude nothing.
 
 With one premise, the NOT is the refutation of the claim, the claim whose one premise is the claim and which has no conclusion. Write it, assign a machine that can find the claim untrue, run the work, and once the machine proves it, write the `revise`:
 

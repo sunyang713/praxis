@@ -35,7 +35,7 @@ flowchart LR
 
 ## The machines
 
-The machines are files in the folder `libexec/praxis/` beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints. In each command, `<entails>`, `<solver>`, and `<what-if>` stand for the paths of the files of those names there. The same folder has two strategy programs, which need no model: `level` writes the claims of a level, and `build-again` writes the claims built again after a revision. `<level>` and `<build-again>` stand for their paths. Proposing a document's propositions needs a model, and you do it.
+The machines are files in the folder `libexec/praxis/` beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints. In each command, `<entails>`, `<solver>`, and `<what-if>` stand for the paths of the files of those names there. The same folder has two strategy programs, which need no model: `level` writes the claims of a level, and `propagate-claim` and `propagate-revise` write the propagated revisions after a revision and their `revise` actions. `<level>`, `<propagate-claim>`, and `<propagate-revise>` stand for their paths. Proposing a document's propositions needs a model, and you do it.
 
 | Machine | Proves |
 |---|---|
@@ -70,7 +70,7 @@ Run each command of the steps in a shell, in the folder whose store the person u
    ```
    The what-if machine proves the document's claim first, and the checks that the proof makes ready run in the same pass: the machines check each proposition against the document, and the propositions together against the document. The query leaves out the pairs' claims of an earlier document, which may still wait to run.
 7. Correct the propositions:
-   - If a machine did not prove a claim `{document} ⇒ proposition`, the document does not state that proposition as written. Write what the document states as a claim, with `praxis claim "<proposition>"`, which prints its id, and revise the proposition with it, with `praxis revise <its id> --revises <proposition>`, which builds no claim again. Then build again each claim that names the proposition, with the revision in its place, and write each claim built again as a revision of the claim it was built from, so that every assignment of that claim applies to it: `<build-again> --view keys claiming && <build-again> --view keys revising`. `keys` is a name with no file in `~/.config/praxis/views/`, which has the person's key and the person's own machine; `build-again` reads with a named view whose machines accepted nothing, and exits 2, writing nothing, when a claim is accepted in the named view it reads.
+   - If a machine did not prove a claim `{document} ⇒ proposition`, the document does not state that proposition as written. Write what the document states as a claim, with `praxis claim "<proposition>"`, which prints its id, and revise the proposition with it, with `praxis revise <its id> --revises <proposition>`, which writes one action and nothing else. Then propagate the revision: write the propagated revision of each claim that names the proposition, with the revision in its place, and the `revise` in which the propagated revision revises that claim, so that every assignment of that claim applies to it: `<propagate-claim> && <propagate-revise>`.
    - If the claim of step 4 is not proved, read its trace in `/tmp/praxis-traces`, under the line `trace of` and the claim's number, which lists what the propositions leave out. Write each proposition that the trace lists, as in steps 2 and 3, write the claim of step 4 again with every proposition, `praxis claim --premise ... --conclusion <document>`, which prints its id, and revise the earlier claim with it: `praxis revise <its id> --revises <earlier claim>`.
    - Then run step 6 again. Stop correcting when every claim of steps 3 and 4 is proved, or when a proposition stays not proved after one revision.
 8. Check the propositions against the store by one NOT, as the section on the search gives it.
@@ -153,15 +153,15 @@ Halving is Junker's QuickXplain. `find(B, C)` returns the claims of C that, with
 
 A claim's id is the SHA-256 of its bytes, so name the earlier version of a file by the id that step 1 printed, or by the hash of the earlier bytes, such as `git show <commit>:<path> | shasum -a 256` for a file in a repository.
 
-1. Write the later bytes as a claim, revise the earlier bytes with it, then build again each claim that names the earlier version, and write each claim built again as a revision of the claim it was built from:
+1. Write the later bytes as a claim, revise the earlier bytes with it, then write the propagated revision of each claim that names the earlier version, and the `revise` in which each propagated revision revises that claim:
    ```sh
    later=$(praxis claim < <file>) &&
      praxis revise "$later" --revises <earlier id> &&
-     <build-again> --view keys claiming && <build-again> --view keys revising
+     <propagate-claim> && <propagate-revise>
    ```
-   `praxis revise` builds no claim again, and `build-again` does: each claim `{document} ⇒ proposition` is built again with the later version as its premise, and the claim of step 4 with the later version as its conclusion. By each `revise` that `build-again revising` writes, the assignment to `entails` of the claim it was built from applies to the claim built again, as the what-if machine's assignment applies to the later version. `keys` is a name with no file in `~/.config/praxis/views/`, which has the person's key and the person's own machine; `build-again` reads with a named view whose machines accepted nothing, and exits 2, writing nothing, when a claim is accepted in the named view it reads.
+   `praxis revise` writes one action and nothing else, and the two programs propagate the revision: each claim `{document} ⇒ proposition` gets a propagated revision with the later version as its premise, and the claim of step 4 one with the later version as its conclusion. By each `revise` that `propagate-revise` writes, the assignment to `entails` of the claim that the propagated revision revises applies to the propagated revision, as the what-if machine's assignment applies to the later version. Both programs read in the named view `default`.
 2. Run `praxis work --view what-if '(union "<later id>" (union (image (converse premise) "<later id>") (image (converse conclusion) "<later id>")))' 2>>/tmp/praxis-traces`. The machines check each proposition again against the later version, and the claim of a proposition that the later version drops is not proved.
-3. Where the later version states more than the propositions do, a machine does not prove the claim of step 4 built again. Write the propositions that the later version adds, as in steps 2 and 3, and write the claim of step 4 for the later version, with every proposition that the later version states.
+3. Where the later version states more than the propositions do, a machine does not prove the propagated revision of the claim of step 4. Write the propositions that the later version adds, as in steps 2 and 3, and write the claim of step 4 for the later version, with every proposition that the later version states.
 
 ## Reading the result
 

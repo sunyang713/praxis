@@ -96,12 +96,15 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          An accepted claim stays current until its revision is accepted, but a claim that is not \
          accepted reads revised at once. Each assignment of a revised claim applies to its \
          revision, so the machines that ran on the earlier claim are to run on the new one.\n\n\
-         The command builds no claim again. A claim that names a revised claim, as a premise or \
-         as its conclusion, keeps naming it and no longer follows through it, until an agent \
-         writes the claim built again, with the revision in that place, and then revises the \
-         claim it was built from with it:\n\n  \
+         The command writes no other action. A claim that names a revised claim, as a premise \
+         or as its conclusion, keeps naming it and no longer follows through it, until an agent \
+         writes the claim's propagated revision, a new claim with the revision in that place, and \
+         then revises the claim with it:\n\n  \
          praxis claim --premise px-10 --premise px-2 --conclusion px-4\n  \
          praxis revise px-11 --revises px-5\n\n\
+         The programs propagate-claim and propagate-revise, in libexec/praxis/ beside the bin/ \
+         folder of praxis, write those claims and those revise actions for every revision in the \
+         store.\n\n\
          A claim revises only claims, each named by its number or its id, and the revision is a \
          claim already in the store. With --machine, the \
          file's bytes are a machine, and the revision carries forward the assignments of each \

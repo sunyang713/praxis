@@ -20,8 +20,8 @@ Under Acme's deploy policy, a rollback to production counts as a deploy to produ
 At Acme, the page to the on-call engineer after a failed deploy to production waits so that automatic retries can finish first.
 At Acme, each on-call shift lasts one week.
 In the fleet sample, after the first praxis work, the query reads all nine claims as accepted when entails proves px-5 and px-9.
-The fleet sample's change target revises px-1 to 'The fleet has 10 nodes', which builds px-5 again with the revision.
-In the fleet sample, after the change, entails does not prove the claim built again from px-5.
+The fleet sample's change target revises px-1 to 'The fleet has 10 nodes', which propagates to px-5: px-5 gets a propagated revision with the revision in px-1's place.
+In the fleet sample, after the change, entails does not prove the propagated revision of px-5.
 Under Acme's deploy policy, a rollback to production needs no approval.
 In the fleet sample, after the change, praxis diff lists px-4 and px-8 as no longer following and names the revision as the cause.
 In the fleet sample, the history of px-10 shows the id of the revision's revise action.

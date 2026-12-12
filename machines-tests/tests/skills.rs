@@ -81,22 +81,28 @@ fn recipe(skill: &str, needle: &str) -> String {
 }
 
 fn filled(scratch: &Scratch, text: &str, extra: &[(&str, String)]) -> String {
-    ["level", "build-again", "entails", "solver"]
-        .iter()
-        .map(|name| {
-            (
-                format!("<{name}>"),
-                scratch.release.join(name).display().to_string(),
-            )
-        })
-        .chain(
-            extra
-                .iter()
-                .map(|(placeholder, value)| ((*placeholder).to_owned(), value.clone())),
+    [
+        "level",
+        "propagate-claim",
+        "propagate-revise",
+        "entails",
+        "solver",
+    ]
+    .iter()
+    .map(|name| {
+        (
+            format!("<{name}>"),
+            scratch.release.join(name).display().to_string(),
         )
-        .fold(text.to_owned(), |text, (placeholder, value)| {
-            text.replace(&placeholder, &value)
-        })
+    })
+    .chain(
+        extra
+            .iter()
+            .map(|(placeholder, value)| ((*placeholder).to_owned(), value.clone())),
+    )
+    .fold(text.to_owned(), |text, (placeholder, value)| {
+        text.replace(&placeholder, &value)
+    })
 }
 
 fn stated(scratch: &Scratch) {
@@ -185,7 +191,7 @@ fn the_ingest_skills_level_two_writes_and_assigns_the_pairs_claims() {
 }
 
 #[test]
-fn the_revise_skills_recipe_builds_again_and_writes_the_revisions() {
+fn the_revise_skills_recipe_writes_the_propagated_revisions_and_their_revise_actions() {
     let made = scratch("praxis-skill-revise", &std::env::var_os("PATH").unwrap());
     ran(&made, "praxis", &["init"]);
     ran(&made, "praxis", &["claim", "The fleet has 100 nodes"]);
@@ -201,11 +207,7 @@ fn the_revise_skills_recipe_builds_again_and_writes_the_revisions() {
     );
     ran(&made, "praxis", &["claim", "The fleet has 10 nodes"]);
     ran(&made, "praxis", &["revise", "px-4", "--revises", "px-1"]);
-    let script = filled(
-        &made,
-        &recipe("revise", "<build-again> --view keys claiming"),
-        &[],
-    );
+    let script = filled(&made, &recipe("revise", "<propagate-claim>"), &[]);
     shell(&made, &script);
     assert_eq!(
         listed(&made, "(image (converse premise) *)"),

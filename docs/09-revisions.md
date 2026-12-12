@@ -55,7 +55,7 @@ flowchart LR
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-The two diagrams are the capacity claims of [the fleet sample](19-fleet.md) before and after "The fleet has 10 nodes" revises "The fleet has 100 nodes", drawn by a test from the sample's store. Building again writes px-5 again as px-11, with the new fleet size in the place of px-1, and the calculator does not prove px-11. px-5 keeps its accept, but its premise px-1 is revised, so px-5 no longer gives px-4, and the fleet's capacity no longer follows. Green is accepted, gray is not accepted, gray with a dashed border is revised, and a dotted arrow runs from a revised claim to the claim that revises it.
+The two diagrams are the capacity claims of [the fleet sample](19-fleet.md) before and after "The fleet has 10 nodes" revises "The fleet has 100 nodes", drawn by a test from the sample's store. Propagation writes px-11, the propagated revision of px-5, with the new fleet size in the place of px-1, and the calculator does not prove px-11. px-5 keeps its accept, but its premise px-1 is revised, so px-5 no longer gives px-4, and the fleet's capacity no longer follows. Green is accepted, gray is not accepted, gray with a dashed border is revised, and a dotted arrow runs from a revised claim to the claim that revises it.
 
 ## Writing a revision
 
@@ -84,22 +84,22 @@ The earlier claim keeps every accept it had. Accepted among every claim, `(accep
 
 The core's `revise` writes one action and nothing else. A revision propagates: when a claim has a revision, each claim that names it, as a premise or as its conclusion, gets a revision of its own. That new claim is a propagated revision. It names the revision in the place of the revised claim, with every such name replaced together and nothing else changed. A propagated revision is a revision, so it propagates in turn.
 
-Propagation is a strategy, which an agent runs outside the core. Its two halves write to two loops:
+Propagation is a strategy, which an agent runs outside the core, and it keeps two properties of the store, each by its own loop:
 
 | Loop | Property that propagation keeps | Writes |
 |---|---|---|
-| Claiming | Every claim that names a claim with a revision, and that no claim revises, has its propagated revision in the store | `claim` |
-| Revising | Every propagated revision revises the claim that named the revised claim | `revise` |
+| Claiming | Every claim that names a claim with a revision, and that no claim revises, has the claim that names the revision in that place | `claim` |
+| Revising | The claim that names the revision in that place revises the claim that names the revised claim | `revise` |
 
-Propagation reads the `revise` actions, and not which claims are revised, so a candidate's propagated revisions are written before the candidate is accepted. Every assignment of a claim applies to its propagated revision through that `revise`. The propagated revision has no `sign` yet, so `praxis work` runs each of those machines on it.
+Propagation reads the `revise` actions, in `revises`, and not which claims are revised, so a candidate's propagated revisions are written before the candidate is accepted. Every assignment of the claim that a propagated revision revises applies to the propagated revision by that `revise`, and the propagated revision has no `sign` yet, so `praxis work` runs each of those machines on it.
 
-The program `build-again`, which `make install` puts in `$PREFIX/libexec/praxis/`, runs propagation: `claiming` writes the propagated revisions, and then `revising` writes their `revise` actions. It reads with a named view whose machines accepted nothing, such as a name with no file, as [the command line](18-command-line.md#build-again) explains:
+Two programs, which `make install` puts in `$PREFIX/libexec/praxis/`, run the strategy, one for each loop: `propagate-claim` writes the propagated revisions, and then `propagate-revise` writes their `revise` actions. [The command line](18-command-line.md#propagate-claim-and-propagate-revise) gives their options:
 
 ```sh
 praxis claim "The fleet has 10 nodes"
 praxis revise px-10 --revises px-1
-$PREFIX/libexec/praxis/build-again --view keys claiming
-$PREFIX/libexec/praxis/build-again --view keys revising
+$PREFIX/libexec/praxis/propagate-claim
+$PREFIX/libexec/praxis/propagate-revise
 praxis work
 ```
 
@@ -114,7 +114,7 @@ A claim about code has as its premise the commit at which a machine proved the c
 | Event | Actions written | Does the claim about `run` follow? |
 |---|---|---|
 | The commit's machine proves the premise, and `git-entails` proves the claim with premises | Two `sign` actions | Yes |
-| Master moves to commit B, git's hook writes commit B as a revision of commit A, and propagation writes the claim with premises' propagated revision, which names the new premise | A `claim` and a `revise` for the premise; a `claim` and a `revise` for the propagated revision | Yes, from commit A, until the new premise is accepted |
+| Master moves to commit B, git's hook writes commit B as a revision of commit A, and propagation writes the propagated revision of the claim with premises, with the new premise | A `claim` and a `revise` for the premise; a `claim` and a `revise` for the propagated revision | Yes, from commit A, until the new premise is accepted |
 | The commit's machine proves the new premise | A `sign` action | No: commit A's claim is revised, and the new claim with premises has no `sign` |
 | `git-entails` proves the new claim with premises | A `sign` action | Yes |
 

@@ -55,7 +55,7 @@ fn labels(lines: &[String]) -> Vec<&str> {
 }
 
 #[test]
-fn revise_writes_one_action_and_builds_no_claim_again() {
+fn revise_writes_one_action_and_no_propagated_revision() {
     let made = scratch("praxis-revise-one");
     praxis(&made, &["init"]);
     praxis(&made, &["claim", "The fleet has 100 nodes"]);

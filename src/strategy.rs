@@ -89,6 +89,109 @@ pub fn shapes(options: &Options) -> Result<BTreeMap<String, Shape>, String> {
         .map(|lines| lines.iter().filter_map(|line| shape(line)).collect())
 }
 
+pub struct Propagation {
+    pub revises: String,
+    pub revision: Shape,
+}
+
+pub fn propagation(
+    options: &Options,
+) -> Result<(BTreeMap<String, Shape>, Vec<Propagation>), String> {
+    let shapes = shapes(options)?;
+    let with_revision = labels(options, "(image revises *)")?;
+    let ends = |claim: &String,
+                place: fn(&Shape, &String) -> bool|
+     -> Result<Vec<String>, String> {
+        labels(
+            options,
+            &format!("(minus (image (converse (closure revises)) \"{claim}\") (image revises *))"),
+        )
+        .map(|revisions| {
+            revisions
+                .into_iter()
+                .filter(|revision| shapes.get(revision).is_none_or(|shape| place(shape, claim)))
+                .collect()
+        })
+    };
+    let naming = labels(
+        options,
+        "(minus (union (image (converse premise) (image revises *)) (image (converse conclusion) (image revises *))) (image revises *))",
+    )?;
+    let propagated: Vec<Propagation> = naming
+        .iter()
+        .filter_map(|claim| shapes.get(claim).map(|shape| (claim, shape)))
+        .map(|(claim, shape)| {
+            let premises: Vec<Vec<String>> = shape
+                .premises
+                .iter()
+                .map(|premise| {
+                    if with_revision.contains(premise) {
+                        ends(premise, |revision, revised| {
+                            revision.conclusion.is_some() || !revision.premises.contains(revised)
+                        })
+                        .map(|ends| {
+                            if ends.is_empty() {
+                                vec![premise.clone()]
+                            } else {
+                                ends
+                            }
+                        })
+                    } else {
+                        Ok(vec![premise.clone()])
+                    }
+                })
+                .collect::<Result<_, String>>()?;
+            let conclusions: Vec<Option<String>> = match &shape.conclusion {
+                Some(conclusion) if with_revision.contains(conclusion) => {
+                    ends(conclusion, |_, _| false).map(|ends| {
+                        if ends.is_empty() {
+                            vec![Some(conclusion.clone())]
+                        } else {
+                            ends.into_iter().map(Some).collect()
+                        }
+                    })?
+                }
+                conclusion => vec![conclusion.clone()],
+            };
+            Ok(premises
+                .iter()
+                .fold(
+                    vec![BTreeSet::new()],
+                    |chosen: Vec<BTreeSet<String>>, choices| {
+                        chosen
+                            .iter()
+                            .flat_map(|set| {
+                                choices.iter().map(move |choice| {
+                                    set.iter()
+                                        .cloned()
+                                        .chain([choice.clone()])
+                                        .collect::<BTreeSet<String>>()
+                                })
+                            })
+                            .collect()
+                    },
+                )
+                .into_iter()
+                .flat_map(|premises| {
+                    conclusions.iter().map(move |conclusion| Shape {
+                        premises: premises.clone(),
+                        conclusion: conclusion.clone(),
+                    })
+                })
+                .filter(|revision| revision != shape)
+                .map(|revision| Propagation {
+                    revises: claim.clone(),
+                    revision,
+                })
+                .collect::<Vec<Propagation>>())
+        })
+        .collect::<Result<Vec<Vec<Propagation>>, String>>()?
+        .into_iter()
+        .flatten()
+        .collect();
+    Ok((shapes, propagated))
+}
+
 pub fn claim(options: &Options, shape: &Shape) -> Result<String, String> {
     praxis(
         &std::iter::once("claim".to_owned())

@@ -96,7 +96,7 @@ fn follows(
     fixpoint(
         accept
             .iter()
-            .map(|(claim, _)| claim)
+            .map(|(from, _)| from)
             .filter(|claim| among.contains(*claim))
             .cloned()
             .collect::<BTreeSet<String>>(),
@@ -216,12 +216,12 @@ pub fn view(
             }
         })
         .collect();
-    let leading = |led: &BTreeSet<(String, String)>, to: &String| -> Vec<String> {
-        std::iter::once(to.clone())
+    let leading = |led: &BTreeSet<(String, String)>, earlier: &String| -> Vec<String> {
+        std::iter::once(earlier.clone())
             .chain(
                 led.iter()
-                    .filter(|(_, revised)| revised == to)
-                    .map(|(revision, _)| revision.clone()),
+                    .filter(|(_, to)| to == earlier)
+                    .map(|(from, _)| from.clone()),
             )
             .collect()
     };
@@ -332,8 +332,8 @@ pub fn view(
 fn current(view: &View, revisions: &BTreeSet<(String, String)>) -> BTreeSet<String> {
     let revised: BTreeSet<&String> = revisions
         .iter()
-        .filter(|(revision, earlier)| !revisions.contains(&(earlier.clone(), revision.clone())))
-        .map(|(_, earlier)| earlier)
+        .filter(|(from, to)| !revisions.contains(&(to.clone(), from.clone())))
+        .map(|(_, to)| to)
         .collect();
     view.claims
         .keys()
@@ -426,7 +426,7 @@ fn chain(
 }
 
 pub fn provenance(view: &View, accepted: &BTreeSet<String>, claim: &str) -> Provenance {
-    let signed: BTreeSet<&String> = view.accept.iter().map(|(claim, _)| claim).collect();
+    let signed: BTreeSet<&String> = view.accept.iter().map(|(from, _)| from).collect();
     let supported: Vec<(&String, &Claim)> = view
         .claims
         .iter()
@@ -490,8 +490,8 @@ pub fn provenance(view: &View, accepted: &BTreeSet<String>, claim: &str) -> Prov
         contested: reached
             .iter()
             .filter(|claim| {
-                view.accept.iter().any(|(on, _)| on == *claim)
-                    && view.reject.iter().any(|(on, _)| on == *claim)
+                view.accept.iter().any(|(from, _)| from == *claim)
+                    && view.reject.iter().any(|(from, _)| from == *claim)
             })
             .cloned()
             .collect(),
@@ -503,7 +503,7 @@ pub fn provenance(view: &View, accepted: &BTreeSet<String>, claim: &str) -> Prov
         accepts: view
             .accept
             .iter()
-            .filter(|(claim, _)| reached.contains(claim))
+            .filter(|(from, _)| reached.contains(from))
             .cloned()
             .collect(),
         rests,
@@ -517,14 +517,12 @@ fn cause(
     [was, now]: [&BTreeSet<(String, String)>; 2],
 ) -> BTreeSet<Cause> {
     was.symmetric_difference(now)
-        .filter(|(revision, revised)| {
-            provenance.ends.contains(revision) || provenance.ends.contains(revised)
+        .filter(|(from, to)| provenance.ends.contains(from) || provenance.ends.contains(to))
+        .map(|(from, to)| Cause::Revision {
+            revision: from.clone(),
+            revised: to.clone(),
         })
-        .map(|(revision, revised)| Cause::Revision {
-            revision: revision.clone(),
-            revised: revised.clone(),
-        })
-        .chain(provenance.accepts.iter().flat_map(|(claim, machine)| {
+        .chain(provenance.accepts.iter().flat_map(|(from, to)| {
             let keys: Vec<&String> = read
                 .actions
                 .iter()
@@ -532,31 +530,31 @@ fn cause(
                     read.keys.contains(&action.key)
                         && matches!(
                             &action.r#type,
-                            Type::Sign { claim: on, machine: of, exit: crate::entry::Exit::Proved }
-                                if on == claim && of == machine
+                            Type::Sign { claim, machine, exit: crate::entry::Exit::Proved }
+                                if claim == from && machine == to
                         )
                 })
                 .map(|action| &action.key)
                 .collect();
             match (
-                other.machines.contains(machine),
-                other.accept.contains(&(claim.clone(), machine.clone())),
+                other.machines.contains(to),
+                other.accept.contains(&(from.clone(), to.clone())),
                 keys.iter().any(|key| other.keys.contains(*key)),
             ) {
                 (false, _, _) => vec![Cause::Machine {
-                    claim: claim.clone(),
-                    machine: machine.clone(),
+                    claim: from.clone(),
+                    machine: to.clone(),
                 }],
                 (true, true, _) => Vec::new(),
                 (true, false, true) => vec![Cause::Sign {
-                    claim: claim.clone(),
-                    machine: machine.clone(),
+                    claim: from.clone(),
+                    machine: to.clone(),
                 }],
                 (true, false, false) => keys
                     .into_iter()
                     .map(|key| Cause::Key {
-                        claim: claim.clone(),
-                        machine: machine.clone(),
+                        claim: from.clone(),
+                        machine: to.clone(),
                         key: key.clone(),
                     })
                     .collect(),
@@ -569,7 +567,7 @@ pub fn revisions(view: &View) -> BTreeSet<(String, String)> {
     let truth = accepted(view, &view.claims.keys().cloned().collect());
     closure(&view.revises)
         .into_iter()
-        .filter(|(revision, earlier)| truth.contains(revision) || !truth.contains(earlier))
+        .filter(|(from, to)| truth.contains(from) || !truth.contains(to))
         .collect()
 }
 
@@ -589,7 +587,7 @@ pub fn diff(first: &View, second: &View) -> Vec<Worse> {
             !after.contains(*claim)
                 && !now
                     .iter()
-                    .any(|(revision, revised)| revised == *claim && after.contains(revision))
+                    .any(|(from, to)| to == *claim && after.contains(from))
         })
         .map(|claim| {
             let provenance = provenance(first, &before, claim);
