@@ -1,6 +1,6 @@
 # A first session
 
-To start with Praxis, install Praxis and its plugin for Claude Code, make an SSH key if you have none, make a store in a new folder, and type three requests into a Claude Code session in that folder. The session runs Praxis's commands through the plugin's skills: it sets up your store, ingests a document of yours, and reports the document's contradictions: sets of statements that cannot all be true, within the document or together with claims already in the store. A claim is one statement in a store, and a store is a folder `.praxis` that contains claims and a log of the actions written to the store.
+To start with Praxis, install Praxis and its plugin for Claude Code, make an SSH key if you have none, make a store in a new folder, and type three requests into a Claude Code session in that folder. The session runs Praxis's commands through the plugin's skills: it sets up your store, ingests a document of yours, and reports the document's contradictions: sets of statements that cannot all be true, within the document or together with claims already in the store. A claim is something true or false written to a store, such as one statement of your document, and a store is a folder `.praxis` that contains the claims and a log of every action written to the store.
 
 ```mermaid
 flowchart LR
@@ -32,7 +32,7 @@ Homebrew builds Praxis from source and installs `z3`, the solver that one of Pra
 
 ## A key
 
-Everything that you or your session writes to a store enters the store's log as an action, and Praxis signs each action with your SSH key. Praxis uses the first of `id_mldsa44_ed25519.pub`, `id_ed25519.pub`, `id_ecdsa.pub`, and `id_rsa.pub` in `~/.ssh`. If `ls ~/.ssh` lists none of the four, make a key, and press Enter when `ssh-keygen` asks for the file:
+Everything that you or your session writes to a store is recorded in the store's log as an action, and Praxis signs each action with your SSH key. Praxis uses the first of `id_mldsa44_ed25519.pub`, `id_ed25519.pub`, `id_ecdsa.pub`, and `id_rsa.pub` in `~/.ssh`. If `ls ~/.ssh` lists none of the four, make a key, and press Enter when `ssh-keygen` asks for the file:
 
 ```sh
 ssh-keygen -t ed25519
@@ -56,13 +56,13 @@ praxis init
 
 Copy a document of yours into `~/praxis-first` as `notes.md`, and start Claude Code in that folder with `claude`.
 
-A machine's exit counts in your view when you trust the machine and the key that signed the exit. A named view is the name that an interface keeps for a set of machines and keys you trust, and your first named view is `default`. Type the three requests in order:
+Your view of the store counts a machine's exit only when you trust both the machine and the key that signed the exit. A named view is a name for a set of machines and keys that you trust, and your first named view is `default`. Type the three requests in order:
 
-1. Type `Set up praxis.` The skill `work` checks your key, asks you to trust the machines `entails`, `solver`, and `oracle` in your named view `default` and in the named view `what-if`, and runs `praxis work`, which runs each trusted machine on the claims assigned to it. Accept each of the two questions; Claude Code shows each as a dialog. The request takes seconds.
-2. Type `Use praxis to ingest notes.md and show me its contradictions.` The skill `ingest` writes the file's bytes as one claim and each proposition that the file states as a claim of its own. It checks each proposition against the file, sets each proposition against the store's claims, searches for sets of claims that cannot all be true, and runs the machines. Each run of a machine takes about 5 seconds: in an empty store, a page of seven propositions takes about a hundred runs, and each proposition of a later page takes four runs for each claim in the store.
-3. Type `What does praxis say about the deploy policy?` The skill `read` answers from the store and names each claim that the answer rests on, whether the claim is accepted, and the machine that proved the claim. The request takes seconds.
+1. Type `Set up praxis.` The skill `work` checks your key, asks you to trust the machines `entails`, `solver`, and `oracle` in your named view `default` and in the named view `what-if`, and runs `praxis work`, which runs each trusted machine on the claims assigned to it. Claude Code shows each of the two questions as a dialog; accept both. The request takes seconds.
+2. Type `Use praxis to ingest notes.md and show me its contradictions.` The skill `ingest` writes the file's bytes as one claim and each proposition that the file states as a claim of its own. It checks each proposition against the file, compares each proposition with the store's claims, searches for sets of claims that cannot all be true, and runs the machines. Each run of a machine takes about 5 seconds: in an empty store, a page of seven propositions takes about a hundred runs, and each proposition of a later page takes four runs for each claim in the store.
+3. Type `What does praxis say about the deploy policy?` The skill `read` answers from the store and names each claim that the answer depends on, whether the claim is accepted, and the machine that proved the claim. The request takes seconds.
 
-The session reports each contradiction with the statements that cannot all be true and the machines that proved the contradiction. The session reads the document under a what-if: the named view `what-if` trusts the what-if machine, which proves the document's own claim, so in `what-if` the document's propositions follow and their contradictions appear. Your named view `default` leaves the what-if machine out, so in `default` the document is not accepted and none of its contradictions appears. To list what the document makes worse, run `praxis diff --with what-if`.
+The session reports each contradiction with the statements that cannot all be true and the machines that proved the contradiction. The session reads the document under a what-if: the named view `what-if` trusts the what-if machine, which proves the document's own claim, so in `what-if` the document's propositions follow and their contradictions appear. Your named view `default` does not trust the what-if machine, so in `default` the document is not accepted and none of its contradictions appears. To list what the document makes worse, run `praxis diff --with what-if`.
 
 ## What to read next
 
