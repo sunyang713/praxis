@@ -100,144 +100,6 @@ fn premises(read: &View, id: &str) -> Vec<String> {
     })
 }
 
-const DEPTH: usize = 8;
-
-fn beneath(read: &View, id: &str) -> (Vec<String>, usize) {
-    let entry = read.claims.get(id);
-    let givers: Vec<String> = read
-        .order
-        .iter()
-        .filter(|rule| {
-            !read
-                .sets
-                .get("revised")
-                .is_some_and(|revised| revised.contains(*rule))
-                && read
-                    .claims
-                    .get(*rule)
-                    .is_some_and(|rule| rule.conclusion.as_deref() == Some(id))
-        })
-        .cloned()
-        .collect();
-    match (
-        entry.is_some_and(|entry| entry.premises.is_empty()),
-        givers.len() <= super::FEW,
-    ) {
-        (false, _) => (premises(read, id), 0),
-        (true, true) => (givers, 0),
-        (true, false) => {
-            let total = givers.len();
-            let kept: Vec<String> = givers
-                .into_iter()
-                .filter(|rule| {
-                    badges(read, rule)
-                        .iter()
-                        .any(|(set, ..)| ["accepted", "contested"].contains(set))
-                })
-                .collect();
-            let folded = total - kept.len();
-            (kept, folded)
-        }
-    }
-}
-
-fn rests(
-    read: &View,
-    id: &str,
-    above: &BTreeSet<String>,
-    href: &dyn Fn(&str) -> String,
-    me: Option<&str>,
-) -> String {
-    let (below, folded) = beneath(read, id);
-    let path: BTreeSet<String> = above.iter().cloned().chain([id.to_owned()]).collect();
-    let items: String = below
-        .iter()
-        .map(|to| {
-            let (set, icon, words) = super::status(read, to, me);
-            let label = escape(&crate::label(read, to));
-            let rule = read
-                .claims
-                .get(to)
-                .is_some_and(|entry| !entry.premises.is_empty());
-            let (class, text) = if rule {
-                let count = premises(read, to).len();
-                (
-                    "twig given",
-                    format!("concludes it from {}", crate::plural(count, "premise")),
-                )
-            } else {
-                ("twig", said(read, to))
-            };
-            let head = format!(
-                r#"<a class="{class} {set}" href="{}" data-key="{to}"><span class="badge {set}"><i>{icon}</i>{words}</span><b class="px">{label}</b>{}<span class="said">{text}</span></a>"#,
-                href(to),
-                super::pending(read, to)
-            );
-            let clashes: String = read
-                .order
-                .iter()
-                .filter(|not| {
-                    !path.contains(*not)
-                        && read
-                            .sets
-                            .get("refuting")
-                            .is_some_and(|refuting| refuting.contains(*not))
-                        && read
-                            .claims
-                            .get(*not)
-                            .is_some_and(|entry| entry.premises.contains(to))
-                })
-                .map(|not| {
-                    let others: String = premises(read, not)
-                        .iter()
-                        .filter(|premise| *premise != to)
-                        .map(|premise| {
-                            format!(
-                                r#"<a class="twig" href="{}" data-key="{premise}"><b class="px">{}</b><span class="said">{}</span></a>"#,
-                                href(premise),
-                                escape(&crate::label(read, premise)),
-                                said(read, premise)
-                            )
-                        })
-                        .collect::<Vec<_>>()
-                        .join(" ");
-                    format!(
-                        r#"<li class="clash"><a href="{}" data-key="{not}"><span class="badge contradiction"><i>⊥</i>{}</span></a> cannot all be true with {others}</li>"#,
-                        href(not),
-                        escape(&crate::label(read, not))
-                    )
-                })
-                .collect();
-            let inner = if path.contains(to) || path.len() >= DEPTH {
-                String::new()
-            } else {
-                rests(read, to, &path, href, me)
-            };
-            let open = if path.len() < 4 || !clashes.is_empty() {
-                " open"
-            } else {
-                ""
-            };
-            let clashed = if clashes.is_empty() {
-                String::new()
-            } else {
-                format!(r#"<ul class="clashes">{clashes}</ul>"#)
-            };
-            if inner.is_empty() {
-                format!("<li>{head}{clashed}</li>")
-            } else {
-                format!(r#"<li><details{open}><summary>{head}</summary>{clashed}<ul>{inner}</ul></details></li>"#)
-            }
-        })
-        .collect();
-    let more = if folded == 0 {
-        String::new()
-    } else {
-        format!(r#"<li class="folded">and {folded} more that are not accepted</li>"#)
-    };
-    format!("{items}{more}")
-}
-
 fn kind(tone: &'static str) -> &'static str {
     TONES
         .iter()
@@ -877,20 +739,6 @@ pub fn timed(
             })
             .collect()
     };
-    let tree = rests(read, &id, &BTreeSet::new(), &href, me);
-    let rested = if tree.is_empty() {
-        String::new()
-    } else {
-        format!(
-            r#"<section class="rests"><h3>{}</h3><ul class="tree">{tree}</ul></section>"#,
-            match (entry.premises.is_empty(), &entry.conclusion) {
-                (true, _) => "The claims that conclude it, and their premises",
-                (false, Some(_)) => "Its premises",
-                (false, None) => "Its premises",
-            }
-        )
-    };
-    let unfolded = if tree.is_empty() { " open" } else { "" };
     let dense = world.dense();
     let directions: Vec<(&str, &Around)> = if entry.premises.is_empty() {
         vec![
@@ -980,7 +828,6 @@ pub fn timed(
     } else {
         (trust, String::new())
     };
-    use super::log::KEY;
     let reader = if super::source::sources(read).contains(&&id) {
         format!(
             r#"<p><a class="toggle" href="/source/{}?view={}{keep}">Read it as a source, beside its propositions</a></p>"#,
@@ -1047,7 +894,7 @@ pub fn timed(
     Ok((
         format!("{label} {}", line(read, &id)),
         format!(
-            r#"<nav class="trail"><a href="/?view={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane{dense}" style="width:{w}px;height:{h}px">{dots}<svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><div class="strip"><div class="scrub"><button type="button" data-step="-1" title="the action before">◀</button><button type="button" class="play">▶ play</button><button type="button" data-step="1" title="the action after">▶</button><input type="range" min="{earliest}" max="{total}" value="{at}" aria-label="the number of actions shown"><span class="at">{at} / {total}</span></div></div><aside class="inspector doc {tone}">{moment}{first}<div class="title"><b class="px">{label}</b>{shown}</div>{stated}{reader}<section class="because"><h3>Its state</h3><p class="reads">{reads}</p><ul>{why}</ul></section>{rested}<details class="drawer"{unfolded}><summary>Linked claims</summary>{listed}{toggle}</details><h3>Machines</h3><ul class="machines">{machines}</ul><h3>History</h3><div class="acts">{history}</div><details class="drawer"><summary>Details</summary><dl class="details"><dt>Number</dt><dd>{label}</dd><dt>Written</dt><dd>{written}</dd><dt>Id</dt><dd><code>{id}</code></dd></dl></details>{then}{KEY}</aside>"#
+            r#"<nav class="trail"><a href="/?view={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane{dense}" style="width:{w}px;height:{h}px">{dots}<svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><div class="strip"><div class="scrub"><button type="button" data-step="-1" title="the action before">◀</button><button type="button" class="play">▶ play</button><button type="button" data-step="1" title="the action after">▶</button><input type="range" min="{earliest}" max="{total}" value="{at}" aria-label="the number of actions shown"><span class="at">{at} / {total}</span></div></div><aside class="inspector doc {tone}">{moment}{first}<div class="title"><b class="px">{label}</b>{shown}</div>{stated}{reader}<section class="because"><h3>Its state</h3><p class="reads">{reads}</p><ul>{why}</ul></section><h3>Linked claims</h3>{listed}{toggle}<h3>Machines</h3><ul class="machines">{machines}</ul><details class="drawer"><summary>History</summary><div class="acts">{history}</div></details><details class="drawer"><summary>Details</summary><dl class="details"><dt>Number</dt><dd>{label}</dd><dt>Written</dt><dd>{written}</dd><dt>Id</dt><dd><code>{id}</code></dd></dl></details>{then}</aside>"#
         ),
     ))
 }

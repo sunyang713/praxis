@@ -16,9 +16,9 @@ pub fn rim((cx, cy, w, h): (f64, f64, f64, f64), (tx, ty): (f64, f64)) -> (f64, 
     (cx + dx * t, cy + dy * t)
 }
 
-const CLAIM: (i64, i64) = (84, 26);
-const RULE: (i64, i64) = (72, 20);
-const MARGIN: i64 = 700;
+const CLAIM: (i64, i64) = (140, 28);
+const RULE: (i64, i64) = (36, 20);
+const MARGIN: i64 = 240;
 const NEAR: usize = 6;
 const TONES: [&str; 4] = ["accepted", "contested", "contradiction", "open"];
 
@@ -245,6 +245,10 @@ pub fn spot(id: &str, spot: &Spot<'_>) -> String {
     let (kind, (sw, sh), glyph) = shape(end, id);
     let label = crate::label(end, id);
     let title = escape(&format!("{label} {}", line(end, id)));
+    let shown = match glyph {
+        "" => format!(r#"<span class="said">{}</span>"#, escape(&line(end, id))),
+        _ => glyph.to_owned(),
+    };
     let (tone, sets) = if then.claims.contains_key(id) {
         (
             stroke(then, id),
@@ -258,7 +262,7 @@ pub fn spot(id: &str, spot: &Spot<'_>) -> String {
         ("unborn", String::new())
     };
     format!(
-        r#"<a class="spot {kind} {tone}{classes}" style="left:{}px;top:{}px;width:{sw}px;height:{sh}px" href="{href}" data-key="{id}" data-sets="{sets}" data-peek="{title}" aria-label="{title}">{label}{glyph}</a>"#,
+        r#"<a class="spot {kind} {tone}{classes}" style="left:{}px;top:{}px;width:{sw}px;height:{sh}px" href="{href}" data-key="{id}" data-sets="{sets}" data-peek="{title}" aria-label="{title}">{shown}</a>"#,
         x - sw / 2,
         y - sh / 2
     )

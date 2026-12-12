@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const ROW: i64 = 110;
 const GAP: f64 = 28.0;
-const CLAIM: i64 = 150;
+const CLAIM: i64 = 170;
 const RULE: i64 = 44;
 const SWEEPS: usize = 16;
 const SHELF: usize = 12;
@@ -103,7 +103,7 @@ pub fn arrange(
         .map(|(key, node)| {
             (
                 key.clone(),
-                u32::try_from(node.order).map_or(0.0, f64::from) * 200.0,
+                u32::try_from(node.order).map_or(0.0, f64::from) * 60.0,
             )
         })
         .collect());
@@ -337,27 +337,23 @@ pub fn world(read: &View) -> World {
     World {
         at: rows
             .values()
-            .fold(
-                (Vec::new(), 0_i64),
-                |(placed, top): (Placed, i64), row| {
-                    let left = row.first().map_or(0, |(x, _)| *x);
-                    let chunks = grouped(row.iter().map(|(x, id)| ((x - left) / WRAP, (*x, *id))));
-                    let below = top
-                        + i64::try_from(chunks.len()).unwrap_or(1).saturating_sub(1) * SUBROW
-                        + ROW;
-                    (
-                        placed
-                            .into_iter()
-                            .chain(chunks.into_iter().flat_map(|(chunk, members)| {
-                                members.into_iter().map(move |(x, id)| {
-                                    (id.to_owned(), (x - chunk * WRAP, top + chunk * SUBROW))
-                                })
-                            }))
-                            .collect(),
-                        below,
-                    )
-                },
-            )
+            .fold((Vec::new(), 0_i64), |(placed, top): (Placed, i64), row| {
+                let left = row.first().map_or(0, |(x, _)| *x);
+                let chunks = grouped(row.iter().map(|(x, id)| ((x - left) / WRAP, (*x, *id))));
+                let below =
+                    top + i64::try_from(chunks.len()).unwrap_or(1).saturating_sub(1) * SUBROW + ROW;
+                (
+                    placed
+                        .into_iter()
+                        .chain(chunks.into_iter().flat_map(|(chunk, members)| {
+                            members.into_iter().map(move |(x, id)| {
+                                (id.to_owned(), (x - chunk * WRAP, top + chunk * SUBROW))
+                            })
+                        }))
+                        .collect(),
+                    below,
+                )
+            })
             .0
             .into_iter()
             .collect(),
