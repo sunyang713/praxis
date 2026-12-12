@@ -109,7 +109,7 @@ Each word below has one meaning on every page, the meaning that [SPEC's words](.
 - [View](06-reading.md#a-view): what the function `view` computes from the log and the machines and keys that one agent trusts.
 - [Named view](06-reading.md#two-agents-one-log): a name that an interface saves for a set of machines and keys that an agent trusts.
 - [Counts](06-reading.md#a-view): an action counts in an agent's view when the agent trusts its key, and a `sign` counts when the agent also trusts its machine.
-- [Accept and reject](06-reading.md#a-view): SPEC's names for a `sign` of exit 0 that counts and a `sign` of exit 1 that counts. A reject is no proof that the claim is false.
+- [`accept` and `reject`](06-reading.md#a-view): the relations of the `sign` actions of exit 0 and of exit 1 that count; an `accept` is one such `sign`. A `reject` is no proof that the claim is false.
 - [Accepted](06-reading.md#a-view): a claim that a trusted machine proved under a trusted key, or that follows.
 - [Contested](06-reading.md#a-view): a claim that one trusted machine proved and another did not. A contested claim is still accepted.
 

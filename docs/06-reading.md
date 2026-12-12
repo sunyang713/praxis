@@ -43,7 +43,7 @@ Each type of action defines a relation in a view, and SPEC defines every other w
 
 An action counts in an agent's view when the agent trusts the key that signed the action, and a `sign` counts when the agent also trusts the machine that the `sign` names. From the relations, `view` computes which claims are accepted:
 
-- SPEC calls a `sign` of exit 0 that counts an accept, and a `sign` of exit 1 that counts a reject.
+- A `sign` of exit 0 that counts is an `accept`, a member of the relation `accept`, and a `sign` of exit 1 that counts is a `reject`. The code font tells the two relations apart from accepted, the state of a claim.
 - A claim is accepted when a `sign` of exit 0 on it counts, or when it is the conclusion of an accepted claim whose premises are all accepted.
 - A claim is contested when a `sign` of exit 0 and a `sign` of exit 1 on it both count.
 

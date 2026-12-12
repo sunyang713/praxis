@@ -17,7 +17,7 @@ flowchart LR
   session -->|calls| server
   server -->|reads, and writes actions signed with your key| store
   server -->|trust asks| you
-  server -->|trust changes, on your accept| named
+  server -->|trust changes, when you agree| named
   session -->|runs| shell
   shell -->|praxis work runs| machines
   shell -->|praxis work signs each exit into| store
