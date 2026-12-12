@@ -1,10 +1,10 @@
-pub mod draw;
-mod drawing;
+pub mod rails;
+mod detail;
 pub mod layer;
 mod main;
 pub mod shell;
 
-use draw::Row;
+use rails::Row;
 use layer::{Layers, Toward};
 pub use main::main;
 use praxis_core::{Name, Relation, Set, Term, View, query};
@@ -110,7 +110,7 @@ const RENDERINGS: [Rendering; 8] = [
         places: &[],
         draw: |_, order, _| {
             Drawn::Rows(
-                draw::rows(order, &BTreeSet::new(), &|_: &str, _: &str| '─'),
+                rails::rows(order, &BTreeSet::new(), &|_: &str, _: &str| '─'),
                 BTreeSet::new(),
             )
         },
@@ -139,7 +139,7 @@ const RENDERINGS: [Rendering; 8] = [
                         || edges.contains(&(to.clone(), from.clone())))
             };
             Drawn::Rows(
-                draw::rows(order, &edges, &|above: &str, below: &str| {
+                rails::rows(order, &edges, &|above: &str, below: &str| {
                     [
                         (concludes(below, above), '←'),
                         (concludes(above, below), '→'),
@@ -243,7 +243,7 @@ const RENDERINGS: [Rendering; 8] = [
         places: FORWARD,
         draw: |_, order, placed| {
             Drawn::Rows(
-                draw::rails(order, &placed.iter().flatten().cloned().collect()),
+                rails::rails(order, &placed.iter().flatten().cloned().collect()),
                 BTreeSet::new(),
             )
         },
@@ -680,15 +680,15 @@ impl State {
     fn rowed(self, pick: fn(&[usize], usize) -> Option<usize>) -> (Self, Vec<Effect>) {
         let rows = screen(&self)
             .member()
-            .map_or_else(Vec::new, |member| drawing::detail(&self, &member));
+            .map_or_else(Vec::new, |member| detail::detail(&self, &member));
         let stops: Vec<usize> = rows
             .iter()
             .enumerate()
-            .filter(|(_, row)| !matches!(row.content, drawing::Content::Gap))
+            .filter(|(_, row)| !matches!(row.content, detail::Content::Gap))
             .map(|(at, _)| at)
             .collect();
         let pane = match self.pane {
-            Pane::Detail(row) => drawing::stop(&rows, row).map_or(Pane::Detail(row), |here| {
+            Pane::Detail(row) => detail::stop(&rows, row).map_or(Pane::Detail(row), |here| {
                 Pane::Detail(pick(&stops, here).unwrap_or(here))
             }),
             Pane::List => Pane::List,
@@ -744,14 +744,14 @@ impl State {
         match self.pane {
             Pane::List => listed,
             Pane::Detail(row) => listed.map(|member| {
-                let rows = drawing::detail(self, &member);
-                drawing::stop(&rows, row)
+                let rows = detail::detail(self, &member);
+                detail::stop(&rows, row)
                     .and_then(|at| rows.into_iter().nth(at))
                     .map_or(member.clone(), |row| match row.content {
-                        drawing::Content::Member(referred) => referred,
-                        drawing::Content::Gap
-                        | drawing::Content::Text
-                        | drawing::Content::Action => member,
+                        detail::Content::Member(referred) => referred,
+                        detail::Content::Gap
+                        | detail::Content::Text
+                        | detail::Content::Action => member,
                     })
             }),
         }
