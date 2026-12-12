@@ -245,6 +245,62 @@ fn one_pass_of_propagation_follows_a_chain_of_revisions() {
 }
 
 #[test]
+fn a_propagated_revision_propagates_in_turn_on_the_next_pass() {
+    let made = scratch("praxis-strategy-turn", &std::env::var_os("PATH").unwrap());
+    praxis(&made, &["init"]);
+    praxis(&made, &["claim", "The fleet has 100 nodes"]);
+    praxis(&made, &["claim", "The fleet serves its peak load"]);
+    praxis(
+        &made,
+        &["claim", "--premise", "px-1", "--conclusion", "px-2"],
+    );
+    praxis(&made, &["claim", "The fleet's size was reviewed"]);
+    praxis(
+        &made,
+        &["claim", "--premise", "px-3", "--conclusion", "px-4"],
+    );
+    praxis(&made, &["claim", "The fleet has 10 nodes"]);
+    praxis(&made, &["revise", "px-6", "--revises", "px-1"]);
+    assert_eq!(
+        written(&made, "propagate-claim"),
+        (Some(0), vec!["claim".to_owned()])
+    );
+    assert_eq!(
+        written(&made, "propagate-revise"),
+        (Some(0), vec!["revise".to_owned()])
+    );
+    assert_eq!(
+        listed(&made, &["(image revises \"px-7\")"]),
+        ["px-3 {px-1} ⇒ px-2"],
+        "the first pass writes the propagated revision of px-3"
+    );
+    assert_eq!(
+        written(&made, "propagate-claim"),
+        (Some(0), vec!["claim".to_owned()]),
+        "px-5 names px-3, which the propagated revision px-7 now revises"
+    );
+    assert_eq!(
+        written(&made, "propagate-revise"),
+        (Some(0), vec!["revise".to_owned()])
+    );
+    assert_eq!(
+        listed(&made, &["(image (converse premise) *)"]),
+        [
+            "px-3 {px-1} ⇒ px-2",
+            "px-5 {px-3} ⇒ px-4",
+            "px-7 {px-6} ⇒ px-2",
+            "px-8 {px-7} ⇒ px-4"
+        ]
+    );
+    assert_eq!(
+        listed(&made, &["(image revises \"px-8\")"]),
+        ["px-5 {px-3} ⇒ px-4"]
+    );
+    assert_eq!(written(&made, "propagate-claim"), (Some(0), Vec::new()));
+    assert_eq!(written(&made, "propagate-revise"), (Some(0), Vec::new()));
+}
+
+#[test]
 fn propagation_puts_nothing_in_the_place_of_a_premise_that_a_not_revises() {
     let made = scratch("praxis-strategy-not", &std::env::var_os("PATH").unwrap());
     praxis(&made, &["init"]);
