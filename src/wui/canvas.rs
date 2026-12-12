@@ -9,8 +9,7 @@ const TRAIL: usize = 12;
 const CARD: (i64, i64) = (212, 70);
 const FOCUS: (i64, i64) = (320, 150);
 const RULE: (i64, i64) = (132, 30);
-const PAD: i64 = 18;
-const PASSES: usize = 80;
+const RISE: i64 = 64;
 const MARGIN: i64 = 700;
 const TONES: [&str; 5] = ["accepted", "contested", "contradiction", "open", "version"];
 
@@ -247,47 +246,6 @@ fn kind(tone: &'static str) -> &'static str {
         .unwrap_or("open")
 }
 
-fn spaced(nodes: Vec<Node>, focus: &str) -> Vec<Node> {
-    (0..PASSES).fold(nodes, |nodes, _| {
-        nodes
-            .iter()
-            .enumerate()
-            .map(|(at, node)| {
-                let (w, h) = size(node.item.shape);
-                let (dx, dy) = nodes
-                    .iter()
-                    .enumerate()
-                    .filter(|(other, _)| *other != at && node.item.key != focus)
-                    .fold((0, 0), |(dx, dy), (other, near)| {
-                        let (nw, nh) = size(near.item.shape);
-                        let over_x = (w + nw) / 2 + PAD - (node.cx - near.cx).abs();
-                        let over_y = (h + nh) / 2 + PAD - (node.cy - near.cy).abs();
-                        let share = if near.item.key == focus { 1 } else { 2 };
-                        let away = |gap: i64| match gap.signum() {
-                            0 if at < other => -1,
-                            0 => 1,
-                            sign => sign,
-                        };
-                        match (over_x > 0 && over_y > 0, over_x < over_y) {
-                            (false, _) => (dx, dy),
-                            (true, true) => {
-                                (dx + away(node.cx - near.cx) * (over_x / share + 1), dy)
-                            }
-                            (true, false) => {
-                                (dx, dy + away(node.cy - near.cy) * (over_y / share + 1))
-                            }
-                        }
-                    });
-                Node {
-                    cx: node.cx + dx,
-                    cy: node.cy + dy,
-                    ..node.clone()
-                }
-            })
-            .collect()
-    })
-}
-
 fn bounds(node: &Node) -> (f64, f64, f64, f64) {
     let (w, h) = size(node.item.shape);
     let float = |value: i64| i32::try_from(value).map_or(0.0, f64::from);
@@ -296,13 +254,11 @@ fn bounds(node: &Node) -> (f64, f64, f64, f64) {
 
 use super::log::rim;
 
-fn curve(a: &Node, b: &Node) -> String {
+fn segment(a: &Node, b: &Node) -> String {
     let (ab, bb) = (bounds(a), bounds(b));
     let (x1, y1) = rim(ab, (bb.0, bb.1));
     let (x2, y2) = rim(bb, (ab.0, ab.1));
-    let (dx, dy) = (x2 - x1, y2 - y1);
-    let (mx, my) = ((x1 + x2) / 2.0 - dy * 0.15, (y1 + y2) / 2.0 + dx * 0.15);
-    format!("M{x1:.0} {y1:.0} Q{mx:.0} {my:.0} {x2:.0} {y2:.0}")
+    format!("M{x1:.0} {y1:.0} L{x2:.0} {y2:.0}")
 }
 
 fn drawn(
@@ -531,27 +487,100 @@ pub fn timed(
         }
     });
     let home = world.at.get(&id).copied().unwrap_or((0, 0));
-    let loose: Vec<Node> = visible
+    let flows: Vec<(String, String)> = rules
         .iter()
-        .map(|item| {
-            let (cx, cy) = world.at.get(&item.id).map_or(home, |&(x, y)| {
-                let lens = 900.0;
-                let float = |value: i64| i32::try_from(value).map_or(0.0, f64::from);
-                let (dx, dy) = (float(x - home.0), float(y - home.1));
-                let pulled = lens / ((dx * dx + dy * dy).sqrt() + lens);
-                (
-                    home.0 + (dx * pulled).round() as i64,
-                    home.1 + (dy * pulled).round() as i64,
+        .flat_map(|rule| {
+            premises(read, rule)
+                .into_iter()
+                .map(|premise| (premise, (*rule).clone()))
+                .chain(
+                    read.claims
+                        .get(*rule)
+                        .and_then(|entry| entry.conclusion.clone())
+                        .map(|conclusion| ((*rule).clone(), conclusion)),
                 )
-            });
-            Node {
-                item: item.clone(),
-                cx,
-                cy,
-            }
+                .collect::<Vec<_>>()
         })
         .collect();
-    let settled = spaced(loose, &id);
+    let versions: Vec<(String, String)> = earlier
+        .shown
+        .iter()
+        .map(|version| (version.clone(), id.clone()))
+        .chain(
+            later
+                .shown
+                .iter()
+                .map(|version| (id.clone(), version.clone())),
+        )
+        .collect();
+    let steps: Vec<(&String, &String, i64)> = flows
+        .iter()
+        .map(|(a, b)| (a, b, 1))
+        .chain(versions.iter().map(|(a, b)| (a, b, 0)))
+        .collect();
+    let rows: BTreeMap<String, i64> = std::iter::successors(
+        Some(BTreeMap::from([(id.clone(), 0_i64)])),
+        |rows: &BTreeMap<String, i64>| {
+            let next: BTreeMap<String, i64> =
+                steps.iter().fold(rows.clone(), |next, &(a, b, step)| {
+                    match (next.get(a).copied(), next.get(b).copied()) {
+                        (Some(at), None) => {
+                            next.into_iter().chain([(b.clone(), at + step)]).collect()
+                        }
+                        (None, Some(at)) => {
+                            next.into_iter().chain([(a.clone(), at - step)]).collect()
+                        }
+                        (Some(_), Some(_)) | (None, None) => next,
+                    }
+                });
+            (next.len() != rows.len()).then_some(next)
+        },
+    )
+    .last()
+    .unwrap_or_default();
+    let row = |key: &str| rows.get(key).copied().unwrap_or(0);
+    let x = super::world::arrange(
+        &visible
+            .iter()
+            .enumerate()
+            .map(|(order, item)| {
+                (
+                    item.key.clone(),
+                    super::world::Node {
+                        layer: row(&item.key),
+                        width: size(item.shape).0,
+                        order,
+                    },
+                )
+            })
+            .collect(),
+        &flows.iter().chain(&versions).cloned().collect::<Vec<_>>(),
+    );
+    let middle = x.get(&id).copied().unwrap_or(0);
+    let tall: BTreeMap<i64, i64> = visible.iter().fold(BTreeMap::new(), |tall, item| {
+        let at = row(&item.key);
+        let held = tall.get(&at).copied().unwrap_or(0);
+        tall.into_iter()
+            .chain([(at, held.max(size(item.shape).1))])
+            .collect()
+    });
+    let span = |at: i64| tall.get(&at).copied().unwrap_or(0);
+    let gap = |at: i64| span(at) / 2 + RISE + span(at + 1) / 2;
+    let down = |at: i64| -> i64 {
+        match at.signum() {
+            1 => (0..at).map(gap).sum(),
+            -1 => -(at..0).map(gap).sum::<i64>(),
+            _ => 0,
+        }
+    };
+    let settled: Vec<Node> = visible
+        .iter()
+        .map(|item| Node {
+            item: item.clone(),
+            cx: home.0 + x.get(&item.key).copied().unwrap_or(0) - middle,
+            cy: home.1 + down(row(&item.key)),
+        })
+        .collect();
     let shown: BTreeSet<&str> = settled.iter().map(|node| node.item.key.as_str()).collect();
     let stars: Vec<(&String, (i64, i64))> = world
         .at
@@ -622,7 +651,7 @@ pub fn timed(
         .filter_map(|((a, b), tone)| {
             let (from, to) = (placed.get(a.as_str())?, placed.get(b.as_str())?);
             let shown = kind(tone);
-            let d = curve(from, to);
+            let d = segment(from, to);
             Some((
                 shown,
                 format!(
@@ -645,34 +674,19 @@ pub fn timed(
             )
         })
         .collect();
-    let bundled = super::log::bundles(end, &stars);
-    let within: BTreeSet<&String> = bundled
+    let dots: String = stars
         .iter()
-        .flat_map(|bundle| bundle.members.iter().copied())
+        .filter(|(star, _)| read.claims.contains_key(star.as_str()))
+        .map(|(star, (x, y))| {
+            let title = escape(&format!("{} {}", crate::label(end, star), line(end, star)));
+            format!(
+                r#"<a class="dot" style="left:{}px;top:{}px" href="{}" data-key="{star}" data-peek="{title}" aria-label="{title}"></a>"#,
+                x + shift.0,
+                y + shift.1,
+                href(star)
+            )
+        })
         .collect();
-    let dots: String =
-        stars
-            .iter()
-            .map(|(star, (x, y))| {
-                super::log::spot(
-                    star,
-                    &super::log::Spot {
-                        end,
-                        then: read,
-                        at: (x + shift.0, y + shift.1),
-                        classes: if within.contains(star) {
-                            " bundled"
-                        } else {
-                            ""
-                        },
-                        href: &href(star),
-                    },
-                )
-            })
-            .chain(bundled.iter().map(|bundle| {
-                bundle.spot(end, read, (bundle.at.0 + shift.0, bundle.at.1 + shift.1))
-            }))
-            .collect();
     let cards: String = nodes
         .iter()
         .map(|node| drawn(read, node, changed, me))

@@ -485,11 +485,7 @@ pub fn page(moment: &Moment<'_>) -> (String, String) {
     let bend = |from: (f64, f64, f64, f64), to: (f64, f64, f64, f64)| {
         let (x1, y1) = rim(from, (to.0, to.1));
         let (x2, y2) = rim(to, (from.0, from.1));
-        let (mx, my) = (
-            (x1 + x2) / 2.0 - (y2 - y1) * 0.15,
-            (y1 + y2) / 2.0 + (x2 - x1) * 0.15,
-        );
-        format!("M{x1:.0} {y1:.0} Q{mx:.0} {my:.0} {x2:.0} {y2:.0}")
+        format!("M{x1:.0} {y1:.0} L{x2:.0} {y2:.0}")
     };
     let edges: Vec<(&String, &String, &str)> = end
         .claims

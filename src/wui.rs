@@ -1571,12 +1571,10 @@ const rim = (b, [tx, ty]) => {
   const t = Math.min(across(b.w / 2, dx), across(b.h / 2, dy), 1);
   return [cx + dx * t, cy + dy * t];
 };
-const curve = (a, b) => {
+const segment = (a, b) => {
   const [x1, y1] = rim(a, middle(b));
   const [x2, y2] = rim(b, middle(a));
-  const mx = (x1 + x2) / 2 - (y2 - y1) * 0.15;
-  const my = (y1 + y2) / 2 + (x2 - x1) * 0.15;
-  return `M${x1} ${y1} Q${mx} ${my} ${x2} ${y2}`;
+  return `M${x1} ${y1} L${x2} ${y2}`;
 };
 const follow = (plane, until) => {
   const wires = [...plane.querySelectorAll(".line")]
@@ -1587,7 +1585,7 @@ const follow = (plane, until) => {
     }))
     .filter(({ a, b }) => a !== null && b !== null);
   const frame = () => {
-    wires.forEach(({ line, a, b }) => line.setAttribute("d", curve(box(a), box(b))));
+    wires.forEach(({ line, a, b }) => line.setAttribute("d", segment(box(a), box(b))));
     if (performance.now() < until) requestAnimationFrame(frame);
   };
   frame();
@@ -2256,6 +2254,8 @@ body.list .trustbox { margin: 0 0 6px; }
 .query code { display: block; margin-top: 3px; font-size: 11px; }
 .mine { --tone: var(--you); }
 .pending { --tone: var(--muted); border-style: dashed; }
+.plane .dot { position: absolute; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: var(--faint); opacity: .5; }
+.plane .dot:hover { opacity: 1; background: var(--ink); }
 .rejected, .waiting, .none, .ready, .leased { --tone: var(--muted); }
 .tree, .tree ul { list-style: none; margin: 0; padding: 0; }
 .tree ul { margin-left: 9px; padding-left: 12px; border-left: 1px solid var(--hair); }
