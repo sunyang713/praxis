@@ -75,6 +75,57 @@ Each background page works one example through, or gives the cases and the liter
 - 21 [Case studies](21-case-studies.md): the graph of claims in law, medicine, accounting, deploys, sources, and a tracker.
 - 22 [Prior art](22-prior-art.md): the results from logic, provenance, and distributed systems that the design uses.
 
+## Words
+
+Each word below has one meaning on every page, the meaning that [SPEC's words](../SPEC.md#the-words) define, and links to the page that explains it first.
+
+### The graph
+
+- [Claim](04-the-graph.md): an entry of a store that is true or false. A claim has a statement, or it names other claims as its premises and at most one claim as its conclusion.
+- [Statement](04-the-graph.md#the-shapes-of-a-claim): a claim's bytes, which machines read and the graph does not.
+- [Premise and conclusion](04-the-graph.md#the-shapes-of-a-claim): the claims that a claim with premises names as its inputs and as its output.
+- [NOT](04-the-graph.md#a-not-and-a-contradiction): a claim with premises and no conclusion, which states that its premises are not all true.
+- [Follows](04-the-graph.md#follows): a claim follows when it is the conclusion of an accepted claim whose premises are all accepted.
+- [Contradiction](04-the-graph.md#a-not-and-a-contradiction): an accepted NOT whose premises are all accepted. Praxis computes a contradiction and never writes it.
+
+### The log
+
+- [Action](06-reading.md#the-log): one entry of a store's log, of one of five types: `claim`, `revise`, `assign`, `withdraw`, or `sign`.
+- [Key](06-reading.md#the-log): the SSH key that signs an action.
+- [Agent](06-reading.md): a person, a model's session, or a script that signs actions with a key. A machine is never an agent.
+- [Interface](12-agents.md): the command line, the terminal interface, the MCP server, or a script, through which an agent writes and reads a store.
+
+### Machines and work
+
+- [Machine](05-machines.md): an executable that, run on a claim, exits 0 when it proves the claim and 1 when it does not.
+- [Exit](14-writing-a-machine.md#the-exit): what a `sign` records of a run: 0, the machine proved the claim, or 1, it did not.
+- [Assignment](05-machines.md#assigning-a-machine): a claim and a machine that is to run on it, from an `assign` that no `withdraw` has ended.
+- [Unsigned](07-working.md#the-loop-of-work): an assignment whose machine has no `sign` on its claim yet.
+- [Work](07-working.md): one run of a machine on a claim. Proved is what the run did, the same for every agent.
+- [The what-if machine](10-what-if.md): a machine that reads nothing and proves every claim it runs on.
+
+### A view
+
+- [View](06-reading.md#a-view): what the function `view` computes from the log and the machines and keys that one agent trusts.
+- [Named view](06-reading.md#two-agents-one-log): a name that an interface saves for a set of machines and keys that an agent trusts.
+- [Counts](06-reading.md#a-view): an action counts in an agent's view when the agent trusts its key, and a `sign` counts when the agent also trusts its machine.
+- [Accept and reject](06-reading.md#a-view): SPEC's names for a `sign` of exit 0 that counts and a `sign` of exit 1 that counts. A reject is no proof that the claim is false.
+- [Accepted](06-reading.md#a-view): a claim that a trusted machine proved under a trusted key, or that follows.
+- [Contested](06-reading.md#a-view): a claim that one trusted machine proved and another did not. A contested claim is still accepted.
+
+### Change
+
+- [Revision](09-revisions.md): a claim or a machine that a `revise` action names first, with each claim or machine that it revises.
+- [Revised and current](09-revisions.md#revised-and-current): a claim that a revision revises, and a claim that is not revised.
+- [Propagation](09-revisions.md#the-work-a-revision-starts): the strategy that gives each claim that names a revised claim a revision of its own, a propagated revision.
+- [Diff and provenance](09-revisions.md#what-a-change-made-worse): the claims that are worse in one view than in another, and the accepted claims under a claim, down to the claims that a machine proved.
+
+### Strategies
+
+- [Loop](23-four-loops.md): an agent's comparison of what it wants of one relation with what the store contains, written as that relation's actions. There are four: claiming, revising, assigning, and work. SPEC calls their form reconciliation.
+- [Strategy](23-four-loops.md#strategies): what an agent wants of a relation, named by its loop.
+- [Level](24-levels-and-strategies.md): at level k, every set of k current claims with no premises has its k + 1 claims with premises.
+
 ## The diagrams
 
 Every diagram in these pages uses one notation, so a shape, a line, or a color means the same thing on every page.
