@@ -54,7 +54,7 @@ A strategy is what an agent wants of a relation: a function from the store's rel
 SPEC names these strategies for each loop:
 
 - Claiming: a level; dividing a claim into premises; pairing a new claim with the store; ingesting a source; and propagation, which writes each propagated revision.
-- Revising: propagation, which writes the `revise` in which each propagated revision revises the claim that names the revised claim; and following a source, which writes each later version of the source as a revision.
+- Revising: propagation, which writes the `revise` in which each propagated revision revises the claim that names the revised claim; and tracking a source, which writes each later version of the source as a revision.
 - Assigning: the agent's own choice of which machine to assign to which claim.
 - Work: the agent's query, which selects the unsigned assignments that the agent works.
 
@@ -150,7 +150,7 @@ An agent's writing accepts nothing: a claim that it writes is accepted only when
 
 ## The loop of revising
 
-A `revise` writes one action, which names a revision and each claim or machine that it revises. The core writes nothing else. A strategy for revising writes the revisions that an agent wants: propagation writes, for each propagated revision, a `revise` in which the propagated revision revises the claim that names the revised claim, and by that `revise` the assignments of that claim apply to the propagated revision. An agent that follows a source writes each later version of the source as a revision of the earlier one. [Giving up a claim](25-giving-up-a-claim.md) gives the revisions that give up a claim.
+A `revise` writes one action, which names a revision and each claim or machine that it revises. The core writes nothing else. A strategy for revising writes the revisions that an agent wants: propagation writes, for each propagated revision, a `revise` in which the propagated revision revises the claim that names the revised claim, and by that `revise` the assignments of that claim apply to the propagated revision. An agent that tracks a source writes each later version of the source as a revision of the earlier one. [Giving up a claim](25-giving-up-a-claim.md) gives the revisions that give up a claim.
 
 ## The loop of assigning
 
