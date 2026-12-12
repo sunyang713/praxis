@@ -27,7 +27,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
     ),
     (
         "wui",
-        "[--store DIR]... [--key FILE] [--port PORT]",
+        "[--store DIR]... [--key FILE] [--port PORT] [--page TARGET]",
         "Serves a store to a web browser on this computer, and prints the address to open. Given \
          --store more than once, it serves each store at an address of its own, on consecutive \
          ports from --port, and a menu at the top of each page leads to the same page of each \
@@ -54,7 +54,9 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          by every machine and proved by none. The levels' page offers levels 1, 2, and 3 and any level typed in, each \
          with the count of the sets of exactly that many current claims with no premises that \
          lack one of their claims, and gives the command of the program level that writes the \
-         missing claims of the levels chosen; the page itself writes nothing.\n\n  \
+         missing claims of the levels chosen; the page itself writes nothing. With --page TARGET, \
+         such as --page '/levels?view=default&level=2', it serves no address: it prints the page \
+         at TARGET of the one store named, and exits 1 when that store has no such page.\n\n  \
          praxis wui\n\n\
          Each count is a query, and so is each direction from a claim, and the page shows the \
          query beside it. A \

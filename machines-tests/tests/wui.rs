@@ -1,4 +1,66 @@
-use std::process::Command;
+use std::ffi::OsString;
+use std::path::PathBuf;
+use std::process::{Command, Output};
+
+struct Scratch {
+    home: PathBuf,
+    release: PathBuf,
+    path: OsString,
+}
+
+fn scratch(name: &str, path: &OsString) -> Scratch {
+    let target = std::fs::canonicalize("../target").expect("the target directory");
+    let home = target.join("tmp").join(name);
+    home.exists()
+        .then(|| std::fs::remove_dir_all(&home).unwrap());
+    std::fs::create_dir_all(home.join(".ssh")).unwrap();
+    let made = Command::new("ssh-keygen")
+        .args(["-q", "-t", "ed25519", "-N", "", "-C", "", "-f"])
+        .arg(home.join(".ssh").join("id_ed25519"))
+        .status()
+        .unwrap();
+    assert!(made.success(), "ssh-keygen: {made}");
+    let release = target.join("release");
+    Scratch {
+        path: std::env::join_paths(
+            std::iter::once(release.clone()).chain(std::env::split_paths(path)),
+        )
+        .unwrap(),
+        home,
+        release,
+    }
+}
+
+fn ran(scratch: &Scratch, program: &str, args: &[&str]) -> Output {
+    Command::new(scratch.release.join(program))
+        .args(args)
+        .current_dir(&scratch.home)
+        .env("HOME", &scratch.home)
+        .env("PATH", &scratch.path)
+        .output()
+        .unwrap()
+}
+
+fn page(scratch: &Scratch, target: &str) -> String {
+    let printed = ran(scratch, "praxis", &["wui", "--page", target]);
+    assert!(
+        printed.status.success(),
+        "praxis wui --page {target}: {printed:?}"
+    );
+    String::from_utf8(printed.stdout).unwrap()
+}
+
+fn counted(page: &str, k: usize) -> String {
+    let opening = format!("value=\"{k}\"");
+    page.split_once(&opening)
+        .and_then(|(_, rest)| rest.split_once("</label>"))
+        .map(|(row, _)| {
+            row.split_once("> ")
+                .map_or(row, |(_, words)| words)
+                .to_owned()
+        })
+        .unwrap_or_else(|| panic!("no row for level {k} in {page}"))
+}
 
 #[test]
 fn the_manual_of_praxis_wui_names_the_levels_page_and_the_named_view_in_the_address() {
@@ -14,14 +76,101 @@ fn the_manual_of_praxis_wui_names_the_levels_page_and_the_named_view_in_the_addr
         .collect::<Vec<_>>()
         .join(" ");
     [
-        "usage: praxis wui [--store DIR]... [--key FILE] [--port PORT]",
+        "usage: praxis wui [--store DIR]... [--key FILE] [--port PORT] [--page TARGET]",
         "a menu at the top of each page leads to the same page of each other store",
         "the claims, the sources, the graph, the work, and the levels",
         "as ?view=NAME",
         "The levels' page offers levels 1, 2, and 3 and any level typed in",
         "the page itself writes nothing",
+        "With --page TARGET",
     ]
     .iter()
     .for_each(|words| assert!(text.contains(words), "{words:?} is not in: {text}"));
     assert!(!text.contains("tag"), "the manual says tag: {text}");
+}
+
+#[test]
+fn the_levels_page_counts_the_sets_that_level_check_lists() {
+    let made = scratch("praxis-wui-levels", &std::env::var_os("PATH").unwrap());
+    assert!(ran(&made, "praxis", &["init"]).status.success());
+    [
+        "Deploys run only on weekdays",
+        "The payments deploy runs on Saturday",
+        "Each deploy has two approvals",
+    ]
+    .iter()
+    .for_each(|statement| {
+        assert!(ran(&made, "praxis", &["claim", statement]).status.success());
+    });
+    let address = "/levels?view=default&level=1&level=2&level=3";
+    let before = page(&made, address);
+    let checked =
+        String::from_utf8(ran(&made, "level", &["--check", "1", "2", "3"]).stdout).unwrap();
+    assert!(ran(&made, "level", &["2"]).status.success());
+    let after = page(&made, address);
+    let first = page(&made, "/levels");
+    let typed = page(&made, "/levels?view=default&level=4");
+    let lines = |k: usize| {
+        checked
+            .lines()
+            .filter(|line| line.starts_with(&format!("{k} ")))
+            .count()
+    };
+    assert_eq!(
+        (1..=3).map(|k| counted(&before, k)).collect::<Vec<_>>(),
+        [
+            format!("level 1 <b>{}</b> of 3 sets lack a claim", lines(1)),
+            format!("level 2 <b>{}</b> of 3 sets lack a claim", lines(2)),
+            format!("level 3 <b>{}</b> of 1 sets lack a claim", lines(3)),
+        ],
+        "each count is the number of lines that level --check prints for its level"
+    );
+    assert_eq!(
+        counted(&after, 2),
+        "level 2 <b>0</b> of 3 sets lack a claim"
+    );
+    assert_eq!(
+        counted(&after, 3),
+        "level 3 <b>1</b> of 1 sets lack a claim"
+    );
+    assert!(
+        after.contains("libexec/praxis/level&quot; --store ") && after.contains(" 1 2 3</code>"),
+        "the page gives the command for the levels chosen: {after}"
+    );
+    assert!(
+        first.contains(r#"name="level" value="2" checked"#)
+            && !first.contains(r#"name="level" value="1" checked"#),
+        "with no level chosen, the page chooses level 2"
+    );
+    assert!(
+        first.contains(r#"<nav class="tabs" aria-label="tabs">"#)
+            && first.contains(r#"href="/levels?view=default""#),
+        "the row of tabs leads to the levels"
+    );
+    assert_eq!(
+        counted(&typed, 4),
+        "level 4 <b>0</b> of 0 sets lack a claim",
+        "a level typed in has its row"
+    );
+    assert!(
+        typed.contains(r#"name="level" value="4" checked"#) && typed.contains(" 4</code>"),
+        "a level typed in is chosen: {typed}"
+    );
+}
+
+#[test]
+fn praxis_wui_page_fails_on_a_page_it_does_not_have() {
+    let made = scratch("praxis-wui-missing", &std::env::var_os("PATH").unwrap());
+    assert!(ran(&made, "praxis", &["init"]).status.success());
+    let missing = ran(&made, "praxis", &["wui", "--page", "/nowhere"]);
+    assert_eq!(missing.status.code(), Some(1), "{missing:?}");
+    assert!(missing.stdout.is_empty(), "{missing:?}");
+    assert!(
+        String::from_utf8(missing.stderr)
+            .unwrap()
+            .contains("/nowhere: 404 Not Found"),
+        "the error names the page and its status"
+    );
+    let events = ran(&made, "praxis", &["wui", "--page", "/events"]);
+    assert_eq!(events.status.code(), Some(1), "{events:?}");
 }

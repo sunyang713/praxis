@@ -70,6 +70,15 @@ const CHANGES: [(Change, &str, &str, &str); 4] = [
     ),
 ];
 
+enum Reply {
+    Page {
+        status: &'static str,
+        kind: &'static str,
+        body: Vec<u8>,
+    },
+    Events,
+}
+
 struct Served {
     store: PathBuf,
     home: PathBuf,
@@ -83,6 +92,7 @@ struct Options {
     stores: Vec<String>,
     key: Option<String>,
     port: Option<String>,
+    page: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -137,8 +147,18 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
                 ..parsed
             },
         ),
+        [flag, value, rest @ ..] if flag == "--page" => options(
+            rest,
+            Options {
+                page: Some(value.clone()),
+                ..parsed
+            },
+        ),
         [] => Ok(parsed),
-        _ => Err("usage: praxis wui [--store DIR]... [--key FILE] [--port PORT]".to_owned()),
+        _ => Err(
+            "usage: praxis wui [--store DIR]... [--key FILE] [--port PORT] [--page TARGET]"
+                .to_owned(),
+        ),
     }
 }
 
@@ -161,6 +181,35 @@ pub fn main(args: &[String]) -> ExitCode {
                 .map(|store| start.join(store))
                 .collect()
         };
+        let me = || {
+            options.key.as_deref().map_or_else(
+                || crate::person(&home),
+                |file| crate::from_key(&start.join(file)),
+            )
+        };
+        if let Some(target) = &options.page {
+            let [store] = folders.as_slice() else {
+                return Err("--page reads one store: name one --store".into());
+            };
+            let served = Served {
+                store: store.clone(),
+                me: me(),
+                hosts: [String::new(), String::new()],
+                home: home.clone(),
+                stores: Arc::new(vec![(store.clone(), 0)]),
+            };
+            return match reply(&served, target) {
+                Reply::Page {
+                    status: "200 OK",
+                    body,
+                    ..
+                } => Ok(std::io::stdout().write_all(&body)?),
+                Reply::Page { status, body, .. } => {
+                    Err(format!("{target}: {status}\n{}", String::from_utf8_lossy(&body)).into())
+                }
+                Reply::Events => Err(format!("{target} is a stream of events, not a page").into()),
+            };
+        }
         let listeners = folders
             .iter()
             .zip(0u16..)
@@ -186,12 +235,6 @@ pub fn main(args: &[String]) -> ExitCode {
                 .map(|(folder, port)| Ok((folder, port?)))
                 .collect::<Result<Vec<(PathBuf, u16)>, Box<dyn Error>>>()?,
         );
-        let me = || {
-            options.key.as_deref().map_or_else(
-                || crate::person(&home),
-                |file| crate::from_key(&start.join(file)),
-            )
-        };
         let servers: Vec<thread::JoinHandle<()>> = listeners
             .into_iter()
             .zip(stores.iter())
@@ -252,6 +295,22 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                 && served.hosts.iter().any(|host| host == value.trim())
         })
     });
+    if allowed {
+        match reply(served, target) {
+            Reply::Page { status, kind, body } => respond(stream, status, kind, &body),
+            Reply::Events => events(served, stream),
+        }
+    } else {
+        respond(
+            stream,
+            "421 Misdirected Request",
+            TEXT,
+            b"praxis wui answers a request to 127.0.0.1 or localhost only\n",
+        )
+    }
+}
+
+fn reply(served: &Served, target: &str) -> Reply {
     let (path, asked) = target.split_once('?').unwrap_or((target, ""));
     let params: Vec<(String, String)> = asked
         .split('&')
@@ -278,20 +337,17 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
         add: listed("add"),
     };
     let keep = kept(&toggled);
-    match (allowed, path, path.strip_prefix("/claim/")) {
-        (false, ..) => respond(
-            stream,
-            "421 Misdirected Request",
-            TEXT,
-            b"praxis wui answers a request to 127.0.0.1 or localhost only\n",
-        ),
-        (true, "/events", _) => events(served, stream),
-        (true, "/mark.svg", _) => respond(stream, "200 OK", "image/svg+xml", MARK.as_bytes()),
-        (true, "/", _) => {
+    match (path, path.strip_prefix("/claim/")) {
+        ("/events", _) => Reply::Events,
+        ("/mark.svg", _) => Reply::Page {
+            status: "200 OK",
+            kind: "image/svg+xml",
+            body: MARK.as_bytes().to_vec(),
+        },
+        ("/", _) => {
             let search = param("q").filter(|q| !q.trim().is_empty());
             let asked = search.clone().unwrap_or_else(|| STATEMENTS.to_owned());
             html(
-                stream,
                 now(served, &named_view, &toggled).and_then(|seen| {
                     let changes = changes(&seen);
                     let trust = panel(served, &seen, &named_view, &toggled, &changes, &|other| {
@@ -328,65 +384,62 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                 }),
             )
         }
-        (true, "/log", _) => html(
-            stream,
-            now(served, &named_view, &toggled).and_then(|seen| {
-                let total = seen.read.actions.len();
-                let at = param("at")
-                    .and_then(|at| at.parse::<usize>().ok())
-                    .map_or(total, |at| at.clamp(1, total.max(1)));
-                let store = open(&served.store)?;
-                let trusted = crate::joined(
-                    &crate::parted(&seen.trusted, &members(&toggled.drop)),
-                    &members(&toggled.add),
-                );
-                let past = |count: usize| {
-                    crate::read(
-                        &store,
-                        &log::frontier(seen.read.actions.get(..count).unwrap_or_default()),
-                        &BTreeSet::new(),
-                        &trusted,
-                    )
-                    .and_then(named)
-                };
-                let moment = Seen {
-                    read: if at == total {
-                        seen.read.clone()
-                    } else {
-                        past(at)?
-                    },
-                    base: Some(past(at.saturating_sub(1))?),
-                    trusted: seen.trusted.clone(),
-                    last: seen.last.clone(),
-                };
-                let changes = changes(&moment);
-                let (title, body) = log::page(&log::Moment {
-                    named_view: &named_view,
-                    keep: &keep,
-                    mine: served.me.as_ref().ok().map(|me| me.key.as_str()),
-                    world: &world::world(&seen.read),
-                    end: &seen.read,
-                    then: &moment.read,
-                    changes: &changes,
-                    at,
-                });
-                shell(
-                    served,
-                    &moment,
-                    &Page {
-                        class: "log",
-                        named_view: &named_view,
-                        search: "",
-                        keep: &keep,
-                        toggled: &toggled,
-                        title,
-                        body,
-                        address: &|other| format!("/log?view={}&at={at}", encode(other)),
-                    },
+        ("/log", _) => html(now(served, &named_view, &toggled).and_then(|seen| {
+            let total = seen.read.actions.len();
+            let at = param("at")
+                .and_then(|at| at.parse::<usize>().ok())
+                .map_or(total, |at| at.clamp(1, total.max(1)));
+            let store = open(&served.store)?;
+            let trusted = crate::joined(
+                &crate::parted(&seen.trusted, &members(&toggled.drop)),
+                &members(&toggled.add),
+            );
+            let past = |count: usize| {
+                crate::read(
+                    &store,
+                    &log::frontier(seen.read.actions.get(..count).unwrap_or_default()),
+                    &BTreeSet::new(),
+                    &trusted,
                 )
-            }),
-        ),
-        (true, _, Some(name)) => {
+                .and_then(named)
+            };
+            let moment = Seen {
+                read: if at == total {
+                    seen.read.clone()
+                } else {
+                    past(at)?
+                },
+                base: Some(past(at.saturating_sub(1))?),
+                trusted: seen.trusted.clone(),
+                last: seen.last.clone(),
+            };
+            let changes = changes(&moment);
+            let (title, body) = log::page(&log::Moment {
+                named_view: &named_view,
+                keep: &keep,
+                mine: served.me.as_ref().ok().map(|me| me.key.as_str()),
+                world: &world::world(&seen.read),
+                end: &seen.read,
+                then: &moment.read,
+                changes: &changes,
+                at,
+            });
+            shell(
+                served,
+                &moment,
+                &Page {
+                    class: "log",
+                    named_view: &named_view,
+                    search: "",
+                    keep: &keep,
+                    toggled: &toggled,
+                    title,
+                    body,
+                    address: &|other| format!("/log?view={}&at={at}", encode(other)),
+                },
+            )
+        })),
+        (_, Some(name)) => {
             let name = decode(name);
             let trail = param("trail").unwrap_or_default();
             let crumbs: Vec<String> = trail
@@ -396,129 +449,124 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                 .map(str::to_owned)
                 .collect();
             let show = param("all").map_or(Show::Standing, |_| Show::All);
-            html(
-                stream,
-                now(served, &named_view, &toggled).and_then(|seen| {
-                    let changes = changes(&seen);
-                    let marks: BTreeMap<String, (&'static str, &'static str)> = changes
-                        .iter()
-                        .rev()
-                        .filter_map(|(change, worse)| {
-                            CHANGES
-                                .iter()
-                                .find(|(known, ..)| known == change)
-                                .map(|(_, class, _, words)| (worse.claim.clone(), (*class, *words)))
-                        })
-                        .collect();
-                    let trust = panel(served, &seen, &named_view, &toggled, &changes, &|other| {
-                        format!(
-                            "/claim/{}?view={}&trail={}{}",
-                            encode(&name),
-                            encode(&named_view),
-                            encode(&trail),
-                            kept(other)
-                        )
-                    });
-                    let total = seen.read.actions.len();
-                    let id = crate::named(&seen.read, &name)?;
-                    let earliest = seen
-                        .read
-                        .actions
-                        .iter()
-                        .position(|action| matches!(&action.r#type, Type::Claim { claim } if *claim == id))
-                        .map_or(1, |index| index + 1);
-                    let at = param("at")
-                        .and_then(|at| at.parse::<usize>().ok())
-                        .map_or(total, |at| at.clamp(earliest, total.max(earliest)));
-                    let moment = if at == total {
-                        None
-                    } else {
-                        let store = open(&served.store)?;
-                        let trusted = crate::joined(
-                            &crate::parted(&seen.trusted, &members(&toggled.drop)),
-                            &members(&toggled.add),
-                        );
-                        Some(Seen {
-                            read: named(crate::read(
-                                &store,
-                                &log::frontier(seen.read.actions.get(..at).unwrap_or_default()),
-                                &BTreeSet::new(),
-                                &trusted,
-                            )?)?,
-                            base: None,
-                            trusted: seen.trusted.clone(),
-                            last: seen.last.clone(),
-                        })
-                    };
-                    let shown = moment.as_ref().unwrap_or(&seen);
-                    let (title, body) = canvas::timed(
-                        &seen.read,
-                        &shown.read,
-                        &canvas::Scene {
-                            named_view: &named_view,
-                            keep: &keep,
-                            trail: &crumbs,
-                            me: served.me.as_ref().ok().map(|me| me.id.as_str()),
-                            show: &show,
-                            marks: &marks,
-                            panel: &trust,
-                            world: &world::world(&seen.read),
-                        },
-                        &name,
-                    )?;
-                    shell(
-                        served,
-                        shown,
-                        &Page {
-                            class: "claim",
-                            named_view: &named_view,
-                            search: "",
-                            keep: &keep,
-                            toggled: &toggled,
-                            title,
-                            body,
-                            address: &|other| {
-                                format!(
-                                    "/claim/{}?view={}&trail={}",
-                                    encode(&name),
-                                    encode(other),
-                                    encode(&trail)
-                                )
-                            },
-                        },
+            html(now(served, &named_view, &toggled).and_then(|seen| {
+                let changes = changes(&seen);
+                let marks: BTreeMap<String, (&'static str, &'static str)> = changes
+                    .iter()
+                    .rev()
+                    .filter_map(|(change, worse)| {
+                        CHANGES
+                            .iter()
+                            .find(|(known, ..)| known == change)
+                            .map(|(_, class, _, words)| (worse.claim.clone(), (*class, *words)))
+                    })
+                    .collect();
+                let trust = panel(served, &seen, &named_view, &toggled, &changes, &|other| {
+                    format!(
+                        "/claim/{}?view={}&trail={}{}",
+                        encode(&name),
+                        encode(&named_view),
+                        encode(&trail),
+                        kept(other)
                     )
-                }),
-            )
-        }
-        (true, "/work", _) => html(
-            stream,
-            now(served, &named_view, &toggled).and_then(|seen| {
-                let scope = param("mine").map_or(work::Scope::All, |_| work::Scope::Mine);
-                let (title, body) = work::page(
+                });
+                let total = seen.read.actions.len();
+                let id = crate::named(&seen.read, &name)?;
+                let earliest = seen
+                    .read
+                    .actions
+                    .iter()
+                    .position(
+                        |action| matches!(&action.r#type, Type::Claim { claim } if *claim == id),
+                    )
+                    .map_or(1, |index| index + 1);
+                let at = param("at")
+                    .and_then(|at| at.parse::<usize>().ok())
+                    .map_or(total, |at| at.clamp(earliest, total.max(earliest)));
+                let moment = if at == total {
+                    None
+                } else {
+                    let store = open(&served.store)?;
+                    let trusted = crate::joined(
+                        &crate::parted(&seen.trusted, &members(&toggled.drop)),
+                        &members(&toggled.add),
+                    );
+                    Some(Seen {
+                        read: named(crate::read(
+                            &store,
+                            &log::frontier(seen.read.actions.get(..at).unwrap_or_default()),
+                            &BTreeSet::new(),
+                            &trusted,
+                        )?)?,
+                        base: None,
+                        trusted: seen.trusted.clone(),
+                        last: seen.last.clone(),
+                    })
+                };
+                let shown = moment.as_ref().unwrap_or(&seen);
+                let (title, body) = canvas::timed(
                     &seen.read,
-                    &named_view,
-                    &keep,
-                    served.me.as_ref().ok().map(|me| me.id.as_str()),
-                    scope,
-                );
+                    &shown.read,
+                    &canvas::Scene {
+                        named_view: &named_view,
+                        keep: &keep,
+                        trail: &crumbs,
+                        me: served.me.as_ref().ok().map(|me| me.id.as_str()),
+                        show: &show,
+                        marks: &marks,
+                        panel: &trust,
+                        world: &world::world(&seen.read),
+                    },
+                    &name,
+                )?;
                 shell(
                     served,
-                    &seen,
+                    shown,
                     &Page {
-                        class: "work",
+                        class: "claim",
                         named_view: &named_view,
                         search: "",
                         keep: &keep,
                         toggled: &toggled,
                         title,
                         body,
-                        address: &|other| format!("/work?view={}", encode(other)),
+                        address: &|other| {
+                            format!(
+                                "/claim/{}?view={}&trail={}",
+                                encode(&name),
+                                encode(other),
+                                encode(&trail)
+                            )
+                        },
                     },
                 )
-            }),
-        ),
-        (true, "/levels", _) => html(
-            stream,
+            }))
+        }
+        ("/work", _) => html(now(served, &named_view, &toggled).and_then(|seen| {
+            let scope = param("mine").map_or(work::Scope::All, |_| work::Scope::Mine);
+            let (title, body) = work::page(
+                &seen.read,
+                &named_view,
+                &keep,
+                served.me.as_ref().ok().map(|me| me.id.as_str()),
+                scope,
+            );
+            shell(
+                served,
+                &seen,
+                &Page {
+                    class: "work",
+                    named_view: &named_view,
+                    search: "",
+                    keep: &keep,
+                    toggled: &toggled,
+                    title,
+                    body,
+                    address: &|other| format!("/work?view={}", encode(other)),
+                },
+            )
+        })),
+        ("/levels", _) => html(
             now(served, &named_view, &Toggled::default()).and_then(|seen| {
                 let asked: BTreeSet<usize> = params
                     .iter()
@@ -548,58 +596,51 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                 )
             }),
         ),
-        (true, "/source", _) => html(
-            stream,
-            now(served, &named_view, &toggled).and_then(|seen| {
-                let (title, body) = source::listing(&seen.read, &named_view, &keep);
-                shell(
-                    served,
-                    &seen,
-                    &Page {
-                        class: "sources",
-                        named_view: &named_view,
-                        search: "",
-                        keep: &keep,
-                        toggled: &toggled,
-                        title,
-                        body,
-                        address: &|other| format!("/source?view={}", encode(other)),
-                    },
-                )
-            }),
-        ),
-        (true, _, None) => match path.strip_prefix("/source/") {
+        ("/source", _) => html(now(served, &named_view, &toggled).and_then(|seen| {
+            let (title, body) = source::listing(&seen.read, &named_view, &keep);
+            shell(
+                served,
+                &seen,
+                &Page {
+                    class: "sources",
+                    named_view: &named_view,
+                    search: "",
+                    keep: &keep,
+                    toggled: &toggled,
+                    title,
+                    body,
+                    address: &|other| format!("/source?view={}", encode(other)),
+                },
+            )
+        })),
+        (_, None) => match path.strip_prefix("/source/") {
             Some(name) => {
                 let name = decode(name);
-                html(
-                    stream,
-                    now(served, &named_view, &toggled).and_then(|seen| {
-                        let (title, body) = source::page(&seen.read, &named_view, &keep, &name)?;
-                        shell(
-                            served,
-                            &seen,
-                            &Page {
-                                class: "sources",
-                                named_view: &named_view,
-                                search: "",
-                                keep: &keep,
-                                toggled: &toggled,
-                                title,
-                                body,
-                                address: &|other| {
-                                    format!("/source/{}?view={}", encode(&name), encode(other))
-                                },
+                html(now(served, &named_view, &toggled).and_then(|seen| {
+                    let (title, body) = source::page(&seen.read, &named_view, &keep, &name)?;
+                    shell(
+                        served,
+                        &seen,
+                        &Page {
+                            class: "sources",
+                            named_view: &named_view,
+                            search: "",
+                            keep: &keep,
+                            toggled: &toggled,
+                            title,
+                            body,
+                            address: &|other| {
+                                format!("/source/{}?view={}", encode(&name), encode(other))
                             },
-                        )
-                    }),
-                )
+                        },
+                    )
+                }))
             }
-            None => respond(
-                stream,
-                "404 Not Found",
-                TEXT,
-                format!("praxis wui has no page {path}\n").as_bytes(),
-            ),
+            None => Reply::Page {
+                status: "404 Not Found",
+                kind: TEXT,
+                body: format!("praxis wui has no page {path}\n").into_bytes(),
+            },
         },
     }
 }
@@ -625,22 +666,25 @@ fn respond(
     Ok(())
 }
 
-fn html(stream: &TcpStream, page: Result<String, Box<dyn Error>>) -> Result<(), Box<dyn Error>> {
+fn html(page: Result<String, Box<dyn Error>>) -> Reply {
     match page {
-        Ok(body) => respond(stream, "200 OK", HTML, body.as_bytes()),
+        Ok(body) => Reply::Page {
+            status: "200 OK",
+            kind: HTML,
+            body: body.into_bytes(),
+        },
         Err(e) => {
             let why = escape(&e.to_string());
-            respond(
-                stream,
-                "500 Internal Server Error",
-                HTML,
-                format!(
+            Reply::Page {
+                status: "500 Internal Server Error",
+                kind: HTML,
+                body: format!(
                     "<!doctype html><meta charset=\"utf-8\"><title>Praxis</title><style>{CSS}</style>\
                      <main class=\"failed\"><h1>praxis wui could not read the store</h1>\
                      <pre>{why}</pre></main>"
                 )
-                .as_bytes(),
-            )
+                .into_bytes(),
+            }
         }
     }
 }
