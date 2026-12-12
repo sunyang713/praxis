@@ -76,7 +76,7 @@ pub fn page(
     Ok((
         "levels".to_owned(),
         format!(
-            r#"<section class="levels"><h1>Levels</h1><p class="note">At level k, every k current claims with no premises have their k + 1 claims with premises: one for each member as the conclusion of the others, and one NOT of them all. The named view {named} reads {n} current claims with no premises, and the count beside each level is the number of sets of exactly k of them that lack one of those claims. One level does not stand in for a lower one. The page writes nothing to the store.</p><form action="/levels" method="get"><input type="hidden" name="view" value="{named}">{rows}<button type="submit">Choose these levels</button></form><p class="note">To write the claims that the chosen levels lack, run the program level in a shell:</p><pre><code>{write}</code></pre><p class="note">To list the sets that lack a claim, one to a line:</p><pre><code>{check}</code></pre></section>"#,
+            r#"<section class="levels"><h1>Levels</h1><p class="note">At level k, every k current claims with no premises have their k + 1 claims with premises: one for each member as the conclusion of the others, and one NOT of them all.</p><form action="/levels" method="get"><input type="hidden" name="view" value="{named}">{rows}<button class="toggle" type="submit">Choose these levels</button></form><p class="note">To write the claims that the chosen levels lack, run the program level in a shell:</p><pre><code>{write}</code></pre><p class="note">To list the sets that lack a claim, one to a line:</p><pre><code>{check}</code></pre></section>"#,
             write = escape(&format!("{program}{levels}")),
             check = escape(&format!("{program} --check{levels}")),
         ),

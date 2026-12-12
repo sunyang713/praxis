@@ -2341,10 +2341,12 @@ body.sources main { padding: 10px 22px 30px; }
 .card .tally { margin-top: 2px; }
 body.work main { padding: 0 22px 24px; }
 body.work .trail { padding: 6px 0; margin-bottom: 4px; }
-.levels { max-width: 820px; }
-.levels .level { display: block; margin: 6px 0; font-size: 13px; }
-.levels .level b { font-variant-numeric: tabular-nums; }
-.levels pre { padding: 8px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--hair); white-space: pre-wrap; word-break: break-all; font-size: 12px; }
+section.levels { max-width: 820px; }
+section.levels .level { display: flex; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
+section.levels .level input { accent-color: var(--ink); }
+section.levels .level b { font-variant-numeric: tabular-nums; }
+section.levels button.toggle { background: var(--surface); color: var(--ink); font: inherit; font-size: 11.5px; cursor: pointer; }
+section.levels pre { padding: 8px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--hair); white-space: pre-wrap; word-break: break-all; font-size: 12px; }
 .trail .toggle { margin: 0 0 0 auto; font-family: var(--sans); }
 .board { display: grid; grid-template-columns: repeat(5, minmax(230px, 1fr)); gap: 14px; overflow-x: auto; align-items: start; }
 .lane { display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 230px); padding: 10px 10px 4px;
