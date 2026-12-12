@@ -1,6 +1,6 @@
 # Doing the work
 
-Work is one run of a machine on a claim. A machine, a program that proves a claim (exit 0) or does not (exit 1), runs only when an agent runs it, and you run it with `praxis work`. `praxis work` runs each machine on the claims that are ready for it. You prove a claim yourself through the machine that asks you. [Revisions](09-revisions.md) covers the work that a change starts and what the change made worse.
+Work is one run of a machine on a claim. A machine, a program that proves a claim (exit 0) or does not (exit 1), runs only when an agent runs it, and you run it with `praxis work`. `praxis work` runs each machine on the claims that are ready for it. You prove a claim yourself through the machine that asks you. [Revisions](08-revisions.md) covers the work that a change starts and what the change made worse.
 
 ## The loop of work
 
@@ -47,8 +47,8 @@ The diagram shows one pass of `praxis work`, drawn by hand as a sequence of mess
 An assignment is a claim and a machine, and asks that the machine run on the claim. Every `sign` is under an assignment, because an assignment is the one way a run is asked for: a run wanted once is an assignment like any other. Three events create unsigned assignments for `praxis work`:
 
 - A new assignment: its claim, unsigned for its machine.
-- A revision of a claim: the revision, unsigned for each machine assigned to the claim that it revises. Propagation, a strategy that an agent runs outside the core, writes the propagated revision of each claim that names the revised claim, with the revision in its place, and a `revise` in which the propagated revision revises that claim, so each propagated revision is unsigned for each machine assigned to the claim it revises. The programs [`propagate-claim` and `propagate-revise`](18-command-line.md#propagate-claim-and-propagate-revise) run that strategy.
-- A commit, in a repository with [git's hook](13-git.md): the new commit's claim, which is a revision of the earlier commit's claim, and the propagated revision of each claim about the code, which names the new commit.
+- A revision of a claim: the revision, unsigned for each machine assigned to the claim that it revises. Propagation, a strategy that an agent runs outside the core, writes the propagated revision of each claim that names the revised claim, with the revision in its place, and a `revise` in which the propagated revision revises that claim, so each propagated revision is unsigned for each machine assigned to the claim it revises. The programs [`propagate-claim` and `propagate-revise`](21-command-line.md#propagate-claim-and-propagate-revise) run that strategy.
+- A commit, in a repository with [git's hook](12-git.md): the new commit's claim, which is a revision of the earlier commit's claim, and the propagated revision of each claim about the code, which names the new commit.
 
 The log records one `sign` from a key for one machine on one claim and refuses a second, so the first exit that you sign for a machine on a claim is final. To correct a machine that proves wrongly, [revise it](05-machines.md#a-changed-machine).
 
@@ -57,7 +57,7 @@ The log records one `sign` from a key for one machine on one claim and refuses a
 SPEC says "A claim that a person is to prove is assigned to that person's machine, and the person sees it among their unsigned assignments." Your machine, the machine that asks you, is built into `praxis`, and its bytes contain the id of your key. Your machine runs on a claim only through an assignment, which you or a model's session writes:
 
 - In `praxis tui`, press `A` on a claim to assign your machine to it, and the TUI asks you at once.
-- A model's session assigns your machine by the hash that its replies name, as [Claude Code and Codex](12-agents.md) describes.
+- A model's session assigns your machine by the hash that its replies name, as [Claude Code and Codex](11-agents.md) describes.
 
 Then run `praxis work` in a terminal, and your machine asks you about each such claim that is ready:
 
@@ -75,4 +75,4 @@ yes or no?
 | `no` or `n` | 1, and does not prove the claim | `exit 1` |
 | Anything else | 2 | Nothing, and your machine asks about the claim again at the next `praxis work` |
 
-Your `sign` is final. To say later that a claim is untrue, write its revision, or write the claim's NOT, the claim whose only premise is the claim and which has no conclusion, prove the NOT through your machine, and write a `revise` in which the NOT revises the claim. [Giving up a claim](25-giving-up-a-claim.md) gives each way.
+Your `sign` is final. To say later that a claim is untrue, write its revision, or write the claim's NOT, the claim whose only premise is the claim and which has no conclusion, prove the NOT through your machine, and write a `revise` in which the NOT revises the claim. [Giving up a claim](19-giving-up-a-claim.md) gives each way.

@@ -12,7 +12,7 @@ An agent that knows ahead of time which claims cannot all be true writes a NOT o
 | Medicine | {the patient takes warfarin, the patient takes high-dose aspirin} | The pharmacy's interaction table | The second prescription is accepted |
 | Accounting | {Bob requested payment P, Bob approved payment P} | The separation-of-duties rule | Bob's approval is accepted |
 | Calendars | {Alice is in New York at 3pm, Alice is in London at 3pm} | A calendar | The second booking is accepted |
-| Capacity | {capacity is 10,000, peak load is 60,000, the fleet serves peak load} | A calculator | All three are accepted, as in [A change in the fleet](20-change.md) |
+| Capacity | {capacity is 10,000, peak load is 60,000, the fleet serves peak load} | A calculator | All three are accepted, as in [A change in the fleet](23-change.md) |
 
 ## A what-if in a hospital
 
@@ -109,6 +109,6 @@ A person who dispatches work by hand and an agent that dispatches work without e
 | Who | Reads | Works |
 |---|---|---|
 | A person | A view, the unsigned assignments, and a what-if's diff, as a plan is read before it is applied | A query of one claim or a selection |
-| An agent that runs the loop of work without end | The store, each time new actions are written | The query `*`, as each of [the four loops](23-four-loops.md) takes what is wanted less what is there |
+| An agent that runs the loop of work without end | The store, each time new actions are written | The query `*`, as each of [the four loops](15-four-loops.md) takes what is wanted less what is there |
 
 The schedule of each is the query it runs and the leases it takes, outside the log.

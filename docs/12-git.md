@@ -84,7 +84,7 @@ Git runs the hook after each change to a branch. When the branch that `praxis.br
 
 Until `praxis work` runs, the new commit's claim is not accepted, and the earlier commit's claim is still current beside it. The revision propagates: propagation, a strategy that an agent runs outside the core, writes the propagated revision of each claim about the code, which names the new commit, and a propagated revision has no `sign`. After `praxis work`, the commit's machine has proved the new commit's claim, so the earlier one is revised, and `git-entails` has run on the propagated revision of each claim about the code.
 
-The hook writes the revision and runs no machine. So after a commit, run [`propagate-claim` and `propagate-revise`](18-command-line.md#propagate-claim-and-propagate-revise), which write the propagated revision of each claim about the code and its `revise`, and then [`praxis work`](07-working.md), which runs the commit's machine and then `git-entails`:
+The hook writes the revision and runs no machine. So after a commit, run [`propagate-claim` and `propagate-revise`](21-command-line.md#propagate-claim-and-propagate-revise), which write the propagated revision of each claim about the code and its `revise`, and then [`praxis work`](07-working.md), which runs the commit's machine and then `git-entails`:
 
 ```sh
 $PREFIX/libexec/praxis/propagate-claim --store <store>
@@ -94,7 +94,7 @@ praxis work --store <store>
 
 The hook writes the new tip's claim with `praxis claim` and then the revision with `praxis revise`, and nothing else. If the earlier tip's claim is not in the store, `praxis revise` refuses the revision, the hook prints the refusal, and git keeps the commit; the new tip's claim stays in the store and revises nothing. After a branch moves back to a commit it was at before, both commits' claims are current in an agent's view, as SPEC states of [a restatement](../SPEC.md#revised-and-current).
 
-[Revisions](09-revisions.md#a-claim-about-code-as-the-code-changes) shows what an agent sees as the branch moves.
+[Revisions](08-revisions.md#a-claim-about-code-as-the-code-changes) shows what an agent sees as the branch moves.
 
 ## After an upgrade of Praxis
 

@@ -66,7 +66,7 @@ The session reports each contradiction with the statements that cannot all be tr
 
 ## What to read next
 
-- [Ingesting a document](11-ingest.md): what the session wrote, and the same steps on a sample without a session.
+- [Ingesting a document](10-ingest.md): what the session wrote, and the same steps on a sample without a session.
 - [Claims and the graph](04-the-graph.md): the claims in a store, and how one claim follows from others.
 - [A first store](03-first-store.md): the command line, from a first claim to a machine of one line.
 - [How Praxis reads a store](06-reading.md): accepted, contested, a contradiction, and named views.

@@ -26,4 +26,4 @@ In a session of Claude Code, one line installs the plugin:
 /plugin install praxis --marketplace sunyang713/praxis
 ```
 
-[Claude Code and Codex](../docs/12-agents.md) gives the commands for a shell and for Codex.
+[Claude Code and Codex](../docs/11-agents.md) gives the commands for a shell and for Codex.

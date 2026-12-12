@@ -58,7 +58,7 @@ SPEC names these strategies for each loop:
 - Assigning: the agent's own choice of which machine to assign to which claim.
 - Work: the agent's query, which selects the unsigned assignments that the agent works.
 
-Propagation is one strategy in two loops, claiming and revising, and the two loops have only the store in common: the program `propagate-claim` writes the propagated revisions, and the program `propagate-revise` writes their `revise` actions. [Revisions](09-revisions.md#the-work-a-revision-starts) states its properties, and [Levels and strategies](24-levels-and-strategies.md) describes the level and how an agent chooses among strategies for claiming.
+Propagation is one strategy in two loops, claiming and revising, and the two loops have only the store in common: the program `propagate-claim` writes the propagated revisions, and the program `propagate-revise` writes their `revise` actions. [Revisions](08-revisions.md#the-work-a-revision-starts) states its properties, and [Levels and strategies](17-levels-and-strategies.md) describes the level and how an agent chooses among strategies for claiming.
 
 A wrong or incomplete strategy can leave a claim unwritten or not accepted, and it never makes a claim accepted: a claim is accepted only when a machine that the agent trusts proves it under a key that the agent trusts, or when it follows.
 
@@ -144,13 +144,13 @@ b ──► ({b}, c) ──┼──► c
 g ──► ({g}, c) ──┘
 ```
 
-[Where a new claim joins](08-joining.md) gives the commands for one pair, and [Levels and strategies](24-levels-and-strategies.md) describes level 2, at which every pair of claims in the store is paired.
+[Where a new claim joins](16-joining.md) gives the commands for one pair, and [Levels and strategies](17-levels-and-strategies.md) describes level 2, at which every pair of claims in the store is paired.
 
 An agent's writing accepts nothing: a claim that it writes is accepted only when a machine assigned to it proves it. So a person, a model's session, and a script write alike, and a wrong proposal is a claim that stays not accepted.
 
 ## The loop of revising
 
-A `revise` writes one action, which names a revision and each claim or machine that it revises. The core writes nothing else. A strategy for revising writes the revisions that an agent wants: propagation writes, for each propagated revision, a `revise` in which the propagated revision revises the claim that names the revised claim, and by that `revise` the assignments of that claim apply to the propagated revision. An agent that tracks a source writes each later version of the source as a revision of the earlier one. [Giving up a claim](25-giving-up-a-claim.md) gives the revisions that give up a claim.
+A `revise` writes one action, which names a revision and each claim or machine that it revises. The core writes nothing else. A strategy for revising writes the revisions that an agent wants: propagation writes, for each propagated revision, a `revise` in which the propagated revision revises the claim that names the revised claim, and by that `revise` the assignments of that claim apply to the propagated revision. An agent that tracks a source writes each later version of the source as a revision of the earlier one. [Giving up a claim](19-giving-up-a-claim.md) gives the revisions that give up a claim.
 
 ## The loop of assigning
 

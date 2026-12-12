@@ -9,11 +9,11 @@ Each machine of an install is a file in `$PREFIX/libexec/praxis/`, where `$PREFI
 | Machine | Runs on | By |
 |---|---|---|
 | `entails` | A claim with premises, and a NOT | Asking a model whether the premises give the conclusion, or, for a NOT, whether the premises cannot all be true |
-| `git-commit` | A git commit's claim, once the file's bytes end with the 64 hex digits of a key's id | Computing whether that key signed the commit; [Git](13-git.md#the-commits-machine) covers the machine |
-| `git-entails` | A claim with premises, and a NOT, exactly one of whose premises is a git commit's claim | Asking a model that reads the files of the commit; [Git](13-git.md#claims-about-the-code) covers the machine |
+| `git-commit` | A git commit's claim, once the file's bytes end with the 64 hex digits of a key's id | Computing whether that key signed the commit; [Git](12-git.md#the-commits-machine) covers the machine |
+| `git-entails` | A claim with premises, and a NOT, exactly one of whose premises is a git commit's claim | Asking a model that reads the files of the commit; [Git](12-git.md#claims-about-the-code) covers the machine |
 | `oracle` | Any claim: a claim with no premises, a claim with premises, or a NOT | Asking a model whether the claim is true |
 | `solver` | A claim with premises, and a NOT | Asking a model to translate the statements into SMT-LIB, then asking the solver `z3` whether the statements can all be true, with the conclusion denied where the claim has one |
-| `what-if` | Any claim | Nothing: the machine reads nothing and proves every claim it runs on; [A what-if](10-what-if.md) covers the machine |
+| `what-if` | Any claim | Nothing: the machine reads nothing and proves every claim it runs on; [A what-if](09-what-if.md) covers the machine |
 
 `entails` and `oracle` send the model the statements alone. `oracle`'s model answers proved only when the model is sure, so `oracle` exits 1 on a claim that the model cannot tell. `solver`'s trace lists `z3`'s unsat core, the statements that cannot all be true together, and an error in the translation gives nothing to sign.
 

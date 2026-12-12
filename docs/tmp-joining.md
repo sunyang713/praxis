@@ -26,7 +26,7 @@ A rectangle is a claim with a statement, a rounded box is a claim with premises 
 
 Where no machine proves any of the three, no machine has found a relation between c and d. A claim is written before any claim names it, so a claim that joins no claim of the store stays written, and the three claims that pair it with each claim of the store stay not accepted.
 
-Writing the three claims for c and each claim of the store is the thorough check of where c joins, and the slow one. Written for every two current claims with no premises, it is level 2, the level of pairs. The fast check is [one NOT of c and the whole store](16-search.md#a-new-claim-against-the-whole-store), which finds whether c conflicts with the store's claims in two runs, is halved down to the claims that conflict, and finds no claim that c gives or that gives c. Which check an agent runs, and when, is the agent's choice, as SPEC's [The agent's own choices](../SPEC.md#the-agents-own-choices) states.
+Writing the three claims for c and each claim of the store is the thorough check of where c joins, and the slow one. Written for every two current claims with no premises, it is level 2, the level of pairs. The fast check is [one NOT of c and the whole store](18-search.md#a-new-claim-against-the-whole-store), which finds whether c conflicts with the store's claims in two runs, is halved down to the claims that conflict, and finds no claim that c gives or that gives c. Which check an agent runs, and when, is the agent's choice, as SPEC's [The agent's own choices](../SPEC.md#the-agents-own-choices) states.
 
 ## The commands
 
@@ -59,4 +59,4 @@ One new claim in a store of n claims takes 3n claims and 4n runs, at about five 
 | What c cannot be true with | `contradiction`, once c and d are both accepted |
 | Where `entails` and `solver` disagree on a NOT | `contested` |
 
-A NOT of two states that two claims are not both true. Some claims cannot all be true though every two of them can, and [the search](16-search.md) finds such claims.
+A NOT of two states that two claims are not both true. Some claims cannot all be true though every two of them can, and [the search](18-search.md) finds such claims.

@@ -90,7 +90,7 @@ A query is an s-expression, such as `'(minus current accepted)'`, or a name: `re
 
 `praxis diff` exits 1 when it prints a claim that is worse, and prints `nothing made worse` and exits 0 when no claim is.
 
-The MCP server's tools take the same named views: the tools `query` and `trust` each take a parameter `view`, the name of a named view, and a session reads in the named view `default` until a call names another. [Claude Code and Codex](12-agents.md) describes the tools.
+The MCP server's tools take the same named views: the tools `query` and `trust` each take a parameter `view`, the name of a named view, and a session reads in the named view `default` until a call names another. [Claude Code and Codex](11-agents.md) describes the tools.
 
 ## The strategy programs
 
@@ -117,7 +117,7 @@ $ level --check 1 2 3
 3 px-1 px-2 px-3
 ```
 
-The number of lines that begin with `2 ` is the count of pairs that lack a claim. [Levels and strategies](24-levels-and-strategies.md) gives what is true of a level.
+The number of lines that begin with `2 ` is the count of pairs that lack a claim. [Levels and strategies](17-levels-and-strategies.md) gives what is true of a level.
 
 ### propagate-claim and propagate-revise
 

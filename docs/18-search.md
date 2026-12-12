@@ -1,6 +1,6 @@
 # The search for a NOT of three or more
 
-A NOT, a claim with premises and no conclusion, states that its premises are not all true, and a NOT of two states that two claims are not both true. Some claims cannot all be true though every two of them can, such as "every deploy to production needs two approvals", "a rollback is a deploy to production", and "a rollback needs no approval", and only a NOT of the three states their conflict. The agent that searches writes one NOT over many claims. Where a machine proves that NOT, the agent halves the NOT's premises to a smaller NOT, then assigns that NOT under the person's key. The search is a narrowing: it writes fewer claims than a level, it writes NOTs only, and nothing checks what it left. [Levels and strategies](24-levels-and-strategies.md#narrowings) compares the two.
+A NOT, a claim with premises and no conclusion, states that its premises are not all true, and a NOT of two states that two claims are not both true. Some claims cannot all be true though every two of them can, such as "every deploy to production needs two approvals", "a rollback is a deploy to production", and "a rollback needs no approval", and only a NOT of the three states their conflict. The agent that searches writes one NOT over many claims. Where a machine proves that NOT, the agent halves the NOT's premises to a smaller NOT, then assigns that NOT under the person's key. The search is a narrowing: it writes fewer claims than a level, it writes NOTs only, and nothing checks what it left. [Levels and strategies](17-levels-and-strategies.md#narrowings) compares the two.
 
 ```mermaid
 flowchart LR
@@ -72,7 +72,7 @@ The deploy policy in [`sample/`](../sample), with the two propositions added tha
 | 6 | A and N, the pair's NOT, already run | not proved | not proved | no |
 | 7 | R and N, the pair's NOT, already run | not proved | not proved | no |
 
-Halving returned A, R, and N in seven checks. Three of the seven were NOTs of pairs that pairing the propositions had already run, so four checks were new runs. `solver` proved none of the seven NOTs. `solver`'s translation, which is faithful to the words, states each rule for every rollback, and `z3` satisfies all three rules in a world with no rollback. `entails` reads a policy for rollbacks as a policy under which rollbacks happen, and proved the NOT. So one trusted machine proved the NOT found and the other did not, and the NOT is contested, and [Two machines on one claim](17-two-machines.md) shows how to read a contested NOT.
+Halving returned A, R, and N in seven checks. Three of the seven were NOTs of pairs that pairing the propositions had already run, so four checks were new runs. `solver` proved none of the seven NOTs. `solver`'s translation, which is faithful to the words, states each rule for every rollback, and `z3` satisfies all three rules in a world with no rollback. `entails` reads a policy for rollbacks as a policy under which rollbacks happen, and proved the NOT. So one trusted machine proved the NOT found and the other did not, and the NOT is contested, and [Two machines on one claim](20-two-machines.md) shows how to read a contested NOT.
 
 ## The next conflict
 
@@ -82,7 +82,7 @@ Assign the NOT found to `solver` and to `entails` under the person's key, with `
 
 The search also checks one new claim c against every claim in the store, as a person compares a new fact with everything the person knows at once and looks closer only where something seems wrong. Check the NOT of c and every current claim with no premises, other than a document, as [A check](#a-check) gives it. If the check does not pass, neither machine found a conflict, in two runs. If it passes, halve, with c in every half: `find(c, the store's claims)` returns the claims that make a smaller NOT with c, and the NOT of c and those claims is the conflict to assign under the person's key.
 
-The check finds no claim that c gives or that gives c, which only [the three claims of each pair](08-joining.md) find, and a machine given many premises can miss a conflict that it proves in a pair. The machine cases in [`machines/eval/`](../machines/eval) measure the second, each case run five times:
+The check finds no claim that c gives or that gives c, which only [the three claims of each pair](16-joining.md) find, and a machine given many premises can miss a conflict that it proves in a pair. The machine cases in [`machines/eval/`](../machines/eval) measure the second, each case run five times:
 
 | Case | Premises | `entails`, right of 5 | `solver`, right of 5 |
 |---|---|---|---|

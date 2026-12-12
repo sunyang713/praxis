@@ -34,9 +34,9 @@ SPEC's section on [a source of prose](../SPEC.md#a-source-of-prose) states the d
 | A proposition | One thing the document states, standing alone | It does not follow from accepted claims, such as the document under a what-if, and no machine that an agent assigns to it proves it |
 | `{document} ⇒ proposition`, one for each | The document states the proposition | The document does not state the proposition |
 | `{every proposition} ⇒ document` | The propositions state all that the document states | The propositions leave something out, and the machine's trace lists what |
-| Three claims for each pair of a proposition and a claim of the store | [Where the proposition joins the store](08-joining.md) | No machine proves any of the three |
+| Three claims for each pair of a proposition and a claim of the store | [Where the proposition joins the store](16-joining.md) | No machine proves any of the three |
 
-The document's claim has the SHA-256 of the document's bytes as its id, so `git show <commit>:<path> | shasum -a 256` prints the id of a file's claim at any commit. An agent writes a later version as a revision of the earlier bytes. The revision propagates: propagation, a strategy that the programs [`propagate-claim` and `propagate-revise`](18-command-line.md#propagate-claim-and-propagate-revise) run, writes the propagated revision of each `{document} ⇒ proposition`, with the later version as its premise, and a proposition that the later version drops stops following. It also writes the propagated revision of `{every proposition} ⇒ document`, with the later version as its conclusion; where the later version states more than the propositions do, a machine does not prove that claim, and the agent writes the propositions that the later version adds and a claim that gives the later version from all of its propositions.
+The document's claim has the SHA-256 of the document's bytes as its id, so `git show <commit>:<path> | shasum -a 256` prints the id of a file's claim at any commit. An agent writes a later version as a revision of the earlier bytes. The revision propagates: propagation, a strategy that the programs [`propagate-claim` and `propagate-revise`](21-command-line.md#propagate-claim-and-propagate-revise) run, writes the propagated revision of each `{document} ⇒ proposition`, with the later version as its premise, and a proposition that the later version drops stops following. It also writes the propagated revision of `{every proposition} ⇒ document`, with the later version as its conclusion; where the later version states more than the propositions do, a machine does not prove that claim, and the agent writes the propositions that the later version adds and a claim that gives the later version from all of its propositions.
 
 ## Running it on the sample
 
@@ -55,7 +55,7 @@ The make target `ingest` adds the what-if machine, `entails`, and `solver` to th
 - The NOT of the weekday rule and the Saturday deploy is proved by both machines, so both claims are in a contradiction.
 - Every other pair's NOT is not proved.
 
-The rule that every deploy needs two approvals, the rule that a rollback is a deploy, and the rule that a rollback needs no approval cannot all be true, though every two of them can, so only a NOT of the three states their conflict. [The search](16-search.md) finds that NOT. The make target `ingest` does not run the search, because each check of the search depends on the result of the check before it; a session with the skill `ingest` runs the search.
+The rule that every deploy needs two approvals, the rule that a rollback is a deploy, and the rule that a rollback needs no approval cannot all be true, though every two of them can, so only a NOT of the three states their conflict. [The search](18-search.md) finds that NOT. The make target `ingest` does not run the search, because each check of the search depends on the result of the check before it; a session with the skill `ingest` runs the search.
 
 ## Running it with Claude Code
 

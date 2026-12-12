@@ -31,7 +31,7 @@ The drawing is the set {a, b, c} at level 3, as SPEC draws it: each letter is a 
 | 3 | 4: the drawing above | n³ |
 | k | k + 1 | nᵏ |
 
-Level 1 is the NOT of each claim alone, which a machine proves when it finds the claim untrue: SPEC's refutation. Level 2 is pairing, which [Reconciliation: the four loops](23-four-loops.md#the-loop-of-claiming) draws, and [Where a new claim joins](08-joining.md) gives its commands. Every level asks a valid question, and an agent stops at a level because of cost: a strategy for level k writes about nᵏ claims for n claims, and each claim written is work for each machine assigned to it.
+Level 1 is the NOT of each claim alone, which a machine proves when it finds the claim untrue: SPEC's refutation. Level 2 is pairing, which [Reconciliation: the four loops](15-four-loops.md#the-loop-of-claiming) draws, and [Where a new claim joins](16-joining.md) gives its commands. Every level asks a valid question, and an agent stops at a level because of cost: a strategy for level k writes about nᵏ claims for n claims, and each claim written is work for each machine assigned to it.
 
 ## A strategy for a level
 
@@ -50,7 +50,7 @@ $PREFIX/libexec/praxis/level 1 2
 $PREFIX/libexec/praxis/level --check 1 2
 ```
 
-The check prints nothing and exits 0 until the current claims with no premises change, as when a statement arrives and the levels have new sets to write. [The command line](18-command-line.md#level) gives every option.
+The check prints nothing and exits 0 until the current claims with no premises change, as when a statement arrives and the levels have new sets to write. [The command line](21-command-line.md#level) gives every option.
 
 Which machines run on the claims of a level is a choice of the loop of assigning: any machine may be assigned to any claim. A wrong or incomplete strategy can leave a claim unwritten or not accepted, and it never makes a claim accepted.
 
@@ -58,16 +58,16 @@ Which machines run on the claims of a level is a choice of the loop of assigning
 
 A narrowing writes fewer claims than a level, and which narrowing to use, if any, is also the agent's choice. Nothing checks what a narrowing left, so a narrowing finds some of what a level finds, at a lower cost. Each item names a narrowing, what it writes, and what it leaves unwritten:
 
-- [Pairing one new claim](08-joining.md) with each current claim with no premises writes the three claims of each pair that contains the new claim. It leaves the pairs of two earlier claims.
-- [One NOT of a new claim and the store](16-search.md#a-new-claim-against-the-whole-store) writes one NOT, for the search, under a key kept for the search. It leaves every claim that the new claim gives or that gives it, and a conflict that a machine misses among many premises.
-- [Halving a NOT](16-search.md#halving) accepted under the search's key writes NOTs only, each smaller than the one before. It leaves each NOT that the search does not reach; running the search again without one premise of each NOT found finds another NOT, but not every one.
+- [Pairing one new claim](16-joining.md) with each current claim with no premises writes the three claims of each pair that contains the new claim. It leaves the pairs of two earlier claims.
+- [One NOT of a new claim and the store](18-search.md#a-new-claim-against-the-whole-store) writes one NOT, for the search, under a key kept for the search. It leaves every claim that the new claim gives or that gives it, and a conflict that a machine misses among many premises.
+- [Halving a NOT](18-search.md#halving) accepted under the search's key writes NOTs only, each smaller than the one before. It leaves each NOT that the search does not reach; running the search again without one premise of each NOT found finds another NOT, but not every one.
 - Leaving a source's own claim out of pairing writes the pairs of the source's propositions. It leaves the pairs of the source's claim.
 
 Two narrowings are sound by logic, and an agent may write fewer claims by them: once ({a, b}, none) is accepted, every NOT of a larger set that contains a and b is true and need not be written; and once ({a}, c) is accepted, ({a, x}, c) is true for every x.
 
 ## Propagation
 
-Propagation is the strategy that gives each claim that names a revised claim a revision of its own. It is one strategy in two loops, and its two halves have only the store in common. For claiming, the program `propagate-claim` writes, for every claim that names a claim with a revision, as a premise or as its conclusion, and that no claim revises, a propagated revision: a new claim with the revision in that claim's place. For revising, the program `propagate-revise` writes a `revise` in which each propagated revision revises the claim that names the revised claim. [Revisions](09-revisions.md#the-work-a-revision-starts) states its properties, and [Giving up a claim](25-giving-up-a-claim.md) gives the one case in which a revision does not propagate: a NOT that revises one of its own premises.
+Propagation is the strategy that gives each claim that names a revised claim a revision of its own. It is one strategy in two loops, and its two halves have only the store in common. For claiming, the program `propagate-claim` writes, for every claim that names a claim with a revision, as a premise or as its conclusion, and that no claim revises, a propagated revision: a new claim with the revision in that claim's place. For revising, the program `propagate-revise` writes a `revise` in which each propagated revision revises the claim that names the revised claim. [Revisions](08-revisions.md#the-work-a-revision-starts) states its properties, and [Giving up a claim](19-giving-up-a-claim.md) gives the one case in which a revision does not propagate: a NOT that revises one of its own premises.
 
 ## Writing no level
 

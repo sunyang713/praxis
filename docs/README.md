@@ -34,35 +34,35 @@ Each page of fundamentals explains one part of Praxis that every later page uses
 - 05 [Machines](05-machines.md): the machines that Praxis installs, trusting and assigning one, a machine of your own, and a changed machine.
 - 06 [How Praxis reads a store](06-reading.md): the log, keys, the function `view`, named views, what accepted and contested mean, and two agents' views of one log.
 - 07 [Doing the work](07-working.md): the loop of work, and proving a claim yourself.
-- 09 [Revisions](09-revisions.md): a revision, revised and current claims, the work a revision starts, a claim about code as the code changes, and what a change made worse.
-- 10 [A what-if](10-what-if.md): what would follow if a claim or a revision were accepted, read in a second named view.
+- 09 [Revisions](08-revisions.md): a revision, revised and current claims, the work a revision starts, a claim about code as the code changes, and what a change made worse.
+- 10 [A what-if](09-what-if.md): what would follow if a claim or a revision were accepted, read in a second named view.
 
 ### Guides
 
 Each guide gives the steps of one task.
 
-- 11 [Ingesting a document](11-ingest.md): a document's bytes as one claim, its propositions checked against it both ways, and its contradictions under a what-if.
-- 12 [Claude Code and Codex](12-agents.md): the MCP server and the plugin's skills.
-- 13 [Git](13-git.md): a commit as a claim, the commit's machine, `git-entails`, and git's hook.
-- 14 [Writing a machine](14-writing-a-machine.md): the context that a machine reads on standard input, the trace that it writes on standard error, and its exit code, with a machine that computes and one that asks a model.
-- 15 [Writing a skill](15-writing-a-skill.md): a `SKILL.md`, what a skill may do, and the plugin's skills.
+- 11 [Ingesting a document](10-ingest.md): a document's bytes as one claim, its propositions checked against it both ways, and its contradictions under a what-if.
+- 12 [Claude Code and Codex](11-agents.md): the MCP server and the plugin's skills.
+- 13 [Git](12-git.md): a commit as a claim, the commit's machine, `git-entails`, and git's hook.
+- 14 [Writing a machine](13-writing-a-machine.md): the context that a machine reads on standard input, the trace that it writes on standard error, and its exit code, with a machine that computes and one that asks a model.
+- 15 [Writing a skill](14-writing-a-skill.md): a `SKILL.md`, what a skill may do, and the plugin's skills.
 
 ## The second order: strategies
 
 In SPEC's terms, a strategy is what an agent wants of a relation: a function from the store's relations to what one of the four loops writes. Each strategy is a program or a skill outside the core, and each agent chooses its own strategies, as SPEC's [The agent's own choices](../SPEC.md#the-agents-own-choices) states.
 
-- 23 [Reconciliation: the four loops](23-four-loops.md): the loops of claiming, revising, assigning, and work, each of which compares what an agent wants of one relation with what the store contains and writes the difference; strategies; the two ways a claim comes to be.
-- 08 [Where a new claim joins](08-joining.md): three claims for each pair of a new claim and a claim of the store, which find what the new claim gives, what gives the new claim, and which claims cannot all be true with the new claim.
-- 24 [Levels and strategies](24-levels-and-strategies.md): the k + 1 claims of a set of k, the property at level k, narrowings, and propagation.
-- 16 [The search for a NOT of three or more](16-search.md): a NOT over many claims, worked under a separate key for the search and halved until no claim can be left out of it, provided that the machine proves every true NOT; and one NOT of a new claim and the whole store, the fast check of where the new claim joins.
-- 25 [Giving up a claim](25-giving-up-a-claim.md): a correction, a NOT that revises one of its premises, a denial or doubt, and a `sign` of exit 1 by your own machine.
-- 17 [Two machines on one claim](17-two-machines.md): `entails` and `solver` on each NOT, where they disagree, and comparing a machine with its revision.
+- 23 [Reconciliation: the four loops](15-four-loops.md): the loops of claiming, revising, assigning, and work, each of which compares what an agent wants of one relation with what the store contains and writes the difference; strategies; the two ways a claim comes to be.
+- 08 [Where a new claim joins](16-joining.md): three claims for each pair of a new claim and a claim of the store, which find what the new claim gives, what gives the new claim, and which claims cannot all be true with the new claim.
+- 24 [Levels and strategies](17-levels-and-strategies.md): the k + 1 claims of a set of k, the property at level k, narrowings, and propagation.
+- 16 [The search for a NOT of three or more](18-search.md): a NOT over many claims, worked under a separate key for the search and halved until no claim can be left out of it, provided that the machine proves every true NOT; and one NOT of a new claim and the whole store, the fast check of where the new claim joins.
+- 25 [Giving up a claim](19-giving-up-a-claim.md): a correction, a NOT that revises one of its premises, a denial or doubt, and a `sign` of exit 1 by your own machine.
+- 17 [Two machines on one claim](20-two-machines.md): `entails` and `solver` on each NOT, where they disagree, and comparing a machine with its revision.
 
 ## Reference
 
 The reference lists every command and option.
 
-- 18 [The command line](18-command-line.md): every command, and how a command finds its store, named view, and key.
+- 18 [The command line](21-command-line.md): every command, and how a command finds its store, named view, and key.
 
 The folder [core/vectors/](../core/vectors) contains claims and signed actions, each in a file named by its id, the SHA-256 of the file's bytes, and the folder's `key.pub` is the key that signed the actions.
 
@@ -70,10 +70,10 @@ The folder [core/vectors/](../core/vectors) contains claims and signed actions, 
 
 Each background page works one example through, or gives the cases and the literature behind the design.
 
-- 19 [The fleet sample](19-fleet.md): a larger store, a change to it, and the diff.
-- 20 [A change in the fleet](20-change.md): the same change in SPEC's words, step by step, with its diff, its provenance, and what an interface shows.
-- 21 [Case studies](21-case-studies.md): the graph of claims in law, medicine, accounting, deploys, sources, and a tracker.
-- 22 [Prior art](22-prior-art.md): the results from logic, provenance, and distributed systems that the design uses.
+- 19 [The fleet sample](22-fleet.md): a larger store, a change to it, and the diff.
+- 20 [A change in the fleet](23-change.md): the same change in SPEC's words, step by step, with its diff, its provenance, and what an interface shows.
+- 21 [Case studies](24-case-studies.md): the graph of claims in law, medicine, accounting, deploys, sources, and a tracker.
+- 22 [Prior art](25-prior-art.md): the results from logic, provenance, and distributed systems that the design uses.
 
 ## Words
 
@@ -93,16 +93,16 @@ Each word below has one meaning on every page, the meaning that [SPEC's words](.
 - [Action](06-reading.md#the-log): one entry of a store's log, of one of five types: `claim`, `revise`, `assign`, `withdraw`, or `sign`.
 - [Key](06-reading.md#the-log): the SSH key that signs an action.
 - [Agent](06-reading.md): a person, a model's session, or a script that signs actions with a key. A machine is never an agent.
-- [Interface](12-agents.md): the command line, the terminal interface, the MCP server, or a script, through which an agent writes and reads a store.
+- [Interface](11-agents.md): the command line, the terminal interface, the MCP server, or a script, through which an agent writes and reads a store.
 
 ### Machines and work
 
 - [Machine](05-machines.md): an executable that, run on a claim, exits 0 when it proves the claim and 1 when it does not.
-- [Exit](14-writing-a-machine.md#the-exit): what a `sign` records of a run: 0, the machine proved the claim, or 1, it did not.
+- [Exit](13-writing-a-machine.md#the-exit): what a `sign` records of a run: 0, the machine proved the claim, or 1, it did not.
 - [Assignment](05-machines.md#assigning-a-machine): a claim and a machine that is to run on it, from an `assign` that no `withdraw` has ended.
 - [Unsigned](07-working.md#the-loop-of-work): an assignment whose machine has no `sign` on its claim yet.
 - [Work](07-working.md): one run of a machine on a claim. Proved is what the run did, the same for every agent.
-- [The what-if machine](10-what-if.md): a machine that reads nothing and proves every claim it runs on.
+- [The what-if machine](09-what-if.md): a machine that reads nothing and proves every claim it runs on.
 
 ### A view
 
@@ -115,16 +115,16 @@ Each word below has one meaning on every page, the meaning that [SPEC's words](.
 
 ### Change
 
-- [Revision](09-revisions.md): a claim or a machine that a `revise` action names first, with each claim or machine that it revises.
-- [Revised and current](09-revisions.md#revised-and-current): a claim that a revision revises, and a claim that is not revised.
-- [Propagation](09-revisions.md#the-work-a-revision-starts): the strategy that gives each claim that names a revised claim a revision of its own, a propagated revision.
-- [Diff and provenance](09-revisions.md#what-a-change-made-worse): the claims that are worse in one view than in another, and the accepted claims under a claim, down to the claims that a machine proved.
+- [Revision](08-revisions.md): a claim or a machine that a `revise` action names first, with each claim or machine that it revises.
+- [Revised and current](08-revisions.md#revised-and-current): a claim that a revision revises, and a claim that is not revised.
+- [Propagation](08-revisions.md#the-work-a-revision-starts): the strategy that gives each claim that names a revised claim a revision of its own, a propagated revision.
+- [Diff and provenance](08-revisions.md#what-a-change-made-worse): the claims that are worse in one view than in another, and the accepted claims under a claim, down to the claims that a machine proved.
 
 ### Strategies
 
-- [Loop](23-four-loops.md): an agent's comparison of what it wants of one relation with what the store contains, written as that relation's actions. There are four: claiming, revising, assigning, and work. SPEC calls their form reconciliation.
-- [Strategy](23-four-loops.md#strategies): what an agent wants of a relation, named by its loop.
-- [Level](24-levels-and-strategies.md): at level k, every set of k current claims with no premises has its k + 1 claims with premises.
+- [Loop](15-four-loops.md): an agent's comparison of what it wants of one relation with what the store contains, written as that relation's actions. There are four: claiming, revising, assigning, and work. SPEC calls their form reconciliation.
+- [Strategy](15-four-loops.md#strategies): what an agent wants of a relation, named by its loop.
+- [Level](17-levels-and-strategies.md): at level k, every set of k current claims with no premises has its k + 1 claims with premises.
 
 ## The diagrams
 

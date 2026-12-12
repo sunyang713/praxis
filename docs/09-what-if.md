@@ -44,7 +44,7 @@ Capacity is 100,000
 
 The diff is the what-if's result. Your own named view does not trust the what-if's key, so your own view shows the what-if's revision as one more claim that is not accepted, and the claim that the revision would revise stays current and accepted.
 
-In the named view `what-if`, the assignments of the revised claim apply to the revision too, so `praxis work --view what-if` runs each of them on the revision. If your own machine is among them, it asks you at the terminal. The what-if's revision propagates to the claims that name the revised claim, under the what-if's key, as [Revisions](09-revisions.md#the-work-a-revision-starts) describes. `propagate-claim` and `propagate-revise` pass `--key` and `--view` to each command they run, so the claims and the `revise` actions they write are the what-if key's, and they read in the named view `what-if`, where the what-if key's `revise` counts:
+In the named view `what-if`, the assignments of the revised claim apply to the revision too, so `praxis work --view what-if` runs each of them on the revision. If your own machine is among them, it asks you at the terminal. The what-if's revision propagates to the claims that name the revised claim, under the what-if's key, as [Revisions](08-revisions.md#the-work-a-revision-starts) describes. `propagate-claim` and `propagate-revise` pass `--key` and `--view` to each command they run, so the claims and the `revise` actions they write are the what-if key's, and they read in the named view `what-if`, where the what-if key's `revise` counts:
 
 ```sh
 $PREFIX/libexec/praxis/propagate-claim --key ~/.config/praxis/what-if-key --view what-if

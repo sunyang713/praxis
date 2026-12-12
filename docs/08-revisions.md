@@ -55,7 +55,7 @@ flowchart LR
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-The two diagrams are the capacity claims of [the fleet sample](19-fleet.md) before and after "The fleet has 10 nodes" revises "The fleet has 100 nodes", drawn by a test from the sample's store. Propagation writes px-11, the propagated revision of px-5, with the new fleet size in the place of px-1, and the calculator does not prove px-11. The calculator's proof of px-5 still counts, but px-5's premise px-1 is revised, so px-5 no longer gives px-4, and the fleet's capacity no longer follows. Green is accepted, gray is not accepted, gray with a dashed border is revised, and a dotted arrow points from a revised claim to the claim that revises it.
+The two diagrams are the capacity claims of [the fleet sample](22-fleet.md) before and after "The fleet has 10 nodes" revises "The fleet has 100 nodes", drawn by a test from the sample's store. Propagation writes px-11, the propagated revision of px-5, with the new fleet size in the place of px-1, and the calculator does not prove px-11. The calculator's proof of px-5 still counts, but px-5's premise px-1 is revised, so px-5 no longer gives px-4, and the fleet's capacity no longer follows. Green is accepted, gray is not accepted, gray with a dashed border is revised, and a dotted arrow points from a revised claim to the claim that revises it.
 
 ## Writing a revision
 
@@ -93,7 +93,7 @@ Propagation is a strategy, which an agent runs outside the core, and it keeps tw
 
 Propagation reads the `revise` actions, in `revises`, and not which claims are revised, so a candidate's propagated revisions are written before the candidate is accepted. Every assignment of the claim that a propagated revision revises applies to the propagated revision by that `revise`, and the propagated revision has no `sign` yet, so `praxis work` runs each of those machines on it.
 
-Two programs, which `make install` puts in `$PREFIX/libexec/praxis/`, run the strategy, one for each loop: `propagate-claim` writes the propagated revisions, and then `propagate-revise` writes their `revise` actions. [The command line](18-command-line.md#propagate-claim-and-propagate-revise) gives their options:
+Two programs, which `make install` puts in `$PREFIX/libexec/praxis/`, run the strategy, one for each loop: `propagate-claim` writes the propagated revisions, and then `propagate-revise` writes their `revise` actions. [The command line](21-command-line.md#propagate-claim-and-propagate-revise) gives their options:
 
 ```sh
 praxis claim "The fleet has 10 nodes"
@@ -105,11 +105,11 @@ praxis work
 
 Until propagation runs, a claim that followed through the revised claim no longer follows and is not accepted. So a strategy that has not run leaves work to do, and never a false acceptance.
 
-A propagated revision with the revision as its conclusion states that the same premises give the revision, and a machine proves that or does not. Where a machine does not prove a propagated revision, an agent writes a revision of its conclusion, as "capacity is 10,000" revises "capacity is 100,000" in [A change in the fleet](20-change.md), and the change continues to the next claim. The change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.
+A propagated revision with the revision as its conclusion states that the same premises give the revision, and a machine proves that or does not. Where a machine does not prove a propagated revision, an agent writes a revision of its conclusion, as "capacity is 10,000" revises "capacity is 100,000" in [A change in the fleet](23-change.md), and the change continues to the next claim. The change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.
 
 ## A claim about code as the code changes
 
-A claim about code has as its premise the commit at which a machine proved the claim, so a new commit makes the claim work to do again. The claim "In the repository at `/path/to/praxis`, the function `run` takes a lease" is the conclusion of a claim with premises whose one premise is commit A, stated as the bytes that git hashes for the commit. The commit's machine, which proves a commit that one key signed, runs on the premise, and `git-entails` runs on the claim with premises. [Git](13-git.md) covers both machines.
+A claim about code has as its premise the commit at which a machine proved the claim, so a new commit makes the claim work to do again. The claim "In the repository at `/path/to/praxis`, the function `run` takes a lease" is the conclusion of a claim with premises whose one premise is commit A, stated as the bytes that git hashes for the commit. The commit's machine, which proves a commit that one key signed, runs on the premise, and `git-entails` runs on the claim with premises. [Git](12-git.md) covers both machines.
 
 | Event | Actions written | Does the claim about `run` follow? |
 |---|---|---|
@@ -135,4 +135,4 @@ Capacity is 100,000
   provenance: The fleet has 100 nodes (accepted by 09049738) · px-3 (accepted by 09049738)
 ```
 
-The provenance lists each claim under the one printed, down to the claims that have a `sign` of exit 0 that counts in your view, and names the machine of each such `sign`. A claim with premises appears as its number in the store. When nothing is made worse, `praxis diff` prints `nothing made worse` and exits 0. [The command line](18-command-line.md#reading) lists the forms of `praxis diff`, and [the fleet sample](19-fleet.md) shows one from start to end.
+The provenance lists each claim under the one printed, down to the claims that have a `sign` of exit 0 that counts in your view, and names the machine of each such `sign`. A claim with premises appears as its number in the store. When nothing is made worse, `praxis diff` prints `nothing made worse` and exits 0. [The command line](21-command-line.md#reading) lists the forms of `praxis diff`, and [the fleet sample](22-fleet.md) shows one from start to end.

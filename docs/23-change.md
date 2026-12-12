@@ -1,6 +1,6 @@
 # A change in the fleet
 
-A person revises a fleet's size from 100 nodes to 10. Step by step, in the words of [SPEC](../SPEC.md), each revision propagates, a calculator proves or does not prove each propagated revision, and the diff of the store before and after names what the change broke, with the person's revision as the cause. [The fleet sample](19-fleet.md) runs the same change at the command line.
+A person revises a fleet's size from 100 nodes to 10. Step by step, in the words of [SPEC](../SPEC.md), each revision propagates, a calculator proves or does not prove each propagated revision, and the diff of the store before and after names what the change broke, with the person's revision as the cause. [The fleet sample](22-fleet.md) runs the same change at the command line.
 
 ## The change
 
@@ -13,7 +13,7 @@ The fleet's graph has five claims with statements and two claims with premises, 
 
 The agent that reads the store trusts both machines, the person's key, and the key of a second agent. The second agent runs the calculator on each claim assigned to the calculator that has no `sign` from the calculator yet and whose premises are all accepted, and signs each exit, 0 or 1.
 
-Each of t0 to t3 is the store after the actions of that step, and at each step accepted is read among the current claims, the claims that are not revised. Propagation is a strategy that an agent runs outside the core, such as with the programs [`propagate-claim` and `propagate-revise`](18-command-line.md#propagate-claim-and-propagate-revise); in this page an agent runs it after each revision.
+Each of t0 to t3 is the store after the actions of that step, and at each step accepted is read among the current claims, the claims that are not revised. Propagation is a strategy that an agent runs outside the core, such as with the programs [`propagate-claim` and `propagate-revise`](21-command-line.md#propagate-claim-and-propagate-revise); in this page an agent runs it after each revision.
 
 ### t0: before the change
 

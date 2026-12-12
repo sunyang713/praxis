@@ -21,7 +21,7 @@ praxis revise <the correction> --revises px-1
 praxis work
 ```
 
-Every assignment of the claim applies to the correction, so `praxis work` runs the same machines on it. Once a machine that you trust proves the correction, the claim is revised. The correction then propagates to each claim that named the claim, as [Revisions](09-revisions.md#the-work-a-revision-starts) describes: the programs [`propagate-claim` and `propagate-revise`](18-command-line.md#propagate-claim-and-propagate-revise) write each propagated revision with the correction in the claim's place, and the machines of the claim that it revises run on it.
+Every assignment of the claim applies to the correction, so `praxis work` runs the same machines on it. Once a machine that you trust proves the correction, the claim is revised. The correction then propagates to each claim that named the claim, as [Revisions](08-revisions.md#the-work-a-revision-starts) describes: the programs [`propagate-claim` and `propagate-revise`](21-command-line.md#propagate-claim-and-propagate-revise) write each propagated revision with the correction in the claim's place, and the machines of the claim that it revises run on it.
 
 ## A NOT that revises one of its premises
 
@@ -102,4 +102,4 @@ A claim with premises, such as ({a}, c), is given up in the same ways except the
 - A statement of denial or of doubt revises it. Where no claim names it as a premise, as no claim of a level does, the revision propagates to no claim.
 - A `sign` of exit 1 by a second machine leaves it contested.
 
-No level writes a NOT of a claim with premises, and a machine run on such a NOT would read no statement for that premise, since a claim with premises has no statement. [Levels and strategies](24-levels-and-strategies.md#what-is-true-of-a-level) gives the case of a statement about what gives what.
+No level writes a NOT of a claim with premises, and a machine run on such a NOT would read no statement for that premise, since a claim with premises has no statement. [Levels and strategies](17-levels-and-strategies.md#what-is-true-of-a-level) gives the case of a statement about what gives what.
