@@ -2,17 +2,21 @@
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../brand/hero-dark.svg"><img src="../brand/hero.svg" alt="Praxis: the language of knowledge and work"></picture>
 
-Two paths run through these pages. On the first, an agent writes claims, assigns machines, runs the work, and reads what is accepted, and keeps no strategy: Praxis needs none to read a store soundly, because a claim is accepted only when a machine the agent trusts proves it under a key the agent trusts, or when it follows. On the second, the agent chooses strategies, such as a level, building again, or the search, which write the claims and revisions that find what the first path leaves unasked: a conflict among accepted claims is a contradiction only once a NOT of those claims is written and proved. Read the first path in order; the second path builds on it. To start with Claude Code, read [A first session](01-first-session.md), which gives every step of a first session; to start with the command line, read [A first store](03-first-store.md). [SPEC.md](../SPEC.md) states the design.
+Praxis records claims in a store and tells you which of them are accepted. A claim is a sentence that is true or false, such as "The invoice total is 42", and a claim that is not yet accepted is a task to do. A machine is a program that runs on one claim and exits 0 when it proves the claim. You, a model's session, and a script each write claims and run machines, and each of you signs what you write with a key. In your view of the store, a claim is accepted when a machine that you trust proves it under a key that you trust, or when it follows from claims that are already accepted.
+
+The pages form two reading orders. The first order teaches you to write claims, run machines on them, and read what is accepted, and it needs no knowledge of Praxis or of logic. The second order teaches strategies. A strategy decides what an agent writes: which claims, which revisions, which machine on which claim, and which work to run. Praxis runs no strategy of its own, so the second order is for an agent that wants to find more than the first order finds, such as a contradiction among claims that each look correct.
 
 ```text
-first path    01 ─► 02 ─► 03 ─► 04 ─► 05 ─► 06 ─► 07 ─► 09 ─► 10 ─► 11 ─► 12 ─► 13 ─► 14 ─► 15
-                                                  │
-second path                                       └─► 23 ─► 08 ─► 24 ─► 16 ─► 25 ─► 17
+first order    01 ─► 02 ─► 03 ─► 04 ─► 05 ─► 06 ─► 07 ─► 09 ─► 10 ─► 11 ─► 12 ─► 13 ─► 14 ─► 15
+                                                   │
+second order                                       └─► 23 ─► 08 ─► 24 ─► 16 ─► 25 ─► 17
 ```
 
-Each number is a page, and each arrow runs from a page to the page that builds on it. The second path leaves the first after 07, the loop of work, at the four loops. The reference, 18, and the background, 19 to 22, serve both paths.
+Each number is a page, and each arrow points from a page to the page that builds on it. The second order starts after page 07, which describes the loop of work. The reference, page 18, and the background, pages 19 to 22, serve both orders.
 
-## The first path: claims, machines, and work
+To start with Claude Code, read [A first session](01-first-session.md). To start with the command line, read [A first store](03-first-store.md). [SPEC.md](../SPEC.md) states the design in full.
+
+## The first order: claims, machines, and work
 
 ### Start
 
@@ -43,9 +47,9 @@ Each guide gives the steps of one task.
 - 14 [Writing a machine](14-writing-a-machine.md): the context, the trace, and the exit, with a machine that computes and one that asks a model.
 - 15 [Writing a skill](15-writing-a-skill.md): a `SKILL.md`, what a skill may do, and the plugin's skills.
 
-## The second path: strategies
+## The second order: strategies
 
-A strategy is what an agent wants of a relation, said with its loop: a function from the store's relations to what the loop writes. Each strategy runs outside the core, and which strategies an agent keeps is the agent's own, as SPEC's [The agent's own choices](../SPEC.md#the-agents-own-choices) states.
+In SPEC's terms, a strategy is what an agent wants of a relation: a function from the store's relations to what one of the four loops writes. Each strategy is a program or a skill outside the core, and each agent chooses its own strategies, as SPEC's [The agent's own choices](../SPEC.md#the-agents-own-choices) states.
 
 - 23 [Reconciliation: the four loops](23-four-loops.md): the loops of claiming, revising, assigning, and work, each keeping one relation; strategies; the two ways a claim comes to be.
 - 08 [Where a new claim joins](08-joining.md): three claims for each pair of a new claim and a claim of the store, which find what the new claim gives, what gives the new claim, and what the new claim cannot stand with.
