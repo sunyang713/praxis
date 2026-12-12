@@ -28,7 +28,7 @@ pub fn straight(from: (f64, f64, f64, f64), to: (f64, f64, f64, f64)) -> String 
     format!("M{x1:.0} {y1:.0} L{x2:.0} {y2:.0}")
 }
 
-const CLAIM: (i64, i64) = (160, 30);
+const CLAIM: (i64, i64) = (160, 20);
 const RULE: (i64, i64) = (36, 20);
 const MARGIN: i64 = 240;
 const NEAR: usize = 6;

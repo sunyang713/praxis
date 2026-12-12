@@ -6,10 +6,10 @@ use std::error::Error;
 
 const WITH_CONCLUSION: &str = "(image (converse conclusion) *)";
 const TRAIL: usize = 12;
-const CARD: (i64, i64) = (240, 80);
-const FOCUS: (i64, i64) = (320, 150);
-const RULE: (i64, i64) = (132, 30);
-const RISE: i64 = 64;
+const CARD: (i64, i64) = (240, 100);
+const FOCUS: (i64, i64) = (320, 140);
+const RULE: (i64, i64) = (132, 20);
+const RISE: i64 = 60;
 const MARGIN: i64 = 700;
 const TONES: [&str; 5] = ["accepted", "contested", "contradiction", "open", "version"];
 

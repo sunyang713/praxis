@@ -1,14 +1,14 @@
 use praxis_core::View;
 use std::collections::{BTreeMap, BTreeSet};
 
-const ROW: i64 = 110;
+const ROW: i64 = 120;
 const GAP: f64 = 28.0;
 const CLAIM: i64 = 190;
 const RULE: i64 = 44;
 const SWEEPS: usize = 16;
 const SHELF: usize = 12;
 const WRAP: i64 = 6000;
-const SUBROW: i64 = 72;
+const SUBROW: i64 = 60;
 
 pub struct World {
     pub at: BTreeMap<String, (i64, i64)>,
