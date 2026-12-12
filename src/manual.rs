@@ -27,8 +27,11 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
     ),
     (
         "wui",
-        "[--store DIR] [--key FILE] [--port PORT]",
-        "Serves a store to a web browser on this computer, and prints the address to open. The \
+        "[--store DIR]... [--key FILE] [--port PORT]",
+        "Serves a store to a web browser on this computer, and prints the address to open. Given \
+         --store more than once, it serves each store at an address of its own, on consecutive \
+         ports from --port, and a menu at the top of each page leads to the same page of each \
+         other store. The \
          page shows the store in a named view: a count of the claims that each word of a view \
          names, such as accepted and contested, a search, and a map of the store. A row of tabs \
          at the top leads to the claims, the sources, the graph, the work, and the levels. The address names \

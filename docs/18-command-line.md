@@ -77,7 +77,7 @@ For `trust` and `distrust`, name a machine by the machine's file or hash, and a 
 | Command | Shows |
 |---|---|
 | `praxis tui` | The terminal interface, where `?` lists the keyboard shortcuts and `q` quits |
-| `praxis wui [--port PORT]` | Nothing: it serves the store to a web browser on this computer, answers only a request to 127.0.0.1 or localhost, and prints the address |
+| `praxis wui [--store DIR]... [--port PORT]` | Nothing: it serves each store to a web browser on this computer at an address of its own, answers only a request to 127.0.0.1 or localhost, and prints each address; a menu on each page leads to the other stores |
 | `praxis query [--view NAME] '<query>'` | The claims and machines a query selects, one to a line: a claim as its number, how it reads, and its statement |
 | `praxis diff [--view NAME] <action>` | The claims that are worse now than at that action: claims no longer accepted, and claims newly in a contradiction, each with its cause and its provenance |
 | `praxis diff [--view NAME] <first action> <second action>` | The same, from the store at the first action to the store at the second |

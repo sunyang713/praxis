@@ -75,11 +75,12 @@ struct Served {
     home: PathBuf,
     me: Result<crate::Person, String>,
     hosts: [String; 2],
+    stores: Arc<Vec<(PathBuf, u16)>>,
 }
 
 #[derive(Clone, Debug, Default)]
 struct Options {
-    store: Option<String>,
+    stores: Vec<String>,
     key: Option<String>,
     port: Option<String>,
 }
@@ -118,7 +119,7 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
         [flag, value, rest @ ..] if flag == "--store" => options(
             rest,
             Options {
-                store: Some(value.clone()),
+                stores: [parsed.stores.as_slice(), std::slice::from_ref(value)].concat(),
                 ..parsed
             },
         ),
@@ -137,7 +138,7 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
             },
         ),
         [] => Ok(parsed),
-        _ => Err("usage: praxis wui [--store DIR] [--key FILE] [--port PORT]".to_owned()),
+        _ => Err("usage: praxis wui [--store DIR]... [--key FILE] [--port PORT]".to_owned()),
     }
 }
 
@@ -146,41 +147,85 @@ pub fn main(args: &[String]) -> ExitCode {
         let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
         let start = env::current_dir()?;
         let options = options(args, Options::default())?;
-        let listener = TcpListener::bind((
-            "127.0.0.1",
+        let first = options
+            .port
+            .as_deref()
+            .map_or(Ok(0), str::parse::<u16>)
+            .map_err(|e| format!("--port: {e}"))?;
+        let folders: Vec<PathBuf> = if options.stores.is_empty() {
+            vec![discover(&start, &home).to_owned()]
+        } else {
             options
-                .port
-                .as_deref()
-                .map_or(Ok(0), str::parse::<u16>)
-                .map_err(|e| format!("--port: {e}"))?,
-        ))?;
-        let port = listener.local_addr()?.port();
-        let served = Arc::new(Served {
-            store: options
-                .store
-                .as_deref()
-                .map_or_else(|| discover(&start, &home).to_owned(), PathBuf::from),
-            me: options.key.as_deref().map_or_else(
+                .stores
+                .iter()
+                .map(|store| start.join(store))
+                .collect()
+        };
+        let listeners = folders
+            .iter()
+            .zip(0u16..)
+            .map(|(_, offset)| {
+                let port = if first == 0 {
+                    0
+                } else {
+                    first
+                        .checked_add(offset)
+                        .ok_or("--port: too large for this many stores")?
+                };
+                Ok(TcpListener::bind(("127.0.0.1", port))?)
+            })
+            .collect::<Result<Vec<TcpListener>, Box<dyn Error>>>()?;
+        let stores = Arc::new(
+            folders
+                .into_iter()
+                .zip(
+                    listeners
+                        .iter()
+                        .map(|listener| listener.local_addr().map(|address| address.port())),
+                )
+                .map(|(folder, port)| Ok((folder, port?)))
+                .collect::<Result<Vec<(PathBuf, u16)>, Box<dyn Error>>>()?,
+        );
+        let me = || {
+            options.key.as_deref().map_or_else(
                 || crate::person(&home),
                 |file| crate::from_key(&start.join(file)),
-            ),
-            hosts: [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
-            home,
-        });
-        println!(
-            "praxis wui: {} at http://127.0.0.1:{port}/",
-            served.store.display()
-        );
-        listener.incoming().for_each(|stream| match stream {
-            Ok(stream) => {
-                let served = Arc::clone(&served);
-                thread::spawn(move || {
-                    answer(&served, &stream).unwrap_or_else(|e| eprintln!("praxis wui: {e}"));
+            )
+        };
+        let servers: Vec<thread::JoinHandle<()>> = listeners
+            .into_iter()
+            .zip(stores.iter())
+            .map(|(listener, (store, port))| {
+                let served = Arc::new(Served {
+                    store: store.clone(),
+                    me: me(),
+                    hosts: [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
+                    home: home.clone(),
+                    stores: Arc::clone(&stores),
                 });
-            }
-            Err(e) => eprintln!("praxis wui: {e}"),
-        });
-        Ok(())
+                println!(
+                    "praxis wui: {} at http://127.0.0.1:{port}/",
+                    store.display()
+                );
+                thread::spawn(move || {
+                    listener.incoming().for_each(|stream| match stream {
+                        Ok(stream) => {
+                            let served = Arc::clone(&served);
+                            thread::spawn(move || {
+                                answer(&served, &stream)
+                                    .unwrap_or_else(|e| eprintln!("praxis wui: {e}"));
+                            });
+                        }
+                        Err(e) => eprintln!("praxis wui: {e}"),
+                    });
+                })
+            })
+            .collect();
+        servers.into_iter().try_for_each(|server| {
+            server
+                .join()
+                .map_err(|_| "a server's thread panicked".into())
+        })
     })();
     ran.map_or_else(
         |e| {
@@ -1391,24 +1436,60 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
         })
         .collect();
     let class = page.class;
-    let tabs: String = [
+    let pages = [
         ("/", ["list", "claim"], "claims"),
         ("/source", ["sources", "sources"], "sources"),
         ("/log", ["log", "log"], "the graph"),
         ("/work", ["work", "work"], "the work"),
         ("/levels", ["levels", "levels"], "levels"),
-    ]
-    .iter()
-    .map(|(path, classes, words)| {
-        let on = if classes.contains(&class) { "on" } else { "" };
-        format!(r#"<a class="{on}" href="{path}?view={named_q}{keep}">{words}</a>"#)
-    })
-    .collect();
+    ];
+    let here = pages
+        .iter()
+        .find(|(_, classes, _)| classes.contains(&class))
+        .map_or("/", |(path, ..)| *path);
+    let named = |folder: &PathBuf| {
+        folder.strip_prefix(&served.home).map_or_else(
+            |_| folder.display().to_string(),
+            |rest| format!("~/{}", rest.display()),
+        )
+    };
+    let short = |folder: &PathBuf| {
+        folder
+            .file_name()
+            .map_or_else(|| named(folder), |name| name.to_string_lossy().into_owned())
+    };
+    let store = match served.stores.as_slice() {
+        [_] => {
+            let path = escape(&named(&served.store));
+            format!(r#"<span class="store" title="{path}"><bdi dir="ltr">{path}</bdi></span>"#)
+        }
+        all => {
+            let items: String = all
+                .iter()
+                .map(|(folder, port)| {
+                    let on = if *folder == served.store { "on" } else { "" };
+                    let path = escape(&named(folder));
+                    let name = escape(&short(folder));
+                    format!(
+                        r#"<a class="{on}" href="http://127.0.0.1:{port}{here}?view={named_q}" title="{path}">{name}</a>"#
+                    )
+                })
+                .collect();
+            let path = escape(&named(&served.store));
+            let name = escape(&short(&served.store));
+            format!(
+                r#"<details class="named-views stores"><summary title="{path}"><span>store</span><b>{name}</b></summary><nav aria-label="stores">{items}</nav></details>"#
+            )
+        }
+    };
+    let tabs: String = pages
+        .iter()
+        .map(|(path, classes, words)| {
+            let on = if classes.contains(&class) { "on" } else { "" };
+            format!(r#"<a class="{on}" href="{path}?view={named_q}{keep}">{words}</a>"#)
+        })
+        .collect();
     let title = escape(&page.title);
-    let store = escape(&served.store.strip_prefix(&served.home).map_or_else(
-        |_| served.store.display().to_string(),
-        |rest| format!("~/{}", rest.display()),
-    ));
     let search = escape(page.search);
     let body = &page.body;
     let last = &seen.last;
@@ -1418,7 +1499,7 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} · Praxis</title><link rel="icon" href="/mark.svg"><style>{CSS}</style></head>
 <body class="{class}" data-last="{last}">
-<header><a class="brand" href="/?view={named_q}"><span class="mark light">{MARK}</span><span class="mark dark">{MARK_DARK}</span>Praxis</a><nav class="tabs" aria-label="tabs">{tabs}</nav><span class="store" title="{store}"><bdi dir="ltr">{store}</bdi></span>
+<header><a class="brand" href="/?view={named_q}"><span class="mark light">{MARK}</span><span class="mark dark">{MARK_DARK}</span>Praxis</a><nav class="tabs" aria-label="tabs">{tabs}</nav>{store}
 <details class="named-views"><summary title="the named view whose machines and keys the pages read with"><span>named view</span><b>{named_view}</b>{changed}</summary><nav aria-label="named views">{named_views}</nav></details>
 <form class="search" action="/" method="get"><input name="q" value="{search}" placeholder="Search the claims, or write a query  ·  press /" autocomplete="off"><input type="hidden" name="view" value="{named_view}">{hidden}</form></header>
 <nav class="tiles" aria-label="counts">{tiles}</nav>
