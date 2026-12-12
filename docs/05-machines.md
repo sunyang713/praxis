@@ -19,19 +19,19 @@ Each machine of an install is a file in `$PREFIX/libexec/praxis/`, where `$PREFI
 
 ## Trusting a machine
 
-SPEC's eighth statement says "An agent's view includes a `sign` when the agent trusts the machine that the `sign` names and the key that signed it, and that `sign` counts." The command line keeps a named view for each set of machines and keys that you trust, and a named view that you have not changed trusts your key and your own machine, the machine that asks you, and no other machine. Before a machine's first use, trust the machine by its file:
+SPEC's eighth statement says "An agent's view includes a `sign` when the agent trusts the machine that the `sign` names and the key that signed it, and that `sign` counts." The command line saves a named view for each set of machines and keys that you trust, and a named view that you have not changed trusts your key and your own machine, the machine that asks you, and no other machine. Before a machine's first use, trust the machine by its file:
 
 ```sh
 praxis trust $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/git-entails
 ```
 
-`praxis trust` prints the named view's machines and keys. Until you trust a machine in a named view, each command that reads with that named view leaves the machine out:
+`praxis trust` prints the named view's machines and keys. Until you trust a machine in a named view, each command that reads with that named view ignores the machine:
 
 - `praxis query unsigned` lists none of the machine's assignments.
 - `praxis work` does not run the machine.
 - `praxis query accepted` counts none of the machine's `sign` actions.
 
-The what-if machine proves every claim it runs on, so keep the what-if machine out of the named view that you rely on, and trust it only in a named view kept for a what-if, such as `what-if`.
+The what-if machine proves every claim it runs on, so trust the what-if machine only in a named view for a what-if, such as `what-if`, and never in the named view that you rely on.
 
 ```mermaid
 flowchart LR
@@ -46,7 +46,7 @@ flowchart LR
   classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
 ```
 
-The diagram shows one claim assigned to two machines, in the view of an agent that trusts `sum` and your key, drawn by hand. The `sign` of `sum`'s exit under your key counts, so px-3 reads accepted, in green. The `sign` of `oracle`'s exit under another agent's key counts only in the view of an agent that trusts both `oracle` and that key, and where that agent also trusts `sum` and your key, px-3 reads contested. The rectangle is a claim with a statement, the double-sided boxes are machines, the circle is you, an agent, each plain line is an assignment labeled with what the machine's run gave and the key that signed it, and the arrow labeled "trusts" runs from you to the machine you trust.
+The diagram shows one claim assigned to two machines, in the view of an agent that trusts `sum` and your key, drawn by hand. The `sign` of `sum`'s exit under your key counts, so px-3 is accepted, in green. The `sign` of `oracle`'s exit under another agent's key counts only in the view of an agent that trusts both `oracle` and that key, and where that agent also trusts `sum` and your key, px-3 is contested. The rectangle is a claim with a statement, the double-sided boxes are machines, the circle is you, an agent, each plain line is an assignment labeled with the run's result and the key that signed it, and the arrow labeled "trusts" points from you to the machine you trust.
 
 ## Assigning a machine
 
@@ -69,7 +69,7 @@ praxis assign px-1 ./mine
 
 ## A changed machine
 
-Praxis names a machine by the SHA-256 of the machine's bytes, so an edited file, or a machine's file from a later release of Praxis, is another machine. The store still contains the earlier machine, and the log still contains the earlier machine's assignments and `sign` actions. The new bytes have no assignment, so `praxis work` runs them on no claim, and prints `nothing to work` when no other assignment is ready. To carry the earlier machine's assignments forward to the new bytes, write a revision:
+Praxis names a machine by the SHA-256 of the machine's bytes, so an edited file, or a machine's file from a later release of Praxis, is another machine. The store still contains the earlier machine, and the log still contains the earlier machine's assignments and `sign` actions. The new bytes have no assignment, so `praxis work` runs them on no claim, and prints `nothing to work` when no other assignment is ready. To make the earlier machine's assignments apply to the new bytes, write a revision:
 
 ```sh
 praxis revise --machine ./mine --revises <the earlier machine's hash>
@@ -83,7 +83,7 @@ SPEC says of a machine's revision that "Nothing is grandfathered": which `sign` 
 
 | You trust | Counts | Work to do |
 |---|---|---|
-| Both, as a revision leaves a named view | Both machines' `sign` actions | The new machine is to run on every claim assigned to the earlier machine, and each such assignment reads `unsigned` until the new machine's run on the claim is signed |
+| Both, as a revision leaves each named view that trusted the earlier machine | Both machines' `sign` actions | The new machine is to run on every claim assigned to the earlier machine, and each such assignment is `unsigned` until the new machine's run on the claim is signed |
 | The earlier machine alone, after `praxis distrust <the new machine's hash>` | The earlier machine's `sign` actions | None |
 | The new machine alone, after `praxis distrust <the earlier machine's hash>` | The new machine's `sign` actions | The new machine on every claim assigned to the earlier machine |
 
