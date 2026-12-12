@@ -337,7 +337,7 @@ A `sign` is written after its work and contains none of it. The log runs no mach
 
 An `assign` names the machine on the claim when three things are true: no `withdraw` names the `assign`; its machine is the machine or one the machine revises; and its claim is the claim or one the claim revises. The check reads every `assign`, `withdraw`, and `revise` of the log, whichever key signed each, since the log reads no keys that an agent trusts.
 
-Every `sign` is under an assignment because an assignment is the one way a run is asked for. The loop of work takes the assignments that have no `sign`, a run that is wanted once is an assignment like any other, and a claim built again learns from the assignments every machine that ran on the claim it was built from.
+Every `sign` is under an assignment because an assignment is the one way a run is asked for. The loop of work takes the assignments that have no `sign`, a run that is wanted once is an assignment like any other, and a propagated revision learns from the assignments every machine that ran on the claim it revises.
 
 #### The order of a store's writes
 
@@ -499,24 +499,24 @@ An assignment is no entry and has no revision: an `assign` puts it in force and 
 
 #### The work a revision starts
 
-A revision starts work, and a change is one revision with the work it starts. The core's `revise` writes one action and builds nothing: building again is a strategy, which an agent runs outside the core (Reconciliation: the four loops).
+A revision starts work, and a change is one revision with the work it starts. The core's `revise` writes one action and nothing else: propagation is a strategy, which an agent runs outside the core (Reconciliation: the four loops).
 
-A claim is built again when it names, as a premise or as its conclusion, a claim that has a revision by a `revise` action that counts. The claim built again is a new claim with the revision in that claim's place, every such name replaced together, and nothing else changed. The strategy keeps two properties of the store, each by its own loop:
+A revision propagates. When a claim has a revision by a `revise` action that counts, each claim that names it, as a premise or as its conclusion, gets a revision of its own: a new claim with the revision in that claim's place, every such name replaced together, and nothing else changed. That new claim is a propagated revision, and it is a revision, so it propagates in turn. Propagation keeps two properties of the store, each by its own loop:
 
 | Loop | Property | Writes |
 |---|---|---|
-| claiming | every claim that names a claim with a revision, and that no claim revises, has its claim built again | `claim` |
-| revising | every claim built again revises the claim it was built from | `revise` |
+| claiming | every claim that names a claim with a revision, and that no claim revises, has the claim that names the revision in that place | `claim` |
+| revising | the claim that names the revision in that place revises the claim that names the revised claim | `revise` |
 
-The strategy reads the `revise` actions, and not which claims are revised, so a candidate's claims are built before the candidate is accepted. A NOT that revises one of its own premises gives nothing to put in that premise's place, so nothing is built again for it (Giving up a claim).
+Propagation reads the `revise` actions, in `revises`, and not which claims are revised, so a candidate's propagated revisions are written before the candidate is accepted. A NOT that revises one of its own premises gives nothing to put in that premise's place, so that revision does not propagate (Giving up a claim).
 
-Every assignment of the claim it was built from applies to a claim built again, by that `revise`, and the claim built again has no `sign` yet, so each of those assignments is unsigned. Each of those machines proves it or does not.
+Every assignment of the claim that a propagated revision revises applies to the propagated revision, by that `revise`, and the propagated revision has no `sign` yet, so each of those assignments is unsigned. Each of those machines proves it or does not.
 
-Until the strategy runs, a claim that followed through the revised claim no longer follows and reads not accepted. So a strategy that has not run leaves work to do, and never an accept that is false.
+Until propagation runs, a claim that followed through the revised claim no longer follows and reads not accepted. So a strategy that has not run leaves work to do, and never an accept that is false.
 
 A machine writes no claim. A claim that the work calls for, such as a NOT, comes from an agent, which writes it through an interface.
 
-A claim built again with the revision as its conclusion states that the same premises give the revision, and a machine proves that or does not. The change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.
+A propagated revision with the revision as its conclusion states that the same premises give the revision, and a machine proves that or does not. The change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.
 
 #### A claim about a source
 
@@ -528,7 +528,7 @@ The source enters the graph as that one statement alone, and the person's own cl
 
 What becomes untrue is that the version is the source's latest, and an agent that follows the source keeps that current. When the source has a later version, the agent writes the statement of that version as a revision of the statement of the earlier one. An event in the source starts that agent, or another agent starts it.
 
-Each claim with premises that names the earlier claim is then built again with the revision. Every assignment of the claim it was built from applies to it, and the source's machine runs on it at the new version. So every claim about the source is proved again, or not, at each version the agent writes, the conclusion no longer follows until then, and each `sign` stays true of the version it was given at.
+The revision then propagates to each claim with premises that names the earlier claim. Every assignment of that claim applies to its propagated revision, and the source's machine runs on the propagated revision at the new version. So every claim about the source is proved again, or not, at each version the agent writes, the conclusion no longer follows until then, and each `sign` stays true of the version it was given at.
 
 Such an agent writes revisions only, so a source moves only what the graph already contains. A store therefore states, for each source, the latest version it contains, and an agent that knows a later version sees that the store is behind.
 
@@ -643,16 +643,16 @@ No claim is removed. An agent gives up a claim by a revision of it, or marks the
 | a denial of the claim, or doubt alone | a statement of the denial or of the doubt, as a revision of the claim | the claim is revised once that statement is accepted |
 | doubt, and no wish to decide for other agents | a `sign` of exit 1 on the claim, by another machine | the claim is contested, and still accepted |
 
-A NOT may revise one of its own premises. The rule for a revision is unchanged (Revised and current): the revision counts once the NOT is in `(accepted *)`, so a machine proves the NOT first, and which premise is given up is the choice of the agent whose key signs the `revise`. With one premise, the NOT is the refutation of that claim. Where a revision is a NOT that names the revised claim among its premises, nothing is built again, since nothing takes the premise's place, and the claims that named the premise conclude nothing.
+A NOT may revise one of its own premises. The rule for a revision is unchanged (Revised and current): the revision counts once the NOT is in `(accepted *)`, so a machine proves the NOT first, and which premise is given up is the choice of the agent whose key signs the `revise`. With one premise, the NOT is the refutation of that claim. Where a revision is a NOT that names the revised claim among its premises, the revision does not propagate, since nothing takes the premise's place, and the claims that named the premise conclude nothing.
 
 - The assignments of the premise apply to the NOT, as they do to any revision. So a machine that proved the premise runs on the NOT, and where that machine does not prove the NOT, the NOT is contested.
-- A later correction of the premise is put into the NOT as into any claim that names the premise (The work a revision starts), and the NOT's machines run on the NOT built again.
+- A later correction of the premise propagates to the NOT as to any claim that names the premise (The work a revision starts), and the NOT's machines run on the NOT's propagated revision.
 - The choice stands until an agent undoes it. When another premise of the NOT is revised and its revision no longer conflicts, the premise given up stays revised. A `revise` in which that premise revises the NOT makes each a revision of the other, and both are current again.
 - Two agents may give up different premises of one NOT, and an agent that trusts both keys reads both premises as revised.
 - An agent may give up a premise of an accepted NOT before the NOT's other premises are accepted.
 - `(accepted *)` reads no revision, so truth and a merge are as they were.
 
-A statement of denial, such as "c is not so", is a claim beside the NOT of c, since the graph reads no statement. Each claim that named c is built again with that statement in c's place, and its machines run on it.
+A statement of denial, such as "c is not so", is a claim beside the NOT of c, since the graph reads no statement. Written as a revision of c, that statement propagates to each claim that named c: the propagated revision names the statement in c's place, and the claim's machines run on it.
 
 A claim with premises is given up in the same ways except the second: no level writes a NOT of a claim with premises, and a machine's context could not show one, since a claim with premises has no statement (A level).
 
@@ -789,7 +789,7 @@ The log refuses no `sign` for coming early. An accept of a claim whose premises 
 
 An agent runs only a machine it trusts: an agent's view gives the bytes of each machine that the agent trusts, where the store has them, and the bytes of no other.
 
-Every `sign` is under an assignment (The log), so no `sign` stands apart from an assignment. A claim built again from a claim with a `sign` is unsigned for each machine that ran on it, a person's among them. To run a machine on a claim that no `assign` gives to it, an agent writes the `assign` and then does the work.
+Every `sign` is under an assignment (The log), so no `sign` stands apart from an assignment. A propagated revision of a claim with a `sign` is unsigned for each machine that ran on that claim, a person's among them. To run a machine on a claim that no `assign` gives to it, an agent writes the `assign` and then does the work.
 
 ### The lease
 
@@ -852,7 +852,7 @@ Work that cannot be repeated, such as a sent message or a deploy, is kept to onc
 
 | Kept by | How |
 |---|---|
-| Praxis | One key signs one exit of a machine on a claim, so an assignment with a `sign` is never unsigned again for an agent that trusts its key, and a new claim, such as a claim built again, is the only new work |
+| Praxis | One key signs one exit of a machine on a claim, so an assignment with a `sign` is never unsigned again for an agent that trusts its key, and a new claim, such as a propagated revision, is the only new work |
 | The lease | One agent at a time works on one claim for one machine |
 | The machine | A claim states what is so and never an instruction, so a machine that makes a claim so looks first, and makes it so only when the claim is not yet true |
 
@@ -1016,7 +1016,7 @@ Each proposition joins the claims in the store as any claim does (Where a claim 
 
 Until a machine an agent trusts proves the source's claim, as the person's machine does when the person vouches for the source, the source reads not accepted, and a proposition is accepted only where a machine proves it on its own. To read what the source leads to, an agent assigns the what-if machine to the source's claim: in a view that trusts the what-if machine, the source is accepted, every proposition follows, and each contradiction among them or with the store's claims is read with provenance that ends at the source (A what-if).
 
-When the source has a later version, the agent that follows the source writes the later bytes as a revision of the earlier bytes, which it names by their hash. Each claim whose premise is the source is built again with the later version and keeps its assignments, so each proposition is proved again against the later version, and one the later version no longer states no longer follows. The claim that concludes the source is built again too, with the later version as its conclusion. Where the later version states more than the propositions do, a machine does not prove that claim, and the agent writes the propositions the later version adds and a claim that gives the later version from all of its propositions.
+When the source has a later version, the agent that follows the source writes the later bytes as a revision of the earlier bytes, which it names by their hash. The revision propagates to each claim whose premise is the source: the propagated revision names the later version and keeps the claim's assignments, so each proposition is proved again against the later version, and one the later version no longer states no longer follows. The revision propagates to the claim that concludes the source too, with the later version as the conclusion. Where the later version states more than the propositions do, a machine does not prove that claim, and the agent writes the propositions the later version adds and a claim that gives the later version from all of its propositions.
 
 ### A what-if
 
@@ -1257,7 +1257,7 @@ Each command reads its environment variables, its directory, and its arguments o
 | Human approval gates |
 | A state machine over steps, or a queue that a write adds to |
 | Work that the core starts, or a loop that the core starts |
-| A claim that the core makes: building again is a strategy |
+| A claim that the core makes: propagation is a strategy |
 | A strategy or a level held in the core |
 | An agent, or a schedule of which agent works on what, held in the log |
 | The log reading the live state |
@@ -1312,6 +1312,7 @@ Each word below names one thing, in this file and in every interface. A thing wi
 | outside | loop | an agent's keeping of one relation: what is wanted of it, less what is there, written as that relation's action. There are four: claiming, revising, assigning, and work |
 | outside | reconciliation | the form of the four loops |
 | outside | strategy | what an agent wants of a relation: a function from the store's relations to what a loop writes, said with its loop |
+| outside | propagation | the strategy by which a revision reaches each claim that names the revised claim: that claim gets a revision of its own, a propagated revision, which names the revision in that place |
 | outside | level | at level k, every k current claims with no premises have their k + 1 claims with premises |
 
 There is one type of claim. "A claim with premises" and "NOT" say whether a claim has premises and whether it has a conclusion, and nothing else in a claim says which it is. The machines and the keys an agent trusts take no noun: they are arguments of `view`, and a named view is a name that an interface keeps for a set of them. A machine's trace is its stderr (A machine), and provenance is the word for the path from a claim down to the accepts under it. Truth maintenance systems have the same structure under other names: lecture notes on the field say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." [2] Praxis keeps its own words, and "a claim with premises" stands where that field says "justification".
