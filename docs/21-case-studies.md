@@ -4,9 +4,9 @@ Work in code and work outside code take one structure in Praxis: claims, their p
 
 ## Incompatibilities known ahead of time
 
-An agent that knows ahead of time which claims cannot all be true writes a NOT of those claims, a claim with premises and no conclusion, which states that its premises are not all true. An agent runs the NOT's machine once every premise is accepted, so the contradiction arrives when the last premise is accepted and the machine proves the NOT.
+An agent that knows ahead of time which claims cannot all be true writes a NOT of those claims, a claim with premises and no conclusion, which states that its premises are not all true. An agent runs the NOT's machine once every premise is accepted, so the contradiction appears when the last premise is accepted and the machine proves the NOT.
 
-| Field | NOT | Its machine | The contradiction arrives when |
+| Field | NOT | Its machine | The contradiction appears when |
 |---|---|---|---|
 | Law | {the firm represents A, the firm represents B}, A suing B | The conflict-of-interest check | "The firm represents B" is accepted |
 | Medicine | {the patient takes warfarin, the patient takes high-dose aspirin} | The pharmacy's interaction table | The second prescription is accepted |
@@ -20,11 +20,11 @@ A doctor asks what follows if the hospital prescribes high-dose aspirin to a pat
 
 | Step | In the set that has the what-if machine | Accepted there | Contradictions |
 |---|---|---|---|
-| 0 | The pharmacist's accept of "the patient takes warfarin" counts | Warfarin | Nothing |
+| 0 | The pharmacist's `sign` of exit 0 on "the patient takes warfarin" counts | Warfarin | Nothing |
 | 1 | The what-if machine proves "the patient takes high-dose aspirin" | Warfarin, aspirin | Nothing: the NOT has no `sign` |
 | 2 | Every premise of the NOT is accepted, so an agent runs the interaction table on the NOT, and the table proves the NOT | Warfarin, aspirin, the NOT | A contradiction |
 
-The set of machines that the hospital relies on leaves the what-if machine out. In that set, "the patient takes high-dose aspirin" is not accepted, so the contradiction appears in the what-if alone, and the patient's prescriptions stay as they were.
+The set of machines that the hospital relies on does not include the what-if machine. In that set, "the patient takes high-dose aspirin" is not accepted, so the contradiction appears in the what-if alone, and the patient's prescriptions stay as they were.
 
 ## Approvals
 
@@ -32,7 +32,7 @@ An approval is a claim, and a person proves a claim through the person's own mac
 
 - Separation of duties, in which one person requests and another approves, is the NOT {Bob requested P, Bob approved P}.
 - Dual control, in which two people both approve, is two people's machines assigned to one claim, each trusted with its person's key, and both proving the claim.
-- One approval serves every set of machines: a person's accept counts in the view of every agent that trusts the person's machine and the person's key.
+- One approval serves every set of machines: a person's `sign` of exit 0 counts in the view of every agent that trusts the person's machine and the person's key.
 
 ## Shipping code
 
@@ -44,7 +44,7 @@ Shipping code is work on one claim. "Commit A runs" is one claim, assigned to on
 | The second deployer's machine | Makes the claim so on the second deployer's hosts, and proves it | The second deployer's key |
 | A health check | Finds the claim so or not, and proves it or does not | The key of the agent that runs it |
 
-When a deployer proves the claim and the health check does not prove it, the claim is contested, a claim with an accept and a reject. The broken release is read from the two `sign` actions, and no state of its own records it.
+When a deployer proves the claim and the health check does not prove it, the claim is contested: one trusted machine proved it and another did not. An agent finds the broken release in the two `sign` actions, and no state of its own records it.
 
 ```mermaid
 flowchart LR
@@ -59,9 +59,9 @@ flowchart LR
   classDef contested fill:#fff3cd,stroke:#b58900,color:#000
 ```
 
-The one claim is assigned to three machines, and each line is an assignment, labeled proved or not proved. Yellow, labeled "contested", is a claim with an accept and a reject, in the view of an agent that trusts all three machines and the keys that signed their exits. The diagram is drawn by hand.
+The one claim is assigned to three machines, and each line is an assignment, labeled proved or not proved. Yellow, labeled "contested", is a claim that one trusted machine proved and another did not, in the view of an agent that trusts all three machines and the keys that signed their exits. The diagram is drawn by hand.
 
-To go back to an earlier commit Z, write a new claim that names the release exactly, such as "release 8 runs commit Z". Restating "commit Z runs" gives the earlier claim, which already has a `sign` from the second deployer's machine, so that machine's assignment to the claim has its `sign` already, and the machine does not run on it again. A claim about the world that can become untrue again names its own exact version, as a premise names the code at an exact commit.
+To go back to an earlier commit Z, write a new claim that names the release exactly, such as "release 8 runs commit Z". Writing "commit Z runs" again returns the earlier claim, which already has a `sign` from the second deployer's machine, so that machine's assignment to the claim has its `sign` already, and the machine does not run on it again. A claim about the world that can become untrue again names its own exact version, as a premise names the code at an exact commit.
 
 ## Sources
 
@@ -82,9 +82,9 @@ The code at a commit is the thing that a claim about the code describes, so read
 
 ## Sets of machines
 
-Two sets of machines differ only in their machines, and both read the one set of claims, as SPEC's [Sets of machines](../SPEC.md#sets-of-machines) states. A set of machines is an argument of `view`, and an interface keeps a named view for each set that an agent uses:
+Two sets of machines differ only in their machines, and both read the one set of claims, as SPEC's [Sets of machines](../SPEC.md#sets-of-machines) states. A set of machines is an argument of `view`, and an interface saves a named view for each set that an agent uses:
 
-- A load test that one agent counts and another does not: the second agent's set leaves out the load tester's machine.
+- A load test that one agent counts and another does not: the second agent's set does not include the load tester's machine.
 - A deploy to two regions: two deployers, each with a machine and a key.
 - A deploy in two waves: `praxis work` runs on a query for the first wave, and later on a query for the second.
 - A scanner that one agent trusts on some claims and not on one claim: a second scanner in that agent's set, whose bytes leave out that check.
@@ -109,6 +109,6 @@ A person who dispatches work by hand and an agent that dispatches work without e
 | Who | Reads | Works |
 |---|---|---|
 | A person | A view, the unsigned assignments, and a what-if's diff, as a plan is read before it is applied | A query of one claim or a selection |
-| An agent that runs the loop of work without end | The store, each time actions arrive | The query `*`, as each of [the four loops](23-four-loops.md) takes what is wanted less what is there |
+| An agent that runs the loop of work without end | The store, each time new actions are written | The query `*`, as each of [the four loops](23-four-loops.md) takes what is wanted less what is there |
 
 The schedule of each is the query it runs and the leases it takes, outside the log.
