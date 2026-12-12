@@ -1,6 +1,6 @@
 # Two machines on one claim
 
-Any machine may be assigned to any claim. When a second machine runs on the claims that a first machine ran on, each claim on which the two give different exits reads contested, a claim with an accept and a reject, in the view of an agent that trusts both machines. The plugin's skill `ingest` assigns two machines, `entails` and `solver`, to each NOT, a claim with premises and no conclusion, which states that its premises are not all true. The two machines fail in different ways. The query `contested` lists each claim on which they disagree.
+Any machine may be assigned to any claim. When a second machine runs on the claims that a first machine ran on, each claim on which the two give different exits is contested in the view of an agent that trusts both machines: one trusted machine proved the claim and another did not. The plugin's skill `ingest` assigns two machines, `entails` and `solver`, to each NOT, a claim with premises and no conclusion, which states that its premises are not all true. The two machines fail in different ways. The query `contested` lists each claim on which they disagree.
 
 ```mermaid
 flowchart LR
@@ -13,7 +13,7 @@ flowchart LR
   classDef contested fill:#fff3cd,stroke:#b58900,color:#000
 ```
 
-The hexagon is the NOT, assigned to both machines, and each line is an assignment, labeled proved or not proved. Yellow, labeled "contested", is a claim with an accept and a reject. The diagram is drawn by hand.
+The hexagon is the NOT, assigned to both machines, and each line is an assignment, labeled proved or not proved. Yellow, labeled "contested", is a claim that one trusted machine proved and another did not. The diagram is drawn by hand.
 
 ## The two machines
 
@@ -32,7 +32,7 @@ List the contested claims in the named view `what-if`:
 praxis query --view what-if contested
 ```
 
-A contested NOT is accepted, because it has an accept, so its premises are in a contradiction once they are all accepted. SPEC says "Two counting `sign` actions on a claim, one of exit 0 and one of exit 1, make it contested, and nothing resolves it." Read the traces of the two runs, which `praxis work` printed on its standard error: each trace contains the model's reasons for its machine's exit. Then revise a premise, or stop trusting one of the two machines in your named view.
+A contested NOT is accepted, because a trusted machine proved it, so its premises are in a contradiction once they are all accepted. SPEC says "Two counting `sign` actions on a claim, one of exit 0 and one of exit 1, make it contested, and nothing resolves it." Read the traces of the two runs, which `praxis work` printed on its standard error: each trace contains the model's reasons for its machine's exit. Then revise a premise, or stop trusting one of the two machines in your named view.
 
 ## Where they disagreed
 
