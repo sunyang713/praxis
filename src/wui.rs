@@ -1962,6 +1962,10 @@ if (canvas === null) {
   }
 } else {
   const plane = canvas.querySelector(".plane");
+  const peek = document.createElement("div");
+  peek.className = "peek";
+  peek.hidden = true;
+  canvas.append(peek);
   show(plane, home(plane));
   plane.dataset.pick = "";
   if (range() !== null) scrubbing(plane);
@@ -2062,6 +2066,15 @@ if (canvas === null) {
   canvas.addEventListener("pointerover", (event) => {
     const node = event.target.closest(".node[data-key], .spot[data-key]");
     const wires = canvas.querySelector(".lines");
+    const said = event.target.closest(".spot[data-peek]");
+    peek.hidden = said === null;
+    if (said !== null) {
+      const at = said.getBoundingClientRect();
+      const room = canvas.getBoundingClientRect();
+      peek.textContent = said.dataset.peek;
+      peek.style.left = `${clamp(0, room.width - 320, at.left - room.left)}px`;
+      peek.style.top = `${at.bottom - room.top + 6}px`;
+    }
     clearTimeout(Number(plane.dataset.closing));
     if (node !== null && node.classList.contains("bundle")) plane.dataset.spread = node.dataset.key;
     const keys = spread(plane);
@@ -2083,6 +2096,7 @@ if (canvas === null) {
   });
   canvas.addEventListener("pointerout", (event) => {
     const wires = canvas.querySelector(".lines");
+    if (event.target.closest(".spot") !== null) peek.hidden = true;
     if (event.target.closest(".node, .spot") !== null && wires !== null) wires.classList.remove("hovering");
   });
 }
@@ -2250,6 +2264,9 @@ body.claim .inspector, body.log .inspector { grid-column: 2; grid-row: 2 / 4; }
   background: color-mix(in srgb, var(--tone, var(--faint)) 18%, var(--surface)); color: var(--ink); font: 600 11px var(--mono);
   transition: opacity .4s, background-color .4s, border-color .4s, box-shadow .4s, color .35s; }
 .spot:hover { z-index: 3; border-color: var(--ink); }
+.peek { position: absolute; z-index: 6; max-width: 320px; padding: 7px 10px; border-radius: 8px; pointer-events: none;
+  background: var(--surface); border: 1px solid var(--hair); box-shadow: 0 6px 18px var(--lift); font: 13px/1.4 var(--serif); }
+.peek[hidden] { display: none; }
 .spot.rule { border-radius: 999px; border-width: 1.5px; font-size: 10px; color: var(--muted); }
 .spot.rule.not { border-radius: 4px; }
 .spot.revised { opacity: .45; border-style: dashed; }
@@ -2477,9 +2494,9 @@ body.claim .plane:not(.far) .spot.beacon { transform: none; }
 .key .how { margin-left: auto; font-size: 10.5px; }
 .key svg { width: 24px; height: 8px; overflow: visible; }
 .k { display: grid; place-items: center; height: 14px; color: var(--ink); background: var(--surface); font-size: 9px; }
-.k.card { width: 24px; border: 1px solid var(--hair); border-left: 3px solid var(--good); border-radius: 3px; }
-.k.rule { width: 28px; border: 1.5px solid var(--good); border-radius: 999px; }
-.k.rule.not { border-color: var(--critical); border-radius: 3px; font-weight: 700; }
+.k.card { width: 24px; border: 1px solid var(--faint); border-radius: 3px; }
+.k.rule { width: 28px; border: 1.5px solid var(--faint); border-radius: 999px; }
+.k.rule.not { border-radius: 3px; font-weight: 700; }
 .k.rule.bundle { width: 40px; border-color: var(--faint); letter-spacing: 1px; }
 .trust .summary { margin: 0 0 8px; color: var(--muted); font-size: 11.5px; }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
