@@ -17,7 +17,7 @@ while read -r old new ref; do
 	*) old=$(git rev-parse --quiet --verify "$ref@{1}") || continue ;;
 	esac
 	[ "$old" != "$new" ] || continue
-	earlier=$(stated "$old" | shasum -a 256) || exit 1
+	earlier=$(stated "$old" | praxis claim --store "$store") || exit 1
 	later=$(stated "$new" | praxis claim --store "$store") || exit 1
-	praxis revise --store "$store" "$later" --revises "${earlier%% *}" || exit 1
+	praxis revise --store "$store" "$later" --revises "$earlier" || exit 1
 done

@@ -143,4 +143,32 @@ fn the_hook_writes_the_commit_at_a_branchs_new_tip_as_a_revision_of_the_earlier_
         2,
         "a commit on a branch the hook does not track writes nothing"
     );
+    let gap = dir.join("gap");
+    std::fs::create_dir_all(&gap).unwrap();
+    git(&["checkout", "-q", "master"]);
+    git(&["config", "praxis.store", gap.to_str().unwrap()]);
+    let third = committed("Halt.");
+    let within = |query: &str| -> String {
+        String::from_utf8(ran(
+            Command::new(target.join("release").join("praxis"))
+                .args(["query", "--store"])
+                .arg(&gap)
+                .arg(query)
+                .env("HOME", &home)
+                .env("PATH", &path),
+            b"",
+        ))
+        .unwrap()
+    };
+    assert_eq!(
+        within("*").lines().count(),
+        2,
+        "in a store without the earlier tip's claim, the hook writes both tips' claims"
+    );
+    assert!(
+        within(&format!("(image revises \"{third}\")")).starts_with("px-1 ")
+            && within(&format!("\"{second}\"")).starts_with("px-1 "),
+        "and the new tip's claim revises the earlier tip's: {}",
+        within("*")
+    );
 }

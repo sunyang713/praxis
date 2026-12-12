@@ -102,7 +102,14 @@ fn written<T>(
                 }
             },
         )?;
-        log::append(conn, &actions, &entries)?;
+        log::append(
+            conn,
+            &actions,
+            &entries
+                .into_iter()
+                .filter(|entry| !log.claims.contains_key(&entry.id()))
+                .collect::<Vec<Claim>>(),
+        )?;
         Ok(made)
     })
 }

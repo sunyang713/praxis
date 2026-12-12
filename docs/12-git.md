@@ -59,7 +59,7 @@ So name the repository's folder, as an absolute path between backticks, in the w
 
 ## Setting up a repository
 
-The hook writes a revision of a commit's claim already in the store, so write the first commit's claim yourself. Run these commands in the repository, with the store's directory in place of `<store>`, the id that `praxis claim` prints in place of `<the claim>`, and the file that you made earlier as `commit-machine`:
+The hook assigns no machine, and an assignment to a commit's claim also names the machine on each revision of that claim. So write the first commit's claim yourself and assign the commit's machine to it. Run these commands in the repository, with the store's directory in place of `<store>`, the id that `praxis claim` prints in place of `<the claim>`, and the file that you made earlier as `commit-machine`:
 
 ```sh
 { printf 'commit %s\0' "$(git cat-file -s master)"; git cat-file commit master; } | praxis claim --store <store>
@@ -92,7 +92,7 @@ $PREFIX/libexec/praxis/propagate-revise --store <store>
 praxis work --store <store>
 ```
 
-The hook writes the new tip's claim with `praxis claim` and then the revision with `praxis revise`, and nothing else. If the earlier tip's claim is not in the store, `praxis revise` refuses the revision, the hook prints the refusal, and git keeps the commit; the new tip's claim stays in the store and revises nothing. After a branch moves back to a commit it was at before, both commits' claims are current in an agent's view, as SPEC states of [a restatement](../SPEC.md#revised-and-current).
+The hook writes the earlier tip's claim and the new tip's claim with `praxis claim`, then the revision with `praxis revise`, and nothing else. `praxis claim` writes nothing for a claim already in the store. If the earlier tip's claim was not in the store, no machine is assigned to it, so the new tip's claim stays not accepted until you assign the commit's machine to either claim. After a branch moves back to a commit it was at before, both commits' claims are current in an agent's view, as SPEC states of [a restatement](../SPEC.md#revised-and-current).
 
 [Revisions](08-revisions.md#a-claim-about-code-as-the-code-changes) shows what an agent sees as the branch moves.
 
