@@ -291,7 +291,7 @@ pub fn unaccepted(read: &View, named: &str, id: &str) -> Vec<String> {
                 .into_iter()
                 .map(|machine| {
                     format!(
-                        "the machine {} is assigned to it, and the named view {named} does not \
+                        "the machine {} is assigned to it, but the named view {named} does not \
                          include that machine; to add it, the person runs `praxis trust{} {machine}`",
                         abbrev(machine),
                         if named == FIRST_VIEW {
@@ -699,14 +699,14 @@ pub fn worked(
 
 const VIEWS: &str = ".config/praxis/views";
 
-fn kept(home: &Path, view: &str) -> Result<PathBuf, String> {
+fn view_file(home: &Path, view: &str) -> Result<PathBuf, String> {
     view.parse::<Name>()
         .map(|name| home.join(VIEWS).join(name.to_string()))
         .map_err(|e| format!("a named view's name is a name: {e}"))
 }
 
 pub fn trusted(home: &Path, view: &str, me: &Result<Person, String>) -> Result<Trusted, String> {
-    let file = kept(home, view)?;
+    let file = view_file(home, view)?;
     match std::fs::read_to_string(&file) {
         Err(e) if e.kind() == ErrorKind::NotFound => me
             .as_ref()
@@ -739,7 +739,7 @@ pub fn trusted(home: &Path, view: &str, me: &Result<Person, String>) -> Result<T
 }
 
 pub fn trust(home: &Path, view: &str, trusted: &Trusted) -> Result<(), String> {
-    let file = kept(home, view)?;
+    let file = view_file(home, view)?;
     file.parent()
         .map_or(Ok(()), std::fs::create_dir_all)
         .and_then(|()| {

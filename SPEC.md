@@ -1172,7 +1172,7 @@ An interface's own state belongs to the interface and enters no store: an agent'
 
 A named view is a name that an interface keeps for a set of machines and keys an agent trusts. The name is shorthand and nothing else: `view` takes the machines and the keys and never a name, two names for the same machines and keys give one view, and no name stands before another. A named view is read over the store as it is unless a set of actions is given with it.
 
-A view with no machine and no key trusted has no accepted claim and no assignment. So an interface offers a first named view, with the agent's own machine and key trusted.
+A view with no machine and no key trusted has no accepted claim and no assignment. So an interface offers a first named view, named `default`, with the agent's own machine and key trusted.
 
 The machines and the keys of a named view decide what is accepted in it, so an interface changes a person's named view on the person's own word alone. The command line takes the person's command. A model's session asks the person through its client, which shows the person the question or answers it by a hook that the person set up, and the interface changes the named view only when the person agrees. A session whose client cannot ask the person changes no named view, and gives the person the command that changes it.
 
