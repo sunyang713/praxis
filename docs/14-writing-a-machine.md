@@ -4,16 +4,19 @@ A machine is any executable that reads a claim's context on stdin: the claim's s
 
 ```mermaid
 flowchart LR
-  C["the claim's context, on stdin"]
-  M["the machine"]
-  T["the trace, on stderr"]
-  E["the exit: 0 proved, 1 not proved, other: nothing to sign"]
-  S["praxis work signs exit 0 or exit 1"]
-  C --> M
-  M --> T
-  M --> E
-  E --> S
+  accTitle: A machine's input and outputs
+  C[/"the claim's context, on stdin"/]
+  M[["the machine"]]
+  T[/"the trace, on stderr"/]
+  E[/"the exit: 0 proved, 1 not proved, other: nothing to sign"/]
+  S[/"praxis work signs exit 0 or exit 1"/]
+  C -->|read by| M
+  M -->|writes| T
+  M -->|ends with| E
+  E -->|read by| S
 ```
+
+The box with doubled sides is the machine, each parallelogram is a thing outside the graph, and each arrow names how the two parts relate. The diagram is drawn by hand.
 
 `praxis work` builds the context, runs the machine, prints the trace on its own standard error, and writes the exit as a `sign` action under the key of the agent that runs `praxis work`. The machine itself has no key and opens no store: it reads its context and exits.
 
