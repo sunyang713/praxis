@@ -28,7 +28,7 @@ flowchart BT
 
 - Each box is a claim, and each ⇒ says that its premises give its conclusion.
 - A NOT says that its premises are not all true: Alice is not in two cities on one day.
-- A machine runs on every claim: a calendar, a booking system, a script, a model, or a program that asks a person.
+- A machine runs on each claim and proves it or does not: a calendar, a booking system, a script, a model, or a program that asks a person.
 - A claim that no machine has proved is work to do.
 
 Planning already uses this logic, mostly unwritten, and Praxis writes it down.
@@ -70,14 +70,14 @@ px-2 7778955c: not proved
 
 ## With Claude Code
 
-The plugin adds skills that write claims, run the machines, and read the store, and the machines ask a model through Claude Code's own `claude`:
+The plugin adds skills that write claims, run the machines, and read the store, and the starter machines ask a model through Claude Code's `claude` command:
 
 ```sh
 claude plugin marketplace add sunyang713/praxis
 claude plugin install praxis@praxis
 ```
 
-A session uses the nearest `.praxis` in or above the folder that it starts in, or `~/.praxis` when there is none, so `praxis init` in a new folder gives a trial a store of its own. In a session, `Use praxis to ingest notes.md and show me its contradictions.` writes the file as one claim, the propositions it states as claims checked against it, and each proposition against the store, and reports the statements that cannot all be true. [A first session](docs/01-first-session.md) walks through it.
+A session uses the nearest `.praxis` in or above the folder that it starts in, or `~/.praxis` when there is none, so `praxis init` in a new folder makes a separate store for a trial. In a session, the request `Use praxis to ingest notes.md and show me its contradictions.` writes the file as one claim and each proposition that it states as a claim, checks each proposition against the file and against the store's claims, and reports the statements that cannot all be true. [A first session](docs/01-first-session.md) gives every step.
 
 ## Learn more
 
