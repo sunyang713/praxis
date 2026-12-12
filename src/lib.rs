@@ -303,7 +303,7 @@ pub fn unaccepted(read: &View, named: &str, id: &str) -> Vec<String> {
                 }),
         )
         .collect();
-    let follows: Vec<String> = if entry.premises.is_empty() {
+    let derived: Vec<String> = if entry.premises.is_empty() {
         let concluding: Vec<String> = read
             .conclusion
             .iter()
@@ -320,7 +320,7 @@ pub fn unaccepted(read: &View, named: &str, id: &str) -> Vec<String> {
                         .collect(),
                 )
             })
-            .map(|awaited| format!("it follows once {awaited}"))
+            .map(|awaited| format!("it is derived once {awaited}"))
             .collect();
         if concluding.is_empty() {
             vec!["no claim concludes it".to_owned()]
@@ -340,7 +340,7 @@ pub fn unaccepted(read: &View, named: &str, id: &str) -> Vec<String> {
         assigned
     }
     .into_iter()
-    .chain(follows)
+    .chain(derived)
     .collect()
 }
 

@@ -60,7 +60,7 @@ SPEC names these strategies for each loop:
 
 Propagation is one strategy in two loops, claiming and revising, and the two loops have only the store in common: the program `propagate-claim` writes the propagated revisions, and the program `propagate-revise` writes their `revise` actions. [Revisions](08-revisions.md#the-work-a-revision-starts) states its properties, and [Levels and strategies](17-levels-and-strategies.md) describes the level and how an agent chooses among strategies for claiming.
 
-A wrong or incomplete strategy can leave a claim unwritten or not accepted, and it never makes a claim accepted: a claim is accepted only when a machine that the agent trusts proves it under a key that the agent trusts, or when it follows.
+A wrong or incomplete strategy can leave a claim unwritten or not accepted, and it never makes a claim accepted: a claim is accepted only when a machine that the agent trusts proves it under a key that the agent trusts, or when it is derived.
 
 ## What comes from outside the store
 

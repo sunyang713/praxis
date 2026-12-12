@@ -9,7 +9,7 @@ A store never deletes a claim or a `sign`, so to give up a claim, an agent write
 | [A denial of the claim, or doubt alone](#a-denial-or-doubt-alone) | A statement of the denial or of the doubt, as a revision of the claim | The claim is revised once that statement is accepted |
 | [Doubt, and no wish to decide for other agents](#doubt-with-no-decision-for-other-agents) | A `sign` of exit 1 on the claim, by another machine | The claim is contested, and still accepted |
 
-Find the row that matches what you have, and follow its link to the steps.
+Find the row that matches what you have, and open its link to the steps.
 
 ## A corrected statement
 

@@ -97,7 +97,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          accepted reads revised at once. Each assignment of a revised claim applies to its \
          revision, so the machines that ran on the earlier claim are to run on the new one.\n\n\
          The command writes no other action. A claim that names a revised claim, as a premise \
-         or as its conclusion, keeps naming it and no longer follows through it, until an agent \
+         or as its conclusion, keeps naming it and is no longer derived through it, until an agent \
          writes the claim's propagated revision, a new claim with the revision in that place, and \
          then revises the claim with it:\n\n  \
          praxis claim --premise px-10 --premise px-2 --conclusion px-4\n  \
@@ -304,10 +304,10 @@ pub fn page() -> String {
         ".SH DESCRIPTION\n".to_owned(),
         roff(
             "Praxis records claims, runs machines on them when you run praxis work, and computes \
-             what follows. A claim is a statement, or premises that give a conclusion, or \
+             which claims are accepted. A claim is a statement, or premises that give a conclusion, or \
              premises that are not all true. A machine is any executable that exits 0 when it \
              proves a claim and 1 when it does not. A claim is accepted when a machine you trust \
-             proved it under a key you trust, or when it follows from accepted claims. A claim \
+             proved it under a key you trust, or when it is derived from accepted claims. A claim\
              that is not accepted is work to do.\n\n\
              A store contains claims, the bytes of machines, and a log of signed actions, and \
              everything in a store enters through an action of its log. An action is added once \

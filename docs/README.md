@@ -2,7 +2,7 @@
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../brand/hero-dark.svg"><img src="../brand/hero.svg" alt="Praxis: the language of knowledge and work"></picture>
 
-Praxis records claims in a store and tells you which of them are accepted. A claim is a sentence that is true or false, such as "The invoice total is 42", and a claim that is not yet accepted is a task to do. A machine is a program that runs on one claim and exits 0 when it proves the claim. You, a model's session, and a script each write claims and run machines, and each of you signs what you write with a key. Praxis calls each of these writers an agent. In your view of the store, a claim is accepted when a machine that you trust proves it under a key that you trust, or when it follows from claims that are already accepted.
+Praxis records claims in a store and tells you which of them are accepted. A claim is a sentence that is true or false, such as "The invoice total is 42", and a claim that is not yet accepted is a task to do. A machine is a program that runs on one claim and exits 0 when it proves the claim. You, a model's session, and a script each write claims and run machines, and each of you signs what you write with a key. Praxis calls each of these writers an agent. In your view of the store, a claim is accepted when a machine that you trust proves it under a key that you trust, or when it is derived from claims that are already accepted.
 
 The pages form two reading orders. In the first order, you learn to write claims, run machines on them, and read what is accepted, and the pages assume no knowledge of Praxis or of logic. In the second order, you learn strategies. A strategy decides what an agent writes: which claims, which revisions, which machine on which claim, and which work to run. Praxis runs no strategy of its own, so the second order is for an agent that wants to find more than the first order finds, such as a contradiction among claims that each look correct.
 
@@ -30,12 +30,12 @@ The start pages give the steps that install Praxis and make your first store.
 
 Each page of fundamentals explains one part of Praxis that every later page uses.
 
-- 04 [Claims and the graph](04-the-graph.md): statements, premises, conclusions, and NOTs; AND and OR; when a claim follows; and a contradiction.
+- 04 [Claims and the graph](04-the-graph.md): statements, premises, conclusions, and NOTs; AND and OR; when a claim is derived; and a contradiction.
 - 05 [Machines](05-machines.md): the machines that Praxis installs, trusting and assigning one, a machine of your own, and a changed machine.
 - 06 [How Praxis reads a store](06-reading.md): the log, keys, the function `view`, named views, what accepted and contested mean, and two agents' views of one log.
 - 07 [Doing the work](07-working.md): the loop of work, and proving a claim yourself.
 - 08 [Revisions](08-revisions.md): a revision, revised and current claims, the work a revision starts, a claim about code as the code changes, and what a change made worse.
-- 09 [A what-if](09-what-if.md): what would follow if a claim or a revision were accepted, read in a second named view.
+- 09 [A what-if](09-what-if.md): what would be derived if a claim or a revision were accepted, read in a second named view.
 
 ### Guides
 
@@ -85,7 +85,7 @@ Each word below has one meaning on every page, the meaning that [SPEC's words](.
 - [Statement](04-the-graph.md#the-shapes-of-a-claim): a claim's bytes, which machines read and the graph does not.
 - [Premise and conclusion](04-the-graph.md#the-shapes-of-a-claim): the claims that a claim with premises names as its inputs and as its output.
 - [NOT](04-the-graph.md#a-not-and-a-contradiction): a claim with premises and no conclusion, which states that its premises are not all true.
-- [Follows](04-the-graph.md#follows): a claim follows when it is the conclusion of an accepted claim whose premises are all accepted.
+- [Derived](04-the-graph.md#derived): a claim is derived when it is the conclusion of an accepted claim whose premises are all accepted.
 - [Contradiction](04-the-graph.md#a-not-and-a-contradiction): an accepted NOT whose premises are all accepted. Praxis computes a contradiction and never writes it.
 
 ### The log
@@ -110,7 +110,7 @@ Each word below has one meaning on every page, the meaning that [SPEC's words](.
 - [Named view](06-reading.md#two-agents-one-log): a name that an interface saves for a set of machines and keys that an agent trusts.
 - [Counts](06-reading.md#a-view): an action counts in an agent's view when the agent trusts its key, and a `sign` counts when the agent also trusts its machine.
 - [`accept` and `reject`](06-reading.md#a-view): the relations of the `sign` actions of exit 0 and of exit 1 that count; an `accept` is one such `sign`. A `reject` is no proof that the claim is false.
-- [Accepted](06-reading.md#a-view): a claim that a trusted machine proved under a trusted key, or that follows.
+- [Accepted](06-reading.md#a-view): a claim that a trusted machine proved under a trusted key, or that is derived.
 - [Contested](06-reading.md#a-view): a claim that one trusted machine proved and another did not. A contested claim is still accepted.
 
 ### Change

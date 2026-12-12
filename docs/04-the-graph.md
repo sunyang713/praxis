@@ -1,6 +1,6 @@
 # Claims and the graph
 
-A store's claims form a graph. A claim is either a statement, such as "2 + 2 = 4", or a claim with premises, which names other claims of the store: with a conclusion, it states that its premises give its conclusion, and with no conclusion it is a NOT, which states that its premises are not all true. A claim is accepted in your view when a machine that you trust proves the claim under a key that you trust, or when the claim follows: when it is the conclusion of an accepted claim whose premises are all accepted. A claim that is not accepted is work to do. [SPEC's section on premises and a conclusion](../SPEC.md#premises-and-a-conclusion) states the whole design.
+A store's claims form a graph. A claim is either a statement, such as "2 + 2 = 4", or a claim with premises, which names other claims of the store: with a conclusion, it states that its premises give its conclusion, and with no conclusion it is a NOT, which states that its premises are not all true. A claim is accepted in your view when a machine that you trust proves the claim under a key that you trust, or when the claim is derived: when it is the conclusion of an accepted claim whose premises are all accepted. A claim that is not accepted is work to do. [SPEC's section on premises and a conclusion](../SPEC.md#premises-and-a-conclusion) states the whole design.
 
 ```mermaid
 flowchart LR
@@ -47,13 +47,13 @@ The first command writes a statement. The second writes the claim that px-1 and 
 
 ## AND and OR
 
-A claim with premises groups its premises: its conclusion follows only when every premise is accepted, which is an AND. Two claims with one conclusion are an OR: the conclusion follows when either claim is accepted with all of its own premises. Two edges from a and b into c could mean either one, so Praxis writes the grouping as a claim.
+A claim with premises groups its premises: its conclusion is derived only when every premise is accepted, which is an AND. Two claims with one conclusion are an OR: the conclusion is derived when either claim is accepted with all of its own premises. Two edges from a and b into c could mean either one, so Praxis writes the grouping as a claim.
 
 A claim with premises is true or false apart from its premises, so a machine proves it as it proves any claim. `{12 is divisible by 3, 12 is divisible by 4} ⇒ 12 is divisible by 12` is true, because 3 and 4 share no factor. `{12 is divisible by 2, 12 is divisible by 4} ⇒ 12 is divisible by 8` is false while both of its premises are true. A machine proves the first claim and does not prove the second, and the premises of the second stay accepted.
 
-## Follows
+## Derived
 
-A claim follows when it is the conclusion of an accepted claim whose premises are all accepted. Praxis computes that step itself, and no machine runs for it. A claim that only follows, with no `sign` of its own that counts, stops following when one of its premises is revised, while a claim that a trusted machine proved stays accepted. In a cycle of claims, where following the premises returns to the claim you started from, a claim of the cycle follows only if a trusted machine proved some claim of the cycle.
+A claim is derived when it is the conclusion of an accepted claim whose premises are all accepted. Praxis computes that step itself, and no machine runs for it. A machine such as `entails` proves the claim with premises, that its premises give its conclusion, whether or not the premises are accepted; derivation is the later step that accepts the conclusion once that claim and all of its premises are accepted. A claim that is only derived, with no `sign` of its own that counts, stops being derived when one of its premises is revised, while a claim that a trusted machine proved stays accepted. In a cycle of claims, where tracing the premises returns to the claim you started from, a claim of the cycle is derived only if a trusted machine proved some claim of the cycle.
 
 ## A NOT and a contradiction
 

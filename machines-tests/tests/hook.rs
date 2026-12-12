@@ -141,6 +141,6 @@ fn the_hook_writes_the_commit_at_a_branchs_new_tip_as_a_revision_of_the_earlier_
     assert_eq!(
         read("*").lines().count(),
         2,
-        "a commit on a branch the hook does not follow writes nothing"
+        "a commit on a branch the hook does not track writes nothing"
     );
 }

@@ -1,13 +1,13 @@
-pub mod rails;
-mod widget;
 pub mod layer;
 mod main;
+pub mod rails;
 pub mod shell;
+mod widget;
 
-use rails::Row;
 use layer::{Layers, Toward};
 pub use main::main;
 use praxis_core::{Name, Relation, Set, Term, View, query};
+use rails::Row;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ModifierKeyCode};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -749,9 +749,9 @@ impl State {
                     .and_then(|at| rows.into_iter().nth(at))
                     .map_or(member.clone(), |row| match row.content {
                         widget::Content::Member(referred) => referred,
-                        widget::Content::Gap
-                        | widget::Content::Text
-                        | widget::Content::Action => member,
+                        widget::Content::Gap | widget::Content::Text | widget::Content::Action => {
+                            member
+                        }
                     })
             }),
         }

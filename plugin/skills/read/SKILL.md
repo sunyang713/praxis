@@ -5,7 +5,7 @@ description: Read what a Praxis store contains before answering or writing: what
 
 # Reading a store
 
-A store contains claims, and the person reads them in a view: the store read with the machines and the keys that the person trusts. A named view is a name that an interface keeps for one such set of machines and keys. A claim is accepted in a named view when a machine of the named view proved the claim under a key of the named view, or when the claim is the conclusion of an accepted claim whose premises are all accepted. Not accepted means that no trusted machine has proved the claim and that the claim does not follow; not accepted never means false. In each answer from the store, name the claim, how the claim reads, and why.
+A store contains claims, and the person reads them in a view: the store read with the machines and the keys that the person trusts. A named view is a name that an interface keeps for one such set of machines and keys. A claim is accepted in a named view when a machine of the named view proved the claim under a key of the named view, or when the claim is the conclusion of an accepted claim whose premises are all accepted. Not accepted means that no trusted machine has proved the claim and that the claim is not derived; not accepted never means false. In each answer from the store, name the claim, how the claim reads, and why.
 
 The MCP server's tool `query` reads the store. `query {q}` takes a query, and `query {id}` takes one claim, by px-N or id, and returns the claim in full: its statement, its premises and conclusion, the claims that name it, its revisions, and the machines assigned to it.
 
@@ -26,7 +26,7 @@ The MCP server's tool `query` reads the store. `query {q}` takes a query, and `q
 
 ## Why a claim is accepted
 
-Follow a claim down: `query {id}` shows the claims that give the claim, and each of those names its premises. Follow each premise in turn until each branch ends at a claim that a machine proved. Report that path to the person with the machine at each end, such as "px-12 is accepted because px-9 and px-10 give it, and `entails` proved that they do; the person proved px-9, and the commit's machine proved px-10."
+Trace a claim down: `query {id}` shows the claims that give the claim, and each of those names its premises. Trace each premise in turn until each branch ends at a claim that a machine proved. Report that path to the person with the machine at each end, such as "px-12 is accepted because px-9 and px-10 give it, and `entails` proved that they do; the person proved px-9, and the commit's machine proved px-10."
 
 ## A what-if
 

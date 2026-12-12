@@ -174,7 +174,7 @@ A claim's id is the SHA-256 of its bytes, so name the earlier version of a file 
 | The work still to do: claims that are not accepted and have no reject | `praxis query --view what-if '(minus (minus current accepted) (image (converse reject) (image reject *)))'` |
 | What a machine ran on and did not prove | `praxis query --view what-if '(intersect (minus current accepted) (image (converse reject) (image reject *)))'` |
 
-Start `praxis wui` in the background, as your shell allows. Its first line names the address of the page, and the document's page is that address followed by `source/<the document's number>?view=what-if`. The page shows the document beside its propositions, each with whether a machine proved that the document states it, and the NOTs that it is under.
+Start `praxis wui` in the background, as your shell allows. Its first line names the address of the page, and the document's page is that address with `source/<the document's number>?view=what-if` appended. The page shows the document beside its propositions, each with whether a machine proved that the document states it, and the NOTs that it is under.
 
 Report to the person in this order, one short line for each item:
 

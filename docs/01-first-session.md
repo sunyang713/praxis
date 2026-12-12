@@ -62,11 +62,11 @@ Your view of the store counts a machine's exit only when you trust both the mach
 2. Type `Use praxis to ingest notes.md and show me its contradictions.` The skill `ingest` writes the file's bytes as one claim and each proposition that the file states as a claim of its own. It checks each proposition against the file, compares each proposition with the store's claims, searches for sets of claims that cannot all be true, and runs the machines. Each run of a machine takes about 5 seconds: in an empty store, a page of seven propositions takes about a hundred runs, and each proposition of a later page takes four runs for each claim in the store.
 3. Type `What does praxis say about the deploy policy?` The skill `read` answers from the store and names each claim that the answer depends on, whether the claim is accepted, and the machine that proved the claim. The request takes seconds.
 
-The session reports each contradiction with the statements that cannot all be true and the machines that proved the contradiction. The session reads the document under a what-if: the named view `what-if` trusts the what-if machine, which proves the document's own claim, so in `what-if` the document's propositions follow and their contradictions appear. Your named view `default` does not trust the what-if machine, so in `default` the document is not accepted and none of its contradictions appears. To list what the document makes worse, run `praxis diff --with what-if`.
+The session reports each contradiction with the statements that cannot all be true and the machines that proved the contradiction. The session reads the document under a what-if: the named view `what-if` trusts the what-if machine, which proves the document's own claim, so in `what-if` the document's propositions are derived and their contradictions appear. Your named view `default` does not trust the what-if machine, so in `default` the document is not accepted and none of its contradictions appears. To list what the document makes worse, run `praxis diff --with what-if`.
 
 ## What to read next
 
 - [Ingesting a document](10-ingest.md): what the session wrote, and the same steps on a sample without a session.
-- [Claims and the graph](04-the-graph.md): the claims in a store, and how one claim follows from others.
+- [Claims and the graph](04-the-graph.md): the claims in a store, and how one claim is derived from others.
 - [A first store](03-first-store.md): the command line, from a first claim to a machine of one line.
 - [How Praxis reads a store](06-reading.md): accepted, contested, a contradiction, and named views.

@@ -801,7 +801,7 @@ pub fn timed(
         (!refused.is_empty()).then(|| format!("Not proved by the machine {refused}.")),
         (!givers.is_empty()).then(|| {
             format!(
-                "Follows from {}, whose premises are all accepted.",
+                "Derived from {}, whose premises are all accepted.",
                 givers.join(", ")
             )
         }),
@@ -812,7 +812,7 @@ pub fn timed(
     .flatten()
     .chain(refuting)
     .chain(waiting.into_iter().take(6))
-    .chain((more > 0).then(|| format!("and {more} more ways it would follow")))
+    .chain((more > 0).then(|| format!("and {more} more ways it would be derived")))
     .map(|line| format!("<li>{line}</li>"))
     .collect();
     let assigned: BTreeSet<&String> = [&read.assignment, &read.accept, &read.reject]

@@ -2,7 +2,7 @@
 
 Praxis is the language of knowledge and work. Its graph is made of claims, and a claim is a proposition and a task at once. A machine runs on a claim and proves it or does not, a key signs the run's exit into a log, and an agent's view of the log is a function of its actions and of the machines and the keys the agent trusts.
 
-This file is the design, and the code is derived from it. Every implementation detail is derived again from this file against the technology at hand. The formats that something outside one implementation depends on are part of the design: the encodings of a claim and an action, which give every store the same ids; a machine's context, which machines are written against; and the query's grammar, in which agents write. The open questions and the work are kept outside this file.
+This file is the design, and the code implements it. Every implementation detail is decided again from this file against the technology at hand. The formats that something outside one implementation depends on are part of the design: the encodings of a claim and an action, which give every store the same ids; a machine's context, which machines are written against; and the query's grammar, in which agents write. The open questions and the work are kept outside this file.
 
 ```mermaid
 flowchart TB
@@ -26,7 +26,7 @@ Agents write actions to the log through interfaces, and the log checks an action
 
 ## The design in nine statements
 
-Every section of this file is derived from these statements, and where a section disagrees with them, the statements prevail. A change to the design is a change to these statements first.
+Every section of this file applies these statements, and where a section disagrees with them, the statements prevail. A change to the design is a change to these statements first.
 
 1. The log's actions are of five types: `claim`, `revise`, `assign`, `withdraw`, and `sign`.
 2. Every action is signed by a key, and Praxis checks the signature.
@@ -48,7 +48,7 @@ Every section of this file is derived from these statements, and where a section
 | Signed actions | Every action carries its key's signature, which Praxis checks, so a record is what the agent that holds its key says and answers for, and whether to believe it is left to the agent that reads it. |
 | Work outside the log | Work is one run of a machine on a claim, and the core runs no machine and starts nothing: the agent that does the work runs the machine and signs the exit, and the log records the `sign` and nothing of the run. |
 | One `sign` from each key | One key signs one exit of one machine on one claim, and the log refuses a second, because a machine that could be run again until it proved a claim would prove anything. |
-| The promise | Praxis represents the exits its keys signed for its machines, never the world itself: a claim is accepted only because an `accept` names that exact claim or because it follows from accepted claims, and every `sign` is kept forever. |
+| The promise | Praxis represents the exits its keys signed for its machines, never the world itself: a claim is accepted only because an `accept` names that exact claim or because it is derived from accepted claims, and every `sign` is kept forever. |
 | An agent's machines and keys | The log is a shared set of signed actions, and which machines and which keys to believe is each agent's, so accepted has no absolute form: the machines and the keys are arguments of `view`, and no action writes them. |
 | The logic is the graph's | How accepted flows through premises (AND) and through several claims with one conclusion (OR), modus ponens, and how a contradiction is read are fixed, and each claim written in that logic, a claim with premises or a NOT, is a claim a machine proves. |
 | No order beside what actions name | Every view is a function of a set of actions, so no view depends on the order in which actions arrived, and an order comes only from what an action names: the actions it was written after, the claims a revision revises, and the `assign` actions a `withdraw` removes. |
@@ -159,7 +159,7 @@ The shape is Horn clauses, as in Prolog and Datalog:
 | two claims with conclusion c | two clauses with head c | two rules for `c` |
 | {a, b}, no conclusion | a ∧ b → ⊥ | `:- a, b.` |
 
-Prolog takes a rule as given. Praxis takes a claim with premises as a claim a machine proves, since a claim with premises can be untrue, and one that needed no machine's proof would let any agent make any conclusion follow. A claim with premises is no proof: it states that its premises give its conclusion, and a machine proves that they do, or does not.
+Prolog takes a rule as given. Praxis takes a claim with premises as a claim a machine proves, since a claim with premises can be untrue, and one that needed no machine's proof would let any agent have any conclusion derived. A claim with premises is no proof: it states that its premises give its conclusion, and a machine proves that they do, or does not.
 
 The move from an accepted claim and its accepted premises to its conclusion, modus ponens, is the graph's. Modus ponens is no claim: a claim for it would need another claim to apply it, without end.
 
@@ -178,7 +178,7 @@ Two properties are true by construction, and nothing checks or refuses a cycle:
 | Shape: each claim with premises is a Horn clause, with one conclusion or none | the entry, which contains premises and at most one conclusion, and a conclusion's own premises, which must be none |
 | Well-foundedness: every accepted claim has a finite derivation that ends at `accept`s | accepted being the least fixpoint of the `accept`s under the rule above |
 
-A loop of claims, (1) ⇒ (2) ⇒ (3) ⇒ (1), states an equivalence. Nothing on it is accepted unless a claim on it is accepted another way, and then the claims after it follow one by one.
+A loop of claims, (1) ⇒ (2) ⇒ (3) ⇒ (1), states an equivalence. Nothing on it is accepted unless a claim on it is accepted another way, and then the claims after it are derived one by one.
 
 #### A design as claims
 
@@ -410,7 +410,7 @@ Praxis ranks no machine above another by its type, since a machine's type is wha
 
 ### Accepted
 
-Accepted is one word, and it takes a set of claims. In a view, `(accepted S)` is the least set such that a claim of S is in it when the claim has an `accept`, or when it is the conclusion of a claim in `(accepted S)` whose premises are all in `(accepted S)`. A claim follows when it is in the set for the second reason.
+Accepted is one word, and it takes a set of claims. In a view, `(accepted S)` is the least set such that a claim of S is in it when the claim has an `accept`, or when it is the conclusion of a claim in `(accepted S)` whose premises are all in `(accepted S)`. A claim is derived when it is in the set for the second reason. A machine such as `entails` proves the claim with premises, that its premises give its conclusion, whether or not the premises are accepted; derivation is the step of the view that accepts the conclusion once that claim and all of its premises are accepted.
 
 Two sets matter, and each is an argument, never a second word:
 
@@ -423,7 +423,7 @@ Where this file says a claim is accepted and names no set, the set is the curren
 
 #### Not accepted
 
-Not accepted means that the claim has no `accept` and does not follow. It never means false, and a premise that no trusted machine proves stays not accepted.
+Not accepted means that the claim has no `accept` and is not derived. It never means false, and a premise that no trusted machine proves stays not accepted.
 
 #### Why a claim is accepted, and when it stops
 
@@ -432,9 +432,9 @@ A claim is accepted for one of two reasons, and only the second can stop among t
 | Reason | Stops when |
 |---|---|
 | the claim has an `accept` | never: no entry withdraws an `accept` |
-| the claim follows | one of the premises is revised, so the claim that concludes it no longer has all its premises accepted |
+| the claim is derived | one of the premises is revised, so the claim that concludes it no longer has all its premises accepted |
 
-No machine inspects a claim that only follows, and no machine withdraws anything when it stops following: the `accept` of the claim with premises stands, and the premise under it is revised.
+No machine inspects a claim that is only derived, and no machine withdraws anything when it stops being derived: the `accept` of the claim with premises stands, and the premise under it is revised.
 
 A new `accept` never makes another claim not accepted. Only a revision takes a claim's support away, and only among the current claims.
 
@@ -512,7 +512,7 @@ Propagation reads the `revise` actions, in `revises`, and not which claims are r
 
 Every assignment of the claim that a propagated revision revises applies to the propagated revision, by that `revise`, and the propagated revision has no `sign` yet, so each of those assignments is unsigned. Each of those machines proves it or does not.
 
-Until propagation runs, a claim that followed through the revised claim no longer follows and reads not accepted. So a strategy that has not run leaves work to do, and never an `accept` that is false.
+Until propagation runs, a claim that was derived through the revised claim is no longer derived and reads not accepted. So a strategy that has not run leaves work to do, and never an `accept` that is false.
 
 A machine writes no claim. A claim that the work calls for, such as a NOT, comes from an agent, which writes it through an interface.
 
@@ -528,7 +528,7 @@ The source enters the graph as that one statement alone, and the person's own cl
 
 What becomes untrue is that the version is the source's latest, and an agent that tracks the source keeps that current. When the source has a later version, the agent writes the statement of that version as a revision of the statement of the earlier one. An event in the source starts that agent, or another agent starts it.
 
-The revision then propagates to each claim with premises that names the earlier claim. Every assignment of that claim applies to its propagated revision, and the source's machine runs on the propagated revision at the new version. So every claim about the source is proved again, or not, at each version the agent writes, the conclusion no longer follows until then, and each `sign` stays true of the version it was given at.
+The revision then propagates to each claim with premises that names the earlier claim. Every assignment of that claim applies to its propagated revision, and the source's machine runs on the propagated revision at the new version. So every claim about the source is proved again, or not, at each version the agent writes, the conclusion is no longer derived until then, and each `sign` stays true of the version it was given at.
 
 Such an agent writes revisions only, so a source moves only what the graph already contains. A store therefore states, for each source, the latest version it contains, and an agent that knows a later version sees that the store is behind.
 
@@ -750,7 +750,7 @@ Across a change, the cause is the revision that started the change, as against t
 
 #### What an interface prints
 
-An interface prints each claim of a diff plainly, with a line of reason, that the claim no longer follows or that it cannot stand with the claims named, and shows its provenance. An agent may narrow what is shown to chosen claims.
+An interface prints each claim of a diff plainly, with a line of reason, that the claim is no longer derived or that it cannot stand with the claims named, and shows its provenance. An agent may narrow what is shown to chosen claims.
 
 A contradiction does not single out any premise of its NOT, so the diff contains each premise that was accepted in the first view. An interface prints the contradiction once, under one of those premises, and lists the others on its line of reason. The interface chooses which premise, and an agent's narrowing can set it.
 
@@ -775,7 +775,7 @@ Work is one run of a machine on a claim's context. The graph starts nothing, and
 
 An assignment is unsigned in a view when it is in the view's assignments (Assignments and what an agent trusts) and its machine has neither an `accept` nor a `reject` on its claim. Unsigned is read from the log, as accepted is, and nothing writes it: no queue exists.
 
-An agent runs the machine of an unsigned assignment whose claim is current and has every premise accepted, which is a query (Derived vocabulary). An unsigned assignment under a live lease is leased.
+An agent runs the machine of an unsigned assignment whose claim is current and has every premise accepted, which is a query (Query vocabulary). An unsigned assignment under a live lease is leased.
 
 The log refuses no `sign` for coming early. An `accept` of a claim whose premises are not yet accepted stands and waits, since no view depends on the order of the `sign` actions.
 
@@ -983,7 +983,7 @@ A level is a property of the store, and no event starts it. At level k: every k 
 
 - A level is exact, and an agent keeps any set of levels. One level does not stand in for a lower one: a NOT of two claims is true of every larger set that contains them, but a machine handed many premises can miss what it proves of two.
 - A strategy for a level ends. It reads only claims with no premises and writes only claims with premises, so it never reads what it wrote, and it writes a fixed count of claims for the statements in the store.
-- A level reads every claim that can follow, since a conclusion has no premises.
+- A level reads every claim that can be derived, since a conclusion has no premises.
 - A statement that arrives gives a level more to write. Dividing is statements arriving and no part of a level, and it stops where a machine can prove each part from its context.
 - Dividing and a NOT of many claims each write some of a set's claims: ({p₁ … pₖ}, g) is one of the k + 1 claims of the set of g and its premises, and the NOT of n claims is the NOT of the one set of n.
 - No level writes a NOT of a claim with premises. A statement about what gives what, such as "a does not give c", conflicts with the claim ({a}, c) and with no statement, and an agent writes that NOT by hand. A level that also read the claims whose premises are all statements would end too, and none does.
@@ -1010,13 +1010,13 @@ The loop writes the propositions the source states, each a statement that stands
 | premise the source, conclusion a proposition, one for each proposition | the source states the proposition | the proposition is not one the source states |
 | premises every proposition, conclusion the source | the propositions state all that the source states | the propositions leave something out |
 
-The propositions are the agent's proposal, and writing them accepts nothing. An agent revises a proposition whose claim is not proved, adds what the second claim finds left out, and leaves what it cannot prove not accepted, as work still to do. With every one of these claims accepted, the loop of claims states that the propositions and the source are equivalent (Cycles): what the source gives, its propositions give, and the source follows once every proposition is accepted.
+The propositions are the agent's proposal, and writing them accepts nothing. An agent revises a proposition whose claim is not proved, adds what the second claim finds left out, and leaves what it cannot prove not accepted, as work still to do. With every one of these claims accepted, the loop of claims states that the propositions and the source are equivalent (Cycles): what the source gives, its propositions give, and the source is derived once every proposition is accepted.
 
 Each proposition joins the claims in the store as any claim does (Where a claim joins), so a proposition that cannot stand with another, of the same source or of any other, is under a NOT a machine proves. A level pairs the source's own claim as it pairs any claim, since no claim has a type. A strategy may leave the source's claim out, as a narrowing, and let its propositions stand in its place.
 
-Until a machine an agent trusts proves the source's claim, as the person's machine does when the person vouches for the source, the source reads not accepted, and a proposition is accepted only where a machine proves it on its own. To read what the source leads to, an agent assigns the what-if machine to the source's claim: in a view that trusts the what-if machine, the source is accepted, every proposition follows, and each contradiction among them or with the store's claims is read with provenance that ends at the source (A what-if).
+Until a machine an agent trusts proves the source's claim, as the person's machine does when the person vouches for the source, the source reads not accepted, and a proposition is accepted only where a machine proves it on its own. To read what the source leads to, an agent assigns the what-if machine to the source's claim: in a view that trusts the what-if machine, the source is accepted, every proposition is derived, and each contradiction among them or with the store's claims is read with provenance that ends at the source (A what-if).
 
-When the source has a later version, the agent that tracks the source writes the later bytes as a revision of the earlier bytes, which it names by their hash. The revision propagates to each claim whose premise is the source: the propagated revision names the later version and keeps the claim's assignments, so each proposition is proved again against the later version, and one the later version no longer states no longer follows. The revision propagates to the claim that concludes the source too, with the later version as the conclusion. Where the later version states more than the propositions do, a machine does not prove that claim, and the agent writes the propositions the later version adds and a claim that gives the later version from all of its propositions.
+When the source has a later version, the agent that tracks the source writes the later bytes as a revision of the earlier bytes, which it names by their hash. The revision propagates to each claim whose premise is the source: the propagated revision names the later version and keeps the claim's assignments, so each proposition is proved again against the later version, and one the later version no longer states is no longer derived. The revision propagates to the claim that concludes the source too, with the later version as the conclusion. Where the later version states more than the propositions do, a machine does not prove that claim, and the agent writes the propositions the later version adds and a claim that gives the later version from all of its propositions.
 
 ### A what-if
 
@@ -1025,7 +1025,7 @@ Realizing and a what-if are the same work read in two sets of machines:
 | Set of machines | Has | So |
 |---|---|---|
 | The set an agent relies on | The machines that compute, ask, or make claims so | A claim not yet accepted becomes accepted |
-| The what-if's set | Those machines and the what-if machine, assigned to each claim the what-if is about | A claim the what-if machine is assigned to reads accepted, and what follows from it is worked |
+| The what-if's set | Those machines and the what-if machine, assigned to each claim the what-if is about | A claim the what-if machine is assigned to reads accepted, and what is derived from it is worked |
 
 No set an agent relies on has the what-if machine. That is the protocol of the agents that keep the sets, as the what-if machine is no special machine but one that reads nothing and proves.
 
@@ -1057,7 +1057,7 @@ A store's log is a set of actions, and a merge of two stores is the union of the
 
 `(accepted *)` only grows under a merge. A merge can also show something neither store held, and each is read from the merged set, and none is a failure:
 
-- A claim that follows from one store's premise and the other's claim with premises.
+- A claim that is derived from one store's premise and the other's claim with premises.
 - A contradiction.
 - A contested claim.
 - Two current revisions of one claim.
@@ -1135,7 +1135,7 @@ A view interprets the names. The core supplies one operator, `accepted`, and the
 
 An interface adds named sets of its own to a view before it queries it; the named sets are data, and that is the plugin seam. A name the view lacks is an error.
 
-### Derived vocabulary
+### Query vocabulary
 
 Each adjective of this file is a query. A capital letter stands for the query of an earlier row.
 
@@ -1295,8 +1295,8 @@ Each word below names one thing, in this file and in every interface. A thing wi
 | view | revision | a claim or a machine that a `revise` action names on its first line, with each claim or machine it revises |
 | view | revised | a claim that a revision revises and that does not revise that revision in turn: at once when the claim is not accepted, and otherwise once the revision is accepted |
 | view | current | a claim that is not revised |
-| view | accepted | among a set of claims: a claim of the set that has an `accept`, or that follows |
-| view | follows | a claim follows when it is the conclusion of an accepted claim whose premises are all accepted |
+| view | accepted | among a set of claims: a claim of the set that has an `accept`, or that is derived |
+| view | derived | a claim is derived when it is the conclusion of an accepted claim whose premises are all accepted |
 | view | contested | a claim that has an `accept` and a `reject` |
 | view | contradiction | `accept`s that cannot all stand: a NOT is accepted, and so is every one of its premises. It is read and never an entry; each of those premises is in the contradiction |
 | view | view | the relations and `accepted` that a set of actions gives with the machines and the keys an agent trusts, which `view` computes. Each agent has its own, and a view has no name in the core: its arguments are the whole of it |

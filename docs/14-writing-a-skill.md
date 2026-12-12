@@ -1,6 +1,6 @@
 # Writing a skill
 
-A skill is a file of steps, `SKILL.md`, which a model's session loads when a task fits the skill's description. The steps are Praxis's writes and reads: a fundamental such as [where a new claim joins](16-joining.md), a guide such as [ingesting a document](10-ingest.md), or a strategy such as [the search](18-search.md). A session that uses a skill writes the same actions as any agent, each an entry of a store's log signed by a key, so the store's actions mean the same whatever skill the session used. A wrong step leaves a claim not accepted, because a claim is accepted in an agent's view only by a machine's proof under a key that the agent trusts, or because it follows.
+A skill is a file of steps, `SKILL.md`, which a model's session loads when a task fits the skill's description. The steps are Praxis's writes and reads: a fundamental such as [where a new claim joins](16-joining.md), a guide such as [ingesting a document](10-ingest.md), or a strategy such as [the search](18-search.md). A session that uses a skill writes the same actions as any agent, each an entry of a store's log signed by a key, so the store's actions mean the same whatever skill the session used. A wrong step leaves a claim not accepted, because a claim is accepted in an agent's view only by a machine's proof under a key that the agent trusts, or because it is derived.
 
 ```mermaid
 flowchart LR

@@ -1,11 +1,11 @@
 ---
 name: what-if
-description: Read, in a Praxis store, what would follow if a claim were accepted, while the person's own named view reads the claim as before. Use when the person asks what would follow from a hypothesis, a proposal, a document, or a change, or whether one of those would contradict the claims in the store.
+description: Read, in a Praxis store, what would be derived if a claim were accepted, while the person's own named view reads the claim as before. Use when the person asks what would be derived from a hypothesis, a proposal, a document, or a change, or whether one of those would contradict the claims in the store.
 ---
 
 # A what-if
 
-The what-if machine proves every claim it runs on and reads nothing. Assign it to a claim, and a named view that has the what-if machine reads that claim as accepted: what the claim gives follows, and every contradiction that the claim leads to appears in that named view. The person's own named view leaves the what-if machine out and reads the claim as before.
+The what-if machine proves every claim it runs on and reads nothing. Assign it to a claim, and a named view that has the what-if machine reads that claim as accepted: what the claim gives is derived, and every contradiction that the claim leads to appears in that named view. The person's own named view leaves the what-if machine out and reads the claim as before.
 
 The what-if machine is the file `libexec/praxis/what-if` beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints. Run each command of this skill in a shell.
 
@@ -49,4 +49,4 @@ Ask the person with the tool `trust`, `trust {view: "what-if", trust: ["<home>/.
 
 ## What a what-if leaves
 
-Each `sign` that `praxis work --view what-if` writes for a machine other than the what-if machine names its exact claim, and counts in any named view that has that machine and the key that signed the `sign`. When a machine of the person's own named view later proves the claim, only the work that makes claims so is left. Report to the person what follows from the what-if and each contradiction that the what-if leads to, each claim by its number and its words, as accepted under the what-if and not accepted in the person's own named view.
+Each `sign` that `praxis work --view what-if` writes for a machine other than the what-if machine names its exact claim, and counts in any named view that has that machine and the key that signed the `sign`. When a machine of the person's own named view later proves the claim, only the work that makes claims so is left. Report to the person what is derived from the what-if and each contradiction that the what-if leads to, each claim by its number and its words, as accepted under the what-if and not accepted in the person's own named view.

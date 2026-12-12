@@ -7,7 +7,7 @@ This plugin connects a session of Claude Code or Codex to a [Praxis](../README.m
 - The skill `ingest` ingests a document: its bytes become one claim, its propositions are checked against it both ways, and a what-if reads where it contradicts itself or the store.
 - The skill `read` has a session answer from the store: what is accepted and why, and what is contested or in a contradiction.
 - The skill `work` has a session check the person's key, trust the starter machines, and run `praxis work` after each batch of writes.
-- The skill `what-if` has a session read what would follow from a claim without accepting it.
+- The skill `what-if` has a session read what would be derived from a claim without accepting it.
 - The skill `revise` has a session record a change as a revision and run the programs `propagate-claim` and `propagate-revise`, so each claim that names the revised claim gets a propagated revision and is proved again.
 
 The plugin contains no program of its own. It runs the `praxis` command, which must be installed and on `PATH` first; [Installing](../docs/02-install.md) gives the three Homebrew commands, which build the repository's latest commit, the commit that an installed plugin also tracks.

@@ -201,7 +201,7 @@ flowchart BT
   classDef contradiction fill:#f8d7da,stroke:#c0392b,stroke-width:3px,color:#000
 ```
 
-Red with a thick border is in a contradiction, and "the fleet serves peak load" is the claim of the diff; green is accepted, and "cause" marks the revision that the person made at t1. Followed from the NOT at the top, down against the arrows, the provenance passes through the capacity's claim with premises to the cause. The diagram is drawn by hand.
+Red with a thick border is in a contradiction, and "the fleet serves peak load" is the claim of the diff; green is accepted, and "cause" marks the revision that the person made at t1. Traced from the NOT at the top, down against the arrows, the provenance passes through the capacity's claim with premises to the cause. The diagram is drawn by hand.
 
 In the first case, the claim is no longer accepted at t3, so the claim's provenance is read at t0, where the claim was accepted. That provenance passes through the capacity down to "the fleet has 100 nodes", the claim that the person's revision revised, so the cause is the same revision.
 

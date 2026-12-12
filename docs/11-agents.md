@@ -35,7 +35,7 @@ The folder [`plugin/`](../plugin) is a plugin for Claude Code and for Codex. Eac
 - `praxis:ingest`, when you give the session a document: the session writes the document's bytes as one claim, checks each proposition that the document states against the document both ways, pairs each proposition with the store's claims, searches for claims that cannot all be true, and reads under a what-if where the document contradicts itself or the store.
 - `praxis:read`, when you ask what is accepted and why, what is contested, or what is in a contradiction: the session answers from the store.
 - `praxis:work`, when a session starts or when assigned machines have not yet run: the session checks your key, asks you to trust the starter machines, and runs `praxis work`.
-- `praxis:what-if`, when you ask what would follow from a claim: the session reads the claim as accepted in the named view `what-if` and leaves your own named view as it is.
+- `praxis:what-if`, when you ask what would be derived from a claim: the session reads the claim as accepted in the named view `what-if` and leaves your own named view as it is.
 - `praxis:revise`, when a thing that a claim of the store describes has changed, or when you correct a claim: the session writes the change as a revision.
 
 In Claude Code, install the plugin:
@@ -67,12 +67,12 @@ The server has three tools. `query` reads the store with a query in SPEC's gramm
 
 To let a session call the three tools with no permission prompt from Claude Code, add an allow rule to your Claude Code settings: `mcp__plugin_praxis_store__*` for the plugin's server, which Claude Code lists as `plugin:praxis:store`, or `mcp__praxis__*` for a server that you added with `claude mcp add`. [Claude Code's permissions](https://code.claude.com/docs/en/permissions) give the rule's form, and [Claude Code's page on MCP](https://code.claude.com/docs/en/mcp) gives the names of a plugin's tools. The tool `trust` still asks you before it changes a named view.
 
-`mutate`'s reply lists each claim that the write created or named, with the claim's state, and under each claim that is not accepted, what the claim still needs. For a claim that no machine is assigned to and that follows once two other claims are accepted, the reply reads:
+`mutate`'s reply lists each claim that the write created or named, with the claim's state, and under each claim that is not accepted, what the claim still needs. For a claim that no machine is assigned to and that is derived once two other claims are accepted, the reply reads:
 
 ```text
 px-2 [not accepted] Capacity is 100,000
   no machine is assigned to it
-  it follows once px-1, px-3 are accepted
+  it is derived once px-1, px-3 are accepted
 ```
 
 At a session's start, the server also sends instructions of three paragraphs, which Claude Code and Codex give to the model. The paragraphs state what Praxis is, that a session writes claims and assignments and that its writing accepts nothing, and what the three tools do.
@@ -88,4 +88,4 @@ SPEC says "An agent writes claims by a loop of its own, and its writing accepts 
 - It leaves to you each claim assigned to your own machine, a machine that asks you at a terminal of your own.
 - It reports to you in plain sentences: each claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and each machine by its name. It keeps the machines' traces in `/tmp/praxis-traces` and gives a machine's reasons in a sentence of its own.
 
-A claim that the session writes is accepted only when a machine assigned to the claim proves the claim under a key you trust, or when the claim follows from accepted claims, so a wrong proposal stays not accepted. [Doing the work](07-working.md) covers `praxis work` and the claims assigned to your own machine, and [Machines](05-machines.md#trusting-a-machine) covers trust.
+A claim that the session writes is accepted only when a machine assigned to the claim proves the claim under a key you trust, or when the claim is derived from accepted claims, so a wrong proposal stays not accepted. [Doing the work](07-working.md) covers `praxis work` and the claims assigned to your own machine, and [Machines](05-machines.md#trusting-a-machine) covers trust.

@@ -88,7 +88,7 @@ pub(crate) fn led<'a>(
     closure(&pairs(actions, of))
 }
 
-fn follows(
+fn accepted_from(
     claims: &BTreeMap<String, Claim>,
     accept: &BTreeSet<(String, String)>,
     among: &BTreeSet<String>,
@@ -113,7 +113,7 @@ fn follows(
 }
 
 pub fn accepted(view: &View, among: &BTreeSet<String>) -> BTreeSet<String> {
-    follows(&view.claims, &view.accept, among)
+    accepted_from(&view.claims, &view.accept, among)
 }
 
 pub fn view(

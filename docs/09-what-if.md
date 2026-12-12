@@ -1,10 +1,10 @@
 # A what-if
 
-A what-if shows what would follow if a claim were accepted, in a named view of its own, while the named view that you rely on shows the store as before. A named view is a name for a set of machines and keys that you trust. SPEC says "Realizing and a what-if are the same work read in two sets of machines": you assign the what-if machine, which proves every claim it runs on, to each claim that the what-if is about, and you trust the what-if machine only in a second named view.
+A what-if shows what would be derived if a claim were accepted, in a named view of its own, while the named view that you rely on shows the store as before. A named view is a name for a set of machines and keys that you trust. SPEC says "Realizing and a what-if are the same work read in two sets of machines": you assign the what-if machine, which proves every claim it runs on, to each claim that the what-if is about, and you trust the what-if machine only in a second named view.
 
 ## A what-if on a new claim
 
-To see what would follow if a new claim were accepted, write the claim, assign the what-if machine to it, create the named view `what-if`, and run the machines in that named view:
+To see what would be derived if a new claim were accepted, write the claim, assign the what-if machine to it, create the named view `what-if`, and run the machines in that named view:
 
 ```sh
 praxis claim "Each node serves 8,000 requests a second"
@@ -17,7 +17,7 @@ praxis diff --with what-if
 - `praxis assign` assigns the what-if machine to the claim. Your own named view does not trust the what-if machine, so your own view shows no such assignment.
 - `praxis trust --view what-if` creates the named view `what-if`, which trusts your key, the machine that asks you, the what-if machine, and the machines named.
 - `praxis work --view what-if` runs the what-if machine on the claim, then each machine on each claim that becomes ready once the claim is accepted.
-- `praxis diff --with what-if` prints what is worse in your own view once you also trust what `what-if` trusts, such as a contradiction that would follow from the what-if.
+- `praxis diff --with what-if` prints what is worse in your own view once you also trust what `what-if` trusts, such as a contradiction that the what-if would lead to.
 - `praxis query --view what-if accepted` lists what is accepted in the what-if.
 
 ## A what-if on a revision
@@ -37,7 +37,7 @@ praxis diff --with what-if
 
 ```text
 Capacity is 100,000
-  no longer follows
+  no longer derived
   cause: The fleet has 10 nodes
   provenance: The fleet has 100 nodes (accepted by 09049738) · px-3 (accepted by 09049738)
 ```

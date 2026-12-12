@@ -71,14 +71,14 @@ Propagation is the strategy that gives each claim that names a revised claim a r
 
 ## Writing no level
 
-An agent that writes no level writes claims, assigns machines, and runs the work, and Praxis reads its store as it reads any other. A claim is accepted only when a machine that the agent trusts proves it under a key the agent trusts, or when it follows, so no strategy, and no lack of one, makes a claim accepted. What a missing level costs is a NOT unwritten: a conflict among accepted claims that no machine was asked about, and so no contradiction to show.
+An agent that writes no level writes claims, assigns machines, and runs the work, and Praxis reads its store as it reads any other. A claim is accepted only when a machine that the agent trusts proves it under a key the agent trusts, or when it is derived, so no strategy, and no lack of one, makes a claim accepted. What a missing level costs is a NOT unwritten: a conflict among accepted claims that no machine was asked about, and so no contradiction to show.
 
 ## What is true of a level
 
 - A level is exact: level k is every set of exactly k claims. An agent can write any set of levels, such as level 2 alone, or levels 1, 2, and 3.
 - A higher level does not replace a lower one. A NOT of two claims is true of every larger set that contains them, but a machine given many premises can miss a conflict that it proves between two.
 - A strategy for a level ends. It reads only claims with no premises and writes only claims with premises, so it never reads what it wrote, and it writes a fixed count of claims for the statements in the store.
-- A level reads every claim that can follow, since a conclusion has no premises.
+- A level reads every claim that can be derived, since a conclusion has no premises.
 - Each statement that arrives adds sets for a level to write. Dividing a claim is a series of statements that arrive, and no part of a level; it stops where a machine can prove each part from its context.
 - Dividing and a NOT of many claims each write some of a set's claims: ({p₁ … pₖ}, g) is one of the k + 1 claims of the set of g and its premises, and the NOT of n claims is the NOT of the one set of n.
 - No level writes a NOT of a claim with premises. A statement about what gives what, such as "a does not give c", conflicts with the claim ({a}, c) and with no statement, and an agent writes that NOT by hand. A level that also read the claims whose premises are all statements would end too, and none does.

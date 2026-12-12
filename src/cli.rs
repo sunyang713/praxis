@@ -348,7 +348,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                         [
                             stated(&one.claim),
                             match &one.reason {
-                                Reason::NoLongerAccepted => "  no longer follows".to_owned(),
+                                Reason::NoLongerAccepted => "  no longer derived".to_owned(),
                                 Reason::Contradiction { with, .. } => format!(
                                     "  cannot stand with: {}",
                                     with.iter().map(stated).collect::<Vec<_>>().join(" · ")

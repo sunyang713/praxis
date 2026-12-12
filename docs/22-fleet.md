@@ -25,7 +25,7 @@ The target then assigns two machines, programs that run on a claim and prove the
 | The what-if machine | px-1, px-2, px-3, px-6, and px-7 | Reads nothing and proves every claim it runs on |
 | The calculator, [`sample/calculator`](../sample/calculator) | px-5 and px-9 | Multiplies the fleet's nodes by each node's capacity and compares the product with the capacity that px-5 concludes, or compares the peak load with the capacity for px-9, and proves the claim when the numbers agree |
 
-No machine is assigned to px-4 or px-8, so each of the two is accepted only when it follows, as the conclusion of an accepted claim whose premises are all accepted: px-4 from px-5, and px-8 from px-9.
+No machine is assigned to px-4 or px-8, so each of the two is accepted only when it is derived, as the conclusion of an accepted claim whose premises are all accepted: px-4 from px-5, and px-8 from px-9.
 
 The what-if machine proves every claim it runs on, so px-1, px-2, px-3, px-6, and px-7 are accepted in `fleet` without any check of a fleet. The calculator computes from its claim's context alone, so every run of the sample gives the same exits.
 
@@ -44,7 +44,7 @@ praxis diff --store /tmp/fleet --view fleet <revise action>
 2. The first `praxis work` runs both machines. The calculator proves px-5 and px-9, and the query lists all nine claims as accepted.
 3. `make change` writes the claim "The fleet has 10 nodes" as px-10, then a `revise` in which px-10 revises px-1, and runs [`propagate-claim` and then `propagate-revise`](21-command-line.md#propagate-claim-and-propagate-revise) in the named view `fleet`. The revision propagates: `propagate-claim` writes px-11, the propagated revision of px-5, with px-10 in the place of px-1, and `propagate-revise` writes a `revise` in which px-11 revises px-5.
 4. The second `praxis work` runs the what-if machine on px-10 and the calculator on px-11. The calculator does not prove px-11, since 10 × 1,000 is 10,000.
-5. `praxis diff` lists px-4 and px-8 as no longer following, and names the revision as the cause.
+5. `praxis diff` lists px-4 and px-8 as no longer derived, and names the revision as the cause.
 
 For `<revise action>`, give the id of the `revise` action in which px-10 revises px-1. The history of px-10 in `praxis tui --store /tmp/fleet` shows the id.
 

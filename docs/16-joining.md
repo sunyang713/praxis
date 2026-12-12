@@ -20,8 +20,8 @@ A rectangle is a claim with a statement, a rounded box is a claim with premises 
 
 | Claim | States | When a machine proves it |
 |---|---|---|
-| `{d} ⇒ c` | d gives c | c follows wherever d is accepted |
-| `{c} ⇒ d` | c gives d | d follows wherever c is accepted; with the first, the two are equivalent |
+| `{d} ⇒ c` | d gives c | c is derived wherever d is accepted |
+| `{c} ⇒ d` | c gives d | d is derived wherever c is accepted; with the first, the two are equivalent |
 | `NOT {c, d}` | c and d are not both true | where both are accepted, both are in a contradiction |
 
 Where no machine proves any of the three, no machine has found a relation between c and d. A claim is written before any claim names it, so a claim that joins no claim of the store stays written, and the three claims that pair it with each claim of the store stay not accepted.
