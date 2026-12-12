@@ -22,7 +22,7 @@ flowchart LR
   end
 ```
 
-A rectangle is a claim with a statement, a rounded box is a claim with premises and a conclusion, and a hexagon is a NOT. Each arrow runs from a premise to the claim that names it, and from a claim with premises to its conclusion. The diagram is drawn by hand, and its claims have no color, since it shows shapes and no view.
+A rectangle is a claim with a statement, a rounded box is a claim with premises and a conclusion, and a hexagon is a NOT. Each arrow points from a premise to the claim that names it, and from a claim with premises to its conclusion. The diagram is drawn by hand, and its claims have no color, since it shows shapes and no view.
 
 ## The shapes of a claim
 
@@ -53,14 +53,14 @@ A claim with premises is true or false apart from its premises, so a machine pro
 
 ## Follows
 
-A claim follows when it is the conclusion of an accepted claim whose premises are all accepted. Praxis reads that step itself, and no machine runs for it. A claim that only follows, with no accept of its own, stops following when one of its premises is revised, while a claim with an accept stays accepted. A loop of claims, in which each claim's premises lead back to the claim, follows only from an accept of some claim on the loop.
+A claim follows when it is the conclusion of an accepted claim whose premises are all accepted. Praxis computes that step itself, and no machine runs for it. A claim that only follows, with no `sign` of its own that counts, stops following when one of its premises is revised, while a claim that a trusted machine proved stays accepted. In a cycle of claims, where following the premises returns to the claim you started from, a claim of the cycle follows only if a trusted machine proved some claim of the cycle.
 
 ## A NOT and a contradiction
 
-A machine proves a NOT when the statements of the NOT's premises cannot all be true, as a calendar tells that one person is not in two cities at 3pm. A NOT gives no conclusion and takes no claim away. A contradiction is an accepted NOT whose premises are all accepted, and each of those premises is then in a contradiction. `praxis work` runs a NOT's machine only once every premise of the NOT is accepted, so a NOT written early waits, as a constraint, until its premises arrive.
+A machine proves a NOT when the statements of the NOT's premises cannot all be true, as a calendar tells that one person is not in two cities at 3pm. A NOT has no conclusion and removes no claim. A contradiction is an accepted NOT whose premises are all accepted, and each of those premises is then in a contradiction. `praxis work` runs a NOT's machine only once every premise of the NOT is accepted, so a NOT written before its premises are accepted is not run until they are.
 
-A contradiction leaves every accept as it stands. A contradiction among the current claims ends when an accepted revision revises one of the NOT's premises, or the NOT, which [Revisions](09-revisions.md) covers. It ends in one agent's view when that agent ceases to trust a machine or a key behind one of the accepts. A second machine's reject of the NOT leaves the NOT contested, a claim with an accept and a reject, and a contested claim is still accepted, so the contradiction stands. [Giving up a claim](25-giving-up-a-claim.md) gives the ways to give up one of the premises.
+A contradiction changes no `sign`. A contradiction among the current claims ends when an accepted revision revises one of the NOT's premises, or the NOT, which [Revisions](09-revisions.md) covers. It ends in one agent's view when that agent stops trusting a machine or a key that one of the counting `sign` actions depends on. If a second trusted machine does not prove the NOT, the NOT is contested: a trusted machine proved it and a trusted machine did not. A contested claim is still accepted, so the contradiction remains. [Giving up a claim](25-giving-up-a-claim.md) gives the ways to give up one of the premises.
 
 ## What a claim contains
 
-A claim contains its statement, or its premises and its conclusion, and nothing else: no time, no key, and no machine. An assignment and a `sign` name a claim from outside the claim. A claim's id is the SHA-256 of its bytes, so the same statement is the same claim in every store, and writing it again gives the claim already in the store. A store also numbers its claims px-1, px-2, and on, in the order that it took them in, and only the id crosses from one store to another.
+A claim contains its statement, or its premises and its conclusion, and nothing else: no time, no key, and no machine. An assignment and a `sign` name a claim from outside the claim. A claim's id is the SHA-256 of its bytes, so the same statement is the same claim in every store, and writing it again returns the claim already in the store. A store also numbers its claims px-1, px-2, and on, in the order that they were written to it, and only the id is the same in every store.
