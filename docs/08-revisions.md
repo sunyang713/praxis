@@ -55,7 +55,7 @@ flowchart LR
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-The two diagrams are the capacity claims of [the fleet sample](22-fleet.md) before and after "The fleet has 10 nodes" revises "The fleet has 100 nodes", drawn by a test from the sample's store. Propagation writes px-11, the propagated revision of px-5, with the new fleet size in the place of px-1, and the calculator does not prove px-11. The calculator's proof of px-5 still counts, but px-5's premise px-1 is revised, so px-5 no longer gives px-4, and the fleet's capacity is no longer derived. Green is accepted, gray is not accepted, gray with a dashed border is revised, and a dotted arrow points from a revised claim to the claim that revises it.
+The two diagrams are the capacity claims of [the fleet sample](24-fleet.md) before and after "The fleet has 10 nodes" revises "The fleet has 100 nodes", drawn by a test from the sample's store. Propagation writes px-11, the propagated revision of px-5, with the new fleet size in the place of px-1, and the calculator does not prove px-11. The calculator's proof of px-5 still counts, but px-5's premise px-1 is revised, so px-5 no longer gives px-4, and the fleet's capacity is no longer derived. Green is accepted, gray is not accepted, gray with a dashed border is revised, and a dotted arrow points from a revised claim to the claim that revises it.
 
 ## Writing a revision
 
@@ -105,7 +105,7 @@ praxis work
 
 Until propagation runs, a claim that was derived through the revised claim is no longer derived and is not accepted. So a strategy that has not run leaves work to do, and never a false acceptance.
 
-A propagated revision with the revision as its conclusion states that the same premises give the revision, and a machine proves that or does not. Where a machine does not prove a propagated revision, an agent writes a revision of its conclusion, as "capacity is 10,000" revises "capacity is 100,000" in [A change in the fleet](23-change.md), and the change continues to the next claim. The change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.
+A propagated revision with the revision as its conclusion states that the same premises give the revision, and a machine proves that or does not. Where a machine does not prove a propagated revision, an agent writes a revision of its conclusion, as "capacity is 10,000" revises "capacity is 100,000" in [A change in the fleet](25-change.md), and the change continues to the next claim. The change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.
 
 ## A claim about code as the code changes
 
@@ -135,4 +135,4 @@ Capacity is 100,000
   provenance: The fleet has 100 nodes (accepted by 09049738) · px-3 (accepted by 09049738)
 ```
 
-The provenance lists each claim under the one printed, down to the claims that have a `sign` of exit 0 that counts in your view, and names the machine of each such `sign`. A claim with premises appears as its number in the store. When nothing is made worse, `praxis diff` prints `nothing made worse` and exits 0. [The command line](21-command-line.md#reading) lists the forms of `praxis diff`, and [the fleet sample](22-fleet.md) shows one from start to end.
+The provenance lists each claim under the one printed, down to the claims that have a `sign` of exit 0 that counts in your view, and names the machine of each such `sign`. A claim with premises appears as its number in the store. When nothing is made worse, `praxis diff` prints `nothing made worse` and exits 0. [The command line](21-command-line.md#reading) lists the forms of `praxis diff`, and [the fleet sample](24-fleet.md) shows one from start to end.

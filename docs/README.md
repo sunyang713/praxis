@@ -12,7 +12,7 @@ first order    01 ─► 02 ─► 03 ─► 04 ─► 05 ─► 06 ─► 07 �
 second order                                       └─► 15 ─► 16 ─► 17 ─► 18 ─► 19 ─► 20
 ```
 
-Each number is a page, and each arrow points from a page to the page that you read next. The second order starts after page 07, which describes the loop of work. The reference, page 21, and the background, pages 22 to 25, are for readers of both orders.
+Each number is a page, and each arrow points from a page to the page that you read next. The second order starts after page 07, which describes the loop of work. The reference, page 21, and the background, pages 24 to 27, are for readers of both orders.
 
 To start with Claude Code, read [A first session](01-first-session.md). To start with the command line, read [A first store](03-first-store.md). [SPEC.md](../SPEC.md) states the design in full.
 
@@ -70,10 +70,10 @@ The folder [core/vectors/](../core/vectors) contains claims and signed actions, 
 
 Each background page works one example through, or gives the cases and the literature behind the design.
 
-- 22 [The fleet sample](22-fleet.md): a larger store, a change to it, and the diff.
-- 23 [A change in the fleet](23-change.md): the same change in SPEC's words, step by step, with its diff, its provenance, and what an interface shows.
-- 24 [Case studies](24-case-studies.md): the graph of claims in law, medicine, accounting, deploys, sources, and a tracker.
-- 25 [Prior art](25-prior-art.md): the results from logic, provenance, and distributed systems that the design uses.
+- 24 [The fleet sample](24-fleet.md): a larger store, a change to it, and the diff.
+- 25 [A change in the fleet](25-change.md): the same change in SPEC's words, step by step, with its diff, its provenance, and what an interface shows.
+- 26 [Case studies](26-case-studies.md): the graph of claims in law, medicine, accounting, deploys, sources, and a tracker.
+- 27 [Prior art](27-prior-art.md): the results from logic, provenance, and distributed systems that the design uses.
 
 ## Words
 

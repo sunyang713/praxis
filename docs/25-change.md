@@ -1,6 +1,6 @@
 # A change in the fleet
 
-A person revises a fleet's size from 100 nodes to 10. Step by step, in the words of [SPEC](../SPEC.md), each revision propagates, a calculator proves or does not prove each propagated revision, and the diff of the store before and after names what the change broke, with the person's revision as the cause. [The fleet sample](22-fleet.md) runs the same change at the command line.
+A person revises a fleet's size from 100 nodes to 10. Step by step, in the words of [SPEC](../SPEC.md), each revision propagates, a calculator proves or does not prove each propagated revision, and the diff of the store before and after names what the change broke, with the person's revision as the cause. [The fleet sample](24-fleet.md) runs the same change at the command line.
 
 ## The change
 

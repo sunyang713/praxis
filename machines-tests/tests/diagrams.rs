@@ -307,7 +307,7 @@ fn the_first_stores_diagram_is_drawn_from_its_store() {
 
 #[test]
 fn the_fleets_diagrams_are_drawn_from_the_fleet_sample() {
-    let page = std::fs::read_to_string("../docs/22-fleet.md").unwrap();
+    let page = std::fs::read_to_string("../docs/24-fleet.md").unwrap();
     let target = std::fs::canonicalize("../target").expect("the target directory");
     let sample = std::fs::canonicalize("../sample").expect("the sample directory");
     let made = scratch("fleet", &target, &std::env::var_os("PATH").unwrap());
@@ -354,13 +354,13 @@ fn the_fleets_diagrams_are_drawn_from_the_fleet_sample() {
     };
     shell(&made, &lines[..changed].join("\n"));
     let before = [
-        ("22-fleet.md", "The fleet after the first work", "*"),
+        ("24-fleet.md", "The fleet after the first work", "*"),
         ("08-revisions.md", "Before the revision", capacity),
     ]
     .map(draw);
     shell(&made, &lines[changed..].join("\n"));
     let after = [
-        ("22-fleet.md", "The fleet after the change", "*"),
+        ("24-fleet.md", "The fleet after the change", "*"),
         (
             "08-revisions.md",
             "After the revision and its work",
