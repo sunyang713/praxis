@@ -44,7 +44,7 @@ Each writing command takes `--store DIR` and `--key FILE`, and prints the id of 
 | `praxis claim --premise <claim>... --conclusion <claim>` | A claim that its premises give its conclusion |
 | `praxis claim --premise <claim>...` | A NOT: a claim that its premises are not all true |
 | `praxis revise <claim> --revises <claim>...` | A revision: the first claim, which is in the store, revises the claims named after `--revises` |
-| `praxis revise --machine <file> --revises <machine>...` | A revision of a machine, which carries the earlier machine's assignments forward |
+| `praxis revise --machine <file> --revises <machine>...` | A revision of a machine, by which the earlier machine's assignments apply to the new machine |
 | `praxis assign <claim> <machine file or hash>` | An assignment: the machine is to run on the claim and on each revision of the claim |
 | `praxis withdraw <assign action>...` | The end of the assignments that the named `assign` actions made |
 
@@ -57,9 +57,9 @@ praxis claim "The fleet has 10 nodes"
 praxis revise px-5 --revises px-1
 ```
 
-`praxis revise` refuses a revision that is no claim of the store with the line `no claim` and the name, and writes nothing. It writes nothing else: a claim that names a revised claim still names it, and no longer follows through it, until an agent writes the claim's propagated revision and the `revise` in which the propagated revision revises the claim, by hand or with [`propagate-claim` and `propagate-revise`](#propagate-claim-and-propagate-revise). A machine revises only machines that an assignment, a `sign`, or a revision of the store already names, each named by its hash or by the first digits of the hash that no other such machine shares. After a revision of a machine, each of your named views that has both the earlier machine and your key also has the revision.
+`praxis revise` refuses a revision that is not a claim in the store with the line `no claim` and the name, and writes nothing. It writes nothing else: a claim that names a revised claim still names it, and no longer follows through it, until an agent writes the claim's propagated revision and the `revise` in which the propagated revision revises the claim, by hand or with [`propagate-claim` and `propagate-revise`](#propagate-claim-and-propagate-revise). A machine revises only machines that an assignment, a `sign`, or a revision of the store already names, each named by its hash or by the first digits of the hash that no other such machine shares. After a revision of a machine, each of your named views that has both the earlier machine and your key also has the revision.
 
-`praxis assign` names a machine by its file, whose bytes then enter the store, or by the 64 digits of its hash when it is your own machine or its bytes are in the store. `praxis withdraw` names an action by its id or by the first digits of the id that no other action shares.
+`praxis assign` names a machine by its file, whose bytes the command then copies into the store, or by the 64 digits of its hash when it is your own machine or its bytes are in the store. `praxis withdraw` names an action by its id or by the first digits of the id that no other action shares.
 
 ## Working
 
@@ -79,7 +79,7 @@ For `trust` and `distrust`, name a machine by the machine's file or hash, and a 
 |---|---|
 | `praxis tui` | The terminal interface, where `?` lists the keyboard shortcuts and `q` quits |
 | `praxis wui [--store DIR]... [--port PORT]` | Nothing: it serves each store to a web browser on this computer at an address of its own, answers only a request to 127.0.0.1 or localhost, and prints each address; a menu on each page leads to the other stores |
-| `praxis query [--view NAME] '<query>'` | The claims and machines a query selects, one to a line: a claim as its number, how it reads, and its statement |
+| `praxis query [--view NAME] '<query>'` | The claims and machines a query selects, one to a line: a claim as its number, its state, and its statement |
 | `praxis diff [--view NAME] <action>` | The claims that are worse now than at that action: claims no longer accepted, and claims newly in a contradiction, each with its cause and its provenance |
 | `praxis diff [--view NAME] <first action> <second action>` | The same, from the store at the first action to the store at the second |
 | `praxis diff [--view NAME] --with NAME` | The same, from the view with the command's named view to the view that also has the machines and the keys of the named view `--with` names |
@@ -126,9 +126,9 @@ $PREFIX/libexec/praxis/propagate-claim [--store DIR] [--key FILE] [--view NAME]
 $PREFIX/libexec/praxis/propagate-revise [--store DIR] [--key FILE] [--view NAME]
 ```
 
-The two programs run propagation, one program for each loop. Neither calls the other, and the two share only the store. Each reads the `revise` actions in the named view's relation `revises`, which has one pair for each counted `revise` action, from the claim it names to each claim it revises, whether or not the revision is accepted.
+The two programs run propagation, one program for each loop. Neither calls the other, and the two have only the store in common. Each reads the `revise` actions in the named view's relation `revises`, which has one pair for each counted `revise` action, from the claim it names to each claim it revises, whether or not the revision is accepted.
 
-`propagate-claim` reads the claims that name a claim with a revision, as a premise or as a conclusion, and that no claim revises: the query `(minus (union (image (converse premise) (image revises *)) (image (converse conclusion) (image revises *))) (image revises *))`. For each such claim, it writes the propagated revision: the claim with the revision in the revised claim's place, every such name replaced together. Where a chain of revisions leads from the revised claim, the revision in that place is the last of the chain, a claim of `(minus (image (converse (closure revises)) "<the revised claim>") (image revises *))`. A claim already in the store writes nothing. A NOT that names the revised claim among its premises is put in no place, and a claim with premises is put in no conclusion's place, so neither propagates there.
+`propagate-claim` reads the claims that name a claim with a revision, as a premise or as a conclusion, and that no claim revises: the query `(minus (union (image (converse premise) (image revises *)) (image (converse conclusion) (image revises *))) (image revises *))`. For each such claim, it writes the propagated revision: the claim with the revision in the revised claim's place, every such name replaced together. Where a chain of revisions leads from the revised claim, the revision in that place is the last of the chain, a claim of `(minus (image (converse (closure revises)) "<the revised claim>") (image revises *))`. Writing a claim that the store already contains adds nothing. A NOT that names the revised claim among its premises is put in no place, and a claim with premises is put in no conclusion's place, so neither propagates there.
 
 `propagate-revise` writes, for each propagated revision that is in the store, a `revise` in which it revises the claim that names the revised claim, and skips each `revise` already written.
 
@@ -150,6 +150,6 @@ $PREFIX/libexec/praxis/propagate-revise --store /tmp/fleet --view fleet
 | Its named view | `--view NAME`, which reads with the machines and keys of the named view `NAME` | The named view `default` |
 | Its key | `--key FILE`, a private key's file or a public key's file whose private half ssh-agent holds | The first of `id_mldsa44_ed25519.pub`, `id_ed25519.pub`, `id_ecdsa.pub`, and `id_rsa.pub` in `~/.ssh` |
 
-A named view is a file of `~/.config/praxis/views/`, with a line `machine <hash>` for each machine and `key <id>` for each key. `praxis trust` and `praxis distrust` write that file. A named view with no file there has your key and your own machine, the machine that asks you whether a claim is true.
+A named view is a file of `~/.config/praxis/views/`, with a line `machine <hash>` for each machine and `key <id>` for each key. `praxis trust` and `praxis distrust` write that file. A named view with no file there trusts your key and your own machine, the machine that asks you whether a claim is true.
 
 A command refuses a store whose tables differ from those that its version of Praxis makes, such as a store that an earlier version made. The command stops before it reads or writes the store, and prints the store's folder and the step: move the folder aside, and the next command makes a new store there.
