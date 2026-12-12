@@ -1493,7 +1493,6 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
     let search = escape(page.search);
     let body = &page.body;
     let last = &seen.last;
-    let legend: String = WORDS.iter().map(badge).collect();
     Ok(format!(
         r#"<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1504,7 +1503,6 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
 <form class="search" action="/" method="get"><input name="q" value="{search}" placeholder="Search the claims, or write a query  ·  press /" autocomplete="off"><input type="hidden" name="view" value="{named_view}">{hidden}</form></header>
 <nav class="tiles" aria-label="counts">{tiles}</nav>
 <main>{body}</main>
-<footer><p class="legend">{legend}</p><p>The pages read this store with the named view {named_view}. Each count is a query: point at a count to read its query, and click it to list its claims. Each claim links to its own page, and the page reloads when the store changes.</p></footer>
 <script>{SCRIPT}</script></body></html>"#
     ))
 }
@@ -2231,12 +2229,10 @@ body.list .trustbox { margin: 0 0 6px; }
 .badge { display: inline-flex; gap: 3px; align-items: center; padding: 0 6px; border-radius: 999px; font-size: 10.5px;
   border: 1px solid color-mix(in srgb, var(--tone, var(--muted)) 50%, transparent);
   background: color-mix(in srgb, var(--tone, var(--muted)) 13%, transparent); }
-footer { padding: 16px 22px 26px; border-top: 1px solid var(--hair); color: var(--muted); font-size: 11px; }
-.legend { display: flex; flex-wrap: wrap; gap: 6px; }
 .failed { padding: 40px; }
 .failed pre { white-space: pre-wrap; font: 13px var(--mono); }
 body.claim, body.log { height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
-body.claim footer, body.log footer { display: none; }
+body:not(.log) .tiles { display: none; }
 body.claim main, body.log main { flex: 1 1 auto; min-height: 0; padding: 0; display: grid;
   grid-template-columns: minmax(0, 1fr) 370px; grid-template-rows: auto minmax(0, 1fr) auto; }
 body.claim .canvas, body.log .canvas { grid-column: 1; grid-row: 2; }
