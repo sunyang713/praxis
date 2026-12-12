@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const ROW: i64 = 110;
 const GAP: f64 = 28.0;
-const CLAIM: i64 = 170;
+const CLAIM: i64 = 190;
 const RULE: i64 = 44;
 const SWEEPS: usize = 16;
 const SHELF: usize = 12;

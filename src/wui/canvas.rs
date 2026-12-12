@@ -6,7 +6,7 @@ use std::error::Error;
 
 const WITH_CONCLUSION: &str = "(image (converse conclusion) *)";
 const TRAIL: usize = 12;
-const CARD: (i64, i64) = (212, 70);
+const CARD: (i64, i64) = (240, 80);
 const FOCUS: (i64, i64) = (320, 150);
 const RULE: (i64, i64) = (132, 30);
 const RISE: i64 = 64;
@@ -114,13 +114,8 @@ fn bounds(node: &Node) -> (f64, f64, f64, f64) {
     (float(node.cx), float(node.cy), float(w), float(h))
 }
 
-use super::log::rim;
-
 fn segment(a: &Node, b: &Node) -> String {
-    let (ab, bb) = (bounds(a), bounds(b));
-    let (x1, y1) = rim(ab, (bb.0, bb.1));
-    let (x2, y2) = rim(bb, (ab.0, ab.1));
-    format!("M{x1:.0} {y1:.0} L{x2:.0} {y2:.0}")
+    super::log::straight(bounds(a), bounds(b))
 }
 
 fn drawn(
@@ -532,7 +527,7 @@ pub fn timed(
         .iter()
         .map(|shown| {
             format!(
-                r#"<marker id="m-{shown}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="tip {shown}" d="M0 1L9 5L0 9z"/></marker>"#
+                r#"<marker id="m-{shown}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="tip {shown}" d="M0 1L9 5L0 9z"/></marker>"#
             )
         })
         .collect();

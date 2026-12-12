@@ -16,7 +16,19 @@ pub fn rim((cx, cy, w, h): (f64, f64, f64, f64), (tx, ty): (f64, f64)) -> (f64, 
     (cx + dx * t, cy + dy * t)
 }
 
-const CLAIM: (i64, i64) = (140, 28);
+pub fn straight(from: (f64, f64, f64, f64), to: (f64, f64, f64, f64)) -> String {
+    let ((x1, y1), (x2, y2)) = match (
+        to.1 - to.3 / 2.0 > from.1 + from.3 / 2.0,
+        from.1 - from.3 / 2.0 > to.1 + to.3 / 2.0,
+    ) {
+        (true, _) => ((from.0, from.1 + from.3 / 2.0), (to.0, to.1 - to.3 / 2.0)),
+        (false, true) => ((from.0, from.1 - from.3 / 2.0), (to.0, to.1 + to.3 / 2.0)),
+        (false, false) => (rim(from, (to.0, to.1)), rim(to, (from.0, from.1))),
+    };
+    format!("M{x1:.0} {y1:.0} L{x2:.0} {y2:.0}")
+}
+
+const CLAIM: (i64, i64) = (160, 30);
 const RULE: (i64, i64) = (36, 20);
 const MARGIN: i64 = 240;
 const NEAR: usize = 6;
@@ -486,11 +498,6 @@ pub fn page(moment: &Moment<'_>) -> (String, String) {
             )
         }))
         .collect();
-    let bend = |from: (f64, f64, f64, f64), to: (f64, f64, f64, f64)| {
-        let (x1, y1) = rim(from, (to.0, to.1));
-        let (x2, y2) = rim(to, (from.0, from.1));
-        format!("M{x1:.0} {y1:.0} L{x2:.0} {y2:.0}")
-    };
     let edges: Vec<(&String, &String, &str)> = end
         .claims
         .iter()
@@ -516,7 +523,7 @@ pub fn page(moment: &Moment<'_>) -> (String, String) {
         })
         .collect();
     let lines = edges.iter().filter_map(|&(a, b, tone)| {
-        let d = bend(*boxes.get(a.as_str())?, *boxes.get(b.as_str())?);
+        let d = straight(*boxes.get(a.as_str())?, *boxes.get(b.as_str())?);
         let (member, bundle) = [a, b]
             .into_iter()
             .find_map(|id| within.get(id))
@@ -548,7 +555,7 @@ pub fn page(moment: &Moment<'_>) -> (String, String) {
                     .map(|(_, tone)| *tone)
                     .collect();
                 let tone = severest(&tones);
-                let d = bend(*boxes.get(side.as_str())?, *boxes.get(key)?);
+                let d = straight(*boxes.get(side.as_str())?, *boxes.get(key)?);
                 Some(format!(
                     r#"<path class="line {tone} tie" data-key="{side}>{key}" data-a="{side}" data-b="{key}" data-bundle="{key}" d="{d}"/>"#
                 ))
@@ -560,7 +567,7 @@ pub fn page(moment: &Moment<'_>) -> (String, String) {
         .iter()
         .map(|shown| {
             format!(
-                r#"<marker id="m-{shown}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="tip {shown}" d="M0 1L9 5L0 9z"/></marker>"#
+                r#"<marker id="m-{shown}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="tip {shown}" d="M0 1L9 5L0 9z"/></marker>"#
             )
         })
         .collect();
