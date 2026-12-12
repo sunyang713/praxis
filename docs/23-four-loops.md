@@ -1,6 +1,28 @@
 # Reconciliation: the four loops
 
-Each type of action gives a view a relation, and a loop keeps one relation: an agent takes what is wanted of the relation, less what is there, and writes the rest as that relation's action. Reconciliation is that form, and there are four loops for the five actions: claiming, revising, assigning, and work. The loops share the store and nothing else. What an agent wants of a relation is a strategy, which runs outside the core, and the core starts no loop. [SPEC's section of the same name](../SPEC.md#reconciliation-the-four-loops) states the design.
+An agent changes a store in four loops: claiming, revising, assigning, and work. Each loop compares what the agent wants of one relation of the store with what the store contains, and writes the difference as actions of one type. SPEC calls that form reconciliation. What an agent wants of a relation is a strategy. Praxis contains no strategy and starts no loop: each agent chooses its own strategies and runs its own loops. [SPEC's section of the same name](../SPEC.md#reconciliation-the-four-loops) states the design.
+
+A relation is a set of pairs that a view reads from the log. The relation `premise`, for example, relates each claim with premises to each of its premises, and the relation `assignment` relates each claim to each machine assigned to it.
+
+```mermaid
+flowchart LR
+  accTitle: The four loops, each reading one relation of the store and writing one type of action
+  S[("the store")]
+  C[/"the loop of claiming"/]
+  R[/"the loop of revising"/]
+  A[/"the loop of assigning"/]
+  W[/"the loop of work"/]
+  S -->|"premise, conclusion"| C
+  C -->|"claim"| S
+  S -->|"revises"| R
+  R -->|"revise"| S
+  S -->|"assignment"| A
+  A -->|"assign, withdraw"| S
+  S -->|"accept, reject"| W
+  W -->|"sign"| S
+```
+
+Each parallelogram is a loop, which runs outside the graph. An arrow out of the store names the relation that the loop reads, and an arrow into the store names the type of action that the loop writes. The diagram is drawn by hand.
 
 | Loop | Relation | Writes |
 |---|---|---|
@@ -13,14 +35,15 @@ Each row is one loop: the relation that the loop keeps, read in a view, and the 
 
 ## One form
 
-Each loop reads the store, takes what an agent wants of its relation, less what the relation already has, and writes the difference as its own action:
+The loop of assigning shows the form. An agent wants `entails` assigned to px-1 and to px-2. The store's assignments are `entails` on px-1 and `entails` on px-3. The loop compares the two sets:
 
-| Loop | What is there | What the loop writes |
-|---|---|---|
-| Claiming | The claims of the store | Each claim that a strategy wants and the store lacks |
-| Revising | The revisions of the store | Each revision that a strategy wants and the store lacks |
-| Assigning | The assignments of the store | An `assign` for each assignment wanted and missing, a `withdraw` for each one there and no longer wanted |
-| Work | The `sign` actions on the assignments | A `sign` for each unsigned assignment, after a run of its machine |
+| Assignment | The agent wants it | The store contains it | The loop writes |
+|---|---|---|---|
+| `entails` on px-1 | Yes | Yes | Nothing |
+| `entails` on px-2 | Yes | No | An `assign` |
+| `entails` on px-3 | No | Yes | A `withdraw` |
+
+The other three loops have the same form. The loop of claiming writes each claim that its strategy wants and the store lacks, and the loop of revising writes each revision that its strategy wants and the store lacks. The loop of work writes a `sign` for each unsigned assignment, after a run of the assignment's machine.
 
 None of the loops calls another, and one waits on another only because it reads what the other wrote, as work waits for an assignment. So an agent may run one loop, all four, or a loop that another agent's loop feeds: a person who writes claims and assigns machines, and a script that runs `praxis work`, each keep their own loops on one store.
 
@@ -28,18 +51,18 @@ None of the loops calls another, and one waits on another only because it reads 
 
 A strategy is what an agent wants of a relation: a function from the store's relations to what a loop writes. A strategy is said with its loop, as a strategy for claiming is. It runs outside the core, and the core contains none. A strategy that needs no model is a program that reads with `query` and writes its loop's action. A claim already in the store gives its id and writes nothing, so a strategy for claiming writes every claim that it wants each time, and two strategies for claiming run on one store.
 
-| Loop | Strategies that SPEC names |
-|---|---|
-| Claiming | A level; dividing a claim into premises; pairing a new claim with the store; ingesting a source; propagation, which writes each propagated revision |
-| Revising | Propagation, which writes the `revise` in which each propagated revision revises the claim that named the revised claim; an agent that follows a source and writes each later version as a revision |
-| Assigning | Which machine an agent assigns to which claim, which is the agent's own choice |
-| Work | The agent's query, which selects the unsigned assignments that the agent works |
+SPEC names these strategies for each loop:
+
+- Claiming: a level; dividing a claim into premises; pairing a new claim with the store; ingesting a source; and propagation, which writes each propagated revision.
+- Revising: propagation, which writes the `revise` in which each propagated revision revises the claim that named the revised claim; and following a source, which writes each later version of the source as a revision.
+- Assigning: the agent's own choice of which machine to assign to which claim.
+- Work: the agent's query, which selects the unsigned assignments that the agent works.
 
 Propagation is one strategy for two loops, claiming and revising, and its two halves share only the store. [Revisions](09-revisions.md#the-work-a-revision-starts) states its properties, and [Levels and strategies](24-levels-and-strategies.md) gives the level and the choices of an agent among strategies for claiming.
 
 A strategy that misses leaves a claim unwritten or not accepted, and never an accept: a claim is accepted only when a machine that the agent trusts proves it under a key the agent trusts, or when it follows.
 
-## Where the world enters
+## What comes from outside the store
 
 The world enters a store at two points: a statement's bytes, in a `claim`, and an exit, in a `sign`. Everything else that is written is a function of what the store contains.
 
