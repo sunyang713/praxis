@@ -1,5 +1,5 @@
 use super::world::World;
-use super::{badge, badges, encode, escape, line, said, tone};
+use super::{badge, badges, encode, escape, line, said};
 use praxis_core::{Term, View, query};
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
@@ -309,6 +309,7 @@ fn drawn(
     read: &View,
     node: &Node,
     changed: &BTreeMap<String, (&'static str, &'static str)>,
+    me: Option<&str>,
 ) -> String {
     let (w, h) = size(node.item.shape);
     let place = format!(
@@ -330,23 +331,17 @@ fn drawn(
     let href = &node.item.href;
     let label = crate::label(read, id);
     let marks = badges(read, id);
-    let title = escape(&line(read, id));
+    let now = super::status(read, id, me);
+    let every = marks
+        .iter()
+        .map(|(_, _, words)| *words)
+        .collect::<Vec<_>>()
+        .join(", ");
+    let title = escape(&format!("{} ({every})", line(read, id)));
     match node.item.shape {
         Shape::Card => {
-            let tone = tone(&marks);
-            let state: String = marks
-                .first()
-                .map(|(set, icon, words)| {
-                    format!(r#"<span class="state {set}"><i>{icon}</i>{words}</span>"#)
-                })
-                .unwrap_or_default();
-            let icons: String = marks
-                .iter()
-                .skip(1)
-                .map(|(set, icon, words)| {
-                    format!(r#"<i class="more-state {set}" title="{words}">{icon}</i>"#)
-                })
-                .collect();
+            let (tone, icon, words) = now;
+            let state = format!(r#"<span class="state {tone}"><i>{icon}</i>{words}</span>"#);
             let caption = if node.item.caption.is_empty() {
                 String::new()
             } else {
@@ -354,12 +349,12 @@ fn drawn(
             };
             let text = said(read, id);
             format!(
-                r#"<a class="node card {tone}{marked}" style="{place}" href="{href}" data-claim data-key="{key}" title="{title}"><span class="head"><b class="px">{label}</b>{state}{icons}{caption}{change}</span><span class="text">{text}</span></a>"#
+                r#"<a class="node card {tone}{marked}" style="{place}" href="{href}" data-claim data-key="{key}" title="{title}"><span class="head"><b class="px">{label}</b>{state}{caption}{change}</span><span class="text">{text}</span></a>"#
             )
         }
         Shape::Focus => {
-            let tone = tone(&marks);
-            let shown: String = marks.iter().map(badge).collect();
+            let tone = now.0;
+            let shown = badge(&now);
             let text = said(read, id);
             let folds = &node.item.caption;
             format!(
@@ -680,10 +675,9 @@ pub fn timed(
             .collect();
     let cards: String = nodes
         .iter()
-        .map(|node| drawn(read, node, changed))
+        .map(|node| drawn(read, node, changed, me))
         .collect();
-    let marks = badges(read, &id);
-    let shown: String = marks.iter().map(badge).collect();
+    let shown = badge(&super::status(read, &id, me));
     let stated = if entry.premises.is_empty() {
         format!(
             r#"<div class="statement">{}</div>"#,
@@ -897,9 +891,9 @@ pub fn timed(
     ])
     .collect();
     let row = |to: &str| {
-        let marks = badges(read, to);
-        let tone = super::tone(&marks);
-        let shown: String = marks.iter().map(badge).collect();
+        let now = super::status(read, to, me);
+        let tone = now.0;
+        let shown = badge(&now);
         format!(
             r#"<a class="row {tone}" href="{}" data-key="{to}"><span class="head"><b class="px">{}</b>{shown}</span><span class="said">{}</span></a>"#,
             href(to),
@@ -957,7 +951,7 @@ pub fn timed(
         })
         .collect();
     let back = encode(named_view);
-    let tone = tone(&marks);
+    let tone = super::status(read, &id, me).0;
     let trust = format!(
         r#"<details class="trustbox"{}><summary>Trust: the machines and the keys of the named view {}{}</summary>{panel}</details>"#,
         if keep.is_empty() { "" } else { " open" },
