@@ -7,29 +7,34 @@ pub enum Scope {
     Mine,
 }
 
-const LANES: [(&str, &str, &str); 5] = [
+const LANES: [(&str, &str, &str, &str); 5] = [
     (
         "no-machine",
+        "○",
         "No machine",
         "Not accepted, and no machine of the named view is assigned to it. An agent assigns one, or writes premises that give it.",
     ),
     (
         "waiting",
+        "…",
         "Waiting on premises",
         "A machine is assigned and has not signed, and a premise is not accepted yet.",
     ),
     (
         "ready-now",
+        "▸",
         "Ready",
         "A machine is assigned and has not signed, and every premise is accepted: an agent that trusts the machine runs it now.",
     ),
     (
         "running",
+        "⧗",
         "Running",
         "An agent holds the lease of an unsigned assignment and is running its machine.",
     ),
     (
         "not-proved",
+        "✗",
         "Not proved",
         "Every machine assigned to it has signed, and none proved it. An agent revises the claim, or assigns another machine.",
     ),
@@ -54,7 +59,7 @@ pub fn page(
     };
     let lanes: String = LANES
         .iter()
-        .map(|(set, title, words)| {
+        .map(|(set, icon, title, words)| {
             let jobs: Vec<String> = read
                 .order
                 .iter()
@@ -130,11 +135,10 @@ pub fn page(
                     .map_or("", |(_, term)| term),
             );
             format!(
-                r#"<section class="lane {set}"><h2 title="the set {set}: {term}"><span>{title}</span><b>{count}</b></h2><p class="note">{words}</p><div class="jobs">{body}</div></section>"#
+                r#"<section class="lane {set}"><h2 title="{words} The set {set}: {term}"><span><i>{icon}</i> {title}</span><b>{count}</b></h2><div class="jobs">{body}</div></section>"#
             )
         })
         .collect();
-    let done = accepted.map_or(0, std::collections::BTreeSet::len);
     let filter = match (mine, scope) {
         (None, _) => String::new(),
         (Some(_), Scope::All) => format!(
@@ -147,7 +151,7 @@ pub fn page(
     (
         "the work".to_owned(),
         format!(
-            r#"<nav class="trail"><a href="/?view={named_q}{keep}">the store</a> › <b>the work</b></nav><div class="intro"><p class="note">A claim that is not accepted is work to do, and work is one run of a machine on a claim. No queue exists: each lane below is read from the log, as accepted is, and {done} claims are accepted and done. Point at a lane's name to read its query.</p>{filter}</div><div class="board">{lanes}</div>"#
+            r#"<nav class="trail"><a href="/?view={named_q}{keep}">the store</a> › <b>the work</b>{filter}</nav><div class="board">{lanes}</div>"#
         ),
     )
 }
