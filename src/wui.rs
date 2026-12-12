@@ -2361,7 +2361,7 @@ body.work .trail { padding: 6px 0; margin-bottom: 4px; }
 .job .px:hover, .waits a:hover { text-decoration: underline; }
 .job .text { margin: 4px 0 0; font: 12.5px/1.35 var(--serif); display: -webkit-box; -webkit-line-clamp: 3;
   -webkit-box-orient: vertical; overflow: hidden; }
-.machines { display: flex; flex-wrap: wrap; gap: 3px; justify-content: flex-end; }
+.job .machines { display: flex; flex-wrap: wrap; gap: 3px; justify-content: flex-end; }
 .machine { display: inline-flex; gap: 2px; align-items: center; padding: 0 5px; border-radius: 999px; font: 9.5px var(--mono);
   color: var(--muted); border: 1px solid var(--hair); }
 .machine.accepted { color: var(--good); border-color: color-mix(in srgb, var(--good) 45%, transparent); }
