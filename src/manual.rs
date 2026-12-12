@@ -51,7 +51,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          propositions, each with how it reads, whether a machine proved that the source states it, and the NOTs it is \
          under. The work's page sorts each claim that is not accepted by where its work stands: \
          no machine assigned, waiting on premises, ready to run, running under a lease, or signed \
-         by every machine and proved by none. The levels' page offers levels 1, 2, and 3, each \
+         by every machine and proved by none. The levels' page offers levels 1, 2, and 3 and any level typed in, each \
          with the count of the sets of exactly that many current claims with no premises that \
          lack one of their claims, and gives the command of the program level that writes the \
          missing claims of the levels chosen; the page itself writes nothing.\n\n  \

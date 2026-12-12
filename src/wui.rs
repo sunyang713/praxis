@@ -524,7 +524,7 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
                     .iter()
                     .filter(|(name, _)| name == "level")
                     .filter_map(|(_, value)| value.parse::<usize>().ok())
-                    .filter(|k| levels::OFFERED.contains(k))
+                    .filter(|k| *k > 0)
                     .collect();
                 let chosen = if asked.is_empty() {
                     BTreeSet::from([levels::FIRST])

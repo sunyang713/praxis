@@ -4,15 +4,24 @@ use std::collections::BTreeSet;
 use std::error::Error;
 use std::path::Path;
 
-pub const OFFERED: [usize; 3] = [1, 2, 3];
+const OFFERED: [usize; 3] = [1, 2, 3];
 
 pub const FIRST: usize = 2;
 
-fn binomial(n: u128, k: u128) -> u128 {
+fn gcd(a: u128, b: u128) -> u128 {
+    std::iter::successors(Some((a, b)), |&(a, b)| (b != 0).then(|| (b, a % b)))
+        .last()
+        .map_or(a, |(a, _)| a)
+}
+
+fn binomial(n: u128, k: u128) -> Option<u128> {
     if k > n {
-        0
+        Some(0)
     } else {
-        (0..k).fold(1, |sets, at| sets * (n - at) / (at + 1))
+        (0..k.min(n - k)).try_fold(1, |sets, at| {
+            let shared = gcd(sets, at + 1);
+            (sets / shared).checked_mul((n - at) / ((at + 1) / shared))
+        })
     }
 }
 
@@ -35,9 +44,12 @@ pub fn page(
         .filter(|claim| !claim.premises.is_empty())
         .map(|claim| (claim.premises.clone(), claim.conclusion.clone()))
         .collect();
-    let n = u128::try_from(statements.len())?;
+    let n = statements.len();
     let rows: String = OFFERED
         .iter()
+        .chain(chosen)
+        .collect::<BTreeSet<&usize>>()
+        .into_iter()
         .map(|k| {
             let whole = made
                 .iter()
@@ -58,11 +70,14 @@ pub fn page(
                             }))
                 })
                 .count();
-            let sets = binomial(n, u128::try_from(*k)?);
-            let lacking = sets - u128::try_from(whole)?;
+            let whole = u128::try_from(whole)?;
+            let counted = binomial(u128::try_from(n)?, u128::try_from(*k)?).map_or_else(
+                || format!("all but {whole}</b> of more than 2<sup>128</sup>"),
+                |sets| format!("{}</b> of {sets}", sets - whole),
+            );
             let checked = if chosen.contains(k) { " checked" } else { "" };
             Ok(format!(
-                r#"<label class="level"><input type="checkbox" name="level" value="{k}"{checked}> level {k} <b>{lacking}</b> of {sets} sets lack a claim</label>"#
+                r#"<label class="level"><input type="checkbox" name="level" value="{k}"{checked}> level {k} <b>{counted} sets lack a claim</label>"#
             ))
         })
         .collect::<Result<String, Box<dyn Error>>>()?;
@@ -76,7 +91,7 @@ pub fn page(
     Ok((
         "levels".to_owned(),
         format!(
-            r#"<section class="levels"><h1>Levels</h1><p class="note">At level k, every k current claims with no premises have their k + 1 claims with premises: one for each member as the conclusion of the others, and one NOT of them all.</p><form action="/levels" method="get"><input type="hidden" name="view" value="{named}">{rows}</form><p class="note">To write the claims that the chosen levels lack, run the program level in a shell:</p><pre><code>{write}</code></pre><p class="note">To list the sets that lack a claim, one to a line:</p><pre><code>{check}</code></pre></section>"#,
+            r#"<section class="levels"><h1>Levels</h1><p class="note">At level k, every k current claims with no premises have their k + 1 claims with premises: one for each member as the conclusion of the others, and one NOT of them all.</p><form action="/levels" method="get"><input type="hidden" name="view" value="{named}">{rows}<label class="level">another level <input type="number" name="level" min="1" max="{n}"></label></form><p class="note">To write the claims that the chosen levels lack, run the program level in a shell:</p><pre><code>{write}</code></pre><p class="note">To list the sets that lack a claim, one to a line:</p><pre><code>{check}</code></pre></section>"#,
             write = escape(&format!("{program}{levels}")),
             check = escape(&format!("{program} --check{levels}")),
         ),
