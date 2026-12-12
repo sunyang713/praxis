@@ -27,10 +27,6 @@ name = "level"
 test = false
 
 [[bin]]
-name = "build-again"
-test = false
-
-[[bin]]
 name = "propagate-claim"
 test = false
 
