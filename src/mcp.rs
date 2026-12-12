@@ -274,7 +274,7 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
             "{}\n{} [{}]{}\nid: {claim}\npremises: {}\nconclusion: {}\npremise of: {}\nconcluded by: {}\nrevision of: {}\nrevised by: {}\nassigned to: {}\n{provenance}\nstatement:\n{}\nhistory:\n{}",
             header(read, &session),
             crate::label(read, claim),
-            crate::reads(read, claim),
+            crate::state(read, claim),
             crate::unaccepted(read, &session.view, claim)
                 .iter()
                 .map(|line| format!("\n  {line}"))

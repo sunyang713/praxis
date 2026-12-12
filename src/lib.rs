@@ -84,7 +84,7 @@ pub fn named(read: &View, name: &str) -> Result<String, String> {
         .ok_or_else(|| format!("no claim {name}"))
 }
 
-pub fn reads(read: &View, id: &str) -> String {
+pub fn state(read: &View, id: &str) -> String {
     let within = |set: &str| {
         read.sets
             .get(set)
@@ -206,7 +206,7 @@ pub fn listed(read: &View, id: &str) -> String {
             format!(
                 "{} [{}] {}",
                 label(read, id),
-                reads(read, id),
+                state(read, id),
                 match (entry.premises.is_empty(), &entry.conclusion) {
                     (true, _) => first_line(&entry.statement),
                     (false, Some(conclusion)) => format!(
