@@ -1,10 +1,10 @@
 # The fleet sample
 
-The targets of [`sample/Makefile`](../sample/Makefile) write a fleet's claims into an empty store and then change the fleet's size, and `praxis diff` shows what the change broke. A store is a folder `.praxis` that contains claims and a log of the actions written to the store, and a claim is a statement in a store. [A change in the fleet](20-change.md) walks through the same change in SPEC's words, with the person's machine in place of the what-if machine that proves the sample's facts.
+The targets of [`sample/Makefile`](../sample/Makefile) write a fleet's claims into an empty store and then change the fleet's size, and `praxis diff` shows what the change broke. A store is a folder `.praxis` that contains claims and a log of the actions written to the store, and a claim is something true or false written to a store. [A change in the fleet](20-change.md) gives the same change step by step in SPEC's words, with the person's machine in place of the what-if machine that proves the sample's facts.
 
 ## The store
 
-The `store` target writes nine claims, which the store numbers px-1 to px-9 in the order that the store takes them in:
+The `store` target writes nine claims, which the store numbers px-1 to px-9 in the order that they are written:
 
 | Claim | Statement, or premises and conclusion |
 |---|---|
@@ -18,7 +18,7 @@ The `store` target writes nine claims, which the store numbers px-1 to px-9 in t
 | px-8 | The fleet serves its peak load |
 | px-9 | px-4, px-6, and px-7 give px-8 |
 
-The target then assigns two machines, programs that run on a claim and prove the claim or do not, and makes the named view `fleet`, the name that the command line keeps for a set of machines and keys you trust, with both machines trusted:
+The target then assigns two machines, programs that run on a claim and prove the claim or do not, and creates the named view `fleet`, a name for a set of machines and keys that you trust, with both machines trusted:
 
 | Machine | Assigned to | Does |
 |---|---|---|
@@ -41,7 +41,7 @@ praxis diff --store /tmp/fleet --view fleet <revise action>
 ```
 
 1. `make store` writes the nine claims, the seven assignments, and the named view.
-2. The first `praxis work` runs both machines. The calculator proves px-5 and px-9, and the query reads all nine claims as accepted.
+2. The first `praxis work` runs both machines. The calculator proves px-5 and px-9, and the query lists all nine claims as accepted.
 3. `make change` writes the claim "The fleet has 10 nodes" as px-10, then a `revise` in which px-10 revises px-1, and runs [`propagate-claim` and then `propagate-revise`](18-command-line.md#propagate-claim-and-propagate-revise) in the named view `fleet`. The revision propagates: `propagate-claim` writes px-11, the propagated revision of px-5, with px-10 in the place of px-1, and `propagate-revise` writes a `revise` in which px-11 revises px-5.
 4. The second `praxis work` runs the what-if machine on px-10 and the calculator on px-11. The calculator does not prove px-11, since 10 × 1,000 is 10,000.
 5. `praxis diff` lists px-4 and px-8 as no longer following, and names the revision as the cause.
