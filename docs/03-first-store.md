@@ -41,11 +41,11 @@ flowchart LR
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-The diagram is the store after the work, drawn by a test from the store that the commands of this page make, so the diagram changes only when the store does. Green is accepted and gray is not accepted. Each line joins a claim to the machine `sum` and names what the run gave: proved, not proved, or unsigned, which is an assignment with no `sign`, since `sum` exited 2 on px-3. [The diagrams](README.md#the-diagrams) gives the legend of every diagram in these pages.
+The diagram is the store after the work, drawn by a test from the store that the commands of this page make, so the diagram changes only when the store does. Green is accepted and gray is not accepted. Each line connects a claim to the machine `sum` and is labeled with the run's result: proved, not proved, or unsigned, which is an assignment with no `sign`, since `sum` exited 2 on px-3. [The diagrams](README.md#the-diagrams) gives the legend of every diagram in these pages.
 
 ## What each command did
 
-Each `praxis` command writes actions to the store's log, changes your named view, or reads the store. `cat` and `chmod` write a file outside any store. The store is the folder `.praxis` that the first `praxis claim` makes, and an action is one entry of the store's log, signed with your SSH key. Your named view is the name that the command line keeps for a set of machines and keys that you trust, outside the store.
+Each `praxis` command writes actions to the store's log, changes your named view, or reads the store. `cat` and `chmod` write a file outside any store. The store is the folder `.praxis` that the first `praxis claim` makes, and an action is one entry of the store's log, signed with your SSH key. Your named view is a name for a set of machines and keys that you trust, saved outside the store.
 
 | Command | Writes | Result |
 |---|---|---|
@@ -66,11 +66,11 @@ statement 9
 2 + 2 = 4
 ```
 
-`sum` reads the statement from the second line. It exits 0 when it proves the claim, 1 when it does not, and 2 when the statement is no sum. An exit other than 0 or 1 gives nothing to sign, so px-3 has no `sign` from `sum`, and the assignment of px-3 stays unsigned. [SPEC's section on machines](../SPEC.md#a-machine) states the whole contract.
+`sum` reads the statement from the second line. It exits 0 when it proves the claim, 1 when it does not, and 2 when the statement is not a sum. An exit other than 0 or 1 gives nothing to sign, so px-3 has no `sign` from `sum`, and the assignment of px-3 stays unsigned. [SPEC's section on machines](../SPEC.md#a-machine) states the whole contract.
 
 ## The store in the terminal
 
-Run `praxis tui` to open the same store in the terminal. The left pane lists the claims with how each reads, and the right pane shows the claim under the cursor in full. After `praxis work`, the screen shows the three claims, here cut to twelve of the screen's lines and narrowed to fit:
+Run `praxis tui` to open the same store in the terminal. The left pane lists the claims, each with its state, and the right pane shows the claim under the cursor in full. After `praxis work`, the screen shows the three claims, here shortened to twelve lines and narrowed to fit:
 
 ```text
  Tab claims machines  r derivation conclusion premise assignment  o of  v flat outline …
@@ -87,14 +87,14 @@ Run `praxis tui` to open the same store in the terminal. The left pane lists the
  , . named view default  [ ] live 3a17da2a                              1 of 3 · ? keys
 ```
 
-px-1 reads accepted: `sum` proved it, and you trust both `sum` and the key that signed the exit. px-2 has no word beside it, because `sum` did not prove it and the list gives no word to a claim that is only not accepted. px-3 reads ready, the word for a claim whose assignment has no `sign` and whose premises are all accepted, so the next `praxis work` runs `sum` on px-3 again. The history lines are the actions that name the claim, each by the first digits of the action's id. Your own store shows other ids, because an action's id is the hash of the action's lines, which contain the id of the key that signs the action, and your key differs from the key that made this screen.
+px-1 shows accepted: `sum` proved it, and you trust both `sum` and the key that signed the exit. px-2 shows no word, because `sum` did not prove it and the list shows no word for a claim that is only not accepted. px-3 shows ready, the word for a claim whose assignment has no `sign` and whose premises are all accepted, so the next `praxis work` runs `sum` on px-3 again. The history lines are the actions that name the claim, each by the first digits of the action's id. Your own store shows other ids, because an action's id is the hash of the action's lines, which contain the id of the key that signs the action, and your key differs from the key that made this screen.
 
-The line above the last names the query, here `current`, and the last line names the named view and the action at which the store is read. These keys cover a first use of the terminal interface:
+The line above the last names the query, here `current`, and the last line names the named view and the action at which the store is read. These keys are enough for a first use of the terminal interface:
 
 | Key | Action |
 |---|---|
 | `j`, `k` | Move the cursor down, up |
-| `Enter`, `Esc` | Open the claim and what it reaches; go back |
+| `Enter`, `Esc` | Open the claim and the claims linked to it; go back |
 | `Tab` | Switch between the claims and the machines |
 | `n` | Narrow the list to a named set, such as `unsigned` or `accepted` |
 | `C` | Write a new claim |
