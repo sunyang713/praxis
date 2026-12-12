@@ -12,19 +12,19 @@ const LANES: [(&str, &str, &str, &str); 5] = [
         "no-machine",
         "○",
         "No machine",
-        "Not accepted, and no machine of the named view is assigned to it. An agent assigns one, or writes premises that give it.",
+        "Not accepted, and no machine of the named view is assigned to it. An agent assigns a machine to it, or writes a claim with premises that concludes it.",
     ),
     (
         "waiting",
         "…",
         "Waiting on premises",
-        "A machine is assigned and has not signed, and a premise is not accepted yet.",
+        "A machine is assigned and has not run on it, and a premise is not accepted yet.",
     ),
     (
         "ready-now",
         "▸",
-        "Ready",
-        "A machine is assigned and has not signed, and every premise is accepted: an agent that trusts the machine runs it now.",
+        "Ready to run",
+        "A machine is assigned and has not run on it, and every premise is accepted, so an agent that trusts the machine can run it now.",
     ),
     (
         "running",
@@ -36,7 +36,7 @@ const LANES: [(&str, &str, &str, &str); 5] = [
         "not-proved",
         "✗",
         "Not proved",
-        "Every machine assigned to it has signed, and none proved it. An agent revises the claim, or assigns another machine.",
+        "Every machine assigned to it has run on it, and none proved it. An agent revises the claim, or assigns another machine.",
     ),
 ];
 

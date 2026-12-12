@@ -22,7 +22,7 @@ const MARGIN: i64 = 700;
 const NEAR: usize = 6;
 const TONES: [&str; 4] = ["accepted", "contested", "contradiction", "open"];
 
-pub const KEY: &str = r#"<div class="key"><b>Key</b><span title="A claim: a proposition and a task at once. One that is not accepted is work to do."><span class="k card"></span>a claim</span><span title="A claim with premises: its premises give its conclusion, and a machine proves that they do."><span class="k rule">⇒</span>a claim with premises</span><span title="A NOT: a claim with premises and no conclusion. Its premises are not all true."><span class="k rule not">⊥</span>a NOT</span><span title="Claims with premises that join the same claims, as one mark. Point at it to open it."><span class="k rule bundle">⇒⇒⊥</span>claims that join the same claims</span><span><svg viewBox="0 0 28 8"><path class="line accepted" d="M1 4H27"/></svg>accepted</span><span><svg viewBox="0 0 28 8"><path class="line contested" d="M1 4H27"/></svg>contested</span><span><svg viewBox="0 0 28 8"><path class="line contradiction" d="M1 4H27"/></svg>in a contradiction</span><span><svg viewBox="0 0 28 8"><path class="line" d="M1 4H27"/></svg>not accepted</span><span><svg viewBox="0 0 28 8"><path class="line version" d="M1 4H27"/></svg>a revision</span><span class="how">drag to move · pinch to zoom · double-click to frame</span></div>"#;
+pub const KEY: &str = r#"<div class="key"><b>Key</b><span title="A claim: a proposition and a task at once. One that is not accepted is work to do."><span class="k card"></span>a claim</span><span title="A claim with premises: its premises give its conclusion, and a machine proves that they do."><span class="k rule">⇒</span>a claim with premises</span><span title="A NOT: a claim with premises and no conclusion. Its premises are not all true."><span class="k rule not">⊥</span>a NOT</span><span title="Claims with premises among the same claims, drawn as one mark. Point at the mark to see each one."><span class="k rule bundle">⇒⇒⊥</span>claims with premises among the same claims</span><span><svg viewBox="0 0 28 8"><path class="line accepted" d="M1 4H27"/></svg>accepted</span><span><svg viewBox="0 0 28 8"><path class="line contested" d="M1 4H27"/></svg>contested</span><span><svg viewBox="0 0 28 8"><path class="line contradiction" d="M1 4H27"/></svg>in a contradiction</span><span><svg viewBox="0 0 28 8"><path class="line" d="M1 4H27"/></svg>not accepted</span><span><svg viewBox="0 0 28 8"><path class="line version" d="M1 4H27"/></svg>a revision</span><span class="how">drag to move · pinch to zoom · double-click to frame</span></div>"#;
 
 #[derive(Clone, Copy)]
 pub enum Edge {
@@ -145,29 +145,40 @@ pub fn told(
         ids.iter().map(|id| each(id)).collect::<Vec<_>>().join(", ")
     };
     match &action.r#type {
-        Type::Claim { claim: id } => ("✎", format!("claim {}", claim(id))),
+        Type::Claim { claim: id } => ("✎", format!("<code>claim</code> {}", claim(id))),
         Type::Revise {
             revision: Line::Claim(id),
             revises,
         } => (
             "↻",
-            format!("revise: {} revises {}", claim(id), all(revises, claim)),
+            format!(
+                "<code>revise</code>: {} revises {}",
+                claim(id),
+                all(revises, claim)
+            ),
         ),
         Type::Revise {
             revision: Line::Machine(id),
             revises,
         } => (
             "↻",
-            format!("revise: {} revises {}", machine(id), all(revises, &machine)),
+            format!(
+                "<code>revise</code>: {} revises {}",
+                machine(id),
+                all(revises, &machine)
+            ),
         ),
         Type::Assign {
             claim: id,
             machine: by,
-        } => ("→", format!("assign {} to {}", claim(id), machine(by))),
+        } => (
+            "→",
+            format!("<code>assign</code> {} to {}", claim(id), machine(by)),
+        ),
         Type::Withdraw { assigns } => (
             "⨯",
             format!(
-                "withdraw {}",
+                "<code>withdraw</code> {}",
                 all(assigns, &|assign| {
                     read.actions
                         .iter()
@@ -198,7 +209,7 @@ pub fn told(
             exit: Exit::Proved,
         } => (
             "✓",
-            format!("sign {}: {} proved it", claim(id), machine(by)),
+            format!("<code>sign</code> {}: {} proved it", claim(id), machine(by)),
         ),
         Type::Sign {
             claim: id,
@@ -206,7 +217,11 @@ pub fn told(
             exit: Exit::NotProved,
         } => (
             "✗",
-            format!("sign {}: {} did not prove it", claim(id), machine(by)),
+            format!(
+                "<code>sign</code> {}: {} did not prove it",
+                claim(id),
+                machine(by)
+            ),
         ),
     }
 }
@@ -576,7 +591,7 @@ pub fn page(moment: &Moment<'_>) -> (String, String) {
                 ""
             };
             let (machine, what) = match &action.r#type {
-                Type::Sign { machine, .. } => (Some(machine), Some("sign")),
+                Type::Sign { machine, .. } => (Some(machine), Some("<code>sign</code>")),
                 Type::Assign { machine, .. } => (Some(machine), Some("assignment")),
                 Type::Revise { .. } => (None, Some("revision")),
                 Type::Withdraw { .. } => (None, Some("withdrawal")),
@@ -646,7 +661,7 @@ pub fn page(moment: &Moment<'_>) -> (String, String) {
     (
         format!("the graph after {at} of {total} actions"),
         format!(
-            r#"<nav class="trail"><a href="/?view={back}{keep}">the store</a> › <b>the graph</b></nav><div class="canvas"><div class="plane{}" style="width:{w}px;height:{h}px"><svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{spots}</div></div><div class="strip"><div class="scrub"><button type="button" data-step="-1" title="the action before">◀</button><button type="button" class="play">▶ play</button><button type="button" data-step="1" title="the action after">▶</button><input type="range" min="1" max="{total}" value="{at}" aria-label="the actions read"><span class="at">{at} / {total}</span></div></div><aside class="inspector">{detail}<h3>What it changed</h3>{changed}<h3>Around it</h3><div class="acts">{rows}</div>{KEY}</aside>"#,
+            r#"<nav class="trail"><a href="/?view={back}{keep}">the store</a> › <b>the graph</b></nav><div class="canvas"><div class="plane{}" style="width:{w}px;height:{h}px"><svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{spots}</div></div><div class="strip"><div class="scrub"><button type="button" data-step="-1" title="the action before">◀</button><button type="button" class="play">▶ play</button><button type="button" data-step="1" title="the action after">▶</button><input type="range" min="1" max="{total}" value="{at}" aria-label="the number of actions shown"><span class="at">{at} / {total}</span></div></div><aside class="inspector">{detail}<h3>What it changed</h3>{changed}<h3>The actions before and after it</h3><div class="acts">{rows}</div>{KEY}</aside>"#,
             world.dense()
         ),
     )

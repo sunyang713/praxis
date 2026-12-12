@@ -77,7 +77,7 @@ fn the_manual_of_praxis_wui_names_the_levels_page_and_the_named_view_in_the_addr
         .join(" ");
     [
         "usage: praxis wui [--store DIR]... [--key FILE] [--port PORT] [--page TARGET]",
-        "a menu at the top of each page leads to the same page of each other store",
+        "a menu at the top of each page links to the same page of each other store",
         "the claims, the sources, the graph, the work, and the levels",
         "as ?view=NAME",
         "The levels' page offers levels 1, 2, and 3 and any level typed in",

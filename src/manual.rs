@@ -30,41 +30,41 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
         "[--store DIR]... [--key FILE] [--port PORT] [--page TARGET]",
         "Serves a store to a web browser on this computer, and prints the address to open. Given \
          --store more than once, it serves each store at an address of its own, on consecutive \
-         ports from --port, and a menu at the top of each page leads to the same page of each \
-         other store. The \
-         page shows the store in a named view: a count of the claims that each word of a view \
-         names, such as accepted and contested, a search, and a map of the store. A row of tabs \
-         at the top leads to the claims, the sources, the graph, the work, and the levels. The address names \
-         the named view, as ?view=NAME, and without it the page reads with the named view \
-         default. Every claim has one place on the map, set by its premises and conclusions \
-         alone, so its place is the same in every named view. A claim's page shows the claim, \
-         the claims that give it, the claims it gives, the NOTs that name it, and its versions as \
-         cards joined by lines, with every other claim as a dot, and a click on a link moves the \
-         map to the claim it names. The graph's page shows the whole map after any \
-         number of the log's actions: a slider reads the store after its first actions, each claim \
-         appears when it is written, and the page names each action, the key that signed it, and \
-         what it changed. Clicking a count there lights its claims on the map. Claims with \
-         premises that join the same claims, such as a claim each way between two claims and a \
-         NOT of both, share one mark until the pointer rests on it. A claim's page \
-         has the same slider, and a link between the graph and a claim moves across one map and \
-         keeps the point of the log. A source's page shows a source of prose beside its \
-         propositions, each with how it reads, whether a machine proved that the source states it, and the NOTs it is \
-         under. The work's page sorts each claim that is not accepted by where its work stands: \
-         no machine assigned, waiting on premises, ready to run, running under a lease, or signed \
-         by every machine and proved by none. The levels' page offers levels 1, 2, and 3 and any level typed in, each \
-         with the count of the sets of exactly that many current claims with no premises that \
-         lack one of their claims, and gives the command of the program level that writes the \
-         missing claims of the levels chosen; the page itself writes nothing. With --page TARGET, \
-         such as --page '/levels?view=default&level=2', it serves no address: it prints the page \
-         at TARGET of the one store named, and exits 1 when that store has no such page.\n\n  \
+         ports from --port, and a menu at the top of each page links to the same page of each \
+         other store. Each page shows the store in one named view, which decides what is \
+         accepted: the address names the named view, as ?view=NAME, and without it the page uses \
+         the named view default. A row of tabs at the top links to the claims, the sources, the \
+         graph, the work, and the levels. The claims' page lists the current claims without \
+         premises, counts the claims in each state, such as accepted and contested, and has a \
+         search box that takes text or a query. Every claim has one place on the map, set by its \
+         premises and conclusions alone, so its place is the same in every named view. A claim's \
+         page draws the claim, the claims that conclude it, the claims it is a premise of, the \
+         NOTs it is a premise of, and its revisions as cards joined by lines, with every other \
+         claim as a dot, and a click on a card moves the map to that claim. The graph's page draws \
+         the whole map after any number of the log's actions: a slider sets the number, each claim \
+         appears at the action that wrote it, and the page names each action, the key that signed \
+         it, and the claims it changed. Clicking a count there highlights its claims on the map. \
+         Claims with premises among the same claims, such as a claim each way between two claims \
+         and a NOT of both, are drawn as one mark until the pointer is over it. A claim's page \
+         has the same slider, and a link between the graph and a claim's page keeps the slider's \
+         action. A source's page shows a source of prose beside its propositions, each with its \
+         state, whether a machine proved that the source states it, and the NOTs it is a premise \
+         of. The work's page sorts each claim that is not accepted by the state of its work: no \
+         machine assigned, waiting on premises, ready to run, running under a lease, or run by \
+         every assigned machine and proved by none. The levels' page offers levels 1, 2, and 3 \
+         and any level typed in, each with the count of the sets of exactly that many current \
+         claims with no premises that lack one of their claims, and gives the command of the \
+         program level that writes the missing claims of the levels chosen; the page itself \
+         writes nothing. With --page TARGET, such as --page '/levels?view=default&level=2', it \
+         serves no address: it prints the page at TARGET of the one store named, and exits 1 \
+         when that store has no such page.\n\n  \
          praxis wui\n\n\
-         Each count is a query, and so is each direction from a claim, and the page shows the \
-         query beside it. A \
-         panel lists the machines and the keys that the store names: unchecking one that the \
-         named view has, or checking one that it lacks, reads the store again with that change \
-         and shows the claims the change makes worse and better, each with its cause. The command \
-         writes nothing to the store and changes no named view, and the page redraws when the \
-         store changes. It answers only a request to 127.0.0.1 or localhost.",
+         Each count and each list of linked claims is a query, and the page shows the query \
+         beside it. A panel lists the machines and the keys that the store's actions name: \
+         unchecking one that the named view trusts, or checking one that it does not, shows the \
+         claims that the change makes worse and better, each with its cause. The command writes \
+         nothing to the store and changes no named view, and the page reloads when the store \
+         changes. It answers only a request to 127.0.0.1 or localhost.",
     ),
     (
         "claim",

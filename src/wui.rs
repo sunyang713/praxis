@@ -35,7 +35,7 @@ const WORDS: [Word; 8] = [
     ("open", "○", "not accepted"),
     ("revised", "↻", "revised"),
     ("ready", "▸", "ready"),
-    ("leased", "⧗", "leased"),
+    ("leased", "⧗", "running"),
     ("unsigned", "◌", "unsigned"),
 ];
 
@@ -189,7 +189,7 @@ pub fn main(args: &[String]) -> ExitCode {
         };
         if let Some(target) = &options.page {
             let [store] = folders.as_slice() else {
-                return Err("--page reads one store: name one --store".into());
+                return Err("--page prints a page of one store: give one --store".into());
             };
             let served = Served {
                 store: store.clone(),
@@ -369,7 +369,7 @@ fn reply(served: &Served, target: &str) -> Reply {
                             search: search.as_deref().unwrap_or_default(),
                             keep: &keep,
                             toggled: &toggled,
-                            title: asked.clone(),
+                            title: search.clone().unwrap_or_else(|| "claims".to_owned()),
                             body: format!(
                                 r#"<details class="trustbox"{}><summary>Trust: the machines and the keys of the named view {}{}</summary>{trust}</details>{body}"#,
                                 if keep.is_empty() { "" } else { " open" },
@@ -847,12 +847,12 @@ fn caused(read: &View, cause: &Cause) -> String {
             format!("{} revises {}", label(revision), label(revised))
         }
         Cause::Sign { claim, machine } => format!(
-            "the sign of the machine {} on {}",
+            "the run of the machine {} on {}",
             crate::abbrev(machine),
             label(claim)
         ),
         Cause::Machine { claim, machine } => format!(
-            "the machine {}, which signed {}",
+            "the machine {}, which ran on {}",
             crate::abbrev(machine),
             label(claim)
         ),
@@ -861,7 +861,7 @@ fn caused(read: &View, cause: &Cause) -> String {
             machine,
             key,
         } => format!(
-            "the key {}, which signed the machine {} on {}",
+            "the key {}, which signed the run of the machine {} on {}",
             crate::abbrev(key),
             crate::abbrev(machine),
             label(claim)
@@ -950,7 +950,7 @@ fn panel(
                 })
                 .count();
             let counted = match kind {
-                "machine" => crate::plural(count, "sign"),
+                "machine" => crate::plural(count, "action").replacen(' ', " <code>sign</code> ", 1),
                 _ => crate::plural(count, "action"),
             };
             let mine = match me {
@@ -1001,9 +1001,7 @@ fn panel(
     } else {
         let href = here(&Toggled::default());
         let named_view = escape(named_view);
-        format!(
-            r#"<a class="pill reset" href="{href}">read with the named view {named_view} alone</a>"#
-        )
+        format!(r#"<a class="pill reset" href="{href}">back to the named view {named_view}</a>"#)
     };
     let listed: String = CHANGES
         .iter()
@@ -1049,7 +1047,7 @@ fn panel(
                                 _ => format!("{} and {last}", rest.join(", ")),
                             }
                         });
-                        format!("the machine {}, which signed {named}", crate::abbrev(signer))
+                        format!("the machine {}, which ran on {named}", crate::abbrev(signer))
                     });
                     let cause = escape(
                         &signed
@@ -1080,7 +1078,7 @@ fn panel(
         .collect();
     let summary = match (seen.base.is_some(), changes.is_empty()) {
         (false, _) => format!(
-            "The page reads the store with the named view {}. Uncheck a machine or a key to read without it, or check one that the named view lacks, and the page shows what the change makes worse and better. No named view changes.",
+            "The pages show the store in the named view {}. Uncheck a machine or a key that the named view trusts, or check one that it does not, to see which claims that change makes worse and which it makes better. The named view itself does not change.",
             escape(named_view)
         ),
         (true, true) => "This change of trust makes no claim worse or better.".to_owned(),
@@ -1191,7 +1189,7 @@ fn pending(read: &View, id: &str) -> String {
         String::new()
     } else {
         format!(
-            r#"<span class="badge pending" title="a revision that is not accepted yet: {}"><i>↻</i>{} waits</span>"#,
+            r#"<span class="badge pending" title="a revision of it that is not accepted yet: {}"><i>↻</i>revision {} not accepted</span>"#,
             escape(&later.join(", ")),
             escape(&later.join(", "))
         )
@@ -1239,8 +1237,8 @@ fn status(read: &View, id: &str, me: Option<&str>) -> Word {
             ("waiting", "…", "waiting on its premises"),
         ),
         (member("not-proved"), ("rejected", "✗", "not proved")),
-        (given, ("waiting", "…", "waiting on what gives it")),
-        (refused, ("rejected", "✗", "nothing gives it")),
+        (given, ("waiting", "…", "not derived yet")),
+        (refused, ("rejected", "✗", "not derived")),
         (member("no-machine"), ("none", "∅", "no machine")),
     ]
     .into_iter()
@@ -1339,7 +1337,7 @@ fn listing(
             let members = query(read, &term.parse::<Term>()?)?;
             let note = if asked.trim_start().starts_with('(') {
                 format!(
-                    r#"<p class="note">Searched as text, since the query reads: {}</p>"#,
+                    r#"<p class="note">Searched as text, because the query does not parse: {}</p>"#,
                     escape(&why)
                 )
             } else {
@@ -1403,9 +1401,9 @@ fn listing(
         })
         .collect();
     let caption = if term == STATEMENTS {
-        "The current claims that state something, each without premises"
+        "The current claims without premises"
     } else {
-        "The claims of the query"
+        "The claims that the query selects"
     };
     let term = escape(&term);
     let cards: String = members
@@ -1468,7 +1466,7 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
     let changed = if *page.toggled == Toggled::default() {
         String::new()
     } else {
-        r#"<span class="changed" title="the page reads with a change of trust">trust changed</span>"#
+        r#"<span class="changed" title="the pages trust a changed set of machines and keys">trust changed</span>"#
             .to_owned()
     };
     let hidden: String = [("drop", &page.toggled.drop), ("add", &page.toggled.add)]
@@ -1543,7 +1541,7 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
 <title>{title} · Praxis</title><link rel="icon" href="/mark.svg"><style>{CSS}</style></head>
 <body class="{class}" data-last="{last}">
 <header><a class="brand" href="/?view={named_q}"><span class="mark light">{MARK}</span><span class="mark dark">{MARK_DARK}</span>Praxis</a><nav class="tabs" aria-label="tabs">{tabs}</nav>{store}
-<details class="named-views"><summary title="the named view whose machines and keys the pages read with"><span>named view</span><b>{named_view}</b>{changed}</summary><nav aria-label="named views">{named_views}</nav></details>
+<details class="named-views"><summary title="the named view whose machines and keys the pages trust"><span>named view</span><b>{named_view}</b>{changed}</summary><nav aria-label="named views">{named_views}</nav></details>
 <form class="search" action="/" method="get"><input name="q" value="{search}" placeholder="Search the claims, or write a query  ·  press /" autocomplete="off"><input type="hidden" name="view" value="{named_view}">{hidden}</form></header>
 <nav class="tiles" aria-label="counts">{tiles}</nav>
 <main>{body}</main>

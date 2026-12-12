@@ -164,7 +164,7 @@ fn rests(
                 let count = premises(read, to).len();
                 (
                     "twig given",
-                    format!("gives it from {}", crate::plural(count, "premise")),
+                    format!("concludes it from {}", crate::plural(count, "premise")),
                 )
             } else {
                 ("twig", said(read, to))
@@ -491,15 +491,15 @@ pub fn timed(
         .chain(std::iter::once(&id).filter(|_| !entry.premises.is_empty()))
         .collect();
     let chips: String = [
-        (gives_it.folded, "give it"),
-        (it_gives.folded, "it gives"),
-        (nots.folded, "NOTs with it"),
+        (gives_it.folded, "conclude it"),
+        (it_gives.folded, "it is a premise of"),
+        (nots.folded, "NOTs it is a premise of"),
     ]
     .iter()
     .filter(|(folded, _)| *folded > 0)
     .map(|(folded, words)| {
         format!(
-            r#"<a class="fold" href="{here}&all=1" title="Claims that are not accepted, folded. Click to show them.">+{folded} {words}</a>"#
+            r#"<a class="fold" href="{here}&all=1" title="Claims that are not accepted are hidden. Click to show them.">+{folded} {words}</a>"#
         )
     })
     .collect();
@@ -793,7 +793,7 @@ pub fn timed(
         .map(|line| escape(line))
         .collect();
     let asks = (super::status(read, &id, me).0 == "mine").then(|| {
-        "Your machine asks you whether it is true at your next <code>praxis work</code> in a terminal.".to_owned()
+        "Your machine is assigned to it: run <code>praxis work</code> in a terminal, and your machine asks you whether it is true.".to_owned()
     });
     let more = waiting.len().saturating_sub(6);
     let why: String = [
@@ -870,24 +870,27 @@ pub fn timed(
         format!(
             r#"<section class="rests"><h3>{}</h3><ul class="tree">{tree}</ul></section>"#,
             match (entry.premises.is_empty(), &entry.conclusion) {
-                (true, _) => "What it rests on",
+                (true, _) => "The claims that conclude it, and their premises",
                 (false, Some(_)) => "Its premises",
-                (false, None) => "What it names",
+                (false, None) => "Its premises",
             }
         )
     };
     let unfolded = if tree.is_empty() { " open" } else { "" };
     let dense = world.dense();
     let directions: Vec<(&str, &Around)> = if entry.premises.is_empty() {
-        vec![("What gives it", &gives_it), ("What it gives", &it_gives)]
+        vec![
+            ("Claims that conclude it", &gives_it),
+            ("Claims it is a premise of", &it_gives),
+        ]
     } else {
         vec![("Its premises", &own), ("Its conclusion", &concluded)]
     }
     .into_iter()
     .chain([
-        ("The NOTs that name it", &nots),
-        ("Its earlier versions", &earlier),
-        ("Its later versions", &later),
+        ("NOTs it is a premise of", &nots),
+        ("Claims it revises", &earlier),
+        ("Its revisions", &later),
     ])
     .collect();
     let row = |to: &str| {
@@ -914,7 +917,7 @@ pub fn timed(
                 String::new()
             } else {
                 format!(
-                    r#"<p class="folded">and {} not accepted, folded</p>"#,
+                    r#"<p class="folded">and {} not accepted, hidden</p>"#,
                     around.folded
                 )
             };
@@ -924,13 +927,13 @@ pub fn timed(
         })
         .collect();
     let listed = if linked.is_empty() {
-        r#"<p class="none">No claim joins it yet.</p>"#.to_owned()
+        r#"<p class="none">No claim is linked to it.</p>"#.to_owned()
     } else {
         linked
     };
     let toggle = match (show, directions.iter().any(|(_, around)| around.folded > 0)) {
         (Show::All, _) => format!(
-            r#"<p><a class="toggle" href="{here}">Fold the claims that are not accepted</a></p>"#
+            r#"<p><a class="toggle" href="{here}">Hide the claims that are not accepted</a></p>"#
         ),
         (Show::Standing, true) => format!(
             r#"<p><a class="toggle" href="{here}&all=1">Show the claims that are not accepted</a></p>"#
@@ -986,7 +989,7 @@ pub fn timed(
         String::new()
     } else {
         format!(
-            r#"<p class="note untrusted">The page reads the store after its first {at} of {total} actions, so the claim's neighbourhood is as it stood then.</p>"#
+            r#"<p class="note untrusted">This page shows the store after its first {at} of {total} actions.</p>"#
         )
     };
     let plain = |to: &str| escape(&crate::label(end, to));
@@ -1015,7 +1018,7 @@ pub fn timed(
                 (" foreign", " · does not count in the named view")
             };
             format!(
-                r#"<a class="act{class}" href="/claim/{}?view={}{keep}&at={number}" title="the claim as it stood after action {number}"><span class="n">{number}</span><i>{icon}</i><span class="said">{sentence}{aside}</span></a>"#,
+                r#"<a class="act{class}" href="/claim/{}?view={}{keep}&at={number}" title="the claim after action {number}"><span class="n">{number}</span><i>{icon}</i><span class="said">{sentence}{aside}</span></a>"#,
                 encode(&label),
                 encode(named_view)
             )
@@ -1023,14 +1026,14 @@ pub fn timed(
         .collect();
     let written = acted.first().map_or_else(String::new, |(number, action)| {
         format!(
-            "at action {number}, under the key <code>{}</code>",
+            "at action {number}, signed by the key <code>{}</code>",
             crate::abbrev(&action.key)
         )
     });
     Ok((
         format!("{label} {}", line(read, &id)),
         format!(
-            r#"<nav class="trail"><a href="/?view={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane{dense}" style="width:{w}px;height:{h}px">{dots}<svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><div class="strip"><div class="scrub"><button type="button" data-step="-1" title="the action before">◀</button><button type="button" class="play">▶ play</button><button type="button" data-step="1" title="the action after">▶</button><input type="range" min="{earliest}" max="{total}" value="{at}" aria-label="the actions read"><span class="at">{at} / {total}</span></div></div><aside class="inspector doc {tone}">{moment}{first}<div class="title"><b class="px">{label}</b>{shown}</div>{stated}{reader}<section class="because"><h3>Why it reads so</h3><p class="reads">{reads}</p><ul>{why}</ul></section>{rested}<details class="drawer"{unfolded}><summary>Linked claims</summary>{listed}{toggle}</details><h3>Machines</h3><ul class="machines">{machines}</ul><h3>History</h3><div class="acts">{history}</div><details class="drawer"><summary>Details</summary><dl class="details"><dt>Number</dt><dd>{label}</dd><dt>Written</dt><dd>{written}</dd><dt>Id</dt><dd><code>{id}</code></dd></dl></details>{then}{KEY}</aside>"#
+            r#"<nav class="trail"><a href="/?view={back}{keep}">the store</a> › {crumbs}<b>{label}</b></nav><div class="canvas"><div class="plane{dense}" style="width:{w}px;height:{h}px">{dots}<svg class="lines" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{markers}</defs>{paths}</svg>{cards}</div></div><div class="strip"><div class="scrub"><button type="button" data-step="-1" title="the action before">◀</button><button type="button" class="play">▶ play</button><button type="button" data-step="1" title="the action after">▶</button><input type="range" min="{earliest}" max="{total}" value="{at}" aria-label="the number of actions shown"><span class="at">{at} / {total}</span></div></div><aside class="inspector doc {tone}">{moment}{first}<div class="title"><b class="px">{label}</b>{shown}</div>{stated}{reader}<section class="because"><h3>Its state</h3><p class="reads">{reads}</p><ul>{why}</ul></section>{rested}<details class="drawer"{unfolded}><summary>Linked claims</summary>{listed}{toggle}</details><h3>Machines</h3><ul class="machines">{machines}</ul><h3>History</h3><div class="acts">{history}</div><details class="drawer"><summary>Details</summary><dl class="details"><dt>Number</dt><dd>{label}</dd><dt>Written</dt><dd>{written}</dd><dt>Id</dt><dd><code>{id}</code></dd></dl></details>{then}{KEY}</aside>"#
         ),
     ))
 }

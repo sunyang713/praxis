@@ -65,7 +65,7 @@ fn proof(read: &View, rule: &str) -> (&'static str, &'static str, &'static str) 
             "one machine proved it and another did not",
         ),
         (false, true, ..) => ("accepted", "✓", "a machine proved it"),
-        (false, false, true, _) => ("rejected", "✗", "no machine proved it"),
+        (false, false, true, _) => ("rejected", "✗", "a machine did not prove it"),
         (false, false, false, true) => ("open", "◌", "no machine has run on it yet"),
         (false, false, false, false) => ("open", "○", "no machine is assigned to it"),
     }
@@ -184,12 +184,12 @@ pub fn page(
                             let (shade, state) = match (stroke(read, not), badges(read, not).first()) {
                                 ("contradiction", _) => ("contradiction", "in a contradiction"),
                                 (_, Some(("accepted", ..))) => {
-                                    ("accepted", "accepted, and not all of them are accepted")
+                                    ("accepted", "accepted, and not all its premises are accepted")
                                 }
                                 (_, _) => ("open", "not accepted"),
                             };
                             let with = if others.is_empty() {
-                                "on its own".to_owned()
+                                "with no other premise".to_owned()
                             } else {
                                 format!("with {others}")
                             };
@@ -207,7 +207,7 @@ pub fn page(
                 String::new()
             } else {
                 format!(
-                    r#"<li class="open">and {} with it that no machine has proved</li>"#,
+                    r#"<li class="open">and {} it is a premise of that no machine has proved</li>"#,
                     crate::plural(proposed.len(), "NOT")
                 )
             };
@@ -234,7 +234,7 @@ pub fn page(
     Ok((
         format!("{label} as a source"),
         format!(
-            r#"<nav class="trail"><a href="/?view={named_q}{keep}">the store</a> › <a href="/source?view={named_q}{keep}">sources</a> › <b>{label}</b></nav><div class="beside"><article class="document {tone}"><div class="head"><b class="px">{label}</b>{shown}<a class="map" href="{map}">on the map</a></div><div class="body">{text}</div></article><section class="propositions"><h2>{counted}</h2><p class="note">Reading the source proves only that the source states a proposition, and never the proposition. Each proposition below is a claim of its own, and a claim with premises joins it to the source.</p>{back}{cards}</section></div>"#
+            r#"<nav class="trail"><a href="/?view={named_q}{keep}">the store</a> › <a href="/source?view={named_q}{keep}">sources</a> › <b>{label}</b></nav><div class="beside"><article class="document {tone}"><div class="head"><b class="px">{label}</b>{shown}<a class="map" href="{map}">on the map</a></div><div class="body">{text}</div></article><section class="propositions"><h2>{counted}</h2><p class="note">A machine that reads the source proves only that the source states a proposition, not that the proposition is true. Each proposition below is a claim, and a claim with premises has the source as its premise and the proposition as its conclusion.</p>{back}{cards}</section></div>"#
         ),
     ))
 }
