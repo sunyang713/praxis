@@ -55,7 +55,7 @@ flowchart LR
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-The two diagrams are the capacity claims of [the fleet sample](19-fleet.md) before and after "The fleet has 10 nodes" revises "The fleet has 100 nodes", drawn by a test from the sample's store. Propagation writes px-11, the propagated revision of px-5, with the new fleet size in the place of px-1, and the calculator does not prove px-11. px-5 keeps its accept, but its premise px-1 is revised, so px-5 no longer gives px-4, and the fleet's capacity no longer follows. Green is accepted, gray is not accepted, gray with a dashed border is revised, and a dotted arrow runs from a revised claim to the claim that revises it.
+The two diagrams are the capacity claims of [the fleet sample](19-fleet.md) before and after "The fleet has 10 nodes" revises "The fleet has 100 nodes", drawn by a test from the sample's store. Propagation writes px-11, the propagated revision of px-5, with the new fleet size in the place of px-1, and the calculator does not prove px-11. The calculator's proof of px-5 still counts, but px-5's premise px-1 is revised, so px-5 no longer gives px-4, and the fleet's capacity no longer follows. Green is accepted, gray is not accepted, gray with a dashed border is revised, and a dotted arrow points from a revised claim to the claim that revises it.
 
 ## Writing a revision
 
@@ -66,19 +66,19 @@ praxis claim "The fleet has 10 nodes"
 praxis revise px-10 --revises px-1
 ```
 
-`praxis revise` writes one `revise` action, and refuses a revision that is no claim of the store. A revision that is a claim with premises, or a NOT, is written first with `praxis claim --premise`, as any claim with premises is. A machine's revision, which carries the earlier machine's assignments to the new machine, is in [Machines](05-machines.md#a-changed-machine).
+`praxis revise` writes one `revise` action, and refuses a revision that is not a claim in the store. A revision that is a claim with premises, or a NOT, is written first with `praxis claim --premise`, as any claim with premises is. A machine's revision, by which the earlier machine's assignments apply to the new machine, is described in [Machines](05-machines.md#a-changed-machine).
 
 ## Revised and current
 
 A claim that a revision revises is revised, and a claim that is not revised is current. What `praxis query` and the TUI show is accepted among the current claims.
 
-- If the earlier claim is not accepted, it reads revised as soon as the revision is written.
+- If the earlier claim is not accepted, it is revised as soon as the revision is written.
 - If the earlier claim is accepted, it stays current until the revision is accepted, and until then the revision is a candidate beside the earlier claim.
-- If two revisions of one claim are written unseen by each other, both revisions are current, and a later claim that revises both joins them.
+- If two agents each write a revision of one claim without seeing the other's, both revisions are current, and a later claim that revises both merges them.
 
-Restating an earlier claim gives that earlier claim, because the same bytes are the same claim, so a restatement leaves the later claim current. To go back so that the later claim reads revised, write a new claim that names its own version, such as "the fleet has 100 nodes under scaling order 12".
+Writing an earlier claim's bytes again returns that earlier claim, because the same bytes are the same claim, so a restatement leaves the later claim current. To return to the earlier value so that the later claim is revised, write a new claim that names its own version, such as "the fleet has 100 nodes under scaling order 12".
 
-The earlier claim keeps every accept it had. Accepted among every claim, `(accepted *)`, reads no revision, so it never shrinks as actions are added, while accepted among the current claims changes with the revisions.
+Every `sign` on the earlier claim stays in the log and still counts. Accepted among every claim, `(accepted *)`, reads no revision, so it never shrinks as actions are added, while accepted among the current claims changes with the revisions.
 
 ## The work a revision starts
 
@@ -103,9 +103,9 @@ $PREFIX/libexec/praxis/propagate-revise
 praxis work
 ```
 
-Until propagation runs, a claim that followed through the revised claim no longer follows and reads not accepted. So a strategy that has not run leaves work to do, and never a false acceptance.
+Until propagation runs, a claim that followed through the revised claim no longer follows and is not accepted. So a strategy that has not run leaves work to do, and never a false acceptance.
 
-A propagated revision with the revision as its conclusion states that the same premises give the revision, and a machine proves that or does not. Where a machine does not prove a propagated revision, an agent writes a revision of its conclusion, as "capacity is 10,000" revises "capacity is 100,000" in [A change in the fleet](20-change.md), and the change goes one claim further on. The change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.
+A propagated revision with the revision as its conclusion states that the same premises give the revision, and a machine proves that or does not. Where a machine does not prove a propagated revision, an agent writes a revision of its conclusion, as "capacity is 10,000" revises "capacity is 100,000" in [A change in the fleet](20-change.md), and the change continues to the next claim. The change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.
 
 ## A claim about code as the code changes
 
@@ -135,4 +135,4 @@ Capacity is 100,000
   provenance: The fleet has 100 nodes (accepted by 09049738) · px-3 (accepted by 09049738)
 ```
 
-The provenance lists each claim under the one printed, down to the claims with an accept, a `sign` of exit 0 that counts in your view, and names the machine of each accept. A claim with premises appears as its number in the store. When nothing is made worse, `praxis diff` prints `nothing made worse` and exits 0. [The command line](18-command-line.md#reading) lists the forms of `praxis diff`, and [the fleet sample](19-fleet.md) shows one from start to end.
+The provenance lists each claim under the one printed, down to the claims that have a `sign` of exit 0 that counts in your view, and names the machine of each such `sign`. A claim with premises appears as its number in the store. When nothing is made worse, `praxis diff` prints `nothing made worse` and exits 0. [The command line](18-command-line.md#reading) lists the forms of `praxis diff`, and [the fleet sample](19-fleet.md) shows one from start to end.
