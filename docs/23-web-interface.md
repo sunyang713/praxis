@@ -1,0 +1,139 @@
+# The web interface
+
+`praxis wui` serves a store to a web browser on this computer, and only reads: it writes no action to the log and changes no named view. Each page reads the store in one named view, and a change of trust that you make on a page lasts only in that page's address. The pages are a list of claims, a map of the claims around one claim, a map of the whole graph through the log's history, a board of the work, the sources and their propositions, and the counts of a level. Each page reads the store again within a second of a change.
+
+```mermaid
+flowchart LR
+  accTitle: The pages of praxis wui and the links between them
+  list[/"claims: /"/]
+  one[/"a claim: /claim/px-N"/]
+  sources[/"sources: /source"/]
+  doc[/"a source: /source/px-N"/]
+  log[/"the graph: /log"/]
+  board[/"the work: /work"/]
+  levels[/"levels: /levels"/]
+  list -->|"a card"| one
+  one -->|"a linked claim"| one
+  sources -->|"a document"| doc
+  doc -->|"on the map"| one
+  one -->|"Read it as a source"| doc
+  board -->|"a job"| one
+  log -->|"a spot"| one
+```
+
+Each parallelogram is a page, and each arrow is a link from one page to another. The header of every page links to the five pages with a tab: claims, sources, the graph, the work, and levels. The diagram is drawn by hand.
+
+## Starting
+
+```sh
+praxis wui [--store DIR]... [--key FILE] [--port PORT] [--page TARGET]
+```
+
+| Option | Effect |
+|---|---|
+| none | Serves the nearest folder, from the current folder up, that contains `.praxis/praxis.db`, and otherwise your home folder |
+| `--store DIR` | Serves the store in DIR; repeat it to serve several stores |
+| `--key FILE` | Names your key, which decides "your machine", "your key", and "waiting for you"; without it, the first key in `~/.ssh` that [the terminal interface](22-terminal-interface.md#starting) also uses |
+| `--port PORT` | Serves the first store at PORT, the second at PORT + 1, and so on; without it, the system chooses a free port for each store |
+| `--page TARGET` | Prints the page at TARGET of one store, such as `/claim/px-3`, and serves nothing; exits 1 when the page does not exist |
+
+`praxis wui` prints one line for each store, such as `praxis wui: /Users/you/project at http://127.0.0.1:52817/`, and serves until you stop it with `Ctrl-C`. Open that address in a browser. The interface answers only a request to `127.0.0.1` or `localhost` at that port.
+
+Opening a folder that has no store creates an empty store in it, so name a folder with `--store` only where you want a store.
+
+## The header
+
+Every page has the same header:
+
+- The tabs link to the five pages, and keep the named view.
+- The menu of named views lists the files in `~/.config/praxis/views/` and `default`. A page whose trust you changed shows "trust changed" beside the name.
+- When `praxis wui` serves several stores, the menu of stores links to the same tab of each other store.
+- The search box finds claims by their words: it shows up to 8 claims as you type, `↑` and `↓` choose one, `Enter` opens it, and `Esc` clears the box. Press `/` on any page to move to the search box.
+
+## The pages
+
+### Claims
+
+The claims page, `/`, lists the current claims that have no premises: each claim's label, its state, and its words. The box at the top takes a query in [SPEC's grammar](../SPEC.md#grammar), such as `(intersect current contested)`, and text that is not a query is searched as words. The chips under the box narrow the list to one set, each with its count: accepted, contested, contradiction, and the other sets of a view. `↑` and `↓`, or `j` and `k`, move through the list, and `Enter` opens the claim. The button "oldest first" reverses the list.
+
+### A claim
+
+The page of a claim, `/claim/px-N`, draws a map of the claims around it: the claims that give it, the claims that it is a premise of, the NOTs that it is a premise of, the premises and conclusions of each of those claims, and its revisions. Every other claim of the store is a small gray dot. When more than 8 claims of one group are not accepted, the page folds them, and the link "the claims that are not accepted" shows them.
+
+The panel beside the map describes the claim:
+
+- Its words, or, for a claim with premises, "X and Y give Z", and for a NOT, "X … cannot all be true".
+- Its state: the machines that proved it and that did not, the claims that it is derived from, the claims that put it in a contradiction, and up to 6 ways that it would be derived.
+- Its linked claims, in groups, each group with a link to the same group as a query on the claims page.
+- Its machines, each marked ✓ proved, ✗ not proved, ± contested, ⧗ running, or ◌ unsigned.
+- Its history: each action that names it, linked to the moment of that action. An action that does not count in the named view is marked so.
+- Its details: its number, when it was written, and its id.
+- For a document that was ingested, a link "Read it as a source".
+
+The trail above the map lists the claims that you opened on the way, up to 12.
+
+### The graph
+
+The graph page, `/log`, draws every claim of the store and moves through the log's history: at action k of N, the map shows the claims written by action k, and the panel shows action k, its key, whether it counts in the named view, what it changed from action k − 1, and the 6 actions on each side. Claims with premises over the same claims are drawn as one mark, such as `⇒⇒⊥`, which opens when you point at it. The tiles above the map count the claims of each set, and a click on a tile lights that set's claims on the map. The legend under the panel explains the marks.
+
+### The work
+
+The work page, `/work`, is a board of the claims that are not accepted, in five lanes:
+
+| Lane | Mark | The claims in it |
+|---|---|---|
+| `no-machine` | ○ | No machine is assigned |
+| `waiting` | … | A premise is not accepted yet |
+| `ready-now` | ▸ | A machine can run now |
+| `running` | ⧗ | A machine is running under a lease |
+| `not-proved` | ✗ | A machine ran and did not prove the claim |
+
+Each claim shows its machines with their state, your machine in blue, and the premises that it waits on. The link "Only the work of your machine" narrows the board to the claims that wait for you.
+
+### Sources
+
+The sources page, `/source`, lists each document that was [ingested](10-ingest.md), with a count of its propositions. The page of a source, `/source/px-N`, shows the document's text on the left and its propositions on the right: how many are accepted and how many are in a contradiction, whether a machine proved that the propositions state all that the document states, and for each proposition, whether a machine proved that the document states it and the NOTs that it is a premise of. A NOT that is accepted or in a contradiction is listed, and the others are counted in one line. The link "on the map" opens the source's claim page.
+
+### Levels
+
+The levels page, `/levels`, counts for each chosen level k the sets of k claims that lack their claims with premises, and gives the command that writes them. Choose levels with the checkboxes, or type another. [Levels and strategies](17-levels-and-strategies.md) explains levels.
+
+## Trust on one page
+
+The trust panel, on the claims page and on a claim's page, lists each machine and each key that the named view, another named view, or the log names. Click one to trust it or stop trusting it on this page: the address records the change, as `add=` and `drop=`, and the named view's file stays as it was. The panel then lists the claims that the change made accepted, not accepted, in a contradiction, or out of one, with the cause of each. A button with `+` and another named view's name adds that view's members, and "back to the named view" removes every change. To change a named view itself, run `praxis trust`, or press `T` in [the terminal interface](22-terminal-interface.md#writing-from-the-interface).
+
+## Moving through time
+
+The page of a claim and the graph page have a slider under the map, from the action that wrote the claim, or from the first action, to the last. Drag the slider, press `←` or `→`, or press ▶ to play the actions in order; the map moves to the store as it was at that action. A link to a claim keeps the moment, and the address records it as `at=`.
+
+## Moving on a map
+
+| To | Do |
+|---|---|
+| Move the map | Drag it, or scroll |
+| Zoom | Pinch on a trackpad, or scroll with `Ctrl` held |
+| Frame the map again | Double-click |
+| See a claim's words | Point at its dot |
+| Light a claim and its lines | Point at its row in the panel |
+| Move through the panel's rows | `j` and `k`; `Enter` opens the row's claim |
+
+## What the marks mean
+
+| Mark | Meaning |
+|---|---|
+| A rectangle | A claim with a statement |
+| A pill with ⇒ | A claim with premises and a conclusion |
+| A square box with ⊥ | A NOT |
+| A line with an arrow | From a premise to the claim that names it, or from a claim with premises to its conclusion |
+| A dashed line | From a claim to its revision |
+| Green | Accepted |
+| Amber | Contested |
+| Red | In a contradiction, or not proved |
+| Gray | Not accepted |
+| Blue | Yours: your machine, your key, or a claim that waits for you |
+
+On the map, a claim's state colors its lines and its badge, and a claim with premises takes the color in its border. The web interface draws no machine, agent, or assignment on the map; the panel lists a claim's machines. The badges of a claim's state are ⊥ contradiction, ± contested, ✓ accepted, ○ not accepted, ↻ revised, ▸ ready, ⧗ running, and ◌ unsigned.
+
+## When the store changes
+
+Each page asks the server for the log's last actions once a second. When they change, the claims, work, sources, and levels pages load again, and a map page draws the change in place, while its slider is at the last action.

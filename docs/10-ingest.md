@@ -65,4 +65,4 @@ In a Claude Code session with the plugin, type a request to ingest the file. The
 Use praxis to ingest notes.md and show me its contradictions.
 ```
 
-The session ends with a short report: each contradiction with its claims by number and words and the machines that proved it, each contested NOT with each machine's reason, and the address of the document's page in `praxis wui`, which shows the document beside its propositions and the NOTs that name each proposition as a premise.
+The session ends with a short report: each contradiction with its claims by number and words and the machines that proved it, each contested NOT with each machine's reason, and the address of the document's page in `praxis wui`, which shows the document beside its propositions, whether a machine proved that the document states each one, and the accepted NOTs that name each proposition as a premise. [The web interface](23-web-interface.md#sources) describes the page.

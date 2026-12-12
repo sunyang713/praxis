@@ -12,7 +12,7 @@ first order    01 ─► 02 ─► 03 ─► 04 ─► 05 ─► 06 ─► 07 �
 second order                                       └─► 15 ─► 16 ─► 17 ─► 18 ─► 19 ─► 20
 ```
 
-Each number is a page, and each arrow points from a page to the page that you read next. The second order starts after page 07, which describes the loop of work. The reference, pages 21 and 22, and the background, pages 24 to 27, are for readers of both orders.
+Each number is a page, and each arrow points from a page to the page that you read next. The second order starts after page 07, which describes the loop of work. The reference, pages 21 to 23, and the background, pages 24 to 27, are for readers of both orders.
 
 To start with Claude Code, read [A first session](01-first-session.md). To start with the command line, read [A first store](03-first-store.md). [SPEC.md](../SPEC.md) states the design in full.
 
@@ -64,6 +64,7 @@ The reference lists every command and option, and every screen and key of the in
 
 - 21 [The command line](21-command-line.md): every command, and how a command finds its store, named view, and key.
 - 22 [The terminal interface](22-terminal-interface.md): `praxis tui`, its panes, the five dimensions of its list, what each key writes, and every key.
+- 23 [The web interface](23-web-interface.md): `praxis wui`, its pages, trust and time on a page, and what its marks mean.
 
 The folder [core/vectors/](../core/vectors) contains claims and signed actions, each in a file named by its id, the SHA-256 of the file's bytes, and the folder's `key.pub` is the key that signed the actions.
 
