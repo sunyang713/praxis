@@ -42,7 +42,7 @@ Green is accepted. The diagram is drawn by hand.
 
 ### t1: the person revises the fleet's size
 
-The person writes "the fleet has 10 nodes" as a revision of "the fleet has 100 nodes", and the person's machine proves the revision on the person's yes. The revision propagates: the claim with premises that named the earlier claim gets a propagated revision, with the revision in that premise's place.
+The person writes "the fleet has 10 nodes" as a revision of "the fleet has 100 nodes", and the person's machine proves the revision when the person answers yes. The revision propagates: the claim with premises that named the earlier claim gets a propagated revision, with the revision in that premise's place.
 
 | Claim | In the view | Because |
 |---|---|---|
@@ -140,7 +140,7 @@ flowchart LR
 
 Green is accepted and gray is not accepted, and the hexagon is the NOT. The diagram is drawn by hand.
 
-In the second case, the person's machine also proved "the fleet serves peak load" on the person's yes. The claim then stays accepted from t0 to t3, because no entry withdraws its accept. Every premise of the NOT is then accepted, so an agent runs the calculator on the NOT, the calculator proves the NOT, and the view has a contradiction.
+In the second case, the person's machine also proved "the fleet serves peak load" when the person answered yes. The claim then stays accepted from t0 to t3, because no action removes a `sign`. Every premise of the NOT is then accepted, so an agent runs the calculator on the NOT, the calculator proves the NOT, and the view has a contradiction.
 
 ```mermaid
 flowchart LR
@@ -167,7 +167,7 @@ flowchart LR
   classDef contradiction fill:#f8d7da,stroke:#c0392b,stroke-width:3px,color:#000
 ```
 
-Green is accepted, gray is not accepted, and red with a thick border is in a contradiction: each premise of the accepted NOT. The contradiction is read from the accepts and is never an entry. The diagram is drawn by hand.
+Green is accepted, gray is not accepted, and red with a thick border is in a contradiction: each premise of the accepted NOT. Praxis computes the contradiction from the `sign` actions that count, and never writes it as an entry. The diagram is drawn by hand.
 
 ### Before and after
 
@@ -179,7 +179,7 @@ Green is accepted, gray is not accepted, and red with a thick border is in a con
 
 ## The diff's provenance
 
-The diff of the store at t0 and at t3 contains "the fleet serves peak load", and the claim's provenance leads from that claim down to the cause. In the second case, the provenance ends at four claims with accepts, and one of the four, "the fleet has 10 nodes", is the revision that the person made at t1.
+The diff of the store at t0 and at t3 contains "the fleet serves peak load", and the claim's provenance leads from that claim down to the cause. In the second case, the provenance ends at four claims that a trusted machine proved, and one of the four, "the fleet has 10 nodes", is the revision that the person made at t1.
 
 ```mermaid
 flowchart BT
@@ -201,9 +201,9 @@ flowchart BT
   classDef contradiction fill:#f8d7da,stroke:#c0392b,stroke-width:3px,color:#000
 ```
 
-Red with a thick border is in a contradiction, and "the fleet serves peak load" is the claim of the diff; green is accepted, and "cause" marks the revision that the person made at t1. Read from the NOT at the top down against the arrows, the provenance runs through the capacity's claim with premises to the cause. The diagram is drawn by hand.
+Red with a thick border is in a contradiction, and "the fleet serves peak load" is the claim of the diff; green is accepted, and "cause" marks the revision that the person made at t1. Followed from the NOT at the top, down against the arrows, the provenance passes through the capacity's claim with premises to the cause. The diagram is drawn by hand.
 
-In the first case, the claim is no longer accepted at t3, so the claim's provenance is read at t0, where the claim was accepted. That provenance runs through the capacity down to "the fleet has 100 nodes", the claim that the person's revision revised, so the cause is the same revision.
+In the first case, the claim is no longer accepted at t3, so the claim's provenance is read at t0, where the claim was accepted. That provenance passes through the capacity down to "the fleet has 100 nodes", the claim that the person's revision revised, so the cause is the same revision.
 
 ## What an interface shows
 
