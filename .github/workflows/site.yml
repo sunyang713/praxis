@@ -1,0 +1,44 @@
+name: site
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: site
+  cancel-in-progress: true
+
+jobs:
+  site:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Fetch the commit
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git fetch --quiet --depth 1 origin "${{ github.sha }}"
+          git checkout --quiet FETCH_HEAD
+          git config --global user.name "Praxis CI"
+          git config --global user.email "ci@praxis.invalid"
+      - name: Install OpenSSH, cargo-nextest and cargo-deny
+        run: |
+          brew install openssh cargo-nextest cargo-deny
+          echo "$(brew --prefix openssh)/bin" >> "$GITHUB_PATH"
+      - name: Write the site
+        run: make site STORES='examples/tracker examples/fleet examples/dinner examples/decision' VIEW=examples/view
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: target/site
+      - name: Publish the site
+        id: deploy
+        uses: actions/deploy-pages@v4
