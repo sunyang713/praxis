@@ -2,20 +2,6 @@
 
 To start with Praxis, install Praxis and its plugin for Claude Code, make an SSH key if you have none, make a store in a new folder, and type three requests into a Claude Code session in that folder. The session runs Praxis's commands through the plugin's skills: it sets up your store, ingests a document of yours, and reports the document's contradictions: sets of statements that cannot all be true, within the document or together with claims already in the store. A claim is something true or false written to a store, such as one statement of your document, and a store is a folder `.praxis` that contains the claims and a log of every action written to the store.
 
-```mermaid
-flowchart LR
-  accTitle: The steps of a first session
-  I[/"Install Praxis and the plugin"/]
-  K[/"An SSH key in ~/.ssh"/]
-  F[/"A store in a new folder: praxis init"/]
-  S[/"Set up: trust the starter machines"/]
-  G[/"Ingest a document"/]
-  R[/"Read the contradictions"/]
-  I -->|then| K -->|then| F -->|then| S -->|then| G -->|then| R
-```
-
-Each parallelogram is a step of this page, in order; the diagram is drawn by hand.
-
 ## Install
 
 Install Praxis with Homebrew, and the plugin from this repository's marketplace for Claude Code:

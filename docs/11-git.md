@@ -4,14 +4,27 @@ A store represents a repository by one claim, the commit at a branch's tip, whos
 
 ```mermaid
 flowchart BT
-  accTitle: A commit's claim and a claim about the code at that commit
-  C["The commit at master's tip, as git's bytes"]
-  G(["⇒"])
-  T["In the repository at `/path/to/repository`, the function `run` takes a lease"]
-  C --> G --> T
+  accTitle: Commit B revises commit A, and the claim about the code waits for git-entails at B
+  A["commit A, master's earlier tip"]:::revised
+  B["commit B, master's tip"]:::accepted
+  KA(["{commit A} ⇒ run takes a lease"]):::accepted
+  KB(["{commit B} ⇒ run takes a lease"]):::notaccepted
+  T["the function run takes a lease"]:::notaccepted
+  ge[["git-entails"]]
+  A --> KA
+  B --> KB
+  KA --> T
+  KB --> T
+  A -.->|revised by| B
+  KA -.->|revised by| KB
+  KA ---|proved| ge
+  KB ---|unsigned| ge
+  classDef revised fill:#e2e3e5,stroke:#6c757d,stroke-dasharray:4 3,color:#000
+  classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
+  classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-The box at the bottom is the commit's claim, which the commit's machine runs on. The ⇒ is a claim with premises, whose premise is the commit's claim and whose conclusion is the box at the top. `git-entails` runs on the ⇒ and reads the files of that commit. The diagram is drawn by hand.
+The diagram is the store after one commit, drawn by hand. Master moved from commit A to commit B, so git's hook wrote B as a revision of A, and the commit's machine proved B. Propagation wrote the claim about the code again with B as its premise, and the assignment of `git-entails` applies to it, unsigned. Until `git-entails` proves the claim at B, "the function run takes a lease" is not derived. Green is accepted, gray is not accepted, and gray with a dashed border is revised.
 
 ## The commit's claim
 

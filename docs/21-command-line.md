@@ -2,26 +2,21 @@
 
 The `praxis` command writes claims, revisions, and assignments to a store's log, runs the machines that you trust, reads the store in a named view, and changes a named view. Three strategy programs, `level`, `propagate-claim`, and `propagate-revise`, are installed beside the machines; each reads with `praxis query` and writes with `praxis claim` or `praxis revise`. `praxis help` prints every command with its options, `praxis help <command>` describes one command, and `man praxis` shows the manual page. `--help` after any command prints the usage and writes nothing. Every command exits 0 when it did what it was asked, and 1, with a line on standard error, when it did not.
 
-```mermaid
-flowchart LR
-  accTitle: What each command and strategy program writes and reads
-  init[/"praxis init"/] -->|makes the store, with no action in its log| log[("the store's log of actions")]
-  claim[/"praxis claim"/] -->|writes a claim action| log
-  revise[/"praxis revise"/] -->|writes a revise action| log
-  assign[/"praxis assign"/] -->|writes an assign action| log
-  withdraw[/"praxis withdraw"/] -->|writes a withdraw action| log
-  work[/"praxis work"/] -->|runs| machine[["each machine of the named view"]]
-  work -->|writes a sign action for each exit 0 or 1| log
-  mcp[/"praxis mcp"/] -->|writes claim, revise, and assign actions for a session| log
-  strategy[/"level, propagate-claim"/] -->|run praxis claim| log
-  propagate[/"propagate-revise"/] -->|runs praxis revise| log
-  trust[/"praxis trust, praxis distrust"/] -->|writes| named[/"a named view: a file of ~/.config/praxis/views/"/]
-  log -->|read by| read[/"praxis query, praxis diff, praxis tui, praxis wui, praxis mcp"/]
-  named -->|read by| read
-  named -->|read by| work
-```
+| Command or program | Writes to the store's log | Writes outside the store |
+|---|---|---|
+| `praxis init` | Nothing: it makes the store, with an empty log | Nothing |
+| `praxis claim` | A `claim` | Nothing |
+| `praxis revise` | A `revise` | Nothing |
+| `praxis assign`, `praxis withdraw` | An `assign`, a `withdraw` | Nothing |
+| `praxis work` | A `sign` for each exit 0 or 1 of each machine of the named view | Nothing |
+| `praxis trust`, `praxis distrust` | Nothing | The named view's file in `~/.config/praxis/views/` |
+| `praxis query`, `praxis diff`, `praxis wui` | Nothing | Nothing |
+| `praxis tui` | What its keys write: claims, revisions, assignments, and `sign` actions | The named view's file, on `T` and `P` |
+| `praxis mcp` | `claim`, `revise`, and `assign` actions for a model's session | The named view's file, when you agree |
+| `level`, `propagate-claim` | `claim` actions, through `praxis claim` | Nothing |
+| `propagate-revise` | `revise` actions, through `praxis revise` | Nothing |
 
-Each arrow is labeled with what it does. A named view is a file outside the store, so `praxis trust` changes which actions count in your view and writes nothing to the log. The parallelograms are commands, programs, and a named view's file, the cylinder is the store's log, and the box with doubled sides is a machine; the diagram is drawn by hand.
+Every command reads the store's log in a named view. A named view is a file outside the store, so `praxis trust` changes which actions count in your view and writes nothing to the log.
 
 ## A store
 

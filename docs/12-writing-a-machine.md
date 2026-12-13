@@ -2,22 +2,6 @@
 
 A machine is any executable that reads a claim's context on stdin: the claim's statement, or the statements of the claim's premises and conclusion. The machine writes a trace, its account of the run, on stderr, and exits 0 when it proves the claim, 1 when it does not, and any other code when it failed or the claim is not one it proves, which gives nothing to sign. Praxis names a machine by the SHA-256 of its bytes, so you trust, assign, and revise a machine as the exact file it is. Write every setting of the machine, such as its model and its prompt, into the machine's own bytes, so that a change to a setting produces another machine.
 
-```mermaid
-flowchart LR
-  accTitle: A machine's input and outputs
-  C[/"the claim's context, on stdin"/]
-  M[["the machine"]]
-  T[/"the trace, on stderr"/]
-  E[/"the exit: 0 proved, 1 not proved, other: nothing to sign"/]
-  S[/"praxis work signs exit 0 or exit 1"/]
-  C -->|read by| M
-  M -->|writes| T
-  M -->|ends with| E
-  E -->|read by| S
-```
-
-The box with doubled sides is the machine, each parallelogram is a thing outside the graph, and each arrow names how the two parts relate. The diagram is drawn by hand.
-
 `praxis work` builds the context, runs the machine, prints the trace on its own standard error, and writes the exit as a `sign` action under the key of the agent that runs `praxis work`. The machine itself has no key and opens no store: it reads its context and exits.
 
 ## The context
