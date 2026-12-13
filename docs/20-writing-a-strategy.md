@@ -1,24 +1,15 @@
 # Writing a strategy
 
-A skill is a file of steps, `SKILL.md`, which a model's session loads when a task fits the skill's description. The steps are Praxis's writes and reads: a fundamental such as [where a new claim joins](14-joining.md), a guide such as [ingesting a document](09-ingest.md), or a strategy such as [the search](16-search.md). A session that uses a skill writes the same actions as any agent, each an entry of a store's log signed by a key, so the store's actions mean the same whatever skill the session used. A wrong step leaves a claim not accepted, because a claim is accepted in an agent's view only by a machine's proof under a key that the agent trusts, or because it is derived.
+A strategy decides what an agent writes in one of [the four loops](13-four-loops.md): which claims, which revisions, which assignments, and which work. A strategy takes one of two forms. SPEC says "A strategy that needs no model is a program that reads with `query` and writes its loop's action", and a strategy that needs a model, such as dividing a claim into premises, is a skill: a file of steps, `SKILL.md`, that a model's session loads when a task fits the skill's description. Either form writes the same actions as any agent, each an entry of a store's log signed by a key, and a wrong step leaves a claim not accepted, because a claim is accepted in an agent's view only by a machine's proof under a key that the agent trusts, or because it is derived.
 
-```mermaid
-flowchart LR
-  accTitle: A skill, the session that loads it, and the session's writes and reads
-  K[/"a skill: SKILL.md"/]
-  S(("a model's session"))
-  W[/"writes: claim, revise, assign"/]
-  P[/"praxis work: machines run, exits signed"/]
-  R[/"reads: query, diff"/]
-  K -->|loaded by its description| S
-  S -->|makes| W
-  S -->|runs| P
-  S -->|makes| R
-  W -->|creates work for| P
-  P -->|changes what is read by| R
-```
+| Form | Reads with | Writes with | Examples |
+|---|---|---|---|
+| A program | `praxis query` | `praxis claim`, `praxis revise`, `praxis assign`, `praxis withdraw` | `level`, `propagate-claim`, `propagate-revise` |
+| A skill | The MCP server's `query`, or `praxis query` | The MCP server's `mutate`, or the commands | The plugin's `write`, `ingest`, `what-if`, and `revise` |
 
-The circle is the agent, a model's session; the parallelograms are the skill's file and the session's writes, work, and reads, and each arrow names its relation. The diagram is drawn by hand.
+## A strategy as a program
+
+A program reads the store, computes what its loop wants, and writes what the store lacks. Writing a claim that the store already contains returns the claim's id and adds nothing, so a program for claiming can write every claim that it wants each time it runs. `level`, `propagate-claim`, and `propagate-revise` are such programs, and each passes its `--store`, `--key`, and `--view` to each command that it runs; [The command line](21-command-line.md#the-strategy-programs) gives their options and the query that each reads.
 
 ## What a skill contains
 
