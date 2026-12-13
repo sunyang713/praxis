@@ -1,10 +1,10 @@
 # <picture><source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-dark.svg"><img src="brand/wordmark.svg" alt="Praxis" height="36"></picture>
 
-Praxis is the language of knowledge and work. You write what you know as claims, write which claims give which, and give each claim a machine that checks it: a person, a script, a test, or a model. Praxis records each check under your SSH key, and tells you which claims you can rely on, which contradict each other, and which a change has undone.
+Praxis is the language of knowledge and work. You write what you know as claims, write which claims imply which, and give each claim a machine that checks it: a person, a script, a test, or a model. Praxis records each check under your SSH key, and tells you which claims you can rely on, which contradict each other, and which a change has undone.
 
 ```mermaid
 flowchart BT
-  accTitle: A picnic that two accepted claims give, and a claim not yet checked that cannot be true with it
+  accTitle: A picnic that two accepted claims imply, and a claim not yet checked that cannot be true with it
   forecast["The forecast for Saturday is sun"]:::accepted
   permit["The park permit is approved"]:::accepted
   picnic["The picnic is on Saturday"]:::accepted
@@ -16,7 +16,7 @@ flowchart BT
   classDef work fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-The forecast and the permit together give the picnic, so the picnic is accepted. "The park is closed on Saturday" is not checked yet, so it is work to do, and it cannot be true together with the picnic: if a check accepts it, Praxis shows the contradiction. Green is accepted, and gray is work to do.
+The forecast and the permit together imply the picnic, so the picnic is accepted. "The park is closed on Saturday" is not checked yet, so it is work to do, and it cannot be true together with the picnic: if a check accepts it, Praxis shows the contradiction. Green is accepted, and gray is work to do.
 
 ## Installation
 
@@ -37,7 +37,7 @@ claude plugin install praxis@praxis
 
 ## An example
 
-In an empty folder, write the picnic's three claims and the claim that the first two give the third, and assign each to your own machine, which asks you whether a claim is true:
+In an empty folder, write the picnic's three claims and the claim that the first two imply the third, and assign each to your own machine, which asks you whether a claim is true:
 
 ```sh
 praxis init
@@ -77,9 +77,9 @@ px-3 [accepted, in a contradiction] The picnic is on Saturday
 px-5 [accepted, in a contradiction] The park is closed on Saturday
 ```
 
-The picnic and the closed park are in a contradiction: both are accepted, and so is the NOT that says they are not both true. [Giving up a claim](docs/18-giving-up-a-claim.md) gives the ways to end it, and `praxis tui` shows the store in the terminal. [A first store](docs/03-first-store.md) explains each command.
+The picnic and the closed park are in a contradiction: both are accepted, and so is the NOT that says they are not both true. [Giving up a claim](docs/18-giving-up-a-claim.md) lists the ways to end it, and `praxis tui` shows the store in the terminal. [A first store](docs/03-first-store.md) explains each command.
 
-In a Claude Code session with the plugin, the request `Use praxis to ingest notes.md and show me its contradictions.` writes the file and each statement in it as claims, checks the statements against the file and against each other, and reports the statements that cannot all be true. [A first session](docs/01-first-session.md) gives every step.
+In a Claude Code session with the plugin, the request `Use praxis to ingest notes.md and show me its contradictions.` writes the file and each statement in it as claims, checks the statements against the file and against each other, and reports the statements that cannot all be true. [A first session](docs/01-first-session.md) lists every step.
 
 ## Motivation
 
@@ -94,7 +94,7 @@ The design takes a part of each of several fields:
 - **Distributed systems.** Whether a claim is accepted is computed from AND and OR alone, so by the CALM theorem ([Hellerstein and Alvaro](https://arxiv.org/abs/1901.01930)) two agents that read the same actions and trust the same machines and keys accept the same claims, with no coordination between them.
 - **Machine-checked proof.** A checker certifies that a proof is valid and never that a statement says what its author meant ([Pollack, "How to Believe a Machine-Checked Proof"](https://www.brics.dk/RS/97/18/BRICS-RS-97-18.pdf)). So each agent chooses the machines and the keys that it trusts, and two agents can read one log differently.
 
-[The fields Praxis draws on](docs/26-fields.md) gives each field's sources and the part of Praxis that each gives.
+[The fields Praxis draws on](docs/26-fields.md) lists each field's sources and what Praxis takes from each.
 
 ## Documentation
 
