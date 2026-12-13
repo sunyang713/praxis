@@ -1,4 +1,4 @@
-use std::io::Write;
+use std::io::{Read, Write};
 use std::process::{Command, Stdio};
 
 fn block<'a>(text: &'a str, fence: &str) -> (&'a str, &'a str) {
@@ -33,34 +33,41 @@ fn the_readmes_example_prints_what_the_readme_shows() {
     let (first_shown, rest) = block(rest, "text");
     let (second, rest) = block(rest, "sh");
     let (second_shown, _) = block(rest, "text");
-    [
-        (first, "y\ny\ny\n", first_shown),
-        (second, "y\n", second_shown),
-    ]
-    .iter()
-    .for_each(|(commands, answers, shown)| {
-        let mut child = Command::new("script")
-            .args(["-q", "/dev/null", "sh", "-e", "-c", commands])
-            .current_dir(&store)
-            .env("HOME", &home)
-            .env("PATH", &path)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(answers.as_bytes())
-            .unwrap();
-        let ran = child.wait_with_output().unwrap();
-        let printed = String::from_utf8_lossy(&ran.stdout).replace("\r\n", "\n");
-        assert!(
-            ran.status.success() && printed.ends_with(shown),
-            "the commands, with the person's answers {answers:?} given at a terminal, print \
-             {printed:?}, and the README shows {shown:?}: {ran:?}"
-        );
-    });
+    [(first, first_shown), (second, second_shown)]
+        .iter()
+        .for_each(|(commands, shown)| {
+            let mut child = Command::new("script")
+                .args(["-q", "/dev/null", "sh", "-e", "-c", commands])
+                .current_dir(&store)
+                .env("HOME", &home)
+                .env("PATH", &path)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .spawn()
+                .unwrap();
+            let mut answers = child.stdin.take().unwrap();
+            let mut terminal = child.stdout.take().unwrap();
+            let printed = std::iter::from_fn(|| {
+                let mut chunk = [0_u8; 4096];
+                terminal
+                    .read(&mut chunk)
+                    .ok()
+                    .filter(|read| *read > 0)
+                    .and_then(|read| chunk.get(..read).map(<[u8]>::to_vec))
+            })
+            .fold(Vec::new(), |printed: Vec<u8>, chunk| {
+                let printed = [printed, chunk].concat();
+                printed
+                    .ends_with(b"yes or no? ")
+                    .then(|| answers.write_all(b"y\n").unwrap());
+                printed
+            });
+            let ended = child.wait().unwrap();
+            let printed = String::from_utf8_lossy(&printed).replace("\r\n", "\n");
+            assert!(
+                ended.success() && printed.ends_with(shown),
+                "the commands, with y typed at a terminal for each question, print {printed:?}, \
+                 and the README shows {shown:?}: {ended}"
+            );
+        });
 }
