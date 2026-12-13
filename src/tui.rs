@@ -9,14 +9,62 @@ pub use main::main;
 use praxis_core::{Name, Relation, Set, Term, View, query};
 use rails::Row;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ModifierKeyCode};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
+
+fn images(view: &View, order: &[String], relation: &Relation) -> BTreeMap<String, Vec<String>> {
+    std::iter::successors(
+        Some((BTreeMap::new(), order.to_vec())),
+        |(images, frontier): &(BTreeMap<String, Vec<String>>, Vec<String>)| {
+            (!frontier.is_empty()).then(|| {
+                let found: BTreeMap<String, Vec<String>> = frontier
+                    .iter()
+                    .filter(|member| !images.contains_key(*member))
+                    .map(|member| {
+                        (
+                            member.clone(),
+                            query(
+                                view,
+                                &Term::Set(Set::Image(
+                                    relation.clone(),
+                                    Box::new(Set::Literal(member.clone())),
+                                )),
+                            )
+                            .unwrap_or_default(),
+                        )
+                    })
+                    .collect();
+                let next: Vec<String> = found
+                    .values()
+                    .flatten()
+                    .filter(|to| !images.contains_key(*to) && !found.contains_key(*to))
+                    .cloned()
+                    .collect::<BTreeSet<_>>()
+                    .into_iter()
+                    .collect();
+                (images.clone().into_iter().chain(found).collect(), next)
+            })
+        },
+    )
+    .last()
+    .map(|(images, _)| images)
+    .unwrap_or_default()
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Basis {
+    pub at: BTreeSet<String>,
+    pub leased: BTreeSet<(String, String)>,
+    pub trusted: crate::Trusted,
+    pub named_views: Vec<String>,
+}
 
 #[derive(Clone, Debug)]
 pub struct Read {
     pub view: View,
-    pub named_views: Vec<String>,
     pub wide: View,
     pub person: Option<String>,
+    pub basis: Basis,
 }
 
 fn stated(view: &View, claim: &str) -> String {
@@ -123,7 +171,7 @@ struct Rendering {
     name: &'static str,
     caption: (&'static str, &'static str),
     places: &'static [fn(Relation) -> Relation],
-    draw: fn(&View, &[String], &[Pairs]) -> Drawn,
+    draw: fn(&View, &[String], &[Pairs], &Relation) -> Drawn,
 }
 
 type Pairs = BTreeSet<(String, String)>;
@@ -135,7 +183,7 @@ const RENDERINGS: [Rendering; 8] = [
         name: "flat",
         caption: ("in the query's order", "in the query's order"),
         places: &[],
-        draw: |_, order, _| {
+        draw: |_, order, _, _| {
             Drawn::Rows(
                 rails::rows(order, &BTreeSet::new(), &|_: &str, _: &str| '─'),
                 BTreeSet::new(),
@@ -149,7 +197,7 @@ const RENDERINGS: [Rendering; 8] = [
             "under each, what it is {} of; ↑ marks a row drawn above",
         ),
         places: FORWARD,
-        draw: |view, order, placed| {
+        draw: |view, order, placed, _| {
             let edges: Pairs = placed.iter().flatten().cloned().collect();
             let drawn: BTreeSet<&str> = order.iter().map(String::as_str).collect();
             let concludes = |clause: &str, conclusion: &str| {
@@ -204,7 +252,7 @@ const RENDERINGS: [Rendering; 8] = [
         name: "layered",
         caption: ("below each, its {}", "below each, what it is {} of"),
         places: FORWARD,
-        draw: |view, order, placed| {
+        draw: |view, order, placed, _| {
             Drawn::Layers(layer::layout(
                 order,
                 &placed.iter().flatten().cloned().collect(),
@@ -230,7 +278,7 @@ const RENDERINGS: [Rendering; 8] = [
             "a dot where the row is {} of the column",
         ),
         places: FORWARD,
-        draw: |_, order, placed| {
+        draw: |_, order, placed, _| {
             Drawn::Matrix(order.to_vec(), placed.iter().flatten().cloned().collect())
         },
     },
@@ -240,7 +288,7 @@ const RENDERINGS: [Rendering; 8] = [
         places: &[std::convert::identity, |relation| {
             Relation::Converse(Box::new(relation))
         }],
-        draw: |_, order, placed| {
+        draw: |_, order, placed, _| {
             let pairs = |at: usize| placed.get(at).cloned().unwrap_or_default();
             Drawn::Columns(order.to_vec(), pairs(0), pairs(1))
         },
@@ -249,19 +297,21 @@ const RENDERINGS: [Rendering; 8] = [
         name: "sentence",
         caption: ("in words", "in words"),
         places: &[],
-        draw: |_, order, _| Drawn::Said(order.to_vec()),
+        draw: |_, order, _, _| Drawn::Said(order.to_vec()),
     },
     Rendering {
         name: "formula",
         caption: ("each from its {}", "each to what it is {} of"),
         places: &[],
-        draw: |_, order, _| Drawn::Formula(order.to_vec()),
+        draw: |view, order, _, relation| {
+            Drawn::Formula(order.to_vec(), images(view, order, relation))
+        },
     },
     Rendering {
         name: "rails",
         caption: ("each above its {}", "each above what it is {} of"),
         places: FORWARD,
-        draw: |_, order, placed| {
+        draw: |_, order, placed, _| {
             Drawn::Rows(
                 rails::rails(order, &placed.iter().flatten().cloned().collect()),
                 BTreeSet::new(),
@@ -486,7 +536,8 @@ struct Side {
 
 #[derive(Clone, Debug)]
 pub struct State {
-    read: Read,
+    read: Rc<Read>,
+    drawings: Vec<Rc<Drawing>>,
     store: String,
     focus: Name,
     focused: BTreeSet<String>,
@@ -585,7 +636,7 @@ impl State {
             .iter()
             .position(|rendering| rendering.name == "outline")
             .unwrap_or(0);
-        Self {
+        let state = Self {
             last: read.view.actions.last().map(|action| action.id.clone()),
             named_view,
             actions: read
@@ -595,7 +646,8 @@ impl State {
                 .map(|action| action.id.clone())
                 .collect(),
             message: None,
-            read: focused(read, &focus, &BTreeSet::new()),
+            read: Rc::new(focused(read, &focus, &BTreeSet::new())),
+            drawings: Vec::new(),
             store,
             focus,
             focused: BTreeSet::new(),
@@ -642,7 +694,9 @@ impl State {
             mode: Mode::Normal,
             trace: String::new(),
             running: false,
-        }
+        };
+        let drawings = kept(&state);
+        Self { drawings, ..state }
     }
 
     pub fn run(&self) -> Run {
@@ -722,13 +776,13 @@ impl State {
         let screen = screen(&self);
         let picked = pick(&screen);
         let (row, cursor) = picked
-            .and_then(|(at, _)| screen.nodes.get(at).cloned())
+            .and_then(|(at, _)| screen.drawing.nodes.get(at).cloned())
             .map_or_else(
                 || (self.here.row, self.here.cursor.clone()),
                 |(at, member)| (at, Some(member)),
             );
         let column = picked
-            .and_then(|(_, at)| screen.columns.get(at).cloned())
+            .and_then(|(_, at)| screen.drawing.columns.get(at).cloned())
             .or_else(|| self.here.column.clone());
         (
             Self {
@@ -910,7 +964,7 @@ impl State {
     }
 
     fn switched(self, step: fn(usize, usize) -> usize) -> (Self, Vec<Effect>) {
-        let named_views = &self.read.named_views;
+        let named_views = &self.read.basis.named_views;
         let next = named_views
             .iter()
             .position(|named_view| *named_view == self.named_view)
@@ -973,29 +1027,41 @@ impl State {
     }
 }
 
+#[derive(Debug)]
 enum Drawn {
     Rows(Vec<Row>, BTreeSet<String>),
     Layers(Layers),
     Matrix(Vec<String>, Pairs),
     Columns(Vec<String>, Pairs, Pairs),
     Said(Vec<String>),
-    Formula(Vec<String>),
+    Formula(Vec<String>, BTreeMap<String, Vec<String>>),
     Failed(String),
 }
 
-struct Screen {
+#[derive(Debug)]
+struct Drawing {
+    read: Rc<Read>,
+    side: &'static str,
+    query: Query,
+    relation: usize,
+    of: bool,
+    rendering: usize,
     drawn: Drawn,
     placed: Pairs,
     nodes: Vec<(usize, String)>,
-    selected: Option<usize>,
     columns: Vec<String>,
+}
+
+struct Screen {
+    drawing: Rc<Drawing>,
+    selected: Option<usize>,
     column: usize,
 }
 
 impl Screen {
     fn member(&self) -> Option<String> {
         self.selected
-            .and_then(|index| self.nodes.get(index))
+            .and_then(|index| self.drawing.nodes.get(index))
             .map(|(_, member)| member.clone())
     }
 
@@ -1005,31 +1071,37 @@ impl Screen {
                 (
                     index
                         .saturating_add_signed(by)
-                        .min(self.nodes.len().saturating_sub(1)),
+                        .min(self.drawing.nodes.len().saturating_sub(1)),
                     self.column,
                 )
             })
         };
         let reached = |pairs: &BTreeSet<(String, String)>| {
             self.member().and_then(|member| {
-                self.nodes
+                self.drawing
+                    .nodes
                     .iter()
                     .position(|(_, node)| pairs.contains(&(member.clone(), node.clone())))
                     .map(|at| (at, self.column))
             })
         };
-        match (&self.drawn, toward) {
+        match (&self.drawing.drawn, toward) {
             (Drawn::Layers(layers), toward) => self
                 .member()
                 .and_then(|member| layer::step(layers, &member, toward))
-                .and_then(|member| self.nodes.iter().position(|(_, node)| *node == member))
+                .and_then(|member| {
+                    self.drawing
+                        .nodes
+                        .iter()
+                        .position(|(_, node)| *node == member)
+                })
                 .map(|at| (at, self.column)),
             (Drawn::Columns(_, below, _), Toward::Right) => reached(below),
             (Drawn::Columns(_, _, above), Toward::Left) => reached(above),
             (Drawn::Matrix(..), Toward::Right) => self.selected.zip(
                 self.column
                     .checked_add(1)
-                    .filter(|column| *column < self.columns.len()),
+                    .filter(|column| *column < self.drawing.columns.len()),
             ),
             (Drawn::Matrix(..), Toward::Left) => self.selected.zip(self.column.checked_sub(1)),
             (
@@ -1037,7 +1109,7 @@ impl Screen {
                 | Drawn::Matrix(..)
                 | Drawn::Columns(..)
                 | Drawn::Said(_)
-                | Drawn::Formula(_)
+                | Drawn::Formula(..)
                 | Drawn::Failed(_),
                 Toward::Down,
             ) => stepped(1),
@@ -1046,19 +1118,19 @@ impl Screen {
                 | Drawn::Matrix(..)
                 | Drawn::Columns(..)
                 | Drawn::Said(_)
-                | Drawn::Formula(_)
+                | Drawn::Formula(..)
                 | Drawn::Failed(_),
                 Toward::Up,
             ) => stepped(-1),
             (
-                Drawn::Rows(..) | Drawn::Said(_) | Drawn::Formula(_) | Drawn::Failed(_),
+                Drawn::Rows(..) | Drawn::Said(_) | Drawn::Formula(..) | Drawn::Failed(_),
                 Toward::Left | Toward::Right,
             ) => None,
         }
     }
 }
 
-fn screen(state: &State) -> Screen {
+fn draw(state: &State) -> Drawing {
     let view = (state.here.read)(&state.read);
     let (drawn, placed) = query(view, &state.here.query.term())
         .map_err(|unknown| unknown.to_string())
@@ -1096,7 +1168,12 @@ fn screen(state: &State) -> Screen {
                         .collect::<Result<Vec<_>, _>>()
                         .map(|placed| {
                             (
-                                (rendering.draw)(view, &order, &placed),
+                                (rendering.draw)(
+                                    view,
+                                    &order,
+                                    &placed,
+                                    &directed(&state.here, relation.clone()),
+                                ),
                                 placed.into_iter().flatten().collect(),
                             )
                         })
@@ -1113,19 +1190,12 @@ fn screen(state: &State) -> Screen {
         Drawn::Matrix(members, _)
         | Drawn::Columns(members, _, _)
         | Drawn::Said(members)
-        | Drawn::Formula(members) => members.clone(),
+        | Drawn::Formula(members, _) => members.clone(),
         Drawn::Failed(_) => Vec::new(),
     }
     .into_iter()
     .enumerate()
     .collect();
-    let pointed = |(_, member): &(usize, String)| Some(member) == state.here.cursor.as_ref();
-    let selected = nodes
-        .get(state.here.row)
-        .filter(|node| pointed(node))
-        .map(|(at, _)| *at)
-        .or_else(|| nodes.iter().position(pointed))
-        .or_else(|| (!nodes.is_empty()).then_some(0));
     let columns: Vec<String> = match &drawn {
         Drawn::Matrix(_, pairs) => {
             let far: BTreeSet<&String> = pairs.iter().map(|(_, to)| to).collect();
@@ -1142,19 +1212,74 @@ fn screen(state: &State) -> Screen {
         | Drawn::Layers(_)
         | Drawn::Columns(..)
         | Drawn::Said(_)
-        | Drawn::Formula(_)
+        | Drawn::Formula(..)
         | Drawn::Failed(_) => Vec::new(),
     };
-    let column = columns
+    Drawing {
+        read: Rc::clone(&state.read),
+        side: state.here.name,
+        query: state.here.query.clone(),
+        relation: state.here.relation,
+        of: state.here.of,
+        rendering: state.here.rendering,
+        drawn,
+        placed,
+        nodes,
+        columns,
+    }
+}
+
+fn drew(state: &State) -> Rc<Drawing> {
+    state
+        .drawings
+        .iter()
+        .find(|drawing| {
+            Rc::ptr_eq(&drawing.read, &state.read)
+                && drawing.side == state.here.name
+                && drawing.query == state.here.query
+                && drawing.relation == state.here.relation
+                && drawing.of == state.here.of
+                && drawing.rendering == state.here.rendering
+        })
+        .map_or_else(|| Rc::new(draw(state)), Rc::clone)
+}
+
+const KEPT: usize = 16;
+
+fn kept(state: &State) -> Vec<Rc<Drawing>> {
+    let current = drew(state);
+    std::iter::once(Rc::clone(&current))
+        .chain(
+            state
+                .drawings
+                .iter()
+                .filter(|drawing| {
+                    !Rc::ptr_eq(drawing, &current) && Rc::ptr_eq(&drawing.read, &state.read)
+                })
+                .cloned(),
+        )
+        .take(KEPT)
+        .collect()
+}
+
+fn screen(state: &State) -> Screen {
+    let drawing = drew(state);
+    let nodes = &drawing.nodes;
+    let pointed = |(_, member): &(usize, String)| Some(member) == state.here.cursor.as_ref();
+    let selected = nodes
+        .get(state.here.row)
+        .filter(|node| pointed(node))
+        .map(|(at, _)| *at)
+        .or_else(|| nodes.iter().position(pointed))
+        .or_else(|| (!nodes.is_empty()).then_some(0));
+    let column = drawing
+        .columns
         .iter()
         .position(|id| Some(id) == state.here.column.as_ref())
         .unwrap_or(0);
     Screen {
-        drawn,
-        placed,
-        nodes,
+        drawing,
         selected,
-        columns,
         column,
     }
 }
@@ -1248,9 +1373,13 @@ const KEYS: &[Binding] = &[
         group: "move",
         help: "first claim, row, or machine",
         transition: |state| match state.pane {
-            Pane::List => {
-                state.pointed(|screen| screen.nodes.first().map(|(at, _)| (*at, screen.column)))
-            }
+            Pane::List => state.pointed(|screen| {
+                screen
+                    .drawing
+                    .nodes
+                    .first()
+                    .map(|(at, _)| (*at, screen.column))
+            }),
             Pane::Detail(_) => state.rowed(|stops, _| stops.first().copied()),
         },
     },
@@ -1262,9 +1391,13 @@ const KEYS: &[Binding] = &[
         group: "move",
         help: "last claim, row, or machine",
         transition: |state| match state.pane {
-            Pane::List => {
-                state.pointed(|screen| screen.nodes.last().map(|(at, _)| (*at, screen.column)))
-            }
+            Pane::List => state.pointed(|screen| {
+                screen
+                    .drawing
+                    .nodes
+                    .last()
+                    .map(|(at, _)| (*at, screen.column))
+            }),
             Pane::Detail(_) => state.rowed(|stops, _| stops.last().copied()),
         },
     },
@@ -1562,7 +1695,11 @@ const KEYS: &[Binding] = &[
                 let focused = &state.focused ^ &BTreeSet::from([x]);
                 (
                     State {
-                        read: self::focused(state.read, &state.focus, &focused),
+                        read: Rc::new(self::focused(
+                            Rc::unwrap_or_clone(state.read),
+                            &state.focus,
+                            &focused,
+                        )),
                         focused,
                         ..state
                     },
@@ -1749,7 +1886,7 @@ const KEYS: &[Binding] = &[
 ];
 
 pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
-    match input {
+    let (state, effects) = match input {
         Input::Tick => {
             let time = state.time.clone();
             (state, vec![Effect::Read(time)])
@@ -1772,7 +1909,7 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                     } else {
                         state.actions.clone()
                     },
-                    read: focused(*read, &state.focus, &state.focused),
+                    read: Rc::new(focused(*read, &state.focus, &state.focused)),
                     ..state
                 },
                 Vec::new(),
@@ -2008,5 +2145,7 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                 }
             }
         }
-    }
+    };
+    let drawings = kept(&state);
+    (State { drawings, ..state }, effects)
 }

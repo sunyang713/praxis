@@ -1,6 +1,6 @@
 use super::{
     CLAIMS, Drawn, FIELDS, KEYS, Mode, Pane, Purpose, RENDERINGS, Shift, State, Time, active,
-    directed, screen, shapes, side,
+    screen, shapes, side,
 };
 use praxis_core::{Action, Relation, Set, Term, Type, View, query};
 use ratatui::buffer::Buffer;
@@ -9,7 +9,7 @@ use ratatui::layout::{Constraint, Layout, Margin, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Paragraph, Widget, Wrap};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 const TRUTH: [(&str, Color); 4] = [
     ("revised", Color::Reset),
@@ -317,7 +317,7 @@ fn said(state: &State, claim: &str) -> Vec<Span<'static>> {
 
 fn expansion(
     state: &State,
-    (relation, arrow): (&Relation, &'static str),
+    (images, arrow): (&BTreeMap<String, Vec<String>>, &'static str),
     member: &str,
     path: &BTreeSet<String>,
     room: usize,
@@ -337,16 +337,7 @@ fn expansion(
     };
     let within: BTreeSet<String> = path.iter().cloned().chain([member.to_owned()]).collect();
     let joint = if clause(member) { " ∧ " } else { " ∨ " };
-    query(
-        view,
-        &Term::Set(Set::Image(
-            relation.clone(),
-            Box::new(Set::Literal(member.to_owned())),
-        )),
-    )
-    .into_iter()
-    .flatten()
-    .fold(
+    images.get(member).into_iter().flatten().cloned().fold(
         (Vec::new(), 0),
         |(spans, count): (Vec<Span<'static>>, usize), far| {
             if span(&spans) >= room {
@@ -355,7 +346,7 @@ fn expansion(
                 let (inner, operands) = if within.contains(&far) {
                     (Vec::new(), 0)
                 } else {
-                    expansion(state, (relation, arrow), &far, &within, room - span(&spans))
+                    expansion(state, (images, arrow), &far, &within, room - span(&spans))
                 };
                 let term = match (inner.is_empty(), clause(&far), operands > 1) {
                     (true, _, _) => vec![label(state, &far)],
@@ -1015,12 +1006,14 @@ impl Widget for &State {
         let whole = BTreeSet::new();
         let unwired = BTreeSet::new();
         let drawn: BTreeSet<&String> = screen
+            .drawing
             .nodes
             .iter()
             .map(|(_, member)| member)
-            .chain(&screen.columns)
+            .chain(&screen.drawing.columns)
             .collect();
         let placed: BTreeSet<(String, String)> = screen
+            .drawing
             .placed
             .iter()
             .filter(|(from, to)| drawn.contains(from) && drawn.contains(to))
@@ -1167,7 +1160,7 @@ impl Widget for &State {
         let asked = format!(" {}", self.here.query.term());
         Line::from(cut(vec![Span::raw(asked)], room)).render(foot, buf);
 
-        match (&screen.drawn, screen.nodes.is_empty()) {
+        match (&screen.drawing.drawn, screen.drawing.nodes.is_empty()) {
             (Drawn::Failed(error), _) => Paragraph::new(error.as_str())
                 .style(FAILED)
                 .wrap(Wrap { trim: false })
@@ -1178,7 +1171,7 @@ impl Widget for &State {
                 | Drawn::Matrix(..)
                 | Drawn::Columns(..)
                 | Drawn::Said(_)
-                | Drawn::Formula(_),
+                | Drawn::Formula(..),
                 true,
             ) => Line::styled(" nothing", INK).render(list, buf),
             (Drawn::Layers(layers), false) => {
@@ -1336,7 +1329,7 @@ impl Widget for &State {
                 .into_iter()
                 .for_each(|row| lit(buf, row, mark));
             }
-            (Drawn::Formula(members), false) => {
+            (Drawn::Formula(members, images), false) => {
                 let size = widths(self, members.iter().map(String::as_str));
                 let pad = labelled(self, members.iter().map(String::as_str));
                 let arrow = if self.here.of { "→" } else { "←" };
@@ -1351,10 +1344,10 @@ impl Widget for &State {
                             let within = room.saturating_sub(span(&state_words));
                             let (operands, _) = shown.as_ref().map_or_else(
                                 || (Vec::new(), 0),
-                                |(_, relation, _)| {
+                                |_| {
                                     expansion(
                                         self,
-                                        (&directed(&self.here, relation.clone()), arrow),
+                                        (images, arrow),
                                         member,
                                         &BTreeSet::new(),
                                         within.saturating_sub(span(&lead)),
@@ -1388,6 +1381,7 @@ impl Widget for &State {
                 let wide = &self.read.wide;
                 let pad = labelled(self, members.iter().map(String::as_str));
                 let reached: Vec<(&String, usize)> = screen
+                    .drawing
                     .columns
                     .iter()
                     .map(|id| {
@@ -1772,10 +1766,10 @@ impl Widget for &State {
             .collect::<Vec<_>>()
             .join(" ");
         let right = if matches!(self.mode, Mode::Normal) {
-            let crossing = if let Drawn::Matrix(_, pairs) = &screen.drawn {
+            let crossing = if let Drawn::Matrix(_, pairs) = &screen.drawing.drawn {
                 screen
                     .member()
-                    .zip(screen.columns.get(screen.column))
+                    .zip(screen.drawing.columns.get(screen.column))
                     .map(|(row, column)| {
                         let held = crossed(&self.read.wide, pairs, &row, column, &word);
                         let from = crate::label(view, &row);
@@ -1813,7 +1807,7 @@ impl Widget for &State {
                 .chain(
                     screen
                         .selected
-                        .map(|at| format!("{} of {}", at + 1, screen.nodes.len())),
+                        .map(|at| format!("{} of {}", at + 1, screen.drawing.nodes.len())),
                 )
                 .chain(["? keys".to_owned()])
                 .collect::<Vec<_>>()

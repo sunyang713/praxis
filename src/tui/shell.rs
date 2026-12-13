@@ -1,4 +1,4 @@
-use super::{Effect, Input, Read, State, Time, Write, update};
+use super::{Basis, Effect, Input, Read, State, Time, Write, update};
 use crate::Person;
 use praxis_core::{Claim, Revision, Store, assign, claim, last, leases, revise};
 use std::collections::BTreeSet;
@@ -17,27 +17,31 @@ pub struct Shell {
     pub answer: Sender<String>,
 }
 
-pub fn read(
+fn basis(
     store: &Store,
     shell: &Shell,
     named_view: &str,
     time: &Time,
-) -> Result<Read, Box<dyn Error>> {
+) -> Result<Basis, Box<dyn Error>> {
     let (at, leased) = match time {
         Time::Live => (last(store)?, leases(store)?),
         Time::At(action) => (BTreeSet::from([action.clone()]), BTreeSet::new()),
     };
-    let view = crate::read(
-        store,
-        &at,
-        &leased,
-        &crate::trusted(&shell.home, named_view, &shell.person)?,
-    )?;
+    Ok(Basis {
+        at,
+        leased,
+        trusted: crate::trusted(&shell.home, named_view, &shell.person)?,
+        named_views: crate::named_views(&shell.home),
+    })
+}
+
+fn viewed(store: &Store, shell: &Shell, basis: Basis) -> Result<Read, Box<dyn Error>> {
+    let view = crate::read(store, &basis.at, &basis.leased, &basis.trusted)?;
     let person = shell.person.as_ref().ok().map(|me| me.id.clone());
     let wide = praxis_core::view(
         store,
-        &at,
-        &leased,
+        &basis.at,
+        &basis.leased,
         &view
             .order
             .iter()
@@ -50,10 +54,19 @@ pub fn read(
     )?;
     Ok(Read {
         view,
-        named_views: crate::named_views(&shell.home),
         wide,
         person,
+        basis,
     })
+}
+
+pub fn read(
+    store: &Store,
+    shell: &Shell,
+    named_view: &str,
+    time: &Time,
+) -> Result<Read, Box<dyn Error>> {
+    viewed(store, shell, basis(store, shell, named_view, time)?)
 }
 
 pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> Option<State> {
@@ -76,10 +89,14 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
         let answer = match pending.next() {
             None => return ControlFlow::Break(Some(state)),
             Some(Effect::Quit) => return ControlFlow::Break(None),
-            Some(Effect::Read(time)) => Some(read(store, shell, &state.named_view, &time).map_or_else(
-                |e| Input::Failed(e.to_string()),
-                |read| Input::Read(Box::new(read)),
-            )),
+            Some(Effect::Read(time)) => match basis(store, shell, &state.named_view, &time) {
+                Err(e) => Some(Input::Failed(e.to_string())),
+                Ok(basis) if basis == state.read.basis => None,
+                Ok(basis) => Some(viewed(store, shell, basis).map_or_else(
+                    |e| Input::Failed(e.to_string()),
+                    |read| Input::Read(Box::new(read)),
+                )),
+            },
             Some(Effect::Write(write)) => shell
                 .person
                 .clone()

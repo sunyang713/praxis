@@ -117,23 +117,23 @@ struct Entry {
 
 type Net = (usize, usize, Vertex);
 
-fn kahn<T: Copy + Ord>(items: &[T], before: &BTreeSet<(T, T)>) -> Vec<T> {
-    let ahead: BTreeMap<T, Vec<T>> = before
-        .iter()
-        .map(|(_, after)| *after)
-        .collect::<BTreeSet<T>>()
+fn grouped<K: Ord + Copy, V: Copy>(pairs: impl Iterator<Item = (K, V)>) -> BTreeMap<K, Vec<V>> {
+    pairs
+        .enumerate()
+        .map(|(at, (key, value))| ((key, at), value))
+        .collect::<BTreeMap<_, _>>()
         .into_iter()
-        .map(|after| {
-            (
-                after,
-                before
-                    .iter()
-                    .filter(|(_, b)| *b == after)
-                    .map(|(a, _)| *a)
-                    .collect(),
-            )
+        .collect::<Vec<_>>()
+        .chunk_by(|a, b| a.0.0 == b.0.0)
+        .filter_map(|run| {
+            run.first()
+                .map(|((key, _), _)| (*key, run.iter().map(|(_, value)| *value).collect()))
         })
-        .collect();
+        .collect()
+}
+
+fn kahn<T: Copy + Ord>(items: &[T], before: &BTreeSet<(T, T)>) -> Vec<T> {
+    let ahead = grouped(before.iter().map(|(a, b)| (*b, *a)));
     items
         .iter()
         .fold((Vec::new(), items.to_vec()), |(taken, left), _| {
@@ -175,11 +175,17 @@ fn positions(levels: &Levels) -> BTreeMap<Vertex, (usize, usize)> {
 
 fn reorder(
     levels: Levels,
-    at: usize,
+    (at, from): (usize, usize),
     neighbors: &dyn Fn(Vertex) -> Vec<Vertex>,
     group: &dyn Fn(Vertex) -> usize,
 ) -> Levels {
-    let place = positions(&levels);
+    let place: BTreeMap<Vertex, (usize, usize)> = levels
+        .get(&from)
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .map(|(place, v)| (*v, (from, place)))
+        .collect();
     let ordered: Vec<Vertex> = levels.get(&at).map_or_else(Vec::new, |level| {
         level
             .iter()
@@ -242,9 +248,7 @@ fn crossings(levels: &Levels, segments: &[(Vertex, Vertex)]) -> usize {
                     level
                         .iter()
                         .skip(index + 1)
-                        .filter(|(_, pc, pd, _)| {
-                            pa != *pc && pb != *pd && (pa < *pc) != (pb < *pd)
-                        })
+                        .filter(|(_, pc, pd, _)| pa != *pc && pb != *pd && (pa < *pc) != (pb < *pd))
                         .count()
                 })
                 .sum::<usize>()
@@ -288,29 +292,47 @@ pub fn layout(
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
+    let uppers = grouped(forward.iter().map(|&(a, b)| (b, a)));
     let level: BTreeMap<usize, usize> =
         topo.iter()
             .fold(BTreeMap::new(), |level: BTreeMap<usize, usize>, &claim| {
-                let deepest = forward
-                    .iter()
-                    .filter(|(_, lower)| *lower == claim)
-                    .map(|(upper, _)| at(&level, *upper) + 1)
+                let deepest = uppers
+                    .get(&claim)
+                    .into_iter()
+                    .flatten()
+                    .map(|upper| at(&level, *upper) + 1)
                     .max()
                     .unwrap_or(0);
                 level.into_iter().chain([(claim, deepest)]).collect()
             });
-    let component: BTreeMap<usize, usize> = claims.iter().fold(
-        claims.iter().map(|c| (*c, *c)).collect(),
-        |labels: BTreeMap<usize, usize>, _| {
-            forward.iter().fold(labels, |labels, &(a, b)| {
-                let least = at(&labels, a).min(at(&labels, b));
-                labels
-                    .into_iter()
-                    .map(|(c, label)| (c, if c == a || c == b { least } else { label }))
-                    .collect()
-            })
+    let neighbours = grouped(forward.iter().flat_map(|&(a, b)| [(a, b), (b, a)]));
+    let component: BTreeMap<usize, usize> = std::iter::successors(
+        Some(
+            claims
+                .iter()
+                .map(|c| (*c, *c))
+                .collect::<BTreeMap<usize, usize>>(),
+        ),
+        |labels| {
+            let next: BTreeMap<usize, usize> = labels
+                .iter()
+                .map(|(c, label)| {
+                    (
+                        *c,
+                        neighbours
+                            .get(c)
+                            .into_iter()
+                            .flatten()
+                            .map(|n| at(labels, *n))
+                            .fold(*label, usize::min),
+                    )
+                })
+                .collect();
+            (next != *labels).then_some(next)
         },
-    );
+    )
+    .last()
+    .unwrap_or_default();
 
     let source = |v: Vertex| match v {
         Vertex::Claim(c) => c,
@@ -339,20 +361,10 @@ pub fn layout(
         Vertex::Dummy(_, step) => at(&level, source(v)) + step,
     };
     let group = |v: Vertex| at(&component, source(v));
-    let upper = |v: Vertex| -> Vec<Vertex> {
-        segments
-            .iter()
-            .filter(|(_, b)| *b == v)
-            .map(|(a, _)| *a)
-            .collect()
-    };
-    let lower = |v: Vertex| -> Vec<Vertex> {
-        segments
-            .iter()
-            .filter(|(a, _)| *a == v)
-            .map(|(_, b)| *b)
-            .collect()
-    };
+    let ups = grouped(segments.iter().map(|(a, b)| (*b, *a)));
+    let downs = grouped(segments.iter().map(|(a, b)| (*a, *b)));
+    let upper = |v: Vertex| -> Vec<Vertex> { ups.get(&v).cloned().unwrap_or_default() };
+    let lower = |v: Vertex| -> Vec<Vertex> { downs.get(&v).cloned().unwrap_or_default() };
     let vertices: Vec<Vertex> = claims
         .iter()
         .map(|c| Vertex::Claim(*c))
@@ -381,12 +393,15 @@ pub fn layout(
             )
         })
         .collect();
-    let down =
-        |levels: Levels| (1..=deepest).fold(levels, |levels, l| reorder(levels, l, &upper, &group));
+    let down = |levels: Levels| {
+        (1..=deepest).fold(levels, |levels, l| {
+            reorder(levels, (l, l - 1), &upper, &group)
+        })
+    };
     let up = |levels: Levels| {
-        (0..deepest)
-            .rev()
-            .fold(levels, |levels, l| reorder(levels, l, &lower, &group))
+        (0..deepest).rev().fold(levels, |levels, l| {
+            reorder(levels, (l, l + 1), &lower, &group)
+        })
     };
     let start = down(initial);
     let first = (crossings(&start, &segments), start);
@@ -410,26 +425,35 @@ pub fn layout(
     let root: BTreeMap<Vertex, Vertex> = best.values().fold(
         BTreeMap::new(),
         |root: BTreeMap<Vertex, Vertex>, vertices| {
-            vertices
+            let joined = vertices
                 .iter()
-                .fold((root, None::<usize>), |(root, last), v| {
-                    let ups: Vec<Vertex> = upper(*v)
-                        .into_iter()
-                        .map(|u| (slot_of(&u), u))
-                        .collect::<BTreeMap<_, _>>()
-                        .into_values()
-                        .collect();
-                    let median = ups
-                        .get(ups.len().saturating_sub(1) / 2)
-                        .copied()
-                        .filter(|m| last.is_none_or(|last| slot_of(m) > last));
-                    let joined = median.map_or(*v, |m| root.get(&m).copied().unwrap_or(m));
-                    (
-                        root.into_iter().chain([(*v, joined)]).collect(),
-                        median.map_or(last, |m| Some(slot_of(&m))),
-                    )
-                })
-                .0
+                .fold(
+                    (Vec::new(), None::<usize>),
+                    |(joined, last): (Vec<(Vertex, Vertex)>, Option<usize>), v| {
+                        let ups: Vec<Vertex> = upper(*v)
+                            .into_iter()
+                            .map(|u| (slot_of(&u), u))
+                            .collect::<BTreeMap<_, _>>()
+                            .into_values()
+                            .collect();
+                        let median = ups
+                            .get(ups.len().saturating_sub(1) / 2)
+                            .copied()
+                            .filter(|m| last.is_none_or(|last| slot_of(m) > last));
+                        (
+                            joined
+                                .into_iter()
+                                .chain([(
+                                    *v,
+                                    median.map_or(*v, |m| root.get(&m).copied().unwrap_or(m)),
+                                )])
+                                .collect(),
+                            median.map_or(last, |m| Some(slot_of(&m))),
+                        )
+                    },
+                )
+                .0;
+            root.into_iter().chain(joined).collect()
         },
     );
     let block = |v: Vertex| root.get(&v).copied().unwrap_or(v);
@@ -456,6 +480,16 @@ pub fn layout(
         .filter(|v| block(**v) == **v)
         .copied()
         .collect();
+    let floors: BTreeMap<Vertex, usize> =
+        grouped(vertices.iter().map(|v| (block(*v), wide(*v) / 2)))
+            .into_iter()
+            .map(|(b, halves)| (b, halves.into_iter().max().unwrap_or(0)))
+            .collect();
+    let incoming = grouped(
+        constraints
+            .iter()
+            .map(|(from, to, gap)| (*to, (*from, *gap))),
+    );
     let center: BTreeMap<Vertex, usize> = kahn(
         &blocks,
         &constraints
@@ -466,16 +500,12 @@ pub fn layout(
     )
     .into_iter()
     .fold(BTreeMap::new(), |center: BTreeMap<Vertex, usize>, b| {
-        let floor = vertices
-            .iter()
-            .filter(|v| block(**v) == b)
-            .map(|v| wide(*v) / 2)
-            .max()
-            .unwrap_or(0);
-        let pushed = constraints
-            .iter()
-            .filter(|(_, to, _)| *to == b)
-            .filter_map(|(from, _, gap)| center.get(from).map(|c| c + gap))
+        let floor = floors.get(&b).copied().unwrap_or(0);
+        let pushed = incoming
+            .get(&b)
+            .into_iter()
+            .flatten()
+            .filter_map(|(from, gap)| center.get(from).map(|c| c + gap))
             .max()
             .unwrap_or(0);
         center.into_iter().chain([(b, floor.max(pushed))]).collect()
@@ -540,14 +570,15 @@ pub fn layout(
                 .collect::<Vec<_>>()
         })
         .collect();
-    let gap = |g: usize, l: usize| {
+    let gaps: BTreeMap<(usize, usize), usize> = grouped(
         track
             .iter()
-            .filter(|(v, _)| group(**v) == g && level_of(**v) == l)
-            .map(|(_, t)| t + 1)
-            .max()
-            .unwrap_or(1)
-    };
+            .map(|(v, t)| ((group(*v), level_of(*v)), t + 1)),
+    )
+    .into_iter()
+    .map(|(at, rows)| (at, rows.into_iter().max().unwrap_or(1)))
+    .collect();
+    let gap = |g: usize, l: usize| gaps.get(&(g, l)).copied().unwrap_or(1);
     let bands: BTreeMap<(usize, usize), usize> = vertices
         .iter()
         .map(|v| ((group(*v), level_of(*v)), tall(*v)))
@@ -572,10 +603,11 @@ pub fn layout(
         .collect();
     let row_in = |g: usize, l: usize| starts.get(&(g, l)).copied().unwrap_or(0);
 
+    let members = grouped(vertices.iter().map(|v| (group(*v), *v)));
     let extent: Vec<(usize, usize, usize)> = groups
         .iter()
         .map(|g| {
-            let members = || vertices.iter().filter(|v| group(**v) == *g);
+            let members = || members.get(g).into_iter().flatten();
             let deepest = members().map(|v| level_of(*v)).max().unwrap_or(0);
             (
                 *g,
@@ -613,6 +645,12 @@ pub fn layout(
     let row_of = |v: Vertex| dy(group(v)) + row_in(group(v), level_of(v));
     let col = |v: Vertex| dx(group(v)) + mid(v);
 
+    let peers = grouped(
+        claims
+            .iter()
+            .map(|c| Vertex::Claim(*c))
+            .map(|v| ((group(v), level_of(v)), v)),
+    );
     let placed: Vec<Placed> = claims
         .iter()
         .map(|c| Vertex::Claim(*c))
@@ -624,14 +662,11 @@ pub fn layout(
                 claim: claim.clone(),
                 component: group(v),
                 level: level_of(v),
-                slot: claims
-                    .iter()
-                    .map(|other| Vertex::Claim(*other))
-                    .filter(|other| {
-                        group(*other) == group(v)
-                            && level_of(*other) == level_of(v)
-                            && left(*other) < left(v)
-                    })
+                slot: peers
+                    .get(&(group(v), level_of(v)))
+                    .into_iter()
+                    .flatten()
+                    .filter(|other| left(**other) < left(v))
                     .count(),
                 row,
                 x,
@@ -732,19 +767,25 @@ pub fn layout(
                 left: all.left || e.dirs.left,
                 right: all.right || e.dirs.right,
             });
-            let keys =
-                |e: &Entry| -> BTreeSet<Vertex> { std::iter::once(e.net).chain(e.into).collect() };
-            let reached = here.iter().fold(
-                here.first().map(keys).unwrap_or_default(),
-                |reach: BTreeSet<Vertex>, _| {
-                    here.iter()
-                        .filter(|e| !keys(e).is_disjoint(&reach))
-                        .flat_map(keys)
-                        .chain(reach.iter().copied())
-                        .collect()
-                },
-            );
-            let joined = here.iter().all(|e| !keys(e).is_disjoint(&reached));
+            let joined = here
+                .iter()
+                .all(|e| here.first().is_some_and(|first| e.net == first.net))
+                || {
+                    let keys = |e: &Entry| -> BTreeSet<Vertex> {
+                        std::iter::once(e.net).chain(e.into).collect()
+                    };
+                    let reached = here.iter().fold(
+                        here.first().map(keys).unwrap_or_default(),
+                        |reach: BTreeSet<Vertex>, _| {
+                            here.iter()
+                                .filter(|e| !keys(e).is_disjoint(&reach))
+                                .flat_map(keys)
+                                .chain(reach.iter().copied())
+                                .collect()
+                        },
+                    );
+                    here.iter().all(|e| !keys(e).is_disjoint(&reached))
+                };
             let through = here.iter().any(|e| e.dirs.up && e.dirs.down)
                 && here
                     .iter()
@@ -775,13 +816,26 @@ pub fn layout(
         .collect();
     let height = extent.iter().map(|(g, _, h)| dy(*g) + h).max().unwrap_or(0);
     let breadth = extent.iter().map(|(g, w, _)| dx(*g) + w).max().unwrap_or(0);
+    let rows = grouped(
+        cells
+            .iter()
+            .filter(|((row, c), _)| *row < height && *c < breadth)
+            .map(|((row, c), glyph)| (*row, (*c, *glyph))),
+    );
     Layers {
         placed,
         lines: (0..height)
             .map(|row| {
-                (0..breadth)
-                    .map(|c| cells.get(&(row, c)).copied().unwrap_or(' '))
-                    .collect::<String>()
+                rows.get(&row)
+                    .map_or_else(String::new, |cells| {
+                        cells
+                            .iter()
+                            .zip(std::iter::once(0).chain(cells.iter().map(|(c, _)| c + 1)))
+                            .flat_map(|((c, glyph), from)| {
+                                std::iter::repeat_n(' ', c - from).chain([*glyph])
+                            })
+                            .collect::<String>()
+                    })
                     .trim_end()
                     .to_owned()
             })
