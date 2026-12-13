@@ -1,18 +1,25 @@
 # <picture><source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-dark.svg"><img src="brand/wordmark.svg" alt="Praxis" height="36"></picture>
 
-Praxis records what you know and what is left to do. You write each thing that you know, or want to know, as a claim, such as "The invoice total is 42" or "Deploys run only on weekdays". You give each claim a machine: any program that checks the claim, such as a script, a test, a model, or a question to a person. Praxis runs the machines, records each result signed with your SSH key, and computes which claims you can rely on, which claims contradict each other, and which claims are still work to do. When a claim changes, Praxis lists what the change made worse.
+Praxis is the language of knowledge and work. You write what you know as claims, write which claims give which, and give each claim a machine that checks it: a person, a script, a test, or a model. Praxis records each check under your SSH key, and tells you which claims you can rely on, which contradict each other, and which a change has undone.
 
 ```mermaid
-flowchart LR
-  accTitle: A machine runs on a claim, and its result decides whether the claim is accepted
-  claim["a claim: 2 + 2 = 4"]
-  machine[["a machine: sum"]]
-  store[("the store")]
-  machine -->|"runs on"| claim
-  machine -->|"exit 0, signed with your key"| store
+flowchart BT
+  accTitle: A trip that rested on a passport, after the passport claim is revised
+  passport["My passport is valid until 2027"]:::revised
+  expired["My passport expired in January"]:::accepted
+  flight["My flight to Tokyo is booked for 3 March"]:::accepted
+  rule(["⇒"]):::accepted
+  trip["I can fly to Tokyo on 3 March<br/>no longer derived"]:::notaccepted
+  passport --> rule
+  flight --> rule
+  rule --> trip
+  passport -.->|revised by| expired
+  classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
+  classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
+  classDef revised fill:#e2e3e5,stroke:#6c757d,stroke-dasharray:4 3,color:#000
 ```
 
-A rectangle is a claim, the box with doubled sides is a machine, and the cylinder is the store, which records every claim and every result and computes what is accepted.
+The trip rested on two claims, and the ⇒ states that they give it. Once the passport claim was revised, the trip was no longer derived, and it is work to do again. Green is accepted, gray is not, and gray with a dashed border is revised.
 
 ## Installation
 
@@ -48,7 +55,7 @@ praxis work
 praxis query accepted
 ```
 
-`praxis work` asks you about px-1, px-2, and px-4; answer `y` to each. px-3 is then accepted with no answer of its own, because it is derived: px-4 is accepted, and so are both of its premises.
+`praxis work` asks you about px-1, px-2, and px-4; answer `y` to each. px-3 is then accepted with no answer of its own, because it is derived: px-4 is accepted, and so are both of its premises. `praxis query accepted` prints:
 
 ```text
 px-1 [accepted] My passport is valid until 2027
