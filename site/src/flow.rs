@@ -23,6 +23,9 @@ enum Shape {
     Sub,
     Circle,
     Hex,
+    Soft,
+    Slant,
+    Cylinder,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -32,12 +35,15 @@ enum Line {
     Dashed,
 }
 
-const SHAPES: [(&str, &str, Shape); 5] = [
+const SHAPES: [(&str, &str, Shape); 8] = [
     ("([", "])", Shape::Round),
     ("[[", "]]", Shape::Sub),
     ("((", "))", Shape::Circle),
     ("{{", "}}", Shape::Hex),
+    ("[(", ")]", Shape::Cylinder),
+    ("[/", "/]", Shape::Slant),
     ("[", "]", Shape::Box),
+    ("(", ")", Shape::Soft),
 ];
 
 #[derive(Clone)]
@@ -692,7 +698,11 @@ fn placed(sizes: &[(f64, f64)], edges: &[(usize, usize, f64)]) -> Placed {
             .map(|(mids, ((a, _), (from, ..)))| {
                 let points: Vec<(f64, f64)> = mids
                     .iter()
-                    .map(|mid| (main(*mid), at(&cross, *mid) - low))
+                    .flat_map(|mid| {
+                        let half = at(&thick, at(&wide.ranks, *mid)) / 2.0;
+                        let across = at(&cross, *mid) - low;
+                        [(main(*mid) - half, across), (main(*mid) + half, across)]
+                    })
                     .collect();
                 if a == from {
                     points
@@ -715,10 +725,12 @@ fn placed(sizes: &[(f64, f64)], edges: &[(usize, usize, f64)]) -> Placed {
 fn size(node: &Node) -> (f64, f64) {
     let (wide, high) = extent(&node.lines);
     match node.shape {
-        Shape::Box => (wide + 28.0, high + 16.0),
+        Shape::Box | Shape::Soft => (wide + 28.0, high + 16.0),
         Shape::Round => (wide + 36.0, high + 16.0),
         Shape::Sub => (wide + 44.0, high + 16.0),
+        Shape::Slant => (wide + 48.0, high + 16.0),
         Shape::Hex => (wide + 52.0, high + 16.0),
+        Shape::Cylinder => (wide + 28.0, high + 30.0),
         Shape::Circle => (wide.max(high) + 24.0, wide.max(high) + 24.0),
     }
 }
@@ -821,18 +833,22 @@ fn styles(graph: &Graph, node: &Node) -> (String, String) {
             .collect(),
         pairs
             .iter()
-            .filter(|(name, _)| name == "color")
-            .map(|(_, value)| format!("fill:{value};"))
-            .collect(),
+            .find(|(name, _)| name == "color")
+            .map(|(_, value)| value.as_str())
+            .or_else(|| {
+                pairs
+                    .iter()
+                    .any(|(name, _)| name == "fill")
+                    .then_some("#1A1C20")
+            })
+            .map(|value| format!("fill:{value};"))
+            .unwrap_or_default(),
     )
 }
 
 fn shaped(node: &Node, (x, y, wide, high): Rect, style: &str) -> String {
     let (mid, low, right) = (y + high / 2.0, y + high, x + wide);
     match node.shape {
-        Shape::Box => format!(
-            "<rect x=\"{x:.1}\" y=\"{y:.1}\" width=\"{wide:.1}\" height=\"{high:.1}\" rx=\"3\" style=\"{style}\"/>"
-        ),
         Shape::Round => format!(
             "<rect x=\"{x:.1}\" y=\"{y:.1}\" width=\"{wide:.1}\" height=\"{high:.1}\" rx=\"{:.1}\" style=\"{style}\"/>",
             high / 2.0
@@ -854,6 +870,24 @@ fn shaped(node: &Node, (x, y, wide, high): Rect, style: &str) -> String {
             right - 14.0,
             right - 14.0,
             x + 14.0
+        ),
+        Shape::Slant => format!(
+            "<polygon points=\"{:.1},{y:.1} {right:.1},{y:.1} {:.1},{low:.1} {x:.1},{low:.1}\" style=\"{style}\"/>",
+            x + 12.0,
+            right - 12.0
+        ),
+        Shape::Cylinder => format!(
+            "<path d=\"M{x:.1} {top:.1}A{half:.1} 6 0 0 1 {right:.1} {top:.1}V{bottom:.1}A{half:.1} 6 0 0 1 {x:.1} {bottom:.1}Z\" style=\"{style}\"/>\
+             <path d=\"M{x:.1} {top:.1}A{half:.1} 6 0 0 0 {right:.1} {top:.1}\" style=\"{style}\"/>",
+            top = y + 6.0,
+            bottom = low - 6.0,
+            half = wide / 2.0
+        ),
+        Shape::Box => format!(
+            "<rect x=\"{x:.1}\" y=\"{y:.1}\" width=\"{wide:.1}\" height=\"{high:.1}\" rx=\"3\" style=\"{style}\"/>"
+        ),
+        Shape::Soft => format!(
+            "<rect x=\"{x:.1}\" y=\"{y:.1}\" width=\"{wide:.1}\" height=\"{high:.1}\" rx=\"8\" style=\"{style}\"/>"
         ),
     }
 }
@@ -1026,7 +1060,43 @@ pub fn drawn(text: &str) -> Result<String, String> {
                 Line::Arrow | Line::Plain => "",
             };
             let next = points.get(1).copied().unwrap_or(end);
-            let (x, y) = (f64::midpoint(start.0, next.0), f64::midpoint(start.1, next.1));
+            let labelled = |other: &&Edge| !other.lines.is_empty();
+            let leaving = graph
+                .edges
+                .iter()
+                .filter(labelled)
+                .filter(|other| other.from == edge.from)
+                .count();
+            let arriving = graph
+                .edges
+                .iter()
+                .filter(labelled)
+                .filter(|other| other.to == edge.to)
+                .count();
+            let along: f64 = match leaving.cmp(&arriving) {
+                std::cmp::Ordering::Greater => 0.72,
+                std::cmp::Ordering::Less => 0.28,
+                std::cmp::Ordering::Equal => 0.4,
+            };
+            let (first, last) = ((1.0 - along).powi(3), along.powi(3));
+            let (near, far) = (
+                first + 3.0 * (1.0 - along).powi(2) * along,
+                last + 3.0 * (1.0 - along) * along.powi(2),
+            );
+            let (x, y) = match way {
+                Way::Right => (
+                    first * start.0
+                        + (1.0 - first - last) * f64::midpoint(start.0, next.0)
+                        + last * next.0,
+                    near * start.1 + far * next.1,
+                ),
+                Way::Down | Way::Up => (
+                    near * start.0 + far * next.0,
+                    first * start.1
+                        + (1.0 - first - last) * f64::midpoint(start.1, next.1)
+                        + last * next.1,
+                ),
+            };
             let (wide, high) = extent(&edge.lines);
             let label = if edge.lines.is_empty() {
                 String::new()
