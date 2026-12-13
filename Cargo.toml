@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["bind", "core", "islands","machines", "machines-tests"]
+members = ["bind", "core", "islands", "machines", "machines-tests", "site"]
 
 [profile.release]
 strip = true

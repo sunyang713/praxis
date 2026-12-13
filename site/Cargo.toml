@@ -1,0 +1,13 @@
+[package]
+name = "praxis-site"
+edition = "2024"
+license = "AGPL-3.0-only"
+
+[[bin]]
+name = "site"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+leptos = { version = "0.8", features = ["ssr"] }
+pulldown-cmark = { version = "0.13", default-features = false }

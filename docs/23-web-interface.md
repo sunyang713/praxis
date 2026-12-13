@@ -63,6 +63,8 @@ Each page names its store by the store's folder name. Every link in a page is re
 
 The pages of a static site have no search box, no menu of named views, no panel of trust, no levels, and no step through the log, and they mark nothing as yours.
 
+In a clone of Praxis's own repository, `make site STORES='<store's directory>...' VIEW=<view's file>` writes `target/site`: these documents as pages under `docs/`, the specification under `SPEC/`, and the stores under `stores/`. The program `site` in the folder `site/` renders each markdown file.
+
 ## The header
 
 Every page has the same header:

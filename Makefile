@@ -18,6 +18,14 @@ all: wui
 
 check: all
 
+SOURCE = https://github.com/sunyang713/praxis/blob/master
+
+site: all
+	@test -n "$(STORES)" && test -n "$(VIEW)" || { echo "make site STORES='<store's directory>...' VIEW=<view's file>" >&2; exit 2; }
+	rm -rf target/site
+	target/release/site target/site $(SOURCE) docs/*.md SPEC.md
+	target/release/praxis wui --site target/site/stores --view $(VIEW) $(addprefix --store ,$(STORES))
+
 install: all
 	mkdir -p $(DESTDIR)$(bindir) $(DESTDIR)$(libexecdir)/praxis $(DESTDIR)$(datarootdir)/praxis/git $(DESTDIR)$(datarootdir)/man/man1
 	$(INSTALL) target/release/entails target/release/git-commit target/release/git-entails target/release/oracle target/release/solver target/release/what-if target/release/level target/release/propagate-claim target/release/propagate-revise $(DESTDIR)$(libexecdir)/praxis
@@ -37,4 +45,4 @@ toolchain:
 	@$(CARGO) nextest --version
 	@rustc -vV
 
-.PHONY: all check install uninstall clean toolchain
+.PHONY: all check site install uninstall clean toolchain
