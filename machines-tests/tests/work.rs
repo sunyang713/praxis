@@ -21,6 +21,35 @@ fn praxis(home: &Path, folder: &Path, args: &[&str]) -> (Option<i32>, String, St
 }
 
 #[test]
+fn assign_with_no_machine_named_assigns_the_persons_own_machine() {
+    let dir = std::fs::canonicalize("../target")
+        .expect("the target directory")
+        .join("tmp")
+        .join("praxis-assign-own");
+    dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
+    let home = dir.join("home");
+    std::fs::create_dir_all(home.join(".ssh")).unwrap();
+    let made = Command::new("ssh-keygen")
+        .args(["-q", "-t", "ed25519", "-N", "", "-C", "", "-f"])
+        .arg(home.join(".ssh").join("id_ed25519"))
+        .status()
+        .unwrap();
+    assert!(made.success(), "ssh-keygen: {made}");
+    let claimed = praxis(&home, &dir, &["claim", "--store", ".", "2 + 2 = 4"]);
+    assert_eq!(claimed.0, Some(0), "{claimed:?}");
+    let (code, out, err) = praxis(&home, &dir, &["assign", "px-1"]);
+    assert!(
+        code == Some(0) && out.trim().len() == 64,
+        "the assign action's id: {code:?} {out:?} {err:?}"
+    );
+    let (_, read, _) = praxis(&home, &dir, &["query", "*"]);
+    assert!(
+        read.starts_with("px-1 [not accepted, unsigned] "),
+        "the claim waits for the person's own machine: {read:?}"
+    );
+}
+
+#[test]
 fn work_prints_each_run_on_standard_output_and_its_trace_on_standard_error() {
     let dir = std::fs::canonicalize("../target")
         .expect("the target directory")

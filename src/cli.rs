@@ -424,6 +424,12 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 let assigned = crate::by(&me?, |by| assign(&mut store, claim, &machine, by))?;
                 Ok((vec![assigned], Clean::Yes))
             }
+            ("assign", [claim]) => {
+                let mut store = opened()?;
+                let me = me?;
+                let assigned = crate::by(&me, |by| assign(&mut store, claim, &me.machine, by))?;
+                Ok((vec![assigned], Clean::Yes))
+            }
             _ => Err(usage.into()),
         }
     })();

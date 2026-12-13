@@ -125,13 +125,15 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
     ),
     (
         "assign",
-        "[--store DIR] [--key FILE] <claim> <machine file or hash>",
+        "[--store DIR] [--key FILE] <claim> [<machine file or hash>]",
         "Writes an assignment and prints the assign action's id. An assignment asks that a \
          machine run on a claim and on each revision of the claim, until a withdraw action ends \
          the assignment.\n\n  \
-         praxis assign px-1 ./sum\n\n\
+         praxis assign px-1 ./sum\n  \
+         praxis assign px-1\n\n\
          A machine is any executable. Name it by its file, whose bytes then enter the store, or \
-         by the 64 digits of its hash when it is your own machine or its bytes are in the store. \
+         by the 64 digits of its hash when its bytes are in the store. With no machine named, \
+         the assignment is to your own machine, which asks you whether the claim is true. \
          An assignment counts in a named view that has the machine; praxis trust adds a machine \
          to a named view.",
     ),
