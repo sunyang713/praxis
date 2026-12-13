@@ -52,6 +52,9 @@ praxis query accepted
 
 ```text
 px-1 [accepted] My passport is valid until 2027
+px-2 [accepted] My flight to Tokyo is booked for 3 March
+px-3 [accepted] I can fly to Tokyo on 3 March
+px-4 [accepted] {px-1, px-2} ⇒ px-3
 ```
 
 Then the passport turns out to have expired. Write that as a revision of px-1. The assignment of px-1 applies to its revision, so `praxis work` asks you about px-5 too:
@@ -64,6 +67,8 @@ praxis query accepted
 ```
 
 ```text
+px-2 [accepted] My flight to Tokyo is booked for 3 March
+px-4 [accepted] {px-1, px-2} ⇒ px-3
 px-5 [accepted] My passport expired in January
 ```
 
