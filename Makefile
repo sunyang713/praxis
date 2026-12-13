@@ -4,7 +4,8 @@ libexecdir = $(prefix)/libexec
 datarootdir = $(prefix)/share
 INSTALL = install -S
 CARGO_HOME ?= $(HOME)/.cargo
-CARGO := cargo --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$(CARGO_HOME)=/cargo\"]"
+SYSROOT := $(shell rustc --print sysroot)
+CARGO := cargo --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$(CARGO_HOME)=/cargo\",\"--remap-path-prefix=$(SYSROOT)=/rustc\"]"
 
 wui:
 	$(CARGO) --config profile.release.strip=false build --release --locked --package praxis-islands --features hydrate --target wasm32-unknown-unknown
