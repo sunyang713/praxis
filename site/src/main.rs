@@ -1,3 +1,6 @@
+mod flow;
+mod seq;
+
 use leptos::prelude::*;
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 use std::env;
@@ -90,7 +93,12 @@ fn linked(files: &[String], source: &str, file: &str, link: &str) -> String {
     }
 }
 
-fn rendered(files: &[String], source: &str, file: &str, text: &str) -> (String, String) {
+fn rendered(
+    files: &[String],
+    source: &str,
+    file: &str,
+    text: &str,
+) -> Result<(String, String), String> {
     let events: Vec<Event> =
         Parser::new_ext(text, Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH).collect();
     let said = |from: usize| -> String {
@@ -128,10 +136,56 @@ fn rendered(files: &[String], source: &str, file: &str, text: &str) -> (String, 
             )
         })
         .map_or_else(|| file.to_owned(), |at| said(at + 1));
+    let figures = events
+        .iter()
+        .enumerate()
+        .filter_map(|(at, event)| match event {
+            Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(language)))
+                if language.as_ref() == "mermaid" =>
+            {
+                let text: String = events
+                    .iter()
+                    .skip(at + 1)
+                    .take_while(|event| !matches!(event, Event::End(TagEnd::CodeBlock)))
+                    .filter_map(|event| match event {
+                        Event::Text(text) => Some(text.as_ref()),
+                        _ => None,
+                    })
+                    .collect();
+                Some(
+                    if text.trim_start().starts_with("sequenceDiagram") {
+                        seq::drawn(&text)
+                    } else {
+                        flow::drawn(&text)
+                    }
+                    .map(|figure| (at, figure))
+                    .map_err(|e| format!("{file}: a mermaid diagram: {e}")),
+                )
+            }
+            _ => None,
+        })
+        .collect::<Result<std::collections::BTreeMap<usize, String>, String>>();
+    let figure = |at: usize| -> Option<&String> {
+        events
+            .iter()
+            .take(at + 1)
+            .enumerate()
+            .rev()
+            .find_map(|(start, event)| match event {
+                Event::Start(Tag::CodeBlock(_)) => Some(start),
+                Event::End(TagEnd::CodeBlock) if start < at => Some(usize::MAX),
+                _ => None,
+            })
+            .and_then(|start| figures.as_ref().ok().and_then(|drawn| drawn.get(&start)))
+    };
     let body = events
         .iter()
         .enumerate()
         .map(|(at, event)| match event {
+            Event::Start(Tag::CodeBlock(_)) if figure(at).is_some() => {
+                figure(at).cloned().unwrap_or_default()
+            }
+            Event::Text(_) | Event::End(TagEnd::CodeBlock) if figure(at).is_some() => String::new(),
             Event::Start(tag) => match tag {
                 Tag::Paragraph => "<p>".to_owned(),
                 Tag::Heading { level, .. } => {
@@ -189,7 +243,7 @@ fn rendered(files: &[String], source: &str, file: &str, text: &str) -> (String, 
             _ => String::new(),
         })
         .collect();
-    (title, body)
+    figures.map(|_| (title, body))
 }
 
 fn page(title: &str, up: &str, side: String, body: String) -> String {
@@ -248,7 +302,7 @@ fn main() -> ExitCode {
             .map(
                 |file| -> Result<(&String, String, String), Box<dyn Error>> {
                     let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
-                    let (title, body) = rendered(files, source, file, &text);
+                    let (title, body) = rendered(files, source, file, &text)?;
                     Ok((file, title, body))
                 },
             )

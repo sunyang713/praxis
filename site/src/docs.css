@@ -26,4 +26,16 @@ article table { border-collapse: collapse; display: block; overflow-x: auto; }
 article th, article td { padding: calc(var(--u) / 4) calc(var(--u) / 2); text-align: left; vertical-align: top; box-shadow: inset 0 -1px var(--rule); }
 article th { font-weight: 600; }
 article img { max-width: 100%; }
+.diagram { overflow-x: auto; padding: var(--u) 0; }
+.flow { display: block; max-width: none; margin: 0 auto; font: 400 13px/18px var(--sans); }
+.flow text { fill: var(--ink); }
+.flow .node rect, .flow .node circle, .flow .node polygon, .flow .node path { fill: var(--surface); stroke: var(--ink); stroke-width: 1; }
+.flow .group rect, .flow .frame { fill: none; stroke: var(--faint); stroke-dasharray: 2 3; }
+.flow .group text { fill: var(--ink); font-weight: 600; }
+.flow .link path, .flow .lane { fill: none; stroke: var(--ink); stroke-width: 1; }
+.flow .lane { stroke: var(--faint); }
+.flow .link path.dashed { stroke-dasharray: 4 3; }
+.flow .link polygon { fill: var(--ink); }
+.flow .label rect { fill: var(--paper); }
+.flow .label text { font-size: 12px; }
 article hr { height: 1px; background: var(--rule); }

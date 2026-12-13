@@ -291,3 +291,45 @@ fn praxis_wui_page_fails_on_a_page_it_does_not_have() {
     let events = ran(&made, "praxis", &["wui", "--page", "/events"]);
     assert_eq!(events.status.code(), Some(1), "{events:?}");
 }
+
+#[test]
+fn site_draws_every_diagram_of_the_documents() {
+    let made = scratch("praxis-site-diagrams", &std::env::var_os("PATH").unwrap());
+    let names: std::collections::BTreeSet<String> = std::fs::read_dir("../docs")
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name.ends_with(".md"))
+        .collect();
+    let files: Vec<String> = names
+        .iter()
+        .map(|name| format!("docs/{name}"))
+        .chain(std::iter::once("SPEC.md".to_owned()))
+        .collect();
+    let out = made.home.join("out");
+    let wrote = Command::new(made.release.join("site"))
+        .arg(&out)
+        .arg("https://example.invalid/source")
+        .args(&files)
+        .current_dir("..")
+        .output()
+        .unwrap();
+    assert!(wrote.status.success(), "site: {wrote:?}");
+    files.iter().for_each(|file| {
+        let source = std::fs::read_to_string(PathBuf::from("..").join(file)).unwrap();
+        let folders = file
+            .trim_end_matches(".md")
+            .split('/')
+            .filter(|folder| *folder != "README")
+            .fold(out.clone(), |into, folder| into.join(folder));
+        let page = std::fs::read_to_string(folders.join("index.html")).unwrap();
+        assert_eq!(
+            page.matches("<svg class=\"flow\"").count(),
+            source.matches("```mermaid").count(),
+            "{file}: the page draws each mermaid block of the document"
+        );
+        assert!(
+            !page.contains("language-mermaid"),
+            "{file}: the page shows no mermaid block as code"
+        );
+    });
+}
