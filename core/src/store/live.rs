@@ -58,6 +58,7 @@ pub fn leases(store: &Store) -> Result<BTreeSet<(String, String)>> {
             {
                 Ok(()) => None,
                 Err(TryLockError::WouldBlock) => Some(Ok((claim, machine))),
+                Err(TryLockError::Error(e)) if e.kind() == std::io::ErrorKind::NotFound => None,
                 Err(TryLockError::Error(e)) => Some(Err(Error::from(e))),
             }
         })

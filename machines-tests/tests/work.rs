@@ -57,4 +57,10 @@ fn work_prints_each_run_on_standard_output_and_its_trace_on_standard_error() {
         "{code:?} {out:?}"
     );
     assert_eq!(err, format!("trace of {run}:\nthe sum is right\n"));
+    std::fs::remove_dir_all(dir.join(".praxis").join("lease")).unwrap();
+    let (code, out, err) = praxis(&home, &dir, &["query", "accepted"]);
+    assert!(
+        code == Some(0) && out.starts_with("px-1 [accepted] "),
+        "a store copied without its lock files is read, and no pair in it is leased: {code:?} {out:?} {err:?}"
+    );
 }
