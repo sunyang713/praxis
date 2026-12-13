@@ -1,5 +1,6 @@
 mod flow;
 mod seq;
+mod vega;
 
 use leptos::prelude::*;
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
@@ -141,7 +142,7 @@ fn rendered(
         .enumerate()
         .filter_map(|(at, event)| match event {
             Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(language)))
-                if language.as_ref() == "mermaid" =>
+                if ["mermaid", "vega"].contains(&language.as_ref()) =>
             {
                 let text: String = events
                     .iter()
@@ -153,13 +154,16 @@ fn rendered(
                     })
                     .collect();
                 Some(
-                    if text.trim_start().starts_with("sequenceDiagram") {
-                        seq::drawn(&text)
-                    } else {
-                        flow::drawn(&text)
+                    match (
+                        language.as_ref(),
+                        text.trim_start().starts_with("sequenceDiagram"),
+                    ) {
+                        ("vega", _) => vega::drawn(&text),
+                        (_, true) => seq::drawn(&text),
+                        (_, false) => flow::drawn(&text),
                     }
                     .map(|figure| (at, figure))
-                    .map_err(|e| format!("{file}: a mermaid diagram: {e}")),
+                    .map_err(|e| format!("{file}: a {language} block: {e}")),
                 )
             }
             _ => None,

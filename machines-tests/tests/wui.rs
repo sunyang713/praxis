@@ -293,6 +293,74 @@ fn praxis_wui_page_fails_on_a_page_it_does_not_have() {
 }
 
 #[test]
+fn site_draws_a_vega_chart_and_refuses_what_it_cannot_draw() {
+    let made = scratch("praxis-site-chart", &std::env::var_os("PATH").unwrap());
+    let rows: Vec<String> = [1, 2, 3]
+        .iter()
+        .flat_map(|level| {
+            [10, 100, 1000].iter().map(move |claims| {
+                format!(
+                    "{{\"n\": {claims}, \"k\": {level}, \"written\": {}}}",
+                    claims * level
+                )
+            })
+        })
+        .collect();
+    let chart = format!(
+        "{{\"width\": 360, \"height\": 200, \"title\": \"Claims a level writes\",\
+         \"data\": [{{\"name\": \"levels\", \"values\": [{}]}}],\
+         \"scales\": [\
+         {{\"name\": \"x\", \"type\": \"log\", \"domain\": {{\"data\": \"levels\", \"field\": \"n\"}}, \"range\": \"width\"}},\
+         {{\"name\": \"y\", \"type\": \"log\", \"domain\": {{\"data\": \"levels\", \"field\": \"written\"}}, \"range\": \"height\"}},\
+         {{\"name\": \"level\", \"type\": \"ordinal\", \"domain\": {{\"data\": \"levels\", \"field\": \"k\"}}, \"range\": \"category\"}}],\
+         \"axes\": [{{\"orient\": \"bottom\", \"scale\": \"x\", \"title\": \"claims in the store\"}},\
+         {{\"orient\": \"left\", \"scale\": \"y\", \"title\": \"claims written\"}}],\
+         \"legends\": [{{\"stroke\": \"level\", \"title\": \"level\"}}],\
+         \"marks\": [{{\"type\": \"group\", \"from\": {{\"facet\": {{\"name\": \"one\", \"data\": \"levels\", \"groupby\": \"k\"}}}},\
+         \"marks\": [{{\"type\": \"line\", \"from\": {{\"data\": \"one\"}}, \"encode\": {{\"enter\": {{\
+         \"x\": {{\"scale\": \"x\", \"field\": \"n\"}}, \"y\": {{\"scale\": \"y\", \"field\": \"written\"}},\
+         \"stroke\": {{\"scale\": \"level\", \"field\": \"k\"}}}}}}}}]}}]}}",
+        rows.join(",")
+    );
+    let wrote = |name: &str, spec: &str| {
+        std::fs::write(
+            made.home.join(format!("{name}.md")),
+            format!("# A chart\n\n```vega\n{spec}\n```\n"),
+        )
+        .unwrap();
+        Command::new(made.release.join("site"))
+            .args(["out", "https://example.invalid/source"])
+            .arg(format!("{name}.md"))
+            .current_dir(&made.home)
+            .output()
+            .unwrap()
+    };
+    let drew = wrote("chart", &chart);
+    assert!(drew.status.success(), "site: {drew:?}");
+    let page = std::fs::read_to_string(made.home.join("out/chart/index.html")).unwrap();
+    assert_eq!(
+        page.matches("<path d=\"M").count(),
+        3,
+        "the page draws one line for each level"
+    );
+    assert!(
+        page.contains("claims in the store") && page.contains("claims written"),
+        "the page titles both axes"
+    );
+    let refused = wrote(
+        "signal",
+        &chart.replacen("\"width\": 360", "\"signals\": [], \"width\": 360", 1),
+    );
+    assert_eq!(refused.status.code(), Some(1), "{refused:?}");
+    assert!(
+        String::from_utf8(refused.stderr)
+            .unwrap()
+            .contains("signal.md: a vega block: signals is outside the subset"),
+        "the error names the file and the key that the renderer does not draw"
+    );
+}
+
+#[test]
 fn site_draws_every_diagram_of_the_documents() {
     let made = scratch("praxis-site-diagrams", &std::env::var_os("PATH").unwrap());
     let names: std::collections::BTreeSet<String> = std::fs::read_dir("../docs")
@@ -323,9 +391,13 @@ fn site_draws_every_diagram_of_the_documents() {
             .fold(out.clone(), |into, folder| into.join(folder));
         let page = std::fs::read_to_string(folders.join("index.html")).unwrap();
         assert_eq!(
-            page.matches("<svg class=\"flow\"").count(),
-            source.matches("```mermaid").count(),
-            "{file}: the page draws each mermaid block of the document"
+            page.matches("<svg class=\"flow").count(),
+            source.matches("```mermaid").count() + source.matches("```vega").count(),
+            "{file}: the page draws each mermaid block and each vega block of the document"
+        );
+        assert!(
+            !page.contains("language-vega"),
+            "{file}: the page shows no vega block as code"
         );
         assert!(
             !page.contains("language-mermaid"),

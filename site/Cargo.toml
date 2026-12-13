@@ -11,3 +11,4 @@ test = false
 [dependencies]
 leptos = { version = "0.8", features = ["ssr"] }
 pulldown-cmark = { version = "0.13", default-features = false }
+serde_json = "1"

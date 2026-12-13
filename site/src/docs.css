@@ -36,6 +36,7 @@ article img { max-width: 100%; }
 .flow .lane { stroke: var(--faint); }
 .flow .link path.dashed { stroke-dasharray: 4 3; }
 .flow .link polygon { fill: var(--ink); }
+.flow .axis { fill: none; stroke: var(--faint); }
 .flow .label rect { fill: var(--paper); }
 .flow .label text { font-size: 12px; }
 article hr { height: 1px; background: var(--rule); }

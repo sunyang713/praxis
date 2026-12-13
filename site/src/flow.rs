@@ -1098,6 +1098,18 @@ pub fn drawn(text: &str) -> Result<String, String> {
                 ),
             };
             let (wide, high) = extent(&edge.lines);
+            let opposed = graph
+                .edges
+                .iter()
+                .filter(labelled)
+                .any(|other| other.from == edge.to && other.to == edge.from);
+            let (x, y) = match (opposed, way) {
+                (false, _) => (x, y),
+                (true, Way::Right) => (x, y + (high / 2.0 + 3.0) * (next.0 - start.0).signum()),
+                (true, Way::Down | Way::Up) => {
+                    (x + (wide / 2.0 + 5.0) * (next.1 - start.1).signum(), y)
+                }
+            };
             let label = if edge.lines.is_empty() {
                 String::new()
             } else {

@@ -2321,6 +2321,7 @@ version = "0.0.0"
 dependencies = [
  "leptos",
  "pulldown-cmark",
+ "serde_json",
 ]
 
 [[package]]
