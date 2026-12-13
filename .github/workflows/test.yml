@@ -30,4 +30,4 @@ jobs:
           ssh -V
           make toolchain
       - name: Build and check
-        run: make
+        run: make check
