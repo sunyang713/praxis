@@ -14,19 +14,19 @@ const LANES: [(&str, &str, &str, &str); 5] = [
         "no-machine",
         "○",
         "No machine",
-        "Not accepted, and no machine of the named view is assigned to it. An agent assigns a machine to it, or writes a claim with premises that concludes it.",
+        "A claim that is not accepted, with no machine of the named view assigned. An agent assigns a machine to the claim, or writes a claim with premises that concludes the claim.",
     ),
     (
         "waiting",
         "…",
         "Waiting on premises",
-        "A machine is assigned and has not run on it, and a premise is not accepted yet.",
+        "A machine is assigned to the claim and has not run, and a premise is not accepted yet.",
     ),
     (
         "ready-now",
         "▸",
         "Ready to run",
-        "A machine is assigned and has not run on it, and every premise is accepted, so an agent that trusts the machine can run it now.",
+        "A machine is assigned to the claim and has not run, and every premise is accepted, so an agent that trusts the machine can run the machine now.",
     ),
     (
         "running",
@@ -38,7 +38,7 @@ const LANES: [(&str, &str, &str, &str); 5] = [
         "not-proved",
         "✗",
         "Not proved",
-        "Every machine assigned to it has run on it, and none proved it. An agent revises the claim, or assigns another machine.",
+        "Every machine assigned to the claim has run, and none proved the claim. An agent revises the claim, or assigns another machine.",
     ),
 ];
 
@@ -87,10 +87,10 @@ pub fn page(
                                 read.accept.contains(&pair),
                                 read.reject.contains(&pair),
                             ) {
-                                (true, ..) => ("leased", "⧗", "is running on it"),
-                                (false, true, _) => ("accepted", "✓", "proved it"),
-                                (false, false, true) => ("rejected", "✗", "did not prove it"),
-                                (false, false, false) => ("open", "◌", "has not run on it"),
+                                (true, ..) => ("leased", "⧗", "is running on"),
+                                (false, true, _) => ("accepted", "✓", "proved"),
+                                (false, false, true) => ("rejected", "✗", "did not prove"),
+                                (false, false, false) => ("open", "◌", "has not run on"),
                             };
                             let abbrev = crate::abbrev(machine);
                             let (yours, shown) = if mine == Some(machine.as_str()) {
@@ -101,7 +101,10 @@ pub fn page(
                             view! {
                                 <span
                                     class=format!("machine {state}{yours}")
-                                    title=format!("the machine {abbrev} {ran}")
+                                    title=format!(
+                                        "the machine {abbrev} {ran} {}",
+                                        crate::label(read, claim),
+                                    )
                                 >
                                     <i>{icon}</i>
                                     {shown}

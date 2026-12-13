@@ -309,7 +309,7 @@ pub fn told(
             exit: Exit::Proved,
         } => (
             "✓",
-            view! { <code>"sign"</code>" "{claim(id)}": "{machine(by)}" proved it" }.into_any(),
+            view! { <code>"sign"</code>" "{machine(by)}" proved "{claim(id)} }.into_any(),
         ),
         Type::Sign {
             claim: id,
@@ -317,8 +317,7 @@ pub fn told(
             exit: Exit::NotProved,
         } => (
             "✗",
-            view! { <code>"sign"</code>" "{claim(id)}": "{machine(by)}" did not prove it" }
-                .into_any(),
+            view! { <code>"sign"</code>" "{machine(by)}" did not prove "{claim(id)} }.into_any(),
         ),
     }
 }
@@ -872,9 +871,9 @@ pub fn page(moment: &Moment<'_>) -> (String, AnyView) {
             </div>
             <aside class="inspector">
                 {detail}
-                <h3>"What it changed"</h3>
+                <h3>"What this action changed"</h3>
                 {changed}
-                <h3>"The actions before and after it"</h3>
+                <h3>"The actions before and after this action"</h3>
                 <div class="acts">{rows}</div>
                 {key()}
             </aside>

@@ -16,7 +16,7 @@ flowchart LR
   one -->|"a linked claim"| one
   sources -->|"a document"| doc
   doc -->|"on the map"| one
-  one -->|"Read it as a source"| doc
+  one -->|"Read px-N as a source"| doc
   board -->|"a job"| one
   log -->|"a spot"| one
 ```
@@ -92,7 +92,7 @@ The panel beside the map describes the claim:
 - Its machines, each marked ✓ proved, ✗ not proved, ± contested, ⧗ running, or ◌ unsigned.
 - Its history: each action that names it, linked to the moment of that action. An action that does not count in the named view is marked so.
 - Its details: its number, when it was written, and its id.
-- For a document that was ingested, a link "Read it as a source".
+- For a document that was ingested, a link "Read px-N as a source".
 
 The trail above the map lists the claims that you opened on the way, up to 12.
 

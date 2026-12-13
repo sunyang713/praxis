@@ -470,7 +470,7 @@ fn site(
     }
     if out.exists() && !out.join(".praxis-site").exists() {
         return Err(format!(
-            "--site: {} exists and praxis wui did not write it; name another folder",
+            "--site: praxis wui did not write {}; name another folder",
             out.display()
         )
         .into());
@@ -1594,7 +1594,10 @@ fn pending(read: &View, id: &str) -> Option<AnyView> {
         view! {
             <span
                 class="badge pending"
-                title=format!("a revision of it that is not accepted yet: {named}")
+                title=format!(
+                    "a revision of {} that is not accepted yet: {named}",
+                    part::visible(&crate::label(read, id)),
+                )
             >
                 <i>"↻"</i>
                 {format!("revision {named} not accepted")}

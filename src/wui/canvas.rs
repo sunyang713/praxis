@@ -183,7 +183,7 @@ fn drawn(
                             href=super::part::to(format!("{here}&all=1"))
                             title="Claims that are not accepted are hidden. Click to show them."
                         >
-                            {format!("+{folded} {words}")}
+                            {format!("+{folded} {words} {label}")}
                         </a>
                     }
                     .into_any()
@@ -346,9 +346,9 @@ pub fn timed(
         .chain(std::iter::once(&id).filter(|_| !entry.premises.is_empty()))
         .collect();
     let folds: Vec<(usize, &'static str)> = [
-        (gives_it.folded, "conclude it"),
-        (it_gives.folded, "it is a premise of"),
-        (nots.folded, "NOTs it is a premise of"),
+        (gives_it.folded, "conclude"),
+        (it_gives.folded, "with the premise"),
+        (nots.folded, "NOTs with the premise"),
     ]
     .into_iter()
     .filter(|(folded, _)| *folded > 0)
@@ -689,21 +689,33 @@ pub fn timed(
     let (proved, refused) = (signers(&read.accept), signers(&read.reject));
     let breaking = within("refuting", &id).then(|| {
         view! {
-            "This NOT is accepted, and so is every premise of it, so "
+            "This NOT is accepted, and so is each of its premises, so "
             {joined(premises(read, &id).iter().map(|premise| link(premise)).collect(), ", ")}
             " are in a contradiction."
         }
         .into_any()
     });
-    let waiting: Vec<String> = crate::unaccepted(read, named_view, &id)
+    let waiting: Vec<AnyView> = crate::unaccepted(read, named_view, &id)
         .iter()
-        .map(|line| visible(line))
+        .map(|line| {
+            line.split('`')
+                .enumerate()
+                .map(|(at, part)| {
+                    if at % 2 == 1 {
+                        view! { <code>{visible(part)}</code> }.into_any()
+                    } else {
+                        visible(part).into_any()
+                    }
+                })
+                .collect::<Vec<AnyView>>()
+                .into_any()
+        })
         .collect();
     let asks = (now.0 == "mine").then(|| {
         view! {
-            "Your machine is assigned to it: run "
+            {format!("Your machine is assigned to {label}: run ")}
             <code>"praxis work"</code>
-            " in a terminal, and your machine asks you whether it is true."
+            {format!(" in a terminal, and your machine asks you whether {label} is true.")}
         }
         .into_any()
     });
@@ -722,8 +734,8 @@ pub fn timed(
     .into_iter()
     .flatten()
     .chain(refuting)
-    .chain(waiting.into_iter().take(6).map(IntoAny::into_any))
-    .chain((more > 0).then(|| format!("and {more} more ways it would be derived").into_any()))
+    .chain(waiting.into_iter().take(6))
+    .chain((more > 0).then(|| format!("and {more} more ways to derive {label}").into_any()))
     .map(|line| view! { <li>{line}</li> }.into_any())
     .collect();
     let assigned: BTreeSet<&String> = [&read.assignment, &read.accept, &read.reject]
@@ -737,8 +749,12 @@ pub fn timed(
         .collect();
     let machines: Vec<AnyView> = if assigned.is_empty() {
         vec![
-            view! { <li class="none">"no machine of the named view is assigned to it"</li> }
-                .into_any(),
+            view! {
+                <li class="none">
+                    {format!("no machine of the named view is assigned to {label}")}
+                </li>
+            }
+            .into_any(),
         ]
     } else {
         assigned
@@ -750,11 +766,14 @@ pub fn timed(
                     read.reject.contains(&pair),
                     read.lease.contains(&pair),
                 ) {
-                    (true, true, _) => ("±", "proved it under one key, not under another"),
-                    (true, false, _) => ("✓", "proved it"),
-                    (false, true, _) => ("✗", "did not prove it"),
-                    (false, false, true) => ("⧗", "is running on it"),
-                    (false, false, false) => ("◌", "has not run on it"),
+                    (true, true, _) => (
+                        "±",
+                        format!("proved {label} under one key, not under another"),
+                    ),
+                    (true, false, _) => ("✓", format!("proved {label}")),
+                    (false, true, _) => ("✗", format!("did not prove {label}")),
+                    (false, false, true) => ("⧗", format!("is running on {label}")),
+                    (false, false, false) => ("◌", format!("has not run on {label}")),
                 };
                 let q = encode(&format!("(image (converse assignment) \"{machine}\")"));
                 let bytes = read
@@ -779,19 +798,22 @@ pub fn timed(
             })
             .collect()
     };
-    let directions: Vec<(&'static str, &Around)> = if entry.premises.is_empty() {
+    let directions: Vec<(String, &Around)> = if entry.premises.is_empty() {
         vec![
-            ("Claims that conclude it", &gives_it),
-            ("Claims it is a premise of", &it_gives),
+            (format!("Claims that conclude {label}"), &gives_it),
+            (format!("Claims with the premise {label}"), &it_gives),
         ]
     } else {
-        vec![("Its premises", &own), ("Its conclusion", &concluded)]
+        vec![
+            ("Its premises".to_owned(), &own),
+            ("Its conclusion".to_owned(), &concluded),
+        ]
     }
     .into_iter()
     .chain([
-        ("NOTs it is a premise of", &nots),
-        ("Claims it revises", &earlier),
-        ("Its revisions", &later),
+        (format!("NOTs with the premise {label}"), &nots),
+        (format!("Claims that {label} revises"), &earlier),
+        ("Its revisions".to_owned(), &later),
     ])
     .collect();
     let row = |to: &str| {
@@ -824,7 +846,7 @@ pub fn timed(
             view! {
                 <section class="links">
                     <h4>
-                        <span>{*title}</span>
+                        <span>{title.clone()}</span>
                         <b>{around.shown.len()}</b>
                         <a
                             class="term"
@@ -844,7 +866,7 @@ pub fn timed(
         })
         .collect();
     let listed = if linked.is_empty() {
-        vec![view! { <p class="none">"No claim is linked to it."</p> }.into_any()]
+        vec![view! { <p class="none">{format!("No claim is linked to {label}.")}</p> }.into_any()]
     } else {
         linked
     };
@@ -898,7 +920,7 @@ pub fn timed(
                     class="toggle"
                     href=super::part::to(format!("/source/{}?view={back}{keep}", encode(&label)))
                 >
-                    "Read it as a source, beside its propositions"
+                    {format!("Read {label} as a source, beside its propositions")}
                 </a>
             </p>
         }

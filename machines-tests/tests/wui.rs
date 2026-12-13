@@ -270,7 +270,7 @@ fn praxis_wui_site_writes_a_file_for_each_page_that_a_page_links_to() {
     assert!(
         String::from_utf8(refused.stderr)
             .unwrap()
-            .contains("praxis wui did not write it"),
+            .contains("praxis wui did not write "),
         "the command refuses a folder that it did not write"
     );
 }

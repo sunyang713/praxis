@@ -52,7 +52,7 @@ pub fn sources(read: &View) -> Vec<&String> {
         .collect()
 }
 
-fn proof(read: &View, rule: &str) -> (&'static str, &'static str, &'static str) {
+fn stated(read: &View, rule: &str) -> (&'static str, &'static str, &'static str, &'static str) {
     let marks = badges(read, rule);
     let within = |set: &str| marks.iter().any(|mark| mark.0 == set);
     match (
@@ -64,12 +64,13 @@ fn proof(read: &View, rule: &str) -> (&'static str, &'static str, &'static str) 
         (true, ..) => (
             "contested",
             "±",
-            "one machine proved it and another did not",
+            "one machine proved ",
+            " and another did not",
         ),
-        (false, true, ..) => ("accepted", "✓", "a machine proved it"),
-        (false, false, true, _) => ("rejected", "✗", "a machine did not prove it"),
-        (false, false, false, true) => ("open", "◌", "no machine has run on it yet"),
-        (false, false, false, false) => ("open", "○", "no machine is assigned to it"),
+        (false, true, ..) => ("accepted", "✓", "a machine proved ", ""),
+        (false, false, true, _) => ("rejected", "✗", "a machine did not prove ", ""),
+        (false, false, false, true) => ("open", "◌", "no machine has run on ", " yet"),
+        (false, false, false, false) => ("open", "○", "no machine is assigned to ", ""),
     }
 }
 
@@ -176,7 +177,7 @@ pub fn page(
     let cards: Vec<AnyView> = given
         .iter()
         .map(|(rule, proposition)| {
-            let (class, icon, words) = proof(read, rule);
+            let (class, icon, before, after) = stated(read, rule);
             let (standing, proposed): (Vec<_>, Vec<_>) = read
                 .order
                 .iter()
@@ -231,8 +232,9 @@ pub fn page(
                 view! {
                     <li class="open">
                         {format!(
-                            "and {} it is a premise of that no machine has proved",
+                            "and {} with the premise {} that no machine has proved",
                             crate::plural(proposed.len(), "NOT"),
+                            crate::label(read, proposition),
                         )}
                     </li>
                 }
@@ -248,9 +250,12 @@ pub fn page(
                     <p class=format!("states {class}")>
                         <i>{icon}</i>
                         <span>
-                            {format!("That the source states it: {words} (")}
+                            {format!(
+                                "That the source states {}: {before}",
+                                crate::label(read, proposition),
+                            )}
                             {linked(rule)}
-                            ")"
+                            {after}
                         </span>
                     </p>
                     <ul class="nots">{nots}{folded}</ul>
@@ -262,16 +267,16 @@ pub fn page(
     let back: Vec<AnyView> = whole(read, &id)
         .iter()
         .map(|rule| {
-            let (class, icon, words) = proof(read, rule);
+            let (class, icon, before, after) = stated(read, rule);
             view! {
                 <p class=format!("whole {class}")>
                     <i>{icon}</i>
                     <span>
                         {format!(
-                            "That the propositions state all that the source states: {words} (",
+                            "That the propositions state all that the source states: {before}",
                         )}
                         {linked(rule)}
-                        ")"
+                        {after}
                     </span>
                 </p>
             }
