@@ -22,16 +22,7 @@ flowchart LR
   W -->|"sign"| S
 ```
 
-Each parallelogram is a loop, which runs outside the graph. An arrow out of the store names the relation that the loop reads, and an arrow into the store names the type of action that the loop writes. The diagram is drawn by hand.
-
-| Loop | Relation | Writes |
-|---|---|---|
-| Claiming | `premise`, `conclusion` | `claim` |
-| Revising | `revises` | `revise` |
-| Assigning | `assignment` | `assign`, for what is wanted and missing; `withdraw`, for what is there and no longer wanted |
-| Work | `accept`, `reject` | `sign` |
-
-Each row is one loop: the relation that the loop reads in a view, and the type of action that the loop writes. Assigning is the one loop with two types of action, because an `assign` adds a pair to the relation `assignment` and a `withdraw` removes one.
+Each parallelogram is a loop, which runs outside the graph. An arrow out of the store names the relation that the loop reads, and an arrow into the store names the type of action that the loop writes. Assigning is the one loop that writes two types of action: an `assign` adds a pair to the relation `assignment`, and a `withdraw` removes one. The diagram is drawn by hand.
 
 ## One form
 
@@ -49,7 +40,7 @@ None of the loops calls another, and one waits on another only because it reads 
 
 ## Strategies
 
-A strategy is what an agent wants of a relation: a function from the store's relations to what a loop writes. A strategy is named by its loop, as in "a strategy for claiming". An agent runs a strategy outside the core, and the core contains none. A strategy that needs no model is a program that reads with `query` and writes its loop's type of action. Writing a claim that the store already contains returns the claim's id and adds nothing, so a strategy for claiming can write every claim that it wants each time it runs, and two strategies for claiming can run on one store.
+A strategy is what an agent wants of a relation: a function from the store's relations to what a loop writes. A strategy is named by its loop, as in "a strategy for claiming". An agent runs a strategy outside the core, and the core contains none. [Writing a strategy](20-writing-a-strategy.md) gives a strategy's two forms, a program and a skill.
 
 SPEC names these strategies for each loop:
 
@@ -58,7 +49,7 @@ SPEC names these strategies for each loop:
 - Assigning: the agent's own choice of which machine to assign to which claim.
 - Work: the agent's query, which selects the unsigned assignments that the agent works.
 
-Propagation is one strategy in two loops, claiming and revising, and the two loops have only the store in common: the program `propagate-claim` writes the propagated revisions, and the program `propagate-revise` writes their `revise` actions. [Revisions](08-revisions.md#the-work-a-revision-starts) states its properties, and [Levels and strategies](15-levels-and-strategies.md) describes the level and how an agent chooses among strategies for claiming.
+Propagation is one strategy in two loops, as [the loop of revising](#propagation) describes. [Levels and strategies](15-levels-and-strategies.md) describes the level and how an agent chooses among strategies for claiming.
 
 A wrong or incomplete strategy can leave a claim unwritten or not accepted, and it never makes a claim accepted: a claim is accepted only when a machine that the agent trusts proves it under a key that the agent trusts, or when it is derived.
 
