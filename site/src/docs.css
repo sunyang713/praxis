@@ -1,5 +1,18 @@
-main { display: block; padding: var(--u); }
-article { max-width: 76ch; margin: 0 auto; display: grid; gap: var(--u); }
+main { display: grid; grid-template-columns: minmax(0, 76ch); justify-content: center; gap: calc(var(--u) * 2); padding: var(--u); }
+main:has(.side) { grid-template-columns: minmax(0, 30ch) minmax(0, 76ch); }
+article { display: grid; gap: var(--u); align-content: start; }
+.side { display: grid; align-content: start; gap: calc(var(--u) / 4); position: sticky; top: calc(var(--u) * 4); max-height: calc(100vh - var(--u) * 5); overflow-y: auto; }
+.side a { color: var(--faint); }
+.side a:hover, .side a.on { color: var(--ink); }
+.side a.on { font-weight: 600; }
+.turn { display: flex; justify-content: space-between; gap: var(--u); padding-top: var(--u); box-shadow: inset 0 1px var(--rule); }
+.turn a[rel="prev"]::before { content: "← "; }
+.turn a[rel="next"] { margin-left: auto; text-align: right; }
+.turn a[rel="next"]::after { content: " →"; }
+@media (max-width: 900px) {
+  main:has(.side) { grid-template-columns: minmax(0, 76ch); }
+  .side { position: static; max-height: none; order: 1; padding-top: var(--u); box-shadow: inset 0 1px var(--rule); }
+}
 article h1 { font-size: 28px; line-height: calc(var(--u) * 2); }
 article h2 { font-size: 20px; line-height: calc(var(--u) * 2); padding-top: var(--u); }
 article h3 { font-size: 16px; padding-top: var(--u); }

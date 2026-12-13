@@ -55,7 +55,7 @@ The view's file decides what the pages show as accepted. To make one, create an 
 
 `praxis wui` prints one line for each store, such as `praxis wui: tracker: 61 pages`, and writes these files:
 
-- `site/index.html` lists the stores.
+- `site/index.html` lists the stores. Its `Praxis` link leads to the folder that contains `site`, so a larger site that contains `site` as a folder is one step away.
 - `site/project/` and `site/tracker/` each contain one store's pages: the claims, the sources, the graph, the work, and a page for each claim, each source, and each query that a page links to.
 - `site/wui/` contains the program that pans and zooms the graph in the browser.
 

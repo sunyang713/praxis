@@ -24,7 +24,7 @@ SOURCE = https://github.com/sunyang713/praxis/blob/master
 site: all
 	@test -n "$(STORES)" && test -n "$(VIEW)" || { echo "make site STORES='<store's directory>...' VIEW=<view's file>" >&2; exit 2; }
 	rm -rf target/site
-	target/release/site target/site $(SOURCE) docs/*.md SPEC.md
+	target/release/site target/site $(SOURCE) docs/README.md docs/[0-9]*.md SPEC.md
 	target/release/praxis wui --site target/site/stores --view $(VIEW) $(addprefix --store ,$(STORES))
 
 install: all

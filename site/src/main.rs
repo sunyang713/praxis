@@ -60,6 +60,17 @@ fn within(file: &str, link: &str) -> String {
         .join("/")
 }
 
+fn route(from: &str, to: &str) -> String {
+    let path: String = std::iter::repeat_n("../".to_owned(), place(from).len())
+        .chain(place(to).iter().map(|folder| format!("{folder}/")))
+        .collect();
+    if path.is_empty() {
+        "./".to_owned()
+    } else {
+        path
+    }
+}
+
 fn linked(files: &[String], source: &str, file: &str, link: &str) -> String {
     let (path, anchor) = link
         .split_once('#')
@@ -71,14 +82,7 @@ fn linked(files: &[String], source: &str, file: &str, link: &str) -> String {
         (false, false) => {
             let target = within(file, path);
             if files.contains(&target) {
-                let to: String = std::iter::repeat_n("../".to_owned(), place(file).len())
-                    .chain(place(&target).iter().map(|folder| format!("{folder}/")))
-                    .collect();
-                if to.is_empty() {
-                    format!("./{anchor}")
-                } else {
-                    format!("{to}{anchor}")
-                }
+                format!("{}{anchor}", route(file, &target))
             } else {
                 format!("{source}/{target}{anchor}")
             }
@@ -188,7 +192,7 @@ fn rendered(files: &[String], source: &str, file: &str, text: &str) -> (String, 
     (title, body)
 }
 
-fn page(title: &str, up: &str, body: String) -> String {
+fn page(title: &str, up: &str, side: String, body: String) -> String {
     let home = if up.is_empty() {
         "./".to_owned()
     } else {
@@ -217,6 +221,10 @@ fn page(title: &str, up: &str, body: String) -> String {
                     </nav>
                 </header>
                 <main>
+                    {(!side.is_empty())
+                        .then(|| {
+                            view! { <nav class="side" aria-label="documents" inner_html=side></nav> }
+                        })}
                     <article inner_html=body></article>
                 </main>
             </body>
@@ -235,11 +243,38 @@ fn main() -> ExitCode {
             return Err("usage: site OUT_DIR SOURCE_URL FILE.md...".into());
         };
         let out = PathBuf::from(out);
-        files
+        let read = files
             .iter()
-            .try_for_each(|file| -> Result<(), Box<dyn Error>> {
-                let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
-                let (title, body) = rendered(files, source, file, &text);
+            .map(
+                |file| -> Result<(&String, String, String), Box<dyn Error>> {
+                    let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+                    let (title, body) = rendered(files, source, file, &text);
+                    Ok((file, title, body))
+                },
+            )
+            .collect::<Result<Vec<_>, _>>()?;
+        read.iter().enumerate().try_for_each(
+            |(at, (file, title, body))| -> Result<(), Box<dyn Error>> {
+                let turn = |rel: &str, found: Option<&(&String, String, String)>| {
+                    found.map_or_else(String::new, |(to, title, _)| {
+                        format!(
+                            "<a rel=\"{rel}\" href=\"{}\">{}</a>",
+                            escaped(&route(file, to)),
+                            escaped(title)
+                        )
+                    })
+                };
+                let side: String = read
+                    .iter()
+                    .map(|(to, title, _)| {
+                        format!(
+                            "<a{} href=\"{}\">{}</a>",
+                            if to == file { " class=\"on\"" } else { "" },
+                            escaped(&route(file, to)),
+                            escaped(title)
+                        )
+                    })
+                    .collect();
                 let folders = place(file);
                 let into = folders
                     .iter()
@@ -247,11 +282,27 @@ fn main() -> ExitCode {
                 std::fs::create_dir_all(&into)?;
                 Ok(std::fs::write(
                     into.join("index.html"),
-                    page(&title, &"../".repeat(folders.len()), body),
+                    page(
+                        title,
+                        &"../".repeat(folders.len()),
+                        side,
+                        format!(
+                            "{body}<nav class=\"turn\" aria-label=\"previous and next\">{}{}</nav>",
+                            turn(
+                                "prev",
+                                at.checked_sub(1).and_then(|before| read.get(before))
+                            ),
+                            turn("next", read.get(at + 1))
+                        ),
+                    ),
                 )?)
-            })?;
+            },
+        )?;
         std::fs::write(out.join("mark.svg"), MARK)?;
-        std::fs::write(out.join("index.html"), page("Praxis", "", FIRST.to_owned()))?;
+        std::fs::write(
+            out.join("index.html"),
+            page("Praxis", "", String::new(), FIRST.to_owned()),
+        )?;
         Ok(files.len())
     })();
     ran.map_or_else(

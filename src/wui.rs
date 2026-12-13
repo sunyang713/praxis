@@ -546,11 +546,11 @@ fn site(
             </head>
             <body class="list">
                 <header>
-                    <span class="brand">
+                    <a class="brand" href="../">
                         <span class="mark light" inner_html=MARK></span>
                         <span class="mark dark" inner_html=MARK_DARK></span>
                         "Praxis"
-                    </span>
+                    </a>
                 </header>
                 <main>
                     <h1>"Stores"</h1>
@@ -1967,7 +1967,9 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
                         <span>"store"</span>
                         <b>{part::visible(&still.label)}</b>
                     </summary>
-                    <nav aria-label="stores">{items}</nav>
+                    <nav aria-label="stores">
+                        {items} <a href=format!("{up}../")>"all stores"</a>
+                    </nav>
                 </details>
             }
             .into_any()
