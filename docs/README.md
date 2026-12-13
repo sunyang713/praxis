@@ -48,10 +48,9 @@ A strategy decides what an agent writes: which claims, which revisions, which ma
 
 ## Background
 
-- 24 [The fleet sample](24-fleet.md): a larger store, a change to it, and the diff.
-- 25 [A change in the fleet](25-change.md): the same change, step by step, in SPEC's words.
-- 26 [Case studies](26-case-studies.md): claims in law, medicine, accounting, deploys, sources, and a tracker.
-- 28 [The fields Praxis draws on](28-fields.md): logic, cybernetics, truth maintenance, distributed systems, and the other fields, with their sources.
+- 24 [The fleet sample](24-fleet.md): a larger store, a change to it step by step, and the diff.
+- 25 [Case studies](25-case-studies.md): claims in law, medicine, accounting, deploys, sources, and a tracker.
+- 26 [The fields Praxis draws on](26-fields.md): logic, cybernetics, truth maintenance, distributed systems, and the other fields, with their sources.
 
 ## Words
 

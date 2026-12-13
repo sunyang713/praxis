@@ -105,7 +105,7 @@ praxis work
 
 Until propagation runs, a claim that was derived through the revised claim is no longer derived and is not accepted. So a strategy that has not run leaves work to do, and never a false acceptance.
 
-A propagated revision with the revision as its conclusion states that the same premises give the revision, and a machine proves that or does not. Where a machine does not prove a propagated revision, an agent writes a revision of its conclusion, as "capacity is 10,000" revises "capacity is 100,000" in [A change in the fleet](25-change.md), and the change continues to the next claim. The change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.
+A propagated revision with the revision as its conclusion states that the same premises give the revision, and a machine proves that or does not. Where a machine does not prove a propagated revision, an agent writes a revision of its conclusion, as "capacity is 10,000" revises "capacity is 100,000" in [The fleet sample](24-fleet.md#the-change-step-by-step), and the change continues to the next claim. The change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.
 
 ## A claim about code as the code changes
 

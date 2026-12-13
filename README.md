@@ -71,7 +71,7 @@ The design takes a part of each of several fields:
 - **Distributed systems.** Whether a claim is accepted is computed from AND and OR alone, so by the CALM theorem ([Hellerstein and Alvaro](https://arxiv.org/abs/1901.01930)) two agents that read the same actions and trust the same machines and keys accept the same claims, with no coordination between them.
 - **Machine-checked proof.** A checker certifies that a proof is valid and never that a statement says what its author meant ([Pollack, "How to Believe a Machine-Checked Proof"](https://www.brics.dk/RS/97/18/BRICS-RS-97-18.pdf)). So each agent chooses the machines and the keys that it trusts, and two agents can read one log differently.
 
-[The fields Praxis draws on](docs/28-fields.md) gives each field's sources and the part of Praxis that each gives.
+[The fields Praxis draws on](docs/26-fields.md) gives each field's sources and the part of Praxis that each gives.
 
 ## Documentation
 
