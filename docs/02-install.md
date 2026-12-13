@@ -14,6 +14,8 @@ brew install --HEAD sunyang713/praxis/praxis
 
 With `--HEAD`, Homebrew builds the repository's latest commit, the commit that [the plugin](10-agents.md) also tracks. Keep `--HEAD`: the formula's release, `0.0.0`, is older than the plugin, whose skills read replies that only later commits of `praxis` print.
 
+The formula depends on `rustup`, to build, and on `z3`, which the machine `solver` runs. It runs `rustup toolchain install`, which installs the toolchain that [`rust-toolchain.toml`](../rust-toolchain.toml) names, stable Rust and its target `wasm32-unknown-unknown`, and then `make install`. So each install downloads that toolchain and builds Praxis, which takes minutes.
+
 ## From a clone
 
 In a clone of this repository, build and install Praxis with `make install`:
@@ -60,7 +62,7 @@ The diagram shows the files that an install writes under `$PREFIX` and what runs
 
 ## Upgrading
 
-Before you upgrade, print the hash of each installed machine with `shasum -a 256 $PREFIX/libexec/praxis/*`, because the upgrade replaces the files. [A changed machine](05-machines.md#a-changed-machine) gives the command that uses each earlier hash. To upgrade with Homebrew, run `brew upgrade --fetch-HEAD sunyang713/praxis/praxis`, which builds the latest commit again; in a clone, run `make install` again. An upgrade replaces the installed files and leaves every store and every named view as it was.
+Before you upgrade, print the hash of each installed machine with `shasum -a 256 $PREFIX/libexec/praxis/*`, because the upgrade replaces the files. [A changed machine](05-machines.md#a-changed-machine) gives the command that uses each earlier hash. To upgrade with Homebrew, run `brew update` and then `brew upgrade --fetch-HEAD sunyang713/praxis/praxis`, which builds the latest commit again. Homebrew builds with its own copy of the formula, which changes only when Homebrew updates, so a later commit built with an earlier formula can fail. In a clone, run `make install` again. An upgrade replaces the installed files and leaves every store and every named view as it was.
 
 A store is a SQLite database, and each version of Praxis creates the database's tables with one fixed layout. When an upgrade changes those tables, the new version refuses a store that an earlier version made: the command stops before it reads or writes the store, and prints the store's folder and the step to take. Move that folder aside, as with `mv ~/.praxis ~/.praxis.old`, and the next command makes a new store there. Praxis converts no store from one version's tables to another's.
 
