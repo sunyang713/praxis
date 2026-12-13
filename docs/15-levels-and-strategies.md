@@ -31,7 +31,7 @@ The drawing is the set {a, b, c} at level 3, as SPEC draws it: each letter is a 
 | 3 | 4: the drawing above | n³ |
 | k | k + 1 | nᵏ |
 
-Level 1 is the NOT of each claim alone, which a machine proves when it finds the claim untrue: SPEC's refutation. Level 2 is pairing, which [Reconciliation: the four loops](13-four-loops.md#the-loop-of-claiming) draws, and [Where a new claim joins](14-joining.md) gives its commands. Every level asks a valid question, and an agent stops at a level because of cost: a strategy for level k writes about nᵏ claims for n claims, and each claim written is work for each machine assigned to it.
+Level 1 is the NOT of each claim alone, which a machine proves when it finds the claim untrue: SPEC's refutation. Level 2 is pairing, which [The four loops](13-four-loops.md#the-loop-of-claiming) draws, and [Where a new claim joins](14-joining.md) gives its commands. Every level asks a valid question, and an agent stops at a level because of cost: a strategy for level k writes about nᵏ claims for n claims, and each claim written is work for each machine assigned to it.
 
 ## A strategy for a level
 

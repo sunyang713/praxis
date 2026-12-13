@@ -1,6 +1,6 @@
-# Reconciliation: the four loops
+# The four loops
 
-An agent changes a store in four loops: claiming, revising, assigning, and work. Each loop compares what the agent wants of one relation of the store with what the store contains, and writes the difference as actions of one type. SPEC calls that form reconciliation. What an agent wants of a relation is a strategy. Praxis contains no strategy and starts no loop: each agent chooses its own strategies and runs its own loops. [SPEC's section of the same name](../SPEC.md#reconciliation-the-four-loops) states the design.
+An agent changes a store in four loops: claiming, revising, assigning, and work. Each loop compares what the agent wants of one relation of the store with what the store contains, and writes the difference as actions of one type. SPEC calls that form reconciliation. What an agent wants of a relation is a strategy. Praxis contains no strategy and starts no loop: each agent chooses its own strategies and runs its own loops. [SPEC's section on reconciliation](../SPEC.md#reconciliation-the-four-loops) states the design.
 
 A relation is a set of pairs that a view reads from the log. The relation `premise`, for example, relates each claim with premises to each of its premises, and the relation `assignment` relates each claim to each machine assigned to it.
 
@@ -150,14 +150,155 @@ An agent's writing accepts nothing: a claim that it writes is accepted only when
 
 ## The loop of revising
 
-A `revise` writes one action, which names a revision and each claim or machine that it revises. The core writes nothing else. A strategy for revising writes the revisions that an agent wants: propagation writes, for each propagated revision, a `revise` in which the propagated revision revises the claim that names the revised claim, and by that `revise` the assignments of that claim apply to the propagated revision. An agent that tracks a source writes each later version of the source as a revision of the earlier one. [Giving up a claim](18-giving-up-a-claim.md) gives the revisions that give up a claim.
+The loop of revising reads the relation `revises` and writes `revise` actions. A `revise` names a revision and each claim or machine that it revises, and the core writes nothing else with it.
+
+A revision exists because nothing in a store changes once written. A claim's id is the hash of its statement, premises, and conclusion, so a change to any of them makes a new claim with a new id, and every claim that named the earlier id still names it. A `revise` records that the new claim succeeds the earlier one. The earlier claim keeps every `sign` it had, so an `accept` of a claim about commit A stays true of commit A. [Revisions](08-revisions.md) gives the commands, and tells a revised claim from a current one.
+
+### Propagation
+
+When c2 revises c, each claim that names c still names c, as a premise or as its conclusion:
+
+```text
+c ───── revised by ────► c2
+
+a ──► ({a}, c) ──► c          ({a}, c) names c as its conclusion
+c ──► ({c}, d) ──► d          ({c}, d) names c as a premise
+```
+
+So d, derived through c, is no longer derived. Propagation gives each claim that names c a revision of its own, the same claim with c2 in c's place, called a propagated revision:
+
+```text
+a ──► ({a}, c2) ──► c2        revises ({a}, c)
+c2 ──► ({c2}, d) ──► d        revises ({c}, d)
+```
+
+Propagation is one strategy that writes in two loops, and the two loops have only the store in common:
+
+| Loop | What propagation writes | Program |
+|---|---|---|
+| Claiming | The propagated revision, such as ({c2}, d), with a `claim` | `propagate-claim` |
+| Revising | The `revise` in which ({c2}, d) revises ({c}, d) | `propagate-revise` |
+
+By that `revise`, every assignment of ({c}, d) applies to ({c2}, d), which has no `sign` yet, so each of its machines has work to do: the loop of work runs them, and d is derived again once a machine proves ({c2}, d). A propagated revision is a revision, so it propagates in turn on the next run of the two programs.
+
+| Case | What propagation does |
+|---|---|
+| No agent runs it | d reads not accepted until a propagated revision is proved, so a strategy that has not run leaves work to do and never an `accept` that is false |
+| Several premises of one claim are revised | Every such name is replaced together, so the result is the same in any order |
+| The revision is not accepted yet | Propagation reads the `revise` actions, not which claims are revised, so a candidate's propagated revisions exist before the candidate is accepted |
+| A NOT revises one of its own premises | Nothing can stand in that premise's place, so that revision does not propagate |
+
+Run `propagate-claim`, then `propagate-revise`, and run the two again until `propagate-claim` prints nothing. [The command line](21-command-line.md#propagate-claim-and-propagate-revise) gives their options.
+
+### Other strategies for revising
+
+| Strategy | The `revise` that it writes |
+|---|---|
+| Tracking a source | The source's later version revises its earlier one. Git's hook writes the commit at the branch's new tip as a revision of the commit at its earlier tip, as [Git](11-git.md) describes |
+| A correction | A claim with the right statement revises the wrong one |
+| Giving up a claim | An accepted NOT revises one of its premises, which ends the contradiction |
+
+Giving up a claim is the one revision whose revision is a NOT:
+
+```text
+before      a ──┐
+                ├──► ({a, b}, none)      accepted, with a and b accepted: a contradiction
+            b ──┘
+
+writes      a revise: ({a, b}, none) revises a
+
+after       a is revised and no longer current; b is accepted; the contradiction has ended
+```
+
+[Giving up a claim](18-giving-up-a-claim.md) gives each way to give up a claim.
 
 ## The loop of assigning
 
-An `assign` asks that a machine run on a claim until a `withdraw` ends it. Which machine an agent assigns to which claim is the agent's own choice: any machine may be assigned to any claim. The loop writes an `assign` for each assignment wanted and missing, and a `withdraw` for each assignment there and no longer wanted. Every `sign` is under an assignment, because an assignment is the one way a run is asked for, so a run wanted once is an assignment like any other. An assignment applies to each revision of its claim, so no assignment needs a new `assign` when a claim is revised. [Machines](05-machines.md#assigning-a-machine) gives the commands.
+The loop of assigning reads the relation `assignment` and writes two types of action: an `assign` for each assignment that the agent wants and the store lacks, and a `withdraw` for each assignment that the store contains and the agent no longer wants. [One form](#one-form) works the comparison through.
+
+An `assign` and a `sign` both name a claim and a machine, and they record different things:
+
+| | `assign` | `sign` |
+|---|---|---|
+| Written | Before a run | After a run |
+| States | That the machine is to run on the claim | The run's exit, 0 or 1 |
+| Read by accepted | No | Yes: an `accept` is the one source of a proof |
+| Ended by | A `withdraw` that names it | Nothing: every `sign` stands |
+
+Every `sign` is under an assignment, because an assignment is the one way that a run is asked for. To run a machine once on a claim, an agent writes the `assign` and then does the work.
+
+### An assignment and a revision
+
+An assignment applies to its claim and to each revision of the claim, and to its machine and to each revision of the machine that the agent trusts. So no assignment needs a new `assign` when a claim or a machine is revised:
+
+```mermaid
+flowchart LR
+  accTitle: An assignment of entails to px-4 applies to px-9, which revises px-4
+  px4["px-4"]:::revised
+  px9["px-9"]:::notaccepted
+  entails[["entails"]]
+  px4 -.->|revised by| px9
+  px4 ---|proved| entails
+  px9 ---|unsigned| entails
+  classDef revised fill:#e2e3e5,stroke:#6c757d,stroke-dasharray:4 3,color:#000
+  classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
+```
+
+One `assign` gave `entails` to px-4, and `entails` proved px-4. px-9 revises px-4, so the same assignment applies to px-9, which has no `sign` from `entails` yet: the assignment is unsigned, and the loop of work runs `entails` on px-9. The diagram is drawn by hand.
+
+The same rule gives the reason for `withdraw`. An assignment keeps applying to every later revision, so an agent that moves a claim's work from one machine to another writes an `assign` of the new machine and a `withdraw` of the old one's `assign`; without the `withdraw`, the old machine runs on every later revision too.
+
+### What shrinks
+
+The assignments are one of two things in a view that shrink as actions are added; the current claims, from which a `revise` takes a claim, are the other. Truth reads neither, so accepted stays monotone. A `withdraw` removes only the `assign` actions that it names, so an `assign` written in another store at the same time survives a merge of the two stores.
+
+### Which machine
+
+Which machine an agent assigns to which claim is the agent's own choice, and Praxis contains no rule for it. A wrong choice accepts nothing in the view of an agent that does not trust the machine, and a machine that does not prove a claim leaves the claim not accepted.
+
+| Claim | A machine that an agent commonly assigns |
+|---|---|
+| A claim with premises, or a NOT | A machine that reads the premises and the conclusion, such as `entails` or `solver` |
+| A statement that a program can check | A test, a script, or a query |
+| A statement that only a person can check | That person's own machine, which asks the person at the terminal |
+| A commit | The machine of the key that signed it, as [Git](11-git.md) describes |
+
+[Machines](05-machines.md) gives the commands, and what a change of machine does to the claims that the earlier machine proved.
 
 ## The loop of work
 
-The loop of work takes the unsigned assignments in the agent's query whose claims have every premise accepted, runs each machine, and signs each exit 0 or 1. Its strategy is the agent's query. `praxis work` runs one pass of it, as [Doing the work](07-working.md) describes.
+The loop of work reads the assignments and the `sign` actions, and writes a `sign` for each assignment that it works. Its strategy is the agent's query, which selects the assignments that the agent works, and `praxis work` runs one pass of it, as [Doing the work](07-working.md) describes.
+
+An assignment is ready when it is unsigned, its claim is current, and every premise of its claim is accepted. Ready is a query of the log, like accepted, and no queue holds it. So the machines run first on the claims with no premises, and on each claim with premises once its premises are accepted:
+
+```text
+a, b             ready at once: no premises
+({a, b}, g)      ready once a and b are accepted
+({a, b}, none)   ready once a and b are accepted, the moment a contradiction could arise
+```
+
+An agent may run a machine early, and its `accept` stands and waits until the premises are accepted, since no view depends on the order of the `sign` actions.
+
+A run writes no action of its own: the `sign` records the run's exit, under the key of the agent that answers for it. A run that ends with an exit other than 0 or 1 leaves no `sign`, so its assignment stays unsigned. An action written when a run starts would stay with no end for each such run, and the log would then contain a queue.
+
+### Two agents on one assignment
+
+Two agents may work the same assignment, and the log reads their `sign` actions by key:
+
+| The two agents | The log |
+|---|---|
+| Sign with one key | Writes the first `sign` and refuses the second |
+| Sign with two keys | Writes both, and where the exits differ, the claim is contested |
+
+A second run under a second key is a check that does not rest on believing the first agent, and a contested claim shows where two runs differ. A lease, a lock on one claim and one machine, keeps two agents from paying for the same work twice:
+
+| Form | The agents | The lease ends |
+|---|---|---|
+| A lock held by the agent's process and the run that it starts | On the store's host | When both have ended, as the kernel sees |
+| A lock held for a period | On hosts that share the store | When the period passes with no renewal |
+
+The log never checks a lease, and accepted reads none: the lease serves planning only. [Prior art](27-prior-art.md#leases-and-failure-detection) gives the results from distributed systems that the lease uses.
+
+## When a loop runs
 
 The core starts no loop. Each agent decides when to run a loop and how much of it to run.
