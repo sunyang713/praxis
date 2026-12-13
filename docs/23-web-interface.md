@@ -48,17 +48,17 @@ Every page has the same header:
 - The tabs link to the five pages, and keep the named view.
 - The menu of named views lists the files in `~/.config/praxis/views/` and `default`. A page whose trust you changed shows "trust changed" beside the name.
 - When `praxis wui` serves several stores, the menu of stores links to the same tab of each other store.
-- The search box finds claims by their words: it shows up to 8 claims as you type, `↑` and `↓` choose one, `Enter` opens it, and `Esc` clears the box. Press `/` on any page to move to the search box.
+- Type in the search box to find claims by their words. The box shows up to 8 claims as you type; press `↑` and `↓` to choose one, `Enter` to open it, and `Esc` to clear the box. Press `/` on any page to move to the search box.
 
 ## The pages
 
 ### Claims
 
-The claims page, `/`, lists the current claims that have no premises: each claim's label, its state, and its words. The box at the top takes a query in [SPEC's grammar](../SPEC.md#grammar), such as `(intersect current contested)`, and text that is not a query is searched as words. The chips under the box narrow the list to one set, each with its count: accepted, contested, contradiction, and the other sets of a view. `↑` and `↓`, or `j` and `k`, move through the list, and `Enter` opens the claim. The button "oldest first" reverses the list.
+The claims page, `/`, lists the current claims that have no premises: each claim's label, its state, and its words. Type a query in [SPEC's grammar](../SPEC.md#grammar) in the box at the top, such as `(intersect current contested)`; the page searches text that is not a query as words. Click a chip under the box to narrow the list to one set: accepted, contested, contradiction, or another set of a view, each shown with its count. Press `↑` and `↓`, or `j` and `k`, to move through the list, and `Enter` to open the claim. Click "oldest first" to reverse the list.
 
 ### A claim
 
-The page of a claim, `/claim/px-N`, draws a map of the claims around it: the claims that give it, the claims that it is a premise of, the NOTs that it is a premise of, the premises and conclusions of each of those claims, and its revisions. Every other claim of the store is a small gray dot. When more than 8 claims of one group are not accepted, the page folds them, and the link "the claims that are not accepted" shows them.
+The page of a claim, `/claim/px-N`, draws a map of the claims around it: the claims that give it, the claims that it is a premise of, the NOTs that it is a premise of, the premises and conclusions of each of those claims, and its revisions. Every other claim of the store is a small gray dot. When more than 8 claims of one group are not accepted, the page folds them; click "the claims that are not accepted" to show them.
 
 The panel beside the map describes the claim:
 
@@ -74,7 +74,7 @@ The trail above the map lists the claims that you opened on the way, up to 12.
 
 ### The graph
 
-The graph page, `/log`, draws every claim of the store and moves through the log's history: at action k of N, the map shows the claims written by action k, and the panel shows action k, its key, whether it counts in the named view, what it changed from action k − 1, and the 6 actions on each side. Claims with premises over the same claims are drawn as one mark, such as `⇒⇒⊥`, which opens when you point at it. The tiles above the map count the claims of each set, and a click on a tile lights that set's claims on the map. The legend under the panel explains the marks.
+The graph page, `/log`, draws every claim of the store and moves through the log's history: at action k of N, the map shows the claims written by action k, and the panel shows action k, its key, whether it counts in the named view, what it changed from action k − 1, and the 6 actions on each side. Claims with premises over the same claims are drawn as one mark, such as `⇒⇒⊥`, which opens when you point at it. The tiles above the map count the claims of each set; click a tile to light that set's claims on the map. The legend under the panel explains the marks.
 
 ### The work
 
@@ -88,7 +88,7 @@ The work page, `/work`, is a board of the claims that are not accepted, in five 
 | `running` | ⧗ | A machine is running under a lease |
 | `not-proved` | ✗ | A machine ran and did not prove the claim |
 
-Each claim shows its machines with their state, your machine in blue, and the premises that it waits on. The link "Only the work of your machine" narrows the board to the claims that wait for you.
+Each claim shows its machines with their state, your machine in blue, and the premises that it waits on. Click "Only the work of your machine" to narrow the board to the claims that wait for you.
 
 ### Sources
 
@@ -100,7 +100,7 @@ The levels page, `/levels`, counts for each chosen level k the sets of k claims 
 
 ## Trust on one page
 
-The trust panel, on the claims page and on a claim's page, lists each machine and each key that the named view, another named view, or the log names. Click one to trust it or stop trusting it on this page: the address records the change, as `add=` and `drop=`, and the named view's file stays as it was. The panel then lists the claims that the change made accepted, not accepted, in a contradiction, or out of one, with the cause of each. A button with `+` and another named view's name adds that view's members, and "back to the named view" removes every change. To change a named view itself, run `praxis trust`, or press `T` in [the terminal interface](22-terminal-interface.md#writing-from-the-interface).
+The trust panel, on the claims page and on a claim's page, lists each machine and each key that the named view, another named view, or the log names. Click one to trust it or stop trusting it on this page: the address records the change, as `add=` and `drop=`, and the named view's file stays as it was. The panel then lists the claims that the change made accepted, not accepted, in a contradiction, or out of one, with the cause of each. Click a button with `+` and another named view's name to add that view's members, or "back to the named view" to remove every change. To change a named view itself, run `praxis trust`, or press `T` in [the terminal interface](22-terminal-interface.md#writing-from-the-interface).
 
 ## Moving through time
 
@@ -136,4 +136,4 @@ On the map, a claim's state colors its lines and its badge, and a claim with pre
 
 ## When the store changes
 
-Each page asks the server for the log's last actions once a second. When they change, the claims, work, sources, and levels pages load again, and a map page draws the change in place, while its slider is at the last action.
+Each page requests the log's last actions from the server once a second. When they change, the claims, work, sources, and levels pages load again, and a map page draws the change in place, while its slider is at the last action.
