@@ -5,9 +5,10 @@ mod source;
 mod work;
 mod world;
 
+use crate::tui::Basis;
 use canvas::Show;
 use praxis_core::{
-    Cause, Reason, Term, Type, View, Worse, diff, discover, last, leases, open, query,
+    Cause, Reason, Store, Term, Type, View, Worse, diff, discover, last, leases, open, query,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
@@ -17,6 +18,7 @@ use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::sync::mpsc::{Sender, channel};
 use std::thread;
 use std::time::Duration;
 
@@ -85,6 +87,12 @@ struct Served {
     me: Result<crate::Person, String>,
     hosts: [String; 2],
     stores: Arc<Vec<(PathBuf, u16)>>,
+    kept: Sender<Kept>,
+}
+
+enum Kept {
+    Find(Box<Basis>, Sender<Option<Arc<View>>>),
+    Keep(Box<Basis>, Arc<View>),
 }
 
 #[derive(Clone, Debug, Default)]
@@ -102,8 +110,8 @@ struct Toggled {
 }
 
 struct Seen {
-    read: View,
-    base: Option<View>,
+    read: Arc<View>,
+    base: Option<Arc<View>>,
     trusted: crate::Trusted,
     last: String,
 }
@@ -197,6 +205,7 @@ pub fn main(args: &[String]) -> ExitCode {
                 hosts: [String::new(), String::new()],
                 home: home.clone(),
                 stores: Arc::new(vec![(store.clone(), 0)]),
+                kept: keeper(),
             };
             return match reply(&served, target) {
                 Reply::Page {
@@ -245,6 +254,7 @@ pub fn main(args: &[String]) -> ExitCode {
                     hosts: [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
                     home: home.clone(),
                     stores: Arc::clone(&stores),
+                    kept: keeper(),
                 });
                 println!(
                     "praxis wui: {} at http://127.0.0.1:{port}/",
@@ -395,17 +405,17 @@ fn reply(served: &Served, target: &str) -> Reply {
                 &members(&toggled.add),
             );
             let past = |count: usize| {
-                crate::read(
+                folded(
+                    served,
                     &store,
                     &log::frontier(seen.read.actions.get(..count).unwrap_or_default()),
                     &BTreeSet::new(),
                     &trusted,
                 )
-                .and_then(named)
             };
             let moment = Seen {
                 read: if at == total {
-                    seen.read.clone()
+                    Arc::clone(&seen.read)
                 } else {
                     past(at)?
                 },
@@ -492,12 +502,13 @@ fn reply(served: &Served, target: &str) -> Reply {
                         &members(&toggled.add),
                     );
                     Some(Seen {
-                        read: named(crate::read(
+                        read: folded(
+                            served,
                             &store,
                             &log::frontier(seen.read.actions.get(..at).unwrap_or_default()),
                             &BTreeSet::new(),
                             &trusted,
-                        )?)?,
+                        )?,
                         base: None,
                         trusted: seen.trusted.clone(),
                         last: seen.last.clone(),
@@ -797,6 +808,64 @@ fn named(read: View) -> Result<View, Box<dyn Error>> {
     })
 }
 
+const KEPT: usize = 16;
+
+fn keeper() -> Sender<Kept> {
+    let (asks, asked) = channel();
+    thread::spawn(move || {
+        asked.iter().try_fold(
+            Vec::new(),
+            |kept: Vec<(Box<Basis>, Arc<View>)>, message| match message {
+                Kept::Find(basis, answer) => answer
+                    .send(
+                        kept.iter()
+                            .find(|(known, _)| *known == basis)
+                            .map(|(_, view)| Arc::clone(view)),
+                    )
+                    .map(|()| kept),
+                Kept::Keep(basis, view) => {
+                    let rest: Vec<(Box<Basis>, Arc<View>)> = kept
+                        .into_iter()
+                        .filter(|(known, _)| *known != basis)
+                        .take(KEPT - 1)
+                        .collect();
+                    Ok(std::iter::once((basis, view)).chain(rest).collect())
+                }
+            },
+        )
+    });
+    asks
+}
+
+fn folded(
+    served: &Served,
+    store: &Store,
+    at: &BTreeSet<String>,
+    leased: &BTreeSet<(String, String)>,
+    trusted: &crate::Trusted,
+) -> Result<Arc<View>, Box<dyn Error>> {
+    let basis = Box::new(Basis {
+        at: at.clone(),
+        leased: leased.clone(),
+        trusted: trusted.clone(),
+        named_views: crate::named_views(&served.home),
+    });
+    let (answer, answered) = channel();
+    served
+        .kept
+        .send(Kept::Find(basis.clone(), answer))
+        .map_err(|e| e.to_string())?;
+    let view = answered.recv()?.map_or_else(
+        || named(crate::read(store, at, leased, trusted)?).map(Arc::new),
+        Ok,
+    )?;
+    served
+        .kept
+        .send(Kept::Keep(basis, Arc::clone(&view)))
+        .map_err(|e| e.to_string())?;
+    Ok(view)
+}
+
 fn now(served: &Served, named_view: &str, toggled: &Toggled) -> Result<Seen, Box<dyn Error>> {
     let store = open(&served.store)?;
     let at = last(&store)?;
@@ -806,11 +875,11 @@ fn now(served: &Served, named_view: &str, toggled: &Toggled) -> Result<Seen, Box
         &crate::parted(&trusted, &members(&toggled.drop)),
         &members(&toggled.add),
     );
-    let read = named(crate::read(&store, &at, &live, &changed)?)?;
+    let read = folded(served, &store, &at, &live, &changed)?;
     let base = if changed == trusted {
         None
     } else {
-        Some(named(crate::read(&store, &at, &live, &trusted)?)?)
+        Some(folded(served, &store, &at, &live, &trusted)?)
     };
     Ok(Seen {
         read,
@@ -1021,7 +1090,7 @@ fn panel(
                         encode(named_view),
                         kept(toggled)
                     );
-                    let text = escape(&stated(read, seen.base.as_ref(), &worse.claim));
+                    let text = escape(&stated(read, seen.base.as_deref(), &worse.claim));
                     let signers: BTreeSet<&String> = worse
                         .cause
                         .iter()
