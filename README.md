@@ -1,39 +1,20 @@
 # <picture><source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-dark.svg"><img src="brand/wordmark.svg" alt="Praxis" height="36"></picture>
 
-Praxis is the language of knowledge and work. A claim is true or false, and a claim that is not yet accepted is work to do. Praxis records claims, runs the machines assigned to them when you run `praxis work`, and computes which claims are accepted: those that a machine you trust proved, and those derived from them.
+Praxis records what you know and what is left to do. You write each thing that you know, or want to know, as a claim, such as "The invoice total is 42" or "Deploys run only on weekdays". You give each claim a machine: any program that checks the claim, such as a script, a test, a model, or a question to a person. Praxis runs the machines, records each result signed with your SSH key, and computes which claims you can rely on, which claims contradict each other, and which claims are still work to do. When a claim changes, Praxis lists what the change made worse.
 
 ```mermaid
-flowchart BT
-  accTitle: A plan as claims, with AND, OR, and NOT
-  NY["Alice is in New York on Tuesday"]
-  LDN["Alice is in London on Tuesday"]
-  R4["Room 4 in New York is booked for Tuesday"]
-  R5["Room 5 in New York is booked for Tuesday"]
-  ROOM["A room in New York is booked for Tuesday"]
-  MEET["Alice meets the client in New York on Tuesday"]
-  g1(["⇒"])
-  g2(["⇒"])
-  g3(["⇒"])
-  n1{{"NOT"}}
-  NY -- "and" --> g1
-  ROOM -- "and" --> g1
-  g1 --> MEET
-  R4 --> g2
-  R5 --> g3
-  g2 -- "or" --> ROOM
-  g3 -- "or" --> ROOM
-  NY --> n1
-  LDN --> n1
+flowchart LR
+  accTitle: A machine runs on a claim, and its result decides whether the claim is accepted
+  claim["a claim: 2 + 2 = 4"]
+  machine[["a machine: sum"]]
+  store[("the store")]
+  machine -->|"runs on"| claim
+  machine -->|"exit 0, signed with your key"| store
 ```
 
-- Each box is a claim, and each ⇒ says that its premises give its conclusion.
-- A NOT says that its premises are not all true: Alice is not in two cities on one day.
-- A machine runs on each claim and proves it or does not: a calendar, a booking system, a script, a model, or a program that asks a person.
-- A claim that no machine has proved is work to do.
+A rectangle is a claim, the box with doubled sides is a machine, and the cylinder is the store, which records every claim and every result and computes what is accepted.
 
-Planning already uses this logic, mostly unwritten, and Praxis writes it down.
-
-## Install
+## Installation
 
 ```sh
 brew tap sunyang713/praxis https://github.com/sunyang713/praxis
@@ -43,7 +24,14 @@ brew install --HEAD sunyang713/praxis/praxis
 
 Praxis signs each action that you write with your SSH key, and checks each signature. [Installing](docs/02-install.md) lists the key files that Praxis reads, a build from source, and the other requirements.
 
-## Try it
+To use Praxis from Claude Code, also install the plugin. Its skills write claims, run the machines, and read the store, and its starter machines ask a model through Claude Code's `claude` command:
+
+```sh
+claude plugin marketplace add sunyang713/praxis
+claude plugin install praxis@praxis
+```
+
+## An example
 
 A machine is any program that exits 0 when it proves a claim and 1 when it does not. This one checks sums:
 
@@ -66,20 +54,26 @@ px-1 7778955c: proved
 px-2 7778955c: not proved
 ```
 
-`praxis tui` shows the store in the terminal, and `praxis wui` shows it in a web browser. [A first store](docs/03-first-store.md) explains each command.
+px-1 is now accepted, and px-2 is not. `praxis tui` shows the store in the terminal, and `praxis wui` shows it in a web browser. [A first store](docs/03-first-store.md) explains each command.
 
-## With Claude Code
+In a Claude Code session with the plugin, the request `Use praxis to ingest notes.md and show me its contradictions.` writes the file as one claim and each proposition that it states as a claim, checks each proposition against the file and against the store's other claims, and reports the statements that cannot all be true. [A first session](docs/01-first-session.md) gives every step.
 
-The plugin adds skills that write claims, run the machines, and read the store, and the starter machines ask a model through Claude Code's `claude` command:
+## Motivation
 
-```sh
-claude plugin marketplace add sunyang713/praxis
-claude plugin install praxis@praxis
-```
+Plans, releases, audits, and reports rest on claims and on checks of those claims, and most of the claims and checks are never written down: a plan assumes that a room is booked, a release assumes that its tests passed, and a report assumes that its figures add up. When one of those claims stops being true, no record lists the conclusions that rested on it. Praxis writes down the claims, the checks, and the reasons, so the record states what is known, on what evidence, and what a change undoes.
 
-A session uses the nearest `.praxis` in or above the folder that it starts in, or `~/.praxis` when there is none, so `praxis init` in a new folder makes a separate store for a trial. In a session, the request `Use praxis to ingest notes.md and show me its contradictions.` writes the file as one claim and each proposition that it states as a claim, checks each proposition against the file and against the store's claims, and reports the statements that cannot all be true. [A first session](docs/01-first-session.md) gives every step.
+The design takes a part of each of several fields:
 
-## Learn more
+- **Logic and type theory.** The Curry–Howard correspondence identifies propositions with types and proofs with programs ([Curry and Feys, *Combinatory Logic*](https://doi.org/10.1016/s0049-237x(08)x7103-4); Howard, "The Formulae-as-Types Notion of Construction", 1980). In Praxis, a claim is a proposition, and a program that runs on the claim and exits 0 proves it.
+- **Truth maintenance.** [Doyle's truth maintenance system](https://dspace.mit.edu/handle/1721.1/5733) records the reasons for each belief, so that a program can revise its beliefs when a discovery contradicts them. Praxis records the premises and the proofs of each claim, and a claim whose premise is revised is no longer accepted until it is proved again.
+- **Cybernetics.** [Conant and Ashby](http://pespmc1.vub.ac.be/books/Conant_Ashby.pdf) showed that every good regulator of a system must be a model of that system, after Wiener's *Cybernetics* (1948). A store is that model: machines report on the world, and agents act where a claim is not accepted, in [four feedback loops](docs/15-four-loops.md).
+- **Provenance.** A revision takes its form from `wasRevisionOf` in [W3C's PROV data model](https://www.w3.org/TR/prov-dm/#concept-revision), so every accepted claim traces back to the proofs under it.
+- **Distributed systems.** Whether a claim is accepted is computed from AND and OR alone, so by the CALM theorem ([Hellerstein and Alvaro](https://arxiv.org/abs/1901.01930)) two agents that read the same actions and trust the same machines and keys accept the same claims, with no coordination between them.
+- **Machine-checked proof.** A checker certifies that a proof is valid and never that a statement says what its author meant ([Pollack, "How to Believe a Machine-Checked Proof"](https://www.brics.dk/RS/97/18/BRICS-RS-97-18.pdf)). So each agent chooses the machines and the keys that it trusts, and two agents can read one log differently.
+
+[Prior art](docs/27-prior-art.md) gives the results that the design uses, with their sources.
+
+## Documentation
 
 - [A first session](docs/01-first-session.md): the first page to read, with every step from installing Praxis to a document's contradictions.
 - [docs/](docs/README.md): every page, in two reading orders. The first order covers claims, machines, the work, revisions, and git; the second covers strategies, such as the four loops, levels, the search, and giving up a claim.

@@ -4,13 +4,13 @@ fn block<'a>(text: &'a str, fence: &str) -> &'a str {
     text.split_once(&format!("```{fence}\n"))
         .and_then(|(_, rest)| rest.split_once("```"))
         .map(|(block, _)| block)
-        .unwrap_or_else(|| panic!("the README's Try it holds no {fence} block"))
+        .unwrap_or_else(|| panic!("the README's example has no {fence} block"))
 }
 
 #[test]
 fn the_readmes_try_it_prints_what_the_readme_shows() {
     let readme = std::fs::read_to_string("../README.md").unwrap();
-    let (_, tried) = readme.split_once("## Try it\n").unwrap();
+    let (_, tried) = readme.split_once("## An example\n").unwrap();
     let target = std::fs::canonicalize("../target").expect("the target directory");
     let dir = target.join("tmp").join("praxis-readme");
     dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
