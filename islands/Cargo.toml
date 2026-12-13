@@ -1,0 +1,59 @@
+[package]
+name = "praxis-islands"
+edition = "2024"
+license = "AGPL-3.0-only"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+test = false
+
+[features]
+ssr = ["leptos/ssr"]
+hydrate = ["leptos/hydrate"]
+
+[dependencies]
+js-sys = "0.3"
+leptos = { version = "0.8", features = ["islands"] }
+serde = { version = "1", features = ["derive"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = [
+    "Animation",
+    "AnimationEffect",
+    "ComputedEffectTiming",
+    "CssStyleDeclaration",
+    "CustomEvent",
+    "CustomEventInit",
+    "Document",
+    "DomParser",
+    "DomRect",
+    "DomTokenList",
+    "Element",
+    "Event",
+    "EventSource",
+    "EventTarget",
+    "History",
+    "HtmlElement",
+    "HtmlFormElement",
+    "HtmlInputElement",
+    "KeyboardEvent",
+    "KeyframeAnimationOptions",
+    "Location",
+    "MediaQueryList",
+    "MessageEvent",
+    "MouseEvent",
+    "Node",
+    "NodeList",
+    "Performance",
+    "PointerEvent",
+    "Response",
+    "ScrollIntoViewOptions",
+    "ScrollLogicalPosition",
+    "SupportedType",
+    "Url",
+    "UrlSearchParams",
+    "WheelEvent",
+    "Window",
+    "console",
+    "css",
+] }

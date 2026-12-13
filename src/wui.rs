@@ -323,6 +323,13 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
 }
 
 fn reply(served: &Served, target: &str) -> Reply {
+    Owner::new_root(Some(Arc::new(
+        hydration_context::SsrSharedContext::new_islands(),
+    )))
+    .with(|| replied(served, target))
+}
+
+fn replied(served: &Served, target: &str) -> Reply {
     let (path, asked) = target.split_once('?').unwrap_or((target, ""));
     let params: Vec<(String, String)> = asked
         .split('&')
@@ -356,6 +363,33 @@ fn reply(served: &Served, target: &str) -> Reply {
             kind: "image/svg+xml",
             body: MARK.as_bytes().to_vec(),
         },
+        #[cfg(target_vendor = "apple")]
+        (file @ ("/wui/praxis_islands.js" | "/wui/praxis_islands_bg.wasm"), _) => {
+            unsafe extern "C" {
+                #[link_name = "\u{1}section$start$__DATA$__wui_js"]
+                static JS: u8;
+                #[link_name = "\u{1}section$end$__DATA$__wui_js"]
+                static JS_END: u8;
+                #[link_name = "\u{1}section$start$__DATA$__wui_wasm"]
+                static WASM: u8;
+                #[link_name = "\u{1}section$end$__DATA$__wui_wasm"]
+                static WASM_END: u8;
+            }
+            let (kind, start, end) = match file {
+                "/wui/praxis_islands.js" => (
+                    "text/javascript; charset=utf-8",
+                    &raw const JS,
+                    &raw const JS_END,
+                ),
+                _ => ("application/wasm", &raw const WASM, &raw const WASM_END),
+            };
+            Reply::Page {
+                status: "200 OK",
+                kind,
+                body: unsafe { std::slice::from_raw_parts(start, end.offset_from_unsigned(start)) }
+                    .to_vec(),
+            }
+        }
         ("/", _) => {
             let search = param("q").filter(|q| !q.trim().is_empty());
             let asked = search.clone().unwrap_or_else(|| STATEMENTS.to_owned());
@@ -1692,6 +1726,13 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
                 <title>{format!("{} · Praxis", part::visible(&page.title))}</title>
                 <link rel="icon" href="/mark.svg"/>
                 <style inner_html=CSS></style>
+                <HydrationScripts
+                    options=leptos::config::LeptosOptions::builder()
+                        .output_name("praxis_islands")
+                        .site_pkg_dir("wui")
+                        .build()
+                    islands=true
+                />
             </head>
             "\n"
             <body class=class.to_owned() data-last=seen.last.clone()>
@@ -1717,11 +1758,9 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
                     </details>
                     "\n"
                     <form class="search" action="/" method="get">
-                        <input
-                            name="q"
+                        <praxis_islands::Search
                             value=part::visible(page.search)
-                            placeholder="Search the claims, or write a query  ·  press /"
-                            autocomplete="off"
+                            named_view=named_view.clone()
                         />
                         <input type="hidden" name="view" value=named_view.clone()/>
                         {hidden}
@@ -1734,7 +1773,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
                 "\n"
                 <main>{page.body}</main>
                 "\n"
-                <script inner_html=SCRIPT></script>
+                <praxis_islands::Page/>
             </body>
         </html>
     };
@@ -1743,604 +1782,5 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
         Owner::new().with(|| document.to_html())
     ))
 }
-
-const SCRIPT: &str = r#"
-const MOVE = 1100;
-const EASE = "cubic-bezier(.62, 0, .22, 1)";
-const GRID = 22;
-const PAD = 40;
-const FAR = 0.4;
-const NEAR = 2;
-const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const canvas = document.querySelector(".canvas");
-const span = (ms) => (still ? 0 : ms);
-const smooth = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-
-const box = (node) => ({ x: node.offsetLeft, y: node.offsetTop, w: node.offsetWidth, h: node.offsetHeight });
-const middle = (b) => [b.x + b.w / 2, b.y + b.h / 2];
-const rim = (b, [tx, ty]) => {
-  const [cx, cy] = middle(b);
-  const dx = tx - cx;
-  const dy = ty - cy;
-  const across = (half, delta) => (delta === 0 ? Infinity : half / Math.abs(delta));
-  const t = Math.min(across(b.w / 2, dx), across(b.h / 2, dy), 1);
-  return [cx + dx * t, cy + dy * t];
-};
-const segment = (a, b) => {
-  const [[x1, y1], [x2, y2]] =
-    b.y > a.y + a.h ? [[a.x + a.w / 2, a.y + a.h], [b.x + b.w / 2, b.y]]
-    : a.y > b.y + b.h ? [[a.x + a.w / 2, a.y], [b.x + b.w / 2, b.y + b.h]]
-    : [rim(a, middle(b)), rim(b, middle(a))];
-  return `M${x1} ${y1} L${x2} ${y2}`;
-};
-const follow = (plane, until) => {
-  const wires = [...plane.querySelectorAll(".line")]
-    .map((line) => ({
-      line,
-      a: plane.querySelector(`.node[data-key="${line.dataset.a}"]`),
-      b: plane.querySelector(`.node[data-key="${line.dataset.b}"]`),
-    }))
-    .filter(({ a, b }) => a !== null && b !== null);
-  const frame = () => {
-    wires.forEach(({ line, a, b }) => line.setAttribute("d", segment(box(a), box(b))));
-    if (performance.now() < until) requestAnimationFrame(frame);
-  };
-  frame();
-};
-const place = ({ x, y, w, h }) => ({ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
-const travel = (node, from) => node.animate([place(from), place(box(node))], { duration: span(MOVE), easing: EASE });
-const appear = (node, delay) =>
-  node.animate([{ opacity: 0, transform: "scale(.8)" }, { opacity: 1, transform: "scale(1)" }], {
-    duration: span(600),
-    delay: span(delay),
-    easing: EASE,
-    fill: "backwards",
-  });
-const vanish = (plane, ghost, from) => {
-  Object.assign(ghost.style, place(from), { pointerEvents: "none" });
-  ghost.classList.add("ghost");
-  plane.append(ghost);
-  ghost
-    .animate([{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(.85)" }], {
-      duration: span(500),
-      easing: EASE,
-      fill: "forwards",
-    })
-    .finished.then(() => ghost.remove());
-};
-const clamp = (low, high, value) => Math.min(high, Math.max(low, value));
-const camera = (plane) => ({ x: Number(plane.dataset.x), y: Number(plane.dataset.y), s: Number(plane.dataset.s) });
-const show = (plane, { x, y, s }) => {
-  const dx = canvas.clientWidth / 2 - x * s;
-  const dy = canvas.clientHeight / 2 - y * s;
-  const grid = GRID * s * Math.pow(2, Math.max(0, Math.ceil(Math.log2(11 / (GRID * s)))));
-  const scale = String(Math.pow(2, Math.round(Math.log2(s) * 8) / 8));
-  Object.assign(plane.dataset, { x: String(x), y: String(y), s: String(s) });
-  plane.style.transform = `translate(${dx}px, ${dy}px) scale(${s})`;
-  if (plane.style.getPropertyValue("--s") !== scale) plane.style.setProperty("--s", scale);
-  plane.classList.toggle("far", s < FAR + 0.05);
-  canvas.style.backgroundSize = `${grid}px ${grid}px`;
-  canvas.style.backgroundPosition = `${dx}px ${dy}px`;
-};
-const frame = (plane) => {
-  const boxes = [...plane.querySelectorAll(".node:not(.ghost)")].map(box);
-  const focus = box(plane.querySelector("[data-focus]"));
-  const left = Math.min(...boxes.map((b) => b.x));
-  const right = Math.max(...boxes.map((b) => b.x + b.w));
-  const top = Math.min(...boxes.map((b) => b.y));
-  const bottom = Math.max(...boxes.map((b) => b.y + b.h));
-  const s = clamp(
-    FAR,
-    1,
-    Math.min((canvas.clientWidth - 2 * PAD) / (right - left), (canvas.clientHeight - 2 * PAD) / (bottom - top)),
-  );
-  const reach = { x: (canvas.clientWidth / 2 - PAD) / s, y: (canvas.clientHeight / 2 - PAD) / s };
-  return {
-    x: clamp(focus.x + focus.w - reach.x, focus.x + reach.x, (left + right) / 2),
-    y: clamp(focus.y + focus.h - reach.y, focus.y + reach.y, (top + bottom) / 2),
-    s,
-  };
-};
-const fly = (plane, from, to) => {
-  const low = Math.min(from.s, to.s);
-  const apart = Math.max(
-    (Math.abs(to.x - from.x) * low) / canvas.clientWidth,
-    (Math.abs(to.y - from.y) * low) / canvas.clientHeight,
-  );
-  const rise = Math.max(0, apart - 0.5) / low;
-  const duration = span(Math.min(2400, MOVE + 350 * apart));
-  const start = performance.now();
-  canvas.dataset.flight = String(start);
-  const step = (now) => {
-    const t = duration === 0 ? 1 : Math.min(1, (now - start) / duration);
-    const eased = smooth(t);
-    show(plane, {
-      x: from.x + (to.x - from.x) * eased,
-      y: from.y + (to.y - from.y) * eased,
-      s: 1 / ((1 - eased) / from.s + eased / to.s + rise * Math.sin(Math.PI * t)),
-    });
-    if (t < 1 && canvas.dataset.flight === String(start)) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-};
-const swap = (next, selector) => {
-  const now = document.querySelector(selector);
-  const then = next.querySelector(selector);
-  if (now !== null && then !== null) now.replaceWith(document.adoptNode(then));
-};
-
-const go = (url, push) =>
-  fetch(url)
-    .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status)))))
-    .then((text) => {
-      const next = new DOMParser().parseFromString(text, "text/html");
-      const plane = document.querySelector(".plane");
-      const fresh = next.querySelector(".plane");
-      if (plane === null || fresh === null) return location.assign(url);
-      document
-        .getAnimations()
-        .filter((animation) => Number.isFinite(animation.effect.getComputedTiming().endTime))
-        .forEach((animation) => animation.finish());
-      plane.querySelectorAll(".ghost").forEach((ghost) => ghost.remove());
-      const was = new Map([...plane.querySelectorAll(".node, .spot")].map((node) => [node.dataset.key, { node, from: box(node) }]));
-      const drawn = new Set([...plane.querySelectorAll(".line")].map((line) => `${line.dataset.a} ${line.dataset.b}`));
-      const sized = plane.style.width === fresh.style.width && plane.style.height === fresh.style.height;
-      const before = camera(plane);
-      const playing = button() !== null && button().dataset.on === "1";
-      ["header .tabs", "header .named-views", ".tiles", ".trail", ".inspector", "main > .strip"].forEach((selector) => swap(next, selector));
-      if (playing && button() !== null) {
-        button().dataset.on = "1";
-        button().textContent = "❚❚ pause";
-      }
-      document.body.className = next.body.className;
-      document.title = next.title;
-      document.body.dataset.last = next.body.dataset.last;
-      plane.style.width = fresh.style.width;
-      plane.style.height = fresh.style.height;
-      plane.replaceChildren(...[...fresh.childNodes].map((child) => document.adoptNode(child)));
-      plane.dataset.spread = "";
-      if (push) history.pushState(null, "", url);
-      else history.replaceState(null, "", url);
-      const target = home(plane);
-      plane.querySelectorAll(".node, .spot").forEach((node) => {
-        const old = was.get(node.dataset.key);
-        if (old === undefined) appear(node, MOVE * 0.45);
-        else {
-          was.delete(node.dataset.key);
-          const now = box(node);
-          if (now.x !== old.from.x || now.y !== old.from.y || now.w !== old.from.w || now.h !== old.from.h) travel(node, old.from);
-        }
-      });
-      was.forEach(({ node, from }) => vanish(plane, node, from));
-      const fresher = [...plane.querySelectorAll(".line")].filter((line) => !drawn.has(`${line.dataset.a} ${line.dataset.b}`));
-      const reveal = { duration: span(500), delay: span(MOVE * 0.5), fill: "backwards" };
-      if (fresher.length > 120) plane.querySelector(".lines").animate([{ opacity: 0 }, { opacity: 1 }], reveal);
-      else fresher.forEach((line) => line.animate([{ opacity: 0 }, { opacity: 1 }], reveal));
-      if (sized) fly(plane, before, target);
-      else show(plane, target);
-      follow(plane, performance.now() + span(MOVE + 900) + 50);
-      if (range() !== null) scrubbing(plane);
-    })
-    .catch(() => location.assign(url));
-
-const mode = () => (document.body.classList.contains("log") ? "log" : "claim");
-const plain = (event) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-const whole = (plane) => {
-  const boxes = [...plane.querySelectorAll(".spot")].map(box);
-  const left = Math.min(...boxes.map((b) => b.x));
-  const right = Math.max(...boxes.map((b) => b.x + b.w));
-  const top = Math.min(...boxes.map((b) => b.y));
-  const bottom = Math.max(...boxes.map((b) => b.y + b.h));
-  return boxes.length === 0
-    ? { x: plane.offsetWidth / 2, y: plane.offsetHeight / 2, s: 1 }
-    : {
-        x: (left + right) / 2,
-        y: (top + bottom) / 2,
-        s: Math.min(1, (canvas.clientWidth - 2 * PAD) / (right - left), (canvas.clientHeight - 2 * PAD) / (bottom - top)),
-      };
-};
-const home = (plane) => (mode() === "log" ? whole(plane) : frame(plane));
-
-const range = () => document.querySelector(".scrub input");
-const button = () => document.querySelector(".scrub .play");
-const address = (at) => {
-  const url = new URL(location.href);
-  url.searchParams.set("at", at);
-  return url.pathname + url.search;
-};
-const pick = () => {
-  const plane = document.querySelector(".plane");
-  const set = plane.dataset.pick === undefined ? "" : plane.dataset.pick;
-  plane.classList.toggle("picking", set !== "");
-  plane.querySelectorAll(".spot").forEach((spot) => {
-    spot.classList.toggle("picked", set !== "" && spot.dataset.sets.split(" ").includes(set));
-  });
-  const lit = new Set([...plane.querySelectorAll(".spot.picked")].map((spot) => spot.dataset.key));
-  const lines = [...plane.querySelectorAll(".line")].map((line) => {
-    const ends = [lit.has(line.dataset.a), lit.has(line.dataset.b)];
-    const refuting = line.classList.contains("contradiction") && (ends[0] || ends[1]);
-    line.classList.toggle("lit", (ends[0] && ends[1]) || refuting);
-    return line;
-  });
-  const near = new Set(lines.filter((line) => line.classList.contains("lit")).flatMap((line) => [line.dataset.a, line.dataset.b]));
-  plane.querySelectorAll(".spot").forEach((spot) => spot.classList.toggle("near", near.has(spot.dataset.key) && !lit.has(spot.dataset.key)));
-  document.querySelectorAll(".tile").forEach((tile) => tile.classList.toggle("picked", tile.classList.contains(set)));
-};
-const spread = (plane) => {
-  const bundle = plane.querySelector(`.bundle[data-key="${CSS.escape(String(plane.dataset.spread))}"]`);
-  const keys = new Set(bundle === null ? [] : [bundle.dataset.key, ...bundle.dataset.members.split(" ")]);
-  plane.querySelectorAll(".bundle, .bundled, .tie").forEach((node) => {
-    node.classList.toggle("spread", keys.has(node.dataset.key) || keys.has(node.dataset.bundle));
-  });
-  return keys;
-};
-const stop = () => {
-  const play = button();
-  if (play !== null) {
-    play.dataset.on = "";
-    play.textContent = "▶ play";
-  }
-};
-const advance = () => {
-  const plane = document.querySelector(".plane");
-  const slider = range();
-  const play = button();
-  if (slider !== null && play.dataset.on === "1" && slider.value === plane.dataset.drawn) {
-    if (Number(slider.value) < Number(slider.max)) {
-      const stride = Math.max(1, Math.round((Number(slider.max) - Number(slider.min)) / (mode() === "log" ? 240 : 60)));
-      slider.value = String(Math.min(Number(slider.max), Number(slider.value) + stride));
-      sync();
-    } else stop();
-  }
-};
-const sync = () => {
-  const plane = document.querySelector(".plane");
-  const slider = range();
-  const at = slider === null ? plane.dataset.drawn : slider.value;
-  const idle = plane.dataset.drawing === plane.dataset.drawn && at !== plane.dataset.drawn;
-  if (mode() === "claim" && idle) {
-    plane.dataset.drawing = at;
-    go(address(at), false).then(() => setTimeout(advance, span(MOVE)));
-  }
-  if (mode() === "log" && idle) {
-    plane.dataset.drawing = at;
-    fetch(address(at))
-      .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status)))))
-      .then((text) => {
-        const next = new DOMParser().parseFromString(text, "text/html");
-        const keyed = new Map([...plane.querySelectorAll("[data-key]")].map((node) => [node.dataset.key, node]));
-        next.querySelectorAll(".plane [data-key]").forEach((fresh) => {
-          const old = keyed.get(fresh.dataset.key);
-          if (old !== undefined) {
-            old.setAttribute("class", fresh.getAttribute("class"));
-            if (fresh.dataset.sets !== undefined) old.dataset.sets = fresh.dataset.sets;
-            if (fresh.classList.contains("bundle")) old.replaceChildren(...[...fresh.childNodes].map((child) => document.adoptNode(child)));
-          }
-        });
-        spread(plane);
-        ["header .named-views", ".tiles", ".inspector", ".scrub .at"].forEach((selector) => swap(next, selector));
-        pick();
-        document.title = next.title;
-        history.replaceState(null, "", address(at));
-        plane.dataset.drawn = at;
-        setTimeout(advance, span(150));
-        sync();
-      })
-      .catch(() => location.assign(address(at)));
-  }
-};
-const start = () => {
-  const slider = range();
-  if (slider.value === slider.max) slider.value = slider.min;
-  button().dataset.on = "1";
-  button().textContent = "❚❚ pause";
-  sync();
-  advance();
-};
-const step = (by) => {
-  const slider = range();
-  stop();
-  slider.value = String(clamp(Number(slider.min), Number(slider.max), Number(slider.value) + by));
-  sync();
-};
-const scrubbing = (plane) => {
-  const slider = range();
-  Object.assign(plane.dataset, { drawn: slider.value, drawing: slider.value });
-  button().addEventListener("click", () => (button().dataset.on === "1" ? stop() : start()));
-  slider.addEventListener("input", () => {
-    stop();
-    sync();
-  });
-  document.querySelectorAll(".scrub [data-step]").forEach((stepper) =>
-    stepper.addEventListener("click", () => step(Number(stepper.dataset.step))),
-  );
-  pick();
-};
-
-const light = (key) => {
-  const plane = document.querySelector(".plane");
-  if (plane !== null) {
-    const wires = plane.querySelector(".lines");
-    plane.querySelectorAll(".beacon").forEach((node) => node.classList.remove("beacon"));
-    plane.querySelectorAll(`[data-key="${CSS.escape(key)}"]`).forEach((node) => node.classList.add("beacon"));
-    if (wires !== null) {
-      wires.classList.toggle("hovering", key !== "");
-      wires.querySelectorAll(".line").forEach((line) => line.classList.toggle("lit", line.dataset.a === key || line.dataset.b === key));
-    }
-  }
-};
-document.addEventListener("click", (event) => {
-  document.querySelectorAll("details.named-views[open]").forEach((menu) => {
-    if (!menu.contains(event.target)) menu.open = false;
-  });
-});
-
-document.querySelectorAll("section.levels input[name=level]").forEach((box) => {
-  box.addEventListener("change", () => box.form.requestSubmit());
-});
-
-const search = document.querySelector(".search input[name=q]");
-const found = document.createElement("div");
-found.className = "found";
-search.after(found);
-const hits = () => [...found.querySelectorAll(".hit")];
-const choose = (index) => hits().forEach((hit, at) => hit.classList.toggle("on", at === index));
-const open = (href) => {
-  found.replaceChildren();
-  search.blur();
-  if (canvas === null) location.assign(href);
-  else go(href, true);
-};
-const suggest = () => {
-  const text = search.value.trim();
-  const named = document.querySelector(".search input[name=view]").value;
-  if (text === "") found.replaceChildren();
-  else
-    fetch(`/?q=${encodeURIComponent(text)}&view=${encodeURIComponent(named)}`)
-      .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status)))))
-      .then((html) => {
-        const next = new DOMParser().parseFromString(html, "text/html");
-        const cards = [...next.querySelectorAll(".listing .items a.item")];
-        const heading = next.querySelector(".listing h1");
-        const all = document.createElement("div");
-        all.className = "all";
-        all.textContent = `${heading === null ? "" : heading.textContent} · Enter opens the first, and the search lists them all`;
-        if (search.value.trim() === text)
-          found.replaceChildren(
-            ...cards.slice(0, 8).map((card) => {
-              const hit = document.createElement("a");
-              hit.className = card.className.replace("item", "hit");
-              hit.href = card.getAttribute("href");
-              hit.innerHTML = card.innerHTML;
-              return hit;
-            }),
-            all,
-          );
-        choose(0);
-      })
-      .catch((error) => found.replaceChildren(Object.assign(document.createElement("div"), { className: "all", textContent: error.message })));
-};
-search.addEventListener("input", () => {
-  clearTimeout(Number(search.dataset.timer));
-  search.dataset.timer = String(setTimeout(suggest, 140));
-});
-search.addEventListener("keydown", (event) => {
-  const list = hits();
-  const at = list.findIndex((hit) => hit.classList.contains("on"));
-  const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-  if (by !== undefined && list.length > 0) {
-    event.preventDefault();
-    choose(clamp(0, list.length - 1, at + by));
-  } else if (event.key === "Enter" && at >= 0 && list.length > 0) {
-    event.preventDefault();
-    open(list[at].getAttribute("href"));
-  } else if (event.key === "Escape") {
-    found.replaceChildren();
-    search.blur();
-  }
-});
-search.addEventListener("blur", () => setTimeout(() => found.replaceChildren(), 200));
-found.addEventListener("pointerdown", (event) => {
-  const hit = event.target.closest(".hit");
-  if (hit !== null && plain(event)) {
-    event.preventDefault();
-    open(hit.getAttribute("href"));
-  }
-});
-document.addEventListener("keydown", (event) => {
-  if (event.key === "/" && event.target === document.body) {
-    event.preventDefault();
-    search.focus();
-    search.select();
-  }
-});
-
-document.addEventListener("pointerover", (event) => {
-  const row = event.target.closest(".inspector [data-key]");
-  if (row !== null) light(row.dataset.key);
-});
-document.addEventListener("pointerout", (event) => {
-  const row = event.target.closest(".inspector [data-key]");
-  if (row !== null) light("");
-});
-
-new EventSource("/events").addEventListener("message", (event) => {
-  if (event.data !== document.body.dataset.last) {
-    document.body.dataset.last = event.data;
-    const slider = range();
-    const following = slider === null || slider.value === slider.max;
-    if (canvas === null) location.reload();
-    else if (following) go(location.pathname + location.search, false);
-  }
-});
-
-if (canvas === null) {
-  document.addEventListener("click", (event) => {
-    const link = event.target.closest("a[data-claim]");
-    if (link !== null) link.style.viewTransitionName = "focus";
-  });
-  const items = document.querySelector(".items");
-  const order = document.querySelector(".order");
-  if (items !== null && order !== null) {
-    order.addEventListener("click", () => {
-      items.classList.toggle("newest");
-      order.textContent = items.classList.contains("newest") ? "newest first" : "oldest first";
-    });
-    document.addEventListener("keydown", (event) => {
-      const by = { ArrowDown: 1, ArrowUp: -1, j: 1, k: -1 }[event.key];
-      const rows = [...items.querySelectorAll(".item")];
-      const shown = items.classList.contains("newest") ? rows.toReversed() : rows;
-      const at = shown.findIndex((row) => row.classList.contains("on"));
-      if (event.target === document.body && by !== undefined && shown.length > 0) {
-        event.preventDefault();
-        const next = shown[clamp(0, shown.length - 1, at + by)];
-        shown.forEach((row) => row.classList.toggle("on", row === next));
-        next.scrollIntoView({ block: "nearest" });
-      } else if (event.target === document.body && event.key === "Enter" && at >= 0) {
-        location.assign(shown[at].getAttribute("href"));
-      }
-    });
-  }
-} else {
-  const plane = canvas.querySelector(".plane");
-  const peek = document.createElement("div");
-  peek.className = "peek";
-  peek.hidden = true;
-  canvas.append(peek);
-  show(plane, home(plane));
-  plane.dataset.pick = "";
-  if (range() !== null) scrubbing(plane);
-  if (mode() === "claim") {
-    plane.querySelectorAll(".node:not([data-focus])").forEach((node) => appear(node, 150));
-    const lines = plane.querySelector(".lines");
-    if (lines !== null) lines.animate([{ opacity: 0 }, { opacity: 1 }], { duration: span(500), delay: span(300), fill: "backwards" });
-    follow(plane, performance.now() + span(900) + 50);
-  }
-  document.addEventListener("click", (event) => {
-    const tile = event.target.closest(".tile");
-    const link = event.target.closest("a[href^='/claim/'], a[href^='/log']");
-    const url = link === null ? undefined : new URL(link.href);
-    const scrubbed = url !== undefined && mode() === "log" && url.pathname === "/log" && url.searchParams.has("at");
-    if (plain(event) && tile !== null && mode() === "log") {
-      event.preventDefault();
-      const set = tile.classList[1];
-      plane.dataset.pick = plane.dataset.pick === set ? "" : set;
-      pick();
-    } else if (plain(event) && scrubbed) {
-      event.preventDefault();
-      stop();
-      range().value = url.searchParams.get("at");
-      sync();
-    } else if (plain(event) && link !== null) {
-      event.preventDefault();
-      const slider = range();
-      const behind = slider !== null && slider.value !== slider.max && !url.searchParams.has("at");
-      if (behind) url.searchParams.set("at", slider.value);
-      stop();
-      go(url.pathname + url.search, true);
-    }
-  });
-  document.addEventListener("keydown", (event) => {
-    const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-    if (range() !== null && event.target === document.body && by !== undefined) step(by);
-  });
-  window.addEventListener("popstate", () => {
-    stop();
-    go(location.pathname + location.search, false);
-  });
-  document.addEventListener("keydown", (event) => {
-    const by = { j: 1, k: -1 }[event.key];
-    const rows = [...document.querySelectorAll(".inspector .row, .inspector .tree .twig[data-key]")].filter(
-      (row) => row.offsetParent !== null,
-    );
-    const at = rows.findIndex((row) => row.classList.contains("on"));
-    if (event.target === document.body && by !== undefined && rows.length > 0) {
-      const next = rows[clamp(0, rows.length - 1, at + by)];
-      rows.forEach((row) => row.classList.toggle("on", row === next));
-      next.scrollIntoView({ block: "nearest" });
-      light(next.dataset.key);
-    } else if (event.target === document.body && event.key === "Enter" && at >= 0) {
-      stop();
-      go(rows[at].getAttribute("href"), true);
-    }
-  });
-  canvas.addEventListener("pointerdown", (down) => {
-    if (down.target.closest("a") !== null) return;
-    canvas.dataset.flight = "";
-    const start = camera(plane);
-    const move = (event) =>
-      show(plane, {
-        x: start.x - (event.clientX - down.clientX) / start.s,
-        y: start.y - (event.clientY - down.clientY) / start.s,
-        s: start.s,
-      });
-    canvas.setPointerCapture(down.pointerId);
-    canvas.addEventListener("pointermove", move);
-    canvas.addEventListener("lostpointercapture", () => canvas.removeEventListener("pointermove", move), { once: true });
-  });
-  canvas.addEventListener(
-    "wheel",
-    (event) => {
-      event.preventDefault();
-      canvas.dataset.flight = "";
-      const now = camera(plane);
-      const unit = [1, 16, canvas.clientHeight][event.deltaMode];
-      const bounds = canvas.getBoundingClientRect();
-      const px = event.clientX - bounds.left - canvas.clientWidth / 2;
-      const py = event.clientY - bounds.top - canvas.clientHeight / 2;
-      const s = event.ctrlKey
-        ? clamp(Math.min(FAR / 2, whole(plane).s * 0.8), NEAR, now.s * Math.exp(-clamp(-25, 25, event.deltaY * unit) * 0.01))
-        : now.s;
-      show(
-        plane,
-        event.ctrlKey
-          ? { x: now.x + px / now.s - px / s, y: now.y + py / now.s - py / s, s }
-          : { x: now.x + (event.deltaX * unit) / s, y: now.y + (event.deltaY * unit) / s, s },
-      );
-    },
-    { passive: false },
-  );
-  canvas.addEventListener("dblclick", (event) => {
-    if (event.target.closest("a") === null) fly(plane, camera(plane), home(plane));
-  });
-  window.addEventListener("resize", () => show(plane, camera(plane)));
-  canvas.addEventListener("pointerover", (event) => {
-    const node = event.target.closest(".node[data-key], .spot[data-key]");
-    const wires = canvas.querySelector(".lines");
-    const said = event.target.closest(".spot[data-peek]");
-    peek.hidden = said === null;
-    if (said !== null) {
-      const at = said.getBoundingClientRect();
-      const room = canvas.getBoundingClientRect();
-      peek.textContent = said.dataset.peek;
-      peek.style.left = `${clamp(0, room.width - 320, at.left - room.left)}px`;
-      peek.style.top = `${at.bottom - room.top + 6}px`;
-    }
-    clearTimeout(Number(plane.dataset.closing));
-    if (node !== null && node.classList.contains("bundle")) plane.dataset.spread = node.dataset.key;
-    const keys = spread(plane);
-    if (keys.size > 0 && (node === null || !keys.has(node.dataset.key))) {
-      plane.dataset.closing = String(
-        setTimeout(() => {
-          plane.dataset.spread = "";
-          spread(plane);
-        }, 900),
-      );
-    }
-    if (node !== null && wires !== null) {
-      const lit = node.classList.contains("bundle") ? keys : new Set([node.dataset.key]);
-      wires.classList.add("hovering");
-      wires.querySelectorAll(".line").forEach((line) => {
-        line.classList.toggle("lit", lit.has(line.dataset.a) || lit.has(line.dataset.b));
-      });
-    }
-  });
-  canvas.addEventListener("pointerout", (event) => {
-    const wires = canvas.querySelector(".lines");
-    if (event.target.closest(".spot") !== null) peek.hidden = true;
-    if (event.target.closest(".node, .spot") !== null && wires !== null) wires.classList.remove("hovering");
-  });
-}
-"#;
 
 const CSS: &str = include_str!("wui/style.css");

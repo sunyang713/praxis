@@ -832,18 +832,20 @@ pub fn page(moment: &Moment<'_>) -> (String, AnyView) {
                 " › "
                 <b>"the graph"</b>
             </nav>
-            <div class="canvas">
-                <div
-                    class=format!("plane{}", world.dense())
-                    style=format!("width:{w}px;height:{h}px")
-                >
-                    <svg class="lines" width=w height=h viewBox=format!("0 0 {w} {h}")>
-                        <defs>{markers(&TONES)}</defs>
-                        {paths}
-                    </svg>
-                    {spots}
-                </div>
-            </div>
+            {
+                let plane = format!("plane{}", world.dense());
+                view! {
+                    <praxis_islands::Canvas>
+                        <div class=plane style=format!("width:{w}px;height:{h}px")>
+                            <svg class="lines" width=w height=h viewBox=format!("0 0 {w} {h}")>
+                                <defs>{markers(&TONES)}</defs>
+                                {paths}
+                            </svg>
+                            {spots}
+                        </div>
+                    </praxis_islands::Canvas>
+                }
+            }
             <div class="strip">
                 <div class="scrub">
                     <button type="button" data-step="-1" title="the action before">

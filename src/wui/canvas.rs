@@ -965,19 +965,21 @@ pub fn timed(
                 {crumbs}
                 <b>{label.clone()}</b>
             </nav>
-            <div class="canvas">
-                <div
-                    class=format!("plane{}", world.dense())
-                    style=format!("width:{w}px;height:{h}px")
-                >
-                    {dots}
-                    <svg class="lines" width=w height=h viewBox=format!("0 0 {w} {h}")>
-                        <defs>{markers(&TONES)}</defs>
-                        {paths}
-                    </svg>
-                    {cards}
-                </div>
-            </div>
+            {
+                let plane = format!("plane{}", world.dense());
+                view! {
+                    <praxis_islands::Canvas>
+                        <div class=plane style=format!("width:{w}px;height:{h}px")>
+                            {dots}
+                            <svg class="lines" width=w height=h viewBox=format!("0 0 {w} {h}")>
+                                <defs>{markers(&TONES)}</defs>
+                                {paths}
+                            </svg>
+                            {cards}
+                        </div>
+                    </praxis_islands::Canvas>
+                }
+            }
             <div class="strip">
                 <div class="scrub">
                     <button type="button" data-step="-1" title="the action before">

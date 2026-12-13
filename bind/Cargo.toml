@@ -1,0 +1,12 @@
+[package]
+name = "praxis-bind"
+edition = "2024"
+license = "AGPL-3.0-only"
+
+[[bin]]
+name = "bind"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+wasm-bindgen-cli-support = "=0.2.130"
