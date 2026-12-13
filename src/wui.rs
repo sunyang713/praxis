@@ -813,26 +813,28 @@ const KEPT: usize = 16;
 fn keeper() -> Sender<Kept> {
     let (asks, asked) = channel();
     thread::spawn(move || {
-        asked.iter().try_fold(
-            Vec::new(),
-            |kept: Vec<(Box<Basis>, Arc<View>)>, message| match message {
-                Kept::Find(basis, answer) => answer
-                    .send(
-                        kept.iter()
-                            .find(|(known, _)| *known == basis)
-                            .map(|(_, view)| Arc::clone(view)),
-                    )
-                    .map(|()| kept),
-                Kept::Keep(basis, view) => {
-                    let rest: Vec<(Box<Basis>, Arc<View>)> = kept
-                        .into_iter()
-                        .filter(|(known, _)| *known != basis)
-                        .take(KEPT - 1)
-                        .collect();
-                    Ok(std::iter::once((basis, view)).chain(rest).collect())
-                }
-            },
-        )
+        asked
+            .iter()
+            .try_fold(
+                Vec::new(),
+                |kept: Vec<(Box<Basis>, Arc<View>)>, message| match message {
+                    Kept::Find(basis, answer) => answer
+                        .send(
+                            kept.iter()
+                                .find(|(known, _)| *known == basis)
+                                .map(|(_, view)| Arc::clone(view)),
+                        )
+                        .map(|()| kept),
+                    Kept::Keep(basis, view) => {
+                        let rest: Vec<(Box<Basis>, Arc<View>)> = kept
+                            .into_iter()
+                            .filter(|(known, _)| *known != basis)
+                            .take(KEPT - 1)
+                            .collect();
+                        Ok(std::iter::once((basis, view)).chain(rest).collect())
+                    }
+                },
+            )
     });
     asks
 }
