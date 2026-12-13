@@ -1,21 +1,19 @@
 # The fields Praxis draws on
 
-Praxis takes one part from each of several fields, and none of the fields contains Praxis whole. A claim is a proposition, as in logic, and a machine's run proves the claim, as a program proves its type. The accepted claims are a least fixpoint, as in logic programming, and each claim keeps its reasons, as in truth maintenance. An agent's loops are feedback loops, as in cybernetics. A signed action is a statement that a key says, as in the logic of authentication, and the log is a journal from which every state is derived, as in double-entry bookkeeping. This page names each field, the part that Praxis takes from it, and its sources. Each quotation below was read on the page that it cites. [Prior art](27-prior-art.md) gives the results from engineering that the design uses.
+Praxis takes one part from each of several fields, and none of the fields contains Praxis whole. A claim is a proposition, as in logic, and a machine's run proves the claim, as a program proves its type. The accepted claims are a least fixpoint, as in logic programming, and each claim keeps its reasons, as in truth maintenance. An agent's loops are feedback loops, as in cybernetics. A signed action is a statement that a key says, as in the logic of authentication, the log is a journal from which every state is derived, as in double-entry bookkeeping, and two agents need no coordination to agree, as in the theory of distributed systems. This page names each field, the part that Praxis takes from it, and its sources, and [SPEC](../SPEC.md) cites each source where the design uses it. Each quotation below was read on the page that it cites.
 
-```mermaid
-flowchart LR
-  accTitle: Each field and the part of Praxis that it gives
-  types[/"logic and type theory"/] -->|"a proof is a program"| machine[/"a machine proves a claim"/]
-  lp[/"logic programming"/] -->|"the least fixpoint"| accepted[/"what is accepted"/]
-  tms[/"truth maintenance"/] -->|"reasons and nogoods"| derived[/"derived claims and NOTs"/]
-  cyb[/"cybernetics"/] -->|"feedback"| loops[/"the four loops"/]
-  acts[/"speech acts"/] -->|"directions of fit"| loops
-  trust[/"authentication logic"/] -->|"a key says"| view[/"each agent's view"/]
-  data[/"provenance and replication"/] -->|"why, and union"| log[/"the log"/]
-  books[/"bookkeeping"/] -->|"a journal of entries"| log
-```
-
-Each parallelogram on the left is a field, and each on the right is a part of Praxis. Each arrow is labeled with what the field gives. The diagram is drawn by hand.
+| Field | What the field gives | The part of Praxis |
+|---|---|---|
+| [Logic and type theory](#logic-and-type-theory) | A proof is a program | A machine proves a claim |
+| [Logic programming](#logic-programming-and-fixpoints) | Horn clauses, and the least fixpoint | Claims with premises, and what is accepted |
+| [Truth maintenance](#truth-maintenance) | Reasons and nogoods | Derived claims and NOTs |
+| [Cybernetics and control](#cybernetics-and-control) | Feedback | The four loops |
+| [Speech acts](#speech-acts) | Directions of fit | An assignment and a `sign` |
+| [Authentication and trust](#authentication-and-trust) | What a key says | Each agent's view |
+| [Provenance](#provenance-and-content-addressing) | Why an answer holds, and `wasRevisionOf` | Provenance, and revisions |
+| [Distributed systems](#distributed-systems) | Monotonic logic, replicated sets, and leases | A view with no coordination, a merge, and the lease |
+| [Standards](#standards) | POSIX `test`, and SSH signatures | A machine's exit, and an action's signature |
+| [Bookkeeping and organizations](#bookkeeping-and-organizations) | A journal of entries | The log |
 
 ## Logic and type theory
 
@@ -25,15 +23,21 @@ Martin-Löf reads a proposition as a task: among the readings of a ∈ A, "A is 
 
 A checker can decide whether a text is a proof of a statement, although no procedure decides whether every statement has a proof. Barendregt and Wiedijk write that "although provability is undecidable, being a proof of a given statement is decidable", and name the de Bruijn criterion for a system whose proofs "a small program" can check independently ([Barendregt and Wiedijk, "The challenge of computer mathematics"](https://doi.org/10.1098/rsta.2005.1650), preprint pp. 11–12). [Pollack](https://www.brics.dk/RS/97/18/BRICS-RS-97-18.pdf) adds the limit: a checker certifies that a proof is valid, and no checker certifies that a statement says what its author meant. So Praxis checks each run and signature, and each agent chooses the machines that it trusts to mean what their claims say.
 
+[Turing's "On Computable Numbers"](https://doi.org/10.1112/plms/s2-42.1.230) implies that whether a machine ever ends cannot be decided in general, so the agent that runs a machine sets the run's time limit.
+
 ## Logic programming and fixpoints
 
-A claim with premises is a Horn clause, and a NOT is a goal clause, a clause with no conclusion ([SPEC's Horn clauses](../SPEC.md#horn-clauses)). Van Emden and Kowalski gave the meaning of such a program as a fixpoint: "the input-output relation which is the minimal fixpoint of a transformation associated with the program" ([van Emden and Kowalski, "The Semantics of Predicate Logic as a Programming Language"](https://doi.org/10.1145/321978.321991), p. 733). The accepted claims of a view are that least set: a claim is in it when a trusted machine proved it, or when it is the conclusion of a claim in the set whose premises are all in the set. Tarski's fixpoint theorem guarantees that such a least set exists for every increasing function on a complete lattice ([Tarski, "A lattice-theoretical fixpoint theorem and its applications"](https://doi.org/10.2140/pjm.1955.5.285), p. 286).
+A claim with premises has the shape of a Horn clause, the rule of Prolog and Datalog ([SPEC's Horn clauses](../SPEC.md#horn-clauses)). The premises of one claim form an AND, and several claims with the same conclusion form an OR. A claim with premises and no conclusion is a goal clause, as `:- a, b.` is in Datalog, and Praxis calls such a claim a NOT. Prolog takes a rule as given, but Praxis takes a claim with premises as a claim to prove: a machine proves it before it gives its conclusion, because a claim with premises can be untrue, and one that counted with no proof would let any agent have any conclusion derived.
+
+Van Emden and Kowalski gave the meaning of such a program as a fixpoint: "the input-output relation which is the minimal fixpoint of a transformation associated with the program" ([van Emden and Kowalski, "The Semantics of Predicate Logic as a Programming Language"](https://doi.org/10.1145/321978.321991), p. 733). The accepted claims of a view are that least set: a claim is in it when a trusted machine proved it, or when it is the conclusion of a claim in the set whose premises are all in the set. Tarski's fixpoint theorem guarantees that such a least set exists for every increasing function on a complete lattice ([Tarski, "A lattice-theoretical fixpoint theorem and its applications"](https://doi.org/10.2140/pjm.1955.5.285), p. 286).
 
 Argumentation theory has the same shape. Dung defines an argumentation framework as "a pair AF = ⟨AR, attacks⟩", and its grounded extension is "the least fixed point" of the framework's function ([Dung, "On the acceptability of arguments"](https://doi.org/10.1016/0004-3702(94)00041-X), pp. 326, 329). A NOT whose premises are all accepted corresponds to an attack that succeeds, and the view reads a contradiction.
 
 ## Truth maintenance
 
-A truth maintenance system records the reason for each belief, so that a program can withdraw the belief when the reason fails ([Doyle's truth maintenance system](https://dspace.mit.edu/handle/1721.1/5733), as [Prior art](27-prior-art.md#logic-programming-and-truth-maintenance) quotes it). De Kleer's assumption-based system keeps, for each belief, the sets of assumptions under which it holds, and records each set that leads to a contradiction as a nogood ([de Kleer, "An Assumption-based TMS"](https://www.dekleer.org/Publications/An%20Assumption-Based%20TMS.pdf)). In Praxis, a claim with premises is the reason for its conclusion, a derived claim stops being derived when a premise is revised, and a NOT is a nogood: the claims that it names cannot all be accepted without a contradiction.
+[Doyle's truth maintenance system](https://dspace.mit.edu/handle/1721.1/5733) serves reasoning programs that must "revise their beliefs when discoveries contradict these assumptions", and serves them "by recording and maintaining the reasons for program beliefs". [Lecture notes on the field](https://cis.temple.edu/~giorgio/cis587/readings/tms.html) say "A justification node has inputs from sentence nodes, its premises or justifiers, and has output to a sentence node, its conclusion or justificand." A claim with premises stands where that field has a justification, and a `sign` of exit 0 that counts in the agent's view stands where that field has a belief at the base.
+
+De Kleer's assumption-based system keeps, for each belief, the sets of assumptions under which it holds, and records each set that leads to a contradiction as a nogood ([de Kleer, "An Assumption-based TMS"](https://www.dekleer.org/Publications/An%20Assumption-Based%20TMS.pdf)). In Praxis, a derived claim stops being derived when a premise is revised, and a NOT is a nogood: the claims that it names cannot all be accepted without a contradiction.
 
 ## Cybernetics and control
 
@@ -41,7 +45,7 @@ Wiener named the field in 1948 for the study of control and communication in the
 
 Conant and Ashby proved that "any regulator that is maximally both successful and simple *must* be isomorphic with the system being regulated" ([Conant and Ashby, "Every good regulator of a system must be a model of that system"](http://pespmc1.vub.ac.be/books/Conant_Ashby.pdf), p. 89). A store is such a model: its claims state what is so, its machines report on the world, and its agents act where a claim is not accepted. Ashby's law of requisite variety bounds what the model can govern, "only variety in R can force down the variety due to D" ([Ashby, *An Introduction to Cybernetics*](http://pespmc1.vub.ac.be/books/IntroCyb.pdf), p. 207): a store governs only what its claims can state.
 
-The four loops of Praxis have the form that control engineering gives a controller. Burns and his coauthors describe the loop at the center of Borg, Omega, and Kubernetes: "it compares a desired state … against the observed state …, and takes actions to converge the observed and desired states" ([Burns et al., "Borg, Omega, and Kubernetes"](https://doi.org/10.1145/2890784), *ACM Queue* printing, p. 82). SPEC's loop "takes what is wanted of the relation, less what is there, and writes the rest" ([Reconciliation: the four loops](../SPEC.md#reconciliation-the-four-loops)). The same loop appears in psychology as Miller, Galanter, and Pribram's Test-Operate-Test-Exit unit, which acts until what is wanted and what is there agree ([*Plans and the Structure of Behavior*](https://archive.org/details/plansstructureof00mill), chapter 2), and in quality control as Shewhart's three steps, specification, production, and inspection, drawn as a circle ([Shewhart, *Statistical Method from the Viewpoint of Quality Control*](http://hdl.handle.net/10263/6845), p. 45). [The four loops](13-four-loops.md) describes each loop of Praxis.
+The four loops of Praxis have the form that control engineering gives a controller. Burns and his coauthors describe the loop at the center of Borg, Omega, and Kubernetes: "it compares a desired state … against the observed state …, and takes actions to converge the observed and desired states" ([Burns et al., "Borg, Omega, and Kubernetes"](https://doi.org/10.1145/2890784), *ACM Queue* printing, p. 82). SPEC's loop "takes what is wanted of the relation, less what is there, and writes the rest" ([SPEC's reconciliation](../SPEC.md#reconciliation-the-four-loops)). The same loop appears in psychology as Miller, Galanter, and Pribram's Test-Operate-Test-Exit unit, which acts until what is wanted and what is there agree ([*Plans and the Structure of Behavior*](https://archive.org/details/plansstructureof00mill), chapter 2), and in quality control as Shewhart's three steps, specification, production, and inspection, drawn as a circle ([Shewhart, *Statistical Method from the Viewpoint of Quality Control*](http://hdl.handle.net/10263/6845), p. 45). [The four loops](13-four-loops.md) describes each loop of Praxis.
 
 Pask's conversation theory gives the check that ingesting a document uses. An explanation is accepted "if, and only if, an explanation of P and Q can also be derived from the explanation of T", the "necessary cyclicity or 'getting back' property" ([Pask, "Conversational Techniques in the Study and Practice of Education"](https://doi.org/10.1111/j.2044-8279.1976.tb02981.x), p. 16). [Ingesting a document](09-ingest.md) proves both that the document gives each proposition and that the propositions give the document.
 
@@ -55,11 +59,29 @@ Every action of a store is signed by a key, and a signature shows who asserts an
 
 Blaze, Feigenbaum, and Lacy argue for "local control of trust relationships", which avoids "a globally known, monolithic hierarchy of "certifying authorities"" ([Blaze, Feigenbaum, and Lacy, "Decentralized Trust Management"](https://doi.org/10.1109/SECPRI.1996.502679), p. 165). Praxis has no authority above the agents: each agent's view is a function of the log and of the machines and keys that the agent trusts, and two agents can read one log differently.
 
-## Provenance and replicated data
+## Provenance and content addressing
 
 Green, Karvounarakis, and Tannen show that the provenance of a query's answer, why each answer holds, is one algebra over many kinds of database, and extend it "to datalog queries by considering semirings with fixed points" ([Green, Karvounarakis, and Tannen, "Provenance Semirings"](https://doi.org/10.1145/1265530.1265535), p. 1). An accepted claim's provenance in Praxis is the claims that derive it, down to the claims that a machine proved.
 
-A store's log is a set of actions, and a merge of two stores is their union ([SPEC](../SPEC.md)). Shapiro and his coauthors define a conflict-free replicated data type by the property that "correct replicas that have delivered the same updates have equivalent state", which holds when the merge is "commutative", "idempotent", and "associative" ([Shapiro et al., "Conflict-free Replicated Data Types"](https://doi.org/10.1007/978-3-642-24550-3_29), p. 4). A union of sets has all three properties, so two agents that hold the same actions hold the same log.
+A claim is named by its content, so a change to a claim is a new claim. An entry, a claim or an action, is its bytes, and its id is the SHA-256 of those bytes, with no header added. A commit's claim is the bytes that git hashes for the commit, which begin with the header that [Pro Git](https://git-scm.com/book/en/v2/Git-Internals-Git-Objects) describes as the object's type, "a space followed by the size in bytes of the content", and "a final null byte", so in a repository that uses SHA-256 the claim's id is the commit's hash.
+
+A `revise` action names a revision and each claim that it revises, after `wasRevisionOf` in [W3C's PROV data model](https://www.w3.org/TR/prov-dm/#concept-revision), where "A revision is a derivation for which the resulting entity is a revised version of some original." The earlier claim keeps its `sign` actions, so a `sign` of exit 0 on a claim about commit A stays true of commit A.
+
+## Distributed systems
+
+Praxis reads a store with no coordination among the agents that write to it. Accepted is built of AND and OR alone, so a new `sign` that counts never makes an accepted claim not accepted, and no view depends on the order in which machines ran or in which actions were written. The CALM theorem, in [Hellerstein and Alvaro's statement](https://arxiv.org/abs/1901.01930), gives the general form: "the programs that have consistent, coordination-free distributed implementations are exactly the programs that can be expressed in monotonic logic". The order of the `sign` actions changes when an answer is known and how much work it costs, and never what the answer is.
+
+A store's log is a set of actions, and a merge of two stores is their union. Shapiro and his coauthors define a conflict-free replicated data type by the property that "correct replicas that have delivered the same updates have equivalent state", which holds when the merge is "commutative", "idempotent", and "associative" ([Shapiro et al., "Conflict-free Replicated Data Types"](https://doi.org/10.1007/978-3-642-24550-3_29), p. 4). A union of sets has all three properties, so two agents that hold the same actions hold the same log.
+
+An agent takes a lease, a lock on one claim and one machine, before it works, so that two agents do not do the same work twice. [Alpern and Schneider](https://doi.org/10.1016/0020-0190(85)90056-0) showed that every property of a system is the intersection of a safety property, that nothing bad happens, and a liveness property, that something good eventually happens. The lease's safety, one agent at a time on one claim for one machine, needs no clock: the agent receives a fencing token each time it takes a lease, and the resource that the agent changes checks the token. [Kleppmann](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html) describes a fencing token as "simply a number that increases (e.g. incremented by the lock service)".
+
+The lease's liveness, doing again the work of an agent that died, needs a failure detector, a means of detecting that the agent that holds the lease has died, in the sense of [Chandra and Toueg](https://doi.org/10.1145/226643.226647). On one host the kernel detects when a process ends, so the detector is exact. Between hosts no detector is exact: [Fischer, Lynch, and Paterson](https://doi.org/10.1145/3149.214121) showed that, with no bound on how long a step or a message takes, every protocol for agreement can fail to end, even with one faulty process. Under the partial synchrony of [Dwork, Lynch, and Stockmeyer](https://doi.org/10.1145/42282.42283), a period with no word from the agent that holds the lease is taken as that agent's death. SPEC's lease between hosts, not yet built, is therefore a lock granted for a period, as in [Gray and Cheriton](https://doi.org/10.1145/74850.74870) and in [NFSv4](https://www.rfc-editor.org/rfc/rfc7530#section-9.5), whose specification states "The purpose of a lease is to allow a server to remove stale locks that are held by a client that has crashed or is otherwise unreachable".
+
+## Standards
+
+A machine's exit codes are those of `test`, for which [POSIX](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/test.html) states "The following exit values shall be returned": 0, "expression evaluated to true"; 1, "expression evaluated to false or expression was missing"; and more than 1, "An error occurred". An exit above 1 gives nothing to sign.
+
+Every action carries an SSH signature in the namespace `praxis`, the signature that [`ssh-keygen -Y sign`](https://man.openbsd.org/ssh-keygen.1) makes. The manual describes `ssh-keygen -Y sign` as "Cryptographically sign a file or some data using an SSH key".
 
 ## Bookkeeping and organizations
 

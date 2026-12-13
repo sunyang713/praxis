@@ -297,7 +297,7 @@ A second run under a second key is a check that does not rest on believing the f
 | A lock held by the agent's process and the run that it starts | On the store's host | When both have ended, as the kernel sees |
 | A lock held for a period | On hosts that share the store | When the period passes with no renewal |
 
-The log never checks a lease, and accepted reads none: the lease serves planning only. [Prior art](27-prior-art.md#leases-and-failure-detection) gives the results from distributed systems that the lease uses.
+The log never checks a lease, and accepted reads none: the lease serves planning only. [The fields Praxis draws on](28-fields.md#distributed-systems) gives the results from distributed systems that the lease uses.
 
 ## When a loop runs
 
