@@ -243,7 +243,7 @@ pub fn main(args: &[String]) -> ExitCode {
         let folders: Vec<PathBuf> = chosen.into_iter().map(|(_, folder)| folder).collect();
         if let Some(target) = &options.page {
             let [store] = folders.as_slice() else {
-                return Err("--page prints a page of one store: give one --store".into());
+                return Err("--page prints a page of one store: name one --store".into());
             };
             let served = Served {
                 store: store.clone(),

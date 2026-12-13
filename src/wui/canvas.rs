@@ -597,12 +597,12 @@ pub fn timed(
         let one = entry.premises.len() == 1;
         let sentence = match (&entry.conclusion, one) {
             (Some(conclusion), true) => format!(
-                "{joined} gives {}: {}",
+                "{joined} implies {}: {}",
                 crate::label(read, conclusion),
                 said(read, conclusion)
             ),
             (Some(conclusion), false) => format!(
-                "{joined} give {}: {}",
+                "{joined} imply {}: {}",
                 crate::label(read, conclusion),
                 said(read, conclusion)
             ),

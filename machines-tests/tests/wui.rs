@@ -137,7 +137,7 @@ fn the_levels_page_counts_the_sets_that_level_check_lists() {
     );
     assert!(
         after.contains("libexec/praxis/level\" --store ") && after.contains(" 1 2 3</code>"),
-        "the page gives the command for the levels chosen: {after}"
+        "the page shows the command for the levels chosen: {after}"
     );
     assert!(
         first.contains(r#"name="level" value="2" checked"#)
