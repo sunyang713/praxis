@@ -40,7 +40,7 @@ Each writing command takes `--store DIR` and `--key FILE`, and prints the id of 
 | `praxis claim --premise <claim>...` | A NOT: a claim that its premises are not all true |
 | `praxis revise <claim> --revises <claim>...` | A revision: the first claim, which is in the store, revises the claims named after `--revises` |
 | `praxis revise --machine <file> --revises <machine>...` | A revision of a machine, by which the earlier machine's assignments apply to the new machine |
-| `praxis assign <claim> <machine file or hash>` | An assignment: the machine is to run on the claim and on each revision of the claim |
+| `praxis assign <claim> [<machine file or hash>]` | An assignment: the machine, or with none named your own machine, is to run on the claim and on each revision of the claim |
 | `praxis withdraw <assign action>...` | The end of the assignments that the named `assign` actions made |
 
 Writing a claim already in the store writes nothing and prints that claim's id, since the same statement, premises, and conclusion are the same claim. Put `--` before a statement that begins with `-`, as in `praxis claim -- "-40 is where Celsius meets Fahrenheit"`. `praxis` refuses any other argument that begins with `-` and names no option, with the line `no option` and the argument.
@@ -54,7 +54,7 @@ praxis revise px-5 --revises px-1
 
 `praxis revise` refuses a revision that is not a claim in the store with the line `no claim` and the name, and writes nothing. It writes nothing else: a claim that names a revised claim still names it, and is no longer derived through it, until an agent writes the claim's propagated revision and the `revise` in which the propagated revision revises the claim, by hand or with [`propagate-claim` and `propagate-revise`](#propagate-claim-and-propagate-revise). A machine revises only machines that an assignment, a `sign`, or a revision of the store already names, each named by its hash or by the first digits of the hash that no other such machine shares. After a revision of a machine, each of your named views that has both the earlier machine and your key also has the revision.
 
-`praxis assign` names a machine by its file, whose bytes the command then copies into the store, or by the 64 digits of its hash when it is your own machine or its bytes are in the store. `praxis withdraw` names an action by its id or by the first digits of the id that no other action shares.
+`praxis assign` names a machine by its file, whose bytes the command then copies into the store, or by the 64 digits of its hash when its bytes are in the store. With no machine named, it assigns your own machine, the machine that asks you. `praxis withdraw` names an action by its id or by the first digits of the id that no other action shares.
 
 ## Working
 
