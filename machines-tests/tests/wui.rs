@@ -76,8 +76,8 @@ fn the_manual_of_praxis_wui_names_the_levels_page_and_the_named_view_in_the_addr
         .collect::<Vec<_>>()
         .join(" ");
     [
-        "usage: praxis wui [--store DIR]... [--example DIR]... [--key FILE] [--port PORT] \
-         [--page TARGET] [--site DIR]",
+        "usage: praxis wui [--store DIR]... [--key FILE] [--port PORT] [--page TARGET] \
+         [--site DIR]",
         "With --site DIR",
         "a menu at the top of each page links to the same page of each other store",
         "the claims, the sources, the graph, the work, and the levels",
@@ -172,16 +172,12 @@ fn praxis_wui_site_writes_a_file_for_each_page_that_a_page_links_to() {
     .for_each(|statement| {
         assert!(ran(&made, "praxis", &["claim", statement]).status.success());
     });
-    let wrote = ran(
-        &made,
-        "praxis",
-        &["wui", "--site", "site", "--example", "."],
-    );
+    let wrote = ran(&made, "praxis", &["wui", "--site", "site", "--store", "."]);
     assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
     assert!(
         String::from_utf8(wrote.stdout)
             .unwrap()
-            .contains("praxis wui: example: praxis-wui-site: "),
+            .contains("praxis wui: praxis-wui-site: "),
         "the command prints the count of pages of each store"
     );
     let site = made.home.join("site");
@@ -199,8 +195,8 @@ fn praxis_wui_site_writes_a_file_for_each_page_that_a_page_links_to() {
         "each page names the store's folder as the base of its links"
     );
     assert!(
-        claims.contains("<b>example: praxis-wui-site</b>"),
-        "a store given with --example is named as an example: {claims}"
+        claims.contains("<b>praxis-wui-site</b>"),
+        "a page names its store by the folder's name: {claims}"
     );
     [&claims, &claim].iter().for_each(|page| {
         assert!(
@@ -220,20 +216,12 @@ fn praxis_wui_site_writes_a_file_for_each_page_that_a_page_links_to() {
     });
     assert!(site.join("wui").join("praxis_islands_bg.wasm").is_file());
     assert!(
-        ran(
-            &made,
-            "praxis",
-            &["wui", "--site", "site", "--example", "."]
-        )
-        .status
-        .success(),
+        ran(&made, "praxis", &["wui", "--site", "site", "--store", "."])
+            .status
+            .success(),
         "a second run replaces the folder that the first wrote"
     );
-    let refused = ran(
-        &made,
-        "praxis",
-        &["wui", "--site", ".ssh", "--example", "."],
-    );
+    let refused = ran(&made, "praxis", &["wui", "--site", ".ssh", "--store", "."]);
     assert_eq!(refused.status.code(), Some(1), "{refused:?}");
     assert!(
         String::from_utf8(refused.stderr)

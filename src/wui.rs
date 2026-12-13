@@ -100,7 +100,6 @@ enum Kept {
 #[derive(Clone, Debug, Default)]
 struct Options {
     stores: Vec<String>,
-    examples: Vec<String>,
     site: Option<String>,
     key: Option<String>,
     port: Option<String>,
@@ -145,13 +144,6 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
                 ..parsed
             },
         ),
-        [flag, value, rest @ ..] if flag == "--example" => options(
-            rest,
-            Options {
-                examples: [parsed.examples.as_slice(), std::slice::from_ref(value)].concat(),
-                ..parsed
-            },
-        ),
         [flag, value, rest @ ..] if flag == "--site" => options(
             rest,
             Options {
@@ -182,8 +174,8 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
         ),
         [] => Ok(parsed),
         _ => Err(
-            "usage: praxis wui [--store DIR]... [--example DIR]... [--key FILE] \
-             [--port PORT] [--page TARGET] [--site DIR]"
+            "usage: praxis wui [--store DIR]... [--key FILE] [--port PORT] [--page TARGET] \
+             [--site DIR]"
                 .to_owned(),
         ),
     }
@@ -199,29 +191,22 @@ pub fn main(args: &[String]) -> ExitCode {
             .as_deref()
             .map_or(Ok(0), str::parse::<u16>)
             .map_err(|e| format!("--port: {e}"))?;
-        let named: Vec<(&str, PathBuf)> = options
-            .stores
-            .iter()
-            .map(|store| ("", start.join(store)))
-            .chain(
-                options
-                    .examples
-                    .iter()
-                    .map(|store| ("example: ", start.join(store))),
-            )
-            .collect();
-        let chosen: Vec<(String, PathBuf)> = if named.is_empty() {
-            vec![("", discover(&start, &home).to_owned())]
+        let chosen: Vec<(String, PathBuf)> = if options.stores.is_empty() {
+            vec![discover(&start, &home).to_owned()]
         } else {
-            named
+            options
+                .stores
+                .iter()
+                .map(|store| start.join(store))
+                .collect()
         }
         .into_iter()
-        .map(|(kind, folder)| {
+        .map(|folder| {
             let name = folder.file_name().map_or_else(
                 || folder.display().to_string(),
                 |name| name.to_string_lossy().into_owned(),
             );
-            (format!("{kind}{name}"), folder)
+            (name, folder)
         })
         .collect();
         let me = || {

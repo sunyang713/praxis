@@ -78,7 +78,7 @@ For `trust` and `distrust`, name a machine by the machine's file or hash, and a 
 | Command | Shows |
 |---|---|
 | `praxis tui [--store DIR] [--key FILE]` | The terminal interface, where `?` lists the keys and `q` quits; [The terminal interface](22-terminal-interface.md) describes it |
-| `praxis wui [--store DIR]... [--example DIR]... [--key FILE] [--port PORT] [--page TARGET] [--site DIR]` | The address at which it serves each store to a web browser on this computer; with `--page TARGET`, the page at TARGET of one store; with `--site DIR`, the count of pages it wrote to DIR for each store. [The web interface](23-web-interface.md) describes it |
+| `praxis wui [--store DIR]... [--key FILE] [--port PORT] [--page TARGET] [--site DIR]` | The address at which it serves each store to a web browser on this computer; with `--page TARGET`, the page at TARGET of one store; with `--site DIR`, the count of pages it wrote to DIR for each store. [The web interface](23-web-interface.md) describes it |
 | `praxis query [--view NAME] '<query>'` | The claims and machines a query selects, one to a line: a claim as its number, its state, and its statement |
 | `praxis diff [--view NAME] <action>` | The claims that are worse now than at that action: claims no longer accepted, and claims newly in a contradiction, each with its cause and its provenance |
 | `praxis diff [--view NAME] <first action> <second action>` | The same, from the store at the first action to the store at the second |

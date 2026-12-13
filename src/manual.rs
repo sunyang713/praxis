@@ -27,7 +27,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
     ),
     (
         "wui",
-        "[--store DIR]... [--example DIR]... [--key FILE] [--port PORT] [--page TARGET] [--site DIR]",
+        "[--store DIR]... [--key FILE] [--port PORT] [--page TARGET] [--site DIR]",
         "Serves a store to a web browser on this computer, and prints the address to open. Given \
          --store more than once, it serves each store at an address of its own, on consecutive \
          ports from --port, and a menu at the top of each page links to the same page of each \
@@ -59,9 +59,9 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          serves no address: it prints the page at TARGET of the one store named, and exits 1 \
          when that store has no such page. With --site DIR, it serves no address: it writes \
          the pages of every store named to DIR as files that any web server serves, one folder \
-         for each store, and replaces a DIR that an earlier run wrote. The written pages show \
-         each store in the named view default, have no search box and no panel of trust, and \
-         name a store given with --example as example: and its folder's name.\n\n  \
+         for each store, and replaces a DIR that an earlier run wrote. The written pages name \
+         each store by its folder's name, show it in the named view default, and have no search \
+         box and no panel of trust.\n\n  \
          praxis wui\n\n\
          Each count and each list of linked claims is a query, and the page shows the query \
          beside it. A panel lists the machines and the keys that the store's actions name: \

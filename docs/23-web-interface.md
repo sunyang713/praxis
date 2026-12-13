@@ -26,7 +26,7 @@ Each parallelogram is a page, and each arrow is a link from one page to another.
 ## Starting
 
 ```sh
-praxis wui [--store DIR]... [--example DIR]... [--key FILE] [--port PORT] [--page TARGET] [--site DIR]
+praxis wui [--store DIR]... [--key FILE] [--port PORT] [--page TARGET] [--site DIR]
 ```
 
 | Option | Effect |
@@ -37,8 +37,6 @@ praxis wui [--store DIR]... [--example DIR]... [--key FILE] [--port PORT] [--pag
 | `--port PORT` | Serves the first store at PORT, the second at PORT + 1, and so on; without it, the system chooses a free port for each store |
 | `--page TARGET` | Prints the page at TARGET of one store, such as `/claim/px-3`, and serves nothing; exits 1 when the page does not exist |
 | `--site DIR` | Writes the pages of every store to DIR as files, and serves nothing; [A static site](#a-static-site) describes the files |
-| `--example DIR` | Names a store as `--store` does; a static site labels the store `example:` and its folder's name |
-
 `praxis wui` prints one line for each store, such as `praxis wui: /Users/you/project at http://127.0.0.1:52817/`, and serves until you stop it with `Ctrl-C`. Open that address in a browser. The interface answers only a request to `127.0.0.1` or `localhost` at that port.
 
 Opening a folder that has no store creates an empty store in it, so name a folder with `--store` only where you want a store.
@@ -48,16 +46,16 @@ Opening a folder that has no store creates an empty store in it, so name a folde
 To publish stores as files that any web server serves, run `praxis wui` with `--site`:
 
 ```sh
-praxis wui --site site --store ~/project --example ~/samples/tracker
+praxis wui --site site --store ~/project --store ~/samples/tracker
 ```
 
-`praxis wui` prints one line for each store, such as `praxis wui: example: tracker: 61 pages`, and writes these files:
+`praxis wui` prints one line for each store, such as `praxis wui: tracker: 61 pages`, and writes these files:
 
 - `site/index.html` lists the stores.
 - `site/project/` and `site/tracker/` each contain one store's pages: the claims, the sources, the graph, the work, and a page for each claim, each source, and each query that a page links to.
 - `site/wui/` contains the program that pans and zooms the graph in the browser.
 
-Every link in a page is relative, so the site works at any address. To add a store, add a `--store` or an `--example` and run the command again; to update the site after a store changes, run the same command again. A run replaces a `site` that an earlier run wrote, and refuses a folder that it did not write.
+Each page names its store by the store's folder name. Every link in a page is relative, so the site works at any address. To add a store, add a `--store` and run the command again; to update the site after a store changes, run the same command again. A run replaces a `site` that an earlier run wrote, and refuses a folder that it did not write.
 
 The pages of a static site show each store in the named view `default` as the computer that wrote them reads it. They have no search box, no menu of named views, no panel of trust, no levels, and no step through the log, and they mark nothing as yours.
 
