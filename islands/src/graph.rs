@@ -16,7 +16,8 @@ use web_sys::{
 
 const EASE: &str = "cubic-bezier(.62, 0, .22, 1)";
 const FADE: &str = r#"[{"opacity":0},{"opacity":1}]"#;
-const SWAPPED: [&str; 6] = [
+const SWAPPED: [&str; 7] = [
+    "header .brand",
     "header .tabs",
     "header .named-views",
     ".tiles",

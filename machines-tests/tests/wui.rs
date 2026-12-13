@@ -191,16 +191,25 @@ fn praxis_wui_site_writes_a_file_for_each_page_that_a_page_links_to() {
         "the first page links to the store"
     );
     assert!(
-        claims.contains(r#"<base href="./"/>"#) && claim.contains(r#"<base href="../../"/>"#),
-        "each page names the store's folder as the base of its links"
+        claims.contains(r#"import(`${root}"#)
+            && claims.contains(r#"("..", "wui""#)
+            && claim.contains(r#"("../../..", "wui""#),
+        "each page loads the islands from the site's folder, by a path from the page"
     );
     assert!(
         claims.contains("<b>praxis-wui-site</b>"),
         "a page names its store by the folder's name: {claims}"
     );
-    [&claims, &claim].iter().for_each(|page| {
+    [
+        (&claims, store.clone()),
+        (&claim, store.join("claim").join("px-1")),
+    ]
+    .iter()
+    .for_each(|(page, store)| {
         assert!(
-            !page.contains(r#"href="/"#) && !page.contains("class=\"search\""),
+            !page.contains(r#"href="/"#)
+                && !page.contains("<base")
+                && !page.contains("class=\"search\""),
             "a written page has no link to a server's address and no search box: {page}"
         );
         page.split(r#"<a "#)

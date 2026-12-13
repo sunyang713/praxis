@@ -16,23 +16,22 @@ use web_sys::{CustomEvent, Event, KeyboardEvent, MouseEvent, PointerEvent, Url, 
 const ROWS: &str = ".inspector .row, .inspector .tree .twig[data-key]";
 
 fn clicked(state: State, event: &MouseEvent) -> Done {
-    let base = document().base_uri()?.unwrap_or_default();
-    let root = match document().query_selector("base")? {
-        Some(_) => Url::new(&base)?.pathname(),
-        None => "/".to_owned(),
-    };
-    let local = |url: &Url| {
-        url.pathname()
-            .strip_prefix(&root)
-            .map(|rest| rest.trim_end_matches('/').to_owned())
-    };
     let link = closest(event, "a[href]")
         .and_then(|link| link.get_attribute("href"))
-        .map(|href| Url::new_with_base(&href, &base))
+        .map(|href| {
+            let within = href
+                .trim_start_matches("../")
+                .trim_start_matches("./")
+                .trim_start_matches('/')
+                .split('?')
+                .next()
+                .unwrap_or_default()
+                .trim_end_matches('/')
+                .to_owned();
+            Url::new_with_base(&href, &window().location().href()?).map(|url| (within, url))
+        })
         .transpose()?
-        .filter(|url| {
-            local(url).is_some_and(|rest| rest.starts_with("claim/") || rest.starts_with("log"))
-        });
+        .filter(|(within, _)| within.starts_with("claim/") || within.starts_with("log"));
     match (
         plain(event),
         closest(event, ".scrub .play"),
@@ -52,11 +51,11 @@ fn clicked(state: State, event: &MouseEvent) -> Done {
             });
             pick(state)
         }
-        (Some(_), None, None, _, Some(url)) => {
+        (Some(_), None, None, _, Some((within, url))) => {
             let at = url.search_params().get("at");
             event.prevent_default();
-            match (mode(), local(&url).as_deref(), at, behind()) {
-                (Mode::Log, Some("log"), Some(at), _) => seek(state, &at),
+            match (mode(), within.as_str(), at, behind()) {
+                (Mode::Log, "log", Some(at), _) => seek(state, &at),
                 (_, _, at, shown) => {
                     if let (None, Some(shown)) = (at, shown) {
                         url.search_params().set("at", &shown);

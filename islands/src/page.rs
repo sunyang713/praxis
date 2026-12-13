@@ -90,9 +90,6 @@ fn heard(event: &MessageEvent) -> Done {
 }
 
 fn begin() -> Done {
-    if let Some(base) = document().query_selector("base")? {
-        base.set_attribute("href", &document().base_uri()?.unwrap_or_default())?;
-    }
     if let Some(events) = body()?.get_attribute("data-events") {
         let live =
             Closure::<dyn Fn(MessageEvent)>::new(|event: MessageEvent| report(heard(&event)));

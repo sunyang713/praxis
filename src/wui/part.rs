@@ -39,6 +39,9 @@ pub struct Still {
     pub stores: std::sync::Arc<Vec<(String, String)>>,
 }
 
+#[derive(Clone)]
+pub struct Up(pub String);
+
 pub fn safe(text: &str) -> String {
     text.bytes()
         .map(|byte| {
@@ -86,7 +89,11 @@ pub fn to(target: String) -> String {
     match (use_context::<Still>(), target.starts_with('/')) {
         (Some(still), true) => {
             let (request, folders) = filed(&target);
-            let path: String = folders.iter().map(|folder| format!("{folder}/")).collect();
+            let path: String = use_context::<Up>()
+                .map(|up| up.0)
+                .into_iter()
+                .chain(folders.iter().map(|folder| format!("{folder}/")))
+                .collect();
             still.found.send(request).map_or_else(
                 |e| e.to_string(),
                 |()| {

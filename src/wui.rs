@@ -351,13 +351,14 @@ fn reply(served: &Served, target: &str) -> Reply {
     drawn(served, target, None)
 }
 
-fn drawn(served: &Served, target: &str, still: Option<part::Still>) -> Reply {
+fn drawn(served: &Served, target: &str, still: Option<(part::Still, part::Up)>) -> Reply {
     Owner::new_root(Some(Arc::new(
         hydration_context::SsrSharedContext::new_islands(),
     )))
     .with(|| {
-        if let Some(still) = still {
+        if let Some((still, up)) = still {
             provide_context(still);
+            provide_context(up);
         }
         replied(served, target)
     })
@@ -376,17 +377,16 @@ fn crawl(
         .map(|request| {
             let (found, heard) = channel();
             let (_, folders) = part::filed(request);
-            let up = if folders.is_empty() {
-                "./".to_owned()
-            } else {
-                "../".repeat(folders.len())
-            };
             let still = part::Still {
                 found,
                 label: label.to_owned(),
                 stores: Arc::clone(stores),
             };
-            match drawn(served, request, Some(still)) {
+            match drawn(
+                served,
+                request,
+                Some((still, part::Up("../".repeat(folders.len())))),
+            ) {
                 Reply::Page {
                     status: "200 OK",
                     body,
@@ -396,14 +396,7 @@ fn crawl(
                         .iter()
                         .fold(folder.to_owned(), |into, part| into.join(part));
                     std::fs::create_dir_all(&into)?;
-                    std::fs::write(
-                        into.join("index.html"),
-                        String::from_utf8(body)?.replacen(
-                            "<head>",
-                            &format!("<head><base href=\"{up}\"/>"),
-                            1,
-                        ),
-                    )?;
+                    std::fs::write(into.join("index.html"), body)?;
                     Ok(heard.try_iter().collect::<Vec<String>>())
                 }
                 Reply::Page { status, body, .. } => {
@@ -1907,6 +1900,12 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
             .map_or_else(|| named(folder), |name| name.to_string_lossy().into_owned())
     };
     let still = use_context::<part::Still>();
+    let up = use_context::<part::Up>().map_or_else(String::new, |up| up.0);
+    let within: String = part::filed(here)
+        .1
+        .iter()
+        .map(|folder| format!("{folder}/"))
+        .collect();
     let store = match (&still, served.stores.as_slice()) {
         (Some(still), _) => {
             let items: Vec<AnyView> = still
@@ -1915,7 +1914,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
                 .map(|(label, folder)| {
                     let on = if *label == still.label { "on" } else { "" };
                     view! {
-                        <a class=on href=format!("../{folder}/{}", part::to(here.to_owned()))>
+                        <a class=on href=format!("{up}../{folder}/{within}")>
                             {part::visible(label)}
                         </a>
                     }
@@ -1985,8 +1984,8 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
         })
         .collect();
     let (icon, root, events) = match &still {
-        Some(_) => ("../mark.svg", "..", None),
-        None => ("/mark.svg", "", Some("/events")),
+        Some(_) => (format!("{up}../mark.svg"), format!("{up}.."), None),
+        None => ("/mark.svg".to_owned(), String::new(), Some("/events")),
     };
     let asking = still.is_none().then(|| {
         view! {
