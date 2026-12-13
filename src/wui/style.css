@@ -18,7 +18,7 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; border: 0; }
 leptos-island, leptos-children { display: contents; }
-body:not([data-events]) .scrub, body:not([data-events]) .trustbox { display: none; }
+body:not([data-events]) .scrub { display: none; }
 body { background: var(--paper); color: var(--ink); font: 400 14px/20px var(--sans); }
 h1, h2, h3, h4, summary, b, strong, .px { font: inherit; font-weight: 600; }
 ul { padding-left: var(--u); }

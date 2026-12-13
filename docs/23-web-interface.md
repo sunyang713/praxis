@@ -26,7 +26,7 @@ Each parallelogram is a page, and each arrow is a link from one page to another.
 ## Starting
 
 ```sh
-praxis wui [--store DIR]... [--key FILE] [--port PORT] [--page TARGET] [--site DIR]
+praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--page TARGET] [--site DIR]
 ```
 
 | Option | Effect |
@@ -37,17 +37,21 @@ praxis wui [--store DIR]... [--key FILE] [--port PORT] [--page TARGET] [--site D
 | `--port PORT` | Serves the first store at PORT, the second at PORT + 1, and so on; without it, the system chooses a free port for each store |
 | `--page TARGET` | Prints the page at TARGET of one store, such as `/claim/px-3`, and serves nothing; exits 1 when the page does not exist |
 | `--site DIR` | Writes the pages of every store to DIR as files, and serves nothing; [A static site](#a-static-site) describes the files |
+| `--view NAME` or `--view FILE` | Shows a page whose address names no named view in the view given; a value with a `/`, such as `./view`, is the view's file, with a line `machine <hash>` for each machine and `key <id>` for each key, and the pages name the view by the file's name |
+
 `praxis wui` prints one line for each store, such as `praxis wui: /Users/you/project at http://127.0.0.1:52817/`, and serves until you stop it with `Ctrl-C`. Open that address in a browser. The interface answers only a request to `127.0.0.1` or `localhost` at that port.
 
 Opening a folder that has no store creates an empty store in it, so name a folder with `--store` only where you want a store.
 
 ## A static site
 
-To publish stores as files that any web server serves, run `praxis wui` with `--site`:
+To publish stores as files that any web server serves, run `praxis wui` with `--site` and the file of the view that the pages show:
 
 ```sh
-praxis wui --site site --store ~/project --store ~/samples/tracker
+praxis wui --site site --view ./view --store ~/project --store ~/samples/tracker
 ```
+
+The view's file decides what the pages show as accepted. To make one, create an empty file `view`, and add each machine and key with `praxis trust --view ./view <machine or key>...`. Without `--view FILE`, or with a FILE that does not exist, `praxis wui --site` writes nothing and exits 1.
 
 `praxis wui` prints one line for each store, such as `praxis wui: tracker: 61 pages`, and writes these files:
 
@@ -57,7 +61,7 @@ praxis wui --site site --store ~/project --store ~/samples/tracker
 
 Each page names its store by the store's folder name. Every link in a page is relative, so the site works at any address. To add a store, add a `--store` and run the command again; to update the site after a store changes, run the same command again. A run replaces a `site` that an earlier run wrote, and refuses a folder that it did not write.
 
-The pages of a static site show each store in the named view `default` as the computer that wrote them reads it. They have no search box, no menu of named views, no panel of trust, no levels, and no step through the log, and they mark nothing as yours.
+The pages of a static site have no search box, no menu of named views, no panel of trust, no levels, and no step through the log, and they mark nothing as yours.
 
 ## The header
 

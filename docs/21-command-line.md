@@ -78,7 +78,7 @@ For `trust` and `distrust`, name a machine by the machine's file or hash, and a 
 | Command | Shows |
 |---|---|
 | `praxis tui [--store DIR] [--key FILE]` | The terminal interface, where `?` lists the keys and `q` quits; [The terminal interface](22-terminal-interface.md) describes it |
-| `praxis wui [--store DIR]... [--key FILE] [--port PORT] [--page TARGET] [--site DIR]` | The address at which it serves each store to a web browser on this computer; with `--page TARGET`, the page at TARGET of one store; with `--site DIR`, the count of pages it wrote to DIR for each store. [The web interface](23-web-interface.md) describes it |
+| `praxis wui [--store DIR]... [--view NAME\|FILE] [--key FILE] [--port PORT] [--page TARGET] [--site DIR]` | The address at which it serves each store to a web browser on this computer; with `--page TARGET`, the page at TARGET of one store; with `--site DIR`, the count of pages it wrote to DIR for each store. [The web interface](23-web-interface.md) describes it |
 | `praxis query [--view NAME] '<query>'` | The claims and machines a query selects, one to a line: a claim as its number, its state, and its statement |
 | `praxis diff [--view NAME] <action>` | The claims that are worse now than at that action: claims no longer accepted, and claims newly in a contradiction, each with its cause and its provenance |
 | `praxis diff [--view NAME] <first action> <second action>` | The same, from the store at the first action to the store at the second |
@@ -147,7 +147,7 @@ $PREFIX/libexec/praxis/propagate-revise --store /tmp/fleet --view fleet
 |---|---|---|
 | Its store | `--store DIR`, which opens `DIR/.praxis/` and creates the directory on first use | The nearest `.praxis/` in or above the directory that the command runs in, or `~/.praxis/` when no such folder exists |
 | A claim | Its number in the store, such as `px-3`, or its id | |
-| Its named view | `--view NAME`, which reads with the machines and keys of the named view `NAME` | The named view `default` |
+| Its named view | `--view NAME`, which reads with the machines and keys of the named view `NAME`; a value with a `/`, such as `--view ./view`, names the view's file itself | The named view `default` |
 | Its key | `--key FILE`, a private key's file or a public key's file whose private half ssh-agent holds | The first of `id_mldsa44_ed25519.pub`, `id_ed25519.pub`, `id_ecdsa.pub`, and `id_rsa.pub` in `~/.ssh` |
 
 A named view is a file of `~/.config/praxis/views/`, with a line `machine <hash>` for each machine and `key <id>` for each key. `praxis trust` and `praxis distrust` write that file. A named view with no file there trusts your key and your own machine, the machine that asks you whether a claim is true.

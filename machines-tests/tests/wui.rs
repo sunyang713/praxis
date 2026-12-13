@@ -76,8 +76,8 @@ fn the_manual_of_praxis_wui_names_the_levels_page_and_the_named_view_in_the_addr
         .collect::<Vec<_>>()
         .join(" ");
     [
-        "usage: praxis wui [--store DIR]... [--key FILE] [--port PORT] [--page TARGET] \
-         [--site DIR]",
+        "usage: praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] \
+         [--page TARGET] [--site DIR]",
         "With --site DIR",
         "a menu at the top of each page links to the same page of each other store",
         "the claims, the sources, the graph, the work, and the levels",
@@ -172,7 +172,32 @@ fn praxis_wui_site_writes_a_file_for_each_page_that_a_page_links_to() {
     .for_each(|statement| {
         assert!(ran(&made, "praxis", &["claim", statement]).status.success());
     });
-    let wrote = ran(&made, "praxis", &["wui", "--site", "site", "--store", "."]);
+    let unnamed = ran(&made, "praxis", &["wui", "--site", "site", "--store", "."]);
+    assert_eq!(unnamed.status.code(), Some(1), "{unnamed:?}");
+    assert!(
+        String::from_utf8(unnamed.stderr)
+            .unwrap()
+            .contains("--site: name the file of the view"),
+        "the command writes no site without the file of a view"
+    );
+    std::fs::write(made.home.join("view"), "").unwrap();
+    let trusted = ran(
+        &made,
+        "praxis",
+        &["trust", "--view", "./view", ".ssh/id_ed25519.pub"],
+    );
+    assert!(trusted.status.success(), "praxis trust: {trusted:?}");
+    assert!(
+        std::fs::read_to_string(made.home.join("view"))
+            .unwrap()
+            .starts_with("key "),
+        "a view named with a path is that file"
+    );
+    let wrote = ran(
+        &made,
+        "praxis",
+        &["wui", "--site", "site", "--store", ".", "--view", "./view"],
+    );
     assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
     assert!(
         String::from_utf8(wrote.stdout)
@@ -208,9 +233,11 @@ fn praxis_wui_site_writes_a_file_for_each_page_that_a_page_links_to() {
     .for_each(|(page, store)| {
         assert!(
             !page.contains(r#"href="/"#)
+                && !page.contains(&made.home.display().to_string())
+                && !page.contains("./view")
                 && !page.contains("<base")
                 && !page.contains("class=\"search\""),
-            "a written page has no link to a server's address and no search box: {page}"
+            "a written page has no link to a server's address, no path of this computer, and no search box: {page}"
         );
         page.split(r#"<a "#)
             .skip(1)
@@ -225,12 +252,20 @@ fn praxis_wui_site_writes_a_file_for_each_page_that_a_page_links_to() {
     });
     assert!(site.join("wui").join("praxis_islands_bg.wasm").is_file());
     assert!(
-        ran(&made, "praxis", &["wui", "--site", "site", "--store", "."])
-            .status
-            .success(),
+        ran(
+            &made,
+            "praxis",
+            &["wui", "--site", "site", "--store", ".", "--view", "./view"]
+        )
+        .status
+        .success(),
         "a second run replaces the folder that the first wrote"
     );
-    let refused = ran(&made, "praxis", &["wui", "--site", ".ssh", "--store", "."]);
+    let refused = ran(
+        &made,
+        "praxis",
+        &["wui", "--site", ".ssh", "--store", ".", "--view", "./view"],
+    );
     assert_eq!(refused.status.code(), Some(1), "{refused:?}");
     assert!(
         String::from_utf8(refused.stderr)

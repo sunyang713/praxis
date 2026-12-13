@@ -90,6 +90,7 @@ struct Served {
     hosts: [String; 2],
     stores: Arc<Vec<(PathBuf, u16)>>,
     kept: Sender<Kept>,
+    view: String,
 }
 
 enum Kept {
@@ -101,6 +102,7 @@ enum Kept {
 struct Options {
     stores: Vec<String>,
     site: Option<String>,
+    view: Option<String>,
     key: Option<String>,
     port: Option<String>,
     page: Option<String>,
@@ -151,6 +153,13 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
                 ..parsed
             },
         ),
+        [flag, value, rest @ ..] if flag == "--view" => options(
+            rest,
+            Options {
+                view: Some(value.clone()),
+                ..parsed
+            },
+        ),
         [flag, value, rest @ ..] if flag == "--key" => options(
             rest,
             Options {
@@ -174,8 +183,8 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
         ),
         [] => Ok(parsed),
         _ => Err(
-            "usage: praxis wui [--store DIR]... [--key FILE] [--port PORT] [--page TARGET] \
-             [--site DIR]"
+            "usage: praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] \
+             [--page TARGET] [--site DIR]"
                 .to_owned(),
         ),
     }
@@ -215,8 +224,18 @@ pub fn main(args: &[String]) -> ExitCode {
                 |file| crate::from_key(&start.join(file)),
             )
         };
+        let view = options
+            .view
+            .clone()
+            .unwrap_or_else(|| crate::FIRST_VIEW.to_owned());
         if let Some(out) = &options.site {
-            return site(&start.join(out), &home, &me, &chosen).map(|lines| {
+            if !view.contains('/') {
+                return Err(
+                    "--site: name the file of the view that the pages show, such as --view ./view"
+                        .into(),
+                );
+            }
+            return site(&start.join(out), &home, &me, &chosen, &view).map(|lines| {
                 lines.iter().for_each(|line| println!("praxis wui: {line}"));
                 println!("praxis wui: wrote {}", start.join(out).display());
             });
@@ -233,6 +252,7 @@ pub fn main(args: &[String]) -> ExitCode {
                 home: home.clone(),
                 stores: Arc::new(vec![(store.clone(), 0)]),
                 kept: keeper(),
+                view,
             };
             return match reply(&served, target) {
                 Reply::Page {
@@ -282,6 +302,7 @@ pub fn main(args: &[String]) -> ExitCode {
                     home: home.clone(),
                     stores: Arc::clone(&stores),
                     kept: keeper(),
+                    view: view.clone(),
                 });
                 println!(
                     "praxis wui: {} at http://127.0.0.1:{port}/",
@@ -424,6 +445,7 @@ fn site(
     home: &std::path::Path,
     me: &dyn Fn() -> Result<crate::Person, String>,
     chosen: &[(String, PathBuf)],
+    view: &str,
 ) -> Result<Vec<String>, Box<dyn Error>> {
     let next = PathBuf::from(format!("{}.next", out.display()));
     let stores: Arc<Vec<(String, String)>> = Arc::new(
@@ -468,6 +490,7 @@ fn site(
                 home: home.to_owned(),
                 stores: Arc::new(Vec::new()),
                 kept: keeper(),
+                view: view.to_owned(),
             };
             let pages = crawl(
                 &served,
@@ -570,7 +593,9 @@ fn replied(served: &Served, target: &str) -> Reply {
             .map(str::to_owned)
             .collect()
     };
-    let named_view = param("view").unwrap_or_else(|| crate::FIRST_VIEW.to_owned());
+    let named_view = param("view")
+        .filter(|named| !named.contains('/'))
+        .unwrap_or_else(|| shown(&served.view));
     let toggled = Toggled {
         drop: listed("drop"),
         add: listed("add"),
@@ -1128,11 +1153,23 @@ fn folded(
     Ok(view)
 }
 
+fn shown(view: &str) -> String {
+    std::path::Path::new(view).file_name().map_or_else(
+        || view.to_owned(),
+        |name| name.to_string_lossy().into_owned(),
+    )
+}
+
 fn now(served: &Served, named_view: &str, toggled: &Toggled) -> Result<Seen, Box<dyn Error>> {
     let store = open(&served.store)?;
     let at = last(&store)?;
     let live = leases(&store)?;
-    let trusted = crate::trusted(&served.home, named_view, &served.me)?;
+    let source = if named_view == shown(&served.view) {
+        served.view.as_str()
+    } else {
+        named_view
+    };
+    let trusted = crate::trusted(&served.home, source, &served.me)?;
     let changed = crate::joined(
         &crate::parted(&trusted, &members(&toggled.drop)),
         &members(&toggled.add),
@@ -1215,6 +1252,9 @@ fn panel(
     changes: &[(Change, Worse)],
     here: &dyn Fn(&Toggled) -> String,
 ) -> AnyView {
+    if use_context::<part::Still>().is_some() {
+        return ().into_any();
+    }
     let read = &seen.read;
     let trusted = entries(&seen.trusted);
     let named_views: Vec<(String, BTreeSet<String>)> = crate::named_views(&served.home)

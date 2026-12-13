@@ -700,15 +700,19 @@ pub fn worked(
 const VIEWS: &str = ".config/praxis/views";
 
 fn view_file(home: &Path, view: &str) -> Result<PathBuf, String> {
-    view.parse::<Name>()
-        .map(|name| home.join(VIEWS).join(name.to_string()))
-        .map_err(|e| format!("a named view's name is a name: {e}"))
+    if view.contains('/') {
+        Ok(PathBuf::from(view))
+    } else {
+        view.parse::<Name>()
+            .map(|name| home.join(VIEWS).join(name.to_string()))
+            .map_err(|e| format!("a named view's name is a name: {e}"))
+    }
 }
 
 pub fn trusted(home: &Path, view: &str, me: &Result<Person, String>) -> Result<Trusted, String> {
     let file = view_file(home, view)?;
     match std::fs::read_to_string(&file) {
-        Err(e) if e.kind() == ErrorKind::NotFound => me
+        Err(e) if e.kind() == ErrorKind::NotFound && !view.contains('/') => me
             .as_ref()
             .map(|me| Trusted {
                 machines: BTreeSet::from([me.id.clone()]),
