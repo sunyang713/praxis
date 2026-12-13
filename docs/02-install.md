@@ -71,7 +71,7 @@ Praxis names a machine by the hash of its bytes, so a file whose bytes the upgra
 | Requirement | Needed for |
 |---|---|
 | Stable Rust and its target `wasm32-unknown-unknown`, as [`rust-toolchain.toml`](../rust-toolchain.toml) names them | Building from a clone |
-| `cargo-nextest` and `cargo-deny` | `make install`, which runs the tests and the license check before it copies |
+| `cargo-nextest` and `cargo-deny` | `make check`, which runs the tests and the license check; `make install` builds and copies with no test |
 | An SSH key: the first of `id_mldsa44_ed25519`, `id_ed25519`, `id_ecdsa`, and `id_rsa` in `~/.ssh`, each with its `.pub` file, or the key that `--key FILE` names | Signing each action that you write |
 | The key added to ssh-agent with `ssh-add` | Signing with a key that has a passphrase |
 | OpenSSH 10.6 or later first on `PATH` | Signing with an `ssh-mldsa44-ed25519` key |
