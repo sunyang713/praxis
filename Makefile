@@ -7,15 +7,15 @@ CARGO_HOME ?= $(HOME)/.cargo
 SYSROOT := $(shell rustc --print sysroot)
 CARGO := cargo --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$(CARGO_HOME)=/cargo\",\"--remap-path-prefix=$(SYSROOT)=/rustc\"]"
 
-wui:
-	$(CARGO) --config profile.release.strip=false build --release --locked --package praxis-islands --features hydrate --target wasm32-unknown-unknown
-	$(CARGO) run --release --locked --package praxis-bind -- target/wasm32-unknown-unknown/release/praxis_islands.wasm target/wui
-
 all: wui
 	$(CARGO) build --release --locked --workspace
 	target/release/praxis help --roff > target/release/praxis.1
 	$(CARGO) nextest run --release --workspace
 	$(CARGO) deny --workspace check licenses
+
+wui:
+	$(CARGO) --config profile.release.strip=false build --release --locked --package praxis-islands --features hydrate --target wasm32-unknown-unknown
+	$(CARGO) run --release --locked --package praxis-bind -- target/wasm32-unknown-unknown/release/praxis_islands.wasm target/wui
 
 check: all
 
@@ -46,4 +46,4 @@ toolchain:
 	@$(CARGO) nextest --version
 	@rustc -vV
 
-.PHONY: all check site install uninstall clean toolchain
+.PHONY: all wui check site install uninstall clean toolchain
