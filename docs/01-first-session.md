@@ -64,7 +64,7 @@ Your view of the store counts a machine's exit only when you trust both the mach
 
 The session reports each contradiction with the statements that cannot all be true and the machines that proved the contradiction. The session reads the document under a what-if: the named view `what-if` trusts the what-if machine, which proves the document's own claim, so in `what-if` the document's propositions are derived and their contradictions appear. Your named view `default` does not trust the what-if machine, so in `default` the document is not accepted and none of its contradictions appears. To list what the document makes worse, run `praxis diff --with what-if`.
 
-## What to read next
+## Further reading
 
 - [Ingesting a document](10-ingest.md): what the session wrote, and the same steps on a sample without a session.
 - [Claims and the graph](04-the-graph.md): the claims in a store, and how one claim is derived from others.
