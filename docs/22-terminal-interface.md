@@ -36,7 +36,7 @@ praxis tui [--store DIR] [--key FILE]
 
 ### The tab bar
 
-The tab bar names the five dimensions and marks the current value of each in bold: `Tab` switches between `claims` and `machines`, `r` names the relation, `o` turns it, and `v` names the rendering. On the claims side, the relations are `derivation`, `conclusion`, `premise`, and `assignment`; on the machines side, they are `revision` and `assignment`. A relation whose query fails is left out of the bar.
+The tab bar names the dimensions with the key that changes each, and shows the current value of each in bold: `Tab` for the side, `claims` or `machines`; `r` for the relation; `o` for its direction; and `v` for the rendering. On the claims side, the relations are `derivation`, `conclusion`, `premise`, and `assignment`; on the machines side, they are `revision` and `assignment`. A relation whose query fails is left out of the bar.
 
 ### The list
 
@@ -49,7 +49,7 @@ The list's first line is the rendering's caption, which states what the renderin
 | A NOT | `p1 ∧ p2 → ⊥` | As above | As above |
 | A machine | `N claims N accepts N rejects` | `yours`, `bytes`, or `no bytes` | `trusted` when the named view trusts it |
 
-Each claim's label takes the color of its truth word: green for accepted, yellow for contested, red for contradiction, and no color for revised. A claim that is not accepted has no truth word. A focused member, which `Space` marks, is bold with `▌` in the gutter. The list's last line is the query, such as `current`, and the list reads ` nothing` when the query finds no member, or shows the query's error in red.
+Each claim's label is drawn in the color of its truth word: green for accepted, yellow for contested, red for contradiction, and no color for revised. A claim that is not accepted has no truth word. A member that you focus with `Space` is bold, with `▌` in the gutter. The list's last line is the query, such as `current`. When the query finds no member, the list shows ` nothing`, and when the query fails, the list shows its error in red.
 
 ### The detail pane
 
@@ -63,17 +63,17 @@ The right pane shows the member under the cursor, from top to bottom:
 6. For an accepted claim, `accepted by`, `longest chain`, `contested`, and `depends on`; for a machine, its accepts and rejects.
 7. Its `history`: each action that names it.
 
-`l` or `→` moves the keyboard into the pane, where `j` and `k` move by row, and `h`, `←`, or `Esc` move it back to the list. The pane's left border is thick while the pane has the keyboard.
+Press `l` or `→` to move the cursor into the right pane, `j` and `k` to move it by row, and `h`, `←`, or `Esc` to move it back to the list. The pane's left border is thick while the cursor is in the pane.
 
 ### The status line
 
-The status line's left part reads `, . named view default  [ ] live <last action>`, which names the keys that change the named view and the time. In an earlier action of the log, it reads `at <action> of <last>, read-only` with that action's change. The middle shows the last message, in red when it is an error. The right part shows the cursor's place, such as `4 of 12`, and `? keys`.
+The status line's left part reads `, . named view default  [ ] live <last action>`, which names the keys that change the named view and the time. At an earlier action of the log, it reads `at <action> of <last>, read-only` with that action's change. The middle shows the last message, in red when it is an error. The right part shows the cursor's place, such as `4 of 12`, and `? keys`.
 
 ## What the list shows
 
 ### Sides, relations, and renderings
 
-`Tab` switches between the claims and the machines, and each side keeps its own place. `r` and `R` step through the side's relations, and `o` turns the relation: `premise` draws each claim's premises, and `premise of` draws the claims that each claim is a premise of. `v` and `V` step through the eight renderings:
+Press `Tab` to switch between the claims and the machines; each side keeps its own cursor and query. Press `r` and `R` to step through the side's relations, and `o` to turn the relation: `premise` draws each claim's premises, and `premise of` draws the claims that each claim is a premise of. Press `v` and `V` to step through the eight renderings:
 
 | Rendering | Caption, for the relation R |
 |---|---|
@@ -86,32 +86,32 @@ The status line's left part reads `, . named view default  [ ] live <last action
 | `formula` | each from its R |
 | `rails` | each above its R |
 
-In `outline`, `←` marks a row that concludes the row above it, `→` a row that the row above concludes, and `∧` two premises of one claim. In `matrix`, a cell of a claim and a machine shows `accept`, `reject`, `leased`, or `unsigned`, and the status line describes the cell under the cursor. `h` and `l` move across a `matrix`, a `columns`, or a `layered` rendering. `z` draws the rendering across the whole width.
+In `outline`, `←` marks a row that concludes the row above it, `→` a row that the row above concludes, and `∧` two premises of one claim. In `matrix`, a cell of a claim and a machine shows `accept`, `reject`, `leased`, or `unsigned`, and the status line describes the cell under the cursor. In a `matrix`, a `columns`, or a `layered` rendering, `h` and `l` move the cursor across. Press `z` to draw the rendering across the whole width.
 
 ### The query
 
 The list is a query in [SPEC's grammar](../SPEC.md#grammar), and it starts as `current` on the claims side and `machines` on the machines side.
 
-- `:` opens the query, filled in with the current one. Type a query and press `Enter`; a query that fails keeps the prompt open with the error.
-- `/` searches the statements, as `(match "text")`, and an empty search removes it.
-- `n` narrows the list to a named set, such as `accepted`, `contested`, `contradiction`, `current`, `focus`, `leased`, `ready`, `revised`, or `unsigned`, or to any set that you type. The prompt lists the named sets of the side, and a prefix that matches one set is enough. Narrowing by a set again removes it, and an empty answer removes every narrowing. On the machines side, the named sets are `focus`, `trusted`, and `machines`.
-- `Space` adds the member under the cursor to the set `focus`, or removes it.
+- Press `:` to edit the query, which the prompt shows filled in. Type a query and press `Enter`. If the query fails, the prompt stays open with the error.
+- Press `/` to search the statements, as `(match "text")`. An empty search removes the search.
+- Press `n` to narrow the list to a named set, such as `accepted`, `contested`, `contradiction`, `current`, `focus`, `leased`, `ready`, `revised`, or `unsigned`, or to any set that you type. The prompt lists the named sets of the side, and a prefix that matches one set is enough. Narrowing by a set again removes it, and an empty answer removes every narrowing. On the machines side, the named sets are `focus`, `trusted`, and `machines`.
+- Press `Space` to add the member under the cursor to the set `focus`, or to remove it.
 
 ### In and out
 
-`Enter` makes the list the member under the cursor and every member that it reaches by the relation, again and again: with `premise`, the claim and all the claims under it. `Shift-Enter` does the same in the other direction, with what reaches the member. `Esc` returns to the list before, one step at a time.
+Press `Enter` to list the member under the cursor and every member that it reaches by the relation, again and again: with `premise`, the claim and all the claims under it. Press `Shift-Enter` to list the member and every member that reaches it. Press `Esc` to return to the list before, one step at a time.
 
 ### Named views and time
 
-`,` and `.` switch to the previous and the next named view, and the list is read again with that view's machines and keys. [How Praxis reads a store](06-reading.md#two-agents-one-log) explains named views.
+Press `,` or `.` to switch to the previous or the next named view, and the interface reads the list again with that view's machines and keys. [How Praxis reads a store](06-reading.md#two-agents-one-log) explains named views.
 
-`[` reads the store at one action earlier, and `]` at one action later, up to the last action, where the status line reads `live`. At an earlier action, the interface is read-only, and a key that writes replies "time mode is read-only; ] steps toward live".
+Press `[` to read the store as it was one action earlier, and `]` to read it one action later, up to the last action, where the status line shows `live`. At an earlier action, the interface writes nothing, and a key that would write shows "time mode is read-only; ] steps toward live".
 
 ## Writing from the interface
 
-Each write signs an action with your key, and no key asks for a confirmation.
+The interface signs each write with your key, and asks for no confirmation.
 
-| Key | What it writes |
+| Key | What the interface writes or does |
 |---|---|
 | `C` | A claim with the statement that you type, on its own. |
 | `E` | A `revise` in which the claim that you name revises the claim under the cursor. Write the revision first with `C`. |
@@ -126,7 +126,7 @@ Each write signs an action with your key, and no key asks for a confirmation.
 
 ## Every key
 
-`?` shows the same keys in the same groups. In a prompt, typing adds to the text, `Backspace` deletes a character, `Ctrl-U` clears the text, `Enter` submits, and `Esc` or `Ctrl-C` cancels. While `praxis work` asks, only `y`, `n`, and `Esc` act.
+Press `?` to show the same keys in the same groups on the screen. In a prompt, type to add to the text, press `Backspace` to delete a character, `Ctrl-U` to clear the text, `Enter` to submit, and `Esc` or `Ctrl-C` to cancel. While `praxis work` asks you, the interface takes only `y`, `n`, and `Esc`.
 
 | Group | Key | What it does |
 |---|---|---|
