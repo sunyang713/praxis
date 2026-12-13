@@ -86,7 +86,7 @@ The page of a claim, `/claim/px-N`, draws a map of the claims around it: the cla
 
 The panel beside the map describes the claim:
 
-- Its words, or, for a claim with premises, "X and Y give Z", and for a NOT, "X … cannot all be true".
+- Its words, or, for a claim with premises, "X and Y imply Z", and for a NOT, "X … cannot all be true".
 - Its state: the machines that proved it and that did not, the claims that it is derived from, the claims that put it in a contradiction, and up to 6 ways that it would be derived.
 - Its linked claims, in groups, each group with a link to the same group as a query on the claims page.
 - Its machines, each marked ✓ proved, ✗ not proved, ± contested, ⧗ running, or ◌ unsigned.
