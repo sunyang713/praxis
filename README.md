@@ -33,30 +33,43 @@ claude plugin install praxis@praxis
 
 ## An example
 
-A machine is any program that exits 0 when it proves a claim and 1 when it does not. This one checks sums:
+In an empty folder, write three claims and the claim that the first two give the third, and assign each to your own machine, which asks you whether a claim is true:
 
 ```sh
-cat > sum <<'EOF'
-#!/usr/bin/env sh
-sed -n 2p | { read -r a plus b equals c; test "$plus$equals" = '+=' || exit 2; test "$(expr "$a" + "$b")" -eq "$c"; }
-EOF
-chmod +x sum
-praxis claim --store . "2 + 2 = 4"
-praxis claim "2 + 2 = 5"
-praxis assign px-1 sum
-praxis assign px-2 sum
-praxis trust sum
+praxis init
+praxis claim "My passport is valid until 2027"
+praxis claim "My flight to Tokyo is booked for 3 March"
+praxis claim "I can fly to Tokyo on 3 March"
+praxis claim --premise px-1 --premise px-2 --conclusion px-3
+praxis assign px-1 # me
+praxis assign px-2 # me
+praxis assign px-4 # me
 praxis work
+praxis query accepted
+```
+
+`praxis work` asks you about px-1, px-2, and px-4; answer `y` to each. px-3 is then accepted with no answer of its own, because it is derived: px-4 is accepted, and so are both of its premises.
+
+```text
+px-1 [accepted] My passport is valid until 2027
+```
+
+Then the passport turns out to have expired. Write that as a revision of px-1. The assignment of px-1 applies to its revision, so `praxis work` asks you about px-5 too:
+
+```sh
+praxis claim "My passport expired in January"
+praxis revise px-5 --revises px-1
+praxis work
+praxis query accepted
 ```
 
 ```text
-px-1 7778955c: proved
-px-2 7778955c: not proved
+px-5 [accepted] My passport expired in January
 ```
 
-px-1 is now accepted, and px-2 is not. `praxis tui` shows the store in the terminal, and `praxis wui` shows it in a web browser. [A first store](docs/03-first-store.md) explains each command.
+px-3 is no longer accepted: it rested on px-1, and px-1 is revised. `praxis diff` names px-3 with the revision as the cause, and `praxis tui` shows the store in the terminal. [A first store](docs/03-first-store.md) explains each command.
 
-In a Claude Code session with the plugin, the request `Use praxis to ingest notes.md and show me its contradictions.` writes the file as one claim and each proposition that it states as a claim, checks each proposition against the file and against the store's other claims, and reports the statements that cannot all be true. [A first session](docs/01-first-session.md) gives every step.
+In a Claude Code session with the plugin, the request `Use praxis to ingest notes.md and show me its contradictions.` writes the file and each statement in it as claims, checks the statements against the file and against each other, and reports the statements that cannot all be true. [A first session](docs/01-first-session.md) gives every step.
 
 ## Motivation
 
