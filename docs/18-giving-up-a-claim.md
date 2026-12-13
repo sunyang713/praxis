@@ -102,4 +102,4 @@ A claim with premises, such as ({a}, c), is given up in the same ways except the
 - A statement of denial or of doubt revises it. Where no claim names it as a premise, as no claim of a level does, the revision propagates to no claim.
 - A `sign` of exit 1 by a second machine leaves it contested.
 
-No level writes a NOT of a claim with premises, and a machine run on such a NOT would read no statement for that premise, since a claim with premises has no statement. [Levels and strategies](17-levels-and-strategies.md#what-is-true-of-a-level) gives the case of a statement about what gives what.
+No level writes a NOT of a claim with premises, and a machine run on such a NOT would read no statement for that premise, since a claim with premises has no statement. [Levels and strategies](15-levels-and-strategies.md#what-is-true-of-a-level) gives the case of a statement about what gives what.

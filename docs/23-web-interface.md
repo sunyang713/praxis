@@ -116,11 +116,11 @@ Each claim shows its machines with their state, your machine in blue, and the pr
 
 ### Sources
 
-The sources page, `/source`, lists each document that was [ingested](10-ingest.md), with a count of its propositions. The page of a source, `/source/px-N`, shows the document's text on the left and its propositions on the right: how many are accepted and how many are in a contradiction, whether a machine proved that the propositions state all that the document states, and for each proposition, whether a machine proved that the document states it and the NOTs that it is a premise of. A NOT that is accepted or in a contradiction is listed, and the others are counted in one line. The link "on the map" opens the source's claim page.
+The sources page, `/source`, lists each document that was [ingested](09-ingest.md), with a count of its propositions. The page of a source, `/source/px-N`, shows the document's text on the left and its propositions on the right: how many are accepted and how many are in a contradiction, whether a machine proved that the propositions state all that the document states, and for each proposition, whether a machine proved that the document states it and the NOTs that it is a premise of. A NOT that is accepted or in a contradiction is listed, and the others are counted in one line. The link "on the map" opens the source's claim page.
 
 ### Levels
 
-The levels page, `/levels`, counts for each chosen level k the sets of k claims that lack their claims with premises, and gives the command that writes them. Choose levels with the checkboxes, or type another. [Levels and strategies](17-levels-and-strategies.md) explains levels.
+The levels page, `/levels`, counts for each chosen level k the sets of k claims that lack their claims with premises, and gives the command that writes them. Choose levels with the checkboxes, or type another. [Levels and strategies](15-levels-and-strategies.md) explains levels.
 
 ## Trust on one page
 
