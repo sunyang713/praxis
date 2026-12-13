@@ -76,7 +76,7 @@ The design takes a part of each of several fields:
 ## Documentation
 
 - [A first session](docs/01-first-session.md): the first page to read, with every step from installing Praxis to a document's contradictions.
-- [docs/](docs/README.md): every page, in two reading orders. The first order covers claims, machines, the work, revisions, and git; the second covers strategies, such as the four loops, levels, the search, and giving up a claim.
+- [docs/](docs/README.md): every page, from the first steps and the concepts to the strategies and the reference.
 - [SPEC.md](SPEC.md): the design of Praxis.
 - [CONTRIBUTING.md](CONTRIBUTING.md): where to report a defect or ask a question.
 
