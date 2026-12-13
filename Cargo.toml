@@ -35,6 +35,7 @@ name = "propagate-revise"
 test = false
 
 [dependencies]
+leptos = { version = "0.8", features = ["ssr", "islands"] }
 libc = "0.2"
 praxis-core = { path = "core" }
 ratatui = { version = "0.30", features = ["unstable-rendered-line-info"] }
