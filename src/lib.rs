@@ -259,13 +259,14 @@ pub fn unaccepted(read: &View, named: &str, id: &str) -> Vec<String> {
             }
         })
         .collect();
+    let this = label(read, id);
     let assigned: Vec<String> = read
         .assignment
         .iter()
         .filter(|(on, _)| on == id)
         .map(|pair| {
             format!(
-                "the machine {} {} it",
+                "the machine {} {} {this}",
                 abbrev(&pair.1),
                 if read.reject.contains(pair) {
                     "did not prove"
@@ -291,8 +292,9 @@ pub fn unaccepted(read: &View, named: &str, id: &str) -> Vec<String> {
                 .into_iter()
                 .map(|machine| {
                     format!(
-                        "the machine {} is assigned to it, but the named view {named} does not \
-                         include that machine; to add it, the person runs `praxis trust{} {machine}`",
+                        "the machine {} is assigned to {this}, but the named view {named} does \
+                         not include that machine; to add the machine, the person runs \
+                         `praxis trust{} {machine}`",
                         abbrev(machine),
                         if named == FIRST_VIEW {
                             String::new()
@@ -319,23 +321,23 @@ pub fn unaccepted(read: &View, named: &str, id: &str) -> Vec<String> {
                         )
                         .collect(),
                 )
+                .map(|awaited| format!("derived from {} once {awaited}", label(read, claim)))
             })
-            .map(|awaited| format!("it is derived once {awaited}"))
             .collect();
         if concluding.is_empty() {
-            vec!["no claim concludes it".to_owned()]
+            vec![format!("no claim concludes {this}")]
         } else {
             concluding
         }
     } else {
         awaited(entry.premises.iter().collect())
             .filter(|_| !assigned.is_empty())
-            .map(|awaited| format!("`praxis work` runs it once {awaited}"))
+            .map(|awaited| format!("`praxis work` runs {this} once {awaited}"))
             .into_iter()
             .collect()
     };
     if assigned.is_empty() {
-        vec!["no machine is assigned to it".to_owned()]
+        vec![format!("no machine is assigned to {this}")]
     } else {
         assigned
     }

@@ -71,8 +71,8 @@ To let a session call the three tools with no permission prompt from Claude Code
 
 ```text
 px-2 [not accepted] Capacity is 100,000
-  no machine is assigned to it
-  it is derived once px-1, px-3 are accepted
+  no machine is assigned to px-2
+  derived from px-3 once px-1, px-3 are accepted
 ```
 
 At a session's start, the server also sends instructions of three paragraphs, which Claude Code and Codex give to the model. The paragraphs state what Praxis is, that a session writes claims and assignments and that its writing accepts nothing, and what the three tools do.
