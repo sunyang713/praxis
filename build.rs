@@ -17,10 +17,17 @@ fn main() -> std::io::Result<()> {
             env!("CARGO_MANIFEST_DIR")
         );
     });
+    let sysroot = Command::new("rustc")
+        .args(["--print", "sysroot"])
+        .output()?;
     let built = Command::new("rustc")
         .args(["--edition", "2024", "-O", "-C", "panic=abort", "-C"])
         .args(["strip=symbols", "-o"])
         .arg(&person)
+        .arg(format!(
+            "--remap-path-prefix={}=/rustc",
+            String::from_utf8_lossy(&sysroot.stdout).trim()
+        ))
         .arg(source)
         .status()?;
     built
