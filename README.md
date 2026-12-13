@@ -37,13 +37,13 @@ claude plugin install praxis@praxis
 
 ## An example
 
-In an empty folder, write three claims and the claim that the first two give the third, and assign each to your own machine, which asks you whether a claim is true:
+In an empty folder, write the picnic's three claims and the claim that the first two give the third, and assign each to your own machine, which asks you whether a claim is true:
 
 ```sh
 praxis init
-praxis claim "My passport is valid until 2027"
-praxis claim "My flight to Tokyo is booked for 3 March"
-praxis claim "I can fly to Tokyo on 3 March"
+praxis claim "The forecast for Saturday is sun"
+praxis claim "The park permit is approved"
+praxis claim "The picnic is on Saturday"
 praxis claim --premise px-1 --premise px-2 --conclusion px-3
 praxis assign px-1 # me
 praxis assign px-2 # me
@@ -55,28 +55,29 @@ praxis query accepted
 `praxis work` asks you about px-1, px-2, and px-4; answer `y` to each. px-3 is then accepted with no answer of its own, because it is derived: px-4 is accepted, and so are both of its premises. `praxis query accepted` prints:
 
 ```text
-px-1 [accepted] My passport is valid until 2027
-px-2 [accepted] My flight to Tokyo is booked for 3 March
-px-3 [accepted] I can fly to Tokyo on 3 March
+px-1 [accepted] The forecast for Saturday is sun
+px-2 [accepted] The park permit is approved
+px-3 [accepted] The picnic is on Saturday
 px-4 [accepted] {px-1, px-2} ⇒ px-3
 ```
 
-Then the passport turns out to have expired. Write that as a revision of px-1. The assignment of px-1 applies to its revision, so `praxis work` asks you about px-5 too:
+Then the park turns out to be closed. Write that, and the NOT of it and the picnic, the claim that the two are not both true, and assign both to your own machine. `praxis work` asks you about px-5, and then about px-6 once px-5 is accepted; answer `y` to each:
 
 ```sh
-praxis claim "My passport expired in January"
-praxis revise px-5 --revises px-1
+praxis claim "The park is closed on Saturday"
+praxis claim --premise px-3 --premise px-5
+praxis assign px-5 # me
+praxis assign px-6 # me
 praxis work
-praxis query accepted
+praxis query contradiction
 ```
 
 ```text
-px-2 [accepted] My flight to Tokyo is booked for 3 March
-px-4 [accepted] {px-1, px-2} ⇒ px-3
-px-5 [accepted] My passport expired in January
+px-3 [accepted, in a contradiction] The picnic is on Saturday
+px-5 [accepted, in a contradiction] The park is closed on Saturday
 ```
 
-px-3 is no longer accepted: it rested on px-1, and px-1 is revised. `praxis diff` names px-3 with the revision as the cause, and `praxis tui` shows the store in the terminal. [A first store](docs/03-first-store.md) explains each command.
+The picnic and the closed park are in a contradiction: both are accepted, and so is the NOT that says they are not both true. [Giving up a claim](docs/18-giving-up-a-claim.md) gives the ways to end it, and `praxis tui` shows the store in the terminal. [A first store](docs/03-first-store.md) explains each command.
 
 In a Claude Code session with the plugin, the request `Use praxis to ingest notes.md and show me its contradictions.` writes the file and each statement in it as claims, checks the statements against the file and against each other, and reports the statements that cannot all be true. [A first session](docs/01-first-session.md) gives every step.
 
