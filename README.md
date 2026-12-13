@@ -4,22 +4,19 @@ Praxis is the language of knowledge and work. You write what you know as claims,
 
 ```mermaid
 flowchart BT
-  accTitle: A trip that rested on a passport, after the passport claim is revised
-  passport["My passport is valid until 2027"]:::revised
-  expired["My passport expired in January"]:::accepted
-  flight["My flight to Tokyo is booked for 3 March"]:::accepted
-  rule(["⇒"]):::accepted
-  trip["I can fly to Tokyo on 3 March<br/>no longer derived"]:::notaccepted
-  passport --> rule
-  flight --> rule
-  rule --> trip
-  passport -.->|revised by| expired
+  accTitle: A picnic that two accepted claims give, and a claim not yet checked that cannot be true with it
+  forecast["The forecast for Saturday is sun"]:::accepted
+  permit["The park permit is approved"]:::accepted
+  picnic["The picnic is on Saturday"]:::accepted
+  closed["The park is closed on Saturday"]:::work
+  forecast -->|and| picnic
+  permit -->|and| picnic
+  picnic ---|not both| closed
   classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
-  classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
-  classDef revised fill:#e2e3e5,stroke:#6c757d,stroke-dasharray:4 3,color:#000
+  classDef work fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-The trip rested on two claims, and the ⇒ states that they give it. Once the passport claim was revised, the trip was no longer derived, and it is work to do again. Green is accepted, gray is not, and gray with a dashed border is revised.
+The forecast and the permit together give the picnic, so the picnic is accepted. "The park is closed on Saturday" is not checked yet, so it is work to do, and it cannot be true together with the picnic: if a check accepts it, Praxis shows the contradiction. Green is accepted, and gray is work to do.
 
 ## Installation
 
