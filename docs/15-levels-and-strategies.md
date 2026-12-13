@@ -28,10 +28,51 @@ The drawing is the set {a, b, c} at level 3, as SPEC draws it: each letter is a 
 |---|---|---|
 | 1 | 1: ({c}, none), since a claim with a conclusion and no premises is refused | n |
 | 2 | 3: the three claims of a pair, ({d}, c), ({c}, d), and ({c, d}, none) | 1.5n² |
-| 3 | 4: the drawing above | n³ |
-| k | k + 1 | nᵏ |
+| 3 | 4: the drawing above | ⅔n³ |
+| k | k + 1 | (k + 1)nᵏ/k! |
 
-Level 1 is the NOT of each claim alone, which a machine proves when it finds the claim untrue: SPEC's refutation. Level 2 is pairing, which [The four loops](13-four-loops.md#the-loop-of-claiming) draws, and [Where a new claim joins](14-joining.md) lists its commands. Every level asks a valid question, and an agent stops at a level because of cost: a strategy for level k writes about nᵏ claims for n claims, and each claim written is work for each machine assigned to it.
+Level 1 is the NOT of each claim alone, which a machine proves when it finds the claim untrue: SPEC's refutation. Level 2 is pairing, which [The four loops](13-four-loops.md#the-loop-of-claiming) draws, and [Where a new claim joins](14-joining.md) lists its commands. Every level asks a valid question, and an agent stops at a level because of cost: a strategy for level k writes about (k + 1)nᵏ/k! claims for n claims, and each claim written is work for each machine assigned to it.
+
+```vega
+{
+ "$schema": "https://vega.github.io/schema/vega/v5.json",
+ "description": "The claims that levels 1, 2, and 3 write for a store of n claims",
+ "width": 480, "height": 280, "padding": 5,
+ "data": [{"name": "table", "values": [
+  {"n": 10, "level": "level 1", "claims": 10},
+  {"n": 30, "level": "level 1", "claims": 30},
+  {"n": 100, "level": "level 1", "claims": 100},
+  {"n": 300, "level": "level 1", "claims": 300},
+  {"n": 1000, "level": "level 1", "claims": 1000},
+  {"n": 10, "level": "level 2", "claims": 135},
+  {"n": 30, "level": "level 2", "claims": 1305},
+  {"n": 100, "level": "level 2", "claims": 14850},
+  {"n": 300, "level": "level 2", "claims": 134550},
+  {"n": 1000, "level": "level 2", "claims": 1498500},
+  {"n": 10, "level": "level 3", "claims": 480},
+  {"n": 30, "level": "level 3", "claims": 16240},
+  {"n": 100, "level": "level 3", "claims": 646800},
+  {"n": 300, "level": "level 3", "claims": 17820400},
+  {"n": 1000, "level": "level 3", "claims": 664668000}
+ ]}],
+ "scales": [
+  {"name": "x", "type": "log", "domain": {"data": "table", "field": "n"}, "range": "width"},
+  {"name": "y", "type": "log", "domain": {"data": "table", "field": "claims"}, "range": "height"},
+  {"name": "color", "type": "ordinal", "domain": {"data": "table", "field": "level"}, "range": "category"}
+ ],
+ "axes": [
+  {"orient": "bottom", "scale": "x", "title": "Claims in the store, n"},
+  {"orient": "left", "scale": "y", "title": "Claims the level writes"}
+ ],
+ "legends": [{"stroke": "color"}],
+ "marks": [{"type": "group", "from": {"facet": {"name": "series", "data": "table", "groupby": "level"}}, "marks": [
+  {"type": "line", "from": {"data": "series"}, "encode": {"enter": {"x": {"scale": "x", "field": "n"}, "y": {"scale": "y", "field": "claims"}, "stroke": {"scale": "color", "field": "level"}}}},
+  {"type": "symbol", "from": {"data": "series"}, "encode": {"enter": {"x": {"scale": "x", "field": "n"}, "y": {"scale": "y", "field": "claims"}, "fill": {"scale": "color", "field": "level"}}}}
+ ]}]
+}
+```
+
+The chart draws the exact count, n at level 1 and (k + 1) times the number of sets of k among n claims at levels 2 and 3, on logarithmic axes, with one line for each level. A store of 1,000 claims takes 1,000 claims at level 1, about 1.5 million at level 2, and about 665 million at level 3.
 
 ## A strategy for a level
 

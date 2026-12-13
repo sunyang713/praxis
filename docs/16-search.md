@@ -82,6 +82,56 @@ Assign the NOT found to `solver` and to `entails` under the person's key, with `
 
 The search also checks one new claim c against every claim in the store, as a person compares a new fact with everything the person knows at once and looks closer only where something seems wrong. Check the NOT of c and every current claim with no premises, other than a document, as [A check](#a-check) defines it. If the check does not pass, neither machine found a conflict, in two runs. If it passes, halve, with c in every half: `find(c, the store's claims)` returns the claims that make a smaller NOT with c, and the NOT of c and those claims is the conflict to assign under the person's key.
 
+```vega
+{
+ "$schema": "https://vega.github.io/schema/vega/v5.json",
+ "description": "The runs of one machine to check a new claim c against n claims, by pairing and by the search",
+ "width": 480, "height": 280, "padding": 5,
+ "data": [{"name": "table", "values": [
+  {"n": 8, "way": "pairing", "runs": 24},
+  {"n": 16, "way": "pairing", "runs": 48},
+  {"n": 32, "way": "pairing", "runs": 96},
+  {"n": 64, "way": "pairing", "runs": 192},
+  {"n": 128, "way": "pairing", "runs": 384},
+  {"n": 256, "way": "pairing", "runs": 768},
+  {"n": 512, "way": "pairing", "runs": 1536},
+  {"n": 1024, "way": "pairing", "runs": 3072},
+  {"n": 8, "way": "search, a conflict found", "runs": 13},
+  {"n": 16, "way": "search, a conflict found", "runs": 17},
+  {"n": 32, "way": "search, a conflict found", "runs": 21},
+  {"n": 64, "way": "search, a conflict found", "runs": 25},
+  {"n": 128, "way": "search, a conflict found", "runs": 29},
+  {"n": 256, "way": "search, a conflict found", "runs": 33},
+  {"n": 512, "way": "search, a conflict found", "runs": 37},
+  {"n": 1024, "way": "search, a conflict found", "runs": 41},
+  {"n": 8, "way": "search, no conflict", "runs": 1},
+  {"n": 16, "way": "search, no conflict", "runs": 1},
+  {"n": 32, "way": "search, no conflict", "runs": 1},
+  {"n": 64, "way": "search, no conflict", "runs": 1},
+  {"n": 128, "way": "search, no conflict", "runs": 1},
+  {"n": 256, "way": "search, no conflict", "runs": 1},
+  {"n": 512, "way": "search, no conflict", "runs": 1},
+  {"n": 1024, "way": "search, no conflict", "runs": 1}
+ ]}],
+ "scales": [
+  {"name": "x", "type": "log", "domain": {"data": "table", "field": "n"}, "range": "width"},
+  {"name": "y", "type": "log", "domain": {"data": "table", "field": "runs"}, "range": "height"},
+  {"name": "color", "type": "ordinal", "domain": {"data": "table", "field": "way"}, "range": "category"}
+ ],
+ "axes": [
+  {"orient": "bottom", "scale": "x", "title": "Claims in the store, n"},
+  {"orient": "left", "scale": "y", "title": "Runs of one machine"}
+ ],
+ "legends": [{"stroke": "color"}],
+ "marks": [{"type": "group", "from": {"facet": {"name": "series", "data": "table", "groupby": "way"}}, "marks": [
+  {"type": "line", "from": {"data": "series"}, "encode": {"enter": {"x": {"scale": "x", "field": "n"}, "y": {"scale": "y", "field": "runs"}, "stroke": {"scale": "color", "field": "way"}}}},
+  {"type": "symbol", "from": {"data": "series"}, "encode": {"enter": {"x": {"scale": "x", "field": "n"}, "y": {"scale": "y", "field": "runs"}, "fill": {"scale": "color", "field": "way"}}}}
+ ]}]
+}
+```
+
+The chart counts the runs of one machine on logarithmic axes. Pairing c with each of n claims writes three claims a pair, 3n runs. The search with no conflict is one run, and the search that finds a NOT of c and one claim is one run and at most 2k·log₂(n/k) + 2k runs of halving with k = 2, SPEC's bound: 41 runs for 1,024 claims, where pairing takes 3,072.
+
 The check finds no claim that c implies or that implies c, which only [the three claims of each pair](14-joining.md) find, and a machine handed many premises can miss a conflict that it proves in a pair. The machine cases in [`machines/eval/`](../machines/eval) measure the second, each case run five times:
 
 | Case | Premises | `entails`, right of 5 | `solver`, right of 5 |
