@@ -76,7 +76,9 @@ fn the_manual_of_praxis_wui_names_the_levels_page_and_the_named_view_in_the_addr
         .collect::<Vec<_>>()
         .join(" ");
     [
-        "usage: praxis wui [--store DIR]... [--key FILE] [--port PORT] [--page TARGET]",
+        "usage: praxis wui [--store DIR]... [--example DIR]... [--key FILE] [--port PORT] \
+         [--page TARGET] [--site DIR]",
+        "With --site DIR",
         "a menu at the top of each page links to the same page of each other store",
         "the claims, the sources, the graph, the work, and the levels",
         "as ?view=NAME",
@@ -155,6 +157,89 @@ fn the_levels_page_counts_the_sets_that_level_check_lists() {
     assert!(
         typed.contains(r#"name="level" value="4" checked"#) && typed.contains(" 4</code>"),
         "a level typed in is chosen: {typed}"
+    );
+}
+
+#[test]
+fn praxis_wui_site_writes_a_file_for_each_page_that_a_page_links_to() {
+    let made = scratch("praxis-wui-site", &std::env::var_os("PATH").unwrap());
+    assert!(ran(&made, "praxis", &["init"]).status.success());
+    [
+        "Deploys run only on weekdays",
+        "Each deploy has two approvals",
+    ]
+    .iter()
+    .for_each(|statement| {
+        assert!(ran(&made, "praxis", &["claim", statement]).status.success());
+    });
+    let wrote = ran(
+        &made,
+        "praxis",
+        &["wui", "--site", "site", "--example", "."],
+    );
+    assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
+    assert!(
+        String::from_utf8(wrote.stdout)
+            .unwrap()
+            .contains("praxis wui: example: praxis-wui-site: "),
+        "the command prints the count of pages of each store"
+    );
+    let site = made.home.join("site");
+    let store = site.join("praxis-wui-site");
+    let read =
+        |file: PathBuf| std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{file:?}: {e}"));
+    let claims = read(store.join("index.html"));
+    let claim = read(store.join("claim").join("px-1").join("index.html"));
+    assert!(
+        read(site.join("index.html")).contains(r#"href="praxis-wui-site/""#),
+        "the first page links to the store"
+    );
+    assert!(
+        claims.contains(r#"<base href="./"/>"#) && claim.contains(r#"<base href="../../"/>"#),
+        "each page names the store's folder as the base of its links"
+    );
+    assert!(
+        claims.contains("<b>example: praxis-wui-site</b>"),
+        "a store given with --example is named as an example: {claims}"
+    );
+    [&claims, &claim].iter().for_each(|page| {
+        assert!(
+            !page.contains(r#"href="/"#) && !page.contains("class=\"search\""),
+            "a written page has no link to a server's address and no search box: {page}"
+        );
+        page.split(r#"<a "#)
+            .skip(1)
+            .filter_map(|rest| rest.split_once(r#"href=""#))
+            .filter_map(|(_, rest)| rest.split_once('"'))
+            .for_each(|(link, _)| {
+                assert!(
+                    store.join(link).join("index.html").is_file(),
+                    "the link {link} leads to a file"
+                );
+            });
+    });
+    assert!(site.join("wui").join("praxis_islands_bg.wasm").is_file());
+    assert!(
+        ran(
+            &made,
+            "praxis",
+            &["wui", "--site", "site", "--example", "."]
+        )
+        .status
+        .success(),
+        "a second run replaces the folder that the first wrote"
+    );
+    let refused = ran(
+        &made,
+        "praxis",
+        &["wui", "--site", ".ssh", "--example", "."],
+    );
+    assert_eq!(refused.status.code(), Some(1), "{refused:?}");
+    assert!(
+        String::from_utf8(refused.stderr)
+            .unwrap()
+            .contains("praxis wui did not write it"),
+        "the command refuses a folder that it did not write"
     );
 }
 

@@ -157,7 +157,7 @@ fn drawn(
                 <a
                     class=format!("node card {tone}{marked}")
                     style=place
-                    href=href
+                    href=super::part::to(href)
                     data-claim
                     data-key=key
                     title=visible(&format!("{} ({every})", line(read, id)))
@@ -180,7 +180,7 @@ fn drawn(
                     view! {
                         <a
                             class="fold"
-                            href=format!("{here}&all=1")
+                            href=super::part::to(format!("{here}&all=1"))
                             title="Claims that are not accepted are hidden. Click to show them."
                         >
                             {format!("+{folded} {words}")}
@@ -222,7 +222,7 @@ fn drawn(
                 <a
                     class=format!("node rule{not} {}{marked}", stroke(read, id))
                     style=place
-                    href=href
+                    href=super::part::to(href)
                     data-claim
                     data-key=key
                     title=text
@@ -564,7 +564,7 @@ pub fn timed(
                 <a
                     class="dot"
                     style=format!("left:{}px;top:{}px", x + shift.0, y + shift.1)
-                    href=href(star)
+                    href=super::part::to(href(star))
                     data-key=(*star).clone()
                     data-peek=title.clone()
                     aria-label=title
@@ -618,7 +618,7 @@ pub fn timed(
     };
     let link = |to: &str| {
         view! {
-            <a href=href(to) data-key=to.to_owned()>
+            <a href=super::part::to(href(to)) data-key=to.to_owned()>
                 {visible(&crate::label(end, to))}
             </a>
         }
@@ -767,7 +767,7 @@ pub fn timed(
                 let mine = (me == Some(machine.as_str())).then_some(" your machine");
                 view! {
                     <li>
-                        <a href=format!("/?q={q}&view={back}{keep}") title=bytes>
+                        <a href=super::part::to(format!("/?q={q}&view={back}{keep}")) title=bytes>
                             <code>{crate::abbrev(machine)}</code>
                             {mine}
                         </a>
@@ -797,7 +797,11 @@ pub fn timed(
     let row = |to: &str| {
         let now = super::status(read, to, me);
         view! {
-            <a class=format!("row {}", now.0) href=href(to) data-key=to.to_owned()>
+            <a
+                class=format!("row {}", now.0)
+                href=super::part::to(href(to))
+                data-key=to.to_owned()
+            >
                 <span class="head">
                     <b class="px">{visible(&crate::label(end, to))}</b>
                     {badge(now)}
@@ -824,7 +828,9 @@ pub fn timed(
                         <b>{around.shown.len()}</b>
                         <a
                             class="term"
-                            href=format!("/?q={}&view={back}{keep}", encode(&around.term))
+                            href=super::part::to(
+                                format!("/?q={}&view={back}{keep}", encode(&around.term)),
+                            )
                             title=visible(&around.term)
                         >
                             "as a query"
@@ -846,7 +852,7 @@ pub fn timed(
         (Show::All, _) => Some(
             view! {
                 <p>
-                    <a class="toggle" href=here.clone()>
+                    <a class="toggle" href=super::part::to(here.clone())>
                         "Hide the claims that are not accepted"
                     </a>
                 </p>
@@ -856,7 +862,7 @@ pub fn timed(
         (Show::Standing, true) => Some(
             view! {
                 <p>
-                    <a class="toggle" href=format!("{here}&all=1")>
+                    <a class="toggle" href=super::part::to(format!("{here}&all=1"))>
                         "Show the claims that are not accepted"
                     </a>
                 </p>
@@ -870,11 +876,11 @@ pub fn timed(
         .enumerate()
         .map(|(at, crumb)| {
             view! {
-                <a href=format!(
+                <a href=super::part::to(format!(
                     "/claim/{}?view={back}{keep}&trail={}",
                     encode(crumb),
                     encode(&trail.get(..at).unwrap_or_default().join(",")),
-                )>{visible(crumb)}</a>
+                ))>{visible(crumb)}</a>
                 " › "
             }
             .into_any()
@@ -888,7 +894,10 @@ pub fn timed(
     let reader = super::source::sources(read).contains(&&id).then(|| {
         view! {
             <p>
-                <a class="toggle" href=format!("/source/{}?view={back}{keep}", encode(&label))>
+                <a
+                    class="toggle"
+                    href=super::part::to(format!("/source/{}?view={back}{keep}", encode(&label)))
+                >
                     "Read it as a source, beside its propositions"
                 </a>
             </p>
@@ -939,7 +948,9 @@ pub fn timed(
             view! {
                 <a
                     class=format!("act{class}")
-                    href=format!("/claim/{}?view={back}{keep}&at={number}", encode(&label))
+                    href=super::part::to(
+                        format!("/claim/{}?view={back}{keep}&at={number}", encode(&label)),
+                    )
                     title=format!("the claim after action {number}")
                 >
                     <span class="n">{*number}</span>
@@ -960,7 +971,7 @@ pub fn timed(
         format!("{label} {}", line(read, &id)),
         view! {
             <nav class="trail">
-                <a href=format!("/?view={back}{keep}")>"the store"</a>
+                <a href=super::part::to(format!("/?view={back}{keep}"))>"the store"</a>
                 " › "
                 {crumbs}
                 <b>{label.clone()}</b>

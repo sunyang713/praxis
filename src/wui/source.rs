@@ -126,7 +126,7 @@ pub fn listing(read: &View, named_view: &str, keep: &str) -> (String, AnyView) {
                 encode(named_view)
             );
             view! {
-                <a class=format!("card {tone}") href=href>
+                <a class=format!("card {tone}") href=super::part::to(href)>
                     <span class="head">
                         <span class="px">{label}</span>
                         {shown(read, id)}
@@ -282,9 +282,9 @@ pub fn page(
         format!("{label} as a source"),
         view! {
             <nav class="trail">
-                <a href=format!("/?view={named_q}{keep}")>"the store"</a>
+                <a href=super::part::to(format!("/?view={named_q}{keep}"))>"the store"</a>
                 " › "
-                <a href=format!("/source?view={named_q}{keep}")>"sources"</a>
+                <a href=super::part::to(format!("/source?view={named_q}{keep}"))>"sources"</a>
                 " › "
                 <b>{label.clone()}</b>
             </nav>
@@ -293,7 +293,7 @@ pub fn page(
                     <div class="head">
                         <b class="px">{label}</b>
                         {shown(read, &id)}
-                        <a class="map" href=map>
+                        <a class="map" href=super::part::to(map)>
                             "on the map"
                         </a>
                     </div>

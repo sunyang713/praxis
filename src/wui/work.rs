@@ -137,7 +137,7 @@ pub fn page(
                     view! {
                         <article class="job">
                             <div class="head">
-                                <a class="px" href=href(id)>
+                                <a class="px" href=super::part::to(href(id))>
                                     {crate::label(read, id)}
                                 </a>
                                 <span class="machines">{machines}</span>
@@ -188,7 +188,7 @@ pub fn page(
         "the work".to_owned(),
         view! {
             <nav class="trail">
-                <a href=format!("/?view={named_q}{keep}")>"the store"</a>
+                <a href=super::part::to(format!("/?view={named_q}{keep}"))>"the store"</a>
                 " › "
                 <b>"the work"</b>
                 {filter}

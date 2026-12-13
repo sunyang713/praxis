@@ -100,6 +100,8 @@ enum Kept {
 #[derive(Clone, Debug, Default)]
 struct Options {
     stores: Vec<String>,
+    examples: Vec<String>,
+    site: Option<String>,
     key: Option<String>,
     port: Option<String>,
     page: Option<String>,
@@ -143,6 +145,20 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
                 ..parsed
             },
         ),
+        [flag, value, rest @ ..] if flag == "--example" => options(
+            rest,
+            Options {
+                examples: [parsed.examples.as_slice(), std::slice::from_ref(value)].concat(),
+                ..parsed
+            },
+        ),
+        [flag, value, rest @ ..] if flag == "--site" => options(
+            rest,
+            Options {
+                site: Some(value.clone()),
+                ..parsed
+            },
+        ),
         [flag, value, rest @ ..] if flag == "--key" => options(
             rest,
             Options {
@@ -166,7 +182,8 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
         ),
         [] => Ok(parsed),
         _ => Err(
-            "usage: praxis wui [--store DIR]... [--key FILE] [--port PORT] [--page TARGET]"
+            "usage: praxis wui [--store DIR]... [--example DIR]... [--key FILE] \
+             [--port PORT] [--page TARGET] [--site DIR]"
                 .to_owned(),
         ),
     }
@@ -182,21 +199,44 @@ pub fn main(args: &[String]) -> ExitCode {
             .as_deref()
             .map_or(Ok(0), str::parse::<u16>)
             .map_err(|e| format!("--port: {e}"))?;
-        let folders: Vec<PathBuf> = if options.stores.is_empty() {
-            vec![discover(&start, &home).to_owned()]
+        let named: Vec<(&str, PathBuf)> = options
+            .stores
+            .iter()
+            .map(|store| ("", start.join(store)))
+            .chain(
+                options
+                    .examples
+                    .iter()
+                    .map(|store| ("example: ", start.join(store))),
+            )
+            .collect();
+        let chosen: Vec<(String, PathBuf)> = if named.is_empty() {
+            vec![("", discover(&start, &home).to_owned())]
         } else {
-            options
-                .stores
-                .iter()
-                .map(|store| start.join(store))
-                .collect()
-        };
+            named
+        }
+        .into_iter()
+        .map(|(kind, folder)| {
+            let name = folder.file_name().map_or_else(
+                || folder.display().to_string(),
+                |name| name.to_string_lossy().into_owned(),
+            );
+            (format!("{kind}{name}"), folder)
+        })
+        .collect();
         let me = || {
             options.key.as_deref().map_or_else(
                 || crate::person(&home),
                 |file| crate::from_key(&start.join(file)),
             )
         };
+        if let Some(out) = &options.site {
+            return site(&start.join(out), &home, &me, &chosen).map(|lines| {
+                lines.iter().for_each(|line| println!("praxis wui: {line}"));
+                println!("praxis wui: wrote {}", start.join(out).display());
+            });
+        }
+        let folders: Vec<PathBuf> = chosen.into_iter().map(|(_, folder)| folder).collect();
         if let Some(target) = &options.page {
             let [store] = folders.as_slice() else {
                 return Err("--page prints a page of one store: give one --store".into());
@@ -323,10 +363,212 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
 }
 
 fn reply(served: &Served, target: &str) -> Reply {
+    drawn(served, target, None)
+}
+
+fn drawn(served: &Served, target: &str, still: Option<part::Still>) -> Reply {
     Owner::new_root(Some(Arc::new(
         hydration_context::SsrSharedContext::new_islands(),
     )))
-    .with(|| replied(served, target))
+    .with(|| {
+        if let Some(still) = still {
+            provide_context(still);
+        }
+        replied(served, target)
+    })
+}
+
+fn crawl(
+    served: &Served,
+    folder: &std::path::Path,
+    label: &str,
+    stores: &Arc<Vec<(String, String)>>,
+    done: &BTreeSet<String>,
+    todo: &BTreeSet<String>,
+) -> Result<BTreeSet<String>, Box<dyn Error>> {
+    let found = todo
+        .iter()
+        .map(|request| {
+            let (found, heard) = channel();
+            let (_, folders) = part::filed(request);
+            let up = if folders.is_empty() {
+                "./".to_owned()
+            } else {
+                "../".repeat(folders.len())
+            };
+            let still = part::Still {
+                found,
+                label: label.to_owned(),
+                stores: Arc::clone(stores),
+            };
+            match drawn(served, request, Some(still)) {
+                Reply::Page {
+                    status: "200 OK",
+                    body,
+                    ..
+                } => {
+                    let into = folders
+                        .iter()
+                        .fold(folder.to_owned(), |into, part| into.join(part));
+                    std::fs::create_dir_all(&into)?;
+                    std::fs::write(
+                        into.join("index.html"),
+                        String::from_utf8(body)?.replacen(
+                            "<head>",
+                            &format!("<head><base href=\"{up}\"/>"),
+                            1,
+                        ),
+                    )?;
+                    Ok(heard.try_iter().collect::<Vec<String>>())
+                }
+                Reply::Page { status, body, .. } => {
+                    Err(format!("{request}: {status}\n{}", String::from_utf8_lossy(&body)).into())
+                }
+                Reply::Events => Err(format!("{request} is a stream of events, not a page").into()),
+            }
+        })
+        .collect::<Result<Vec<Vec<String>>, Box<dyn Error>>>()?;
+    let done: BTreeSet<String> = done | todo;
+    let next: BTreeSet<String> = found
+        .into_iter()
+        .flatten()
+        .filter(|request| !done.contains(request))
+        .collect();
+    if next.is_empty() {
+        Ok(done)
+    } else {
+        crawl(served, folder, label, stores, &done, &next)
+    }
+}
+
+fn site(
+    out: &std::path::Path,
+    home: &std::path::Path,
+    me: &dyn Fn() -> Result<crate::Person, String>,
+    chosen: &[(String, PathBuf)],
+) -> Result<Vec<String>, Box<dyn Error>> {
+    let next = PathBuf::from(format!("{}.next", out.display()));
+    let stores: Arc<Vec<(String, String)>> = Arc::new(
+        chosen
+            .iter()
+            .map(|(label, folder)| {
+                (
+                    label.clone(),
+                    part::safe(
+                        &folder
+                            .file_name()
+                            .map(|name| name.to_string_lossy().into_owned())
+                            .unwrap_or_default(),
+                    ),
+                )
+            })
+            .collect(),
+    );
+    let names: BTreeSet<&String> = stores.iter().map(|(_, name)| name).collect();
+    if names.len() != stores.len() {
+        return Err("--site: two stores have the same folder name; rename one".into());
+    }
+    if out.exists() && !out.join(".praxis-site").exists() {
+        return Err(format!(
+            "--site: {} exists and praxis wui did not write it; name another folder",
+            out.display()
+        )
+        .into());
+    }
+    if next.exists() {
+        std::fs::remove_dir_all(&next)?;
+    }
+    std::fs::create_dir_all(next.join("wui"))?;
+    let served = chosen
+        .iter()
+        .zip(stores.iter())
+        .map(|((label, folder), (_, name))| {
+            let served = Served {
+                store: folder.clone(),
+                me: me(),
+                hosts: [String::new(), String::new()],
+                home: home.to_owned(),
+                stores: Arc::new(Vec::new()),
+                kept: keeper(),
+            };
+            let pages = crawl(
+                &served,
+                &next.join(name),
+                label,
+                &stores,
+                &BTreeSet::new(),
+                &BTreeSet::from(["/".to_owned()]),
+            )?;
+            Ok((served, format!("{label}: {} pages", pages.len())))
+        })
+        .collect::<Result<Vec<(Served, String)>, Box<dyn Error>>>()?;
+    let (first, _) = served.first().ok_or("--site: no store")?;
+    [
+        "/wui/praxis_islands.js",
+        "/wui/praxis_islands_bg.wasm",
+        "/mark.svg",
+    ]
+    .iter()
+    .try_for_each(|file| match reply(first, file) {
+        Reply::Page {
+            status: "200 OK",
+            body,
+            ..
+        } => Ok(std::fs::write(
+            next.join(file.trim_start_matches('/')),
+            body,
+        )?),
+        Reply::Page { status, .. } => Err::<(), Box<dyn Error>>(
+            format!("{file}: {status}; this build of praxis does not contain the islands").into(),
+        ),
+        Reply::Events => Err(format!("{file} is a stream of events").into()),
+    })?;
+    let links: Vec<AnyView> = stores
+        .iter()
+        .map(|(label, name)| {
+            view! {
+                <a class="item" href=format!("{name}/")>
+                    {part::visible(label)}
+                </a>
+            }
+            .into_any()
+        })
+        .collect();
+    let index = view! {
+        <html lang="en">
+            <head>
+                <meta charset="utf-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1"/>
+                <title>"Praxis"</title>
+                <link rel="icon" href="mark.svg"/>
+                <style inner_html=CSS></style>
+            </head>
+            <body class="list">
+                <header>
+                    <span class="brand">
+                        <span class="mark light" inner_html=MARK></span>
+                        <span class="mark dark" inner_html=MARK_DARK></span>
+                        "Praxis"
+                    </span>
+                </header>
+                <main>
+                    <h1>"Stores"</h1>
+                    <div class="items">{links}</div>
+                </main>
+            </body>
+        </html>
+    };
+    std::fs::write(
+        next.join("index.html"),
+        format!("<!doctype html>\n{}", Owner::new().with(|| index.to_html())),
+    )?;
+    std::fs::write(next.join(".nojekyll"), "")?;
+    std::fs::write(next.join(".praxis-site"), "")?;
+    if out.exists() {
+        std::fs::remove_dir_all(out)?;
+    }
+    std::fs::rename(&next, out)?;
+    Ok(served.into_iter().map(|(_, line)| line).collect())
 }
 
 fn replied(served: &Served, target: &str) -> Reply {
@@ -408,7 +650,7 @@ fn replied(served: &Served, target: &str) -> Reply {
                     &named_view,
                     &keep,
                     &asked,
-                    served.me.as_ref().ok().map(|me| me.id.as_str()),
+                    reader(served).map(|me| me.id.as_str()),
                 )?;
                 shell(
                     served,
@@ -463,7 +705,7 @@ fn replied(served: &Served, target: &str) -> Reply {
             let (title, body) = log::page(&log::Moment {
                 named_view: &named_view,
                 keep: &keep,
-                mine: served.me.as_ref().ok().map(|me| me.key.as_str()),
+                mine: reader(served).map(|me| me.key.as_str()),
                 world: &world::world(&seen.read),
                 end: &seen.read,
                 then: &moment.read,
@@ -558,7 +800,7 @@ fn replied(served: &Served, target: &str) -> Reply {
                         named_view: &named_view,
                         keep: &keep,
                         trail: &crumbs,
-                        me: served.me.as_ref().ok().map(|me| me.id.as_str()),
+                        me: reader(served).map(|me| me.id.as_str()),
                         show: &show,
                         marks: &marks,
                         world: &world::world(&seen.read),
@@ -595,7 +837,7 @@ fn replied(served: &Served, target: &str) -> Reply {
                 &seen.read,
                 &named_view,
                 &keep,
-                served.me.as_ref().ok().map(|me| me.id.as_str()),
+                reader(served).map(|me| me.id.as_str()),
                 scope,
             );
             shell(
@@ -980,6 +1222,13 @@ fn caused(read: &View, cause: &Cause) -> String {
     }
 }
 
+fn reader(served: &Served) -> Option<&crate::Person> {
+    match use_context::<part::Still>() {
+        Some(_) => None,
+        None => served.me.as_ref().ok(),
+    }
+}
+
 fn panel(
     served: &Served,
     seen: &Seen,
@@ -1017,7 +1266,7 @@ fn panel(
         .chain(named_views.iter().flat_map(|(_, set)| set.iter()))
         .chain(&named)
         .collect();
-    let me = served.me.as_ref().ok();
+    let me = reader(served);
     let rows: Vec<AnyView> = known
         .iter()
         .map(|entry| {
@@ -1097,7 +1346,7 @@ fn panel(
             let state = if on { "on" } else { "off" };
             let mark = on.then_some("✓");
             view! {
-                <a class=format!("member {state}") href=href>
+                <a class=format!("member {state}") href=part::to(href)>
                     <span class="box">{mark}</span>
                     <span class="what">
                         <span>{format!("{kind} ")}<code>{abbrev}</code>{mine}</span>
@@ -1119,7 +1368,7 @@ fn panel(
                 add: added,
             });
             view! {
-                <a class="pill" href=href>
+                <a class="pill" href=part::to(href)>
                     {format!("+ {}", part::visible(other))}
                 </a>
             }
@@ -1128,7 +1377,7 @@ fn panel(
         .collect();
     let reset = (*toggled != Toggled::default()).then(|| {
         view! {
-            <a class="pill reset" href=here(&Toggled::default())>
+            <a class="pill reset" href=part::to(here(&Toggled::default()))>
                 {format!("back to the named view {}", part::visible(named_view))}
             </a>
         }
@@ -1196,7 +1445,7 @@ fn panel(
                     );
                     view! {
                         <li>
-                            <a href=href>
+                            <a href=part::to(href)>
                                 <b class="px">{label}</b>
                                 {format!(" {text}")}
                             </a>
@@ -1417,7 +1666,7 @@ fn card(read: &View, id: &str, href: String, me: Option<&str>) -> AnyView {
         .collect::<Vec<_>>()
         .join(", ");
     view! {
-        <a class=format!("item {}", now.0) href=href data-claim title=every>
+        <a class=format!("item {}", now.0) href=part::to(href) data-claim title=every>
             <span class="head">
                 <span class="px">{crate::label(read, id)}</span>
                 {part::badge(now)}
@@ -1432,7 +1681,10 @@ fn card(read: &View, id: &str, href: String, me: Option<&str>) -> AnyView {
 fn machine(read: &View, id: &str, named_view: &str, keep: &str) -> AnyView {
     let q = encode(&format!("(image (converse assignment) \"{id}\")"));
     view! {
-        <a class="item machine" href=format!("/?q={q}&view={}{keep}", encode(named_view))>
+        <a
+            class="item machine"
+            href=part::to(format!("/?q={q}&view={}{keep}", encode(named_view)))
+        >
             <span class="head">
                 <span class="px">{format!("machine {}", crate::abbrev(id))}</span>
             </span>
@@ -1508,6 +1760,7 @@ fn listing(
                 .unwrap_or((set, "", set));
             (*set, icon, format!("(intersect {base} {within})"))
         }))
+        .filter(|_| use_context::<part::Still>().is_none())
         .map(|(set, icon, narrow)| {
             let words = WORDS
                 .iter()
@@ -1527,7 +1780,9 @@ fn listing(
             view! {
                 <a
                     class=format!("chip {set}{on}{zero}")
-                    href=format!("/?q={}&view={}{keep}", encode(&narrow), encode(named_view))
+                    href=part::to(
+                        format!("/?q={}&view={}{keep}", encode(&narrow), encode(named_view)),
+                    )
                     title=part::visible(&narrow)
                 >
                     <i>{(!icon.is_empty()).then_some(icon)}</i>
@@ -1602,7 +1857,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
             Ok(view! {
                 <a
                     class=format!("tile {set}{zero}")
-                    href=format!("/?q={}&view={named_q}{keep}", encode(term))
+                    href=part::to(format!("/?q={}&view={named_q}{keep}", encode(term)))
                     title=*term
                 >
                     <span class="label"><i>{icon}</i>{words}</span>
@@ -1666,8 +1921,34 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
             .file_name()
             .map_or_else(|| named(folder), |name| name.to_string_lossy().into_owned())
     };
-    let store = match served.stores.as_slice() {
-        [_] => {
+    let still = use_context::<part::Still>();
+    let store = match (&still, served.stores.as_slice()) {
+        (Some(still), _) => {
+            let items: Vec<AnyView> = still
+                .stores
+                .iter()
+                .map(|(label, folder)| {
+                    let on = if *label == still.label { "on" } else { "" };
+                    view! {
+                        <a class=on href=format!("../{folder}/{}", part::to(here.to_owned()))>
+                            {part::visible(label)}
+                        </a>
+                    }
+                    .into_any()
+                })
+                .collect();
+            view! {
+                <details class="named-views stores">
+                    <summary>
+                        <span>"store"</span>
+                        <b>{part::visible(&still.label)}</b>
+                    </summary>
+                    <nav aria-label="stores">{items}</nav>
+                </details>
+            }
+            .into_any()
+        }
+        (None, [_]) => {
             let path = part::visible(&named(&served.store));
             view! {
                 <span class="store" title=path.clone()>
@@ -1676,7 +1957,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
             }
             .into_any()
         }
-        all => {
+        (None, all) => {
             let items: Vec<AnyView> = all
                 .iter()
                 .map(|(folder, port)| {
@@ -1707,16 +1988,42 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
     };
     let tabs: Vec<AnyView> = pages
         .iter()
+        .filter(|(path, ..)| still.is_none() || *path != "/levels")
         .map(|(path, classes, words)| {
             let on = if classes.contains(&class) { "on" } else { "" };
             view! {
-                <a class=on href=format!("{path}?view={named_q}{keep}")>
+                <a class=on href=part::to(format!("{path}?view={named_q}{keep}"))>
                     {*words}
                 </a>
             }
             .into_any()
         })
         .collect();
+    let (icon, root, events) = match &still {
+        Some(_) => ("../mark.svg", "..", None),
+        None => ("/mark.svg", "", Some("/events")),
+    };
+    let asking = still.is_none().then(|| {
+        view! {
+            <details class="named-views">
+                <summary title="the named view whose machines and keys the pages trust">
+                    <span>"named view"</span>
+                    <b>{named_view.clone()}</b>
+                    {changed}
+                </summary>
+                <nav aria-label="named views">{named_views}</nav>
+            </details>
+            "\n"
+            <form class="search" action="/" method="get">
+                <praxis_islands::Search
+                    value=part::visible(page.search)
+                    named_view=named_view.clone()
+                />
+                <input type="hidden" name="view" value=named_view.clone()/>
+                {hidden}
+            </form>
+        }
+    });
     let document = view! {
         <html lang="en">
             <head>
@@ -1724,7 +2031,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
                 <meta name="viewport" content="width=device-width, initial-scale=1"/>
                 "\n"
                 <title>{format!("{} · Praxis", part::visible(&page.title))}</title>
-                <link rel="icon" href="/mark.svg"/>
+                <link rel="icon" href=icon/>
                 <style inner_html=CSS></style>
                 <HydrationScripts
                     options=leptos::config::LeptosOptions::builder()
@@ -1732,13 +2039,14 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
                         .site_pkg_dir("wui")
                         .build()
                     islands=true
+                    root=root
                 />
             </head>
             "\n"
-            <body class=class.to_owned() data-last=seen.last.clone()>
+            <body class=class.to_owned() data-last=seen.last.clone() data-events=events>
                 "\n"
                 <header>
-                    <a class="brand" href=format!("/?view={named_q}")>
+                    <a class="brand" href=part::to(format!("/?view={named_q}"))>
                         <span class="mark light" inner_html=MARK></span>
                         <span class="mark dark" inner_html=MARK_DARK></span>
                         "Praxis"
@@ -1748,23 +2056,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
                     </nav>
                     {store}
                     "\n"
-                    <details class="named-views">
-                        <summary title="the named view whose machines and keys the pages trust">
-                            <span>"named view"</span>
-                            <b>{named_view.clone()}</b>
-                            {changed}
-                        </summary>
-                        <nav aria-label="named views">{named_views}</nav>
-                    </details>
-                    "\n"
-                    <form class="search" action="/" method="get">
-                        <praxis_islands::Search
-                            value=part::visible(page.search)
-                            named_view=named_view.clone()
-                        />
-                        <input type="hidden" name="view" value=named_view.clone()/>
-                        {hidden}
-                    </form>
+                    {asking}
                 </header>
                 "\n"
                 <nav class="tiles" aria-label="counts">

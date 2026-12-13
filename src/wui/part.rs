@@ -32,8 +32,78 @@ pub fn badge((set, icon, words): Word) -> AnyView {
     view! { <span class=format!("badge {set}")><i>{icon}</i>{words}</span> }.into_any()
 }
 
+#[derive(Clone)]
+pub struct Still {
+    pub found: std::sync::mpsc::Sender<String>,
+    pub label: String,
+    pub stores: std::sync::Arc<Vec<(String, String)>>,
+}
+
+pub fn safe(text: &str) -> String {
+    text.bytes()
+        .map(|byte| {
+            if byte.is_ascii_alphanumeric() || byte == b'-' {
+                char::from(byte).to_string()
+            } else {
+                format!("_{byte:02x}")
+            }
+        })
+        .collect()
+}
+
+pub fn filed(target: &str) -> (String, Vec<String>) {
+    let (path, asked) = target.split_once('?').unwrap_or((target, ""));
+    let param = |name: &str| {
+        asked
+            .split('&')
+            .filter_map(|pair| pair.split_once('='))
+            .find(|(named, _)| *named == name)
+            .map(|(_, value)| super::decode(value))
+    };
+    let term = param("q").filter(|term| path == "/" && !term.trim().is_empty());
+    let all = param("all");
+    let kept: Vec<String> = term
+        .iter()
+        .map(|term| format!("q={}", super::encode(term)))
+        .chain(all.iter().map(|_| "all=1".to_owned()))
+        .collect();
+    let request = if kept.is_empty() {
+        path.to_owned()
+    } else {
+        format!("{path}?{}", kept.join("&"))
+    };
+    let folders = path
+        .split('/')
+        .filter(|folder| !folder.is_empty())
+        .map(|folder| safe(&super::decode(folder)))
+        .chain(term.iter().flat_map(|term| ["q".to_owned(), safe(term)]))
+        .chain(all.iter().map(|_| "all".to_owned()))
+        .collect();
+    (request, folders)
+}
+
+pub fn to(target: String) -> String {
+    match (use_context::<Still>(), target.starts_with('/')) {
+        (Some(still), true) => {
+            let (request, folders) = filed(&target);
+            let path: String = folders.iter().map(|folder| format!("{folder}/")).collect();
+            still.found.send(request).map_or_else(
+                |e| e.to_string(),
+                |()| {
+                    if path.is_empty() {
+                        "./".to_owned()
+                    } else {
+                        path
+                    }
+                },
+            )
+        }
+        (Some(_) | None, _) => target,
+    }
+}
+
 pub fn link(href: String, label: &str) -> AnyView {
-    view! { <a href=href>{visible(label)}</a> }.into_any()
+    view! { <a href=to(href)>{visible(label)}</a> }.into_any()
 }
 
 pub fn joined(items: Vec<AnyView>, mark: &'static str) -> Vec<AnyView> {

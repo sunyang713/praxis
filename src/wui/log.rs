@@ -366,7 +366,7 @@ pub fn spot(id: &str, spot: &Spot<'_>) -> AnyView {
                 x - sw / 2,
                 y - sh / 2,
             )
-            href=href.to_owned()
+            href=super::part::to(href.to_owned())
             data-key=id.to_owned()
             data-sets=sets
             data-peek=title.clone()
@@ -815,7 +815,10 @@ pub fn page(moment: &Moment<'_>) -> (String, AnyView) {
             let (icon, sentence) = told(end, action, &plain);
             let current = if number == at { " current" } else { "" };
             view! {
-                <a class=format!("act{current}") href=format!("/log?view={back}&at={number}{keep}")>
+                <a
+                    class=format!("act{current}")
+                    href=super::part::to(format!("/log?view={back}&at={number}{keep}"))
+                >
                     <span class="n">{number}</span>
                     <i>{icon}</i>
                     <span class="said">{sentence}</span>
@@ -828,7 +831,7 @@ pub fn page(moment: &Moment<'_>) -> (String, AnyView) {
         format!("the graph after {at} of {total} actions"),
         view! {
             <nav class="trail">
-                <a href=format!("/?view={back}{keep}")>"the store"</a>
+                <a href=super::part::to(format!("/?view={back}{keep}"))>"the store"</a>
                 " › "
                 <b>"the graph"</b>
             </nav>
