@@ -37,7 +37,7 @@ praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--pag
 | `--port PORT` | Serves the first store at PORT, the second at PORT + 1, and so on; without it, the system chooses a free port for each store |
 | `--page TARGET` | Prints the page at TARGET of one store, such as `/claim/px-3`, and serves nothing; exits 1 when the page does not exist |
 | `--site DIR` | Writes the pages of every store to DIR as files, and serves nothing; [A static site](#a-static-site) describes the files |
-| `--view NAME` or `--view FILE` | Shows a page whose address names no named view in the view given; a value with a `/`, such as `./view`, is the view's file, with a line `machine <hash>` for each machine and `key <id>` for each key, and the pages name the view by the file's name |
+| `--view NAME` or `--view FILE` | Shows a page whose address names no named view in the view passed; a value with a `/`, such as `./view`, is the view's file, with a line `machine <hash>` for each machine and `key <id>` for each key, and the pages name the view by the file's name |
 
 `praxis wui` prints one line for each store, such as `praxis wui: /Users/you/project at http://127.0.0.1:52817/`, and serves until you stop it with `Ctrl-C`. Open that address in a browser. The interface answers only a request to `127.0.0.1` or `localhost` at that port.
 
@@ -82,7 +82,7 @@ The claims page, `/`, lists the current claims that have no premises: each claim
 
 ### A claim
 
-The page of a claim, `/claim/px-N`, draws a map of the claims around it: the claims that give it, the claims that it is a premise of, the NOTs that it is a premise of, the premises and conclusions of each of those claims, and its revisions. Every other claim of the store is a small gray dot. When more than 8 claims of one group are not accepted, the page folds them; click "the claims that are not accepted" to show them.
+The page of a claim, `/claim/px-N`, draws a map of the claims around it: the claims that imply it, the claims that it is a premise of, the NOTs that it is a premise of, the premises and conclusions of each of those claims, and its revisions. Every other claim of the store is a small gray dot. When more than 8 claims of one group are not accepted, the page folds them; click "the claims that are not accepted" to show them.
 
 The panel beside the map describes the claim:
 
@@ -120,7 +120,7 @@ The sources page, `/source`, lists each document that was [ingested](09-ingest.m
 
 ### Levels
 
-The levels page, `/levels`, counts for each chosen level k the sets of k claims that lack their claims with premises, and gives the command that writes them. Choose levels with the checkboxes, or type another. [Levels and strategies](15-levels-and-strategies.md) explains levels.
+The levels page, `/levels`, counts for each chosen level k the sets of k claims that lack their claims with premises, and shows the command that writes them. Choose levels with the checkboxes, or type another. [Levels and strategies](15-levels-and-strategies.md) explains levels.
 
 ## Trust on one page
 

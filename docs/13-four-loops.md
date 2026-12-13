@@ -40,7 +40,7 @@ None of the loops calls another, and one waits on another only because it reads 
 
 ## Strategies
 
-A strategy is what an agent wants of a relation: a function from the store's relations to what a loop writes. A strategy is named by its loop, as in "a strategy for claiming". An agent runs a strategy outside the core, and the core contains none. [Writing a strategy](20-writing-a-strategy.md) gives a strategy's two forms, a program and a skill.
+A strategy is what an agent wants of a relation: a function from the store's relations to what a loop writes. A strategy is named by its loop, as in "a strategy for claiming". An agent runs a strategy outside the core, and the core contains none. [Writing a strategy](20-writing-a-strategy.md) describes a strategy's two forms, a program and a skill.
 
 SPEC names these strategies for each loop:
 
@@ -110,9 +110,9 @@ Both ways are the one action `claim`, and a `revise` is no part of claiming. Eve
 Pairing c with g makes three claims with premises, each by the second way:
 
 ```text
-c ──► ({c}, g) ──► g          c gives g
+c ──► ({c}, g) ──► g          c implies g
 
-g ──► ({g}, c) ──► c          g gives c
+g ──► ({g}, c) ──► c          g implies c
 
 c ──┐
     ├──► ({c, g}, none)       c and g are not both true
@@ -135,7 +135,7 @@ b ──► ({b}, c) ──┼──► c
 g ──► ({g}, c) ──┘
 ```
 
-[Where a new claim joins](14-joining.md) gives the commands for one pair, and [Levels and strategies](15-levels-and-strategies.md) describes level 2, at which every pair of claims in the store is paired.
+[Where a new claim joins](14-joining.md) lists the commands for one pair, and [Levels and strategies](15-levels-and-strategies.md) describes level 2, at which every pair of claims in the store is paired.
 
 An agent's writing accepts nothing: a claim that it writes is accepted only when a machine assigned to it proves it. So a person, a model's session, and a script write alike, and a wrong proposal is a claim that stays not accepted.
 
@@ -143,7 +143,7 @@ An agent's writing accepts nothing: a claim that it writes is accepted only when
 
 The loop of revising reads the relation `revises` and writes `revise` actions. A `revise` names a revision and each claim or machine that it revises, and the core writes nothing else with it.
 
-A revision exists because nothing in a store changes once written. A claim's id is the hash of its statement, premises, and conclusion, so a change to any of them makes a new claim with a new id, and every claim that named the earlier id still names it. A `revise` records that the new claim succeeds the earlier one. The earlier claim keeps every `sign` it had, so an `accept` of a claim about commit A stays true of commit A. [Revisions](08-revisions.md) gives the commands, and tells a revised claim from a current one.
+A revision exists because nothing in a store changes once written. A claim's id is the hash of its statement, premises, and conclusion, so a change to any of them makes a new claim with a new id, and every claim that named the earlier id still names it. A `revise` records that the new claim succeeds the earlier one. The earlier claim keeps every `sign` it had, so an `accept` of a claim about commit A stays true of commit A. [Revisions](08-revisions.md) lists the commands, and tells a revised claim from a current one.
 
 ### Propagation
 
@@ -156,7 +156,7 @@ a ──► ({a}, c) ──► c          ({a}, c) names c as its conclusion
 c ──► ({c}, d) ──► d          ({c}, d) names c as a premise
 ```
 
-So d, derived through c, is no longer derived. Propagation gives each claim that names c a revision of its own, the same claim with c2 in c's place, called a propagated revision:
+So d, derived through c, is no longer derived. Propagation writes a revision of each claim that names c, the same claim with c2 in c's place, called a propagated revision:
 
 ```text
 a ──► ({a}, c2) ──► c2        revises ({a}, c)
@@ -179,7 +179,7 @@ By that `revise`, every assignment of ({c}, d) applies to ({c2}, d), which has n
 | The revision is not accepted yet | Propagation reads the `revise` actions, not which claims are revised, so a candidate's propagated revisions exist before the candidate is accepted |
 | A NOT revises one of its own premises | Nothing can stand in that premise's place, so that revision does not propagate |
 
-Run `propagate-claim`, then `propagate-revise`, and run the two again until `propagate-claim` prints nothing. [The command line](21-command-line.md#propagate-claim-and-propagate-revise) gives their options.
+Run `propagate-claim`, then `propagate-revise`, and run the two again until `propagate-claim` prints nothing. [The command line](21-command-line.md#propagate-claim-and-propagate-revise) lists their options.
 
 ### Other strategies for revising
 
@@ -235,9 +235,9 @@ flowchart LR
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-One `assign` gave `entails` to px-4, and `entails` proved px-4. px-9 revises px-4, so the same assignment applies to px-9, which has no `sign` from `entails` yet: the assignment is unsigned, and the loop of work runs `entails` on px-9. The diagram is drawn by hand.
+One `assign` assigned px-4 to `entails`, and `entails` proved px-4. px-9 revises px-4, so the same assignment applies to px-9, which has no `sign` from `entails` yet: the assignment is unsigned, and the loop of work runs `entails` on px-9. The diagram is drawn by hand.
 
-The same rule gives the reason for `withdraw`. An assignment keeps applying to every later revision, so an agent that moves a claim's work from one machine to another writes an `assign` of the new machine and a `withdraw` of the old one's `assign`; without the `withdraw`, the old machine runs on every later revision too.
+The same rule is the reason for `withdraw`. An assignment keeps applying to every later revision, so an agent that moves a claim's work from one machine to another writes an `assign` of the new machine and a `withdraw` of the old one's `assign`; without the `withdraw`, the old machine runs on every later revision too.
 
 ### What shrinks
 
@@ -254,7 +254,7 @@ Which machine an agent assigns to which claim is the agent's own choice, and Pra
 | A statement that only a person can check | That person's own machine, which asks the person at the terminal |
 | A commit | The machine of the key that signed it, as [Git](11-git.md) describes |
 
-[Machines](05-machines.md) gives the commands, and what a change of machine does to the claims that the earlier machine proved.
+[Machines](05-machines.md) lists the commands, and what a change of machine does to the claims that the earlier machine proved.
 
 ## The loop of work
 
@@ -288,7 +288,7 @@ A second run under a second key is a check that does not rest on believing the f
 | A lock held by the agent's process and the run that it starts | On the store's host | When both have ended, as the kernel sees |
 | A lock held for a period | On hosts that share the store | When the period passes with no renewal |
 
-The log never checks a lease, and accepted reads none: the lease serves planning only. [The fields Praxis draws on](26-fields.md#distributed-systems) gives the results from distributed systems that the lease uses.
+The log never checks a lease, and accepted reads none: the lease serves planning only. [The fields Praxis draws on](26-fields.md#distributed-systems) states the results from distributed systems that the lease uses.
 
 ## When a loop runs
 

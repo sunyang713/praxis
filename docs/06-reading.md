@@ -26,7 +26,7 @@ Praxis computes every query, every diff, and every screen of the terminal interf
 
 ## Machines
 
-A machine is any executable. A machine reads a claim's context on stdin: the claim's statement, or the statements of the claim's premises and conclusion. The machine exits 0 when it proves the claim and 1 when it does not, and any other exit gives nothing to sign.
+A machine is any executable. A machine reads a claim's context on stdin: the claim's statement, or the statements of the claim's premises and conclusion. The machine exits 0 when it proves the claim and 1 when it does not, and any other exit leaves nothing to sign.
 
 Praxis names a machine by the SHA-256 of the machine's bytes, so an edited script is a different machine. To record the edit, run `praxis revise --machine <file> --revises <hash>`. By the revision, every assignment of the earlier machine applies to the new one, and the command line adds the revision to each of your named views that trusts both the earlier machine and your key.
 
@@ -87,7 +87,7 @@ flowchart LR
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-Each panel is the same claims in one view, and the diagram is drawn by hand. Green is accepted and gray is not accepted. A rectangle is a claim with a statement, the rounded box px-4 is the claim that px-1 and px-2 give px-3, the double-sided boxes are machines, and each plain line is an assignment labeled with the run's result. In the first agent's view the booking system's machine has not yet run on px-2, so px-2 is work to do and px-3 is not derived; in the named view `what-if` the what-if machine proves each claim that it is assigned to, and the whole plan is accepted.
+Each panel is the same claims in one view, and the diagram is drawn by hand. Green is accepted and gray is not accepted. A rectangle is a claim with a statement, the rounded box px-4 is the claim that px-1 and px-2 imply px-3, the double-sided boxes are machines, and each plain line is an assignment labeled with the run's result. In the first agent's view the booking system's machine has not yet run on px-2, so px-2 is work to do and px-3 is not derived; in the named view `what-if` the what-if machine proves each claim that it is assigned to, and the whole plan is accepted.
 
 The command line saves each named view in a file of `~/.config/praxis/views/`, with one line for each machine and each key that the agent trusts:
 
@@ -96,7 +96,7 @@ machine <the SHA-256 of a machine's bytes>
 key <the SHA-256 of a public key>
 ```
 
-The name is shorthand and nothing else: `view` takes the machines and the keys and never a name, so two names for the same machines and keys give one view.
+The name is shorthand and nothing else: `view` takes the machines and the keys and never a name, so two names for the same machines and keys name one view.
 
 ## Not in Praxis
 

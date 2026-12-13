@@ -82,7 +82,7 @@ Each word has one meaning on every page, the meaning that [SPEC's words](../SPEC
 | Contested | Proved by one trusted machine and not proved by another, and still accepted |
 | Revision | A claim or a machine that a `revise` names first, with each claim or machine that it revises |
 | Revised, current | A claim that a revision revises, and a claim that is not revised |
-| Propagation | The strategy that gives each claim that names a revised claim a revision of its own |
+| Propagation | The strategy that writes a revision of each claim that names a revised claim |
 | Diff | The claims that are worse in one view than in another |
 | Provenance | The accepted claims under a claim, down to the claims that a machine proved |
 | Loop | One of claiming, revising, assigning, and work: what an agent wants of a relation, less what the store contains, written as actions |

@@ -31,8 +31,8 @@ The diagram shows which agents read and write the store, and through which progr
 
 The folder [`plugin/`](../plugin) is a plugin for Claude Code and for Codex. Each of its skills names the moment a session uses the skill and what the session then does:
 
-- `praxis:write`, when the session learns or decides something worth keeping: the session writes the claim and the premises that give the claim, and pairs each new claim with the claims in the store, by SPEC's loop of claiming.
-- `praxis:ingest`, when you give the session a document: the session writes the document's bytes as one claim, checks each proposition that the document states against the document both ways, pairs each proposition with the store's claims, searches for claims that cannot all be true, and reads under a what-if where the document contradicts itself or the store.
+- `praxis:write`, when the session learns or decides something worth keeping: the session writes the claim and the premises that imply the claim, and pairs each new claim with the claims in the store, by SPEC's loop of claiming.
+- `praxis:ingest`, when you hand the session a document: the session writes the document's bytes as one claim, checks each proposition that the document states against the document both ways, pairs each proposition with the store's claims, searches for claims that cannot all be true, and reads under a what-if where the document contradicts itself or the store.
 - `praxis:read`, when you ask what is accepted and why, what is contested, or what is in a contradiction: the session answers from the store.
 - `praxis:work`, when a session starts or when assigned machines have not yet run: the session checks your key, asks you to trust the starter machines, and runs `praxis work`.
 - `praxis:what-if`, when you ask what would be derived from a claim: the session reads the claim as accepted in the named view `what-if` and leaves your own named view as it is.
@@ -65,7 +65,7 @@ codex mcp add praxis -- praxis mcp
 
 The server has three tools. `query` reads the store with a query in SPEC's grammar. `mutate` writes one claim, one revision of claims, or one assignment in each call. `trust` asks you whether to change what you trust in a named view, in a dialog that your client shows or that a hook you set up answers, and changes the named view only when you accept; a client that cannot ask you gets back the `praxis trust` command for you to run. The command line does the rest: `praxis work` runs machines, `--key` names a key, and `praxis withdraw` withdraws an assignment. A session accepts no claim through the tools, and what counts changes only when you accept the dialog, as SPEC's [An interface's own state](../SPEC.md#an-interfaces-own-state) states.
 
-To let a session call the three tools with no permission prompt from Claude Code, add an allow rule to your Claude Code settings: `mcp__plugin_praxis_store__*` for the plugin's server, which Claude Code lists as `plugin:praxis:store`, or `mcp__praxis__*` for a server that you added with `claude mcp add`. [Claude Code's permissions](https://code.claude.com/docs/en/permissions) give the rule's form, and [Claude Code's page on MCP](https://code.claude.com/docs/en/mcp) gives the names of a plugin's tools. The tool `trust` still asks you before it changes a named view.
+To let a session call the three tools with no permission prompt from Claude Code, add an allow rule to your Claude Code settings: `mcp__plugin_praxis_store__*` for the plugin's server, which Claude Code lists as `plugin:praxis:store`, or `mcp__praxis__*` for a server that you added with `claude mcp add`. [Claude Code's permissions](https://code.claude.com/docs/en/permissions) state the rule's form, and [Claude Code's page on MCP](https://code.claude.com/docs/en/mcp) lists the names of a plugin's tools. The tool `trust` still asks you before it changes a named view.
 
 `mutate`'s reply lists each claim that the write created or named, with the claim's state, and under each claim that is not accepted, what the claim still needs. For a claim that no machine is assigned to and that is derived once two other claims are accepted, the reply reads:
 
@@ -75,17 +75,17 @@ px-2 [not accepted] Capacity is 100,000
   derived from px-3 once px-1, px-3 are accepted
 ```
 
-At a session's start, the server also sends instructions of three paragraphs, which Claude Code and Codex give to the model. The paragraphs state what Praxis is, that a session writes claims and assignments and that its writing accepts nothing, and what the three tools do.
+At a session's start, the server also sends instructions of three paragraphs, which Claude Code and Codex pass to the model. The paragraphs state what Praxis is, that a session writes claims and assignments and that its writing accepts nothing, and what the three tools do.
 
 ## What a session does
 
 SPEC says "An agent writes claims by a loop of its own, and its writing accepts nothing." A session with the skill `praxis:write` runs that loop, the loop of claiming, as you, and the loop of assigning beside it:
 
-- It writes your own claim, in your words, and the premises that give the claim; and it assigns each claim to a machine that can prove the claim.
+- It writes your own claim, in your words, and the premises that imply the claim; and it assigns each claim to a machine that can prove the claim.
 - It signs with your key, because the session runs as you.
 - It assigns your machine to each claim that only you can prove, by the hash that the first line of each of the server's replies names as your machine.
 - With the skill `work`, it asks you through the tool `trust` to trust the starter machines, and runs `praxis work` in the session's shell, since no tool runs a machine.
 - It leaves to you each claim assigned to your own machine, a machine that asks you at a terminal of your own.
-- It reports to you in plain sentences: each claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and each machine by its name. It keeps the machines' traces in `/tmp/praxis-traces` and gives a machine's reasons in a sentence of its own.
+- It reports to you in plain sentences: each claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and each machine by its name. It keeps the machines' traces in `/tmp/praxis-traces` and states a machine's reasons in a sentence of its own.
 
 A claim that the session writes is accepted only when a machine assigned to the claim proves the claim under a key you trust, or when the claim is derived from accepted claims, so a wrong proposal stays not accepted. [Doing the work](07-working.md) covers `praxis work` and the claims assigned to your own machine, and [Machines](05-machines.md#trusting-a-machine) covers trust.

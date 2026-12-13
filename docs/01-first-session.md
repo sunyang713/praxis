@@ -24,7 +24,7 @@ Everything that you or your session writes to a store is recorded in the store's
 ssh-keygen -t ed25519
 ```
 
-`ssh-keygen` writes the key to `~/.ssh/id_ed25519` and the key's public half to `~/.ssh/id_ed25519.pub`. If you gave the key a passphrase, add the key to the SSH agent with `ssh-add ~/.ssh/id_ed25519`, because Praxis signs with a key that has a passphrase only through the SSH agent.
+`ssh-keygen` writes the key to `~/.ssh/id_ed25519` and the key's public half to `~/.ssh/id_ed25519.pub`. If you set a passphrase on the key, add the key to the SSH agent with `ssh-add ~/.ssh/id_ed25519`, because Praxis signs with a key that has a passphrase only through the SSH agent.
 
 ## A store
 

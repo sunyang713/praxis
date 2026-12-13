@@ -78,7 +78,7 @@ A claim about a source names the source's own number for one version, in a premi
 | Manufacturing | Lot 7 meets its specification | The lot's test record | The lot |
 | Service health | 99.99% of release 8's requests are OK and under 100ms | The metrics | The release |
 
-The code at a commit is the thing that a claim about the code describes, so reading the code at the commit proves what the code does. A wiki page describes a world outside the page, so `entails` proves only that the page states the proposition. The proposition is derived only where the page's own claim is accepted: by a person's machine, when the person vouches for the page, or by the what-if machine in a what-if. SPEC's section on a source of prose gives every claim that ingesting a page writes, and the skill `ingest` writes those claims.
+The code at a commit is the thing that a claim about the code describes, so reading the code at the commit proves what the code does. A wiki page describes a world outside the page, so `entails` proves only that the page states the proposition. The proposition is derived only where the page's own claim is accepted: by a person's machine, when the person vouches for the page, or by the what-if machine in a what-if. SPEC's section on a source of prose lists every claim that ingesting a page writes, and the skill `ingest` writes those claims.
 
 ## Sets of machines
 

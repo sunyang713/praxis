@@ -41,7 +41,7 @@ flowchart LR
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-The diagram is the store after the work, drawn by a test from the store that the commands of this page make, so the diagram changes only when the store does. Green is accepted and gray is not accepted. Each line connects a claim to the machine `sum` and is labeled with the run's result: proved, not proved, or unsigned, which is an assignment with no `sign`, since `sum` exited 2 on px-3. [The diagrams](README.md#the-diagrams) gives the legend of every diagram in these pages.
+The diagram is the store after the work, drawn by a test from the store that the commands of this page make, so the diagram changes only when the store does. Green is accepted and gray is not accepted. Each line connects a claim to the machine `sum` and is labeled with the run's result: proved, not proved, or unsigned, which is an assignment with no `sign`, since `sum` exited 2 on px-3. [The diagrams](README.md#the-diagrams) states the legend of every diagram in these pages.
 
 ## What each command did
 
@@ -66,7 +66,7 @@ statement 9
 2 + 2 = 4
 ```
 
-`sum` reads the statement from the second line. It exits 0 when it proves the claim, 1 when it does not, and 2 when the statement is not a sum. An exit other than 0 or 1 gives nothing to sign, so px-3 has no `sign` from `sum`, and the assignment of px-3 stays unsigned. [SPEC's section on machines](../SPEC.md#a-machine) states the whole contract.
+`sum` reads the statement from the second line. It exits 0 when it proves the claim, 1 when it does not, and 2 when the statement is not a sum. An exit other than 0 or 1 leaves nothing to sign, so px-3 has no `sign` from `sum`, and the assignment of px-3 stays unsigned. [SPEC's section on machines](../SPEC.md#a-machine) states the whole contract.
 
 ## The store in the terminal
 

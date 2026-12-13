@@ -1,6 +1,6 @@
 # The fleet sample
 
-The targets of [`sample/Makefile`](../sample/Makefile) write a fleet's claims into an empty store and then change the fleet's size from 100 nodes to 10, and `praxis diff` shows what the change broke. A store is a folder `.praxis` that contains claims and a log of the actions written to the store, and a claim is something true or false written to a store. The later sections give the same change step by step in SPEC's words, with the person's machine in place of the what-if machine that proves the sample's facts, then the diff's provenance and what an interface shows.
+The targets of [`sample/Makefile`](../sample/Makefile) write a fleet's claims into an empty store and then change the fleet's size from 100 nodes to 10, and `praxis diff` shows what the change broke. A store is a folder `.praxis` that contains claims and a log of the actions written to the store, and a claim is something true or false written to a store. The later sections show the same change step by step in SPEC's words, with the person's machine in place of the what-if machine that proves the sample's facts, then the diff's provenance and what an interface shows.
 
 ## The store
 
@@ -12,11 +12,11 @@ The `store` target writes nine claims, which the store numbers px-1 to px-9 in t
 | px-2 | Each node of the fleet has a capacity of 1,000 requests a second |
 | px-3 | The fleet's capacity is the sum of the capacities of its nodes |
 | px-4 | The fleet's capacity is 100,000 requests a second |
-| px-5 | px-1, px-2, and px-3 give px-4 |
+| px-5 | px-1, px-2, and px-3 imply px-4 |
 | px-6 | The fleet's peak load is 60,000 requests a second |
 | px-7 | A fleet serves any load that does not exceed its capacity |
 | px-8 | The fleet serves its peak load |
-| px-9 | px-4, px-6, and px-7 give px-8 |
+| px-9 | px-4, px-6, and px-7 imply px-8 |
 
 The target then assigns two machines, programs that run on a claim and prove the claim or do not, and creates the named view `fleet`, a name for a set of machines and keys that you trust, with both machines trusted:
 
@@ -27,7 +27,7 @@ The target then assigns two machines, programs that run on a claim and prove the
 
 No machine is assigned to px-4 or px-8, so each of the two is accepted only when it is derived, as the conclusion of an accepted claim whose premises are all accepted: px-4 from px-5, and px-8 from px-9.
 
-The what-if machine proves every claim it runs on, so px-1, px-2, px-3, px-6, and px-7 are accepted in `fleet` without any check of a fleet. The calculator computes from its claim's context alone, so every run of the sample gives the same exits.
+The what-if machine proves every claim it runs on, so px-1, px-2, px-3, px-6, and px-7 are accepted in `fleet` without any check of a fleet. The calculator computes from its claim's context alone, so every run of the sample returns the same exits.
 
 ## The run
 
@@ -46,7 +46,7 @@ praxis diff --store /tmp/fleet --view fleet <revise action>
 4. The second `praxis work` runs the what-if machine on px-10 and the calculator on px-11. The calculator does not prove px-11, since 10 × 1,000 is 10,000.
 5. `praxis diff` lists px-4 and px-8 as no longer derived, and names the revision as the cause.
 
-For `<revise action>`, give the id of the `revise` action in which px-10 revises px-1. The history of px-10 in `praxis tui --store /tmp/fleet` shows the id.
+For `<revise action>`, use the id of the `revise` action in which px-10 revises px-1. The history of px-10 in `praxis tui --store /tmp/fleet` shows the id.
 
 ## The store before and after
 
@@ -131,7 +131,7 @@ The two diagrams are the store in the named view `fleet` after the first `praxis
 
 A person revises the fleet's size from 100 nodes to 10. Step by step, in the words of [SPEC](../SPEC.md), each revision propagates, a calculator proves or does not prove each propagated revision, and the diff of the store before and after names what the change broke, with the person's revision as the cause.
 
-The fleet's graph has five claims with statements and two claims with premises, each of which states that its premises give its conclusion. The diagrams use [the docs' notation](README.md#the-diagrams): a claim with premises is a rounded box, and a NOT is a hexagon. Every diagram of this section is drawn by hand, because the person's machine asks the person at a terminal, and the test that draws the other diagrams runs with no person at a terminal. Two machines, programs that run on a claim and prove the claim or do not, are assigned to the graph's claims:
+The fleet's graph has five claims with statements and two claims with premises, each of which states that its premises imply its conclusion. The diagrams use [the docs' notation](README.md#the-diagrams): a claim with premises is a rounded box, and a NOT is a hexagon. Every diagram of this section is drawn by hand, because the person's machine asks the person at a terminal, and the test that draws the other diagrams runs with no person at a terminal. Two machines, programs that run on a claim and prove the claim or do not, are assigned to the graph's claims:
 
 | Machine | Assigned to |
 |---|---|

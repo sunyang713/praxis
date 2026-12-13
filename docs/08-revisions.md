@@ -1,6 +1,6 @@
 # Revisions
 
-A claim never changes once it is written, because its id is the hash of its bytes. A change is a revision: a new claim, and a `revise` action that names the new claim and each claim that it revises. The `revise` is one action, and the revision starts work. The revision then propagates: propagation, a strategy that an agent runs outside the core, gives each claim that names the revised claim a revision of its own, which names the revision in the revised claim's place, and every assignment of that claim applies to its propagated revision. `praxis diff` then prints what the change made worse: the claims no longer accepted, and the claims newly in a contradiction. [SPEC's section on truth over time](../SPEC.md#truth-over-time) states the whole design.
+A claim never changes once it is written, because its id is the hash of its bytes. A change is a revision: a new claim, and a `revise` action that names the new claim and each claim that it revises. The `revise` is one action, and the revision starts work. The revision then propagates: propagation, a strategy that an agent runs outside the core, writes a revision of each claim that names the revised claim, which names the revision in the revised claim's place, and every assignment of that claim applies to its propagated revision. `praxis diff` then prints what the change made worse: the claims no longer accepted, and the claims newly in a contradiction. [SPEC's section on truth over time](../SPEC.md#truth-over-time) states the whole design.
 
 ```mermaid
 flowchart LR
@@ -55,7 +55,7 @@ flowchart LR
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-The two diagrams are the capacity claims of [the fleet sample](24-fleet.md) before and after "The fleet has 10 nodes" revises "The fleet has 100 nodes", drawn by a test from the sample's store. Propagation writes px-11, the propagated revision of px-5, with the new fleet size in the place of px-1, and the calculator does not prove px-11. The calculator's proof of px-5 still counts, but px-5's premise px-1 is revised, so px-5 no longer gives px-4, and the fleet's capacity is no longer derived. Green is accepted, gray is not accepted, gray with a dashed border is revised, and a dotted arrow points from a revised claim to the claim that revises it.
+The two diagrams are the capacity claims of [the fleet sample](24-fleet.md) before and after "The fleet has 10 nodes" revises "The fleet has 100 nodes", drawn by a test from the sample's store. Propagation writes px-11, the propagated revision of px-5, with the new fleet size in the place of px-1, and the calculator does not prove px-11. The calculator's proof of px-5 still counts, but px-5's premise px-1 is revised, so px-5 no longer concludes px-4, and the fleet's capacity is no longer derived. Green is accepted, gray is not accepted, gray with a dashed border is revised, and a dotted arrow points from a revised claim to the claim that revises it.
 
 ## Writing a revision
 
@@ -93,7 +93,7 @@ Propagation is a strategy, which an agent runs outside the core, and it keeps tw
 
 Propagation reads the `revise` actions, in `revises`, and not which claims are revised, so a candidate's propagated revisions are written before the candidate is accepted. Every assignment of the claim that a propagated revision revises applies to the propagated revision by that `revise`, and the propagated revision has no `sign` yet, so `praxis work` runs each of those machines on it.
 
-Two programs, which `make install` puts in `$PREFIX/libexec/praxis/`, run the strategy, one for each loop: `propagate-claim` writes the propagated revisions, and then `propagate-revise` writes their `revise` actions. [The command line](21-command-line.md#propagate-claim-and-propagate-revise) gives their options:
+Two programs, which `make install` puts in `$PREFIX/libexec/praxis/`, run the strategy, one for each loop: `propagate-claim` writes the propagated revisions, and then `propagate-revise` writes their `revise` actions. [The command line](21-command-line.md#propagate-claim-and-propagate-revise) lists their options:
 
 ```sh
 praxis claim "The fleet has 10 nodes"
@@ -105,7 +105,7 @@ praxis work
 
 Until propagation runs, a claim that was derived through the revised claim is no longer derived and is not accepted. So a strategy that has not run leaves work to do, and never a false acceptance.
 
-A propagated revision with the revision as its conclusion states that the same premises give the revision, and a machine proves that or does not. Where a machine does not prove a propagated revision, an agent writes a revision of its conclusion, as "capacity is 10,000" revises "capacity is 100,000" in [The fleet sample](24-fleet.md#the-change-step-by-step), and the change continues to the next claim. The change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.
+A propagated revision with the revision as its conclusion states that the same premises imply the revision, and a machine proves that or does not. Where a machine does not prove a propagated revision, an agent writes a revision of its conclusion, as "capacity is 10,000" revises "capacity is 100,000" in [The fleet sample](24-fleet.md#the-change-step-by-step), and the change continues to the next claim. The change has ended when no unsigned assignment among the current claims has every premise of its claim accepted.
 
 ## A claim about code as the code changes
 
@@ -122,7 +122,7 @@ The `sign` actions on commit A stay in the log.
 
 ## What a change made worse
 
-SPEC's diff is "the claims that are worse in one view than in another: claims no longer accepted, and claims newly in a contradiction". `praxis diff` prints each such claim with its reason, its cause, and its provenance, and exits 1 when it prints any. Give it the last action before the change, and it compares the store at that action with the store now:
+SPEC's diff is "the claims that are worse in one view than in another: claims no longer accepted, and claims newly in a contradiction". `praxis diff` prints each such claim with its reason, its cause, and its provenance, and exits 1 when it prints any. Pass it the last action before the change, and it compares the store at that action with the store now:
 
 ```sh
 praxis diff <action>

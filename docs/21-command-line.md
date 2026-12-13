@@ -36,7 +36,7 @@ Each writing command takes `--store DIR` and `--key FILE`, and prints the id of 
 |---|---|
 | `praxis claim "<statement>"` | A claim with that statement |
 | `praxis claim < <file>` | A claim whose statement is the bytes of standard input, whatever the bytes are |
-| `praxis claim --premise <claim>... --conclusion <claim>` | A claim that its premises give its conclusion |
+| `praxis claim --premise <claim>... --conclusion <claim>` | A claim that its premises imply its conclusion |
 | `praxis claim --premise <claim>...` | A NOT: a claim that its premises are not all true |
 | `praxis revise <claim> --revises <claim>...` | A revision: the first claim, which is in the store, revises the claims named after `--revises` |
 | `praxis revise --machine <file> --revises <machine>...` | A revision of a machine, by which the earlier machine's assignments apply to the new machine |
@@ -81,7 +81,7 @@ For `trust` and `distrust`, name a machine by the machine's file or hash, and a 
 | `praxis diff [--view NAME] --narrow '<query>'` | The same, for the query's claims alone |
 | `praxis mcp` | Nothing: it serves the store to a model's session over MCP, the Model Context Protocol, on standard input and standard output |
 
-A query is an s-expression, such as `'(minus current accepted)'`, or a name: `revised`, `current`, `accepted`, `contested`, `contradiction`, `unsigned`, `ready`, or `leased`. [The query](../SPEC.md#the-query) in SPEC gives the grammar.
+A query is an s-expression, such as `'(minus current accepted)'`, or a name: `revised`, `current`, `accepted`, `contested`, `contradiction`, `unsigned`, `ready`, or `leased`. [The query](../SPEC.md#the-query) in SPEC states the grammar.
 
 `praxis diff` exits 1 when it prints a claim that is worse, and prints `nothing made worse` and exits 0 when no claim is.
 
@@ -97,7 +97,7 @@ The MCP server's tools take the same named views: the tools `query` and `trust` 
 $PREFIX/libexec/praxis/level [--store DIR] [--key FILE] [--view NAME] [--check] K...
 ```
 
-`level` reads the current claims with no premises in the named view, with the query `(minus current (image (converse premise) *))`. For each level K given, and each set of exactly K of those claims, it writes the set's K + 1 claims that the store lacks: for each member, the claim whose premises are the other members and whose conclusion is that member, and the NOT of all K. Level 1 writes the NOT of each claim alone.
+`level` reads the current claims with no premises in the named view, with the query `(minus current (image (converse premise) *))`. For each level K named, and each set of exactly K of those claims, it writes the set's K + 1 claims that the store lacks: for each member, the claim whose premises are the other members and whose conclusion is that member, and the NOT of all K. Level 1 writes the NOT of each claim alone.
 
 With `--check`, `level` writes nothing. It prints one line for each set that lacks a claim, the level and then the set's claims, and exits 1 when it prints a line and 0 when it prints none. A level that is not a whole number of 1 or more exits 2. For a store of three statements with no claim with premises:
 
@@ -112,7 +112,7 @@ $ level --check 1 2 3
 3 px-1 px-2 px-3
 ```
 
-The number of lines that begin with `2 ` is the count of pairs that lack a claim. [Levels and strategies](15-levels-and-strategies.md) gives what is true of a level.
+The number of lines that begin with `2 ` is the count of pairs that lack a claim. [Levels and strategies](15-levels-and-strategies.md) states what is true of a level.
 
 ### propagate-claim and propagate-revise
 

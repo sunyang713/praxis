@@ -1,6 +1,6 @@
 # Giving up a claim
 
-A store never deletes a claim or a `sign`, so to give up a claim, an agent writes something new: a revision of the claim, or a `sign` of exit 1 by a second machine. This page gives the four ways as recipes. A revision counts once it is accepted, or at once when the claim that it revises is not accepted, and the claim is then revised and no longer among the current claims. A `sign` of exit 1 leaves the claim contested, and a contested claim is still accepted. [SPEC's section of the same name](../SPEC.md#giving-up-a-claim) states the design.
+A store never deletes a claim or a `sign`, so to give up a claim, an agent writes something new: a revision of the claim, or a `sign` of exit 1 by a second machine. This page lists the four ways as recipes. A revision counts once it is accepted, or at once when the claim that it revises is not accepted, and the claim is then revised and no longer among the current claims. A `sign` of exit 1 leaves the claim contested, and a contested claim is still accepted. [SPEC's section of the same name](../SPEC.md#giving-up-a-claim) states the design.
 
 | The agent has | It writes | Then |
 |---|---|---|
@@ -82,7 +82,7 @@ praxis revise <the statement> --revises <c>
 praxis work
 ```
 
-A statement of denial, such as "c is not so", is a separate claim from the NOT of c, since the graph does not read statements. Written as a revision of c, the statement propagates to each claim that named c: the propagated revision names the statement in c's place, and the claim's machines run on it. The assignments of c apply to the statement too, so each machine that proved c runs on the denial, and where you trust that machine, its exit on the denial counts. [Doing the work](07-working.md#proving-a-claim-yourself) gives the steps to assign your own machine to a claim.
+A statement of denial, such as "c is not so", is a separate claim from the NOT of c, since the graph does not read statements. Written as a revision of c, the statement propagates to each claim that named c: the propagated revision names the statement in c's place, and the claim's machines run on it. The assignments of c apply to the statement too, so each machine that proved c runs on the denial, and where you trust that machine, its exit on the denial counts. [Doing the work](07-working.md#proving-a-claim-yourself) lists the steps to assign your own machine to a claim.
 
 ## Doubt, with no decision for other agents
 
@@ -102,4 +102,4 @@ A claim with premises, such as ({a}, c), is given up in the same ways except the
 - A statement of denial or of doubt revises it. Where no claim names it as a premise, as no claim of a level does, the revision propagates to no claim.
 - A `sign` of exit 1 by a second machine leaves it contested.
 
-No level writes a NOT of a claim with premises, and a machine run on such a NOT would read no statement for that premise, since a claim with premises has no statement. [Levels and strategies](15-levels-and-strategies.md#what-is-true-of-a-level) gives the case of a statement about what gives what.
+No level writes a NOT of a claim with premises, and a machine run on such a NOT would read no statement for that premise, since a claim with premises has no statement. [Levels and strategies](15-levels-and-strategies.md#what-is-true-of-a-level) states the case of a statement about what implies what.

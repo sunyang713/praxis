@@ -80,9 +80,9 @@ Assign the NOT found to `solver` and to `entails` under the person's key, with `
 
 ## A new claim against the whole store
 
-The search also checks one new claim c against every claim in the store, as a person compares a new fact with everything the person knows at once and looks closer only where something seems wrong. Check the NOT of c and every current claim with no premises, other than a document, as [A check](#a-check) gives it. If the check does not pass, neither machine found a conflict, in two runs. If it passes, halve, with c in every half: `find(c, the store's claims)` returns the claims that make a smaller NOT with c, and the NOT of c and those claims is the conflict to assign under the person's key.
+The search also checks one new claim c against every claim in the store, as a person compares a new fact with everything the person knows at once and looks closer only where something seems wrong. Check the NOT of c and every current claim with no premises, other than a document, as [A check](#a-check) defines it. If the check does not pass, neither machine found a conflict, in two runs. If it passes, halve, with c in every half: `find(c, the store's claims)` returns the claims that make a smaller NOT with c, and the NOT of c and those claims is the conflict to assign under the person's key.
 
-The check finds no claim that c gives or that gives c, which only [the three claims of each pair](14-joining.md) find, and a machine given many premises can miss a conflict that it proves in a pair. The machine cases in [`machines/eval/`](../machines/eval) measure the second, each case run five times:
+The check finds no claim that c implies or that implies c, which only [the three claims of each pair](14-joining.md) find, and a machine handed many premises can miss a conflict that it proves in a pair. The machine cases in [`machines/eval/`](../machines/eval) measure the second, each case run five times:
 
 | Case | Premises | `entails`, right of 5 | `solver`, right of 5 |
 |---|---|---|---|

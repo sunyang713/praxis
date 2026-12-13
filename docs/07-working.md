@@ -37,7 +37,7 @@ sequenceDiagram
   end
 ```
 
-The diagram shows one pass of `praxis work`, drawn by hand as a sequence of messages between you, the store, and a machine. You read the ready assignments, take the lease, give the machine the claim's context, and sign an exit of 0 or 1 under your key, and the pass reads the store again before each run, so a machine runs in the same pass on a claim that an earlier run made ready.
+The diagram shows one pass of `praxis work`, drawn by hand as a sequence of messages between you, the store, and a machine. You read the ready assignments, take the lease, pass the machine the claim's context, and sign an exit of 0 or 1 under your key, and the pass reads the store again before each run, so a machine runs in the same pass on a claim that an earlier run made ready.
 
 - `praxis work` runs each trusted machine on each ready claim assigned to it.
 - `praxis work '<query>'` runs the machines on the ready claims among the query's claims, such as `praxis work '"px-3"'` for one claim.
@@ -75,4 +75,4 @@ yes or no?
 | `no` or `n` | 1, and does not prove the claim | `exit 1` |
 | Anything else | 2 | Nothing, and your machine asks about the claim again at the next `praxis work` |
 
-Your `sign` is final. To say later that a claim is untrue, write its revision, or write the claim's NOT, the claim whose only premise is the claim and which has no conclusion, prove the NOT through your machine, and write a `revise` in which the NOT revises the claim. [Giving up a claim](18-giving-up-a-claim.md) gives each way.
+Your `sign` is final. To say later that a claim is untrue, write its revision, or write the claim's NOT, the claim whose only premise is the claim and which has no conclusion, prove the NOT through your machine, and write a `revise` in which the NOT revises the claim. [Giving up a claim](18-giving-up-a-claim.md) lists each way.

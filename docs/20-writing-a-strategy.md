@@ -9,11 +9,11 @@ A strategy decides what an agent writes in one of [the four loops](13-four-loops
 
 ## A strategy as a program
 
-A program reads the store, computes what its loop wants, and writes what the store lacks. Writing a claim that the store already contains returns the claim's id and adds nothing, so a program for claiming can write every claim that it wants each time it runs. `level`, `propagate-claim`, and `propagate-revise` are such programs, and each passes its `--store`, `--key`, and `--view` to each command that it runs; [The command line](21-command-line.md#the-strategy-programs) gives their options and the query that each reads.
+A program reads the store, computes what its loop wants, and writes what the store lacks. Writing a claim that the store already contains returns the claim's id and adds nothing, so a program for claiming can write every claim that it wants each time it runs. `level`, `propagate-claim`, and `propagate-revise` are such programs, and each passes its `--store`, `--key`, and `--view` to each command that it runs; [The command line](21-command-line.md#the-strategy-programs) lists their options and the query that each reads.
 
 ## What a skill contains
 
-A skill is a folder with one file, `SKILL.md`. The file opens with two fields between `---` lines, `name` and `description`. A session loads the skill when the session's task fits the description. The body gives the steps, each a command of [the command line](21-command-line.md) or a call of the MCP server's `query` or `mutate`. A skill that pairs a person's decision with the store's claims has three steps:
+A skill is a folder with one file, `SKILL.md`. The file opens with two fields between `---` lines, `name` and `description`. A session loads the skill when the session's task fits the description. The body lists the steps, each a command of [the command line](21-command-line.md) or a call of the MCP server's `query` or `mutate`. A skill that pairs a person's decision with the store's claims has three steps:
 
 ```markdown
 ---
@@ -53,7 +53,7 @@ The session never accepts a claim, since a claim is accepted only when a trusted
 
 | Skill | Its steps | Its writes | Its reads |
 |---|---|---|---|
-| `write` | The loop of claiming: work backward from the person's claim to premises a machine can prove | Claims, claims with premises, assignments | `(match …)`, what gives a claim |
+| `write` | The loop of claiming: work backward from the person's claim to premises a machine can prove | Claims, claims with premises, assignments | `(match …)`, what implies a claim |
 | `ingest` | [Ingest a document](09-ingest.md), [pair each proposition with the store](14-joining.md), and [search](16-search.md) | The document's bytes, its propositions, three claims a pair, the search's NOTs | `contradiction`, `contested`, `praxis diff --with what-if` |
 | `work` | Trust the starter machines and run them | The `sign` of each run | The claims assigned to the person's machine |
 | `what-if` | [Read a claim under a what-if](17-what-if.md) in a named view of its own | An assignment of the what-if machine | `praxis diff --with what-if` |

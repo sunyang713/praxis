@@ -56,9 +56,9 @@ chmod +x commit-machine
 |---|---|
 | A commit with an SSH signature of the key whose id the machine contains | 0: it proves the claim |
 | A commit with no signature, with another key's signature, or with a signature that is not SSH's | 1: it does not prove the claim |
-| Any other statement | 2, which gives nothing to sign |
+| Any other statement | 2, which leaves nothing to sign |
 
-The installed file alone, with no key's id after its bytes, exits 2 on every claim and gives nothing to sign. The checks that a repository runs before a commit exists, such as its tests and its lint, are the work of the agent that holds the key. Praxis records only their result, the signed commit.
+The installed file alone, with no key's id after its bytes, exits 2 on every claim and leaves nothing to sign. The checks that a repository runs before a commit exists, such as its tests and its lint, are the work of the agent that holds the key. Praxis records only their result, the signed commit.
 
 ## Claims about the code
 
@@ -68,7 +68,7 @@ The machine `git-entails` is the file `$PREFIX/libexec/praxis/git-entails`. It r
 2. The machine puts the commit's files in a temporary directory.
 3. The machine asks a model, which reads only those files, whether the conclusion is true of that code with the other premises taken as true, or, for a NOT, whether the other premises cannot all be true of that code, and proves the claim when the model says yes.
 
-So name the repository's folder, as an absolute path between backticks, in the words of each claim about code, as the conclusion in the diagram does. The machine exits 2 and gives nothing to sign when no premise or more than one is a commit, or when no path between backticks names a folder that contains the commit. The machine runs Claude Code's `claude` from `PATH`, so install Claude Code and log in to `claude`.
+So name the repository's folder, as an absolute path between backticks, in the words of each claim about code, as the conclusion in the diagram does. The machine exits 2 and leaves nothing to sign when no premise or more than one is a commit, or when no path between backticks names a folder that contains the commit. The machine runs Claude Code's `claude` from `PATH`, so install Claude Code and log in to `claude`.
 
 ## Setting up a repository
 
