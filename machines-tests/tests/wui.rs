@@ -134,7 +134,7 @@ fn the_levels_page_counts_the_sets_that_level_check_lists() {
         "level 3 <b>1</b> of 1 sets lack a claim"
     );
     assert!(
-        after.contains("libexec/praxis/level&quot; --store ") && after.contains(" 1 2 3</code>"),
+        after.contains("libexec/praxis/level\" --store ") && after.contains(" 1 2 3</code>"),
         "the page gives the command for the levels chosen: {after}"
     );
     assert!(
@@ -143,7 +143,7 @@ fn the_levels_page_counts_the_sets_that_level_check_lists() {
         "with no level chosen, the page chooses level 2"
     );
     assert!(
-        first.contains(r#"<nav class="tabs" aria-label="tabs">"#)
+        first.contains(r#"<nav aria-label="tabs" class="tabs">"#)
             && first.contains(r#"href="/levels?view=default""#),
         "the row of tabs leads to the levels"
     );

@@ -1,12 +1,14 @@
 mod canvas;
 mod levels;
 mod log;
+mod part;
 mod source;
 mod work;
 mod world;
 
 use crate::tui::Basis;
 use canvas::Show;
+use leptos::prelude::*;
 use praxis_core::{
     Cause, Reason, Store, Term, Type, View, Worse, diff, discover, last, leases, open, query,
 };
@@ -128,7 +130,7 @@ struct Page<'a> {
     keep: &'a str,
     toggled: &'a Toggled,
     title: String,
-    body: String,
+    body: AnyView,
     address: &'a dyn Fn(&str) -> String,
 }
 
@@ -357,42 +359,42 @@ fn reply(served: &Served, target: &str) -> Reply {
         ("/", _) => {
             let search = param("q").filter(|q| !q.trim().is_empty());
             let asked = search.clone().unwrap_or_else(|| STATEMENTS.to_owned());
-            html(
-                now(served, &named_view, &toggled).and_then(|seen| {
-                    let changes = changes(&seen);
-                    let trust = panel(served, &seen, &named_view, &toggled, &changes, &|other| {
-                        format!("/?q={}&view={}{}", encode(&asked), encode(&named_view), kept(other))
-                    });
-                    let body = listing(
-                        &seen.read,
-                        &named_view,
-                        &keep,
-                        &asked,
-                        served.me.as_ref().ok().map(|me| me.id.as_str()),
-                    )?;
-                    shell(
-                        served,
-                        &seen,
-                        &Page {
-                            class: "list",
-                            named_view: &named_view,
-                            search: search.as_deref().unwrap_or_default(),
-                            keep: &keep,
-                            toggled: &toggled,
-                            title: search.clone().unwrap_or_else(|| "claims".to_owned()),
-                            body: format!(
-                                r#"<details class="trustbox"{}><summary>Trust: the machines and the keys of the named view {}{}</summary>{trust}</details>{body}"#,
-                                if keep.is_empty() { "" } else { " open" },
-                                escape(&named_view),
-                                if keep.is_empty() { "" } else { ", changed" }
-                            ),
-                            address: &|other| {
-                                format!("/?q={}&view={}", encode(&asked), encode(other))
-                            },
-                        },
+            html(now(served, &named_view, &toggled).and_then(|seen| {
+                let changes = changes(&seen);
+                let trust = panel(served, &seen, &named_view, &toggled, &changes, &|other| {
+                    format!(
+                        "/?q={}&view={}{}",
+                        encode(&asked),
+                        encode(&named_view),
+                        kept(other)
                     )
-                }),
-            )
+                });
+                let body = listing(
+                    &seen.read,
+                    &named_view,
+                    &keep,
+                    &asked,
+                    served.me.as_ref().ok().map(|me| me.id.as_str()),
+                )?;
+                shell(
+                    served,
+                    &seen,
+                    Page {
+                        class: "list",
+                        named_view: &named_view,
+                        search: search.as_deref().unwrap_or_default(),
+                        keep: &keep,
+                        toggled: &toggled,
+                        title: search.clone().unwrap_or_else(|| "claims".to_owned()),
+                        body: view! {
+                            {trust}
+                            {body}
+                        }
+                        .into_any(),
+                        address: &|other| format!("/?q={}&view={}", encode(&asked), encode(other)),
+                    },
+                )
+            }))
         }
         ("/log", _) => html(now(served, &named_view, &toggled).and_then(|seen| {
             let total = seen.read.actions.len();
@@ -437,7 +439,7 @@ fn reply(served: &Served, target: &str) -> Reply {
             shell(
                 served,
                 &moment,
-                &Page {
+                Page {
                     class: "log",
                     named_view: &named_view,
                     search: "",
@@ -518,22 +520,22 @@ fn reply(served: &Served, target: &str) -> Reply {
                 let (title, body) = canvas::timed(
                     &seen.read,
                     &shown.read,
-                    &canvas::Scene {
+                    canvas::Scene {
                         named_view: &named_view,
                         keep: &keep,
                         trail: &crumbs,
                         me: served.me.as_ref().ok().map(|me| me.id.as_str()),
                         show: &show,
                         marks: &marks,
-                        panel: &trust,
                         world: &world::world(&seen.read),
                     },
                     &name,
+                    trust,
                 )?;
                 shell(
                     served,
                     shown,
-                    &Page {
+                    Page {
                         class: "claim",
                         named_view: &named_view,
                         search: "",
@@ -565,7 +567,7 @@ fn reply(served: &Served, target: &str) -> Reply {
             shell(
                 served,
                 &seen,
-                &Page {
+                Page {
                     class: "work",
                     named_view: &named_view,
                     search: "",
@@ -594,7 +596,7 @@ fn reply(served: &Served, target: &str) -> Reply {
                 shell(
                     served,
                     &seen,
-                    &Page {
+                    Page {
                         class: "levels",
                         named_view: &named_view,
                         search: "",
@@ -612,7 +614,7 @@ fn reply(served: &Served, target: &str) -> Reply {
             shell(
                 served,
                 &seen,
-                &Page {
+                Page {
                     class: "sources",
                     named_view: &named_view,
                     search: "",
@@ -632,7 +634,7 @@ fn reply(served: &Served, target: &str) -> Reply {
                     shell(
                         served,
                         &seen,
-                        &Page {
+                        Page {
                             class: "sources",
                             named_view: &named_view,
                             search: "",
@@ -685,16 +687,20 @@ fn html(page: Result<String, Box<dyn Error>>) -> Reply {
             body: body.into_bytes(),
         },
         Err(e) => {
-            let why = escape(&e.to_string());
+            let failed = view! {
+                <meta charset="utf-8"/>
+                <title>"Praxis"</title>
+                <style inner_html=CSS></style>
+                <main class="failed">
+                    <h1>"praxis wui could not read the store"</h1>
+                    <pre>{part::visible(&e.to_string())}</pre>
+                </main>
+            };
             Reply::Page {
                 status: "500 Internal Server Error",
                 kind: HTML,
-                body: format!(
-                    "<!doctype html><meta charset=\"utf-8\"><title>Praxis</title><style>{CSS}</style>\
-                     <main class=\"failed\"><h1>praxis wui could not read the store</h1>\
-                     <pre>{why}</pre></main>"
-                )
-                .into_bytes(),
+                body: format!("<!doctype html>{}", Owner::new().with(|| failed.to_html()))
+                    .into_bytes(),
             }
         }
     }
@@ -947,7 +953,7 @@ fn panel(
     toggled: &Toggled,
     changes: &[(Change, Worse)],
     here: &dyn Fn(&Toggled) -> String,
-) -> String {
+) -> AnyView {
     let read = &seen.read;
     let trusted = entries(&seen.trusted);
     let named_views: Vec<(String, BTreeSet<String>)> = crate::named_views(&served.home)
@@ -978,7 +984,7 @@ fn panel(
         .chain(&named)
         .collect();
     let me = served.me.as_ref().ok();
-    let rows: String = known
+    let rows: Vec<AnyView> = known
         .iter()
         .map(|entry| {
             let on = (trusted.contains(*entry) && !toggled.drop.contains(*entry))
@@ -1020,14 +1026,22 @@ fn panel(
                     ) => false,
                 })
                 .count();
-            let counted = match kind {
-                "machine" => crate::plural(count, "action").replacen(' ', " <code>sign</code> ", 1),
-                _ => crate::plural(count, "action"),
+            let counted = crate::plural(count, "action");
+            let signs = match (kind, counted.split_once(' ')) {
+                ("machine", Some((number, noun))) => view! {
+                    {number.to_owned()}
+                    " "
+                    <code>"sign"</code>
+                    " "
+                    {noun.to_owned()}
+                }
+                .into_any(),
+                (_, _) => counted.clone().into_any(),
             };
             let mine = match me {
-                Some(me) if me.id == id => " · your machine",
-                Some(me) if me.key == id => " · your key",
-                Some(_) | None => "",
+                Some(me) if me.id == id => Some(" · your machine"),
+                Some(me) if me.key == id => Some(" · your key"),
+                Some(_) | None => None,
             };
             let trusting: Vec<&str> = named_views
                 .iter()
@@ -1045,16 +1059,23 @@ fn panel(
                 .filter(|bytes| bytes.len() < 600)
                 .and_then(|bytes| std::str::from_utf8(bytes).ok())
                 .and_then(|text| text.lines().rev().find(|line| !line.trim().is_empty()))
-                .map(|line| format!(r#"<span class="says">{}</span>"#, escape(line.trim())))
-                .unwrap_or_default();
+                .map(|line| view! { <span class="says">{part::visible(line.trim())}</span> });
             let state = if on { "on" } else { "off" };
-            let mark = if on { "✓" } else { "" };
-            format!(
-                r#"<a class="member {state}" href="{href}"><span class="box">{mark}</span><span class="what"><span>{kind} <code>{abbrev}</code>{mine}</span><span class="note">{counted} · {among}</span>{says}</span></a>"#
-            )
+            let mark = on.then_some("✓");
+            view! {
+                <a class=format!("member {state}") href=href>
+                    <span class="box">{mark}</span>
+                    <span class="what">
+                        <span>{format!("{kind} ")}<code>{abbrev}</code>{mine}</span>
+                        <span class="note">{signs}{format!(" · {among}")}</span>
+                        {says}
+                    </span>
+                </a>
+            }
+            .into_any()
         })
         .collect();
-    let compare: String = named_views
+    let compare: Vec<AnyView> = named_views
         .iter()
         .filter(|(other, _)| other != named_view)
         .map(|(other, set)| {
@@ -1063,26 +1084,30 @@ fn panel(
                 drop: BTreeSet::new(),
                 add: added,
             });
-            let name = escape(other);
-            format!(r#"<a class="pill" href="{href}">+ {name}</a>"#)
+            view! {
+                <a class="pill" href=href>
+                    {format!("+ {}", part::visible(other))}
+                </a>
+            }
+            .into_any()
         })
         .collect();
-    let reset = if *toggled == Toggled::default() {
-        String::new()
-    } else {
-        let href = here(&Toggled::default());
-        let named_view = escape(named_view);
-        format!(r#"<a class="pill reset" href="{href}">back to the named view {named_view}</a>"#)
-    };
-    let listed: String = CHANGES
+    let reset = (*toggled != Toggled::default()).then(|| {
+        view! {
+            <a class="pill reset" href=here(&Toggled::default())>
+                {format!("back to the named view {}", part::visible(named_view))}
+            </a>
+        }
+    });
+    let listed: Vec<AnyView> = CHANGES
         .iter()
-        .map(|(change, class, icon, words)| {
+        .filter_map(|(change, class, icon, words)| {
             let these: Vec<&Worse> = changes
                 .iter()
                 .filter(|(other, _)| other == change)
                 .map(|(_, worse)| worse)
                 .collect();
-            let items: String = these
+            let items: Vec<AnyView> = these
                 .iter()
                 .map(|worse| {
                     let label = crate::label(read, &worse.claim);
@@ -1092,7 +1117,7 @@ fn panel(
                         encode(named_view),
                         kept(toggled)
                     );
-                    let text = escape(&stated(read, seen.base.as_deref(), &worse.claim));
+                    let text = part::visible(&stated(read, seen.base.as_deref(), &worse.claim));
                     let signers: BTreeSet<&String> = worse
                         .cause
                         .iter()
@@ -1112,15 +1137,18 @@ fn panel(
                                 _ => None,
                             })
                             .collect();
-                        let named = claims.split_last().map_or_else(String::new, |(last, rest)| {
-                            match rest {
+                        let named = claims
+                            .split_last()
+                            .map_or_else(String::new, |(last, rest)| match rest {
                                 [] => last.clone(),
                                 _ => format!("{} and {last}", rest.join(", ")),
-                            }
-                        });
-                        format!("the machine {}, which ran on {named}", crate::abbrev(signer))
+                            });
+                        format!(
+                            "the machine {}, which ran on {named}",
+                            crate::abbrev(signer)
+                        )
                     });
-                    let cause = escape(
+                    let cause = part::visible(
                         &signed
                             .chain(
                                 worse
@@ -1132,25 +1160,34 @@ fn panel(
                             .collect::<Vec<_>>()
                             .join("; "),
                     );
-                    format!(
-                        r#"<li><a href="{href}"><b class="px">{label}</b> {text}</a><span class="cause">cause: {cause}</span></li>"#
-                    )
+                    view! {
+                        <li>
+                            <a href=href>
+                                <b class="px">{label}</b>
+                                {format!(" {text}")}
+                            </a>
+                            <span class="cause">{format!("cause: {cause}")}</span>
+                        </li>
+                    }
+                    .into_any()
                 })
                 .collect();
-            if these.is_empty() {
-                String::new()
-            } else {
-                let count = these.len();
-                format!(
-                    r#"<h4 class="{class}"><i>{icon}</i>{count} {words}</h4><ul class="changes {class}">{items}</ul>"#
-                )
-            }
+            (!these.is_empty()).then(|| {
+                view! {
+                    <h4 class=*class>
+                        <i>{*icon}</i>
+                        {format!("{} {words}", these.len())}
+                    </h4>
+                    <ul class=format!("changes {class}")>{items}</ul>
+                }
+                .into_any()
+            })
         })
         .collect();
+    let shown = part::visible(named_view);
     let summary = match (seen.base.is_some(), changes.is_empty()) {
         (false, _) => format!(
-            "The pages show the store in the named view {}. Uncheck a machine or a key that the named view trusts, or check one that it does not, to see which claims that change makes worse and which it makes better. The named view itself does not change.",
-            escape(named_view)
+            "The pages show the store in the named view {shown}. Uncheck a machine or a key that the named view trusts, or check one that it does not, to see which claims that change makes worse and which it makes better. The named view itself does not change."
         ),
         (true, true) => "This change of trust makes no claim worse or better.".to_owned(),
         (true, false) => {
@@ -1158,9 +1195,25 @@ fn panel(
                 .to_owned()
         }
     };
-    format!(
-        r#"<section class="trust"><h3>Trust</h3><p class="summary">{summary}</p>{listed}<div class="pills">{reset}{compare}</div><div class="members">{rows}</div></section>"#
-    )
+    let changed = *toggled != Toggled::default();
+    view! {
+        <details class="trustbox" open=changed>
+            <summary>
+                {format!(
+                    "Trust: the machines and the keys of the named view {shown}{}",
+                    if changed { ", changed" } else { "" },
+                )}
+            </summary>
+            <section class="trust">
+                <h3>"Trust"</h3>
+                <p class="summary">{summary}</p>
+                {listed}
+                <div class="pills">{reset}{compare}</div>
+                <div class="members">{rows}</div>
+            </section>
+        </details>
+    }
+    .into_any()
 }
 
 fn stated(read: &View, base: Option<&View>, id: &str) -> String {
@@ -1169,23 +1222,6 @@ fn stated(read: &View, base: Option<&View>, id: &str) -> String {
     } else {
         base.map_or_else(|| crate::abbrev(id), |base| line(base, id))
     }
-}
-
-fn escape(text: &str) -> String {
-    text.chars()
-        .map(|c| match c {
-            '&' => "&amp;".to_owned(),
-            '<' => "&lt;".to_owned(),
-            '>' => "&gt;".to_owned(),
-            '"' => "&quot;".to_owned(),
-            '\'' => "&#39;".to_owned(),
-            '\n' | '\t' => c.to_string(),
-            c if c < ' ' => {
-                char::from_u32(0x2400 + u32::from(c)).map_or_else(String::new, String::from)
-            }
-            c => c.to_string(),
-        })
-        .collect()
 }
 
 fn encode(text: &str) -> String {
@@ -1239,13 +1275,9 @@ fn tone(marks: &[Word]) -> &'static str {
     marks.first().map_or("open", |mark| mark.0)
 }
 
-fn badge(&(set, icon, words): &Word) -> String {
-    format!(r#"<span class="badge {set}"><i>{icon}</i>{words}</span>"#)
-}
-
 const FEW: usize = 8;
 
-fn pending(read: &View, id: &str) -> String {
+fn pending(read: &View, id: &str) -> Option<AnyView> {
     let later: Vec<String> = read
         .revises
         .iter()
@@ -1256,15 +1288,19 @@ fn pending(read: &View, id: &str) -> String {
         .sets
         .get("revised")
         .is_some_and(|members| members.contains(id));
-    if later.is_empty() || revised {
-        String::new()
-    } else {
-        format!(
-            r#"<span class="badge pending" title="a revision of it that is not accepted yet: {}"><i>↻</i>revision {} not accepted</span>"#,
-            escape(&later.join(", ")),
-            escape(&later.join(", "))
-        )
-    }
+    (!later.is_empty() && !revised).then(|| {
+        let named = part::visible(&later.join(", "));
+        view! {
+            <span
+                class="badge pending"
+                title=format!("a revision of it that is not accepted yet: {named}")
+            >
+                <i>"↻"</i>
+                {format!("revision {named} not accepted")}
+            </span>
+        }
+        .into_any()
+    })
 }
 
 fn status(read: &View, id: &str, me: Option<&str>) -> Word {
@@ -1339,48 +1375,37 @@ fn line(read: &View, id: &str) -> String {
     )
 }
 
-fn said(read: &View, id: &str) -> String {
-    read.claims.get(id).map_or_else(
-        || format!("machine {}", crate::abbrev(id)),
-        |entry| {
-            let shape = escape(&line(read, id));
-            match (entry.premises.is_empty(), &entry.conclusion) {
-                (true, _) => shape,
-                (false, Some(conclusion)) => {
-                    format!("{shape}: {}", escape(&line(read, conclusion)))
-                }
-                (false, None) => format!("{shape}: not all true"),
-            }
-        },
-    )
-}
-
-fn card(read: &View, id: &str, href: &str, me: Option<&str>) -> String {
+fn card(read: &View, id: &str, href: String, me: Option<&str>) -> AnyView {
     let now = status(read, id, me);
-    let tone = now.0;
-    let label = crate::label(read, id);
-    let shown = format!("{}{}", badge(&now), pending(read, id));
-    let every = escape(
-        &badges(read, id)
-            .iter()
-            .map(|(_, _, words)| *words)
-            .collect::<Vec<_>>()
-            .join(", "),
-    );
-    let text = said(read, id);
-    format!(
-        r#"<a class="item {tone}" href="{href}" data-claim title="{every}"><span class="head"><span class="px">{label}</span>{shown}</span><span class="text">{text}</span></a>"#
-    )
+    let every = badges(read, id)
+        .iter()
+        .map(|(_, _, words)| *words)
+        .collect::<Vec<_>>()
+        .join(", ");
+    view! {
+        <a class=format!("item {}", now.0) href=href data-claim title=every>
+            <span class="head">
+                <span class="px">{crate::label(read, id)}</span>
+                {part::badge(now)}
+                {pending(read, id)}
+            </span>
+            <span class="text">{part::said(read, id)}</span>
+        </a>
+    }
+    .into_any()
 }
 
-fn machine(read: &View, id: &str, named_view: &str, keep: &str) -> String {
+fn machine(read: &View, id: &str, named_view: &str, keep: &str) -> AnyView {
     let q = encode(&format!("(image (converse assignment) \"{id}\")"));
-    let named_view = encode(named_view);
-    let abbrev = crate::abbrev(id);
-    let counted = escape(&crate::counted(read, id));
-    format!(
-        r#"<a class="item machine" href="/?q={q}&view={named_view}{keep}"><span class="head"><span class="px">machine {abbrev}</span></span><span class="text">{counted}</span></a>"#
-    )
+    view! {
+        <a class="item machine" href=format!("/?q={q}&view={}{keep}", encode(named_view))>
+            <span class="head">
+                <span class="px">{format!("machine {}", crate::abbrev(id))}</span>
+            </span>
+            <span class="text">{part::visible(&crate::counted(read, id))}</span>
+        </a>
+    }
+    .into_any()
 }
 
 fn listing(
@@ -1389,7 +1414,7 @@ fn listing(
     keep: &str,
     asked: &str,
     me: Option<&str>,
-) -> Result<String, Box<dyn Error>> {
+) -> Result<AnyView, Box<dyn Error>> {
     let found = asked
         .parse::<Term>()
         .map_err(|e| e.to_string())
@@ -1399,21 +1424,23 @@ fn listing(
                 .map_err(|e| e.to_string())
         });
     let (term, members, note) = match found {
-        Ok((term, members)) => (term, members, String::new()),
+        Ok((term, members)) => (term, members, None),
         Err(why) => {
             let term = format!(
                 "(match \"{}\")",
                 asked.replace('\\', "\\\\").replace('"', "\\\"")
             );
             let members = query(read, &term.parse::<Term>()?)?;
-            let note = if asked.trim_start().starts_with('(') {
-                format!(
-                    r#"<p class="note">Searched as text, because the query does not parse: {}</p>"#,
-                    escape(&why)
-                )
-            } else {
-                String::new()
-            };
+            let note = asked.trim_start().starts_with('(').then(|| {
+                view! {
+                    <p class="note">
+                        {format!(
+                            "Searched as text, because the query does not parse: {}",
+                            part::visible(&why),
+                        )}
+                    </p>
+                }
+            });
             (term, members, note)
         }
     };
@@ -1438,7 +1465,7 @@ fn listing(
     let base = narrowed
         .as_ref()
         .map_or_else(|| term.clone(), |(_, base)| base.clone());
-    let chips: String = std::iter::once(("all", "", base.clone()))
+    let chips: Vec<AnyView> = std::iter::once(("all", "", base.clone()))
         .chain(COUNTS.iter().map(|(set, within)| {
             let (_, icon, _) = WORDS
                 .iter()
@@ -1463,12 +1490,18 @@ fn listing(
                 Some(_) | None => "",
             };
             let zero = if counted == 0 { " zero" } else { "" };
-            format!(
-                r#"<a class="chip {set}{on}{zero}" href="/?q={}&view={}{keep}" title="{}"><i>{icon}</i>{words}<b>{counted}</b></a>"#,
-                encode(&narrow),
-                encode(named_view),
-                escape(&narrow)
-            )
+            view! {
+                <a
+                    class=format!("chip {set}{on}{zero}")
+                    href=format!("/?q={}&view={}{keep}", encode(&narrow), encode(named_view))
+                    title=part::visible(&narrow)
+                >
+                    <i>{(!icon.is_empty()).then_some(icon)}</i>
+                    {words}
+                    <b>{counted}</b>
+                </a>
+            }
+            .into_any()
         })
         .collect();
     let caption = if term == STATEMENTS {
@@ -1476,15 +1509,14 @@ fn listing(
     } else {
         "The claims that the query selects"
     };
-    let term = escape(&term);
-    let cards: String = members
+    let cards: Vec<AnyView> = members
         .iter()
         .map(|id| {
             if read.claims.contains_key(id) {
                 card(
                     read,
                     id,
-                    &format!(
+                    format!(
                         "/claim/{}?view={}{keep}",
                         encode(&crate::label(read, id)),
                         encode(named_view)
@@ -1496,14 +1528,32 @@ fn listing(
             }
         })
         .collect();
-    Ok(format!(
-        r#"<section class="listing"><div class="above"><h1>{count}</h1><button type="button" class="order" title="the order of the list">oldest first</button></div><details class="query"><summary>{caption}</summary><code>{term}</code></details>{note}<nav class="filters" aria-label="words">{chips}</nav><div class="items">{cards}</div><p class="hint">↑ ↓ to move, Enter to open, / to search</p></section>"#
-    ))
+    Ok(view! {
+        <section class="listing">
+            <div class="above">
+                <h1>{count}</h1>
+                <button type="button" class="order" title="the order of the list">
+                    "oldest first"
+                </button>
+            </div>
+            <details class="query">
+                <summary>{caption}</summary>
+                <code>{part::visible(&term)}</code>
+            </details>
+            {note}
+            <nav class="filters" aria-label="words">
+                {chips}
+            </nav>
+            <div class="items">{cards}</div>
+            <p class="hint">"↑ ↓ to move, Enter to open, / to search"</p>
+        </section>
+    }
+    .into_any())
 }
 
-fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dyn Error>> {
+fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn Error>> {
     let read = &seen.read;
-    let named_view = escape(page.named_view);
+    let named_view = part::visible(page.named_view);
     let named_q = encode(page.named_view);
     let keep = page.keep;
     let tiles = COUNTS
@@ -1515,37 +1565,48 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
                 .find(|(named, ..)| named == set)
                 .map_or(("", *set), |(_, icon, words)| (*icon, *words));
             let zero = if count == 0 { " zero" } else { "" };
-            let q = encode(term);
-            let term = escape(term);
-            Ok(format!(
-                r#"<a class="tile {set}{zero}" href="/?q={q}&view={named_q}{keep}" title="{term}"><span class="label"><i>{icon}</i>{words}</span><span class="value">{count}</span><span class="term">{term}</span></a>"#
-            ))
+            Ok(view! {
+                <a
+                    class=format!("tile {set}{zero}")
+                    href=format!("/?q={}&view={named_q}{keep}", encode(term))
+                    title=*term
+                >
+                    <span class="label"><i>{icon}</i>{words}</span>
+                    <span class="value">{count}</span>
+                    <span class="term">{*term}</span>
+                </a>
+            }
+            .into_any())
         })
-        .collect::<Result<String, Box<dyn Error>>>()?;
-    let named_views: String = crate::named_views(&served.home)
+        .collect::<Result<Vec<AnyView>, Box<dyn Error>>>()?;
+    let named_views: Vec<AnyView> = crate::named_views(&served.home)
         .into_iter()
         .chain([page.named_view.to_owned()])
         .collect::<BTreeSet<String>>()
         .iter()
         .map(|other| {
             let on = if other == page.named_view { "on" } else { "" };
-            let href = (page.address)(other);
-            let name = escape(other);
-            format!(r#"<a class="{on}" href="{href}">{name}</a>"#)
+            view! {
+                <a class=on href=(page.address)(other)>
+                    {part::visible(other)}
+                </a>
+            }
+            .into_any()
         })
         .collect();
-    let changed = if *page.toggled == Toggled::default() {
-        String::new()
-    } else {
-        r#"<span class="changed" title="the pages trust a changed set of machines and keys">trust changed</span>"#
-            .to_owned()
-    };
-    let hidden: String = [("drop", &page.toggled.drop), ("add", &page.toggled.add)]
-        .iter()
+    let changed = (*page.toggled != Toggled::default()).then(|| {
+        view! {
+            <span class="changed" title="the pages trust a changed set of machines and keys">
+                "trust changed"
+            </span>
+        }
+    });
+    let hidden: Vec<AnyView> = [("drop", &page.toggled.drop), ("add", &page.toggled.add)]
+        .into_iter()
         .filter(|(_, set)| !set.is_empty())
         .map(|(name, set)| {
-            let value = escape(&set.iter().cloned().collect::<Vec<_>>().join(","));
-            format!(r#"<input type="hidden" name="{name}" value="{value}">"#)
+            let value = part::visible(&set.iter().cloned().collect::<Vec<_>>().join(","));
+            view! { <input type="hidden" name=name value=value/> }.into_any()
         })
         .collect();
     let class = page.class;
@@ -1573,50 +1634,113 @@ fn shell(served: &Served, seen: &Seen, page: &Page<'_>) -> Result<String, Box<dy
     };
     let store = match served.stores.as_slice() {
         [_] => {
-            let path = escape(&named(&served.store));
-            format!(r#"<span class="store" title="{path}"><bdi dir="ltr">{path}</bdi></span>"#)
+            let path = part::visible(&named(&served.store));
+            view! {
+                <span class="store" title=path.clone()>
+                    <bdi dir="ltr">{path.clone()}</bdi>
+                </span>
+            }
+            .into_any()
         }
         all => {
-            let items: String = all
+            let items: Vec<AnyView> = all
                 .iter()
                 .map(|(folder, port)| {
                     let on = if *folder == served.store { "on" } else { "" };
-                    let path = escape(&named(folder));
-                    let name = escape(&short(folder));
-                    format!(
-                        r#"<a class="{on}" href="http://127.0.0.1:{port}{here}?view={named_q}" title="{path}">{name}</a>"#
-                    )
+                    view! {
+                        <a
+                            class=on
+                            href=format!("http://127.0.0.1:{port}{here}?view={named_q}")
+                            title=part::visible(&named(folder))
+                        >
+                            {part::visible(&short(folder))}
+                        </a>
+                    }
+                    .into_any()
                 })
                 .collect();
-            let path = escape(&named(&served.store));
-            let name = escape(&short(&served.store));
-            format!(
-                r#"<details class="named-views stores"><summary title="{path}"><span>store</span><b>{name}</b></summary><nav aria-label="stores">{items}</nav></details>"#
-            )
+            view! {
+                <details class="named-views stores">
+                    <summary title=part::visible(&named(&served.store))>
+                        <span>"store"</span>
+                        <b>{part::visible(&short(&served.store))}</b>
+                    </summary>
+                    <nav aria-label="stores">{items}</nav>
+                </details>
+            }
+            .into_any()
         }
     };
-    let tabs: String = pages
+    let tabs: Vec<AnyView> = pages
         .iter()
         .map(|(path, classes, words)| {
             let on = if classes.contains(&class) { "on" } else { "" };
-            format!(r#"<a class="{on}" href="{path}?view={named_q}{keep}">{words}</a>"#)
+            view! {
+                <a class=on href=format!("{path}?view={named_q}{keep}")>
+                    {*words}
+                </a>
+            }
+            .into_any()
         })
         .collect();
-    let title = escape(&page.title);
-    let search = escape(page.search);
-    let body = &page.body;
-    let last = &seen.last;
+    let document = view! {
+        <html lang="en">
+            <head>
+                <meta charset="utf-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1"/>
+                "\n"
+                <title>{format!("{} · Praxis", part::visible(&page.title))}</title>
+                <link rel="icon" href="/mark.svg"/>
+                <style inner_html=CSS></style>
+            </head>
+            "\n"
+            <body class=class.to_owned() data-last=seen.last.clone()>
+                "\n"
+                <header>
+                    <a class="brand" href=format!("/?view={named_q}")>
+                        <span class="mark light" inner_html=MARK></span>
+                        <span class="mark dark" inner_html=MARK_DARK></span>
+                        "Praxis"
+                    </a>
+                    <nav class="tabs" aria-label="tabs">
+                        {tabs}
+                    </nav>
+                    {store}
+                    "\n"
+                    <details class="named-views">
+                        <summary title="the named view whose machines and keys the pages trust">
+                            <span>"named view"</span>
+                            <b>{named_view.clone()}</b>
+                            {changed}
+                        </summary>
+                        <nav aria-label="named views">{named_views}</nav>
+                    </details>
+                    "\n"
+                    <form class="search" action="/" method="get">
+                        <input
+                            name="q"
+                            value=part::visible(page.search)
+                            placeholder="Search the claims, or write a query  ·  press /"
+                            autocomplete="off"
+                        />
+                        <input type="hidden" name="view" value=named_view.clone()/>
+                        {hidden}
+                    </form>
+                </header>
+                "\n"
+                <nav class="tiles" aria-label="counts">
+                    {tiles}
+                </nav>
+                "\n"
+                <main>{page.body}</main>
+                "\n"
+                <script inner_html=SCRIPT></script>
+            </body>
+        </html>
+    };
     Ok(format!(
-        r#"<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} · Praxis</title><link rel="icon" href="/mark.svg"><style>{CSS}</style></head>
-<body class="{class}" data-last="{last}">
-<header><a class="brand" href="/?view={named_q}"><span class="mark light">{MARK}</span><span class="mark dark">{MARK_DARK}</span>Praxis</a><nav class="tabs" aria-label="tabs">{tabs}</nav>{store}
-<details class="named-views"><summary title="the named view whose machines and keys the pages trust"><span>named view</span><b>{named_view}</b>{changed}</summary><nav aria-label="named views">{named_views}</nav></details>
-<form class="search" action="/" method="get"><input name="q" value="{search}" placeholder="Search the claims, or write a query  ·  press /" autocomplete="off"><input type="hidden" name="view" value="{named_view}">{hidden}</form></header>
-<nav class="tiles" aria-label="counts">{tiles}</nav>
-<main>{body}</main>
-<script>{SCRIPT}</script></body></html>"#
+        "<!doctype html>\n{}",
+        Owner::new().with(|| document.to_html())
     ))
 }
 

@@ -1,5 +1,7 @@
 use super::log::stroke;
-use super::{badge, badges, encode, escape, said, tone};
+use super::part::{badge, joined, link, said, visible};
+use super::{badges, encode, tone};
+use leptos::prelude::*;
 use praxis_core::View;
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -90,14 +92,16 @@ fn tally(read: &View, propositions: &[&String]) -> String {
     )
 }
 
-pub fn listing(read: &View, named_view: &str, keep: &str) -> (String, String) {
+fn shown(read: &View, id: &str) -> Vec<AnyView> {
+    badges(read, id).into_iter().map(badge).collect()
+}
+
+pub fn listing(read: &View, named_view: &str, keep: &str) -> (String, AnyView) {
     let found = sources(read);
-    let cards: String = found
+    let cards: Vec<AnyView> = found
         .iter()
         .map(|id| {
             let label = crate::label(read, id);
-            let marks = badges(read, id);
-            let shown: String = marks.iter().map(badge).collect();
             let propositions: Vec<&String> = gives(read, id)
                 .into_iter()
                 .map(|(_, proposition)| proposition)
@@ -111,25 +115,38 @@ pub fn listing(read: &View, named_view: &str, keep: &str) -> (String, String) {
                             .is_some_and(|members| members.contains(*proposition))
                     })
                 })
-                .unwrap_or_else(|| tone(&marks));
+                .unwrap_or_else(|| tone(&badges(read, id)));
             let text = said(read, id)
                 .trim_start_matches('#')
                 .trim_start()
                 .to_owned();
-            let counted = escape(&tally(read, &propositions));
-            format!(
-                r#"<a class="card {tone}" href="/source/{}?view={}{keep}"><span class="head"><span class="px">{label}</span>{shown}</span><span class="text">{text}</span><span class="tally">{counted}</span></a>"#,
+            let href = format!(
+                "/source/{}?view={}{keep}",
                 encode(&label),
                 encode(named_view)
-            )
+            );
+            view! {
+                <a class=format!("card {tone}") href=href>
+                    <span class="head">
+                        <span class="px">{label}</span>
+                        {shown(read, id)}
+                    </span>
+                    <span class="text">{text}</span>
+                    <span class="tally">{tally(read, &propositions)}</span>
+                </a>
+            }
+            .into_any()
         })
         .collect();
-    let count = crate::plural(found.len(), "source");
     (
         "sources".to_owned(),
-        format!(
-            r#"<section class="listing"><h1>{count}</h1><div class="grid">{cards}</div></section>"#
-        ),
+        view! {
+            <section class="listing">
+                <h1>{crate::plural(found.len(), "source")}</h1>
+                <div class="grid">{cards}</div>
+            </section>
+        }
+        .into_any(),
     )
 }
 
@@ -138,103 +155,160 @@ pub fn page(
     named_view: &str,
     keep: &str,
     name: &str,
-) -> Result<(String, String), Box<dyn Error>> {
+) -> Result<(String, AnyView), Box<dyn Error>> {
     let id = crate::named(read, name)?;
     let entry = read
         .claims
         .get(&id)
         .ok_or_else(|| format!("no claim {name}"))?;
     let named_q = encode(named_view);
-    let link = |to: &str| {
+    let linked = |to: &str| {
         let label = crate::label(read, to);
-        format!(
-            r#"<a href="/claim/{}?view={named_q}{keep}">{}</a>"#,
-            encode(&label),
-            escape(&label)
+        link(
+            format!("/claim/{}?view={named_q}{keep}", encode(&label)),
+            &label,
         )
     };
     let label = crate::label(read, &id);
-    let marks = badges(read, &id);
-    let tone = tone(&marks);
-    let shown: String = marks.iter().map(badge).collect();
+    let map = format!("/claim/{}?view={named_q}{keep}", encode(&label));
     let given = gives(read, &id);
     let propositions: Vec<&String> = given.iter().map(|(_, proposition)| *proposition).collect();
-    let cards: String = given
+    let cards: Vec<AnyView> = given
         .iter()
         .map(|(rule, proposition)| {
-            let marks = badges(read, proposition);
-            let tone = super::tone(&marks);
-            let shown: String = marks.iter().map(badge).collect();
-            let text = said(read, proposition);
             let (class, icon, words) = proof(read, rule);
             let (standing, proposed): (Vec<_>, Vec<_>) = read
                 .order
                 .iter()
                 .filter_map(|not| {
                     let entry = read.claims.get(not)?;
-                    match (entry.conclusion.is_none(), entry.premises.contains(*proposition)) {
+                    match (
+                        entry.conclusion.is_none(),
+                        entry.premises.contains(*proposition),
+                    ) {
                         (true, true) => {
-                            let others = read
+                            let others: Vec<AnyView> = read
                                 .order
                                 .iter()
-                                .filter(|other| entry.premises.contains(*other) && other != proposition)
-                                .map(|other| link(other))
-                                .collect::<Vec<_>>()
-                                .join(", ");
-                            let (shade, state) = match (stroke(read, not), badges(read, not).first()) {
-                                ("contradiction", _) => ("contradiction", "in a contradiction"),
-                                (_, Some(("accepted", ..))) => {
-                                    ("accepted", "accepted, and not all its premises are accepted")
-                                }
-                                (_, _) => ("open", "not accepted"),
-                            };
+                                .filter(|other| {
+                                    entry.premises.contains(*other) && other != proposition
+                                })
+                                .map(|other| linked(other))
+                                .collect();
+                            let (shade, state) =
+                                match (stroke(read, not), badges(read, not).first()) {
+                                    ("contradiction", _) => ("contradiction", "in a contradiction"),
+                                    (_, Some(("accepted", ..))) => (
+                                        "accepted",
+                                        "accepted, and not all its premises are accepted",
+                                    ),
+                                    (_, _) => ("open", "not accepted"),
+                                };
                             let with = if others.is_empty() {
-                                "with no other premise".to_owned()
+                                "with no other premise".into_any()
                             } else {
-                                format!("with {others}")
+                                view! { "with "{joined(others, ", ")} }.into_any()
                             };
                             Some((
                                 shade,
-                                format!(r#"<li class="{shade}">⊥ {} {with} · {state}</li>"#, link(not)),
+                                view! {
+                                    <li class=shade>
+                                        "⊥ "
+                                        {linked(not)}
+                                        " "
+                                        {with}
+                                        {format!(" · {state}")}
+                                    </li>
+                                }
+                                .into_any(),
                             ))
                         }
                         _ => None,
                     }
                 })
                 .partition(|(shade, _)| *shade != "open");
-            let shown_nots: String = standing.iter().map(|(_, row)| row.as_str()).collect();
-            let folded = if proposed.is_empty() {
-                String::new()
-            } else {
-                format!(
-                    r#"<li class="open">and {} it is a premise of that no machine has proved</li>"#,
-                    crate::plural(proposed.len(), "NOT")
-                )
-            };
-            format!(
-                r#"<article class="prop {tone}"><div class="head"><b class="px">{}</b>{shown}</div><p class="text">{text}</p><p class="states {class}"><i>{icon}</i><span>That the source states it: {words} ({})</span></p><ul class="nots">{shown_nots}{folded}</ul></article>"#,
-                link(proposition),
-                link(rule)
-            )
+            let folded = (!proposed.is_empty()).then(|| {
+                view! {
+                    <li class="open">
+                        {format!(
+                            "and {} it is a premise of that no machine has proved",
+                            crate::plural(proposed.len(), "NOT"),
+                        )}
+                    </li>
+                }
+            });
+            let nots: Vec<AnyView> = standing.into_iter().map(|(_, row)| row).collect();
+            view! {
+                <article class=format!("prop {}", tone(&badges(read, proposition)))>
+                    <div class="head">
+                        <b class="px">{linked(proposition)}</b>
+                        {shown(read, proposition)}
+                    </div>
+                    <p class="text">{said(read, proposition)}</p>
+                    <p class=format!("states {class}")>
+                        <i>{icon}</i>
+                        <span>
+                            {format!("That the source states it: {words} (")}
+                            {linked(rule)}
+                            ")"
+                        </span>
+                    </p>
+                    <ul class="nots">{nots}{folded}</ul>
+                </article>
+            }
+            .into_any()
         })
         .collect();
-    let back: String = whole(read, &id)
+    let back: Vec<AnyView> = whole(read, &id)
         .iter()
         .map(|rule| {
             let (class, icon, words) = proof(read, rule);
-            format!(
-                r#"<p class="whole {class}"><i>{icon}</i><span>That the propositions state all that the source states: {words} ({})</span></p>"#,
-                link(rule)
-            )
+            view! {
+                <p class=format!("whole {class}")>
+                    <i>{icon}</i>
+                    <span>
+                        {format!(
+                            "That the propositions state all that the source states: {words} (",
+                        )}
+                        {linked(rule)}
+                        ")"
+                    </span>
+                </p>
+            }
+            .into_any()
         })
         .collect();
-    let text = escape(&String::from_utf8_lossy(&entry.statement));
-    let counted = escape(&tally(read, &propositions));
-    let map = format!("/claim/{}?view={named_q}{keep}", encode(&label));
     Ok((
         format!("{label} as a source"),
-        format!(
-            r#"<nav class="trail"><a href="/?view={named_q}{keep}">the store</a> › <a href="/source?view={named_q}{keep}">sources</a> › <b>{label}</b></nav><div class="beside"><article class="document {tone}"><div class="head"><b class="px">{label}</b>{shown}<a class="map" href="{map}">on the map</a></div><div class="body">{text}</div></article><section class="propositions"><h2>{counted}</h2><p class="note">A machine that reads the source proves only that the source states a proposition, not that the proposition is true. Each proposition below is a claim, and a claim with premises has the source as its premise and the proposition as its conclusion.</p>{back}{cards}</section></div>"#
-        ),
+        view! {
+            <nav class="trail">
+                <a href=format!("/?view={named_q}{keep}")>"the store"</a>
+                " › "
+                <a href=format!("/source?view={named_q}{keep}")>"sources"</a>
+                " › "
+                <b>{label.clone()}</b>
+            </nav>
+            <div class="beside">
+                <article class=format!("document {}", tone(&badges(read, &id)))>
+                    <div class="head">
+                        <b class="px">{label}</b>
+                        {shown(read, &id)}
+                        <a class="map" href=map>
+                            "on the map"
+                        </a>
+                    </div>
+                    <div class="body">{visible(&String::from_utf8_lossy(&entry.statement))}</div>
+                </article>
+                <section class="propositions">
+                    <h2>{tally(read, &propositions)}</h2>
+                    <p class="note">
+                        "A machine that reads the source proves only that the source states a proposition, not that the proposition is true. Each proposition below is a claim, and a claim with premises has the source as its premise and the proposition as its conclusion."
+                    </p>
+                    {back}
+                    {cards}
+                </section>
+            </div>
+        }
+        .into_any(),
     ))
 }

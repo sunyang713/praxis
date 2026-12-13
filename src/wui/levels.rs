@@ -1,4 +1,5 @@
-use super::{STATEMENTS, escape};
+use super::STATEMENTS;
+use leptos::prelude::*;
 use praxis_core::{Term, View, query};
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -34,7 +35,7 @@ pub fn page(
     named_view: &str,
     store: &Path,
     chosen: &BTreeSet<usize>,
-) -> Result<(String, String), Box<dyn Error>> {
+) -> Result<(String, AnyView), Box<dyn Error>> {
     let statements: BTreeSet<String> = query(read, &STATEMENTS.parse::<Term>()?)?
         .into_iter()
         .collect();
@@ -45,7 +46,7 @@ pub fn page(
         .map(|claim| (claim.premises.clone(), claim.conclusion.clone()))
         .collect();
     let n = statements.len();
-    let rows: String = OFFERED
+    let rows = OFFERED
         .iter()
         .chain(chosen)
         .collect::<BTreeSet<&usize>>()
@@ -72,28 +73,61 @@ pub fn page(
                 .count();
             let whole = u128::try_from(whole)?;
             let counted = binomial(u128::try_from(n)?, u128::try_from(*k)?).map_or_else(
-                || format!("all but {whole}</b> of more than 2<sup>128</sup>"),
-                |sets| format!("{}</b> of {sets}", sets - whole),
+                || {
+                    view! {
+                        <b>{format!("all but {whole}")}</b>
+                        " of more than 2"
+                        <sup>"128"</sup>
+                        " sets lack a claim"
+                    }
+                    .into_any()
+                },
+                |sets| {
+                    view! { <b>{sets - whole}</b>{format!(" of {sets} sets lack a claim")} }
+                        .into_any()
+                },
             );
-            let checked = if chosen.contains(k) { " checked" } else { "" };
-            Ok(format!(
-                r#"<label class="level"><input type="checkbox" name="level" value="{k}"{checked}> level {k} <b>{counted} sets lack a claim</label>"#
-            ))
+            let k = *k;
+            Ok(view! {
+                <label class="level">
+                    <input type="checkbox" name="level" value=k checked=chosen.contains(&k)/>
+                    {format!(" level {k} ")}
+                    {counted}
+                </label>
+            }
+            .into_any())
         })
-        .collect::<Result<String, Box<dyn Error>>>()?;
+        .collect::<Result<Vec<AnyView>, Box<dyn Error>>>()?;
     let levels: String = chosen.iter().map(|k| format!(" {k}")).collect();
     let program = format!(
         r#""$(dirname "$(realpath "$(command -v praxis)")")/../libexec/praxis/level" --store {} --view {}"#,
         quoted(&store.display().to_string()),
         quoted(named_view)
     );
-    let named = escape(named_view);
     Ok((
         "levels".to_owned(),
-        format!(
-            r#"<section class="levels"><h1>Levels</h1><p class="note">At level k, every k current claims with no premises have their k + 1 claims with premises: one for each member as the conclusion of the others, and one NOT of them all.</p><form action="/levels" method="get"><input type="hidden" name="view" value="{named}">{rows}<label class="level">another level <input type="number" name="level" min="1" max="{n}"></label></form><p class="note">To write the claims that the chosen levels lack, run the program level in a shell:</p><pre><code>{write}</code></pre><p class="note">To list the sets that lack a claim, one to a line:</p><pre><code>{check}</code></pre></section>"#,
-            write = escape(&format!("{program}{levels}")),
-            check = escape(&format!("{program} --check{levels}")),
-        ),
+        view! {
+            <section class="levels">
+                <h1>"Levels"</h1>
+                <p class="note">
+                    "At level k, every k current claims with no premises have their k + 1 claims with premises: one for each member as the conclusion of the others, and one NOT of them all."
+                </p>
+                <form action="/levels" method="get">
+                    <input type="hidden" name="view" value=named_view.to_owned()/>
+                    {rows}
+                    <label class="level">
+                        "another level "
+                        <input type="number" name="level" min="1" max=n/>
+                    </label>
+                </form>
+                <p class="note">
+                    "To write the claims that the chosen levels lack, run the program level in a shell:"
+                </p>
+                <pre><code>{format!("{program}{levels}")}</code></pre>
+                <p class="note">"To list the sets that lack a claim, one to a line:"</p>
+                <pre><code>{format!("{program} --check{levels}")}</code></pre>
+            </section>
+        }
+        .into_any(),
     ))
 }

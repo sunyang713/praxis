@@ -1,4 +1,6 @@
-use super::{SETS, encode, escape, said};
+use super::part::{link, said};
+use super::{SETS, encode};
+use leptos::prelude::*;
 use praxis_core::View;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -46,21 +48,19 @@ pub fn page(
     keep: &str,
     mine: Option<&str>,
     scope: Scope,
-) -> (String, String) {
+) -> (String, AnyView) {
     let named_q = encode(named_view);
     let accepted = read.sets.get("accepted");
-    let link = |id: &str| {
-        let label = crate::label(read, id);
+    let href = |id: &str| {
         format!(
-            r#"<a href="/claim/{}?view={named_q}{keep}">{}</a>"#,
-            encode(&label),
-            escape(&label)
+            "/claim/{}?view={named_q}{keep}",
+            encode(&crate::label(read, id))
         )
     };
-    let lanes: String = LANES
+    let lanes: Vec<AnyView> = LANES
         .iter()
         .map(|(set, icon, title, words)| {
-            let jobs: Vec<String> = read
+            let jobs: Vec<AnyView> = read
                 .order
                 .iter()
                 .filter(|id| {
@@ -69,12 +69,14 @@ pub fn page(
                         .iter()
                         .any(|(claim, machine)| claim == *id && mine == Some(machine.as_str()));
                     read.claims.contains_key(*id)
-                        && read.sets.get(*set).is_some_and(|members| members.contains(*id))
+                        && read
+                            .sets
+                            .get(*set)
+                            .is_some_and(|members| members.contains(*id))
                         && (scope == Scope::All || yours)
                 })
                 .map(|id| {
-                    let label = crate::label(read, id);
-                    let machines: String = read
+                    let machines: Vec<AnyView> = read
                         .assignment
                         .iter()
                         .filter(|(claim, _)| claim == id)
@@ -96,12 +98,19 @@ pub fn page(
                             } else {
                                 ("", abbrev.clone())
                             };
-                            format!(
-                                r#"<span class="machine {state}{yours}" title="the machine {abbrev} {ran}"><i>{icon}</i>{shown}</span>"#
-                            )
+                            view! {
+                                <span
+                                    class=format!("machine {state}{yours}")
+                                    title=format!("the machine {abbrev} {ran}")
+                                >
+                                    <i>{icon}</i>
+                                    {shown}
+                                </span>
+                            }
+                            .into_any()
                         })
                         .collect();
-                    let missing: Vec<String> = read
+                    let missing: Vec<AnyView> = read
                         .claims
                         .get(id)
                         .map(|entry| {
@@ -111,47 +120,81 @@ pub fn page(
                                     entry.premises.contains(*premise)
                                         && !accepted.is_some_and(|set| set.contains(*premise))
                                 })
-                                .map(|premise| link(premise))
+                                .enumerate()
+                                .map(|(at, premise)| {
+                                    let comma = (at > 0).then_some(", ");
+                                    view! {
+                                        {comma}
+                                        {link(href(premise), &crate::label(read, premise))}
+                                    }
+                                    .into_any()
+                                })
                                 .collect()
                         })
                         .unwrap_or_default();
-                    let waits = if missing.is_empty() {
-                        String::new()
-                    } else {
-                        format!(r#"<p class="waits">waits on {}</p>"#, missing.join(", "))
-                    };
-                    let text = said(read, id);
-                    format!(
-                        r#"<article class="job"><div class="head"><a class="px" href="/claim/{}?view={named_q}{keep}">{label}</a><span class="machines">{machines}</span></div><p class="text">{text}</p>{waits}</article>"#,
-                        encode(&label)
-                    )
+                    let waits = (!missing.is_empty())
+                        .then(|| view! { <p class="waits">"waits on "{missing}</p> });
+                    view! {
+                        <article class="job">
+                            <div class="head">
+                                <a class="px" href=href(id)>
+                                    {crate::label(read, id)}
+                                </a>
+                                <span class="machines">{machines}</span>
+                            </div>
+                            <p class="text">{said(read, id)}</p>
+                            {waits}
+                        </article>
+                    }
+                    .into_any()
                 })
                 .collect();
-            let count = jobs.len();
-            let body = jobs.concat();
-            let term = escape(
-                SETS.iter()
-                    .find(|(name, _)| name == set)
-                    .map_or("", |(_, term)| term),
-            );
-            format!(
-                r#"<section class="lane {set}"><h2 title="{words} The set {set}: {term}"><span><i>{icon}</i> {title}</span><b>{count}</b></h2><div class="jobs">{body}</div></section>"#
-            )
+            let term = SETS
+                .iter()
+                .find(|(name, _)| name == set)
+                .map_or("", |(_, term)| term);
+            view! {
+                <section class=format!("lane {set}")>
+                    <h2 title=format!("{words} The set {set}: {term}")>
+                        <span><i>{*icon}</i>{format!(" {title}")}</span>
+                        <b>{jobs.len()}</b>
+                    </h2>
+                    <div class="jobs">{jobs}</div>
+                </section>
+            }
+            .into_any()
         })
         .collect();
     let filter = match (mine, scope) {
-        (None, _) => String::new(),
-        (Some(_), Scope::All) => format!(
-            r#"<a class="toggle" href="/work?view={named_q}{keep}&mine=1">Only the work of your machine</a>"#
+        (None, _) => None,
+        (Some(_), Scope::All) => Some(
+            view! {
+                <a class="toggle" href=format!("/work?view={named_q}{keep}&mine=1")>
+                    "Only the work of your machine"
+                </a>
+            }
+            .into_any(),
         ),
-        (Some(_), Scope::Mine) => {
-            format!(r#"<a class="toggle" href="/work?view={named_q}{keep}">All the work</a>"#)
-        }
+        (Some(_), Scope::Mine) => Some(
+            view! {
+                <a class="toggle" href=format!("/work?view={named_q}{keep}")>
+                    "All the work"
+                </a>
+            }
+            .into_any(),
+        ),
     };
     (
         "the work".to_owned(),
-        format!(
-            r#"<nav class="trail"><a href="/?view={named_q}{keep}">the store</a> › <b>the work</b>{filter}</nav><div class="board">{lanes}</div>"#
-        ),
+        view! {
+            <nav class="trail">
+                <a href=format!("/?view={named_q}{keep}")>"the store"</a>
+                " › "
+                <b>"the work"</b>
+                {filter}
+            </nav>
+            <div class="board">{lanes}</div>
+        }
+        .into_any(),
     )
 }
