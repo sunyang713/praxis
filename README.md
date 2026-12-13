@@ -64,7 +64,7 @@ Plans, releases, audits, and reports rest on claims and on checks of those claim
 
 The design takes a part of each of several fields:
 
-- **Logic and type theory.** The Curry–Howard correspondence identifies propositions with types and proofs with programs ([Curry and Feys, *Combinatory Logic*](https://doi.org/10.1016/s0049-237x(08)x7103-4); Howard, "The Formulae-as-Types Notion of Construction", 1980). In Praxis, a claim is a proposition, and a program that runs on the claim and exits 0 proves it.
+- **Logic and type theory.** The Curry–Howard correspondence identifies propositions with types and proofs with programs (Howard, "The Formulae-as-Types Notion of Construction", 1980; [Wadler, "Propositions as Types"](https://doi.org/10.1145/2699407)). In Praxis, a claim is a proposition, and a program that runs on the claim and exits 0 proves it.
 - **Truth maintenance.** [Doyle's truth maintenance system](https://dspace.mit.edu/handle/1721.1/5733) records the reasons for each belief, so that a program can revise its beliefs when a discovery contradicts them. Praxis records the premises and the proofs of each claim, and a claim whose premise is revised is no longer accepted until it is proved again.
 - **Cybernetics.** [Conant and Ashby](http://pespmc1.vub.ac.be/books/Conant_Ashby.pdf) showed that every good regulator of a system must be a model of that system, after Wiener's *Cybernetics* (1948). A store is that model: machines report on the world, and agents act where a claim is not accepted, in [four feedback loops](docs/15-four-loops.md).
 - **Provenance.** A revision takes its form from `wasRevisionOf` in [W3C's PROV data model](https://www.w3.org/TR/prov-dm/#concept-revision), so every accepted claim traces back to the proofs under it.
