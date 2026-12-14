@@ -5,7 +5,7 @@ description: Read, in a Praxis store, what would be derived if a claim were acce
 
 # A what-if
 
-The what-if machine proves every claim it runs on and reads nothing. Assign it to a claim, and a named view that has the what-if machine reads that claim as accepted: what the claim gives is derived, and every contradiction that the claim leads to appears in that named view. The person's own named view leaves the what-if machine out and reads the claim as before.
+The what-if machine proves every claim it runs on and reads nothing. Assign it to a claim, and a named view that has the what-if machine reads that claim as accepted: what the claim implies is derived, and every contradiction that the claim leads to appears in that named view. The person's own named view leaves the what-if machine out and reads the claim as before.
 
 The what-if machine is the file `libexec/praxis/what-if` beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints. Run each command of this skill in a shell.
 
@@ -15,7 +15,7 @@ The person reads your replies and sees each command that you run, so keep both p
 
 - In a reply, name a claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and a machine by its name, such as `entails`. Leave ids and hashes out of every reply.
 - In a command, name a claim by its number once you know the number. Where your shell takes a description of a command, describe what the command does in the person's words. Write no script file.
-- `praxis work` prints one line for each run on standard output, and each machine's trace, under a line `trace of` and the run, on standard error. Append the traces to a file outside the person's folder, as `praxis work 2>>/tmp/praxis-traces`, and read a trace only where you need a machine's reasons. Give the reasons in a sentence of your own.
+- `praxis work` prints one line for each run on standard output, and each machine's trace, under a line `trace of` and the run, on standard error. Append the traces to a file outside the person's folder, as `praxis work 2>>/tmp/praxis-traces`, and read a trace only where you need a machine's reasons. State the reasons in a sentence of your own.
 
 ## A what-if on a claim
 

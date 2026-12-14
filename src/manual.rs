@@ -28,7 +28,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
     (
         "wui",
         "[--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--page TARGET] [--site DIR]",
-        "Serves a store to a web browser on this computer, and prints the address to open. Given \
+        "Serves a store to a web browser on this computer, and prints the address to open. With \
          --store more than once, it serves each store at an address of its own, on consecutive \
          ports from --port, and a menu at the top of each page links to the same page of each \
          other store. Each page shows the store in one named view, which decides what is \
@@ -53,7 +53,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          machine assigned, waiting on premises, ready to run, running under a lease, or run by \
          every assigned machine and proved by none. The levels' page offers levels 1, 2, and 3 \
          and any level typed in, each with the count of the sets of exactly that many current \
-         claims with no premises that lack one of their claims, and gives the command of the \
+         claims with no premises that lack one of their claims, and shows the command of the \
          program level that writes the missing claims of the levels chosen; the page itself \
          writes nothing. With --page TARGET, such as --page '/levels?view=default&level=2', it \
          serves no address: it prints the page at TARGET of the one store named, and exits 1 \
@@ -61,7 +61,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          the pages of every store named to DIR as files that any web server serves, one folder \
          for each store, and replaces a DIR that an earlier run wrote. The written pages name \
          each store by its folder's name, and have no search box and no panel of trust. With \
-         --view, a page whose address names no named view uses the one given: a NAME is a named \
+         --view, a page whose address names no named view uses the one named: a NAME is a named \
          view, and a FILE, written with a /, is a file of the lines machine HASH and key ID. \
          --site takes its view as a FILE alone, so the command names what the written pages \
          trust.\n\n  \
@@ -80,7 +80,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          praxis claim \"The fleet has 10 nodes\"\n  \
          praxis claim --premise px-1 --premise px-2 --conclusion px-3\n  \
          praxis claim --premise px-1 --premise px-4\n\n\
-         The first states those words. The second states that px-1 and px-2 together give px-3. \
+         The first states those words. The second states that px-1 and px-2 together imply px-3. \
          The third has no conclusion and is a NOT: px-1 and px-4 are not both true.\n\n\
          Writing a claim accepts nothing. A claim is accepted when a machine assigned to it \
          proves it, and the named view has the machine and the key that signed the exit, or when it \
@@ -156,7 +156,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          contested, contradiction, unsigned, ready, and leased. The second query above selects \
          the current claims that are not accepted, and the third selects the premises of px-3. \
          SPEC.md \
-         gives the grammar under the heading The query.",
+         states the grammar under the heading The query.",
     ),
     (
         "work",
@@ -166,7 +166,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          accepted. It records each run's exit in a sign action signed with your key, and stops \
          when no such claim is left.\n\n\
          A machine reads the claim's context on its standard input and exits 0 when it proves the \
-         claim and 1 when it does not; any other exit gives nothing to sign. praxis work prints a \
+         claim and 1 when it does not; any other exit leaves nothing to sign. praxis work prints a \
          line for each run on standard output, proved, not proved, or no sign, and prints \
          \"nothing to work\" when it ran no machine. What the machine wrote to its standard \
          error, the run's trace, goes to the standard error of praxis work, under a line that \
@@ -315,7 +315,7 @@ pub fn page() -> String {
         ".SH DESCRIPTION\n".to_owned(),
         roff(
             "Praxis records claims, runs machines on them when you run praxis work, and computes \
-             which claims are accepted. A claim is a statement, or premises that give a conclusion, or \
+             which claims are accepted. A claim is a statement, or premises that imply a conclusion, or \
              premises that are not all true. A machine is any executable that exits 0 when it \
              proves a claim and 1 when it does not. A claim is accepted when a machine you trust \
              proved it under a key you trust, or when it is derived from accepted claims. A claim\
@@ -336,7 +336,7 @@ pub fn page() -> String {
         ".SH FILES\n".to_owned(),
         roff(
             ".praxis/praxis.db contains a store: its claims, its log of signed actions, and the \
-             bytes of each machine it was given.\n\n\
+             bytes of each machine written to it.\n\n\
              ~/.config/praxis/views/ contains one file for each named view, with a line for each \
              machine and each key that it names. A named view with no file there has your key and \
              your own machine, and praxis trust and praxis distrust write the named view's \

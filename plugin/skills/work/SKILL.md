@@ -13,18 +13,18 @@ The person reads your replies and sees each command that you run, so keep both p
 
 - In a reply, name a claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and a machine by its name, such as `entails`. Leave ids and hashes out of every reply.
 - In a command, name a claim by its number once you know the number. Where your shell takes a description of a command, describe what the command does in the person's words. Write no script file.
-- `praxis work` prints one line for each run on standard output, and each machine's trace, under a line `trace of` and the run, on standard error. Append the traces to a file outside the person's folder, as `praxis work 2>>/tmp/praxis-traces`, and read a trace only where you need a machine's reasons. Give the reasons in a sentence of your own.
+- `praxis work` prints one line for each run on standard output, and each machine's trace, under a line `trace of` and the run, on standard error. Append the traces to a file outside the person's folder, as `praxis work 2>>/tmp/praxis-traces`, and read a trace only where you need a machine's reasons. State the reasons in a sentence of your own.
 
 ## The first session
 
 Run each command of this section in a shell. The machines that Praxis installs are files in the folder `libexec/praxis/` beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints. In the commands, `<entails>`, `<solver>`, `<oracle>`, and `<what-if>` stand for the paths of the files of those names in that folder.
 
-1. Check the key: run `praxis query accepted`. If the command fails because none of the key files that Praxis reads is in `~/.ssh`, tell the person to make a key with `ssh-keygen -t ed25519` in a terminal of their own, or with `! ssh-keygen -t ed25519` in Claude Code, and wait until the person has made it. The person makes the key in `~/.ssh`; you give the command.
+1. Check the key: run `praxis query accepted`. If the command fails because none of the key files that Praxis reads is in `~/.ssh`, tell the person to make a key with `ssh-keygen -t ed25519` in a terminal of their own, or with `! ssh-keygen -t ed25519` in Claude Code, and wait until the person has made it. The person makes the key in `~/.ssh`; you name the command.
 2. Trust the starter machines in the person's own named view, `default`, and in the named view `what-if`, with the Praxis tool `trust`. The tool asks the person in a dialog, and changes a named view only when the person accepts:
    - `trust {trust: ["<entails>", "<solver>", "<oracle>"]}`
    - `trust {view: "what-if", trust: ["<what-if>", "<entails>", "<solver>", "<oracle>"]}`
 
-   Each reply says whether the person accepted, and lists the named view's machines and keys. A new named view starts with the person's key and the person's own machine, the machine that asks the person, so the one machine of the list that is not a file of the call is the person's machine. Keep its hash for the claims that wait for the person. If the reply says that the client cannot ask the person, give the person the commands that the reply names, to run in a terminal.
+   Each reply says whether the person accepted, and lists the named view's machines and keys. A new named view starts with the person's key and the person's own machine, the machine that asks the person, so the one machine of the list that is not a file of the call is the person's machine. Keep its hash for the claims that wait for the person. If the reply says that the client cannot ask the person, show the person the commands that the reply names, to run in a terminal.
 3. Run the work: `praxis work 2>>/tmp/praxis-traces`, then `praxis work --view what-if 2>>/tmp/praxis-traces`.
 4. Tell the person, in a few lines, what the setup did: the key that Praxis signs with, the machines of each named view now, by name, and what the work ran.
 
@@ -62,4 +62,4 @@ Tell the person to run `praxis work` in a terminal of their own and to answer ea
 
 ## After the work
 
-Read what changed with `praxis diff <the store's last action before the work>`, or with the skill `read`. Report the claims proved, the claims not proved with the reason that each trace gives, in a sentence of your own, and the claims that wait for the person, each claim by its number and its words. The work still to do is each current claim that is not accepted and has no reject: `praxis query '(minus (minus current accepted) (image (converse reject) (image reject *)))'`.
+Read what changed with `praxis diff <the store's last action before the work>`, or with the skill `read`. Report the claims proved, the claims not proved with the reason that each trace states, in a sentence of your own, and the claims that wait for the person, each claim by its number and its words. The work still to do is each current claim that is not accepted and has no reject: `praxis query '(minus (minus current accepted) (image (converse reject) (image reject *)))'`.

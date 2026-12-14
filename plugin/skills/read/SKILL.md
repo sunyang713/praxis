@@ -19,14 +19,14 @@ The MCP server's tool `query` reads the store. `query {q}` takes a query, and `q
 | Contested claims: a machine proved the claim and another did not | `contested` |
 | Claims in a contradiction: each a premise of an accepted NOT, a claim with premises and no conclusion, whose premises are all accepted | `contradiction` |
 | The premises of a claim | `(image premise "px-N")` |
-| The claims that give a claim | `(image (converse conclusion) "px-N")` |
+| The claims that imply a claim | `(image (converse conclusion) "px-N")` |
 | The claims that name a claim as a premise | `(image (converse premise) "px-N")` |
 | The machines that proved a claim | `(image accept "px-N")` |
 | Claims with an assignment whose machine has neither an accept nor a reject on them | `unsigned` |
 
 ## Why a claim is accepted
 
-Trace a claim down: `query {id}` shows the claims that give the claim, and each of those names its premises. Trace each premise in turn until each branch ends at a claim that a machine proved. Report that path to the person with the machine at each end, such as "px-12 is accepted because px-9 and px-10 give it, and `entails` proved that they do; the person proved px-9, and the commit's machine proved px-10."
+Trace a claim down: `query {id}` shows the claims that imply the claim, and each of those names its premises. Trace each premise in turn until each branch ends at a claim that a machine proved. Report that path to the person with the machine at each end, such as "px-12 is accepted because px-9 and px-10 imply it, and `entails` proved that they do; the person proved px-9, and the commit's machine proved px-10."
 
 ## A what-if
 

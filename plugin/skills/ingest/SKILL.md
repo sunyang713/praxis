@@ -13,7 +13,7 @@ The person reads your replies and sees each command that you run, so keep both p
 
 - In a reply, name a claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and a machine by its name, such as `entails`. Leave ids and hashes out of every reply.
 - In a command, name a claim by its number once you know the number. Run each step as one command. Where your shell takes a description of a command, describe what the step does in the person's words, such as "Check whether px-2, px-3, and px-5 can all be true". Write no script file.
-- `praxis work` prints one line for each run on standard output, and each machine's trace, under a line `trace of` and the run, on standard error. Append the traces to a file outside the person's folder, as `praxis work 2>>/tmp/praxis-traces`, and read a trace only where a step asks for a machine's reasons. Give the reasons in a sentence of your own.
+- `praxis work` prints one line for each run on standard output, and each machine's trace, under a line `trace of` and the run, on standard error. Append the traces to a file outside the person's folder, as `praxis work 2>>/tmp/praxis-traces`, and read a trace only where a step asks for a machine's reasons. State the reasons in a sentence of your own.
 - Before a step that runs machines, say in one sentence what the step checks. After it, say in one sentence what the step found.
 
 ```mermaid
@@ -73,17 +73,17 @@ Run each command of the steps in a shell, in the folder whose store the person u
    - If a machine did not prove a claim `{document} ⇒ proposition`, the document does not state that proposition as written. Write what the document states as a claim, with `praxis claim "<proposition>"`, which prints its id, and revise the proposition with it, with `praxis revise <its id> --revises <proposition>`, which writes one action and nothing else. Then propagate the revision: write the propagated revision of each claim that names the proposition, with the revision in its place, and the `revise` in which the propagated revision revises that claim, so that every assignment of that claim applies to it: `<propagate-claim> && <propagate-revise>`.
    - If the claim of step 4 is not proved, read its trace in `/tmp/praxis-traces`, under the line `trace of` and the claim's number, which lists what the propositions leave out. Write each proposition that the trace lists, as in steps 2 and 3, write the claim of step 4 again with every proposition, `praxis claim --premise ... --conclusion <document>`, which prints its id, and revise the earlier claim with it: `praxis revise <its id> --revises <earlier claim>`.
    - Then run step 6 again. Stop correcting when every claim of steps 3 and 4 is proved, or when a proposition stays not proved after one revision.
-8. Check the propositions against the store by one NOT, as the section on the search gives it.
-9. Ask the person whether to set each proposition against the store pair by pair, as the section on setting a claim against the store pair by pair gives it. Say what it costs and what it finds that the search does not.
-10. Read the result, and report it, as the section on reading the result gives it.
+8. Check the propositions against the store by one NOT, as the section on the search describes it.
+9. Ask the person whether to set each proposition against the store pair by pair, as the section on setting a claim against the store pair by pair describes it. Say what it costs and what it finds that the search does not.
+10. Read the result, and report it, as the section on reading the result describes it.
 
 ## Setting a claim against the store pair by pair
 
-The pair-by-pair check is the thorough one, level 2. For a pair of claims P and C, it writes three claims, which find what P gives, what gives P, and a conflict of the two that a machine can miss in a NOT of many claims:
+The pair-by-pair check is the thorough one, level 2. For a pair of claims P and C, it writes three claims, which find what P implies, what implies P, and a conflict of the two that a machine can miss in a NOT of many claims:
 
 ```text
-C ──► ({C}, P) ──► P          C gives P
-P ──► ({P}, C) ──► C          P gives C
+C ──► ({C}, P) ──► P          C implies P
+P ──► ({P}, C) ──► C          P implies C
 P ──┐
     ├──► ({P, C}, none)       P and C are not both true
 C ──┘
@@ -100,7 +100,7 @@ The claims that a machine proves are how P joins C, and if a machine proves none
    done
    ```
    `level` prints the id of each claim it writes, and the query prints the claim when it has no conclusion, a NOT.
-3. Run `praxis work --view what-if 2>>/tmp/praxis-traces` in the background, and read its output when it ends. A NOT of a pair that a machine proves puts both claims in a contradiction in the named view `what-if`. If `entails` proves a NOT and `solver` does not, the NOT is contested, a claim with an accept and a reject, and the two machines' traces give each machine's reasons.
+3. Run `praxis work --view what-if 2>>/tmp/praxis-traces` in the background, and read its output when it ends. A NOT of a pair that a machine proves puts both claims in a contradiction in the named view `what-if`. If `entails` proves a NOT and `solver` does not, the NOT is contested, a claim with an accept and a reject, and the two machines' traces state each machine's reasons.
 
 ## The search
 
@@ -128,7 +128,7 @@ The search is the fast check of the propositions against the store: one NOT over
    Leave out one claim of each NOT that a machine has proved under the person's key, whether a pair's NOT or a NOT that an earlier search found, since that conflict is already found.
 4. Check the search's claims. If the check does not pass, end the search.
 5. If `solver` proved the NOT, its trace in `/tmp/praxis-traces` lists the statements of `z3`'s unsat core, which cannot all be true together. Check exactly the claims whose statements the trace lists. If that check passes, those claims are the claims to halve; otherwise, all of the search's claims are.
-6. Halve the claims to halve, as the section on halving gives it, into a minimal NOT.
+6. Halve the claims to halve, as the section on halving describes it, into a minimal NOT.
 7. Assign that NOT under the person's key, and run its machines:
    ```sh
    praxis assign <the NOT> <solver> && praxis assign <the NOT> <entails> && praxis work --view what-if '"<the NOT>"' 2>>/tmp/praxis-traces
@@ -147,7 +147,7 @@ Halving is Junker's QuickXplain. `find(B, C)` returns the claims of C that, with
 5. Let D1 be `find(B and D2, C1)`, which has added D2 to B.
 6. Return D1 and D2.
 
-`find(no claims, the claims to halve)` returns the claims of a minimal NOT. Make each check as its own command, as step 2 of the search gives it, and keep the calls in your own notes in the order that you make them: each call makes at most one check, and a NOT of k claims among n takes at most 2k·log₂(n/k) + 2k checks.
+`find(no claims, the claims to halve)` returns the claims of a minimal NOT. Make each check as its own command, as step 2 of the search describes it, and keep the calls in your own notes in the order that you make them: each call makes at most one check, and a NOT of k claims among n takes at most 2k·log₂(n/k) + 2k checks.
 
 ## A later version
 
@@ -181,7 +181,7 @@ Report to the person in this order, one short line for each item:
 1. Each contradiction: its claims, each by its number and its words, and the machines that proved its NOT.
 2. Each contested NOT: its claims, and each machine's reason, from its trace, in a sentence of your own.
 3. Each proposition that the document's check did not prove, and what the document states in its place.
-4. What each proposition gives, or is given by, among the store's claims, where the pair-by-pair check ran.
+4. What each proposition implies, or is implied by, among the store's claims, where the pair-by-pair check ran.
 5. The work still to do, in one sentence.
 6. The address of the document's page.
 
