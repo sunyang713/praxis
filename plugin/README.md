@@ -1,6 +1,6 @@
 # Praxis's plugin
 
-This plugin connects a session of Claude Code or Codex to a [Praxis](../README.md) store. It starts Praxis's MCP server and contains no skill: an install of Praxis writes the six skills under `share/praxis/skills/`, and [Claude Code and Codex](../docs/10-agents.md#the-skills) lists the command that links them into a session's skills folder.
+This plugin connects a session of Claude Code or Codex to a [Praxis](../README.md) store. It starts Praxis's MCP server and contains no skill: [Claude Code and Codex](../docs/10-agents.md#the-skills) lists the command that installs Praxis's six skills.
 
 The MCP server, `praxis mcp`, offers a session three tools: `query` reads the store, `mutate` writes claims and assignments to it, and `trust` asks the person before it changes the machines and the keys of a named view.
 

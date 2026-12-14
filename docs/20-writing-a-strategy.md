@@ -49,7 +49,7 @@ The session never accepts a claim, never reports a claim as accepted where no vi
 | `~/.agents/skills/<name>/` | Every Codex session of one person |
 | `.claude/skills/<name>/` in a repository | Claude Code sessions in that repository |
 
-Praxis's own six skills are in this repository's [`skills/`](../skills). An install copies them to `$PREFIX/share/praxis/skills/`, and [Claude Code and Codex](10-agents.md#the-skills) lists the links through which a session reads them.
+Praxis's own six skills are in this repository's [`skills/`](../skills). An install copies them to `$PREFIX/share/praxis/skills/`, and [Claude Code and Codex](10-agents.md#the-skills) lists the command that installs them for a session.
 
 ## Praxis's skills
 

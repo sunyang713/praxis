@@ -1,6 +1,6 @@
 # Claude Code and Codex
 
-`praxis mcp` is a server of the Model Context Protocol (MCP) that lets a model's session read and write a store, a folder `.praxis` that contains claims and a log of the actions written to the store. An install of Praxis writes six skills, files of instructions that tell a session when to use the store and how, and a plugin in this repository starts the server. The plugin runs the `praxis` command from `PATH`.
+`praxis mcp` is a server of the Model Context Protocol (MCP) that lets a model's session read and write a store, a folder `.praxis` that contains claims and a log of the actions written to the store. Praxis has six skills, files of instructions that tell a session when to use the store and how, and a plugin in this repository starts the server. The plugin runs the `praxis` command from `PATH`.
 
 ```mermaid
 flowchart LR
@@ -29,7 +29,7 @@ The diagram shows which agents read and write the store, and through which progr
 
 ## The skills
 
-An install writes six skills to `$PREFIX/share/praxis/skills/`, where `$PREFIX` is [the install's directory](02-install.md#what-an-install-contains). Each skill is a folder that contains one file, `SKILL.md`, in the format of [Agent Skills](https://agentskills.io/specification), and names the moment a session uses the skill and what the session then does:
+Praxis's six skills are in this repository's [`skills/`](../skills) folder. Each skill is a folder that contains one file, `SKILL.md`, in the format of [Agent Skills](https://agentskills.io/specification), and names the moment a session uses the skill and what the session then does:
 
 - `praxis-write`, when the session learns or decides something worth keeping: the session writes the claim and the premises that imply the claim, and pairs each new claim with the claims in the store, by SPEC's loop of claiming.
 - `praxis-ingest`, when you hand the session a document: the session writes the document's bytes as one claim, checks each proposition that the document states against the document both ways, pairs each proposition with the store's claims, searches for claims that cannot all be true, and reads under a what-if where the document contradicts itself or the store.
@@ -38,21 +38,13 @@ An install writes six skills to `$PREFIX/share/praxis/skills/`, where `$PREFIX` 
 - `praxis-what-if`, when you ask what would be derived from a claim: the session reads the claim as accepted in the named view `what-if` and leaves your own named view as it is.
 - `praxis-revise`, when a thing that a claim of the store describes has changed, or when you correct a claim: the session writes the change as a revision.
 
-A client reads skills from a folder in your home directory: Claude Code reads `~/.claude/skills/`, and Codex reads `~/.agents/skills/`. Link the installed skills into that folder once. The commands name the prefix of a Homebrew install, `$(brew --prefix praxis)`. If you installed with `make install`, write your prefix in its place. For Claude Code, run:
+A client reads skills from a folder in your home directory: Claude Code reads `~/.claude/skills/`, and Codex reads `~/.agents/skills/`. To put the six skills there, run [`skills`](https://github.com/vercel-labs/skills), an installer of agent skills that needs Node.js 22.20 or later:
 
 ```sh
-mkdir -p ~/.claude/skills
-ln -s "$(brew --prefix praxis)"/share/praxis/skills/* ~/.claude/skills/
+npx skills add sunyang713/praxis -g
 ```
 
-For Codex, run:
-
-```sh
-mkdir -p ~/.agents/skills
-ln -s "$(brew --prefix praxis)"/share/praxis/skills/* ~/.agents/skills/
-```
-
-`ls ~/.claude/skills`, or `ls ~/.agents/skills`, then lists six links, from `praxis-ingest` to `praxis-write`, and a session that starts afterward lists the six skills by those names. Each link names a folder under `$PREFIX`, so after a later install a session reads the new files through the same links. If `ln` prints `File exists` for a name, the folder already contains a skill of that name, and `ln` leaves that skill as it was.
+`skills` reads the six skills from this repository and asks which skills to install and for which clients. Choose the six skills and each client that you use. With `-g`, `skills` writes them under your home directory, where every session of that client reads them, and a session that starts afterward lists the six skills by their names. To take the skills of a later commit, run `npx skills update`.
 
 ## The plugin
 

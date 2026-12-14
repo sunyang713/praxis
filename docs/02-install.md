@@ -32,7 +32,7 @@ make install prefix="$HOME/.local"
 | `$PREFIX/libexec/praxis/` | The machines `entails`, `git-commit`, `git-entails`, `oracle`, `solver`, and `what-if`: programs that each run on a claim and prove the claim (exit 0) or do not (exit 1); and the strategy programs [`level`, `propagate-claim`, and `propagate-revise`](21-command-line.md#the-strategy-programs) |
 | `$PREFIX/share/man/man1/praxis.1` | The manual page, which `man praxis` shows |
 | `$PREFIX/share/praxis/git/reference-transaction` | [Git's hook](11-git.md#setting-up-a-repository), which you copy into a repository's `hooks/` folder |
-| `$PREFIX/share/praxis/skills/` | The six [skills](10-agents.md#the-skills), `praxis-ingest`, `praxis-read`, `praxis-revise`, `praxis-what-if`, `praxis-work`, and `praxis-write`, which you link into the skills folder of Claude Code or Codex |
+| `$PREFIX/share/praxis/skills/` | The six [skills](10-agents.md#the-skills), `praxis-ingest`, `praxis-read`, `praxis-revise`, `praxis-what-if`, `praxis-work`, and `praxis-write`, as the installed commit has them |
 
 With Homebrew, `$PREFIX` is the directory that `brew --prefix praxis` prints. Homebrew links `bin/praxis` onto `PATH`, and `libexec/` and `share/praxis/` stay under `$PREFIX`.
 
@@ -47,13 +47,11 @@ flowchart LR
     machines[/"libexec/praxis/: the machines entails, git-commit, git-entails, oracle, solver, and what-if"/]
     manual[/"share/man/man1/praxis.1: the manual page"/]
     hook[/"share/praxis/git/reference-transaction: git's hook"/]
-    skills[/"share/praxis/skills/: the six skills"/]
   end
   claude[/"claude"/]
   z3[/"z3"/]
   you -->|runs| praxis
   session -->|runs| praxis
-  session -->|reads, through links that you make| skills
   praxis -->|praxis work runs| machines
   git -->|runs a copy in a repository's hooks/| hook
   hook -->|runs praxis claim and praxis revise| praxis
@@ -61,7 +59,7 @@ flowchart LR
   machines -->|solver runs| z3
 ```
 
-The diagram shows the files that an install writes under `$PREFIX` and what runs each of them, drawn by hand: you and a model's session run the command, a session reads the skills through links that you make, `praxis work` runs the machines, and git runs its copy of the hook, which writes each new commit as a claim and then as a revision through the command. Each circle is an agent, each parallelogram is a file, a folder, or a program outside the graph, named in its label, and each labeled arrow names what runs what.
+The diagram shows the files that an install writes under `$PREFIX` and what runs each of them, drawn by hand: you and a model's session run the command, `praxis work` runs the machines, and git runs its copy of the hook, which writes each new commit as a claim and then as a revision through the command. Each circle is an agent, each parallelogram is a file, a folder, or a program outside the graph, named in its label, and each labeled arrow names what runs what.
 
 ## Upgrading
 

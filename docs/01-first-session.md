@@ -1,22 +1,21 @@
 # A first session
 
-To start with Praxis, install Praxis, link its skills, and install its plugin for Claude Code, make an SSH key if you have none, make a store in a new folder, and type three requests into a Claude Code session in that folder. The session runs Praxis's commands through Praxis's skills: it sets up your store, ingests a document of yours, and reports the document's contradictions: sets of statements that cannot all be true, within the document or together with claims already in the store. A claim is something true or false written to a store, such as one statement of your document, and a store is a folder `.praxis` that contains the claims and a log of every action written to the store.
+To start with Praxis, install Praxis, its skills, and its plugin for Claude Code, make an SSH key if you have none, make a store in a new folder, and type three requests into a Claude Code session in that folder. The session runs Praxis's commands through Praxis's skills: it sets up your store, ingests a document of yours, and reports the document's contradictions: sets of statements that cannot all be true, within the document or together with claims already in the store. A claim is something true or false written to a store, such as one statement of your document, and a store is a folder `.praxis` that contains the claims and a log of every action written to the store.
 
 ## Install
 
-Install Praxis with Homebrew, link the skills that the install writes into Claude Code's skills folder, and install the plugin, which starts Praxis's MCP server, from this repository's marketplace:
+Install Praxis with Homebrew, its skills with [`skills`](https://github.com/vercel-labs/skills), an installer of agent skills that needs Node.js 22.20 or later, and the plugin, which starts Praxis's MCP server, from this repository's marketplace:
 
 ```sh
 brew tap sunyang713/praxis https://github.com/sunyang713/praxis
 brew trust sunyang713/praxis
 brew install --HEAD sunyang713/praxis/praxis
-mkdir -p ~/.claude/skills
-ln -s "$(brew --prefix praxis)"/share/praxis/skills/* ~/.claude/skills/
+npx skills add sunyang713/praxis -g
 claude plugin marketplace add sunyang713/praxis
 claude plugin install praxis@praxis
 ```
 
-Homebrew builds Praxis from source and installs `z3`, the solver that one of Praxis's starter machines runs. A machine is a program that runs on a claim and proves the claim or does not, and the starter machines ask Claude Haiku, at low effort, through Claude Code's `claude` command. Run `claude` once, and if `claude` asks you to log in, log in. [Installing](02-install.md) lists every requirement, and [Claude Code and Codex](10-agents.md#the-skills) describes the links.
+`skills` asks which skills to install and for which coding agents: choose the six skills and Claude Code. Homebrew builds Praxis from source and installs `z3`, the solver that one of Praxis's starter machines runs. A machine is a program that runs on a claim and proves the claim or does not, and the starter machines ask Claude Haiku, at low effort, through Claude Code's `claude` command. Run `claude` once, and if `claude` asks you to log in, log in. [Installing](02-install.md) lists every requirement, and [Claude Code and Codex](10-agents.md#the-skills) describes the skills.
 
 ## A key
 

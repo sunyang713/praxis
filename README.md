@@ -28,11 +28,10 @@ brew install --HEAD sunyang713/praxis/praxis
 
 Praxis signs each action that you write with your SSH key, and checks each signature. [Installing](docs/02-install.md) lists the key files that Praxis reads, a build from source, and the other requirements.
 
-To use Praxis from Claude Code, link the skills that the install writes into Claude Code's skills folder, and install the plugin, which starts Praxis's MCP server. The skills write claims, run the machines, and read the store, and the starter machines ask a model through Claude Code's `claude` command:
+To use Praxis from Claude Code, install Praxis's skills with [`skills`](https://github.com/vercel-labs/skills), an installer of agent skills, and install the plugin, which starts Praxis's MCP server. The skills write claims, run the machines, and read the store, and the starter machines ask a model through Claude Code's `claude` command:
 
 ```sh
-mkdir -p ~/.claude/skills
-ln -s "$(brew --prefix praxis)"/share/praxis/skills/* ~/.claude/skills/
+npx skills add sunyang713/praxis -g
 claude plugin marketplace add sunyang713/praxis
 claude plugin install praxis@praxis
 ```
