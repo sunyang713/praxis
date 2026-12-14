@@ -1,6 +1,6 @@
 # Writing a strategy
 
-A strategy decides what an agent writes in one of [the four loops](13-four-loops.md): which claims, which revisions, which assignments, and which work. A strategy takes one of two forms. SPEC says "A strategy that needs no model is a program that reads with `query` and writes its loop's action", and a strategy that needs a model, such as dividing a claim into premises, is a skill: a file of steps, `SKILL.md`, that a model's session loads when a task fits the skill's description. Either form writes the same actions as any agent, each an entry of a store's log signed by a key, and a wrong step leaves a claim not accepted, because a claim is accepted in an agent's view only by a machine's proof under a key that the agent trusts, or because it is derived.
+A strategy decides what an agent writes in one of [the four loops](13-four-loops.md): which claims, which revisions, which assignments, and which work. A strategy takes one of two forms. SPEC says "A strategy that needs no model is a program that reads with `query` and writes its loop's action", and a strategy that needs a model, such as dividing a claim into premises, is a skill: a file of steps, `SKILL.md`, that a model's session loads when a task fits the skill's description. Either form writes the same actions as any agent, each an entry of a store's log signed by a key. A wrong step leaves a claim not accepted, because a claim is accepted in an agent's view only by a machine's proof under a key that the agent trusts, or because it is derived.
 
 | Form | Reads with | Writes with | Examples |
 |---|---|---|---|
@@ -39,7 +39,7 @@ A session that uses a skill may do four things:
 - run `praxis work` on the claims a query selects;
 - keep a key of its own for actions that count only in some named views, as a [what-if](17-what-if.md#a-what-if-on-a-revision) and [the search](16-search.md) do.
 
-The session never accepts a claim, since a claim is accepted only when a trusted machine proves it under a trusted key. It never reports a claim as accepted where no view shows it accepted, never edits a store's files or a named view's file, and never signs with the person's key an action that should count only in those named views.
+The session never accepts a claim, never reports a claim as accepted where no view shows it accepted, never edits a store's files or a named view's file, and never signs with the person's key an action that is to count only in those named views.
 
 ## Where a skill goes
 
