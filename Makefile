@@ -54,6 +54,8 @@ stage: override prefix = $(HOME)/workspace
 stage:
 	rm -rf $(DESTDIR)
 	$(install-files)
+	mkdir -p $(DESTDIR)$(prefix)/.claude
+	cp -R skills $(DESTDIR)$(prefix)/.claude
 
 uninstall:
 	rm -f $(DESTDIR)$(bindir)/praxis $(DESTDIR)$(datarootdir)/man/man1/praxis.1
