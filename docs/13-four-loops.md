@@ -22,7 +22,7 @@ flowchart LR
   W -->|"sign"| S
 ```
 
-Each parallelogram is a loop, which runs outside the graph. An arrow out of the store names the relation that the loop reads, and an arrow into the store names the type of action that the loop writes. Assigning is the one loop that writes two types of action: an `assign` adds a pair to the relation `assignment`, and a `withdraw` removes one. The diagram is drawn by hand.
+Each parallelogram is a loop, which an agent runs outside the core. An arrow out of the store names the relation that the loop reads, and an arrow into the store names the type of action that the loop writes. Assigning is the one loop that writes two types of action: an `assign` adds a pair to the relation `assignment`, and a `withdraw` removes one. The diagram is drawn by hand.
 
 ## One form
 
@@ -137,7 +137,7 @@ g ──► ({g}, c) ──┘
 
 [Where a new claim joins](14-joining.md) lists the commands for one pair, and [Levels and strategies](15-levels-and-strategies.md) describes level 2, at which every pair of claims in the store is paired.
 
-An agent's writing accepts nothing: a claim that it writes is accepted only when a machine assigned to it proves it. So a person, a model's session, and a script write alike, and a wrong proposal is a claim that stays not accepted.
+Writing a claim accepts nothing, as [Strategies](#strategies) states, so a person, a model's session, and a script write claims alike, and a wrong proposal is a claim that stays not accepted.
 
 ## The loop of revising
 
@@ -170,7 +170,7 @@ Propagation is one strategy that writes in two loops, and the two loops have onl
 | Claiming | The propagated revision, such as ({c2}, d), with a `claim` | `propagate-claim` |
 | Revising | The `revise` in which ({c2}, d) revises ({c}, d) | `propagate-revise` |
 
-By that `revise`, every assignment of ({c}, d) applies to ({c2}, d), which has no `sign` yet, so each of its machines has work to do: the loop of work runs them, and d is derived again once a machine proves ({c2}, d). A propagated revision is a revision, so it propagates in turn on the next run of the two programs.
+By that `revise`, every assignment of ({c}, d) applies to ({c2}, d). ({c2}, d) has no `sign` yet, so the loop of work runs each of its machines, and d is derived again once a machine proves ({c2}, d). A propagated revision is a revision, so it propagates in turn on the next run of the two programs.
 
 | Case | What propagation does |
 |---|---|
@@ -189,7 +189,7 @@ Run `propagate-claim`, then `propagate-revise`, and run the two again until `pro
 | A correction | A claim with the right statement revises the wrong one |
 | Giving up a claim | An accepted NOT revises one of its premises, which ends the contradiction |
 
-Giving up a claim is the one revision whose revision is a NOT:
+Giving up a claim is the one strategy whose revision is a NOT:
 
 ```text
 before      a ──┐
@@ -201,7 +201,7 @@ writes      a revise: ({a, b}, none) revises a
 after       a is revised and no longer current; b is accepted; the contradiction has ended
 ```
 
-[Giving up a claim](18-giving-up-a-claim.md) gives each way to give up a claim.
+[Giving up a claim](18-giving-up-a-claim.md) lists each way to give up a claim.
 
 ## The loop of assigning
 
@@ -235,13 +235,13 @@ flowchart LR
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-One `assign` assigned px-4 to `entails`, and `entails` proved px-4. px-9 revises px-4, so the same assignment applies to px-9, which has no `sign` from `entails` yet: the assignment is unsigned, and the loop of work runs `entails` on px-9. The diagram is drawn by hand.
+One `assign` assigned `entails` to px-4, and `entails` proved px-4. px-9 revises px-4, so the same assignment applies to px-9, which has no `sign` from `entails` yet: the assignment is unsigned, and the loop of work runs `entails` on px-9. The diagram is drawn by hand.
 
 The same rule is the reason for `withdraw`. An assignment keeps applying to every later revision, so an agent that moves a claim's work from one machine to another writes an `assign` of the new machine and a `withdraw` of the old one's `assign`; without the `withdraw`, the old machine runs on every later revision too.
 
 ### What shrinks
 
-The assignments are one of two things in a view that shrink as actions are added; the current claims, from which a `revise` takes a claim, are the other. Truth reads neither, so accepted stays monotone. A `withdraw` removes only the `assign` actions that it names, so an `assign` written in another store at the same time survives a merge of the two stores.
+The assignments are one of two things in a view that shrink as actions are added; the current claims, from which a `revise` takes a claim, are the other. Accepted reads neither, so accepted stays monotone. A `withdraw` removes only the `assign` actions that it names, so an `assign` written in another store at the same time survives a merge of the two stores.
 
 ### Which machine
 
@@ -260,7 +260,7 @@ Which machine an agent assigns to which claim is the agent's own choice, and Pra
 
 The loop of work reads the assignments and the `sign` actions, and writes a `sign` for each assignment that it works. Its strategy is the agent's query, which selects the assignments that the agent works, and `praxis work` runs one pass of it, as [Doing the work](07-working.md) describes.
 
-An assignment is ready when it is unsigned, its claim is current, and every premise of its claim is accepted. Ready is a query of the log, like accepted, and no queue holds it. So the machines run first on the claims with no premises, and on each claim with premises once its premises are accepted:
+An assignment is ready when it is unsigned, its claim is current, and every premise of its claim is accepted. Ready is a query of the log, like accepted, and no queue stores it. So the machines run first on the claims with no premises, and on each claim with premises once its premises are accepted:
 
 ```text
 a, b             ready at once: no premises
@@ -268,7 +268,7 @@ a, b             ready at once: no premises
 ({a, b}, none)   ready once a and b are accepted, the moment a contradiction could arise
 ```
 
-An agent may run a machine early, and its `accept` stands and waits until the premises are accepted, since no view depends on the order of the `sign` actions.
+An agent can run a machine early: its `accept` stands, because no view depends on the order of the `sign` actions.
 
 A run writes no action of its own: the `sign` records the run's exit, under the key of the agent that answers for it. A run that ends with an exit other than 0 or 1 leaves no `sign`, so its assignment stays unsigned. An action written when a run starts would stay with no end for each such run, and the log would then contain a queue.
 
