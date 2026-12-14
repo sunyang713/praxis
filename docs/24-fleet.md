@@ -131,7 +131,7 @@ The two diagrams are the store in the named view `fleet` after the first `praxis
 
 A person revises the fleet's size from 100 nodes to 10. Step by step, in the words of [SPEC](../SPEC.md), each revision propagates, a calculator proves or does not prove each propagated revision, and the diff of the store before and after names what the change broke, with the person's revision as the cause.
 
-The fleet's graph has five claims with statements and two claims with premises, each of which states that its premises imply its conclusion. The diagrams use [the docs' notation](README.md#the-diagrams): a claim with premises is a rounded box, and a NOT is a hexagon. Every diagram of this section is drawn by hand, because the person's machine asks the person at a terminal, and the test that draws the other diagrams runs with no person at a terminal. Two machines, programs that run on a claim and prove the claim or do not, are assigned to the graph's claims:
+The fleet's graph has five claims with statements and two claims with premises, each of which states that its premises imply its conclusion. The diagrams use [the docs' notation](README.md#the-diagrams): a claim with premises is a rounded box, and a NOT is a hexagon. Every diagram of this section is drawn by hand, because the person's machine asks the person at a terminal, and the test that draws the other diagrams runs with no person at a terminal. Two machines are assigned to the graph's claims:
 
 | Machine | Assigned to |
 |---|---|
@@ -140,7 +140,7 @@ The fleet's graph has five claims with statements and two claims with premises, 
 
 The agent that reads the store trusts both machines, the person's key, and the key of a second agent. The second agent runs the calculator on each claim assigned to the calculator that has no `sign` from the calculator yet and whose premises are all accepted, and signs each exit, 0 or 1.
 
-Each of t0 to t3 is the store after the actions of that step, and at each step accepted is read among the current claims, the claims that are not revised. Propagation is a strategy that an agent runs outside the core, such as with the programs [`propagate-claim` and `propagate-revise`](21-command-line.md#propagate-claim-and-propagate-revise); in this section an agent runs it after each revision.
+Each of t0 to t3 is the store after the actions of that step, and at each step accepted is read among the current claims, the claims that are not revised. Propagation is a strategy that an agent runs outside the core, for example with the programs [`propagate-claim` and `propagate-revise`](21-command-line.md#propagate-claim-and-propagate-revise); in this section an agent runs it after each revision.
 
 ### t0: before the change
 
@@ -165,11 +165,11 @@ flowchart LR
   classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
 ```
 
-Green is accepted. The diagram is drawn by hand.
+Green is accepted.
 
 ### t1: the person revises the fleet's size
 
-The person writes "the fleet has 10 nodes" as a revision of "the fleet has 100 nodes", and the person's machine proves the revision when the person answers yes. The revision propagates: the claim with premises that named the earlier claim gets a propagated revision, with the revision in that premise's place.
+The person writes "the fleet has 10 nodes" as a revision of "the fleet has 100 nodes", and the person's machine proves the revision when the person answers yes. The revision propagates: propagation writes a propagated revision of the claim with premises that named the earlier claim, with the revision in that premise's place.
 
 | Claim | In the view | Because |
 |---|---|---|
@@ -203,7 +203,7 @@ flowchart LR
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-Green is accepted and gray is not accepted; "unsigned" marks the propagated revision, whose assignment to the calculator has no `sign` yet. The diagram is drawn by hand.
+Green is accepted and gray is not accepted; "unsigned" marks the propagated revision, whose assignment to the calculator has no `sign` yet.
 
 ### t2: the capacity is revised
 
@@ -233,7 +233,7 @@ flowchart LR
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-Green is accepted and gray is not accepted; "unsigned" marks the propagated revision, whose assignment to the calculator has no `sign` yet. The diagram is drawn by hand.
+Green is accepted and gray is not accepted; "unsigned" marks the propagated revision, whose assignment to the calculator has no `sign` yet.
 
 ### t3: the change ends
 
@@ -265,7 +265,7 @@ flowchart LR
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-Green is accepted and gray is not accepted, and the hexagon is the NOT. The diagram is drawn by hand.
+Green is accepted and gray is not accepted, and the hexagon is the NOT.
 
 In the second case, the person's machine also proved "the fleet serves peak load" when the person answered yes. The claim then stays accepted from t0 to t3, because no action removes a `sign`. Every premise of the NOT is then accepted, so an agent runs the calculator on the NOT, the calculator proves the NOT, and the view has a contradiction.
 
@@ -294,7 +294,7 @@ flowchart LR
   classDef contradiction fill:#f8d7da,stroke:#c0392b,stroke-width:3px,color:#000
 ```
 
-Green is accepted, gray is not accepted, and red with a thick border is in a contradiction: each premise of the accepted NOT. Praxis computes the contradiction from the `sign` actions that count, and never writes it as an entry. The diagram is drawn by hand.
+Green is accepted, gray is not accepted, and red with a thick border is in a contradiction: each premise of the accepted NOT. Praxis computes the contradiction from the `sign` actions that count, and never writes it as an entry.
 
 ### Before and after
 
