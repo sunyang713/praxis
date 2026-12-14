@@ -670,7 +670,7 @@ fn placed(sizes: &[(f64, f64)], edges: &[(usize, usize, f64)]) -> Placed {
                 .iter()
                 .zip(edges)
                 .filter(|((a, _), _)| at(&ranks, *a) == rank)
-                .map(|(_, (_, _, label))| *label)
+                .map(|(_, (_, _, label))| *label + label.min(36.0))
                 .fold(0.0, f64::max)
         })
         .collect();
@@ -1002,8 +1002,59 @@ pub fn drawn(text: &str) -> Result<String, String> {
                 }
                 Way::Down | Way::Up => ((a.0 + a.2 / 2.0, a.1), (b.0 + b.2 / 2.0, b.1 + b.3)),
             };
+            let labelled = |other: &&Edge| !other.lines.is_empty();
+            let opposed = graph
+                .edges
+                .iter()
+                .filter(labelled)
+                .any(|other| other.from == edge.to && other.to == edge.from);
+            let lean = match (opposed, way) {
+                (false, _) => (0.0, 0.0),
+                (true, Way::Right) => (0.0, 11.0 * (end.0 - start.0).signum()),
+                (true, Way::Down | Way::Up) => (8.0 * (end.1 - start.1).signum(), 0.0),
+            };
+            let broad = graph
+                .edges
+                .iter()
+                .filter(|other| other.from == edge.to && other.to == edge.from)
+                .chain(once(edge))
+                .map(|other| extent(&other.lines).0)
+                .fold(0.0, f64::max);
+            let leaving = graph
+                .edges
+                .iter()
+                .filter(labelled)
+                .filter(|other| other.from == edge.from)
+                .count();
+            let arriving = graph
+                .edges
+                .iter()
+                .filter(labelled)
+                .filter(|other| other.to == edge.to)
+                .count();
+            let side = leaving.cmp(&arriving);
+            let (first, last) = match side {
+                std::cmp::Ordering::Greater => (0.0, 1.0),
+                std::cmp::Ordering::Less => (1.0, 0.0),
+                std::cmp::Ordering::Equal => (1.0, 1.0),
+            };
+            let (start, end) = (
+                (start.0 + first * lean.0, start.1 + first * lean.1),
+                (end.0 + last * lean.0, end.1 + last * lean.1),
+            );
+            let reach = (broad + 28.0) * (end.0 - start.0).signum();
+            let stub = match (way, mids.is_empty(), edge.lines.is_empty(), side) {
+                (Way::Right, true, false, std::cmp::Ordering::Greater) => {
+                    Some(((end.0 - reach, end.1), (end.0 - reach / 2.0, end.1)))
+                }
+                (Way::Right, true, false, std::cmp::Ordering::Less) => {
+                    Some(((start.0 + reach, start.1), (start.0 + reach / 2.0, start.1)))
+                }
+                _ => None,
+            };
             let points: Vec<(f64, f64)> = once(start)
                 .chain(mids.iter().map(|(x, y)| (left + x, top + y)))
+                .chain(stub.map(|(turn, _)| turn))
                 .chain(once(end))
                 .collect();
             let curves: String = points
@@ -1060,20 +1111,7 @@ pub fn drawn(text: &str) -> Result<String, String> {
                 Line::Arrow | Line::Plain => "",
             };
             let next = points.get(1).copied().unwrap_or(end);
-            let labelled = |other: &&Edge| !other.lines.is_empty();
-            let leaving = graph
-                .edges
-                .iter()
-                .filter(labelled)
-                .filter(|other| other.from == edge.from)
-                .count();
-            let arriving = graph
-                .edges
-                .iter()
-                .filter(labelled)
-                .filter(|other| other.to == edge.to)
-                .count();
-            let along: f64 = match leaving.cmp(&arriving) {
+            let along: f64 = match side {
                 std::cmp::Ordering::Greater => 0.72,
                 std::cmp::Ordering::Less => 0.28,
                 std::cmp::Ordering::Equal => 0.4,
@@ -1098,18 +1136,8 @@ pub fn drawn(text: &str) -> Result<String, String> {
                 ),
             };
             let (wide, high) = extent(&edge.lines);
-            let opposed = graph
-                .edges
-                .iter()
-                .filter(labelled)
-                .any(|other| other.from == edge.to && other.to == edge.from);
-            let (x, y) = match (opposed, way) {
-                (false, _) => (x, y),
-                (true, Way::Right) => (x, y + (high / 2.0 + 3.0) * (next.0 - start.0).signum()),
-                (true, Way::Down | Way::Up) => {
-                    (x + (wide / 2.0 + 5.0) * (next.1 - start.1).signum(), y)
-                }
-            };
+            let x = x + (wide / 2.0 - 3.0) * lean.0.signum() * lean.0.abs().min(1.0);
+            let (x, y) = stub.map_or((x, y), |(_, middle)| middle);
             let label = if edge.lines.is_empty() {
                 String::new()
             } else {

@@ -49,11 +49,21 @@ enum Scale {
         names: Vec<String>,
         from: f64,
         to: f64,
+        share: f64,
     },
     Tones {
         names: Vec<String>,
         tones: Vec<String>,
     },
+}
+
+fn steps(names: Vec<String>, from: f64, to: f64, share: f64) -> Scale {
+    Scale::Steps {
+        names,
+        from,
+        to,
+        share,
+    }
 }
 
 enum Got {
@@ -171,11 +181,13 @@ fn scale(def: &Value, data: &Data, wide: f64, high: f64) -> Result<(String, Scal
             to,
             curve: Curve::Log,
         }),
-        ("point" | "band", Some((from, to))) => Ok(Scale::Steps {
-            names: distinct(&values),
+        ("point", Some((from, to))) => Ok(steps(distinct(&values), from, to, 0.0)),
+        ("band", Some((from, to))) => Ok(steps(
+            distinct(&values),
             from,
             to,
-        }),
+            1.0 - def.get("padding").and_then(Value::as_f64).unwrap_or(0.1),
+        )),
         ("ordinal", _) => {
             let names = distinct(&values);
             let tones = match def.get("range") {
@@ -211,9 +223,14 @@ fn placed(scale: &Scale, value: &Value) -> Option<f64> {
                 / (bent(*high) - bent(*low)).max(f64::MIN_POSITIVE);
             Some(from + share * (to - from))
         }
-        Scale::Steps { names, from, to } => {
+        Scale::Steps {
+            names,
+            from,
+            to,
+            share,
+        } => {
             let index = names.iter().position(|name| *name == said(value))?;
-            Some(from + (to - from) * (num(index) + 0.5) / num(names.len()).max(1.0))
+            Some(from + (to - from) * (num(index) + 0.5 - share / 2.0) / num(names.len()).max(1.0))
         }
         Scale::Tones { .. } => None,
     }
@@ -240,10 +257,20 @@ fn ticks(scale: &Scale) -> Vec<(f64, String)> {
                 })
                 .collect()
         }
-        Scale::Steps { names, .. } => names
+        Scale::Steps {
+            names,
+            from,
+            to,
+            share,
+        } => names
             .iter()
             .filter_map(|name| {
-                placed(scale, &Value::from(name.as_str())).map(|spot| (spot, name.clone()))
+                placed(scale, &Value::from(name.as_str())).map(|spot| {
+                    (
+                        spot + (to - from) * share / 2.0 / num(names.len()).max(1.0),
+                        name.clone(),
+                    )
+                })
             })
             .collect(),
         Scale::Tones { .. } => Vec::new(),
@@ -285,8 +312,19 @@ fn channel(
                 .get(named)
                 .ok_or_else(|| format!("the channel {name} names no scale: {named}"))?;
             Ok(match (scale, def.get("band")) {
-                (Scale::Steps { names, from, to }, Some(_)) => Some(Got::Number(
-                    (to - from).abs() / num(names.len()).max(1.0) * 0.8,
+                (
+                    Scale::Steps {
+                        names,
+                        from,
+                        to,
+                        share,
+                    },
+                    Some(part),
+                ) => Some(Got::Number(
+                    placed(scale, &raw).map_or(0.0, |spot| spot + offset)
+                        + (to - from).abs() / num(names.len()).max(1.0)
+                            * share
+                            * part.as_f64().unwrap_or(1.0),
                 )),
                 (Scale::Tones { names, tones }, _) => names
                     .iter()
