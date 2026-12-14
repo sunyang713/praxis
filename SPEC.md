@@ -1271,7 +1271,7 @@ Each command reads its environment variables, its directory, and its arguments o
 
 ## The words
 
-Each word below names one thing, in this file and in every interface. A thing with no word here is described in these words and takes no noun of its own. The words lie in four layers: entries, which are nouns; actions, which are imperatives; what a view contains; and what is outside the core.
+Each word below names one thing, in this file and in every interface. An interface made for one field says that field's words, such as "ticket" for a claim: each such word stands for exactly one word below or one named set, and the interface shows which. A thing with no word here is described in these words and takes no noun of its own. The words lie in four layers: entries, which are nouns; actions, which are imperatives; what a view contains; and what is outside the core.
 
 | Layer | Word | Meaning |
 |---|---|---|
