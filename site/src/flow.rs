@@ -1038,23 +1038,83 @@ pub fn drawn(text: &str) -> Result<String, String> {
                 std::cmp::Ordering::Less => (1.0, 0.0),
                 std::cmp::Ordering::Equal => (1.0, 1.0),
             };
+            let anchor = |other: &Edge| {
+                let out = graph
+                    .edges
+                    .iter()
+                    .filter(labelled)
+                    .filter(|third| third.from == other.from)
+                    .count();
+                let into = graph
+                    .edges
+                    .iter()
+                    .filter(labelled)
+                    .filter(|third| third.to == other.to)
+                    .count();
+                match out > into {
+                    true => other.to.clone(),
+                    false => other.from.clone(),
+                }
+            };
+            let centre = |id: &str| {
+                node(id).map_or(0.0, |found| {
+                    let (x, _, wide, _) = frame(Key::Node(found));
+                    x + wide / 2.0
+                })
+            };
+            let lies = |other: &Edge, id: &str| {
+                let far = match other.from == id {
+                    true => &other.to,
+                    false => &other.from,
+                };
+                (centre(far) - centre(id)).signum()
+            };
+            let rise = |id: &str, tall: f64| {
+                let same = |other: &&Edge| (lies(other, id) - lies(edge, id)).abs() < 0.5;
+                let stubs = graph
+                    .edges
+                    .iter()
+                    .filter(labelled)
+                    .filter(same)
+                    .any(|other| anchor(other) == id);
+                let bare = graph
+                    .edges
+                    .iter()
+                    .filter(same)
+                    .any(|other| other.lines.is_empty() && (other.from == id || other.to == id));
+                match (way, stubs && bare, edge.lines.is_empty()) {
+                    (Way::Right, true, true) => -tall / 4.0,
+                    (Way::Right, true, false) if anchor(edge) == id => tall / 4.0,
+                    _ => 0.0,
+                }
+            };
             let (start, end) = (
-                (start.0 + first * lean.0, start.1 + first * lean.1),
-                (end.0 + last * lean.0, end.1 + last * lean.1),
+                (
+                    start.0 + first * lean.0,
+                    start.1 + first * lean.1 + rise(&edge.from, a.3),
+                ),
+                (
+                    end.0 + last * lean.0,
+                    end.1 + last * lean.1 + rise(&edge.to, b.3),
+                ),
             );
             let reach = (broad + 28.0) * (end.0 - start.0).signum();
-            let stub = match (way, mids.is_empty(), edge.lines.is_empty(), side) {
-                (Way::Right, true, false, std::cmp::Ordering::Greater) => {
-                    Some(((end.0 - reach, end.1), (end.0 - reach / 2.0, end.1)))
-                }
-                (Way::Right, true, false, std::cmp::Ordering::Less) => {
-                    Some(((start.0 + reach, start.1), (start.0 + reach / 2.0, start.1)))
-                }
-                _ => None,
+            let (lead, tail) = match (way, edge.lines.is_empty(), side) {
+                (Way::Right, false, std::cmp::Ordering::Greater) => (
+                    None,
+                    Some(((end.0 - reach, end.1), (end.0 - reach / 2.0, end.1))),
+                ),
+                (Way::Right, false, _) => (
+                    Some(((start.0 + reach, start.1), (start.0 + reach / 2.0, start.1))),
+                    None,
+                ),
+                _ => (None, None),
             };
+            let stub = lead.or(tail);
             let points: Vec<(f64, f64)> = once(start)
+                .chain(lead.map(|(turn, _)| turn))
                 .chain(mids.iter().map(|(x, y)| (left + x, top + y)))
-                .chain(stub.map(|(turn, _)| turn))
+                .chain(tail.map(|(turn, _)| turn))
                 .chain(once(end))
                 .collect();
             let curves: String = points
