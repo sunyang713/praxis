@@ -65,10 +65,15 @@ pub fn filed(target: &str) -> (String, Vec<String>) {
     };
     let term = param("q").filter(|term| path == "/" && !term.trim().is_empty());
     let all = param("all");
+    let at = param("at").filter(|at| {
+        (path == "/log" || path.starts_with("/claim/"))
+            && at.bytes().all(|byte| byte.is_ascii_digit())
+    });
     let kept: Vec<String> = term
         .iter()
         .map(|term| format!("q={}", super::encode(term)))
         .chain(all.iter().map(|_| "all=1".to_owned()))
+        .chain(at.iter().map(|at| format!("at={at}")))
         .collect();
     let request = if kept.is_empty() {
         path.to_owned()
@@ -81,6 +86,7 @@ pub fn filed(target: &str) -> (String, Vec<String>) {
         .map(|folder| safe(&super::decode(folder)))
         .chain(term.iter().flat_map(|term| ["q".to_owned(), safe(term)]))
         .chain(all.iter().map(|_| "all".to_owned()))
+        .chain(at.iter().flat_map(|at| ["at".to_owned(), at.clone()]))
         .collect();
     (request, folders)
 }

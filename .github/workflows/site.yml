@@ -33,6 +33,12 @@ jobs:
         run: |
           brew install openssh cargo-nextest cargo-deny
           echo "$(brew --prefix openssh)/bin" >> "$GITHUB_PATH"
+      - name: Show the toolchain
+        run: |
+          ssh -V
+          make toolchain
+      - name: Build and check
+        run: make check
       - name: Write the site
         run: make site STORES='examples/tracker examples/fleet examples/dinner examples/decision' VIEW=examples/view
       - name: Upload the site

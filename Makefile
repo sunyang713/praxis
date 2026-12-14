@@ -22,7 +22,7 @@ all: wui
 	target/release/praxis help --roff > target/release/praxis.1
 
 wui:
-	$(CARGO) --config profile.release.strip=false build --release --locked --package praxis-islands --features hydrate --target wasm32-unknown-unknown
+	$(CARGO) --config profile.release.strip=false --config 'profile.release.opt-level="z"' --config profile.release.codegen-units=1 build --release --locked --package praxis-islands --features hydrate --target wasm32-unknown-unknown
 	$(CARGO) run --release --locked --package praxis-bind -- target/wasm32-unknown-unknown/release/praxis_islands.wasm target/wui
 
 check: all
