@@ -1,5 +1,5 @@
 ---
-name: read
+name: praxis-read
 description: Read what a Praxis store contains before answering or writing: what is accepted and why, what is not yet accepted, what is contested, and what is in a contradiction. Use when the person asks a question the store may answer, asks why something is believed, or before writing a claim that may already be in the store.
 ---
 

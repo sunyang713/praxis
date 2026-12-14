@@ -28,9 +28,11 @@ brew install --HEAD sunyang713/praxis/praxis
 
 Praxis signs each action that you write with your SSH key, and checks each signature. [Installing](docs/02-install.md) lists the key files that Praxis reads, a build from source, and the other requirements.
 
-To use Praxis from Claude Code, also install the plugin. Its skills write claims, run the machines, and read the store, and its starter machines ask a model through Claude Code's `claude` command:
+To use Praxis from Claude Code, link the skills that the install writes into Claude Code's skills folder, and install the plugin, which starts Praxis's MCP server. The skills write claims, run the machines, and read the store, and the starter machines ask a model through Claude Code's `claude` command:
 
 ```sh
+mkdir -p ~/.claude/skills
+ln -s "$(brew --prefix praxis)"/share/praxis/skills/* ~/.claude/skills/
 claude plugin marketplace add sunyang713/praxis
 claude plugin install praxis@praxis
 ```
@@ -79,7 +81,7 @@ px-5 [accepted, in a contradiction] The park is closed on Saturday
 
 The picnic and the closed park are in a contradiction: both are accepted, and so is the NOT that says they are not both true. [Giving up a claim](docs/18-giving-up-a-claim.md) lists the ways to end it, and `praxis tui` shows the store in the terminal. [A first store](docs/03-first-store.md) explains each command.
 
-In a Claude Code session with the plugin, the request `Use praxis to ingest notes.md and show me its contradictions.` writes the file and each statement in it as claims, checks the statements against the file and against each other, and reports the statements that cannot all be true. [A first session](docs/01-first-session.md) lists every step.
+In a Claude Code session with the skills and the plugin, the request `Use praxis to ingest notes.md and show me its contradictions.` writes the file and each statement in it as claims, checks the statements against the file and against each other, and reports the statements that cannot all be true. [A first session](docs/01-first-session.md) lists every step.
 
 ## Motivation
 

@@ -13,7 +13,7 @@ GATE_TARGETS := check stage
 GATE_STAGE := stage
 check.reads := .
 check.writes := target/release/praxis target/release/praxis.1 $(addprefix target/release/,$(programs))
-stage.reads := Makefile machines
+stage.reads := Makefile machines skills
 stage.writes := target/stage
 stage.needs := check
 
@@ -41,6 +41,7 @@ define install-files
 mkdir -p $(DESTDIR)$(bindir) $(DESTDIR)$(libexecdir)/praxis $(DESTDIR)$(datarootdir)/praxis/git $(DESTDIR)$(datarootdir)/man/man1
 $(INSTALL) $(addprefix target/release/,$(programs)) $(DESTDIR)$(libexecdir)/praxis
 $(INSTALL) machines/git/reference-transaction $(DESTDIR)$(datarootdir)/praxis/git/reference-transaction
+cp -R skills $(DESTDIR)$(datarootdir)/praxis
 $(INSTALL) -m 644 target/release/praxis.1 $(DESTDIR)$(datarootdir)/man/man1/praxis.1
 $(INSTALL) target/release/praxis $(DESTDIR)$(bindir)/praxis
 endef

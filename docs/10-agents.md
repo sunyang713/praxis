@@ -1,6 +1,6 @@
 # Claude Code and Codex
 
-`praxis mcp` is a server of the Model Context Protocol (MCP) that lets a model's session read and write a store, a folder `.praxis` that contains claims and a log of the actions written to the store. A plugin in this repository starts that server and adds skills, files of instructions that tell a session when to use the store and how. The server and the plugin run the `praxis` command from `PATH`.
+`praxis mcp` is a server of the Model Context Protocol (MCP) that lets a model's session read and write a store, a folder `.praxis` that contains claims and a log of the actions written to the store. An install of Praxis writes six skills, files of instructions that tell a session when to use the store and how, and a plugin in this repository starts the server. The plugin runs the `praxis` command from `PATH`.
 
 ```mermaid
 flowchart LR
@@ -27,18 +27,36 @@ flowchart LR
 
 The diagram shows which agents read and write the store, and through which programs, drawn by hand. You ask a session; the session reads and writes through the server's tools `query` and `mutate`, changes a named view only through the tool `trust`, which asks you first, and runs `praxis work` in its shell; and you answer your own machine's questions with `praxis work` in a terminal of your own. The circles are agents, the cylinder is the store, the double-sided box shows the machines, each parallelogram is a program, a folder, or a file outside the graph, named in its label, and each labeled arrow names what one part does to another.
 
+## The skills
+
+An install writes six skills to `$PREFIX/share/praxis/skills/`, where `$PREFIX` is [the install's directory](02-install.md#what-an-install-contains). Each skill is a folder that contains one file, `SKILL.md`, in the format of [Agent Skills](https://agentskills.io/specification), and names the moment a session uses the skill and what the session then does:
+
+- `praxis-write`, when the session learns or decides something worth keeping: the session writes the claim and the premises that imply the claim, and pairs each new claim with the claims in the store, by SPEC's loop of claiming.
+- `praxis-ingest`, when you hand the session a document: the session writes the document's bytes as one claim, checks each proposition that the document states against the document both ways, pairs each proposition with the store's claims, searches for claims that cannot all be true, and reads under a what-if where the document contradicts itself or the store.
+- `praxis-read`, when you ask what is accepted and why, what is contested, or what is in a contradiction: the session answers from the store.
+- `praxis-work`, when a session starts or when assigned machines have not yet run: the session checks your key, asks you to trust the starter machines, and runs `praxis work`.
+- `praxis-what-if`, when you ask what would be derived from a claim: the session reads the claim as accepted in the named view `what-if` and leaves your own named view as it is.
+- `praxis-revise`, when a thing that a claim of the store describes has changed, or when you correct a claim: the session writes the change as a revision.
+
+A client reads skills from a folder in your home directory: Claude Code reads `~/.claude/skills/`, and Codex reads `~/.agents/skills/`. Link the installed skills into that folder once. The commands name the prefix of a Homebrew install, `$(brew --prefix praxis)`. If you installed with `make install`, write your prefix in its place. For Claude Code, run:
+
+```sh
+mkdir -p ~/.claude/skills
+ln -s "$(brew --prefix praxis)"/share/praxis/skills/* ~/.claude/skills/
+```
+
+For Codex, run:
+
+```sh
+mkdir -p ~/.agents/skills
+ln -s "$(brew --prefix praxis)"/share/praxis/skills/* ~/.agents/skills/
+```
+
+`ls ~/.claude/skills`, or `ls ~/.agents/skills`, then lists six links, from `praxis-ingest` to `praxis-write`, and a session that starts afterward lists the six skills by those names. Each link names a folder under `$PREFIX`, so after a later install a session reads the new files through the same links. If `ln` prints `File exists` for a name, the folder already contains a skill of that name, and `ln` leaves that skill as it was.
+
 ## The plugin
 
-The folder [`plugin/`](../plugin) is a plugin for Claude Code and for Codex. Each of its skills names the moment a session uses the skill and what the session then does:
-
-- `praxis:write`, when the session learns or decides something worth keeping: the session writes the claim and the premises that imply the claim, and pairs each new claim with the claims in the store, by SPEC's loop of claiming.
-- `praxis:ingest`, when you hand the session a document: the session writes the document's bytes as one claim, checks each proposition that the document states against the document both ways, pairs each proposition with the store's claims, searches for claims that cannot all be true, and reads under a what-if where the document contradicts itself or the store.
-- `praxis:read`, when you ask what is accepted and why, what is contested, or what is in a contradiction: the session answers from the store.
-- `praxis:work`, when a session starts or when assigned machines have not yet run: the session checks your key, asks you to trust the starter machines, and runs `praxis work`.
-- `praxis:what-if`, when you ask what would be derived from a claim: the session reads the claim as accepted in the named view `what-if` and leaves your own named view as it is.
-- `praxis:revise`, when a thing that a claim of the store describes has changed, or when you correct a claim: the session writes the change as a revision.
-
-In Claude Code, install the plugin:
+The folder [`plugin/`](../plugin) is a plugin for Claude Code and for Codex. It starts the server and contains no skill. In Claude Code, install the plugin:
 
 ```sh
 claude plugin marketplace add sunyang713/praxis
@@ -56,7 +74,7 @@ To load the plugin from a clone of this repository, run `claude --plugin-dir plu
 
 ## The server alone
 
-To add the server with no plugin and no skill, run the line for your client:
+To add the server with no plugin, run the line for your client:
 
 ```sh
 claude mcp add praxis -- praxis mcp
@@ -79,12 +97,12 @@ At a session's start, the server also sends instructions of three paragraphs, wh
 
 ## What a session does
 
-SPEC says "An agent writes claims by a loop of its own, and its writing accepts nothing." A session with the skill `praxis:write` runs that loop, the loop of claiming, as you, and the loop of assigning beside it:
+SPEC says "An agent writes claims by a loop of its own, and its writing accepts nothing." A session with the skill `praxis-write` runs that loop, the loop of claiming, as you, and the loop of assigning beside it:
 
 - It writes your own claim, in your words, and the premises that imply the claim; and it assigns each claim to a machine that can prove the claim.
 - It signs with your key, because the session runs as you.
 - It assigns your machine to each claim that only you can prove, by the hash that the first line of each of the server's replies names as your machine.
-- With the skill `work`, it asks you through the tool `trust` to trust the starter machines, and runs `praxis work` in the session's shell, since no tool runs a machine.
+- With the skill `praxis-work`, it asks you through the tool `trust` to trust the starter machines, and runs `praxis work` in the session's shell, since no tool runs a machine.
 - It leaves to you each claim assigned to your own machine, a machine that asks you at a terminal of your own.
 - It reports to you in plain sentences: each claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and each machine by its name. It keeps the machines' traces in `/tmp/praxis-traces` and states a machine's reasons in a sentence of its own.
 

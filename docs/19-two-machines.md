@@ -1,6 +1,6 @@
 # Two machines on one claim
 
-Any machine may be assigned to any claim. When a second machine runs on the claims that a first machine ran on, each claim on which the two return different exits is contested in the view of an agent that trusts both machines: one trusted machine proved the claim and another did not. The plugin's skill `ingest` assigns two machines, `entails` and `solver`, to each NOT, a claim with premises and no conclusion, which states that its premises are not all true. The two machines fail in different ways. The query `contested` lists each claim on which they disagree.
+Any machine may be assigned to any claim. When a second machine runs on the claims that a first machine ran on, each claim on which the two return different exits is contested in the view of an agent that trusts both machines: one trusted machine proved the claim and another did not. The skill `praxis-ingest` assigns two machines, `entails` and `solver`, to each NOT, a claim with premises and no conclusion, which states that its premises are not all true. The two machines fail in different ways. The query `contested` lists each claim on which they disagree.
 
 ```mermaid
 flowchart LR

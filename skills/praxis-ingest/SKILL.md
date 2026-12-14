@@ -1,5 +1,5 @@
 ---
-name: ingest
+name: praxis-ingest
 description: Ingest a document into a Praxis store, so that its contradictions, with itself and with the store, appear. The document's bytes become one claim, the propositions it states become claims checked against it both ways, the propositions are checked against the store's claims by one NOT and, where the person chooses, pair by pair, and a what-if reads the document as accepted. Use when the person hands over a document, a design doc, a wiki page, notes, or any file of prose.
 ---
 
@@ -63,7 +63,7 @@ Run each command of the steps in a shell, in the folder whose store the person u
    praxis claim --premise <proposition 1> --premise <proposition 2> ... --conclusion <document>
    praxis assign <that claim> <entails>
    ```
-5. Read the document under a what-if: assign the what-if machine to the document's claim with `praxis assign <document> <what-if>`. If the skill `work` has not set up the named view `what-if`, add the machines to it with the Praxis tool `trust`, `trust {view: "what-if", trust: ["<what-if>", "<entails>", "<solver>"]}`, which asks the person and changes the named view only when the person accepts. The named view `what-if` reads the document as accepted, and the person's own named view, which leaves the what-if machine out, reads the document as not accepted.
+5. Read the document under a what-if: assign the what-if machine to the document's claim with `praxis assign <document> <what-if>`. If the skill `praxis-work` has not set up the named view `what-if`, add the machines to it with the Praxis tool `trust`, `trust {view: "what-if", trust: ["<what-if>", "<entails>", "<solver>"]}`, which asks the person and changes the named view only when the person accepts. The named view `what-if` reads the document as accepted, and the person's own named view, which leaves the what-if machine out, reads the document as not accepted.
 6. Run the work on the document and its checks in the named view `what-if`:
    ```sh
    praxis work --view what-if '(union "<document>" (union (image (converse premise) "<document>") (image (converse conclusion) "<document>")))' 2>>/tmp/praxis-traces

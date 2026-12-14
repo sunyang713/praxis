@@ -49,7 +49,7 @@ praxis assign <the NOT> $PREFIX/libexec/praxis/solver
 praxis work
 ```
 
-One new claim in a store of n claims takes 3n claims and 4n runs, at about five seconds a run with the starter machines. Each of m new claims is also paired with each other new claim, so m new claims take three claims for each of m × n + m × (m − 1) / 2 pairs; write them with a shell loop, and run `praxis work` on them in the background. The plugin's skills `write` and `ingest` run the one NOT first, and write the pairs' claims where the person chooses the thorough check. A strategy for a level writes the same claims for every pair at once.
+One new claim in a store of n claims takes 3n claims and 4n runs, at about five seconds a run with the starter machines. Each of m new claims is also paired with each other new claim, so m new claims take three claims for each of m × n + m × (m − 1) / 2 pairs; write them with a shell loop, and run `praxis work` on them in the background. The skills `praxis-write` and `praxis-ingest` run the one NOT first, and write the pairs' claims where the person chooses the thorough check. A strategy for a level writes the same claims for every pair at once.
 
 ## Reading what joined
 

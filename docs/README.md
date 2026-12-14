@@ -6,7 +6,7 @@ Praxis is the language of knowledge and work. You write what you know, or want t
 
 ## Start
 
-- 01 [A first session](01-first-session.md): Praxis and its plugin in Claude Code, from installing to a document's contradictions.
+- 01 [A first session](01-first-session.md): Praxis, its skills, and its plugin in Claude Code, from installing to a document's contradictions.
 - 02 [Installing](02-install.md): Homebrew, a build from source, and what Praxis needs at run time.
 - 03 [A first store](03-first-store.md): a machine, three claims, and the work, on the command line and in the terminal interface.
 
@@ -21,7 +21,7 @@ Praxis is the language of knowledge and work. You write what you know, or want t
 ## Guides
 
 - 09 [Ingesting a document](09-ingest.md): a document and its propositions as claims, and its contradictions.
-- 10 [Claude Code and Codex](10-agents.md): the MCP server and the plugin's skills.
+- 10 [Claude Code and Codex](10-agents.md): the MCP server, the skills, and the plugin.
 - 11 [Git](11-git.md): a commit as a claim, and claims about code as the code changes.
 - 12 [Writing a machine](12-writing-a-machine.md): what a machine reads, what it writes, and its exit.
 
@@ -36,7 +36,7 @@ A strategy decides what an agent writes: which claims, which revisions, which ma
 - 17 [A what-if](17-what-if.md): what would be derived if a claim were accepted, read in a second named view.
 - 18 [Giving up a claim](18-giving-up-a-claim.md): a correction, a denial, and a doubt.
 - 19 [Two machines on one claim](19-two-machines.md): where `entails` and `solver` disagree.
-- 20 [Writing a strategy](20-writing-a-strategy.md): a strategy as a skill for a model's session, and the plugin's skills.
+- 20 [Writing a strategy](20-writing-a-strategy.md): a strategy as a skill for a model's session, and Praxis's skills.
 
 ## Reference
 

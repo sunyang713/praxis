@@ -55,11 +55,11 @@ The make target `ingest` adds the what-if machine, `entails`, and `solver` to th
 - The NOT of the weekday rule and the Saturday deploy is proved by both machines, so both claims are in a contradiction.
 - Every other pair's NOT is not proved.
 
-The rule that every deploy needs two approvals, the rule that a rollback is a deploy, and the rule that a rollback needs no approval cannot all be true, though every two of them can, so only a NOT of the three states their conflict. [The search](16-search.md) finds that NOT. The make target `ingest` does not run the search, because each check of the search depends on the result of the check before it; a session with the skill `ingest` runs the search.
+The rule that every deploy needs two approvals, the rule that a rollback is a deploy, and the rule that a rollback needs no approval cannot all be true, though every two of them can, so only a NOT of the three states their conflict. [The search](16-search.md) finds that NOT. The make target `ingest` does not run the search, because each check of the search depends on the result of the check before it; a session with the skill `praxis-ingest` runs the search.
 
 ## Running it with Claude Code
 
-In a Claude Code session with the plugin, type a request to ingest the file. The skill `ingest` takes the same steps, and the session proposes the propositions. The request of [A first session](01-first-session.md) is one such request:
+In a Claude Code session with Praxis's skills and plugin, type a request to ingest the file. The skill `praxis-ingest` takes the same steps, and the session proposes the propositions. The request of [A first session](01-first-session.md) is one such request:
 
 ```text
 Use praxis to ingest notes.md and show me its contradictions.

@@ -1,5 +1,5 @@
 ---
-name: work
+name: praxis-work
 description: Set up Praxis for a first session, and run the machines on the claims assigned to them so that each claim is proved or not proved. Use at the start of a session that uses Praxis, after writing claims and assignments, when the person asks to check or prove what is in the store, or when a reply says that a named view lacks a machine.
 ---
 
@@ -62,4 +62,4 @@ Tell the person to run `praxis work` in a terminal of their own and to answer ea
 
 ## After the work
 
-Read what changed with `praxis diff <the store's last action before the work>`, or with the skill `read`. Report the claims proved, the claims not proved with the reason that each trace states, in a sentence of your own, and the claims that wait for the person, each claim by its number and its words. The work still to do is each current claim that is not accepted and has no reject: `praxis query '(minus (minus current accepted) (image (converse reject) (image reject *)))'`.
+Read what changed with `praxis diff <the store's last action before the work>`, or with the skill `praxis-read`. Report the claims proved, the claims not proved with the reason that each trace states, in a sentence of your own, and the claims that wait for the person, each claim by its number and its words. The work still to do is each current claim that is not accepted and has no reject: `praxis query '(minus (minus current accepted) (image (converse reject) (image reject *)))'`.

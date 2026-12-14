@@ -1,11 +1,11 @@
 ---
-name: write
+name: praxis-write
 description: Write claims and assignments to a Praxis store with the Praxis MCP server's query and mutate tools, and set each new claim against the claims in the store. Use when the person asks to put a claim of their own into Praxis, when the session learns or decides something worth keeping, to break a claim into premises, to bring a repository's code into a store, or to hydrate a store.
 ---
 
 # The loop of claiming
 
-Your writing accepts nothing. A claim that you write is accepted only when a machine assigned to the claim proves it under a key that the reading agent trusts, or when the claim is derived from accepted claims. A claim is a statement in a store, or a claim with premises, which states that its premises imply its conclusion, and a machine is a program that runs on a claim and proves the claim or does not. Work backward from the person's own claim: write premises that imply the claim, so that the claims that no machine has proved are the work still to do. Writing claims is the loop of claiming, and assigning a machine to each claim is the loop of assigning, a loop of its own that reads the claims the first wrote. `mutate` writes claims, revisions, and assignments, and `praxis work` runs the machines; the skill `work` runs `praxis work` in your shell.
+Your writing accepts nothing. A claim that you write is accepted only when a machine assigned to the claim proves it under a key that the reading agent trusts, or when the claim is derived from accepted claims. A claim is a statement in a store, or a claim with premises, which states that its premises imply its conclusion, and a machine is a program that runs on a claim and proves the claim or does not. Work backward from the person's own claim: write premises that imply the claim, so that the claims that no machine has proved are the work still to do. Writing claims is the loop of claiming, and assigning a machine to each claim is the loop of assigning, a loop of its own that reads the claims the first wrote. `mutate` writes claims, revisions, and assignments, and `praxis work` runs the machines; the skill `praxis-work` runs `praxis work` in your shell.
 
 ```mermaid
 flowchart TD
@@ -32,7 +32,7 @@ flowchart TD
    - A statement that only the person can prove stays as it is, for the person's machine at step 6.
    - Leave any other premise not accepted, for step 1 to take.
 5. Set each claim with no premises that you just wrote, other than the person's own claim, against the current claims with no premises in the store, `query {q: "(minus current (image (converse premise) *))"}`. Two checks do it, and the person chooses whether to run the second:
-   - One NOT, first: check the NOT of the new claims and the store's claims, and halve it if a machine proves it, as the skill `ingest`'s section on the search describes it. It takes one claim and two runs when nothing conflicts, and finds conflicts only.
+   - One NOT, first: check the NOT of the new claims and the store's claims, and halve it if a machine proves it, as the skill `praxis-ingest`'s section on the search describes it. It takes one claim and two runs when nothing conflicts, and finds conflicts only.
    - Level 2, the thorough check: for each pair of claims P and C, three claims, `{C} ⇒ P`, C implies P; `{P} ⇒ C`, P implies C; and the NOT `{P, C}`, P and C are not both true. The claims that a machine proves are how P joins C, and if a machine proves none of the three, P and C share nothing. The check also finds a conflict of a pair that a machine can miss in a NOT of many claims. The program `level`, a strategy that needs no model, writes them, in a shell: `<level> 2` writes the three claims of every pair of current claims with no premises that the store lacks, and prints the id of each claim it writes; `<level> --check 2 | wc -l` counts the pairs that lack a claim. `<level>` stands for the file `libexec/praxis/level` beside the machines. A claim already in the store writes nothing, so a new claim in a store of n claims takes three claims for each of its n pairs. Keep the ids that `level` prints for step 6.
 
 The loop ends when each premise that you wrote is a claim already in the store, a claim about a source, or a statement that only the person can prove.
@@ -75,7 +75,7 @@ A repository enters the store as one claim: the commit at a branch's tip, whose 
 
 A claim about the code names the repository's folder in its own words, as an absolute path between backticks, such as ``In the repository at `<folder>`, the function `run` takes a lease``. The machine `git-entails` finds the repository by that path and reads the files of the commit in the premise.
 
-A document, in a repository or anywhere else, enters by the skill `ingest`: its bytes are one claim, its propositions are claims checked against it both ways, and a what-if reads it as accepted.
+A document, in a repository or anywhere else, enters by the skill `praxis-ingest`: its bytes are one claim, its propositions are claims checked against it both ways, and a what-if reads it as accepted.
 
 ## The machines
 

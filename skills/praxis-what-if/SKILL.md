@@ -1,5 +1,5 @@
 ---
-name: what-if
+name: praxis-what-if
 description: Read, in a Praxis store, what would be derived if a claim were accepted, while the person's own named view reads the claim as before. Use when the person asks what would be derived from a hypothesis, a proposal, a document, or a change, or whether one of those would contradict the claims in the store.
 ---
 

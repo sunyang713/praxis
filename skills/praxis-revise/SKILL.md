@@ -1,5 +1,5 @@
 ---
-name: revise
+name: praxis-revise
 description: Write a change to a Praxis store as a revision, so that each claim that names the earlier claim gets a propagated revision and is proved again. Use when something that a claim in the store states has changed, when the person corrects a claim, or when a machine did not prove a claim because what the claim states is wrong.
 ---
 
@@ -32,6 +32,6 @@ Restating an earlier claim returns that earlier claim, since the same bytes are 
    ```
    `<propagate-claim>` prints the id of each claim it writes. Both programs read the store in the named view `default`; `--view NAME` names another. Each program exits 2 when `praxis` refuses a query or a write, and prints the refusal; tell the person that line.
 2. If `<propagate-claim>` printed an id, run the two commands of step 1 again. A propagated revision is a revision, so a claim that names a claim that a propagated revision revises gets a propagated revision of its own on the next run. When `<propagate-claim>` prints nothing, the store contains every propagated revision that its revisions call for.
-3. Run the work with the skill `work`, so that the machines run on the propagated revisions.
+3. Run the work with the skill `praxis-work`, so that the machines run on the propagated revisions.
 4. Read what the change made worse, in a shell: `praxis diff <the store's last action before the revision>`. `praxis diff` prints each claim no longer accepted with its provenance and its cause, the revision.
 5. Report to the person the propagated revisions, those proved again, and those that are no longer derived, each claim by its number and its own words, and each machine by its name. Leave ids, hashes, traces, and the commands' output out of the report.

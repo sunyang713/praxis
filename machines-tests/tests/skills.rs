@@ -70,7 +70,7 @@ fn shell(scratch: &Scratch, script: &str) {
 }
 
 fn recipe(skill: &str, needle: &str) -> String {
-    std::fs::read_to_string(format!("../plugin/skills/{skill}/SKILL.md"))
+    std::fs::read_to_string(format!("../skills/{skill}/SKILL.md"))
         .unwrap()
         .split("```sh\n")
         .skip(1)
@@ -161,7 +161,7 @@ fn the_write_skills_loop_of_assigning_assigns_the_claims_that_level_wrote() {
     let ids = ran(&made, "level", &["2"]).join(" ");
     let script = filled(
         &made,
-        &recipe("write", "for c in <the ids>"),
+        &recipe("praxis-write", "for c in <the ids>"),
         &[("<the ids>", ids)],
     );
     shell(&made, &script);
@@ -178,7 +178,7 @@ fn the_ingest_skills_level_two_writes_and_assigns_the_pairs_claims() {
     let made = scratch("praxis-skill-ingest", &std::env::var_os("PATH").unwrap());
     ran(&made, "praxis", &["init"]);
     stated(&made);
-    let script = filled(&made, &recipe("ingest", "<level> --view what-if 2"), &[]);
+    let script = filled(&made, &recipe("praxis-ingest", "<level> --view what-if 2"), &[]);
     shell(&made, &script);
     assert_eq!(machines(&made).len(), 9);
     assert_eq!(misassigned(&made), Vec::new());
@@ -207,7 +207,7 @@ fn the_revise_skills_recipe_writes_the_propagated_revisions_and_their_revise_act
     );
     ran(&made, "praxis", &["claim", "The fleet has 10 nodes"]);
     ran(&made, "praxis", &["revise", "px-4", "--revises", "px-1"]);
-    let script = filled(&made, &recipe("revise", "<propagate-claim>"), &[]);
+    let script = filled(&made, &recipe("praxis-revise", "<propagate-claim>"), &[]);
     shell(&made, &script);
     assert_eq!(
         listed(&made, "(image (converse premise) *)"),

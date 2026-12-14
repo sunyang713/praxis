@@ -1,20 +1,22 @@
 # A first session
 
-To start with Praxis, install Praxis and its plugin for Claude Code, make an SSH key if you have none, make a store in a new folder, and type three requests into a Claude Code session in that folder. The session runs Praxis's commands through the plugin's skills: it sets up your store, ingests a document of yours, and reports the document's contradictions: sets of statements that cannot all be true, within the document or together with claims already in the store. A claim is something true or false written to a store, such as one statement of your document, and a store is a folder `.praxis` that contains the claims and a log of every action written to the store.
+To start with Praxis, install Praxis, link its skills, and install its plugin for Claude Code, make an SSH key if you have none, make a store in a new folder, and type three requests into a Claude Code session in that folder. The session runs Praxis's commands through Praxis's skills: it sets up your store, ingests a document of yours, and reports the document's contradictions: sets of statements that cannot all be true, within the document or together with claims already in the store. A claim is something true or false written to a store, such as one statement of your document, and a store is a folder `.praxis` that contains the claims and a log of every action written to the store.
 
 ## Install
 
-Install Praxis with Homebrew, and the plugin from this repository's marketplace for Claude Code:
+Install Praxis with Homebrew, link the skills that the install writes into Claude Code's skills folder, and install the plugin, which starts Praxis's MCP server, from this repository's marketplace:
 
 ```sh
 brew tap sunyang713/praxis https://github.com/sunyang713/praxis
 brew trust sunyang713/praxis
 brew install --HEAD sunyang713/praxis/praxis
+mkdir -p ~/.claude/skills
+ln -s "$(brew --prefix praxis)"/share/praxis/skills/* ~/.claude/skills/
 claude plugin marketplace add sunyang713/praxis
 claude plugin install praxis@praxis
 ```
 
-Homebrew builds Praxis from source and installs `z3`, the solver that one of Praxis's starter machines runs. A machine is a program that runs on a claim and proves the claim or does not, and the starter machines ask Claude Haiku, at low effort, through Claude Code's `claude` command. Run `claude` once, and if `claude` asks you to log in, log in. [Installing](02-install.md) lists every requirement.
+Homebrew builds Praxis from source and installs `z3`, the solver that one of Praxis's starter machines runs. A machine is a program that runs on a claim and proves the claim or does not, and the starter machines ask Claude Haiku, at low effort, through Claude Code's `claude` command. Run `claude` once, and if `claude` asks you to log in, log in. [Installing](02-install.md) lists every requirement, and [Claude Code and Codex](10-agents.md#the-skills) describes the links.
 
 ## A key
 
@@ -44,9 +46,9 @@ Copy a document of yours into `~/praxis-first` as `notes.md`, and start Claude C
 
 Your view of the store counts a machine's exit only when you trust both the machine and the key that signed the exit. A named view is a name for a set of machines and keys that you trust, and your first named view is `default`. Type the three requests in order:
 
-1. Type `Set up praxis.` The skill `work` checks your key, asks you to trust the machines `entails`, `solver`, and `oracle` in your named view `default` and in the named view `what-if`, and runs `praxis work`, which runs each trusted machine on the claims assigned to it. Claude Code shows each of the two questions as a dialog; accept both. The request takes seconds.
-2. Type `Use praxis to ingest notes.md and show me its contradictions.` The skill `ingest` writes the file's bytes as one claim and each proposition that the file states as a claim of its own. It checks each proposition against the file, compares each proposition with the store's claims, searches for sets of claims that cannot all be true, and runs the machines. Each run of a machine takes about 5 seconds: in an empty store, a page of seven propositions takes about a hundred runs, and each proposition of a later page takes four runs for each claim in the store.
-3. Type `What does praxis say about the deploy policy?` The skill `read` answers from the store and names each claim that the answer depends on, whether the claim is accepted, and the machine that proved the claim. The request takes seconds.
+1. Type `Set up praxis.` The skill `praxis-work` checks your key, asks you to trust the machines `entails`, `solver`, and `oracle` in your named view `default` and in the named view `what-if`, and runs `praxis work`, which runs each trusted machine on the claims assigned to it. Claude Code shows each of the two questions as a dialog; accept both. The request takes seconds.
+2. Type `Use praxis to ingest notes.md and show me its contradictions.` The skill `praxis-ingest` writes the file's bytes as one claim and each proposition that the file states as a claim of its own. It checks each proposition against the file, compares each proposition with the store's claims, searches for sets of claims that cannot all be true, and runs the machines. Each run of a machine takes about 5 seconds: in an empty store, a page of seven propositions takes about a hundred runs, and each proposition of a later page takes four runs for each claim in the store.
+3. Type `What does praxis say about the deploy policy?` The skill `praxis-read` answers from the store and names each claim that the answer depends on, whether the claim is accepted, and the machine that proved the claim. The request takes seconds.
 
 The session reports each contradiction with the statements that cannot all be true and the machines that proved the contradiction. The session reads the document under a what-if: the named view `what-if` trusts the what-if machine, which proves the document's own claim, so in `what-if` the document's propositions are derived and their contradictions appear. Your named view `default` does not trust the what-if machine, so in `default` the document is not accepted and none of its contradictions appears. To list what the document makes worse, run `praxis diff --with what-if`.
 

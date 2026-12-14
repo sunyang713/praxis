@@ -5,7 +5,7 @@ A strategy decides what an agent writes in one of [the four loops](13-four-loops
 | Form | Reads with | Writes with | Examples |
 |---|---|---|---|
 | A program | `praxis query` | `praxis claim`, `praxis revise`, `praxis assign`, `praxis withdraw` | `level`, `propagate-claim`, `propagate-revise` |
-| A skill | The MCP server's `query`, or `praxis query` | The MCP server's `mutate`, or the commands | The plugin's `write`, `ingest`, `what-if`, and `revise` |
+| A skill | The MCP server's `query`, or `praxis query` | The MCP server's `mutate`, or the commands | `praxis-write`, `praxis-ingest`, `praxis-what-if`, and `praxis-revise` |
 
 ## A strategy as a program
 
@@ -24,7 +24,7 @@ description: Pair a decision the person states with the claims in the store. Use
 # Checking a decision
 
 1. Write the decision: `praxis claim "<the decision, standing alone>"`.
-2. Pair it with the store's claims, as the skill `ingest` pairs a proposition.
+2. Pair it with the store's claims, as the skill `praxis-ingest` pairs a proposition.
 3. Run `praxis work`, and report each NOT that a machine proved, with its claims.
 ```
 
@@ -45,17 +45,19 @@ The session never accepts a claim, never reports a claim as accepted where no vi
 
 | Where | Loaded by |
 |---|---|
-| A plugin's `skills/` folder, such as this repository's [`plugin/skills/`](../plugin/skills) | Every session with the plugin installed |
 | `~/.claude/skills/<name>/` | Every Claude Code session of one person |
+| `~/.agents/skills/<name>/` | Every Codex session of one person |
 | `.claude/skills/<name>/` in a repository | Claude Code sessions in that repository |
 
-## The plugin's skills
+Praxis's own six skills are in this repository's [`skills/`](../skills). An install copies them to `$PREFIX/share/praxis/skills/`, and [Claude Code and Codex](10-agents.md#the-skills) lists the links through which a session reads them.
+
+## Praxis's skills
 
 | Skill | Its steps | Its writes | Its reads |
 |---|---|---|---|
-| `write` | The loop of claiming: work backward from the person's claim to premises a machine can prove | Claims, claims with premises, assignments | `(match …)`, what implies a claim |
-| `ingest` | [Ingest a document](09-ingest.md), [pair each proposition with the store](14-joining.md), and [search](16-search.md) | The document's bytes, its propositions, three claims a pair, the search's NOTs | `contradiction`, `contested`, `praxis diff --with what-if` |
-| `work` | Trust the starter machines and run them | The `sign` of each run | The claims assigned to the person's machine |
-| `what-if` | [Read a claim under a what-if](17-what-if.md) in a named view of its own | An assignment of the what-if machine | `praxis diff --with what-if` |
-| `revise` | Write a revision, so that the claims that name the earlier claim are proved again | A revision | `praxis diff` |
-| `read` | Answer from the store | None | Any query |
+| `praxis-write` | The loop of claiming: work backward from the person's claim to premises a machine can prove | Claims, claims with premises, assignments | `(match …)`, what implies a claim |
+| `praxis-ingest` | [Ingest a document](09-ingest.md), [pair each proposition with the store](14-joining.md), and [search](16-search.md) | The document's bytes, its propositions, three claims a pair, the search's NOTs | `contradiction`, `contested`, `praxis diff --with what-if` |
+| `praxis-work` | Trust the starter machines and run them | The `sign` of each run | The claims assigned to the person's machine |
+| `praxis-what-if` | [Read a claim under a what-if](17-what-if.md) in a named view of its own | An assignment of the what-if machine | `praxis diff --with what-if` |
+| `praxis-revise` | Write a revision, so that the claims that name the earlier claim are proved again | A revision | `praxis diff` |
+| `praxis-read` | Answer from the store | None | Any query |
