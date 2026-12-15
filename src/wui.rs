@@ -250,7 +250,7 @@ pub fn main(args: &[String]) -> ExitCode {
             .as_deref()
             .map_or(Ok(0), str::parse::<u16>)
             .map_err(|e| format!("--port: {e}"))?;
-        let chosen: Vec<(String, PathBuf)> = if options.stores.is_empty() {
+        let folders: Vec<PathBuf> = if options.stores.is_empty() {
             vec![discover(&start, &home).to_owned()]
         } else {
             options
@@ -258,16 +258,20 @@ pub fn main(args: &[String]) -> ExitCode {
                 .iter()
                 .map(|store| start.join(store))
                 .collect()
-        }
-        .into_iter()
-        .map(|folder| {
-            let name = folder.file_name().map_or_else(
-                || folder.display().to_string(),
-                |name| name.to_string_lossy().into_owned(),
-            );
-            (name, folder)
-        })
-        .collect();
+        };
+        let chosen: Vec<(String, PathBuf)> = folders
+            .iter()
+            .map(|folder| {
+                let parts: Vec<std::path::Component> = folder.components().collect();
+                (1..=parts.len())
+                    .map(|count| parts[parts.len() - count..].iter().collect::<PathBuf>())
+                    .find(|end| folders.iter().filter(|other| other.ends_with(end)).count() == 1)
+                    .map(|end| (end.display().to_string(), folder.clone()))
+                    .ok_or_else(|| {
+                        format!("--store names {} twice; name it once", folder.display())
+                    })
+            })
+            .collect::<Result<_, String>>()?;
         let me = || {
             options.key.as_deref().map_or_else(
                 || crate::person(&home),
@@ -345,10 +349,6 @@ pub fn main(args: &[String]) -> ExitCode {
                 })
                 .collect()
         };
-        let names: BTreeSet<&String> = stores.iter().map(|(name, ..)| name).collect();
-        if names.len() != stores.len() {
-            return Err("two stores have the same folder name; rename one".into());
-        }
         if let Some(target) = &options.page {
             let all = serving([String::new(), String::new()]);
             return match picked(&all, target).map(|served| reply(&served, target)) {
@@ -571,24 +571,9 @@ fn site(
         chosen
             .iter()
             .zip(themes)
-            .map(|((label, folder), theme)| {
-                (
-                    label.clone(),
-                    part::safe(
-                        &folder
-                            .file_name()
-                            .map(|name| name.to_string_lossy().into_owned())
-                            .unwrap_or_default(),
-                    ),
-                    *theme,
-                )
-            })
+            .map(|((label, _), theme)| (label.clone(), part::safe(label), *theme))
             .collect(),
     );
-    let names: BTreeSet<&String> = stores.iter().map(|(_, name, _)| name).collect();
-    if names.len() != stores.len() {
-        return Err("--site: two stores have the same folder name; rename one".into());
-    }
     if out.exists() && !out.join(".praxis-site").exists() {
         return Err(format!(
             "--site: praxis wui did not write {}; name another folder",

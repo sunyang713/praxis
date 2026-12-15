@@ -34,7 +34,9 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          and for the named view: a click on one choice changes it and keeps the other three. A \
          page's address names each choice as an argument, such as \
          ?store=NAME&theme=NAME&view=NAME, and a page whose address names none shows the first \
-         store, in the theme that --theme gave the store, in the named view default. The named \
+         store, in the theme that --theme gave the store, in the named view default. A store's \
+         NAME is its folder's name, and two stores whose folders have one name are each named by \
+         the shortest end of the path that tells them apart, such as work/notes. The named \
          view decides what is accepted. The renderings with no theme are the claims, the \
          sources, the graph, the work, and the levels. The claims' page lists the current claims without \
          premises, counts the claims in each state, such as accepted and contested, and has a \

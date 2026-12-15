@@ -830,6 +830,47 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
             "--page {target} names what it lacks"
         );
     });
+    let copy = made.home.join("copy").join("fleet").join(".praxis");
+    std::fs::create_dir_all(&copy).unwrap();
+    std::fs::copy(
+        "../examples/fleet/.praxis/praxis.db",
+        copy.join("praxis.db"),
+    )
+    .unwrap();
+    let two = |second: &str, target: &str| {
+        ran(
+            &made,
+            "praxis",
+            &[
+                "wui",
+                "--store",
+                "fleet",
+                "--store",
+                second,
+                "--view",
+                view.to_str().unwrap(),
+                "--page",
+                target,
+            ],
+        )
+    };
+    let alike = two("copy/fleet", "/?store=copy%2Ffleet");
+    assert!(alike.status.success(), "{alike:?}");
+    let alike = String::from_utf8(alike.stdout).unwrap();
+    assert!(
+        alike.contains(r#"class="on"><i>◉</i>copy/fleet</a>"#)
+            && alike.contains("<i>○</i>praxis-wui-choices/fleet</a>")
+            && alike.contains(r#"href="/log?view=view&amp;store=copy%2Ffleet""#),
+        "two stores whose folders have one name are each named by the shortest end of the path that tells them apart: {alike}"
+    );
+    let twice = two("./fleet", "/");
+    assert_eq!(twice.status.code(), Some(1), "{twice:?}");
+    assert!(
+        String::from_utf8(twice.stderr)
+            .unwrap()
+            .contains("twice; name it once"),
+        "the command refuses one store named twice"
+    );
 }
 
 #[test]

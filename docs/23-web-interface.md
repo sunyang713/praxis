@@ -61,7 +61,7 @@ The view's file decides what the pages show as accepted. To make one, create an 
 - `site/project/` and `site/tracker/` each contain one store's pages: the claims, the sources, the graph, the work, and a page for each claim, each source, and each query that a page links to.
 - `site/wui/` contains the program that pans and zooms the graph in the browser.
 
-Each page names its store by the store's folder name. Every link in a page is relative, so the site works at any address. To add a store, add a `--store` and run the command again; to update the site after a store changes, run the same command again. A run replaces a `site` that an earlier run wrote, and refuses a folder that it did not write.
+Each page names its store by the store's folder name. Two stores whose folders have one name are each named by the shortest end of the path that tells them apart, such as `work/tracker` and `samples/tracker`, and the site's folder for such a store has `_2f` in place of the `/`. Every link in a page is relative, so the site works at any address. To add a store, add a `--store` and run the command again; to update the site after a store changes, run the same command again. A run replaces a `site` that an earlier run wrote, and refuses a folder that it did not write.
 
 The pages of a static site have no search box, no row of themes, no row of named views, no panel of trust, no levels, and no step through the log, and they mark nothing as yours. Each store is written in the one theme that `--theme` gave it.
 
@@ -73,7 +73,7 @@ Every page has the same header. It has a row of choices for each of four things,
 
 | Row | Its choices | In a page's address |
 |---|---|---|
-| store | Each store that the command names | `store=NAME`, the store's folder name |
+| store | Each store that the command names | `store=NAME`, the store's folder name, or the shortest end of its path that tells it from another store of that name |
 | theme | `raw` and `tracker` | `theme=NAME` |
 | rendering | The theme's pages: with no theme, the claims, the sources, the graph, the work, and the levels | The path, such as `/work` |
 | named view | The files in `~/.config/praxis/views/`, and `default` | `view=NAME` |
