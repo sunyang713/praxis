@@ -1,5 +1,6 @@
 use super::canvas::stroke;
 use super::part::{badge, joined, said, visible};
+use super::theme::{Vocabulary, a};
 use super::{badges, encode, tone};
 use leptos::prelude::*;
 use praxis_core::View;
@@ -52,9 +53,19 @@ pub fn sources(read: &View) -> Vec<&String> {
         .collect()
 }
 
-fn stated(read: &View, rule: &str) -> (&'static str, &'static str, &'static str, &'static str) {
+fn stated(
+    read: &View,
+    rule: &str,
+    words: &Vocabulary,
+) -> (&'static str, &'static str, String, &'static str) {
     let marks = badges(read, rule);
     let within = |set: &str| marks.iter().any(|mark| mark.0 == set);
+    let Vocabulary {
+        machine,
+        proved,
+        not_proved,
+        ..
+    } = *words;
     match (
         within("contested"),
         within("accepted"),
@@ -64,17 +75,17 @@ fn stated(read: &View, rule: &str) -> (&'static str, &'static str, &'static str,
         (true, ..) => (
             "contested",
             "±",
-            "one machine proved ",
+            format!("one {machine} {proved} "),
             " and another did not",
         ),
-        (false, true, ..) => ("accepted", "✓", "a machine proved ", ""),
-        (false, false, true, _) => ("rejected", "✗", "a machine did not prove ", ""),
-        (false, false, false, true) => ("open", "◌", "no machine has run on ", " yet"),
-        (false, false, false, false) => ("open", "○", "no machine is assigned to ", ""),
+        (false, true, ..) => ("accepted", "✓", format!("{} {proved} ", a(machine)), ""),
+        (false, false, true, _) => ("rejected", "✗", format!("{} {not_proved} ", a(machine)), ""),
+        (false, false, false, true) => ("open", "◌", format!("no {machine} has run on "), " yet"),
+        (false, false, false, false) => ("open", "○", format!("no {machine} is assigned to "), ""),
     }
 }
 
-fn tally(read: &View, propositions: &[&String]) -> String {
+fn tally(read: &View, propositions: &[&String], words: &Vocabulary) -> String {
     let count = |set: &str| {
         propositions
             .iter()
@@ -86,10 +97,12 @@ fn tally(read: &View, propositions: &[&String]) -> String {
             .count()
     };
     format!(
-        "{}: {} accepted, {} in a contradiction",
-        crate::plural(propositions.len(), "proposition"),
+        "{}: {} {}, {} in {}",
+        crate::plural(propositions.len(), words.proposition),
         count("accepted"),
-        count("contradiction")
+        words.accepted,
+        count("contradiction"),
+        a(words.contradiction)
     )
 }
 
@@ -97,7 +110,7 @@ fn shown(read: &View, id: &str) -> Vec<AnyView> {
     badges(read, id).into_iter().map(badge).collect()
 }
 
-pub fn listing(read: &View, named_view: &str, keep: &str) -> (String, AnyView) {
+pub fn listing(read: &View, named_view: &str, keep: &str, words: &Vocabulary) -> (String, AnyView) {
     let found = sources(read);
     let cards: Vec<AnyView> = found
         .iter()
@@ -133,7 +146,7 @@ pub fn listing(read: &View, named_view: &str, keep: &str) -> (String, AnyView) {
                         {shown(read, id)}
                     </span>
                     <span class="text">{text}</span>
-                    <span class="tally">{tally(read, &propositions)}</span>
+                    <span class="tally">{tally(read, &propositions, words)}</span>
                 </a>
             }
             .into_any()
@@ -156,12 +169,13 @@ pub fn page(
     named_view: &str,
     keep: &str,
     name: &str,
+    words: &Vocabulary,
 ) -> Result<(String, AnyView), Box<dyn Error>> {
     let id = crate::named(read, name)?;
     let entry = read
         .claims
         .get(&id)
-        .ok_or_else(|| format!("no claim {name}"))?;
+        .ok_or_else(|| format!("no {} {name}", words.claim))?;
     let named_q = encode(named_view);
     let linked = |to: &str| super::focus::claim(to, &crate::label(read, to));
     let label = crate::label(read, &id);
@@ -171,7 +185,7 @@ pub fn page(
     let cards: Vec<AnyView> = given
         .iter()
         .map(|(rule, proposition)| {
-            let (class, icon, before, after) = stated(read, rule);
+            let (class, icon, before, after) = stated(read, rule, words);
             let (standing, proposed): (Vec<_>, Vec<_>) = read
                 .order
                 .iter()
@@ -192,15 +206,21 @@ pub fn page(
                                 .collect();
                             let (shade, state) =
                                 match (stroke(read, not), badges(read, not).first()) {
-                                    ("contradiction", _) => ("contradiction", "in a contradiction"),
+                                    ("contradiction", _) => {
+                                        ("contradiction", format!("in {}", a(words.contradiction)))
+                                    }
                                     (_, Some(("accepted", ..))) => (
                                         "accepted",
-                                        "accepted, and not all its premises are accepted",
+                                        format!(
+                                            "{accepted}, and not all its {premise}s are {accepted}",
+                                            accepted = words.accepted,
+                                            premise = words.premise,
+                                        ),
                                     ),
-                                    (_, _) => ("open", "not accepted"),
+                                    (_, _) => ("open", format!("not {}", words.accepted)),
                                 };
                             let with = if others.is_empty() {
-                                "with no other premise".into_any()
+                                format!("with no other {}", words.premise).into_any()
                             } else {
                                 view! { "with "{joined(others, ", ")} }.into_any()
                             };
@@ -226,9 +246,12 @@ pub fn page(
                 view! {
                     <li class="open">
                         {format!(
-                            "and {} with the premise {} that no machine has proved",
-                            crate::plural(proposed.len(), "NOT"),
+                            "and {} with the {} {} that no {} has {}",
+                            crate::plural(proposed.len(), words.not),
+                            words.premise,
                             crate::label(read, proposition),
+                            words.machine,
+                            words.proved,
                         )}
                     </li>
                 }
@@ -264,13 +287,14 @@ pub fn page(
     let back: Vec<AnyView> = whole(read, &id)
         .iter()
         .map(|rule| {
-            let (class, icon, before, after) = stated(read, rule);
+            let (class, icon, before, after) = stated(read, rule, words);
             view! {
                 <p class=format!("whole {class}")>
                     {super::part::mark(icon)}
                     <span>
                         {format!(
-                            "That the propositions state all that the source states: {before}",
+                            "That the {}s state all that the source states: {before}",
+                            words.proposition,
                         )}
                         {linked(rule)}
                         {after}
@@ -302,10 +326,8 @@ pub fn page(
                     <div class="body">{visible(&String::from_utf8_lossy(&entry.statement))}</div>
                 </article>
                 <section class="propositions">
-                    <h2>{tally(read, &propositions)}</h2>
-                    <p class="note">
-                        "A machine that reads the source proves only that the source states a proposition, not that the proposition is true. Each proposition below is a claim, and a claim with premises has the source as its premise and the proposition as its conclusion."
-                    </p>
+                    <h2>{tally(read, &propositions, words)}</h2>
+                    <p class="note">{words.reading}</p>
                     {back}
                     {cards}
                 </section>

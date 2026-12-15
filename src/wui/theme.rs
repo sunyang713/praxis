@@ -23,6 +23,42 @@ pub struct Key {
     pub how: &'static str,
 }
 
+pub struct Vocabulary {
+    pub claim: &'static str,
+    pub premise: &'static str,
+    pub proposition: &'static str,
+    pub rule: &'static str,
+    pub not: &'static str,
+    pub machine: &'static str,
+    pub key: &'static str,
+    pub action: &'static str,
+    pub sign: &'static str,
+    pub revision: &'static str,
+    pub accepted: &'static str,
+    pub contradiction: &'static str,
+    pub proved: &'static str,
+    pub not_proved: &'static str,
+    pub reading: &'static str,
+    pub level: &'static str,
+}
+
+pub fn a(word: &str) -> String {
+    let article = if word.starts_with(['a', 'e', 'i', 'o', 'u']) {
+        "an"
+    } else {
+        "a"
+    };
+    format!("{article} {word}")
+}
+
+pub fn capital(word: &str) -> String {
+    word.chars()
+        .take(1)
+        .flat_map(char::to_uppercase)
+        .chain(word.chars().skip(1))
+        .collect()
+}
+
 pub type Told = fn(&View, &Action, &dyn Fn(&str) -> AnyView) -> (&'static str, AnyView);
 
 pub struct Theme {
@@ -38,6 +74,7 @@ pub struct Theme {
     pub changed: [&'static str; 4],
     pub unchanged: &'static str,
     pub told: Told,
+    pub words: Vocabulary,
     pub card: fn(&View, &str, Option<&str>) -> AnyView,
     pub pane: fn(&View, &View, focus::Scene<'_>, &str) -> AnyView,
     pub glossary: fn() -> AnyView,

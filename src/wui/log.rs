@@ -279,14 +279,14 @@ pub fn page(
                 | Type::Sign { .. } => None,
             };
             let key = crate::abbrev(&action.key);
-            let yours = (mine == Some(action.key.as_str())).then_some(" · your key");
+            let yours = (mine == Some(action.key.as_str()))
+                .then(|| format!(" · your {}", theme.words.key));
+            let words = &theme.words;
             let (machine, what) = match &action.r#type {
-                Type::Sign { machine, .. } => {
-                    (Some(machine), Some(view! { <code>"sign"</code> }.into_any()))
-                }
-                Type::Assign { machine, .. } => (Some(machine), Some("assignment".into_any())),
-                Type::Revise { .. } => (None, Some("revision".into_any())),
-                Type::Withdraw { .. } => (None, Some("withdrawal".into_any())),
+                Type::Sign { machine, .. } => (Some(machine), Some(words.sign)),
+                Type::Assign { machine, .. } => (Some(machine), Some("assignment")),
+                Type::Revise { .. } => (None, Some(words.revision)),
+                Type::Withdraw { .. } => (None, Some("withdrawal")),
                 Type::Claim { .. } => (None, None),
             };
             let shown = visible(named_view);
@@ -296,45 +296,32 @@ pub fn page(
                 machine.is_none_or(|machine| end.machines.contains(machine)),
             ) {
                 (None, ..) | (Some(_), true, true) => None,
-                (Some(what), false, _) => Some(
-                    view! {
-                        <p class="note untrusted">
-                            "This "
-                            {what}
-                            {format!(
-                                " does not count in the named view {shown}, whose keys do not include ",
-                            )}
-                            <code>{key.clone()}</code>
-                            "."
-                        </p>
-                    }
-                    .into_any(),
-                ),
-                (Some(what), true, false) => Some(
-                    view! {
-                        <p class="note untrusted">
-                            "This "
-                            {what}
-                            {format!(
-                                " does not count in the named view {shown}, whose machines do not include ",
-                            )}
-                            <code>
-                                {machine.map_or_else(String::new, |machine| crate::abbrev(machine))}
-                            </code>
-                            "."
-                        </p>
-                    }
-                    .into_any(),
-                ),
-            };
+                (Some(what), false, _) => Some((what, words.key, key.clone())),
+                (Some(what), true, false) => Some((
+                    what,
+                    words.machine,
+                    machine.map_or_else(String::new, |machine| crate::abbrev(machine)),
+                )),
+            }
+            .map(|(what, whose, missing)| {
+                view! {
+                    <p class="note untrusted">
+                        {format!(
+                            "This {what} does not count in the named view {shown}, whose {whose}s do not include ",
+                        )}
+                        <code>{missing}</code>
+                        "."
+                    </p>
+                }
+            });
             view! {
-                <h3>{format!("Action {at} of {total}")}</h3>
+                <h3>{format!("{} {at} of {total}", super::theme::capital(words.action))}</h3>
                 <p class=format!("told {word}")>
                     {super::part::mark(icon)}
                     <span>{sentence}</span>
                 </p>
                 {statement}
-                <p class="by">"signed by the key "<code>{key}</code>{yours}</p>
+                <p class="by">{format!("signed by the {} ", words.key)}<code>{key}</code>{yours}</p>
                 {untrusted}
             }
             .into_any()
@@ -425,9 +412,14 @@ pub fn page(
         view! {
             <section class="action">
                 {detail}
-                <h3>"What this action changed"</h3>
+                <h3>{format!("What this {} changed", theme.words.action)}</h3>
                 {changed}
-                <h3>"The actions before and after this action"</h3>
+                <h3>
+                    {format!(
+                        "The {action}s before and after this {action}",
+                        action = theme.words.action,
+                    )}
+                </h3>
                 <div class="acts">{rows}</div>
             </section>
             {trust}

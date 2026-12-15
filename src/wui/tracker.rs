@@ -44,6 +44,24 @@ pub const THEME: Theme = Theme {
         "no longer in a conflict",
     ],
     unchanged: "No ticket became done or stopped being done at this action, and no conflict began or ended.",
+    words: super::theme::Vocabulary {
+        claim: "ticket",
+        premise: "ticket",
+        proposition: "ticket",
+        rule: "check",
+        not: "conflict check",
+        machine: "assignee",
+        key: "account",
+        action: "event",
+        sign: "sign-off",
+        revision: "replacement",
+        accepted: "done",
+        contradiction: "conflict",
+        proved: "signed off",
+        not_proved: "sent back",
+        reading: "An assignee that reads the source signs off only that the source states a ticket, not that the ticket is done. Each ticket below is the conclusion of a check whose one ticket is the source.",
+        level: "At level k, every k current tickets have their k + 1 checks: one for each ticket, that it is done when the others are done, and one conflict check, that they cannot all be done.",
+    },
     told: |read, action, ticket| {
         let scene = Scene {
             read,
@@ -232,7 +250,27 @@ const LANES: [super::theme::Lane; 5] = [
     },
 ];
 
-const WORDS: [(&str, &str, &str); 11] = [
+const WORDS: [(&str, &str, &str); 15] = [
+    (
+        "check",
+        "claim with premises",
+        "the tickets it names imply the ticket it concludes",
+    ),
+    (
+        "conflict check",
+        "NOT",
+        "a check with no conclusion: the tickets it names cannot all be done",
+    ),
+    (
+        "event",
+        "action",
+        "one entry of the log: a ticket or a check written, a replacement, an assignment, a withdrawal, or a sign-off",
+    ),
+    (
+        "account",
+        "key",
+        "what signs each event; its id is the one name of a person, a script, or a session",
+    ),
     (
         "depends on",
         "premise",

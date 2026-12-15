@@ -77,6 +77,24 @@ const RAW: Theme = Theme {
     ],
     unchanged: "No claim became accepted or stopped being accepted at this action, and no contradiction began or ended.",
     told: log::told,
+    words: theme::Vocabulary {
+        claim: "claim",
+        premise: "premise",
+        proposition: "proposition",
+        rule: "claim with premises",
+        not: "NOT",
+        machine: "machine",
+        key: "key",
+        action: "action",
+        sign: "sign action",
+        revision: "revision",
+        accepted: "accepted",
+        contradiction: "contradiction",
+        proved: "proved",
+        not_proved: "did not prove",
+        reading: "A machine that reads the source proves only that the source states a proposition, not that the proposition is true. Each proposition below is a claim, and a claim with premises has the source as its premise and the proposition as its conclusion.",
+        level: "At level k, every k current claims with no premises have their k + 1 claims with premises: one for each member as the conclusion of the others, and one NOT of them all.",
+    },
     card: work::job,
     pane: focus::pane,
     glossary: || ().into_any(),
@@ -1007,7 +1025,13 @@ fn raw(served: &Served, target: &str) -> Reply {
                 } else {
                     asked
                 };
-                let (title, body) = levels::page(&seen.read, &named_view, &served.store, &chosen)?;
+                let (title, body) = levels::page(
+                    &seen.read,
+                    &named_view,
+                    &served.store,
+                    &chosen,
+                    &served.theme.words,
+                )?;
                 shell(
                     served,
                     &seen,
@@ -1025,7 +1049,8 @@ fn raw(served: &Served, target: &str) -> Reply {
             }),
         ),
         ("/source", _) => html(now(served, &named_view, &toggled).and_then(|seen| {
-            let (title, body) = source::listing(&seen.read, &named_view, &keep);
+            let (title, body) =
+                source::listing(&seen.read, &named_view, &keep, &served.theme.words);
             shell(
                 served,
                 &seen,
@@ -1045,7 +1070,8 @@ fn raw(served: &Served, target: &str) -> Reply {
             Some(name) => {
                 let name = decode(name);
                 html(now(served, &named_view, &toggled).and_then(|seen| {
-                    let (title, body) = source::page(&seen.read, &named_view, &keep, &name)?;
+                    let (title, body) =
+                        source::page(&seen.read, &named_view, &keep, &name, &served.theme.words)?;
                     shell(
                         served,
                         &seen,
@@ -1350,30 +1376,31 @@ fn changes(seen: &Seen) -> Vec<(Change, Worse)> {
     })
 }
 
-fn caused(read: &View, cause: &Cause) -> String {
+fn caused(read: &View, cause: &Cause, words: &theme::Vocabulary) -> String {
     let label = |id: &str| crate::label(read, id);
+    let machine_named = |machine: &str| format!("the {} {}", words.machine, crate::abbrev(machine));
     match cause {
-        Cause::Revision { revision, revised } => {
-            format!("{} revises {}", label(revision), label(revised))
+        Cause::Revision { revision, revised } => format!(
+            "{} is {} of {}",
+            label(revision),
+            theme::a(words.revision),
+            label(revised)
+        ),
+        Cause::Sign { claim, machine } => {
+            format!("the run of {} on {}", machine_named(machine), label(claim))
         }
-        Cause::Sign { claim, machine } => format!(
-            "the run of the machine {} on {}",
-            crate::abbrev(machine),
-            label(claim)
-        ),
-        Cause::Machine { claim, machine } => format!(
-            "the machine {}, which ran on {}",
-            crate::abbrev(machine),
-            label(claim)
-        ),
+        Cause::Machine { claim, machine } => {
+            format!("{}, which ran on {}", machine_named(machine), label(claim))
+        }
         Cause::Key {
             claim,
             machine,
             key,
         } => format!(
-            "the key {}, which signed the run of the machine {} on {}",
+            "the {} {}, which signed the run of {} on {}",
+            words.key,
             crate::abbrev(key),
-            crate::abbrev(machine),
+            machine_named(machine),
             label(claim)
         ),
     }
@@ -1469,21 +1496,13 @@ fn panel(
                     ) => false,
                 })
                 .count();
-            let counted = crate::plural(count, "action");
-            let signs = match (kind, counted.split_once(' ')) {
-                ("machine", Some((number, noun))) => view! {
-                    {number.to_owned()}
-                    " "
-                    <code>"sign"</code>
-                    " "
-                    {noun.to_owned()}
-                }
-                .into_any(),
-                (_, _) => counted.clone().into_any(),
+            let words = &served.theme.words;
+            let (named_as, signs) = match kind {
+                "machine" => (words.machine, crate::plural(count, words.sign)),
+                _ => (words.key, crate::plural(count, words.action)),
             };
             let mine = match me {
-                Some(me) if me.id == id => Some(" · your machine"),
-                Some(me) if me.key == id => Some(" · your key"),
+                Some(me) if me.id == id || me.key == id => Some(format!(" · your {named_as}")),
                 Some(_) | None => None,
             };
             let trusting: Vec<&str> = named_views
@@ -1509,7 +1528,7 @@ fn panel(
                 <a class=format!("member {state}") href=part::to(href)>
                     <span class="box">{mark}</span>
                     <span class="what">
-                        <span>{format!("{kind} ")}<code>{abbrev}</code>{mine}</span>
+                        <span>{format!("{named_as} ")}<code>{abbrev}</code>{mine}</span>
                         <span class="note">{signs}{format!(" · {among}")}</span>
                         {says}
                     </span>
@@ -1583,7 +1602,8 @@ fn panel(
                                 _ => format!("{} and {last}", rest.join(", ")),
                             });
                         format!(
-                            "the machine {}, which ran on {named}",
+                            "the {} {}, which ran on {named}",
+                            served.theme.words.machine,
                             crate::abbrev(signer)
                         )
                     });
@@ -1594,7 +1614,7 @@ fn panel(
                                     .cause
                                     .iter()
                                     .filter(|cause| !matches!(cause, Cause::Machine { .. }))
-                                    .map(|cause| caused(read, cause)),
+                                    .map(|cause| caused(read, cause, &served.theme.words)),
                             )
                             .collect::<Vec<_>>()
                             .join("; "),
@@ -1624,14 +1644,23 @@ fn panel(
         })
         .collect();
     let shown = part::visible(named_view);
+    let theme::Vocabulary {
+        claim,
+        machine,
+        key,
+        ..
+    } = served.theme.words;
     let summary = match (seen.base.is_some(), changes.is_empty()) {
         (false, _) => format!(
-            "The pages show the store in the named view {shown}. Uncheck a machine or a key that the named view trusts, or check one that it does not, to see which claims that change makes worse and which it makes better. The named view itself does not change."
+            "The pages show the store in the named view {shown}. Uncheck {} or {} that the named view trusts, or check one that it does not, to see which {claim}s that change makes worse and which it makes better. The named view itself does not change.",
+            theme::a(machine),
+            theme::a(key),
         ),
-        (true, true) => "This change of trust makes no claim worse or better.".to_owned(),
+        (true, true) => format!("This change of trust makes no {claim} worse or better."),
         (true, false) => {
-            "This change of trust makes these claims worse and better, each with its cause."
-                .to_owned()
+            format!(
+                "This change of trust makes these {claim}s worse and better, each with its cause."
+            )
         }
     };
     let changed = *toggled != Toggled::default();
@@ -1639,7 +1668,7 @@ fn panel(
         <details class="trustbox" open=changed>
             <summary>
                 {format!(
-                    "Trust: the machines and the keys of the named view {shown}{}",
+                    "Trust: the {machine}s and the {key}s of the named view {shown}{}",
                     if changed { ", changed" } else { "" },
                 )}
             </summary>

@@ -1,4 +1,5 @@
 use super::STATEMENTS;
+use super::theme::{Vocabulary, a};
 use leptos::prelude::*;
 use praxis_core::{Term, View, query};
 use std::collections::BTreeSet;
@@ -35,6 +36,7 @@ pub fn page(
     named_view: &str,
     store: &Path,
     chosen: &BTreeSet<usize>,
+    words: &Vocabulary,
 ) -> Result<(String, AnyView), Box<dyn Error>> {
     let statements: BTreeSet<String> = query(read, &STATEMENTS.parse::<Term>()?)?
         .into_iter()
@@ -46,6 +48,7 @@ pub fn page(
         .map(|claim| (claim.premises.clone(), claim.conclusion.clone()))
         .collect();
     let n = statements.len();
+    let lack = format!(" sets lack {}", a(words.rule));
     let rows = OFFERED
         .iter()
         .chain(chosen)
@@ -78,14 +81,11 @@ pub fn page(
                         <b>{format!("all but {whole}")}</b>
                         " of more than 2"
                         <sup>"128"</sup>
-                        " sets lack a claim"
+                        {lack.clone()}
                     }
                     .into_any()
                 },
-                |sets| {
-                    view! { <b>{sets - whole}</b>{format!(" of {sets} sets lack a claim")} }
-                        .into_any()
-                },
+                |sets| view! { <b>{sets - whole}</b>{format!(" of {sets}{lack}")} }.into_any(),
             );
             let k = *k;
             Ok(view! {
@@ -109,9 +109,7 @@ pub fn page(
         view! {
             <section class="levels">
                 <h1>"Levels"</h1>
-                <p class="note">
-                    "At level k, every k current claims with no premises have their k + 1 claims with premises: one for each member as the conclusion of the others, and one NOT of them all."
-                </p>
+                <p class="note">{words.level}</p>
                 <form action="/levels" method="get">
                     <input type="hidden" name="view" value=named_view.to_owned()/>
                     {super::part::hidden()}
@@ -122,10 +120,13 @@ pub fn page(
                     </label>
                 </form>
                 <p class="note">
-                    "To write the claims that the chosen levels lack, run the program level in a shell:"
+                    {format!(
+                        "To write the {}s that the chosen levels lack, run the program level in a shell:",
+                        words.rule,
+                    )}
                 </p>
                 <pre><code>{format!("{program}{levels}")}</code></pre>
-                <p class="note">"To list the sets that lack a claim, one to a line:"</p>
+                <p class="note">"To list the sets that lack one, one to a line:"</p>
                 <pre><code>{format!("{program} --check{levels}")}</code></pre>
             </section>
         }

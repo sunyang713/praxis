@@ -124,19 +124,28 @@ fn the_levels_page_counts_the_sets_that_level_check_lists() {
     assert_eq!(
         (1..=3).map(|k| counted(&before, k)).collect::<Vec<_>>(),
         [
-            format!("level 1 <b>{}</b> of 3 sets lack a claim", lines(1)),
-            format!("level 2 <b>{}</b> of 3 sets lack a claim", lines(2)),
-            format!("level 3 <b>{}</b> of 1 sets lack a claim", lines(3)),
+            format!(
+                "level 1 <b>{}</b> of 3 sets lack a claim with premises",
+                lines(1)
+            ),
+            format!(
+                "level 2 <b>{}</b> of 3 sets lack a claim with premises",
+                lines(2)
+            ),
+            format!(
+                "level 3 <b>{}</b> of 1 sets lack a claim with premises",
+                lines(3)
+            ),
         ],
         "each count is the number of lines that level --check prints for its level"
     );
     assert_eq!(
         counted(&after, 2),
-        "level 2 <b>0</b> of 3 sets lack a claim"
+        "level 2 <b>0</b> of 3 sets lack a claim with premises"
     );
     assert_eq!(
         counted(&after, 3),
-        "level 3 <b>1</b> of 1 sets lack a claim"
+        "level 3 <b>1</b> of 1 sets lack a claim with premises"
     );
     assert!(
         after.contains("libexec/praxis/level\" --store ") && after.contains(" 1 2 3</code>"),
@@ -154,7 +163,7 @@ fn the_levels_page_counts_the_sets_that_level_check_lists() {
     );
     assert_eq!(
         counted(&typed, 4),
-        "level 4 <b>0</b> of 0 sets lack a claim",
+        "level 4 <b>0</b> of 0 sets lack a claim with premises",
         "a level typed in has its row"
     );
     assert!(
@@ -757,6 +766,13 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
             && !graph.contains("<code>claim</code>")
             && !graph.contains("class=\"k rule"),
         "the graph's panel and key say the tracker's words: {graph}"
+    );
+    assert!(
+        graph.contains("<h3>Event 6 of 6</h3>")
+            && graph.contains("signed by the account ")
+            && graph.contains("Trust: the assignees and the accounts of the named view")
+            && themed(&made, "/levels").contains(" sets lack a check"),
+        "the panels and the levels say the tracker's words: {graph}"
     );
     let raw_graph = page(&made, "/log");
     assert!(
