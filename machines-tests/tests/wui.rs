@@ -671,13 +671,28 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
     let graph = themed(&made, "/graph");
     [(1, 2), (2, 1), (3, 1)].iter().for_each(|(n, column)| {
         assert!(
-            graph.contains(&format!(
-                "{} class=\"card\" style=\"grid-column:{column};grid-row:",
-                ticket(*n)
-            )),
+            graph
+                .split(&format!("style=\"grid-column:{column};grid-row:"))
+                .skip(1)
+                .filter_map(|rest| rest.split_once("</article>"))
+                .any(|(slot, _)| slot.contains(&format!("{} class=\"px\"", ticket(*n)))),
             "px-{n} is in column {column} of the graph, to the right of the tickets that it depends on: {graph}"
         );
     });
+    let cards = |page: &str| -> Vec<String> {
+        page.split("<article class=\"job\">")
+            .skip(1)
+            .filter_map(|rest| rest.split_once("</article>"))
+            .map(|(card, _)| card.to_owned())
+            .collect::<std::collections::BTreeSet<String>>()
+            .into_iter()
+            .collect()
+    };
+    assert_eq!(
+        cards(&graph),
+        cards(&board),
+        "the graph draws each ticket as the card that the board draws"
+    );
     assert!(
         graph.matches("<path vector-effect").count() == 2 && graph.contains("1 of 3 done"),
         "the graph draws a line from each ticket to the ticket that depends on it, and counts the done: {graph}"

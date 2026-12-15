@@ -13,8 +13,6 @@
 .track { overflow-x: auto; margin-bottom: calc(2 * var(--u)); }
 .track > .head { margin-bottom: var(--u); }
 .chart { position: relative; display: grid; width: max-content; }
-.chart .card { padding-top: 0; padding-bottom: 0; padding-left: 1ch; padding-right: 1ch; overflow: hidden; }
-.chart .card .head { flex-wrap: nowrap; white-space: nowrap; }
 @media (max-width: 900px) {
   .issue, .branch { grid-template-columns: minmax(0, 1fr); }
 }

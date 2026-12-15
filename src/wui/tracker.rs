@@ -269,9 +269,12 @@ fn card(scene: &Scene<'_>, id: &str) -> AnyView {
     view! {
         <article class="job">
             <div class="head">
-                <a class="px" href=to(href(scene, id))>
-                    {crate::label(read, id)}
-                </a>
+                <span class="flags">
+                    <a class="px" href=to(href(scene, id))>
+                        {crate::label(read, id)}
+                    </a>
+                    {badge(status(read, id))}
+                </span>
                 <span class="machines">{chips(scene, id)}</span>
             </div>
             <a class="text" href=to(href(scene, id))>
@@ -721,7 +724,7 @@ fn sheet(
     )
 }
 
-const CARD: (usize, usize) = (14, 3);
+const CARD: (usize, usize) = (14, 7);
 const GAP: (usize, usize) = (3, 1);
 const FINE: usize = 4;
 
@@ -811,7 +814,7 @@ fn chart(scene: &Scene<'_>, group: &BTreeSet<String>, tops: &[&String]) -> AnyVi
             rows.get(id).copied().unwrap_or(0),
         )
     };
-    let (wide, tall) = (CARD.0 + GAP.0, CARD.1 + GAP.1);
+    let (wide, tall, line) = (CARD.0 + GAP.0, CARD.1 + GAP.1, FINE * 3 / 2);
     let columns = ranks.values().max().map_or(1, |rank| rank + 1);
     let cards: Vec<AnyView> = read
         .order
@@ -820,18 +823,12 @@ fn chart(scene: &Scene<'_>, group: &BTreeSet<String>, tops: &[&String]) -> AnyVi
         .map(|id| {
             let (column, row) = at(id);
             view! {
-                <a
-                    class="card"
-                    href=to(href(scene, id))
-                    style=format!("grid-column:{};grid-row:{}", column + 1, row + 1)
-                >
-                    <span class="head">
-                        <span class="px">{crate::label(read, id)}</span>
-                        {badge(status(read, id))}
-                        {flags(read, id)}
-                    </span>
-                    <span class="text">{said(read, id)}</span>
-                </a>
+                <div style=format!(
+                    "grid-column:{};grid-row:{};max-height:calc({} * var(--u));overflow:hidden",
+                    column + 1,
+                    row + 1,
+                    CARD.1,
+                )>{card(scene, id)}</div>
             }
             .into_any()
         })
@@ -840,7 +837,7 @@ fn chart(scene: &Scene<'_>, group: &BTreeSet<String>, tops: &[&String]) -> AnyVi
         .iter()
         .flat_map(|(id, needs)| {
             let (column, row) = at(id);
-            let (x, y) = (column * wide * FINE, row * tall * FINE + CARD.1 * FINE / 2);
+            let (x, y) = (column * wide * FINE, row * tall * FINE + line);
             needs.iter().enumerate().flat_map(move |(nth, parts)| {
                 let turn = x.saturating_sub(GAP.0 * FINE * (nth + 1) / (needs.len() + 1));
                 parts.iter().map(move |part| {
@@ -856,7 +853,7 @@ fn chart(scene: &Scene<'_>, group: &BTreeSet<String>, tops: &[&String]) -> AnyVi
                             d=format!(
                                 "M{} {}H{turn}V{y}H{x}",
                                 (from * wide + CARD.0) * FINE,
-                                level * tall * FINE + CARD.1 * FINE / 2,
+                                level * tall * FINE + line,
                             )
                         />
                     }

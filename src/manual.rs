@@ -69,7 +69,8 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          stands for. With --theme NAME=DIR, only the pages of the store that --store DIR names \
          take the theme, and that theme prevails there over a theme given to every store. The \
          menu of stores links to the same tab of a store whose theme has that tab, and \
-         otherwise to the store's first page. The theme tracker shows the store as a tracker: a ticket is a current claim \
+         otherwise to the store's first page. On any page, the key v opens the next tab and V \
+         the one before. The theme tracker shows the store as a tracker: a ticket is a current claim \
          without premises; the board sorts each ticket into one of the lanes Blocked, To do, In \
          progress, Failed, and Done; the breakdown lists each ticket above the tickets that it \
          depends on; the graph draws each ticket to the right of the tickets that it depends \
