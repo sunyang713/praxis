@@ -56,6 +56,7 @@ const COUNTS: [(&str, &str); 8] = [
 ];
 
 struct Theme {
+    name: &'static str,
     tabs: &'static [(&'static str, [&'static str; 2], &'static str)],
     tiles: &'static [(&'static str, &'static str)],
     search: &'static str,
@@ -64,6 +65,7 @@ struct Theme {
 }
 
 const RAW: Theme = Theme {
+    name: "raw",
     tabs: &[
         ("/", ["list", "claim"], "claims"),
         ("/source", ["sources", "sources"], "sources"),
@@ -77,7 +79,19 @@ const RAW: Theme = Theme {
     page: raw,
 };
 
-const THEMES: [(&str, &Theme); 1] = [("tracker", &tracker::THEME)];
+const THEMES: [&Theme; 2] = [&RAW, &tracker::THEME];
+
+fn themed(name: &str) -> Result<&'static Theme, String> {
+    THEMES
+        .into_iter()
+        .find(|theme| theme.name == name)
+        .ok_or_else(|| {
+            format!(
+                "no theme {name}; name one of: {}",
+                THEMES.map(|theme| theme.name).join(", ")
+            )
+        })
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Change {
@@ -108,15 +122,17 @@ enum Reply {
     Events,
 }
 
+#[derive(Clone)]
 struct Served {
     store: PathBuf,
     home: PathBuf,
     me: Result<crate::Person, String>,
     hosts: [String; 2],
-    stores: Arc<Vec<(PathBuf, u16, &'static Theme)>>,
+    stores: Arc<Vec<(String, PathBuf, &'static Theme)>>,
     kept: Sender<Kept>,
     view: String,
     theme: &'static Theme,
+    chosen: Vec<(&'static str, String)>,
 }
 
 enum Kept {
@@ -271,16 +287,7 @@ pub fn main(args: &[String]) -> ExitCode {
                     .map_or((asked.as_str(), None), |(name, dir)| {
                         (name, Some(start.join(dir)))
                     });
-                let theme = THEMES
-                    .iter()
-                    .find(|(known, _)| *known == name)
-                    .map(|(_, theme)| *theme)
-                    .ok_or_else(|| {
-                        format!(
-                            "--theme: no theme {name}; name one of: {}",
-                            THEMES.map(|(known, _)| known).join(", ")
-                        )
-                    })?;
+                let theme = themed(name).map_err(|e| format!("--theme: {e}"))?;
                 match &folder {
                     Some(folder) if !chosen.iter().any(|(_, store)| store == folder) => {
                         Err(format!(
@@ -315,99 +322,77 @@ pub fn main(args: &[String]) -> ExitCode {
                 println!("praxis wui: wrote {}", start.join(out).display());
             });
         }
-        let folders: Vec<(PathBuf, &'static Theme)> = chosen
-            .into_iter()
-            .zip(themes)
-            .map(|((_, folder), theme)| (folder, theme))
-            .collect();
-        if let Some(target) = &options.page {
-            let [(store, theme)] = folders.as_slice() else {
-                return Err("--page prints a page of one store: name one --store".into());
-            };
-            let served = Served {
-                store: store.clone(),
-                me: me(),
-                hosts: [String::new(), String::new()],
-                home: home.clone(),
-                stores: Arc::new(vec![(store.clone(), 0, *theme)]),
-                kept: keeper(),
-                view,
-                theme,
-            };
-            return match reply(&served, target) {
-                Reply::Page {
-                    status: "200 OK",
-                    body,
-                    ..
-                } => Ok(std::io::stdout().write_all(&body)?),
-                Reply::Page { status, body, .. } => {
-                    Err(format!("{target}: {status}\n{}", String::from_utf8_lossy(&body)).into())
-                }
-                Reply::Events => Err(format!("{target} is a stream of events, not a page").into()),
-            };
-        }
-        let listeners = folders
-            .iter()
-            .zip(0u16..)
-            .map(|(_, offset)| {
-                let port = if first == 0 {
-                    0
-                } else {
-                    first
-                        .checked_add(offset)
-                        .ok_or("--port: too large for this many stores")?
-                };
-                Ok(TcpListener::bind(("127.0.0.1", port))?)
-            })
-            .collect::<Result<Vec<TcpListener>, Box<dyn Error>>>()?;
-        let stores = Arc::new(
-            folders
+        let stores: Arc<Vec<(String, PathBuf, &'static Theme)>> = Arc::new(
+            chosen
                 .into_iter()
-                .zip(
-                    listeners
-                        .iter()
-                        .map(|listener| listener.local_addr().map(|address| address.port())),
-                )
-                .map(|((folder, theme), port)| Ok((folder, port?, theme)))
-                .collect::<Result<Vec<(PathBuf, u16, &'static Theme)>, Box<dyn Error>>>()?,
+                .zip(themes)
+                .map(|((name, folder), theme)| (name, folder, theme))
+                .collect(),
         );
-        let servers: Vec<thread::JoinHandle<()>> = listeners
-            .into_iter()
-            .zip(stores.iter())
-            .map(|(listener, (store, port, theme))| {
-                let served = Arc::new(Served {
+        let serving = |hosts: [String; 2]| -> Vec<Served> {
+            stores
+                .iter()
+                .map(|(_, store, theme)| Served {
                     store: store.clone(),
                     me: me(),
-                    hosts: [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
+                    hosts: hosts.clone(),
                     home: home.clone(),
                     stores: Arc::clone(&stores),
                     kept: keeper(),
                     view: view.clone(),
                     theme,
-                });
-                println!(
-                    "praxis wui: {} at http://127.0.0.1:{port}/",
-                    store.display()
-                );
-                thread::spawn(move || {
-                    listener.incoming().for_each(|stream| match stream {
-                        Ok(stream) => {
-                            let served = Arc::clone(&served);
-                            thread::spawn(move || {
-                                answer(&served, &stream)
-                                    .unwrap_or_else(|e| eprintln!("praxis wui: {e}"));
-                            });
-                        }
-                        Err(e) => eprintln!("praxis wui: {e}"),
-                    });
+                    chosen: Vec::new(),
                 })
-            })
-            .collect();
-        servers.into_iter().try_for_each(|server| {
-            server
-                .join()
-                .map_err(|_| "a server's thread panicked".into())
-        })
+                .collect()
+        };
+        let names: BTreeSet<&String> = stores.iter().map(|(name, ..)| name).collect();
+        if names.len() != stores.len() {
+            return Err("two stores have the same folder name; rename one".into());
+        }
+        if let Some(target) = &options.page {
+            let all = serving([String::new(), String::new()]);
+            return match picked(&all, target).map(|served| reply(&served, target)) {
+                Ok(Reply::Page {
+                    status: "200 OK",
+                    body,
+                    ..
+                }) => Ok(std::io::stdout().write_all(&body)?),
+                Ok(Reply::Page { status, body, .. }) => {
+                    Err(format!("{target}: {status}\n{}", String::from_utf8_lossy(&body)).into())
+                }
+                Ok(Reply::Events) => {
+                    Err(format!("{target} is a stream of events, not a page").into())
+                }
+                Err(e) => Err(format!("{target}: {e}").into()),
+            };
+        }
+        let listener = TcpListener::bind(("127.0.0.1", first))?;
+        let port = listener.local_addr()?.port();
+        let all = Arc::new(serving([
+            format!("127.0.0.1:{port}"),
+            format!("localhost:{port}"),
+        ]));
+        stores.iter().zip(0..).for_each(|((name, store, _), at)| {
+            let asked = if at == 0 {
+                String::new()
+            } else {
+                format!("?store={}", encode(name))
+            };
+            println!(
+                "praxis wui: {} at http://127.0.0.1:{port}/{asked}",
+                store.display()
+            );
+        });
+        listener.incoming().for_each(|stream| match stream {
+            Ok(stream) => {
+                let all = Arc::clone(&all);
+                thread::spawn(move || {
+                    answer(&all, &stream).unwrap_or_else(|e| eprintln!("praxis wui: {e}"));
+                });
+            }
+            Err(e) => eprintln!("praxis wui: {e}"),
+        });
+        Ok(())
     })();
     ran.map_or_else(
         |e| {
@@ -418,7 +403,49 @@ pub fn main(args: &[String]) -> ExitCode {
     )
 }
 
-fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
+fn picked(all: &[Served], target: &str) -> Result<Served, String> {
+    let (_, params) = parsed(target);
+    let param = |name: &str| {
+        params
+            .iter()
+            .find(|(named, _)| named == name)
+            .map(|(_, value)| value.as_str())
+    };
+    let first = all.first().ok_or("no store")?;
+    let (name, served) = param("store").map_or(Ok(("", first)), |name| {
+        first
+            .stores
+            .iter()
+            .zip(all)
+            .find(|((known, ..), _)| known == name)
+            .map(|((known, ..), served)| (known.as_str(), served))
+            .ok_or_else(|| {
+                format!(
+                    "no store {name}; the stores are {}",
+                    first
+                        .stores
+                        .iter()
+                        .map(|(known, ..)| known.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            })
+    })?;
+    let theme = param("theme").map_or(Ok(served.theme), themed)?;
+    Ok(Served {
+        theme,
+        chosen: [
+            (served.store != first.store).then(|| ("store", name.to_owned())),
+            (theme.name != served.theme.name).then(|| ("theme", theme.name.to_owned())),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
+        ..served.clone()
+    })
+}
+
+fn answer(all: &[Served], stream: &TcpStream) -> Result<(), Box<dyn Error>> {
     let lines: Vec<String> = BufReader::new(stream)
         .lines()
         .map_while(Result::ok)
@@ -431,21 +458,28 @@ fn answer(served: &Served, stream: &TcpStream) -> Result<(), Box<dyn Error>> {
     let allowed = lines.iter().any(|line| {
         line.split_once(':').is_some_and(|(name, value)| {
             name.eq_ignore_ascii_case("host")
-                && served.hosts.iter().any(|host| host == value.trim())
+                && all
+                    .iter()
+                    .any(|served| served.hosts.iter().any(|host| host == value.trim()))
         })
     });
-    if allowed {
-        match reply(served, target) {
-            Reply::Page { status, kind, body } => respond(stream, status, kind, &body),
-            Reply::Events => events(served, stream),
-        }
-    } else {
-        respond(
+    match (allowed, picked(all, target)) {
+        (false, _) => respond(
             stream,
             "421 Misdirected Request",
             TEXT,
             b"praxis wui answers a request to 127.0.0.1 or localhost only\n",
-        )
+        ),
+        (true, Err(e)) => respond(
+            stream,
+            "404 Not Found",
+            TEXT,
+            format!("praxis wui: {e}\n").as_bytes(),
+        ),
+        (true, Ok(served)) => match reply(&served, target) {
+            Reply::Page { status, kind, body } => respond(stream, status, kind, &body),
+            Reply::Events => events(&served, stream),
+        },
     }
 }
 
@@ -458,9 +492,12 @@ fn drawn(served: &Served, target: &str, still: Option<(part::Still, part::Up)>) 
         hydration_context::SsrSharedContext::new_islands(),
     )))
     .with(|| {
-        if let Some((still, up)) = still {
-            provide_context(still);
-            provide_context(up);
+        match still {
+            Some((still, up)) => {
+                provide_context(still);
+                provide_context(up);
+            }
+            None => provide_context(part::Chosen(served.chosen.clone())),
         }
         (served.theme.page)(served, target)
     })
@@ -576,6 +613,7 @@ fn site(
                 kept: keeper(),
                 view: view.to_owned(),
                 theme,
+                chosen: Vec::new(),
             };
             let pages = crawl(
                 &served,
@@ -1983,19 +2021,40 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
             .into_any())
         })
         .collect::<Result<Vec<AnyView>, Box<dyn Error>>>()?;
+    let option = |words: String, href: String, on: &str| -> AnyView {
+        let (mark, checked) = if on.is_empty() {
+            ("○", "false")
+        } else {
+            ("◉", "true")
+        };
+        view! {
+            <a class=on.to_owned() href=href role="radio" aria-checked=checked>
+                <i>{mark}</i>
+                {words}
+            </a>
+        }
+        .into_any()
+    };
+    let choice = |class: &'static str, label: &'static str, options: Vec<AnyView>| -> AnyView {
+        view! {
+            <nav class=class role="radiogroup" aria-label=label>
+                <span>{label}</span>
+                {options}
+            </nav>
+        }
+        .into_any()
+    };
     let named_views: Vec<AnyView> = crate::named_views(&served.home)
         .into_iter()
         .chain([page.named_view.to_owned()])
         .collect::<BTreeSet<String>>()
         .iter()
         .map(|other| {
-            let on = if other == page.named_view { "on" } else { "" };
-            view! {
-                <a class=on href=(page.address)(other)>
-                    {part::visible(other)}
-                </a>
-            }
-            .into_any()
+            option(
+                part::visible(other),
+                part::to((page.address)(other)),
+                if other == page.named_view { "on" } else { "" },
+            )
         })
         .collect();
     let changed = (*page.toggled != Toggled::default()).then(|| {
@@ -2025,11 +2084,6 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
             |rest| format!("~/{}", rest.display()),
         )
     };
-    let short = |folder: &PathBuf| {
-        folder
-            .file_name()
-            .map_or_else(|| named(folder), |name| name.to_string_lossy().into_owned())
-    };
     let still = use_context::<part::Still>();
     let up = use_context::<part::Up>().map_or_else(String::new, |up| up.0);
     let tab = |theme: &Theme| {
@@ -2039,36 +2093,34 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
             .find(|(path, ..)| *path == here)
             .map_or("/", |(path, ..)| *path)
     };
+    let address = |path: &str, store: &str, theme: &str| {
+        format!(
+            "{path}?view={named_q}&store={}&theme={}",
+            encode(store),
+            encode(theme)
+        )
+    };
     let store = match (&still, served.stores.as_slice()) {
         (Some(still), _) => {
-            let items: Vec<AnyView> = still
+            let options: Vec<AnyView> = still
                 .stores
                 .iter()
                 .map(|(label, folder, theme)| {
-                    let on = if *label == still.label { "on" } else { "" };
                     let within: String = part::filed(tab(theme))
                         .1
                         .iter()
                         .map(|part| format!("{part}/"))
                         .collect();
-                    view! {
-                        <a class=on href=format!("{up}../{folder}/{within}")>
-                            {part::visible(label)}
-                        </a>
-                    }
-                    .into_any()
+                    option(
+                        part::visible(label),
+                        format!("{up}../{folder}/{within}"),
+                        if *label == still.label { "on" } else { "" },
+                    )
                 })
                 .collect();
             view! {
-                <details class="named-views stores">
-                    <summary>
-                        <span>"store"</span>
-                        <b>{part::visible(&still.label)}</b>
-                    </summary>
-                    <nav aria-label="stores">
-                        {items} <a href=format!("{up}../")>"all stores"</a>
-                    </nav>
-                </details>
+                {choice("choice", "store", options)}
+                <a href=format!("{up}../")>"all stores"</a>
             }
             .into_any()
         }
@@ -2081,70 +2133,80 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
             }
             .into_any()
         }
-        (None, all) => {
-            let items: Vec<AnyView> = all
-                .iter()
-                .map(|(folder, port, theme)| {
-                    let on = if *folder == served.store { "on" } else { "" };
-                    view! {
-                        <a
-                            class=on
-                            href=format!("http://127.0.0.1:{port}{}?view={named_q}", tab(theme))
-                            title=part::visible(&named(folder))
-                        >
-                            {part::visible(&short(folder))}
-                        </a>
-                    }
-                    .into_any()
+        (None, all) => choice(
+            "choice",
+            "store",
+            all.iter()
+                .map(|(name, folder, _)| {
+                    option(
+                        part::visible(name),
+                        address(here, name, served.theme.name),
+                        if *folder == served.store { "on" } else { "" },
+                    )
                 })
-                .collect();
-            view! {
-                <details class="named-views stores">
-                    <summary title=part::visible(&named(&served.store))>
-                        <span>"store"</span>
-                        <b>{part::visible(&short(&served.store))}</b>
-                    </summary>
-                    <nav aria-label="stores">{items}</nav>
-                </details>
-            }
-            .into_any()
-        }
+                .collect(),
+        ),
     };
     let tabs: Vec<AnyView> = pages
         .iter()
         .filter(|(path, ..)| still.is_none() || *path != "/levels")
         .map(|(path, classes, words)| {
-            let on = if classes.contains(&class) { "on" } else { "" };
-            view! {
-                <a class=on href=part::to(format!("{path}?view={named_q}{keep}"))>
-                    {*words}
-                </a>
-            }
-            .into_any()
+            option(
+                (*words).to_owned(),
+                part::to(format!("{path}?view={named_q}{keep}")),
+                if classes.contains(&class) { "on" } else { "" },
+            )
         })
         .collect();
     let (icon, root, events) = match &still {
         Some(_) => (format!("{up}../mark.svg"), format!("{up}.."), None),
-        None => ("/mark.svg".to_owned(), String::new(), Some("/events")),
+        None => (
+            "/mark.svg".to_owned(),
+            String::new(),
+            Some(part::to("/events".to_owned())),
+        ),
     };
+    let themes = still.is_none().then(|| {
+        let current = served
+            .stores
+            .iter()
+            .find(|(_, folder, _)| *folder == served.store)
+            .map_or("", |(name, ..)| name.as_str());
+        choice(
+            "choice",
+            "theme",
+            THEMES
+                .iter()
+                .map(|theme| {
+                    option(
+                        theme.name.to_owned(),
+                        address(tab(theme), current, theme.name),
+                        if theme.name == served.theme.name {
+                            "on"
+                        } else {
+                            ""
+                        },
+                    )
+                })
+                .collect(),
+        )
+    });
     let asking = still.is_none().then(|| {
         view! {
-            <details class="named-views">
-                <summary title="the named view whose machines and keys the pages trust">
-                    <span>"named view"</span>
-                    <b>{named_view.clone()}</b>
-                    {changed}
-                </summary>
-                <nav aria-label="named views">{named_views}</nav>
-            </details>
+            {choice(
+                "choice named-views",
+                "named view",
+                named_views.into_iter().chain(changed.map(IntoAny::into_any)).collect(),
+            )}
             "\n"
             <form class="search" action="/" method="get">
                 <praxis_islands::Search
                     value=part::visible(page.search)
-                    named_view=named_view.clone()
+                    kept=format!("&view={named_q}{}", part::chosen())
                     placeholder=served.theme.search.to_owned()
                 />
                 <input type="hidden" name="view" value=named_view.clone()/>
+                {part::hidden()}
                 {hidden}
             </form>
         }
@@ -2177,10 +2239,9 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
                         <span class="mark dark" inner_html=MARK_DARK></span>
                         "Praxis"
                     </a>
-                    <nav class="tabs" aria-label="tabs">
-                        {tabs}
-                    </nav>
                     {store}
+                    {themes}
+                    {choice("tabs choice", "rendering", tabs)}
                     "\n"
                     {asking}
                 </header>

@@ -81,9 +81,10 @@ fn the_manual_of_praxis_wui_names_the_levels_page_and_the_named_view_in_the_addr
         "With --site DIR",
         "With --theme NAME",
         "the lanes Blocked, To do, In progress, Failed, and Done",
-        "a menu at the top of each page links to the same page of each other store",
+        "it serves every store at the one port that --port names",
+        "a click on one choice changes it and keeps the other three",
         "the claims, the sources, the graph, the work, and the levels",
-        "as ?view=NAME",
+        "such as ?store=NAME&theme=NAME&view=NAME",
         "The levels' page offers levels 1, 2, and 3 and any level typed in",
         "the page itself writes nothing",
         "With --page TARGET",
@@ -147,7 +148,7 @@ fn the_levels_page_counts_the_sets_that_level_check_lists() {
         "with no level chosen, the page chooses level 2"
     );
     assert!(
-        first.contains(r#"<nav aria-label="tabs" class="tabs">"#)
+        first.contains(r#"<nav role="radiogroup" aria-label="rendering" class="tabs choice">"#)
             && first.contains(r#"href="/levels?view=default""#),
         "the row of tabs leads to the levels"
     );
@@ -224,7 +225,7 @@ fn praxis_wui_site_writes_a_file_for_each_page_that_a_page_links_to() {
         "each page loads the islands from the site's folder, by a path from the page"
     );
     assert!(
-        claims.contains("<b>praxis-wui-site</b>"),
+        claims.contains("<i>◉</i>praxis-wui-site</a>"),
         "a page names its store by the folder's name: {claims}"
     );
     [
@@ -722,7 +723,7 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
     assert!(
         String::from_utf8(unknown.stderr)
             .unwrap()
-            .contains("--theme: no theme kanban; name one of: tracker"),
+            .contains("--theme: no theme kanban; name one of: raw, tracker"),
         "the error names the themes"
     );
     let missing = ran(
@@ -731,6 +732,93 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
         &["wui", "--theme", "tracker", "--page", "/log"],
     );
     assert_eq!(missing.status.code(), Some(1), "{missing:?}");
+}
+
+#[test]
+fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
+    let made = scratch("praxis-wui-choices", &std::env::var_os("PATH").unwrap());
+    ["tracker", "fleet"].iter().for_each(|name| {
+        let store = made.home.join(name).join(".praxis");
+        std::fs::create_dir_all(&store).unwrap();
+        std::fs::copy(
+            format!("../examples/{name}/.praxis/praxis.db"),
+            store.join("praxis.db"),
+        )
+        .unwrap();
+    });
+    let view = std::fs::canonicalize("../examples/view").unwrap();
+    let asked = |target: &str| {
+        ran(
+            &made,
+            "praxis",
+            &[
+                "wui",
+                "--store",
+                "fleet",
+                "--store",
+                "tracker",
+                "--theme",
+                "tracker=tracker",
+                "--view",
+                view.to_str().unwrap(),
+                "--page",
+                target,
+            ],
+        )
+    };
+    let page = |target: &str| {
+        let printed = asked(target);
+        assert!(printed.status.success(), "--page {target}: {printed:?}");
+        String::from_utf8(printed.stdout).unwrap()
+    };
+    let first = page("/");
+    assert!(
+        first.contains(r#"href="/log?view=view""#)
+            && first.contains(r#"class="on"><i>◉</i>fleet</a>"#)
+            && first.contains(r#"class="on"><i>◉</i>raw</a>"#),
+        "a page whose address names no store and no theme shows the first store in the theme that --theme gave it, and its links name neither: {first}"
+    );
+    assert!(
+        first.contains(r#"href="/?view=view&amp;store=tracker&amp;theme=raw""#)
+            && first.contains(r#"href="/?view=view&amp;store=fleet&amp;theme=tracker""#),
+        "a choice of another store keeps the theme, and a choice of another theme keeps the store: {first}"
+    );
+    let tracker = page("/?store=tracker");
+    assert!(
+        tracker.contains(r#"href="/breakdown?view=view&amp;store=tracker""#)
+            && tracker.contains(r#"class="on"><i>◉</i>tracker</a>"#),
+        "a store opens in the theme that --theme gave it, and each link keeps the store: {tracker}"
+    );
+    let raw = page("/?store=tracker&theme=raw");
+    assert!(
+        raw.contains(r#"href="/log?view=view&amp;store=tracker&amp;theme=raw""#),
+        "a theme that the address names prevails, and each link keeps it: {raw}"
+    );
+    let themed = page("/graph?theme=tracker");
+    assert!(
+        themed.contains(r#"href="/breakdown?view=view&amp;theme=tracker""#)
+            && themed.contains(r#"href="/graph?view=view&amp;store=tracker&amp;theme=tracker""#),
+        "a choice of another store keeps the rendering where the theme has it: {themed}"
+    );
+    [
+        (
+            "/?store=dinner",
+            "no store dinner; the stores are fleet, tracker",
+        ),
+        (
+            "/?theme=kanban",
+            "no theme kanban; name one of: raw, tracker",
+        ),
+    ]
+    .iter()
+    .for_each(|(target, words)| {
+        let refused = asked(target);
+        assert_eq!(refused.status.code(), Some(1), "{refused:?}");
+        assert!(
+            String::from_utf8(refused.stderr).unwrap().contains(words),
+            "--page {target} names what it lacks"
+        );
+    });
 }
 
 #[test]

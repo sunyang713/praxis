@@ -114,6 +114,7 @@ pub fn page(
                 </p>
                 <form action="/levels" method="get">
                     <input type="hidden" name="view" value=named_view.to_owned()/>
+                    {super::part::hidden()}
                     {rows}
                     <label class="level">
                         "another level "

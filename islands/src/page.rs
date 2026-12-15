@@ -4,18 +4,11 @@ use leptos::prelude::*;
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{
-    Element, Event, EventSource, HtmlInputElement, KeyboardEvent, MessageEvent, MouseEvent, Node,
+    Element, Event, EventSource, HtmlInputElement, KeyboardEvent, MessageEvent, MouseEvent,
 };
 
 fn clicked(event: &MouseEvent) -> Done {
     let page = body()?;
-    let target = event
-        .target()
-        .and_then(|target| target.dyn_into::<Node>().ok());
-    all(&page, "details.named-views[open]")
-        .iter()
-        .filter(|menu| !menu.contains(target.as_ref()))
-        .try_for_each(|menu| menu.remove_attribute("open"))?;
     match (
         one(&page, ".canvas"),
         closest(event, "a[data-claim]"),

@@ -44,22 +44,17 @@ a:hover, .order:hover { text-decoration: underline; text-decoration-color: var(-
 .text { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 
 header, .tiles, .trail, .scrub { display: flex; gap: var(--u); align-items: center; padding: var(--u); box-shadow: inset 0 -1px var(--rule); }
-header { position: sticky; top: 0; z-index: 3; background: var(--paper); }
+header { position: sticky; top: 0; z-index: 3; flex-wrap: wrap; gap: var(--u) calc(2 * var(--u)); background: var(--paper); }
 .brand { display: flex; gap: .5ch; font-weight: 600; }
 .mark svg { display: block; width: var(--u); height: var(--u); }
 .mark.dark { display: none; }
-.tabs { display: flex; gap: var(--u); }
-.tabs a.on { font-weight: 600; box-shadow: inset 0 -2px var(--ink); }
-.named-views { position: relative; }
-.named-views summary { display: flex; gap: .5ch; cursor: pointer; list-style: none; }
-.named-views summary::-webkit-details-marker { display: none; }
-.named-views summary::after { content: "▾"; }
-.named-views summary span { font-weight: 400; }
-.named-views nav, .found { position: absolute; z-index: 10; top: calc(100% + var(--u)); left: 0; display: grid; min-width: 200px;
+.choice { display: flex; flex-wrap: wrap; gap: 0 1.5ch; }
+.choice a { display: inline-flex; gap: .4ch; white-space: nowrap; }
+.choice a.on { font-weight: 600; box-shadow: inset 0 -2px var(--ink); }
+.found { position: absolute; z-index: 10; top: calc(100% + var(--u)); left: 0; display: grid; min-width: 200px;
   padding: var(--u) 0; background: var(--surface); box-shadow: inset 0 0 0 1px var(--rule); }
-.named-views nav a, .found .hit, .found .all { padding: 0 var(--u); }
-.named-views nav a:hover, .found .hit:hover, .found .hit.on { background: var(--paper); }
-.named-views nav a.on { font-weight: 600; }
+.found .hit, .found .all { padding: 0 var(--u); }
+.found .hit:hover, .found .hit.on { background: var(--paper); }
 .search { position: relative; flex: 0 1 400px; margin-left: auto; }
 .search input { width: 100%; padding: 0 .5ch; box-shadow: inset 0 0 0 1px var(--rule); }
 .found { right: 0; }

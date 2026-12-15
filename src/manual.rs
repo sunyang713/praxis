@@ -29,12 +29,14 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
         "wui",
         "[--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--page TARGET] [--site DIR] [--theme NAME[=DIR]]...",
         "Serves a store to a web browser on this computer, and prints the address to open. With \
-         --store more than once, it serves each store at an address of its own, on consecutive \
-         ports from --port, and a menu at the top of each page links to the same page of each \
-         other store. Each page shows the store in one named view, which decides what is \
-         accepted: the address names the named view, as ?view=NAME, and without it the page uses \
-         the named view default. A row of tabs at the top links to the claims, the sources, the \
-         graph, the work, and the levels. The claims' page lists the current claims without \
+         --store more than once, it serves every store at the one port that --port names. The \
+         top of each page has a row of choices for the store, for the theme, for the rendering, \
+         and for the named view: a click on one choice changes it and keeps the other three. A \
+         page's address names each choice as an argument, such as \
+         ?store=NAME&theme=NAME&view=NAME, and a page whose address names none shows the first \
+         store, in the theme that --theme gave the store, in the named view default. The named \
+         view decides what is accepted. The renderings with no theme are the claims, the \
+         sources, the graph, the work, and the levels. The claims' page lists the current claims without \
          premises, counts the claims in each state, such as accepted and contested, and has a \
          search box that takes text or a query. Every claim has one place on the map, set by its \
          premises and conclusions alone, so its place is the same in every named view. A claim's \
@@ -56,21 +58,20 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          claims with no premises that lack one of their claims, and shows the command of the \
          program level that writes the missing claims of the levels chosen; the page itself \
          writes nothing. With --page TARGET, such as --page '/levels?view=default&level=2', it \
-         serves no address: it prints the page at TARGET of the one store named, and exits 1 \
-         when that store has no such page. With --site DIR, it serves no address: it writes \
+         serves no address: it prints the page at TARGET, of the store and in the theme that \
+         TARGET names, and exits 1 when there is no such page, store, or theme. With --site DIR, it serves no address: it writes \
          the pages of every store named to DIR as files that any web server serves, one folder \
          for each store, and replaces a DIR that an earlier run wrote. The written pages name \
          each store by its folder's name, and have no search box and no panel of trust. With \
          --view, a page whose address names no named view uses the one named: a NAME is a named \
          view, and a FILE, written with a /, is a file of the lines machine HASH and key ID. \
          --site takes its view as a FILE alone, so the command names what the written pages \
-         trust. With --theme NAME, every page takes that theme's tabs, pages, and words in place \
-         of the ones above, and lists the word of this manual that each of the theme's words \
-         stands for. With --theme NAME=DIR, only the pages of the store that --store DIR names \
-         take the theme, and that theme prevails there over a theme given to every store. The \
-         menu of stores links to the same tab of a store whose theme has that tab, and \
-         otherwise to the store's first page. On any page, the key v opens the next tab and V \
-         the one before. The theme tracker shows the store as a tracker: a ticket is a current claim \
+         trust. With --theme NAME, every store opens in that theme: its pages take the theme's \
+         renderings and words in place of the ones above, and list the word of this manual that \
+         each of the theme's words stands for. The themes are raw, which is the pages above, and \
+         tracker. With --theme NAME=DIR, only the store that --store DIR names opens in the \
+         theme, and that theme prevails there over a theme given to every store. On any page, \
+         the key v opens the next rendering and V the one before. The theme tracker shows the store as a tracker: a ticket is a current claim \
          without premises; the board sorts each ticket into one of the lanes Blocked, To do, In \
          progress, Failed, and Done; the breakdown lists each ticket above the tickets that it \
          depends on; the graph draws each ticket to the right of the tickets that it depends \

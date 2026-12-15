@@ -42,6 +42,29 @@ pub struct Still {
 #[derive(Clone)]
 pub struct Up(pub String);
 
+#[derive(Clone)]
+pub struct Chosen(pub Vec<(&'static str, String)>);
+
+pub fn chosen() -> String {
+    use_context::<Chosen>()
+        .map(|chosen| chosen.0)
+        .unwrap_or_default()
+        .iter()
+        .map(|(name, value)| format!("&{name}={}", super::encode(value)))
+        .collect()
+}
+
+pub fn hidden() -> Vec<AnyView> {
+    use_context::<Chosen>()
+        .map(|chosen| chosen.0)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(name, value)| {
+            view! { <input type="hidden" name=name value=visible(&value)/> }.into_any()
+        })
+        .collect()
+}
+
 pub fn safe(text: &str) -> String {
     text.bytes()
         .map(|byte| {
@@ -111,7 +134,12 @@ pub fn to(target: String) -> String {
                 },
             )
         }
-        (Some(_) | None, _) => target,
+        (Some(_), false) => target,
+        (None, _) => match (chosen(), target.contains('?')) {
+            (args, _) if args.is_empty() => target,
+            (args, true) => format!("{target}{args}"),
+            (args, false) => format!("{target}?{}", args.trim_start_matches('&')),
+        },
     }
 }
 

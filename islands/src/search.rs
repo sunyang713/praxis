@@ -20,12 +20,10 @@ struct Found {
     all: Option<String>,
 }
 
-async fn suggested(text: &str, named_view: &str) -> Result<Found, JsValue> {
-    let encode = |part: &str| String::from(js_sys::encode_uri_component(part));
+async fn suggested(text: &str, kept: &str) -> Result<Found, JsValue> {
     let response: Response = JsFuture::from(window().fetch_with_str(&format!(
-        "/?q={}&view={}",
-        encode(text),
-        encode(named_view)
+        "/?q={}{kept}",
+        String::from(js_sys::encode_uri_component(text)),
     )))
     .await?
     .dyn_into()?;
@@ -77,12 +75,12 @@ fn open(href: &str) -> Done {
 }
 
 #[island]
-pub fn Search(value: String, named_view: String, placeholder: String) -> impl IntoView {
+pub fn Search(value: String, kept: String, placeholder: String) -> impl IntoView {
     let found = RwSignal::new(Found::default());
     let on = RwSignal::new(0usize);
     let timer = RwSignal::new(None::<TimeoutHandle>);
     let input = NodeRef::<leptos::html::Input>::new();
-    let named_view = StoredValue::new(named_view);
+    let kept = StoredValue::new(kept);
     let typed = move || {
         input
             .get_untracked()
@@ -96,7 +94,7 @@ pub fn Search(value: String, named_view: String, placeholder: String) -> impl In
     };
     let suggest = move || match typed() {
         Some(text) if !text.is_empty() => spawn_local(async move {
-            let shown = suggested(&text, &named_view.get_value())
+            let shown = suggested(&text, &kept.get_value())
                 .await
                 .unwrap_or_else(|e| Found {
                     hits: Vec::new(),

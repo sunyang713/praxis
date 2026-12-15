@@ -172,7 +172,10 @@ pub fn page(
         (None, _) => None,
         (Some(_), Scope::All) => Some(
             view! {
-                <a class="toggle" href=format!("/work?view={named_q}{keep}&mine=1")>
+                <a
+                    class="toggle"
+                    href=super::part::to(format!("/work?view={named_q}{keep}&mine=1"))
+                >
                     "Only the work of your machine"
                 </a>
             }
@@ -180,7 +183,7 @@ pub fn page(
         ),
         (Some(_), Scope::Mine) => Some(
             view! {
-                <a class="toggle" href=format!("/work?view={named_q}{keep}")>
+                <a class="toggle" href=super::part::to(format!("/work?view={named_q}{keep}"))>
                     "All the work"
                 </a>
             }

@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 use std::error::Error;
 
 pub const THEME: Theme = Theme {
+    name: "tracker",
     tabs: &[
         ("/", ["tickets", "ticket"], "Board"),
         ("/breakdown", ["breakdown", "breakdown"], "Breakdown"),
@@ -322,7 +323,7 @@ fn board(scene: &Scene<'_>, only: Option<&str>) -> AnyView {
             None => ("&mine=1", "Only your tickets"),
         };
         view! {
-            <a class="toggle" href=format!("/?view={}{mine}", scene.named_q)>
+            <a class="toggle" href=to(format!("/?view={}{mine}", scene.named_q))>
                 {words}
             </a>
         }
