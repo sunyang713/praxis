@@ -264,13 +264,19 @@ section.levels .level { display: flex; gap: 1ch; align-items: center; height: va
 section.levels input { accent-color: var(--ink); }
 section.levels input[type=number] { width: 8ch; padding: 0 .5ch; box-shadow: inset 0 0 0 1px var(--rule); }
 section.levels pre { padding: var(--u); white-space: pre-wrap; word-break: break-all; background: var(--surface); box-shadow: inset 0 0 0 1px var(--rule); }
-.failed { padding: calc(2 * var(--u)); }
-.failed pre { white-space: pre-wrap; }
+main.failed { padding: calc(2 * var(--u)); }
+main.failed pre { white-space: pre-wrap; }
 
 @media (max-width: 1200px) { body:has(main > .inspector) main { grid-template-columns: minmax(0, 1fr) 320px; } }
+@media (max-width: 900px), (max-height: 600px) {
+  body:has(main > .inspector) { display: block; height: auto; overflow: visible; }
+  body:has(main > .inspector) main { grid-template-columns: 1fr; grid-template-rows: auto auto; }
+  .drawing:has(.canvas) .canvas { flex: 0 0 auto; height: calc(20 * var(--u)); }
+  .inspector { box-shadow: inset 0 1px var(--rule); }
+  header { position: static; flex-wrap: wrap; }
+  header > .choice, header > .named-views { min-width: auto; }
+}
 @media (max-width: 900px) {
-  body:has(main > .inspector) main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
-  .inspector { max-height: 40vh; box-shadow: inset 0 1px var(--rule); }
   .item, .beside { grid-template-columns: 1fr; }
   .document { position: static; max-height: none; }
 }
