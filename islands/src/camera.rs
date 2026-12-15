@@ -36,29 +36,6 @@ fn middle(b: Rect) -> (f64, f64) {
     (b.x + b.w / 2.0, b.y + b.h / 2.0)
 }
 
-fn rim(b: Rect, (tx, ty): (f64, f64)) -> (f64, f64) {
-    let (cx, cy) = middle(b);
-    let (dx, dy) = (tx - cx, ty - cy);
-    let across = |half: f64, delta: f64| {
-        if delta == 0.0 {
-            f64::INFINITY
-        } else {
-            half / delta.abs()
-        }
-    };
-    let t = across(b.w / 2.0, dx).min(across(b.h / 2.0, dy)).min(1.0);
-    (cx + dx * t, cy + dy * t)
-}
-
-pub fn segment(a: Rect, b: Rect) -> String {
-    let ((x1, y1), (x2, y2)) = match (b.y > a.y + a.h, a.y > b.y + b.h) {
-        (true, _) => ((a.x + a.w / 2.0, a.y + a.h), (b.x + b.w / 2.0, b.y)),
-        (false, true) => ((a.x + a.w / 2.0, a.y), (b.x + b.w / 2.0, b.y + b.h)),
-        (false, false) => (rim(a, middle(b)), rim(b, middle(a))),
-    };
-    format!("M{x1} {y1} L{x2} {y2}")
-}
-
 fn bounds(boxes: &[Rect]) -> Bounds {
     Bounds {
         left: boxes.iter().map(|b| b.x).fold(f64::INFINITY, f64::min),
@@ -79,21 +56,20 @@ fn fit(around: &Bounds, room: (f64, f64)) -> f64 {
         .min((room.1 - 2.0 * PAD) / (around.bottom - around.top))
 }
 
-pub fn frame(boxes: &[Rect], focus: Rect, room: (f64, f64)) -> Camera {
+pub fn over(boxes: &[Rect], focus: Rect, room: (f64, f64), s: f64) -> Camera {
     let around = bounds(boxes);
-    let s = clamp(FAR, 1.0, fit(&around, room));
-    let reach = ((room.0 / 2.0 - PAD) / s, (room.1 / 2.0 - PAD) / s);
+    let (x, y) = middle(focus);
+    let within = |low: f64, high: f64, half: f64, at: f64| {
+        let (first, last) = (low - PAD / s + half, high + PAD / s - half);
+        if first > last {
+            f64::midpoint(low, high)
+        } else {
+            clamp(first, last, at)
+        }
+    };
     Camera {
-        x: clamp(
-            focus.x + focus.w - reach.0,
-            focus.x + reach.0,
-            f64::midpoint(around.left, around.right),
-        ),
-        y: clamp(
-            focus.y + focus.h - reach.1,
-            focus.y + reach.1,
-            f64::midpoint(around.top, around.bottom),
-        ),
+        x: within(around.left, around.right, room.0 / 2.0 / s, x),
+        y: within(around.top, around.bottom, room.1 / 2.0 / s, y),
         s,
     }
 }

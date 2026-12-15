@@ -5,7 +5,7 @@ use leptos::task::spawn_local;
 use std::time::Duration;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
-use web_sys::{CustomEvent, CustomEventInit, DomParser, Response, SupportedType};
+use web_sys::{DomParser, Response, SupportedType};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Hit {
@@ -60,17 +60,14 @@ async fn suggested(text: &str, kept: &str) -> Result<Found, JsValue> {
 }
 
 fn open(href: &str) -> Done {
-    if one(&body()?, ".canvas").is_some() {
-        let detail = CustomEventInit::new();
-        detail.set_detail(&JsValue::from_str(href));
-        window()
-            .dispatch_event(&*CustomEvent::new_with_event_init_dict(
-                "praxis-go",
-                &detail,
-            )?)
-            .map(|_| ())
-    } else {
-        window().location().assign(href)
+    let list = web_sys::Url::new_with_base("/", &window().location().href()?)?;
+    let hit = web_sys::Url::new_with_base(href, &list.href())?;
+    match (
+        one(&body()?, ".inspector .focus"),
+        hit.search_params().get("focus"),
+    ) {
+        (Some(_), Some(focus)) => crate::page::onto(&focus),
+        _ => window().location().assign(&hit.href()),
     }
 }
 

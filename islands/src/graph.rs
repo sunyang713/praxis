@@ -1,21 +1,19 @@
 use crate::camera::{self, Camera, Flight, MOVE};
 use crate::dom::{
-    Done, Rect, all, animate, body, classed, data, find, now, one, rect, report, room, span, styled,
+    Done, Rect, all, animate, body, classed, data, fetched, find, now, one, rect, report, room,
+    span, styled,
 };
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use std::collections::{BTreeMap, BTreeSet};
-use std::rc::Rc;
 use std::time::Duration;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
-use web_sys::{
-    Animation, Document, DomParser, Element, HtmlElement, HtmlInputElement, Node, Response,
-    SupportedType, Url,
-};
+use web_sys::{Animation, Element, HtmlElement, HtmlInputElement, Node, Url};
 
 const EASE: &str = "cubic-bezier(.62, 0, .22, 1)";
 const FADE: &str = r#"[{"opacity":0},{"opacity":1}]"#;
+const LEAVE: f64 = 350.0;
 const SWAPPED: [&str; 9] = [
     "header .brand",
     "header .stores",
@@ -25,15 +23,9 @@ const SWAPPED: [&str; 9] = [
     ".tiles",
     ".trail",
     ".inspector",
-    "main > .strip",
+    ".strip",
 ];
 const TOUCHED: [&str; 4] = ["header .named-views", ".tiles", ".inspector", ".scrub .at"];
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Mode {
-    Claim,
-    Log,
-}
 
 #[derive(Clone, Copy, Debug)]
 pub enum Entry {
@@ -73,17 +65,7 @@ pub struct State {
     pub drawn: RwSignal<String>,
     pub drawing: RwSignal<String>,
     pub playing: RwSignal<Playing>,
-}
-
-pub fn mode() -> Mode {
-    if document()
-        .body()
-        .is_some_and(|page| page.class_list().contains("log"))
-    {
-        Mode::Log
-    } else {
-        Mode::Claim
-    }
+    pub aimed: RwSignal<String>,
 }
 
 pub fn stage() -> Result<(Element, Element), JsValue> {
@@ -92,24 +74,24 @@ pub fn stage() -> Result<(Element, Element), JsValue> {
     Ok((canvas, plane))
 }
 
-fn boxes(plane: &Element, selector: &str) -> Vec<Rect> {
-    all(plane, selector).iter().map(rect).collect()
+fn boxes(plane: &Element) -> Vec<Rect> {
+    all(plane, ".spot").iter().map(rect).collect()
 }
 
 pub fn whole(canvas: &Element, plane: &Element) -> Camera {
     let size = rect(plane);
-    camera::whole(&boxes(plane, ".spot"), (size.w, size.h), room(canvas))
+    camera::whole(&boxes(plane), (size.w, size.h), room(canvas))
 }
 
-pub fn home(canvas: &Element, plane: &Element) -> Camera {
-    match mode() {
-        Mode::Log => whole(canvas, plane),
-        Mode::Claim => camera::frame(
-            &boxes(plane, ".node:not(.ghost)"),
-            one(plane, "[data-focus]").map_or_else(Rect::default, |focus| rect(&focus)),
+pub fn aim(state: State, canvas: &Element, plane: &Element) -> Option<Camera> {
+    one(plane, ".spot.focus").map(|focus| {
+        camera::over(
+            &boxes(plane),
+            rect(&focus),
             room(canvas),
-        ),
-    }
+            state.camera.get_untracked().s,
+        )
+    })
 }
 
 pub fn show(at: Camera) -> Done {
@@ -153,37 +135,7 @@ pub fn fly(state: State, canvas: &Element, to: Camera) {
     request_animation_frame(move || glide(state, flight, start, token));
 }
 
-fn trace(wires: Rc<Vec<(Element, Element, Element)>>, until: f64) {
-    report(
-        wires.iter().try_for_each(|(line, a, b)| {
-            line.set_attribute("d", &camera::segment(rect(a), rect(b)))
-        }),
-    );
-    if now() < until {
-        request_animation_frame(move || trace(wires, until));
-    }
-}
-
-pub fn follow(plane: &Element, until: f64) {
-    let end = |line: &Element, name: &str| {
-        one(plane, &format!(".node[data-key=\"{}\"]", data(line, name)))
-    };
-    trace(
-        Rc::new(
-            all(plane, ".line")
-                .into_iter()
-                .filter_map(|line| {
-                    let a = end(&line, "a")?;
-                    let b = end(&line, "b")?;
-                    Some((line, a, b))
-                })
-                .collect(),
-        ),
-        until,
-    );
-}
-
-pub fn appear(node: &Element, delay: f64) -> Done {
+fn appear(node: &Element, delay: f64) -> Done {
     animate(
         node,
         r#"[{"opacity":0,"transform":"scale(.8)"},{"opacity":1,"transform":"scale(1)"}]"#,
@@ -196,7 +148,7 @@ pub fn appear(node: &Element, delay: f64) -> Done {
     .map(|_| ())
 }
 
-pub fn fade(node: &Element, delay: f64) -> Done {
+fn fade(node: &Element, delay: f64) -> Done {
     animate(
         node,
         FADE,
@@ -233,7 +185,7 @@ fn vanish(plane: &Element, ghost: Element, from: Rect) -> Done {
         r#"[{"opacity":1,"transform":"scale(1)"},{"opacity":0,"transform":"scale(.85)"}]"#,
         &format!(
             r#"{{"duration":{},"easing":"{EASE}","fill":"forwards"}}"#,
-            span(500.0)
+            span(LEAVE)
         ),
     )?
     .finished()?;
@@ -259,26 +211,6 @@ fn adopted(from: &Element) -> Result<js_sys::Array, JsValue> {
         .iter()
         .map(|child| document().adopt_node(child))
         .collect()
-}
-
-async fn fetched(url: &str) -> Result<(Document, Element), JsValue> {
-    let response: Response = JsFuture::from(window().fetch_with_str(url))
-        .await?
-        .dyn_into()?;
-    let text = if response.ok() {
-        JsFuture::from(response.text()?).await
-    } else {
-        Err(JsValue::from_f64(f64::from(response.status())))
-    }?;
-    let next = DomParser::new()?.parse_from_string(
-        &text.as_string().unwrap_or_default(),
-        SupportedType::TextHtml,
-    )?;
-    let page = next
-        .body()
-        .map(Element::from)
-        .ok_or_else(|| JsValue::from_str("the reply has no body"))?;
-    Ok((next, page))
 }
 
 fn range() -> Option<HtmlInputElement> {
@@ -452,18 +384,11 @@ async fn visit(state: State, url: &str, entry: Entry) -> Done {
         })
         .try_for_each(|animation| animation.finish())?;
     all(&plane, ".ghost").iter().for_each(Element::remove);
-    let was: BTreeMap<String, (Element, Rect)> = all(&plane, ".node, .spot")
+    let was: BTreeMap<String, (Element, Rect)> = all(&plane, ".spot")
         .into_iter()
         .map(|node| (data(&node, "key"), (node.clone(), rect(&node))))
         .collect();
     let drawn: BTreeSet<String> = all(&plane, ".line").iter().map(wire).collect();
-    let size = |node: &Element| {
-        node.dyn_ref::<HtmlElement>().map(|node| {
-            ["width", "height"]
-                .map(|name| node.style().get_property_value(name).unwrap_or_default())
-        })
-    };
-    let sized = size(&plane) == size(&fresh);
     SWAPPED
         .iter()
         .try_for_each(|selector| swap(&page, &fresh_page, selector))?;
@@ -471,9 +396,10 @@ async fn visit(state: State, url: &str, entry: Entry) -> Done {
     page.set_class_name(&fresh_page.class_name());
     document().set_title(&next.title());
     page.set_attribute("data-last", &data(&fresh_page, "last"))?;
-    if let Some([width, height]) = size(&fresh) {
-        styled(&plane, "width", &width)?;
-        styled(&plane, "height", &height)?;
+    if let Some(sized) = fresh.dyn_ref::<HtmlElement>() {
+        ["width", "height"]
+            .iter()
+            .try_for_each(|name| styled(&plane, name, &sized.style().get_property_value(name)?))?;
     }
     plane.replace_children_with_node(&adopted(&fresh)?);
     state.spread.set(String::new());
@@ -482,40 +408,54 @@ async fn visit(state: State, url: &str, entry: Entry) -> Done {
         Entry::Push => history.push_state_with_url(&JsValue::NULL, "", Some(url)),
         Entry::Replace => history.replace_state_with_url(&JsValue::NULL, "", Some(url)),
     }?;
-    let target = home(&canvas, &plane);
-    let arrived = all(&plane, ".node, .spot");
+    let arrived = all(&plane, ".spot");
     let keys: BTreeSet<String> = arrived.iter().map(|node| data(node, "key")).collect();
+    let moved = |node: &Element| {
+        was.get(&data(node, "key"))
+            .map(|(_, from)| *from)
+            .filter(|from| *from != rect(node))
+    };
+    let leave = if was.keys().all(|key| keys.contains(key)) {
+        0.0
+    } else {
+        LEAVE
+    };
+    let enter = leave
+        + if arrived.iter().any(|node| moved(node).is_some()) {
+            MOVE
+        } else {
+            0.0
+        };
     arrived
         .iter()
-        .try_for_each(|node| match was.get(&data(node, "key")) {
-            None => appear(node, MOVE * 0.45),
-            Some((_, from)) if *from != rect(node) => animate(
+        .try_for_each(|node| match (was.get(&data(node, "key")), moved(node)) {
+            (None, _) => appear(node, enter),
+            (Some(_), Some(from)) => animate(
                 node,
-                &format!("[{},{}]", place(*from), place(rect(node))),
-                &format!(r#"{{"duration":{},"easing":"{EASE}"}}"#, span(MOVE)),
+                &format!("[{},{}]", place(from), place(rect(node))),
+                &format!(
+                    r#"{{"duration":{},"delay":{},"easing":"{EASE}","fill":"backwards"}}"#,
+                    span(MOVE),
+                    span(leave)
+                ),
             )
             .map(|_| ()),
-            Some(_) => Ok(()),
+            (Some(_), None) => Ok(()),
         })?;
-    was.into_iter()
-        .filter(|(key, _)| !keys.contains(key))
-        .try_for_each(|(_, (node, from))| vanish(&plane, node, from))?;
+    was.iter()
+        .filter(|(key, _)| !keys.contains(*key))
+        .try_for_each(|(_, (node, from))| vanish(&plane, node.clone(), *from))?;
     let fresher: Vec<Element> = all(&plane, ".line")
         .into_iter()
         .filter(|line| !drawn.contains(&wire(line)))
         .collect();
     if fresher.len() > 120 {
-        one(&plane, ".lines").map_or(Ok(()), |lines| fade(&lines, MOVE * 0.5))?;
+        one(&plane, ".lines").map_or(Ok(()), |lines| fade(&lines, enter))?;
     } else {
-        fresher.iter().try_for_each(|line| fade(line, MOVE * 0.5))?;
+        fresher.iter().try_for_each(|line| fade(line, enter))?;
     }
-    if sized {
-        fly(state, &canvas, target);
-    } else {
-        state.camera.set(target);
-    }
-    follow(&plane, now() + span(MOVE + 900.0) + 50.0);
-    scrubbing(state)
+    scrubbing(state)?;
+    crate::page::fill().await
 }
 
 pub async fn go(state: State, url: String, entry: Entry) {
@@ -558,6 +498,7 @@ async fn retouch(state: State, url: &str, at: String) -> Done {
         .history()?
         .replace_state_with_url(&JsValue::NULL, "", Some(url))?;
     state.drawn.set(at);
+    crate::page::fill().await?;
     set_timeout(
         move || report(advance(state)),
         Duration::from_secs_f64(span(150.0) / 1000.0),
@@ -571,20 +512,11 @@ pub fn sync(state: State) -> Done {
     if state.drawing.get_untracked() == drawn && at != drawn {
         let url = address(&at)?;
         state.drawing.set(at.clone());
-        match mode() {
-            Mode::Claim => spawn_local(async move {
-                go(state, url, Entry::Replace).await;
-                set_timeout(
-                    move || report(advance(state)),
-                    Duration::from_secs_f64(span(MOVE) / 1000.0),
-                );
-            }),
-            Mode::Log => spawn_local(async move {
-                if retouch(state, &url, at).await.is_err() {
-                    report(window().location().assign(&url));
-                }
-            }),
-        }
+        spawn_local(async move {
+            if retouch(state, &url, at).await.is_err() {
+                report(window().location().assign(&url));
+            }
+        });
     }
     Ok(())
 }
@@ -601,11 +533,7 @@ fn advance(state: State) -> Done {
                 number(&slider.max()),
             );
             if value < high {
-                let frames = match mode() {
-                    Mode::Log => 240.0,
-                    Mode::Claim => 60.0,
-                };
-                let stride = ((high - low) / frames).round().max(1.0);
+                let stride = ((high - low) / 240.0).round().max(1.0);
                 slider.set_value(&high.min(value + stride).to_string());
                 sync(state)
             } else {

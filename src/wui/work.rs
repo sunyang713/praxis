@@ -1,4 +1,4 @@
-use super::part::{link, said};
+use super::part::said;
 use super::{SETS, encode};
 use leptos::prelude::*;
 use praxis_core::View;
@@ -51,12 +51,6 @@ pub fn page(
 ) -> (String, AnyView) {
     let named_q = encode(named_view);
     let accepted = read.sets.get("accepted");
-    let href = |id: &str| {
-        format!(
-            "/claim/{}?view={named_q}{keep}",
-            encode(&crate::label(read, id))
-        )
-    };
     let lanes: Vec<AnyView> = LANES
         .iter()
         .map(|(set, icon, title, words)| {
@@ -128,7 +122,7 @@ pub fn page(
                                     let comma = (at > 0).then_some(", ");
                                     view! {
                                         {comma}
-                                        {link(href(premise), &crate::label(read, premise))}
+                                        {super::focus::claim(premise, &crate::label(read, premise))}
                                     }
                                     .into_any()
                                 })
@@ -137,11 +131,12 @@ pub fn page(
                         .unwrap_or_default();
                     let waits = (!missing.is_empty())
                         .then(|| view! { <p class="waits">"waits on "{missing}</p> });
+                    let label = crate::label(read, id);
                     view! {
-                        <article class="job">
+                        <article class="job" data-key=id.clone()>
                             <div class="head">
-                                <a class="px" href=super::part::to(href(id))>
-                                    {crate::label(read, id)}
+                                <a class="px" href=super::focus::on(&label) data-claim>
+                                    {label.clone()}
                                 </a>
                                 <span class="machines">{machines}</span>
                             </div>

@@ -1,1076 +1,415 @@
-use super::log::{Edge, markers, shade, stroke};
-use super::part::{badge, joined, said, visible};
+use super::part::visible;
 use super::world::World;
-use super::{badges, encode, line};
+use super::{badges, focus, line, tone};
 use leptos::prelude::*;
-use praxis_core::{Term, View, query};
+use praxis_core::View;
 use std::collections::{BTreeMap, BTreeSet};
-use std::error::Error;
 
-const WITH_CONCLUSION: &str = "(image (converse conclusion) *)";
-const TRAIL: usize = 12;
-const CARD: (i64, i64) = (240, 100);
-const FOCUS: (i64, i64) = (320, 140);
-const RULE: (i64, i64) = (132, 20);
-const RISE: i64 = 60;
-const MARGIN: i64 = 700;
-const TONES: [&str; 5] = ["accepted", "contested", "contradiction", "open", "version"];
-
-pub enum Show {
-    Standing,
-    All,
-}
+const CLAIM: (i64, i64) = (160, 20);
+const RULE: (i64, i64) = (36, 20);
+const MARGIN: i64 = 240;
+const TONES: [&str; 4] = ["accepted", "contested", "contradiction", "open"];
 
 #[derive(Clone, Copy)]
-pub struct Scene<'a> {
-    pub named_view: &'a str,
-    pub keep: &'a str,
-    pub trail: &'a [String],
-    pub me: Option<&'a str>,
-    pub show: &'a Show,
-    pub marks: &'a BTreeMap<String, (&'static str, &'static str)>,
-    pub world: &'a World,
+enum Edge {
+    Premise,
+    Conclusion,
 }
 
-enum Fold {
-    Unaccepted,
-    Nothing,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Shape {
-    Card,
-    Focus,
-    Rule,
-}
-
-#[derive(Clone)]
-struct Item {
+struct Bundle<'a> {
     key: String,
-    id: String,
-    shape: Shape,
-    caption: &'static str,
-    href: String,
+    members: Vec<&'a String>,
+    at: (i64, i64),
+    width: i64,
 }
 
-#[derive(Clone)]
-struct Node {
-    item: Item,
-    cx: i64,
-    cy: i64,
-}
-
-struct Around {
-    term: String,
-    shown: Vec<String>,
-    folded: usize,
-}
-
-fn size(shape: Shape) -> (i64, i64) {
-    match shape {
-        Shape::Card => CARD,
-        Shape::Focus => FOCUS,
-        Shape::Rule => RULE,
-    }
-}
-
-fn around(read: &View, term: String, show: &Show, fold: &Fold) -> Result<Around, Box<dyn Error>> {
-    let members = query(read, &term.parse::<Term>()?)?;
-    let few = members.len() <= super::FEW;
-    let (shown, folded): (Vec<String>, Vec<String>) =
-        members.into_iter().partition(|id| match (show, fold, few) {
-            (Show::All, ..) | (_, Fold::Nothing, _) | (_, _, true) => true,
-            (Show::Standing, Fold::Unaccepted, false) => badges(read, id)
-                .iter()
-                .any(|(set, ..)| ["accepted", "contested"].contains(set)),
-        });
-    Ok(Around {
-        term,
-        shown,
-        folded: folded.len(),
-    })
-}
-
-fn premises(read: &View, id: &str) -> Vec<String> {
-    read.claims.get(id).map_or_else(Vec::new, |entry| {
-        read.order
-            .iter()
-            .filter(|premise| entry.premises.contains(*premise))
-            .cloned()
-            .collect()
-    })
-}
-
-fn kind(tone: &'static str) -> &'static str {
-    TONES
-        .iter()
-        .find(|known| **known == tone)
-        .copied()
-        .unwrap_or("open")
-}
-
-fn bounds(node: &Node) -> (f64, f64, f64, f64) {
-    let (w, h) = size(node.item.shape);
-    let float = |value: i64| i32::try_from(value).map_or(0.0, f64::from);
-    (float(node.cx), float(node.cy), float(w), float(h))
-}
-
-fn segment(a: &Node, b: &Node) -> String {
-    super::log::straight(bounds(a), bounds(b))
-}
-
-fn drawn(
-    read: &View,
-    node: &Node,
-    changed: &BTreeMap<String, (&'static str, &'static str)>,
-    me: Option<&str>,
-    folds: &[(usize, &'static str)],
-    here: &str,
-) -> AnyView {
-    let (w, h) = size(node.item.shape);
-    let place = format!(
-        "left:{}px;top:{}px;width:{w}px;height:{h}px",
-        node.cx - w / 2,
-        node.cy - h / 2
-    );
-    let id = node.item.id.as_str();
-    let mark = changed.get(id).copied();
-    let marked = mark.map_or_else(String::new, |(class, _)| format!(" marked m-{class}"));
-    let change = mark.map(|(_, words)| view! { <span class="change">{words}</span> });
-    let key = node.item.key.clone();
-    let href = node.item.href.clone();
-    let label = crate::label(read, id);
-    let marks = badges(read, id);
-    let now = super::status(read, id, me);
-    let text = said(read, id);
-    match node.item.shape {
-        Shape::Card => {
-            let (tone, icon, words) = now;
-            let every = marks
-                .iter()
-                .map(|(_, _, words)| *words)
-                .collect::<Vec<_>>()
-                .join(", ");
-            let caption = (!node.item.caption.is_empty())
-                .then(|| view! { <span class="caption">{node.item.caption}</span> });
-            view! {
-                <a
-                    class=format!("node card {tone}{marked}")
-                    style=place
-                    href=super::part::to(href)
-                    data-claim
-                    data-key=key
-                    title=visible(&format!("{} ({every})", line(read, id)))
-                >
-                    <span class="head">
-                        <b class="px">{label}</b>
-                        <span class=format!("state {tone}")><i>{icon}</i>{words}</span>
-                        {caption}
-                        {change}
-                    </span>
-                    <span class="text">{text}</span>
-                </a>
-            }
-            .into_any()
-        }
-        Shape::Focus => {
-            let chips: Vec<AnyView> = folds
-                .iter()
-                .map(|(folded, words)| {
-                    view! {
-                        <a
-                            class="fold"
-                            href=super::part::to(format!("{here}&all=1"))
-                            title="Claims that are not accepted are hidden. Click to show them."
-                        >
-                            {format!("+{folded} {words} {label}")}
-                        </a>
-                    }
-                    .into_any()
-                })
-                .collect();
-            let shown = (!chips.is_empty()).then(|| view! { <span class="folds">{chips}</span> });
-            view! {
-                <div
-                    class=format!("node focus {}{marked}", now.0)
-                    style=place
-                    data-focus
-                    data-key=key
-                >
-                    <span class="head">
-                        <b class="px">{label}</b>
-                        {badge(now)}
-                        {change}
-                    </span>
-                    <span class="text">{text}</span>
-                    {shown}
-                </div>
-            }
-            .into_any()
-        }
-        Shape::Rule => {
-            let (glyph, not) = if read
-                .claims
-                .get(id)
-                .is_some_and(|entry| entry.conclusion.is_some())
-            {
-                ("⇒", "")
-            } else {
-                ("⊥", " not")
-            };
-            view! {
-                <a
-                    class=format!("node rule{not} {}{marked}", stroke(read, id))
-                    style=place
-                    href=super::part::to(href)
-                    data-claim
-                    data-key=key
-                    title=text
-                >
-                    <i>{marks.first().map(|mark| mark.1)}</i>
-                    <b class="px">{label}</b>
-                    <span class="glyph">{glyph}</span>
-                </a>
-            }
-            .into_any()
-        }
-    }
-}
-
-pub fn timed(
-    end: &View,
-    read: &View,
-    scene: Scene<'_>,
-    name: &str,
-    trust: AnyView,
-) -> Result<(String, AnyView), Box<dyn Error>> {
-    let Scene {
-        named_view,
-        keep,
-        trail,
-        me,
-        show,
-        marks: changed,
-        world,
-    } = scene;
-    let id = crate::named(end, name)?;
-    let entry = read
-        .claims
-        .get(&id)
-        .ok_or_else(|| format!("{name} is not yet written at this point of the log"))?;
-    let label = crate::label(end, &id);
-    let back = encode(named_view);
-    let hop = trail
-        .iter()
-        .chain([&label])
-        .skip((trail.len() + 1).saturating_sub(TRAIL))
-        .cloned()
-        .collect::<Vec<_>>()
-        .join(",");
-    let href = |to: &str| {
-        format!(
-            "/claim/{}?view={back}{keep}&trail={}",
-            encode(&crate::label(end, to)),
-            encode(&hop)
-        )
-    };
-    let here = format!(
-        "/claim/{}?view={back}{keep}&trail={}",
-        encode(&label),
-        encode(&trail.join(","))
-    );
-    let named = format!("\"{label}\"");
-    let gives_it = around(
-        read,
-        format!("(image (converse conclusion) {named})"),
-        show,
-        &Fold::Unaccepted,
-    )?;
-    let it_gives = around(
-        read,
-        format!("(intersect (image (converse premise) {named}) {WITH_CONCLUSION})"),
-        show,
-        &Fold::Unaccepted,
-    )?;
-    let nots = around(
-        read,
-        format!("(minus (image (converse premise) {named}) {WITH_CONCLUSION})"),
-        show,
-        &Fold::Unaccepted,
-    )?;
-    let own = around(
-        read,
-        format!("(image premise {named})"),
-        show,
-        &Fold::Nothing,
-    )?;
-    let concluded = around(
-        read,
-        format!("(image conclusion {named})"),
-        show,
-        &Fold::Nothing,
-    )?;
-    let earlier = around(
-        read,
-        format!("(image revises {named})"),
-        show,
-        &Fold::Nothing,
-    )?;
-    let later = around(
-        read,
-        format!("(image (converse revises) {named})"),
-        show,
-        &Fold::Nothing,
-    )?;
-    let item = |to: &str, caption: &'static str| Item {
-        key: to.to_owned(),
-        id: to.to_owned(),
-        shape: match (
-            to == id,
-            read.claims
-                .get(to)
-                .is_some_and(|entry| !entry.premises.is_empty()),
-        ) {
-            (true, _) => Shape::Focus,
-            (false, true) => Shape::Rule,
-            (false, false) => Shape::Card,
-        },
-        caption,
-        href: href(to),
-    };
-    let rules: Vec<&String> = gives_it
-        .shown
-        .iter()
-        .chain(&it_gives.shown)
-        .chain(&nots.shown)
-        .chain(std::iter::once(&id).filter(|_| !entry.premises.is_empty()))
-        .collect();
-    let folds: Vec<(usize, &'static str)> = [
-        (gives_it.folded, "conclude"),
-        (it_gives.folded, "with the premise"),
-        (nots.folded, "NOTs with the premise"),
-    ]
-    .into_iter()
-    .filter(|(folded, _)| *folded > 0)
-    .collect();
-    let listed: Vec<Item> = std::iter::once(item(&id, ""))
-        .chain(rules.iter().flat_map(|rule| {
-            std::iter::once(item(rule, ""))
-                .chain(premises(read, rule).iter().map(|premise| item(premise, "")))
-                .chain(
-                    read.claims
-                        .get(*rule)
-                        .and_then(|entry| entry.conclusion.as_deref())
-                        .map(|conclusion| item(conclusion, "")),
-                )
-                .collect::<Vec<_>>()
-        }))
-        .chain(earlier.shown.iter().map(|version| item(version, "earlier")))
-        .chain(later.shown.iter().map(|version| item(version, "later")))
-        .collect();
-    let visible_items: Vec<Item> = listed.into_iter().fold(Vec::new(), |kept, item| {
-        if kept.iter().any(|other: &Item| other.key == item.key) {
-            kept
+fn rim((cx, cy, w, h): (f64, f64, f64, f64), (tx, ty): (f64, f64)) -> (f64, f64) {
+    let (dx, dy) = (tx - cx, ty - cy);
+    let across = |half: f64, delta: f64| {
+        if delta == 0.0 {
+            f64::INFINITY
         } else {
-            kept.into_iter().chain([item]).collect()
-        }
-    });
-    let home = world.at.get(&id).copied().unwrap_or((0, 0));
-    let flows: Vec<(String, String)> = rules
-        .iter()
-        .flat_map(|rule| {
-            premises(read, rule)
-                .into_iter()
-                .map(|premise| (premise, (*rule).clone()))
-                .chain(
-                    read.claims
-                        .get(*rule)
-                        .and_then(|entry| entry.conclusion.clone())
-                        .map(|conclusion| ((*rule).clone(), conclusion)),
-                )
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    let versions: Vec<(String, String)> = earlier
-        .shown
-        .iter()
-        .map(|version| (version.clone(), id.clone()))
-        .chain(
-            later
-                .shown
-                .iter()
-                .map(|version| (id.clone(), version.clone())),
-        )
-        .collect();
-    let steps: Vec<(&String, &String, i64)> = flows
-        .iter()
-        .map(|(a, b)| (a, b, 1))
-        .chain(versions.iter().map(|(a, b)| (a, b, 0)))
-        .collect();
-    let rows: BTreeMap<String, i64> = std::iter::successors(
-        Some(BTreeMap::from([(id.clone(), 0_i64)])),
-        |rows: &BTreeMap<String, i64>| {
-            let next: BTreeMap<String, i64> =
-                steps.iter().fold(rows.clone(), |next, &(a, b, step)| {
-                    match (next.get(a).copied(), next.get(b).copied()) {
-                        (Some(at), None) => {
-                            next.into_iter().chain([(b.clone(), at + step)]).collect()
-                        }
-                        (None, Some(at)) => {
-                            next.into_iter().chain([(a.clone(), at - step)]).collect()
-                        }
-                        (Some(_), Some(_)) | (None, None) => next,
-                    }
-                });
-            (next.len() != rows.len()).then_some(next)
-        },
-    )
-    .last()
-    .unwrap_or_default();
-    let row = |key: &str| rows.get(key).copied().unwrap_or(0);
-    let x = super::world::arrange(
-        &visible_items
-            .iter()
-            .enumerate()
-            .map(|(order, item)| {
-                (
-                    item.key.clone(),
-                    super::world::Node {
-                        layer: row(&item.key),
-                        width: size(item.shape).0,
-                        order,
-                    },
-                )
-            })
-            .collect(),
-        &flows.iter().chain(&versions).cloned().collect::<Vec<_>>(),
-    );
-    let middle = x.get(&id).copied().unwrap_or(0);
-    let tall: BTreeMap<i64, i64> = visible_items.iter().fold(BTreeMap::new(), |tall, item| {
-        let at = row(&item.key);
-        let held = tall.get(&at).copied().unwrap_or(0);
-        tall.into_iter()
-            .chain([(at, held.max(size(item.shape).1))])
-            .collect()
-    });
-    let span = |at: i64| tall.get(&at).copied().unwrap_or(0);
-    let gap = |at: i64| span(at) / 2 + RISE + span(at + 1) / 2;
-    let down = |at: i64| -> i64 {
-        match at.signum() {
-            1 => (0..at).map(gap).sum(),
-            -1 => -(at..0).map(gap).sum::<i64>(),
-            _ => 0,
+            half / delta.abs()
         }
     };
-    let settled: Vec<Node> = visible_items
-        .iter()
-        .map(|item| Node {
-            item: item.clone(),
-            cx: home.0 + x.get(&item.key).copied().unwrap_or(0) - middle,
-            cy: home.1 + down(row(&item.key)),
-        })
-        .collect();
-    let shown: BTreeSet<&str> = settled.iter().map(|node| node.item.key.as_str()).collect();
-    let stars: Vec<(&String, (i64, i64))> = world
-        .at
-        .iter()
-        .filter(|(star, _)| !shown.contains(star.as_str()))
-        .map(|(star, at)| (star, *at))
-        .collect();
-    let (low, high) = (
-        (
-            world.at.values().map(|at| at.0).min().unwrap_or(0),
-            world.at.values().map(|at| at.1).min().unwrap_or(0),
-        ),
-        (
-            world.at.values().map(|at| at.0).max().unwrap_or(0),
-            world.at.values().map(|at| at.1).max().unwrap_or(0),
-        ),
-    );
-    let shift = (MARGIN - low.0, MARGIN - low.1);
-    let nodes: Vec<Node> = settled
-        .into_iter()
-        .map(|node| Node {
-            cx: node.cx + shift.0,
-            cy: node.cy + shift.1,
-            ..node
-        })
-        .collect();
-    let (w, h) = (high.0 - low.0 + 2 * MARGIN, high.1 - low.1 + 2 * MARGIN);
-    let edges: BTreeMap<(String, String), &'static str> = rules
-        .iter()
-        .flat_map(|rule| {
-            premises(read, rule)
-                .into_iter()
-                .map(|premise| {
-                    let tone = shade(read, &premise, rule, Edge::Premise);
-                    ((premise, (*rule).clone()), tone)
-                })
-                .chain(
-                    read.claims
-                        .get(*rule)
-                        .and_then(|entry| entry.conclusion.clone())
-                        .map(|conclusion| {
-                            let tone = shade(read, rule, &conclusion, Edge::Conclusion);
-                            (((*rule).clone(), conclusion), tone)
-                        }),
-                )
-                .collect::<Vec<_>>()
-        })
-        .chain(
-            earlier
-                .shown
-                .iter()
-                .map(|version| ((version.clone(), id.clone()), "version")),
-        )
-        .chain(
-            later
-                .shown
-                .iter()
-                .map(|version| ((id.clone(), version.clone()), "version")),
-        )
-        .collect();
-    let placed: BTreeMap<&str, &Node> = nodes
-        .iter()
-        .map(|node| (node.item.key.as_str(), node))
-        .collect();
-    let (open, firm): (Vec<_>, Vec<_>) = edges
-        .iter()
-        .filter_map(|((a, b), tone)| {
-            let (from, to) = (placed.get(a.as_str())?, placed.get(b.as_str())?);
-            let shown = kind(tone);
-            Some((
-                shown,
-                view! {
-                    <path
-                        class=format!("line {shown}")
-                        data-a=a.clone()
-                        data-b=b.clone()
-                        d=segment(from, to)
-                        marker-end=format!("url(#m-{shown})")
-                    />
-                }
-                .into_any(),
-            ))
-        })
-        .partition(|(shown, _)| *shown == "open");
-    let paths: Vec<AnyView> = open.into_iter().chain(firm).map(|(_, line)| line).collect();
-    let dots: Vec<AnyView> = stars
-        .iter()
-        .filter(|(star, _)| read.claims.contains_key(star.as_str()))
-        .map(|(star, (x, y))| {
-            let title = visible(&format!("{} {}", crate::label(end, star), line(end, star)));
-            view! {
-                <a
-                    class="dot"
-                    style=format!("left:{}px;top:{}px", x + shift.0, y + shift.1)
-                    href=super::part::to(href(star))
-                    data-key=(*star).clone()
-                    data-peek=title.clone()
-                    aria-label=title
-                ></a>
-            }
-            .into_any()
-        })
-        .collect();
-    let cards: Vec<AnyView> = nodes
-        .iter()
-        .map(|node| drawn(read, node, changed, me, &folds, &here))
-        .collect();
-    let now = super::status(read, &id, me);
-    let stated = if entry.premises.is_empty() {
-        view! {
-            <div class="statement">{visible(&String::from_utf8_lossy(&entry.statement))}</div>
-        }
-        .into_any()
+    let t = across(w / 2.0, dx).min(across(h / 2.0, dy)).min(1.0);
+    (cx + dx * t, cy + dy * t)
+}
+
+fn straight(from: (f64, f64, f64, f64), to: (f64, f64, f64, f64)) -> String {
+    let ((x1, y1), (x2, y2)) = match (
+        to.1 - to.3 / 2.0 > from.1 + from.3 / 2.0,
+        from.1 - from.3 / 2.0 > to.1 + to.3 / 2.0,
+    ) {
+        (true, _) => ((from.0, from.1 + from.3 / 2.0), (to.0, to.1 - to.3 / 2.0)),
+        (false, true) => ((from.0, from.1 - from.3 / 2.0), (to.0, to.1 + to.3 / 2.0)),
+        (false, false) => (rim(from, (to.0, to.1)), rim(to, (from.0, from.1))),
+    };
+    format!("M{x1:.0} {y1:.0} L{x2:.0} {y2:.0}")
+}
+
+pub fn stroke(read: &View, id: &str) -> &'static str {
+    if read
+        .sets
+        .get("refuting")
+        .is_some_and(|set| set.contains(id))
+    {
+        "contradiction"
     } else {
-        let joined = match premises(read, &id)
-            .iter()
-            .map(|premise| crate::label(read, premise))
-            .collect::<Vec<_>>()
-            .as_slice()
-        {
-            [] => String::new(),
-            [one] => one.clone(),
-            [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
-        };
-        let one = entry.premises.len() == 1;
-        let sentence = match (&entry.conclusion, one) {
-            (Some(conclusion), true) => format!(
-                "{joined} implies {}: {}",
-                crate::label(read, conclusion),
-                said(read, conclusion)
-            ),
-            (Some(conclusion), false) => format!(
-                "{joined} imply {}: {}",
-                crate::label(read, conclusion),
-                said(read, conclusion)
-            ),
-            (None, true) => format!("{joined} is not true."),
-            (None, false) => format!("{joined} cannot all be true."),
-        };
-        view! {
-            <div class="statement shape" title=said(read, &id)>
-                {sentence}
-            </div>
-        }
-        .into_any()
-    };
-    let link = |to: &str| {
-        view! {
-            <a href=super::part::to(href(to)) data-key=to.to_owned()>
-                {visible(&crate::label(end, to))}
-            </a>
-        }
-        .into_any()
-    };
-    let within = |set: &str, claim: &str| {
+        tone(&badges(read, id))
+    }
+}
+
+fn held(read: &View, id: &str) -> &'static str {
+    let marks = badges(read, id);
+    let within = |set: &str| marks.iter().any(|mark| mark.0 == set);
+    match (within("contested"), within("accepted")) {
+        (true, _) => "contested",
+        (false, true) => "accepted",
+        (false, false) => "open",
+    }
+}
+
+fn shade(read: &View, from: &str, to: &str, edge: Edge) -> &'static str {
+    let within = |set: &str, id: &str| {
         read.sets
             .get(set)
-            .is_some_and(|members| members.contains(claim))
+            .is_some_and(|members| members.contains(id))
     };
-    let signers = |pairs: &BTreeSet<(String, String)>| -> Vec<AnyView> {
-        joined(
-            pairs
-                .iter()
-                .filter(|(claim, _)| *claim == id)
-                .map(|(_, machine)| view! { <code>{crate::abbrev(machine)}</code> }.into_any())
-                .collect(),
-            ", ",
-        )
-    };
-    let givers: Vec<AnyView> = read
-        .order
-        .iter()
-        .filter(|rule| {
-            within("giving", rule)
-                && read
-                    .claims
-                    .get(*rule)
-                    .is_some_and(|entry| entry.conclusion.as_deref() == Some(id.as_str()))
-        })
-        .map(|rule| link(rule))
-        .collect();
-    let refuting: Vec<AnyView> = read
-        .order
-        .iter()
-        .filter(|not| {
-            within("refuting", not)
-                && read
-                    .claims
-                    .get(*not)
-                    .is_some_and(|entry| entry.premises.contains(&id))
-        })
-        .map(|not| {
-            let others: Vec<AnyView> = premises(read, not)
-                .iter()
-                .filter(|premise| **premise != id)
-                .map(|premise| link(premise))
-                .collect();
-            if others.is_empty() {
-                view! {
-                    "In a contradiction: the NOT "
-                    {link(not)}
-                    " is accepted, and so is this claim, its one premise."
-                }
-                .into_any()
-            } else {
-                view! {
-                    "In a contradiction: the NOT "
-                    {link(not)}
-                    " is accepted, and so are this claim and "
-                    {joined(others, ", ")}
-                    ", its premises."
-                }
-                .into_any()
-            }
-        })
-        .collect();
-    let (proved, refused) = (signers(&read.accept), signers(&read.reject));
-    let breaking = within("refuting", &id).then(|| {
-        view! {
-            "This NOT is accepted, and so is each of its premises, so "
-            {joined(premises(read, &id).iter().map(|premise| link(premise)).collect(), ", ")}
-            " are in a contradiction."
-        }
-        .into_any()
-    });
-    let waiting: Vec<AnyView> = crate::unaccepted(read, named_view, &id)
-        .iter()
-        .map(|line| {
-            line.split('`')
-                .enumerate()
-                .map(|(at, part)| {
-                    if at % 2 == 1 {
-                        view! { <code>{visible(part)}</code> }.into_any()
-                    } else {
-                        visible(part).into_any()
-                    }
-                })
-                .collect::<Vec<AnyView>>()
-                .into_any()
-        })
-        .collect();
-    let asks = (now.0 == "mine").then(|| {
-        view! {
-            {format!("Your machine is assigned to {label}: run ")}
-            <code>"praxis work"</code>
-            {format!(" in a terminal, and your machine asks you whether {label} is true.")}
-        }
-        .into_any()
-    });
-    let more = waiting.len().saturating_sub(6);
-    let why: Vec<AnyView> = [
-        (!proved.is_empty()).then(|| view! { "Proved by the machine "{proved}"." }.into_any()),
-        (!refused.is_empty())
-            .then(|| view! { "Not proved by the machine "{refused}"." }.into_any()),
-        (!givers.is_empty()).then(|| {
-            view! { "Derived from "{joined(givers, ", ")}", whose premises are all accepted." }
-                .into_any()
-        }),
-        breaking,
-        asks,
-    ]
-    .into_iter()
-    .flatten()
-    .chain(refuting)
-    .chain(waiting.into_iter().take(6))
-    .chain((more > 0).then(|| format!("and {more} more ways to derive {label}").into_any()))
-    .map(|line| view! { <li>{line}</li> }.into_any())
-    .collect();
-    let assigned: BTreeSet<&String> = [&read.assignment, &read.accept, &read.reject]
-        .into_iter()
-        .flat_map(|pairs| {
-            pairs
-                .iter()
-                .filter(|(on, _)| *on == id)
-                .map(|(_, machine)| machine)
-        })
-        .collect();
-    let machines: Vec<AnyView> = if assigned.is_empty() {
-        vec![
-            view! {
-                <li class="none">
-                    {format!("no machine of the named view is assigned to {label}")}
-                </li>
-            }
-            .into_any(),
-        ]
-    } else {
-        assigned
-            .iter()
-            .map(|machine| {
-                let pair = (id.clone(), (*machine).clone());
-                let (icon, words) = match (
-                    read.accept.contains(&pair),
-                    read.reject.contains(&pair),
-                    read.lease.contains(&pair),
-                ) {
-                    (true, true, _) => (
-                        "±",
-                        format!("proved {label} under one key, not under another"),
-                    ),
-                    (true, false, _) => ("✓", format!("proved {label}")),
-                    (false, true, _) => ("✗", format!("did not prove {label}")),
-                    (false, false, true) => ("⧗", format!("is running on {label}")),
-                    (false, false, false) => ("◌", format!("has not run on {label}")),
-                };
-                let q = encode(&format!("(image (converse assignment) \"{machine}\")"));
-                let bytes = read
-                    .bytes
-                    .get(*machine)
-                    .filter(|bytes| bytes.len() < 600)
-                    .and_then(|bytes| std::str::from_utf8(bytes).ok())
-                    .map(visible)
-                    .unwrap_or_default();
-                let mine = (me == Some(machine.as_str())).then_some(" your machine");
-                view! {
-                    <li>
-                        <a href=super::part::to(format!("/?q={q}&view={back}{keep}")) title=bytes>
-                            <code>{crate::abbrev(machine)}</code>
-                            {mine}
-                        </a>
-                        " "
-                        <span class="badge"><i>{icon}</i>{words}</span>
-                    </li>
-                }
-                .into_any()
-            })
-            .collect()
-    };
-    let directions: Vec<(String, &Around)> = if entry.premises.is_empty() {
-        vec![
-            (format!("Claims that conclude {label}"), &gives_it),
-            (format!("Claims with the premise {label}"), &it_gives),
-        ]
-    } else {
-        vec![
-            ("Its premises".to_owned(), &own),
-            ("Its conclusion".to_owned(), &concluded),
-        ]
+    match (edge, within("refuting", to), within("giving", from)) {
+        (Edge::Premise, true, _) => "contradiction",
+        (Edge::Premise, false, _) => held(read, from),
+        (Edge::Conclusion, _, true) => "accepted",
+        (Edge::Conclusion, _, false) => match held(read, from) {
+            "contested" => "contested",
+            _ => "open",
+        },
     }
-    .into_iter()
-    .chain([
-        (format!("NOTs with the premise {label}"), &nots),
-        (format!("Claims that {label} revises"), &earlier),
-        ("Its revisions".to_owned(), &later),
-    ])
-    .collect();
-    let row = |to: &str| {
-        let now = super::status(read, to, me);
-        view! {
-            <a
-                class=format!("row {}", now.0)
-                href=super::part::to(href(to))
-                data-key=to.to_owned()
-            >
-                <span class="head">
-                    <b class="px">{visible(&crate::label(end, to))}</b>
-                    {badge(now)}
-                </span>
-                <span class="said">{said(read, to)}</span>
-            </a>
+}
+
+fn shape(read: &View, id: &str) -> (&'static str, (i64, i64), &'static str) {
+    match read.claims.get(id) {
+        Some(entry) if !entry.premises.is_empty() && entry.conclusion.is_none() => {
+            ("rule not", RULE, "⊥")
         }
-        .into_any()
-    };
-    let linked: Vec<AnyView> = directions
+        Some(entry) if !entry.premises.is_empty() => ("rule", RULE, "⇒"),
+        _ => ("claim", CLAIM, ""),
+    }
+}
+
+fn severest(tones: &[&str]) -> &'static str {
+    match (
+        tones.iter().all(|tone| *tone == "unborn"),
+        ["contradiction", "contested", "accepted"]
+            .into_iter()
+            .find(|shown| tones.contains(shown)),
+    ) {
+        (true, _) => "unborn",
+        (false, Some(shown)) => shown,
+        (false, None) => "open",
+    }
+}
+
+fn bundles<'a>(end: &'a View, placed: &[(&'a String, (i64, i64))]) -> Vec<Bundle<'a>> {
+    let joints: Vec<_> = placed
         .iter()
-        .filter(|(_, around)| !around.shown.is_empty() || around.folded > 0)
-        .map(|(title, around)| {
-            let rows: Vec<AnyView> = around.shown.iter().map(|to| row(to)).collect();
-            let folded = (around.folded > 0).then(|| {
-                view! {
-                    <p class="folded">{format!("and {} not accepted, hidden", around.folded)}</p>
-                }
-            });
-            view! {
-                <section class="links">
-                    <h4>
-                        <span>{title.clone()}</span>
-                        <b>{around.shown.len()}</b>
-                        <a
-                            class="term"
-                            href=super::part::to(
-                                format!("/?q={}&view={back}{keep}", encode(&around.term)),
-                            )
-                            title=visible(&around.term)
-                        >
-                            "as a query"
-                        </a>
-                    </h4>
-                    <div class="rows">{rows}</div>
-                    {folded}
-                </section>
-            }
-            .into_any()
+        .filter_map(|&(id, at)| {
+            end.claims
+                .get(id)
+                .filter(|entry| !entry.premises.is_empty())
+                .map(|entry| {
+                    let joint: BTreeSet<&String> =
+                        entry.premises.iter().chain(&entry.conclusion).collect();
+                    (joint, id, at)
+                })
         })
         .collect();
-    let listed = if linked.is_empty() {
-        vec![view! { <p class="none">{format!("No claim is linked to {label}.")}</p> }.into_any()]
-    } else {
-        linked
-    };
-    let toggle = match (show, directions.iter().any(|(_, around)| around.folded > 0)) {
-        (Show::All, _) => Some(
-            view! {
-                <p>
-                    <a class="toggle" href=super::part::to(here.clone())>
-                        "Hide the claims that are not accepted"
-                    </a>
-                </p>
+    let distinct: BTreeSet<_> = joints.iter().map(|(joint, ..)| joint).collect();
+    distinct
+        .into_iter()
+        .map(|joint| {
+            let members: Vec<_> = joints.iter().filter(|(other, ..)| other == joint).collect();
+            (joint, members)
+        })
+        .filter(|(_, members)| members.len() > 1)
+        .map(|(joint, members)| {
+            let count = i64::try_from(members.len()).unwrap_or(1);
+            let x: i64 = members.iter().map(|(_, _, at)| at.0).sum();
+            let y: i64 = members.iter().map(|(_, _, at)| at.1).sum();
+            Bundle {
+                key: format!(
+                    "bundle-{}",
+                    joint
+                        .iter()
+                        .map(|id| crate::label(end, id))
+                        .collect::<Vec<_>>()
+                        .join("+")
+                ),
+                members: members
+                    .iter()
+                    .map(|(_, id, _)| (end.numbers.get(*id).copied().unwrap_or(0), *id))
+                    .collect::<BTreeMap<_, _>>()
+                    .into_values()
+                    .collect(),
+                at: (x / count, y / count),
+                width: 16 + 14 * count,
             }
-            .into_any(),
-        ),
-        (Show::Standing, true) => Some(
-            view! {
-                <p>
-                    <a class="toggle" href=super::part::to(format!("{here}&all=1"))>
-                        "Show the claims that are not accepted"
-                    </a>
-                </p>
-            }
-            .into_any(),
-        ),
-        (Show::Standing, false) => None,
+        })
+        .collect()
+}
+
+pub fn plane(end: &View, then: &View, world: &World, classes: &dyn Fn(&str) -> String) -> AnyView {
+    let xs = || world.at.values().map(|at| at.0);
+    let ys = || world.at.values().map(|at| at.1);
+    let (left, top) = (xs().min().unwrap_or(0), ys().min().unwrap_or(0));
+    let (dx, dy) = (MARGIN - left, MARGIN - top);
+    let (w, h) = (
+        xs().max().unwrap_or(0) - left + 2 * MARGIN,
+        ys().max().unwrap_or(0) - top + 2 * MARGIN,
+    );
+    let float = |value: i64| i32::try_from(value).map_or(0.0, f64::from);
+    let born = |id: &str| then.claims.contains_key(id);
+    let shown = |id: &str| if born(id) { stroke(then, id) } else { "unborn" };
+    let sets = |ids: &[&String]| {
+        ids.iter()
+            .filter(|id| born(id))
+            .flat_map(|id| badges(then, id))
+            .map(|mark| mark.0)
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>()
+            .join(" ")
     };
-    let crumbs: Vec<AnyView> = trail
+    let places: Vec<(&String, (i64, i64))> = world.at.iter().map(|(id, at)| (id, *at)).collect();
+    let bundled = bundles(end, &places);
+    let within: BTreeMap<&String, &str> = bundled
         .iter()
-        .enumerate()
-        .map(|(at, crumb)| {
-            view! {
-                <a href=super::part::to(format!(
-                    "/claim/{}?view={back}{keep}&trail={}",
-                    encode(crumb),
-                    encode(&trail.get(..at).unwrap_or_default().join(",")),
-                ))>{visible(crumb)}</a>
-                " › "
-            }
-            .into_any()
+        .flat_map(|bundle| {
+            bundle
+                .members
+                .iter()
+                .map(move |id| (*id, bundle.key.as_str()))
         })
         .collect();
-    let (first, then) = if keep.is_empty() {
-        (None, Some(trust))
-    } else {
-        (Some(trust), None)
-    };
-    let reader = super::source::sources(read).contains(&&id).then(|| {
-        view! {
-            <p>
-                <a
-                    class="toggle"
-                    href=super::part::to(format!("/source/{}?view={back}{keep}", encode(&label)))
-                >
-                    {format!("Read {label} as a source, beside its propositions")}
-                </a>
-            </p>
-        }
-    });
-    let total = end.actions.len();
-    let at = read.actions.len();
-    let earliest = end
-        .actions
+    let spots: Vec<AnyView> = world
+        .at
         .iter()
-        .position(
-            |action| matches!(&action.r#type, praxis_core::Type::Claim { claim } if *claim == id),
-        )
-        .map_or(1, |index| index + 1);
-    let moment = (at != total).then(|| {
-        view! {
-            <p class="note untrusted">
-                {format!("This page shows the store after its first {at} of {total} actions.")}
-            </p>
-        }
-    });
-    let plain = |to: &str| visible(&crate::label(end, to)).into_any();
-    let acted: Vec<(usize, &praxis_core::Action)> = read
-        .actions
-        .iter()
-        .enumerate()
-        .filter(|(_, action)| super::log::named(end, action).contains(&id))
-        .map(|(index, action)| (index + 1, action))
-        .collect();
-    let history: Vec<AnyView> = acted
-        .iter()
-        .map(|(number, action)| {
-            let (icon, sentence) = super::log::told(end, action, &plain);
-            let trusted = end.keys.contains(&action.key);
-            let counts = match &action.r#type {
-                praxis_core::Type::Claim { .. } => true,
-                praxis_core::Type::Sign { machine, .. }
-                | praxis_core::Type::Assign { machine, .. } => {
-                    trusted && end.machines.contains(machine)
-                }
-                praxis_core::Type::Revise { .. } | praxis_core::Type::Withdraw { .. } => trusted,
-            };
-            let (class, aside) = if counts {
-                ("", None)
+        .map(|(id, (x, y))| {
+            let (kind, (sw, sh), glyph) = shape(end, id);
+            let label = crate::label(end, id);
+            let words = visible(&line(end, id));
+            let title = format!("{label} {words}");
+            let member = if within.contains_key(id) {
+                " bundled"
             } else {
-                (" foreign", Some(" · does not count in the named view"))
+                ""
+            };
+            let inside = match glyph {
+                "" => view! { <span class="said">{words}</span> }.into_any(),
+                _ => glyph.into_any(),
             };
             view! {
                 <a
-                    class=format!("act{class}")
-                    href=super::part::to(
-                        format!("/claim/{}?view={back}{keep}&at={number}", encode(&label)),
+                    class=format!("spot {kind} {}{}{member}", shown(id), classes(id))
+                    style=format!(
+                        "left:{}px;top:{}px;width:{sw}px;height:{sh}px",
+                        x + dx - sw / 2,
+                        y + dy - sh / 2,
                     )
-                    title=format!("the claim after action {number}")
+                    href=focus::on(&label)
+                    data-claim
+                    data-key=id.clone()
+                    data-sets=sets(&[id])
+                    data-peek=title.clone()
+                    aria-label=title
                 >
-                    <span class="n">{*number}</span>
-                    <i>{icon}</i>
-                    <span class="said">{sentence}{aside}</span>
+                    {inside}
                 </a>
             }
             .into_any()
         })
-        .collect();
-    let written = acted.first().map(|(number, action)| {
-        view! {
-            {format!("at action {number}, signed by the key ")}
-            <code>{crate::abbrev(&action.key)}</code>
-        }
-    });
-    Ok((
-        format!("{label} {}", line(read, &id)),
-        view! {
-            <nav class="trail">
-                <a href=super::part::to(format!("/?view={back}{keep}"))>"the store"</a>
-                " › "
-                {crumbs}
-                <b>{label.clone()}</b>
-            </nav>
-            {
-                let plane = format!("plane{}", world.dense());
-                view! {
-                    <praxis_islands::Canvas>
-                        <div class=plane style=format!("width:{w}px;height:{h}px")>
-                            {dots}
-                            <svg class="lines" width=w height=h viewBox=format!("0 0 {w} {h}")>
-                                <defs>{markers(&TONES)}</defs>
-                                {paths}
-                            </svg>
-                            {cards}
-                        </div>
-                    </praxis_islands::Canvas>
-                }
+        .chain(bundled.iter().map(|bundle| {
+            let glyphs: Vec<AnyView> = bundle
+                .members
+                .iter()
+                .map(|id| {
+                    let (_, _, glyph) = shape(end, id);
+                    view! { <b class=shown(id)>{glyph}</b> }.into_any()
+                })
+                .collect();
+            let tone = severest(
+                &bundle
+                    .members
+                    .iter()
+                    .map(|id| shown(id))
+                    .collect::<Vec<_>>(),
+            );
+            let title = visible(
+                &bundle
+                    .members
+                    .iter()
+                    .map(|id| format!("{} {}", crate::label(end, id), line(end, id)))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            );
+            let members = bundle
+                .members
+                .iter()
+                .map(|id| id.as_str())
+                .collect::<Vec<_>>()
+                .join(" ");
+            let (width, height) = (bundle.width, RULE.1);
+            view! {
+                <span
+                    class=format!("spot rule bundle {tone}")
+                    style=format!(
+                        "left:{}px;top:{}px;width:{width}px;height:{height}px",
+                        bundle.at.0 + dx - width / 2,
+                        bundle.at.1 + dy - height / 2,
+                    )
+                    data-key=bundle.key.clone()
+                    data-members=members
+                    data-sets=sets(&bundle.members)
+                    title=title
+                >
+                    {glyphs}
+                </span>
             }
-            <div class="strip">
-                <div class="scrub">
-                    <button type="button" data-step="-1" title="the action before">
-                        "◀"
-                    </button>
-                    <button type="button" class="play">
-                        "▶ play"
-                    </button>
-                    <button type="button" data-step="1" title="the action after">
-                        "▶"
-                    </button>
-                    <input
-                        type="range"
-                        min=earliest
-                        max=total
-                        value=at
-                        aria-label="the number of actions shown"
-                    />
-                    <span class="at">{format!("{at} / {total}")}</span>
-                </div>
+            .into_any()
+        }))
+        .collect();
+    let boxes: BTreeMap<&str, (f64, f64, f64, f64)> = world
+        .at
+        .iter()
+        .map(|(id, &(x, y))| {
+            let (_, (sw, sh), _) = shape(end, id);
+            (
+                id.as_str(),
+                (float(x + dx), float(y + dy), float(sw), float(sh)),
+            )
+        })
+        .chain(bundled.iter().map(|bundle| {
+            let (x, y) = (bundle.at.0 + dx, bundle.at.1 + dy);
+            (
+                bundle.key.as_str(),
+                (float(x), float(y), float(bundle.width), float(RULE.1)),
+            )
+        }))
+        .collect();
+    let edges: Vec<(&String, &String, &'static str)> = end
+        .claims
+        .iter()
+        .flat_map(|(rule, entry)| {
+            entry
+                .premises
+                .iter()
+                .map(move |premise| (premise, rule, Edge::Premise))
+                .chain(
+                    entry
+                        .conclusion
+                        .iter()
+                        .map(move |conclusion| (rule, conclusion, Edge::Conclusion)),
+                )
+        })
+        .map(|(a, b, edge)| {
+            let tone = if born(a) && born(b) {
+                shade(then, a, b, edge)
+            } else {
+                "unborn"
+            };
+            (a, b, tone)
+        })
+        .collect();
+    let lines = edges.iter().filter_map(|&(a, b, tone)| {
+        let d = straight(*boxes.get(a.as_str())?, *boxes.get(b.as_str())?);
+        let bundle = [a, b].into_iter().find_map(|id| within.get(id));
+        let member = if bundle.is_some() { " bundled" } else { "" };
+        Some(
+            view! {
+                <path
+                    class=format!("line {tone}{member}")
+                    data-key=format!("{a}>{b}")
+                    data-a=a.clone()
+                    data-b=b.clone()
+                    data-bundle=bundle.map(|key| (*key).to_owned())
+                    d=d
+                />
+            }
+            .into_any(),
+        )
+    });
+    let ties = bundled.iter().flat_map(|bundle| {
+        let members: BTreeSet<&String> = bundle.members.iter().copied().collect();
+        let touching: Vec<(&String, &str)> = edges
+            .iter()
+            .filter_map(
+                |&(a, b, tone)| match (members.contains(&a), members.contains(&b)) {
+                    (true, false) => Some((b, tone)),
+                    (false, true) => Some((a, tone)),
+                    (true, true) | (false, false) => None,
+                },
+            )
+            .collect();
+        let sides: BTreeSet<&String> = touching.iter().map(|(side, _)| *side).collect();
+        let key = bundle.key.as_str();
+        sides
+            .into_iter()
+            .filter_map(|side| {
+                let tones: Vec<&str> = touching
+                    .iter()
+                    .filter(|(other, _)| *other == side)
+                    .map(|(_, tone)| *tone)
+                    .collect();
+                let tone = severest(&tones);
+                let d = straight(*boxes.get(side.as_str())?, *boxes.get(key)?);
+                Some(
+                    view! {
+                        <path
+                            class=format!("line {tone} tie")
+                            data-key=format!("{side}>{key}")
+                            data-a=side.clone()
+                            data-b=key.to_owned()
+                            data-bundle=key.to_owned()
+                            d=d
+                        />
+                    }
+                    .into_any(),
+                )
+            })
+            .collect::<Vec<_>>()
+    });
+    let paths: Vec<AnyView> = lines.chain(ties).collect();
+    let markers: Vec<AnyView> = TONES
+        .iter()
+        .map(|shown| {
+            view! {
+                <marker
+                    id=format!("m-{shown}")
+                    viewBox="0 0 10 10"
+                    refX="9"
+                    refY="5"
+                    markerWidth="6"
+                    markerHeight="6"
+                    markerUnits="userSpaceOnUse"
+                    orient="auto-start-reverse"
+                >
+                    <path class=format!("tip {shown}") d="M0 1L9 5L0 9z"/>
+                </marker>
+            }
+            .into_any()
+        })
+        .collect();
+    let class = format!("plane{}", world.dense());
+    view! {
+        <praxis_islands::Canvas>
+            <div class=class style=format!("width:{w}px;height:{h}px")>
+                <svg class="lines" width=w height=h viewBox=format!("0 0 {w} {h}")>
+                    <defs>{markers}</defs>
+                    {paths}
+                </svg>
+                {spots}
             </div>
-            <aside class=format!("inspector doc {}", now.0)>
-                {moment}
-                {first}
-                <div class="title">
-                    <b class="px">{label.clone()}</b>
-                    {badge(now)}
-                </div>
-                {stated}
-                {reader}
-                <section class="because">
-                    <h3>"Its state"</h3>
-                    <p class="reads">{visible(&crate::state(read, &id))}</p>
-                    <ul>{why}</ul>
-                </section>
-                <h3>"Linked claims"</h3>
-                {listed}
-                {toggle}
-                <h3>"Machines"</h3>
-                <ul class="machines">{machines}</ul>
-                <details class="drawer">
-                    <summary>"History"</summary>
-                    <div class="acts">{history}</div>
-                </details>
-                <details class="drawer">
-                    <summary>"Details"</summary>
-                    <dl class="details">
-                        <dt>"Number"</dt>
-                        <dd>{label}</dd>
-                        <dt>"Written"</dt>
-                        <dd>{written}</dd>
-                        <dt>"Id"</dt>
-                        <dd><code>{id.clone()}</code></dd>
-                    </dl>
-                </details>
-                {then}
-            </aside>
-        }
-        .into_any(),
-    ))
+        </praxis_islands::Canvas>
+    }
+    .into_any()
 }

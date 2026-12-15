@@ -1,22 +1,131 @@
-use crate::dom::{Done, Way, all, at_body, body, closest, data, one, report, styled, walk};
+use crate::dom::{
+    Done, Way, all, at_body, body, classed, closest, data, fetched, one, plain, report, walk,
+};
 use leptos::ev;
 use leptos::prelude::*;
+use leptos::task::spawn_local;
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{
-    Element, Event, EventSource, HtmlInputElement, KeyboardEvent, MessageEvent, MouseEvent,
+    Element, Event, EventSource, HtmlElement, HtmlInputElement, KeyboardEvent, MessageEvent,
+    MouseEvent, Url,
 };
+
+fn local(url: &Url) -> String {
+    format!("{}{}{}", url.pathname(), url.search(), url.hash())
+}
+
+pub async fn fill() -> Done {
+    let page = body()?;
+    let Some(pane) = one(&page, ".inspector .focus") else {
+        return Ok(());
+    };
+    let here = Url::new(&window().location().href()?)?;
+    let wanted = here.search_params().get("focus").unwrap_or_default();
+    let shown = match (data(&pane, "asked") == wanted, wanted.is_empty()) {
+        (true, _) => pane,
+        (false, true) => {
+            pane.set_inner_html("");
+            pane.set_class_name("focus");
+            pane.set_attribute("data-asked", "")?;
+            pane.remove_attribute("data-key")?;
+            pane
+        }
+        (false, false) => {
+            let from = Url::new_with_base(
+                &format!(
+                    "{}{}/{}",
+                    one(&page, ".inspector").map_or_else(String::new, |aside| data(&aside, "pane")),
+                    String::from(js_sys::encode_uri_component(&wanted)),
+                    here.search(),
+                ),
+                &here.href(),
+            )?;
+            let (_, reply) = fetched(&from.href()).await?;
+            let fresh =
+                one(&reply, ".focus").ok_or_else(|| JsValue::from_str("the reply has no pane"))?;
+            all(&fresh, "a[href]:not([data-claim])")
+                .iter()
+                .try_for_each(|link| {
+                    Url::new_with_base(
+                        &link.get_attribute("href").unwrap_or_default(),
+                        &from.href(),
+                    )
+                    .and_then(|to| link.set_attribute("href", &local(&to)))
+                })?;
+            let fresh: Element = document().adopt_node(&fresh)?.dyn_into()?;
+            pane.replace_with_with_node_1(&fresh)?;
+            fresh
+        }
+    };
+    let key = data(&shown, "key");
+    all(&page, ".drawing [data-key]")
+        .iter()
+        .try_for_each(|node| {
+            classed(
+                node,
+                "focus",
+                (!key.is_empty() && data(node, "key") == key).then_some(()),
+            )
+        })?;
+    all(&page, "a[href]:not([data-claim])")
+        .iter()
+        .filter(|link| link.closest(".stores").ok().flatten().is_none())
+        .try_for_each(|link| {
+            let to = Url::new_with_base(
+                &link.get_attribute("href").unwrap_or_default(),
+                &here.href(),
+            )?;
+            match (to.origin() == here.origin(), wanted.is_empty()) {
+                (false, _) => Ok(()),
+                (true, true) => {
+                    to.search_params().delete("focus");
+                    link.set_attribute("href", &local(&to))
+                }
+                (true, false) => {
+                    to.search_params().set("focus", &wanted);
+                    link.set_attribute("href", &local(&to))
+                }
+            }
+        })?;
+    if one(&page, ".canvas").is_none() {
+        let near = web_sys::ScrollIntoViewOptions::new();
+        near.set_block(web_sys::ScrollLogicalPosition::Nearest);
+        if let Some(marked) = one(&page, ".drawing .focus") {
+            marked.scroll_into_view_with_scroll_into_view_options(&near);
+        }
+    }
+    window()
+        .dispatch_event(&Event::new("praxis-focus")?)
+        .map(|_| ())
+}
+
+pub fn onto(focus: &str) -> Done {
+    let here = Url::new(&window().location().href()?)?;
+    here.search_params().set("focus", focus);
+    window()
+        .history()?
+        .push_state_with_url(&JsValue::NULL, "", Some(&local(&here)))?;
+    spawn_local(async { report(fill().await) });
+    Ok(())
+}
 
 fn clicked(event: &MouseEvent) -> Done {
     let page = body()?;
-    match (
-        one(&page, ".canvas"),
-        closest(event, "a[data-claim]"),
-        closest(event, ".order"),
-        one(&page, ".items"),
-    ) {
-        (None, Some(link), ..) => styled(&link, "view-transition-name", "focus"),
-        (None, None, Some(order), Some(items)) => {
+    let here = window().location().href()?;
+    let focus = plain(event)
+        .and(closest(event, "a[data-claim]"))
+        .filter(|_| one(&page, ".inspector .focus").is_some())
+        .and_then(|link| link.get_attribute("href"))
+        .map(|href| Url::new_with_base(&href, &here))
+        .transpose()?
+        .and_then(|to| to.search_params().get("focus"));
+    match (focus, closest(event, ".order"), one(&page, ".items")) {
+        (Some(focus), ..) => {
+            event.prevent_default();
+            onto(&focus)
+        }
+        (None, Some(order), Some(items)) => {
             let newest = items.class_list().toggle("newest")?;
             order.set_text_content(Some(if newest {
                 "newest first"
@@ -53,11 +162,15 @@ fn keyed(event: &KeyboardEvent) -> Done {
                     event.prevent_default();
                     walk(&shown, Way::Up).map(|_| ())
                 }
-                ("Enter", _) => shown
-                    .iter()
-                    .find(|row| row.class_list().contains("on"))
-                    .and_then(|row| row.get_attribute("href"))
-                    .map_or(Ok(()), |href| window().location().assign(&href)),
+                ("Enter", _) => {
+                    shown
+                        .iter()
+                        .filter(|row| row.class_list().contains("on"))
+                        .filter_map(|row| row.dyn_ref::<HtmlElement>())
+                        .take(1)
+                        .for_each(HtmlElement::click);
+                    Ok(())
+                }
                 _ => Ok(()),
             }
         }
@@ -90,11 +203,17 @@ fn begin() -> Done {
             .add_event_listener_with_callback("message", live.as_ref().unchecked_ref())?;
         live.forget();
     }
+    spawn_local(async { report(fill().await) });
     drop(window_event_listener(ev::click, |event| {
         report(clicked(&event));
     }));
     drop(window_event_listener(ev::keydown, |event| {
         report(keyed(&event));
+    }));
+    drop(window_event_listener(ev::popstate, |_| {
+        if body().is_ok_and(|page| one(&page, ".canvas").is_none()) {
+            spawn_local(async { report(fill().await) });
+        }
     }));
     drop(window_event_listener(ev::change, |event| {
         if let Some(form) = closest(&event, "section.levels input[name=level]")

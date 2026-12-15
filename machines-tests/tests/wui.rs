@@ -213,7 +213,8 @@ fn praxis_wui_site_writes_a_file_for_each_page_that_a_page_links_to() {
     let read =
         |file: PathBuf| std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{file:?}: {e}"));
     let claims = read(store.join("index.html"));
-    let claim = read(store.join("claim").join("px-1").join("index.html"));
+    let graph = read(store.join("log").join("index.html"));
+    let pane = read(store.join("pane").join("px-1").join("index.html"));
     assert!(
         read(site.join("index.html")).contains(r#"href="praxis-wui-site/""#),
         "the first page links to the store"
@@ -221,19 +222,33 @@ fn praxis_wui_site_writes_a_file_for_each_page_that_a_page_links_to() {
     assert!(
         claims.contains(r#"import(`${root}"#)
             && claims.contains(r#"("..", "wui""#)
-            && claim.contains(r#"("../../..", "wui""#),
+            && graph.contains(r#"("../..", "wui""#),
         "each page loads the islands from the site's folder, by a path from the page"
     );
     assert!(
         claims.contains("<i>◉</i>praxis-wui-site</a>"),
         "a page names its store by the folder's name: {claims}"
     );
+    assert!(
+        claims.contains(r#"href="?focus=px-1""#)
+            && claims.contains(r#"data-pane="pane/""#)
+            && graph.contains(r#"href="?focus=px-1""#)
+            && graph.contains(r#"data-pane="../pane/""#),
+        "on each rendering a claim's link puts the focus on the claim and keeps the page, and the page names the folder of the panes: {claims}"
+    );
+    assert!(
+        pane.contains(r#"data-asked="px-1""#)
+            && pane.contains("Deploys run only on weekdays")
+            && !store.join("claim").exists(),
+        "a claim in full is one file, which every rendering shows beside its own drawing: {pane}"
+    );
     [
         (&claims, store.clone()),
-        (&claim, store.join("claim").join("px-1")),
+        (&graph, store.join("log")),
+        (&pane, store.join("pane").join("px-1")),
     ]
     .iter()
-    .for_each(|(page, store)| {
+    .for_each(|(page, folder)| {
         assert!(
             !page.contains(r#"href="/"#)
                 && !page.contains(&made.home.display().to_string())
@@ -247,10 +262,20 @@ fn praxis_wui_site_writes_a_file_for_each_page_that_a_page_links_to() {
             .filter_map(|rest| rest.split_once(r#"href=""#))
             .filter_map(|(_, rest)| rest.split_once('"'))
             .for_each(|(link, _)| {
+                let (path, asked) = link.split_once('?').unwrap_or((link, ""));
                 assert!(
-                    store.join(link).join("index.html").is_file(),
+                    folder.join(path).join("index.html").is_file(),
                     "the link {link} leads to a file"
                 );
+                asked
+                    .split('&')
+                    .filter_map(|pair| pair.strip_prefix("focus="))
+                    .for_each(|focus| {
+                        assert!(
+                            store.join("pane").join(focus).join("index.html").is_file(),
+                            "the link {link} names a claim whose pane is a file"
+                        );
+                    });
             });
     });
     assert!(site.join("wui").join("praxis_islands_bg.wasm").is_file());
@@ -810,6 +835,34 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
         themed.contains(r#"href="/breakdown?view=view&amp;theme=tracker""#)
             && themed.contains(r#"href="/graph?view=view&amp;store=tracker""#),
         "a choice of another store keeps the rendering where the theme has it: {themed}"
+    );
+    let focused = page("/work?focus=px-8");
+    assert!(
+        focused.contains(r#"data-asked="px-8""#)
+            && focused.contains(r#"data-pane="/pane/""#)
+            && focused.contains(r#"href="?focus=px-9""#),
+        "a page whose address names a focus shows that claim in full beside its drawing, and a claim's link puts the focus on the claim and keeps the page: {focused}"
+    );
+    assert!(
+        focused.contains(r#"href="/log?view=view&amp;focus=px-8""#)
+            && focused.contains(r#"href="/?view=view&amp;focus=px-8&amp;theme=tracker""#)
+            && focused.contains(r#"href="/work?view=view&amp;store=tracker&amp;theme=raw""#),
+        "a choice of another rendering or theme keeps the focus, and a choice of another store drops it: {focused}"
+    );
+    let pane = page("/pane/px-8");
+    assert!(
+        pane.contains(r#"data-asked="px-8""#)
+            && pane.contains("The fleet serves its peak load")
+            && !pane.contains("<header"),
+        "the claim in full is a part of a page, which a page fetches for its pane: {pane}"
+    );
+    let gone = asked("/claim/px-8");
+    assert_eq!(gone.status.code(), Some(1), "{gone:?}");
+    assert!(
+        String::from_utf8(gone.stderr)
+            .unwrap()
+            .contains("/claim/px-8: 404 Not Found"),
+        "a claim has no page of its own"
     );
     [
         (

@@ -77,25 +77,24 @@ pub fn safe(text: &str) -> String {
         .collect()
 }
 
+pub fn asked(target: &str, name: &str) -> Option<String> {
+    target
+        .split_once('?')
+        .map_or("", |(_, asked)| asked)
+        .split('&')
+        .filter_map(|pair| pair.split_once('='))
+        .find(|(named, _)| *named == name)
+        .map(|(_, value)| super::decode(value))
+}
+
 pub fn filed(target: &str) -> (String, Vec<String>) {
-    let (path, asked) = target.split_once('?').unwrap_or((target, ""));
-    let param = |name: &str| {
-        asked
-            .split('&')
-            .filter_map(|pair| pair.split_once('='))
-            .find(|(named, _)| *named == name)
-            .map(|(_, value)| super::decode(value))
-    };
-    let term = param("q").filter(|term| path == "/" && !term.trim().is_empty());
-    let all = param("all");
-    let at = param("at").filter(|at| {
-        (path == "/log" || path.starts_with("/claim/"))
-            && at.bytes().all(|byte| byte.is_ascii_digit())
-    });
+    let path = target.split_once('?').map_or(target, |(path, _)| path);
+    let term = asked(target, "q").filter(|term| path == "/" && !term.trim().is_empty());
+    let at = asked(target, "at")
+        .filter(|at| path == "/log" && at.bytes().all(|byte| byte.is_ascii_digit()));
     let kept: Vec<String> = term
         .iter()
         .map(|term| format!("q={}", super::encode(term)))
-        .chain(all.iter().map(|_| "all=1".to_owned()))
         .chain(at.iter().map(|at| format!("at={at}")))
         .collect();
     let request = if kept.is_empty() {
@@ -108,7 +107,6 @@ pub fn filed(target: &str) -> (String, Vec<String>) {
         .filter(|folder| !folder.is_empty())
         .map(|folder| safe(&super::decode(folder)))
         .chain(term.iter().flat_map(|term| ["q".to_owned(), safe(term)]))
-        .chain(all.iter().map(|_| "all".to_owned()))
         .chain(at.iter().flat_map(|at| ["at".to_owned(), at.clone()]))
         .collect();
     (request, folders)
@@ -123,23 +121,36 @@ pub fn to(target: String) -> String {
                 .into_iter()
                 .chain(folders.iter().map(|folder| format!("{folder}/")))
                 .collect();
-            still.found.send(request).map_or_else(
-                |e| e.to_string(),
-                |()| {
-                    if path.is_empty() {
-                        "./".to_owned()
-                    } else {
-                        path
-                    }
-                },
-            )
+            let focus = asked(&target, "focus").map(|focus| super::encode(&focus));
+            std::iter::once(request)
+                .chain(focus.iter().map(|focus| format!("/pane/{focus}")))
+                .try_for_each(|request| still.found.send(request))
+                .map_or_else(
+                    |e| e.to_string(),
+                    |()| {
+                        format!(
+                            "{}{}",
+                            if path.is_empty() { "./" } else { &path },
+                            focus.map_or_else(String::new, |focus| format!("?focus={focus}")),
+                        )
+                    },
+                )
         }
         (Some(_), false) => target,
-        (None, _) => match (chosen(), target.contains('?')) {
-            (args, _) if args.is_empty() => target,
-            (args, true) => format!("{target}{args}"),
-            (args, false) => format!("{target}?{}", args.trim_start_matches('&')),
-        },
+        (None, _) => {
+            let args: String = use_context::<Chosen>()
+                .map(|chosen| chosen.0)
+                .unwrap_or_default()
+                .iter()
+                .filter(|(name, _)| asked(&target, name).is_none())
+                .map(|(name, value)| format!("&{name}={}", super::encode(value)))
+                .collect();
+            match (args.is_empty(), target.contains('?')) {
+                (true, _) => target,
+                (false, true) => format!("{target}{args}"),
+                (false, false) => format!("{target}?{}", args.trim_start_matches('&')),
+            }
+        }
     }
 }
 

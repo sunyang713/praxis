@@ -148,6 +148,27 @@ pub fn walk(rows: &[Element], way: Way) -> Result<Option<Element>, JsValue> {
     }))
 }
 
+pub async fn fetched(url: &str) -> Result<(web_sys::Document, Element), JsValue> {
+    let response: web_sys::Response =
+        wasm_bindgen_futures::JsFuture::from(window().fetch_with_str(url))
+            .await?
+            .dyn_into()?;
+    let text = if response.ok() {
+        wasm_bindgen_futures::JsFuture::from(response.text()?).await
+    } else {
+        Err(JsValue::from_f64(f64::from(response.status())))
+    }?;
+    let next = web_sys::DomParser::new()?.parse_from_string(
+        &text.as_string().unwrap_or_default(),
+        web_sys::SupportedType::TextHtml,
+    )?;
+    let page = next
+        .body()
+        .map(Element::from)
+        .ok_or_else(|| JsValue::from_str("the reply has no body"))?;
+    Ok((next, page))
+}
+
 pub fn path() -> Result<String, JsValue> {
     let location = window().location();
     Ok(format!("{}{}", location.pathname()?, location.search()?))

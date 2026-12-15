@@ -1,5 +1,5 @@
-use super::log::stroke;
-use super::part::{badge, joined, link, said, visible};
+use super::canvas::stroke;
+use super::part::{badge, joined, said, visible};
 use super::{badges, encode, tone};
 use leptos::prelude::*;
 use praxis_core::View;
@@ -163,15 +163,9 @@ pub fn page(
         .get(&id)
         .ok_or_else(|| format!("no claim {name}"))?;
     let named_q = encode(named_view);
-    let linked = |to: &str| {
-        let label = crate::label(read, to);
-        link(
-            format!("/claim/{}?view={named_q}{keep}", encode(&label)),
-            &label,
-        )
-    };
+    let linked = |to: &str| super::focus::claim(to, &crate::label(read, to));
     let label = crate::label(read, &id);
-    let map = format!("/claim/{}?view={named_q}{keep}", encode(&label));
+    let map = format!("/log?view={named_q}{keep}&focus={}", encode(&label));
     let given = gives(read, &id);
     let propositions: Vec<&String> = given.iter().map(|(_, proposition)| *proposition).collect();
     let cards: Vec<AnyView> = given
@@ -241,7 +235,10 @@ pub fn page(
             });
             let nots: Vec<AnyView> = standing.into_iter().map(|(_, row)| row).collect();
             view! {
-                <article class=format!("prop {}", tone(&badges(read, proposition)))>
+                <article
+                    class=format!("prop {}", tone(&badges(read, proposition)))
+                    data-key=(*proposition).clone()
+                >
                     <div class="head">
                         <b class="px">{linked(proposition)}</b>
                         {shown(read, proposition)}

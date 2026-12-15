@@ -38,20 +38,23 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          NAME is its folder's name, and two stores whose folders have one name are each named by \
          the shortest end of the path that tells them apart, such as work/notes. The named \
          view decides what is accepted. The renderings with no theme are the claims, the \
-         sources, the graph, the work, and the levels. The claims' page lists the current claims without \
+         sources, the graph, the work, and the levels. A click on a claim in a rendering puts the \
+         focus on that claim and keeps the rendering: the pane at the right of the page shows \
+         the claim in focus in full, with its state, the claims linked to it, its machines, and \
+         its history, and the page's address names the claim as focus=NAME. A choice of another \
+         rendering, theme, or named view keeps the focus, and a choice of another store drops \
+         it. The claims' page lists the current claims without \
          premises, counts the claims in each state, such as accepted and contested, and has a \
          search box that takes text or a query. Every claim has one place on the map, set by its \
-         premises and conclusions alone, so its place is the same in every named view. A claim's \
-         page draws the claim, the claims that conclude it, the claims it is a premise of, the \
-         NOTs it is a premise of, and its revisions as cards joined by lines, with every other \
-         claim as a dot, and a click on a card moves the map to that claim. The graph's page draws \
-         the whole map after any number of the log's actions: a slider sets the number, each claim \
+         premises and conclusions alone, so its place is the same in every named view and \
+         whichever claim is in focus. The graph's page draws \
+         the whole map, every claim at one size, after any number of the log's actions: a slider sets the number, each claim \
          appears at the action that wrote it, and the page names each action, the key that signed \
-         it, and the claims it changed. Clicking a count there highlights its claims on the map. \
+         it, and the claims it changed. A click on a claim there marks the claim with a line 2 \
+         pixels wide and moves the view to the claim at the zoom that you set, and no claim \
+         moves. Clicking a count there highlights its claims on the map. \
          Claims with premises among the same claims, such as a claim each way between two claims \
-         and a NOT of both, are drawn as one mark until the pointer is over it. A claim's page \
-         has the same slider, and a link between the graph and a claim's page keeps the slider's \
-         action. A source's page shows a source of prose beside its propositions, each with its \
+         and a NOT of both, are drawn as one mark until the pointer is over it. A source's page shows a source of prose beside its propositions, each with its \
          state, whether a machine proved that the source states it, and the NOTs it is a premise \
          of. The work's page sorts each claim that is not accepted by the state of its work: no \
          machine assigned, waiting on premises, ready to run, running under a lease, or run by \

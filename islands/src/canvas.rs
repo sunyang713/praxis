@@ -1,53 +1,38 @@
 use crate::camera::{self, Camera, FAR, NEAR};
 use crate::dom::{
-    Done, all, at_body, classed, closest, data, now, one, path, plain, report, room, span, walk,
+    Done, all, at_body, classed, closest, data, one, path, plain, report, room, walk,
 };
 use crate::graph::{
-    Drag, Entry, Mode, Peek, Playing, State, appear, behind, fade, fly, follow, go, home, light,
-    mode, pick, scrubbing, seek, show, spread, stage, step, stop, toggle, whole,
+    Drag, Entry, Peek, Playing, State, aim, behind, fly, go, light, pick, scrubbing, seek, show,
+    spread, stage, step, stop, toggle, whole,
 };
 use leptos::ev;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use std::time::Duration;
 use wasm_bindgen::{JsCast, JsValue};
-use web_sys::{CustomEvent, Event, KeyboardEvent, MouseEvent, PointerEvent, Url, WheelEvent};
+use web_sys::{Event, KeyboardEvent, MouseEvent, PointerEvent, Url, WheelEvent};
 
 const ROWS: &str = ".inspector .row, .inspector .tree .twig[data-key]";
 
 fn clicked(state: State, event: &MouseEvent) -> Done {
     let here = Url::new(&window().location().href()?)?;
-    let link = closest(event, "a[href]")
+    let moment = closest(event, "a[href]:not([data-claim])")
         .and_then(|link| link.get_attribute("href"))
-        .map(|href| {
-            let within = href
-                .trim_start_matches("../")
-                .trim_start_matches("./")
-                .trim_start_matches('/')
-                .split('?')
-                .next()
-                .unwrap_or_default()
-                .trim_end_matches('/')
-                .to_owned();
-            Url::new_with_base(&href, &here.href()).map(|url| (within, url))
-        })
+        .map(|href| Url::new_with_base(&href, &here.href()))
         .transpose()?
-        .filter(|(within, url)| {
-            (within.starts_with("claim/") || within.starts_with("log"))
-                && ["store", "theme"]
-                    .iter()
-                    .all(|name| url.search_params().get(name) == here.search_params().get(name))
-        });
+        .filter(|to| to.pathname() == here.pathname())
+        .and_then(|to| to.search_params().get("at"));
     match (
         plain(event),
         closest(event, ".scrub .play"),
         closest(event, ".scrub [data-step]"),
         closest(event, ".tile"),
-        link,
+        moment,
     ) {
         (_, Some(_), ..) => toggle(state),
         (_, None, Some(stepper), ..) => step(state, data(&stepper, "step").parse().unwrap_or(0.0)),
-        (Some(_), None, None, Some(tile), _) if mode() == Mode::Log => {
+        (Some(_), None, None, Some(tile), _) => {
             let set = tile.class_list().item(1).unwrap_or_default();
             event.prevent_default();
             state.pick.set(if state.pick.get_untracked() == set {
@@ -57,24 +42,9 @@ fn clicked(state: State, event: &MouseEvent) -> Done {
             });
             pick(state)
         }
-        (Some(_), None, None, _, Some((within, url))) => {
-            let at = url.search_params().get("at");
+        (Some(_), None, None, None, Some(at)) => {
             event.prevent_default();
-            match (mode(), within.as_str(), at, behind()) {
-                (Mode::Log, "log", Some(at), _) => seek(state, &at),
-                (_, _, at, shown) => {
-                    if let (None, Some(shown)) = (at, shown) {
-                        url.search_params().set("at", &shown);
-                    }
-                    stop(state)?;
-                    spawn_local(go(
-                        state,
-                        format!("{}{}", url.pathname(), url.search()),
-                        Entry::Push,
-                    ));
-                    Ok(())
-                }
-            }
+            seek(state, &at)
         }
         _ => Ok(()),
     }
@@ -99,22 +69,22 @@ fn keyed(state: State, event: &KeyboardEvent) -> Done {
         (Some(_), "k") => {
             walk(&rows()?, crate::dom::Way::Up)?.map_or(Ok(()), |row| light(&data(&row, "key")))
         }
-        (Some(_), "Enter") => rows()?
-            .iter()
-            .find(|row| row.class_list().contains("on"))
-            .and_then(|row| row.get_attribute("href"))
-            .map_or(Ok(()), |href| {
-                stop(state)?;
-                spawn_local(go(state, href, Entry::Push));
-                Ok(())
-            }),
+        (Some(_), "Enter") => {
+            rows()?
+                .iter()
+                .filter(|row| row.class_list().contains("on"))
+                .filter_map(|row| row.dyn_ref::<web_sys::HtmlElement>())
+                .take(1)
+                .for_each(web_sys::HtmlElement::click);
+            Ok(())
+        }
         _ => Ok(()),
     }
 }
 
 fn hovered(state: State, event: &Event) -> Done {
     let (canvas, plane) = stage()?;
-    let node = closest(event, ".node[data-key], .spot[data-key]");
+    let node = closest(event, ".spot[data-key]");
     state
         .peek
         .set(closest(event, ".spot[data-peek]").map(|said| {
@@ -176,11 +146,11 @@ fn hovered(state: State, event: &Event) -> Done {
 
 fn left(state: State, event: &Event) -> Done {
     let (_, plane) = stage()?;
-    if closest(event, ".spot").is_some() {
-        state.peek.set(None);
-    }
-    match (closest(event, ".node, .spot"), one(&plane, ".lines")) {
-        (Some(_), Some(wires)) => wires.class_list().remove_1("hovering"),
+    match (closest(event, ".spot"), one(&plane, ".lines")) {
+        (Some(_), Some(wires)) => {
+            state.peek.set(None);
+            wires.class_list().remove_1("hovering")
+        }
         _ => Ok(()),
     }
 }
@@ -239,17 +209,22 @@ fn pressed(state: State, event: &PointerEvent) -> Done {
     Ok(())
 }
 
+fn aimed(state: State) -> Done {
+    let (canvas, plane) = stage()?;
+    let key = one(&plane, ".spot.focus").map_or_else(String::new, |focus| data(&focus, "key"));
+    if key != state.aimed.get_untracked() {
+        state.aimed.set(key);
+        if let Some(to) = aim(state, &canvas, &plane) {
+            fly(state, &canvas, to);
+        }
+    }
+    Ok(())
+}
+
 fn begin(state: State) -> Done {
     let (canvas, plane) = stage()?;
-    state.camera.set(home(&canvas, &plane));
+    state.camera.set(whole(&canvas, &plane));
     scrubbing(state)?;
-    if mode() == Mode::Claim {
-        all(&plane, ".node:not([data-focus])")
-            .iter()
-            .try_for_each(|node| appear(node, 150.0))?;
-        one(&plane, ".lines").map_or(Ok(()), |lines| fade(&lines, 300.0))?;
-        follow(&plane, now() + span(900.0) + 50.0);
-    }
     drop(window_event_listener(ev::click, move |event| {
         report(clicked(state, &event));
     }));
@@ -280,13 +255,8 @@ fn begin(state: State) -> Done {
             report(light(""));
         }
     }));
-    drop(window_event_listener_untyped("praxis-go", move |event| {
-        if let Some(href) = event
-            .dyn_ref::<CustomEvent>()
-            .and_then(|event| event.detail().as_string())
-        {
-            spawn_local(go(state, href, Entry::Push));
-        }
+    drop(window_event_listener_untyped("praxis-focus", move |_| {
+        report(aimed(state));
     }));
     drop(window_event_listener_untyped("praxis-live", move |_| {
         if behind().is_none() {
@@ -313,6 +283,7 @@ pub fn Canvas(children: Children) -> impl IntoView {
         drawn: RwSignal::new(String::new()),
         drawing: RwSignal::new(String::new()),
         playing: RwSignal::new(Playing::Paused),
+        aimed: RwSignal::new(String::new()),
     };
     Effect::new(move |begun: Option<()>| {
         if begun.is_none() {
@@ -342,7 +313,7 @@ pub fn Canvas(children: Children) -> impl IntoView {
             on:dblclick=move |event| {
                 if closest(&event, "a").is_none() {
                     report(
-                        stage().map(|(canvas, plane)| fly(state, &canvas, home(&canvas, &plane))),
+                        stage().map(|(canvas, plane)| fly(state, &canvas, whole(&canvas, &plane))),
                     );
                 }
             }
