@@ -187,7 +187,7 @@ struct Served {
     home: PathBuf,
     me: Result<crate::Person, String>,
     hosts: [String; 2],
-    stores: Arc<Vec<(String, PathBuf, &'static Theme)>>,
+    stores: Arc<Vec<(String, PathBuf)>>,
     kept: Sender<Kept>,
     view: String,
     theme: &'static Theme,
@@ -207,7 +207,6 @@ struct Options {
     key: Option<String>,
     port: Option<String>,
     page: Option<String>,
-    themes: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -283,17 +282,10 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
                 ..parsed
             },
         ),
-        [flag, value, rest @ ..] if flag == "--theme" => options(
-            rest,
-            Options {
-                themes: [parsed.themes.as_slice(), std::slice::from_ref(value)].concat(),
-                ..parsed
-            },
-        ),
         [] => Ok(parsed),
         _ => Err(
             "usage: praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] \
-             [--page TARGET] [--site DIR] [--theme NAME[=DIR]]..."
+             [--page TARGET] [--site DIR]"
                 .to_owned(),
         ),
     }
@@ -341,38 +333,6 @@ pub fn main(args: &[String]) -> ExitCode {
             .view
             .clone()
             .unwrap_or_else(|| crate::FIRST_VIEW.to_owned());
-        let asked = options
-            .themes
-            .iter()
-            .map(|asked| {
-                let (name, folder) = asked
-                    .split_once('=')
-                    .map_or((asked.as_str(), None), |(name, dir)| {
-                        (name, Some(start.join(dir)))
-                    });
-                let theme = themed(name).map_err(|e| format!("--theme: {e}"))?;
-                match &folder {
-                    Some(folder) if !chosen.iter().any(|(_, store)| store == folder) => {
-                        Err(format!(
-                            "--theme {asked}: no --store names {}; add --store",
-                            folder.display()
-                        ))
-                    }
-                    Some(_) | None => Ok((folder, theme)),
-                }
-            })
-            .collect::<Result<Vec<(Option<PathBuf>, &'static Theme)>, String>>()?;
-        let themes: Vec<&'static Theme> = chosen
-            .iter()
-            .map(|(_, store)| {
-                asked
-                    .iter()
-                    .rev()
-                    .find(|(folder, _)| folder.as_ref() == Some(store))
-                    .or_else(|| asked.iter().rev().find(|(folder, _)| folder.is_none()))
-                    .map_or(&RAW, |(_, theme)| *theme)
-            })
-            .collect();
         if let Some(out) = &options.site {
             if !view.contains('/') {
                 return Err(
@@ -380,22 +340,16 @@ pub fn main(args: &[String]) -> ExitCode {
                         .into(),
                 );
             }
-            return site(&start.join(out), &home, &me, &chosen, &view, &themes).map(|lines| {
+            return site(&start.join(out), &home, &me, &chosen, &view).map(|lines| {
                 lines.iter().for_each(|line| println!("praxis wui: {line}"));
                 println!("praxis wui: wrote {}", start.join(out).display());
             });
         }
-        let stores: Arc<Vec<(String, PathBuf, &'static Theme)>> = Arc::new(
-            chosen
-                .into_iter()
-                .zip(themes)
-                .map(|((name, folder), theme)| (name, folder, theme))
-                .collect(),
-        );
+        let stores: Arc<Vec<(String, PathBuf)>> = Arc::new(chosen);
         let serving = |hosts: [String; 2]| -> Vec<Served> {
             stores
                 .iter()
-                .map(|(_, store, theme)| Served {
+                .map(|(_, store)| Served {
                     store: store.clone(),
                     me: me(),
                     hosts: hosts.clone(),
@@ -403,7 +357,7 @@ pub fn main(args: &[String]) -> ExitCode {
                     stores: Arc::clone(&stores),
                     kept: keeper(),
                     view: view.clone(),
-                    theme,
+                    theme: &RAW,
                     chosen: Vec::new(),
                 })
                 .collect()
@@ -431,7 +385,7 @@ pub fn main(args: &[String]) -> ExitCode {
             format!("127.0.0.1:{port}"),
             format!("localhost:{port}"),
         ]));
-        stores.iter().zip(0..).for_each(|((name, store, _), at)| {
+        stores.iter().zip(0..).for_each(|((name, store), at)| {
             let asked = if at == 0 {
                 String::new()
             } else {
@@ -490,12 +444,12 @@ fn picked(all: &[Served], target: &str) -> Result<Served, String> {
                 )
             })
     })?;
-    let theme = param("theme").map_or(Ok(served.theme), themed)?;
+    let theme = param("theme").map_or(Ok(&RAW), themed)?;
     Ok(Served {
         theme,
         chosen: [
             (served.store != first.store).then(|| ("store", name.to_owned())),
-            (theme.name != served.theme.name).then(|| ("theme", theme.name.to_owned())),
+            (theme.name != RAW.name).then(|| ("theme", theme.name.to_owned())),
             param("focus")
                 .filter(|focus| !focus.is_empty())
                 .map(|focus| ("focus", focus.to_owned())),
@@ -576,14 +530,23 @@ fn drawn(served: &Served, target: &str, still: Option<(part::Still, part::Up)>) 
     })
 }
 
+fn shelf(theme: &Theme) -> String {
+    if theme.name == RAW.name {
+        String::new()
+    } else {
+        format!("{}/", theme.name)
+    }
+}
+
 fn crawl(
     served: &Served,
     folder: &std::path::Path,
     label: &str,
-    stores: &Arc<Vec<(String, String, &'static Theme)>>,
+    stores: &Arc<Vec<(String, String)>>,
     done: &BTreeSet<String>,
     todo: &BTreeSet<String>,
 ) -> Result<BTreeSet<String>, Box<dyn Error>> {
+    let shelved = shelf(served.theme);
     let found = todo
         .iter()
         .map(|request| {
@@ -593,6 +556,7 @@ fn crawl(
                 found,
                 label: label.to_owned(),
                 stores: Arc::clone(stores),
+                shelf: shelved.clone(),
             };
             match drawn(
                 served,
@@ -637,14 +601,12 @@ fn site(
     me: &dyn Fn() -> Result<crate::Person, String>,
     chosen: &[(String, PathBuf)],
     view: &str,
-    themes: &[&'static Theme],
 ) -> Result<Vec<String>, Box<dyn Error>> {
     let next = PathBuf::from(format!("{}.next", out.display()));
-    let stores: Arc<Vec<(String, String, &'static Theme)>> = Arc::new(
+    let stores: Arc<Vec<(String, String)>> = Arc::new(
         chosen
             .iter()
-            .zip(themes)
-            .map(|((label, _), theme)| (label.clone(), part::safe(label), *theme))
+            .map(|(label, _)| (label.clone(), part::safe(label)))
             .collect(),
     );
     if out.exists() && !out.join(".praxis-site").exists() {
@@ -661,7 +623,8 @@ fn site(
     let served = chosen
         .iter()
         .zip(stores.iter())
-        .map(|((label, folder), (_, name, theme))| {
+        .flat_map(|pair| THEMES.iter().map(move |theme| (pair, *theme)))
+        .map(|(((label, folder), (_, name)), theme)| {
             let served = Served {
                 store: folder.clone(),
                 me: me(),
@@ -675,13 +638,16 @@ fn site(
             };
             let pages = crawl(
                 &served,
-                &next.join(name),
+                &next.join(name).join(shelf(theme)),
                 label,
                 &stores,
                 &BTreeSet::new(),
                 &BTreeSet::from(["/".to_owned()]),
             )?;
-            Ok((served, format!("{label}: {} pages", pages.len())))
+            Ok((
+                served,
+                format!("{label} in the theme {}: {} pages", theme.name, pages.len()),
+            ))
         })
         .collect::<Result<Vec<(Served, String)>, Box<dyn Error>>>()?;
     let (first, _) = served.first().ok_or("--site: no store")?;
@@ -707,7 +673,7 @@ fn site(
     })?;
     let links: Vec<AnyView> = stores
         .iter()
-        .map(|(label, name, _)| {
+        .map(|(label, name)| {
             view! {
                 <a class="item" href=format!("{name}/")>
                     {part::visible(label)}
@@ -2181,34 +2147,32 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
     let up = use_context::<part::Up>().map_or_else(String::new, |up| up.0);
     let address = |path: &str, store: &str, theme: &str, keep: &str| {
         let first = served.stores.first().map(|(name, ..)| name.as_str());
-        let usual = served
-            .stores
-            .iter()
-            .find(|(name, ..)| name == store)
-            .map(|(.., theme)| theme.name);
         let chosen: String = [
             (first != Some(store)).then(|| format!("&store={}", encode(store))),
-            (usual != Some(theme)).then(|| format!("&theme={}", encode(theme))),
+            (RAW.name != theme).then(|| format!("&theme={}", encode(theme))),
         ]
         .into_iter()
         .flatten()
         .collect();
         format!("{path}?view={named_q}{keep}{chosen}")
     };
+    let within: String = part::filed(here)
+        .1
+        .iter()
+        .map(|part| format!("{part}/"))
+        .collect();
+    let out = still.as_ref().map_or_else(String::new, |still| {
+        format!("{up}{}", "../".repeat(still.shelf.matches('/').count()))
+    });
     let store = match (&still, served.stores.as_slice()) {
         (Some(still), _) => {
             let options: Vec<AnyView> = still
                 .stores
                 .iter()
-                .map(|(label, folder, _)| {
-                    let within: String = part::filed(here)
-                        .1
-                        .iter()
-                        .map(|part| format!("{part}/"))
-                        .collect();
+                .map(|(label, folder)| {
                     option(
                         part::visible(label),
-                        format!("{up}../{folder}/{within}"),
+                        format!("{out}../{folder}/{}{within}", still.shelf),
                         if *label == still.label { "on" } else { "" },
                     )
                 })
@@ -2218,7 +2182,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
                 "store",
                 options
                     .into_iter()
-                    .chain([view! { <a href=format!("{up}../")>"all stores"</a> }.into_any()])
+                    .chain([view! { <a href=format!("{out}../")>"all stores"</a> }.into_any()])
                     .collect(),
             )
         }
@@ -2235,7 +2199,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
             "choice stores",
             "store",
             all.iter()
-                .map(|(name, folder, _)| {
+                .map(|(name, folder)| {
                     option(
                         part::visible(name),
                         address(here, name, served.theme.name, ""),
@@ -2257,19 +2221,19 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
         })
         .collect();
     let (icon, root, events) = match &still {
-        Some(_) => (format!("{up}../mark.svg"), format!("{up}.."), None),
+        Some(_) => (format!("{out}../mark.svg"), format!("{out}.."), None),
         None => (
             "/mark.svg".to_owned(),
             String::new(),
             Some(part::to("/events".to_owned())),
         ),
     };
-    let themes = still.is_none().then(|| {
+    let themes = {
         let current = served
             .stores
             .iter()
-            .find(|(_, folder, _)| *folder == served.store)
-            .map_or("", |(name, ..)| name.as_str());
+            .find(|(_, folder)| *folder == served.store)
+            .map_or("", |(name, _)| name.as_str());
         let kept: String = std::iter::once(keep.to_owned())
             .chain(
                 served
@@ -2287,7 +2251,11 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
                 .map(|theme| {
                     option(
                         theme.name.to_owned(),
-                        address(here, current, theme.name, &kept),
+                        if still.is_some() {
+                            format!("{out}{}{within}", shelf(theme))
+                        } else {
+                            address(here, current, theme.name, &kept)
+                        },
                         if theme.name == served.theme.name {
                             "on"
                         } else {
@@ -2297,7 +2265,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
                 })
                 .collect(),
         )
-    });
+    };
     let asking = still.is_none().then(|| {
         view! {
             {choice(

@@ -27,14 +27,14 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
     ),
     (
         "wui",
-        "[--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--page TARGET] [--site DIR] [--theme NAME[=DIR]]...",
+        "[--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--page TARGET] [--site DIR]",
         "Serves a store to a web browser on this computer, and prints the address to open. With \
          --store more than once, it serves every store at the one port that --port names. The \
          top of each page has a row of choices for the store, for the theme, for the rendering, \
          and for the named view: a click on one choice changes it and keeps the other three. A \
          page's address names each choice as an argument, such as \
          ?store=NAME&theme=NAME&view=NAME, and a page whose address names none shows the first \
-         store, in the theme that --theme gave the store, in the named view default. A store's \
+         store, in the theme raw, in the named view default. A store's \
          NAME is its folder's name, and two stores whose folders have one name are each named by \
          the shortest end of the path that tells them apart, such as work/notes. The named \
          view decides what is accepted. The renderings are the list, the \
@@ -67,17 +67,16 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          writes nothing. With --page TARGET, such as --page '/levels?view=default&level=2', it \
          serves no address: it prints the page at TARGET, of the store and in the theme that \
          TARGET names, and exits 1 when there is no such page, store, or theme. With --site DIR, it serves no address: it writes \
-         the pages of every store named to DIR as files that any web server serves, one folder \
-         for each store, and replaces a DIR that an earlier run wrote. The written pages name \
+         the pages of every store named to DIR, in every theme, as files that any web server \
+         serves, one folder for each store with a folder inside it for each theme but raw, and \
+         replaces a DIR that an earlier run wrote. The written pages name \
          each store by its folder's name, and have no search box and no panel of trust. With \
          --view, a page whose address names no named view uses the one named: a NAME is a named \
          view, and a FILE, written with a /, is a file of the lines machine HASH and key ID. \
          --site takes its view as a FILE alone, so the command names what the written pages \
-         trust. With --theme NAME, every store opens in that theme: its pages are the same \
-         renderings in the theme's words in place of the ones above, and list the word of this manual that \
-         each of the theme's words stands for. The themes are raw, which is the pages above, and \
-         tracker. With --theme NAME=DIR, only the store that --store DIR names opens in the \
-         theme, and that theme prevails there over a theme given to every store. The theme tracker shows the store as a tracker: a ticket is a current claim \
+         trust. The themes are raw, which is the pages above, and tracker. In a theme, the pages \
+         are the same renderings in the theme's words, and list the word of this manual that \
+         each of the theme's words stands for. The theme tracker shows the store as a tracker: a ticket is a current claim \
          without premises; the list lists the tickets; the board sorts each ticket into one of the lanes Blocked, To do, In \
          progress, Failed, and Done; the breakdown lists each ticket above the tickets that it \
          depends on; the graph draws each ticket as the board's card under the tickets that it depends \

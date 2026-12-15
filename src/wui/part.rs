@@ -73,7 +73,8 @@ pub fn badge((set, icon, words): Word) -> AnyView {
 pub struct Still {
     pub found: std::sync::mpsc::Sender<String>,
     pub label: String,
-    pub stores: std::sync::Arc<Vec<(String, String, &'static super::Theme)>>,
+    pub stores: std::sync::Arc<Vec<(String, String)>>,
+    pub shelf: String,
 }
 
 #[derive(Clone)]

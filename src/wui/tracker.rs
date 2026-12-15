@@ -86,7 +86,7 @@ pub const THEME: Theme = Theme {
         "newly done",
         "no longer in a conflict",
     ],
-    unchanged: "No ticket became done or stopped being done at this action, and no conflict began or ended.",
+    unchanged: "No ticket became done or stopped being done at this event, and no conflict began or ended.",
     words: super::theme::Vocabulary {
         claim: "ticket",
         premise: "ticket",

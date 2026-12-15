@@ -1,6 +1,6 @@
 # The web interface
 
-`praxis wui` serves a store to a web browser on this computer, and only reads: it writes no action to the log and changes no named view. Each page reads the store in one named view, and a change of trust that you make on a page lasts only in that page's address. The pages are a list of claims, a map of the whole graph through the log's history, a board of the work, the sources and their propositions, and the counts of a level. Every page but the last has two panes: its own drawing of the claims on the left, and on the right the claim in focus, in full. With `--theme tracker`, the pages are a tracker's instead: a board of tickets, a breakdown, and a graph, each beside the ticket in focus, in a tracker's words. Each page reads the store again within a second of a change.
+`praxis wui` serves a store to a web browser on this computer, and only reads: it writes no action to the log and changes no named view. Each page reads the store in one named view, and a change of trust that you make on a page lasts only in that page's address. The pages are a list of claims, a map of the whole graph through the log's history, a board of the work, the sources and their propositions, and the counts of a level. Every page but the last has two panes: its own drawing of the claims on the left, and on the right the claim in focus, in full. In the theme `tracker`, chosen at the top of each page, the same pages are a tracker's, in a tracker's words, each beside the ticket in focus. Each page reads the store again within a second of a change.
 
 The header of every page links to the six renderings: the list, the sources, the graph, the board, the breakdown, and the levels. The list is the page of claims, and the board is the page of the work. A click on a claim stays on its page and puts the focus on the claim. Three links lead from one page to another:
 
@@ -11,7 +11,7 @@ The header of every page links to the six renderings: the list, the sources, the
 ## Starting
 
 ```sh
-praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--page TARGET] [--site DIR] [--theme NAME[=DIR]]...
+praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--page TARGET] [--site DIR]
 ```
 
 | Option | Effect |
@@ -23,8 +23,6 @@ praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--pag
 | `--page TARGET` | Prints the page at TARGET, such as `/log?focus=px-3` or `/?store=tracker&theme=tracker`, and serves nothing; exits 1 when the page, the store, or the theme does not exist |
 | `--site DIR` | Writes the pages of every store to DIR as files, and serves nothing; [A static site](#a-static-site) describes the files |
 | `--view NAME` or `--view FILE` | Shows a page whose address names no named view in the view passed; a value with a `/`, such as `./view`, is the view's file, with a line `machine <hash>` for each machine and `key <id>` for each key, and the pages name the view by the file's name |
-| `--theme NAME` | Opens every store in the theme NAME, `raw` or `tracker`; [Themes](#themes) describes them |
-| `--theme NAME=DIR` | Opens the one store that `--store DIR` names in the theme NAME, with DIR written as `--store` has it; repeat it for each store that takes a theme |
 
 `praxis wui` prints one line for each store, such as `praxis wui: /Users/you/project at http://127.0.0.1:52817/` for the first and `…/?store=tracker` for another, and serves until you stop it with `Ctrl-C`. Open an address in a browser. One server serves every store at one port, so a change of store or of theme needs no restart. The interface answers only a request to `127.0.0.1` or `localhost` at that port.
 
@@ -48,9 +46,9 @@ The view's file decides what the pages show as accepted. To make one, create an 
 
 Each page names its store by the store's folder name. Two stores whose folders have one name are each named by the shortest end of the path that tells them apart, such as `work/tracker` and `samples/tracker`, and the site's folder for such a store has `_2f` in place of the `/`. Every link in a page is relative, so the site works at any address. To add a store, add a `--store` and run the command again; to update the site after a store changes, run the same command again. A run replaces a `site` that an earlier run wrote, and refuses a folder that it did not write.
 
-The pages of a static site have no search box, no row of themes, no row of named views, no panel of trust, no levels, and no step through the log, and they mark nothing as yours. Each store is written in the one theme that `--theme` gave it.
+The pages of a static site have no search box, no row of named views, no panel of trust, no levels, and no step through the log, and they mark nothing as yours. Each store is written in every theme: its folder holds the raw pages, and a folder inside it for each other theme, such as `tracker/`, holds that theme's pages. The row of themes links one to the other.
 
-In a clone of Praxis's own repository, `make site STORES='<store's directory>...' VIEW=<view's file>` writes `target/site`, and `THEMES='tracker=<store's directory>'` gives a store a theme: these documents as pages under `docs/`, the specification under `SPEC/`, and the stores under `stores/`. The program `site` in the folder `site/` renders each markdown file.
+In a clone of Praxis's own repository, `make site STORES='<store's directory>...' VIEW=<view's file>` writes `target/site`: these documents as pages under `docs/`, the specification under `SPEC/`, and the stores under `stores/`. The program `site` in the folder `site/` renders each markdown file.
 
 ## The header
 
@@ -63,7 +61,7 @@ Every page has the same header. It has a row of choices for each of four things,
 | rendering | The list `/`, the sources `/source`, the graph `/log`, the board `/work`, the breakdown `/breakdown`, and the levels `/levels`, each drawn by every theme | The path, such as `/work` |
 | named view | The files in `~/.config/praxis/views/`, and `default` | `view=NAME` |
 
-- A page whose address names no store shows the first one, and a page whose address names no theme shows the store in the theme that `--theme` gave it.
+- A page whose address names no store shows the first one, and a page whose address names no theme shows the theme `raw`.
 - When the command names one store, the header shows the store's folder in place of the row.
 - The store, the theme, and the rendering are independent: any three make a page. A choice of another store keeps the theme and the rendering, and a choice of another theme keeps the store, the rendering, and the trust that you changed.
 - A choice of another theme, rendering, or named view keeps [the focus](#the-focus), and a choice of another store drops it, since a claim's number is one store's own.
@@ -157,13 +155,13 @@ On the map, a claim's state colors its lines and its badge, and a claim with pre
 
 ## Themes
 
-A theme shows a store in the renderings and the words of one kind of use. The themes are `raw`, the pages that this document describes first, and `tracker`. On a served page, the header's row of themes changes the theme with one click, and `--theme NAME` chooses the theme that a store opens in, and the one theme that a static site is written in. A theme chooses which renderings exist, what each lists, and how each is arranged. The type, the spacing, the lines, and the colours are the web interface's own in every theme, and each colour keeps its meaning. A store has no theme of its own: the same store is served in any theme.
+A theme shows a store in the renderings and the words of one kind of use. The themes are `raw`, the pages that this document describes first, and `tracker`. The header's row of themes changes the theme with one click, and an address names its theme as `theme=NAME`. A theme chooses which renderings exist, what each lists, and how each is arranged. The type, the spacing, the lines, and the colours are the web interface's own in every theme, and each colour keeps its meaning. A store has no theme of its own: the same store is served in any theme.
 
 Each page of a theme ends with a list of the theme's words. The list shows, for each word, the word of [SPEC](../SPEC.md#the-words) or the set that it stands for, and for a set, the query that defines it.
 
 ### The tracker
 
-To read a store as a tracker of work, run `praxis wui --theme tracker`. A ticket is a current claim without premises. The tracker draws no claim with premises: such a claim appears as the tickets that its conclusion depends on.
+To read a store as a tracker of work, choose the theme `tracker` at the top of a page. A ticket is a current claim without premises. The tracker draws no claim with premises: such a claim appears as the tickets that its conclusion depends on.
 
 | The tracker's word | In Praxis |
 |---|---|
@@ -196,7 +194,7 @@ The board, the breakdown, and the graph show the same tickets in three arrangeme
 
 A click on a ticket in any of the three puts [the focus](#the-focus) on it and keeps the rendering. The right pane shows the ticket in focus: its whole statement, its assignees, the tickets that it depends on and that it is needed for, its conflicts, the tickets that it replaces and that replace it, and its history, in which an action that does not count in the named view is marked so.
 
-To write a static site in the theme, add `--theme tracker` to the command of [A static site](#a-static-site); the theme then applies to every store that the command names. To give the theme to one store of several, name the store as `--store` names it: `--store project --store samples/tracker --theme tracker=samples/tracker`. A theme given to one store prevails there over a theme given to every store. On a static site, the row of stores links to the same rendering of a store whose theme has it, and otherwise to the store's first page.
+A static site, written by the command of [A static site](#a-static-site), contains every store in the tracker's theme too, in the folder `tracker/` of the store's folder. On a static site, the row of stores links to the same rendering of another store in the same theme.
 
 ## When the store changes
 
