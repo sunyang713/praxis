@@ -102,6 +102,7 @@ pub const THEME: Theme = Theme {
         contradiction: "conflict",
         proved: "signed off",
         not_proved: "sent back",
+        listed: "The current tickets",
         reading: "An assignee that reads the source signs off only that the source states a ticket, not that the ticket is done. Each ticket below is the conclusion of a check whose one ticket is the source.",
         level: "At level k, every k current tickets have their k + 1 checks: one for each ticket, that it is done when the others are done, and one conflict check, that they cannot all be done.",
     },

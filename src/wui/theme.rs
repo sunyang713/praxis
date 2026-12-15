@@ -46,6 +46,7 @@ pub struct Vocabulary {
     pub proved: &'static str,
     pub not_proved: &'static str,
     pub reading: &'static str,
+    pub listed: &'static str,
     pub level: &'static str,
 }
 

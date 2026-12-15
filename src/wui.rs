@@ -132,6 +132,7 @@ const RAW: Theme = Theme {
         contradiction: "contradiction",
         proved: "proved",
         not_proved: "did not prove",
+        listed: "The current claims without premises",
         reading: "A machine that reads the source proves only that the source states a proposition, not that the proposition is true. Each proposition below is a claim, and a claim with premises has the source as its premise and the proposition as its conclusion.",
         level: "At level k, every k current claims with no premises have their k + 1 claims with premises: one for each member as the conclusion of the others, and one NOT of them all.",
     },
@@ -2037,7 +2038,7 @@ fn listing(
         })
         .collect();
     let caption = if term == STATEMENTS {
-        format!("The current {claim}s without premises")
+        theme.words.listed.to_owned()
     } else {
         format!("The {claim}s that the query selects")
     };

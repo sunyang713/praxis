@@ -774,6 +774,10 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
             && themed(&made, "/levels").contains(" sets lack a check"),
         "the panels and the levels say the tracker's words: {graph}"
     );
+    assert!(
+        themed(&made, "/").contains("<summary>The current tickets</summary>"),
+        "the tracker's list names its tickets plainly"
+    );
     let list = themed(&made, "/?q=(intersect%20tickets%20done)");
     assert!(
         list.contains("<h1>1 ticket</h1>")
