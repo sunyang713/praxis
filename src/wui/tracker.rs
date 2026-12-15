@@ -15,6 +15,19 @@ pub const THEME: Theme = Theme {
     search: "Search the tickets  ·  press /",
     sheet: include_str!("tracker.css"),
     hint: "No ticket is in focus. Click a ticket to read it here in full.",
+    lanes: &LANES,
+    narrow: ["Only your tickets", "All the tickets"],
+    rules: super::theme::Rules::Lines,
+    card: |read, id, mine| {
+        card(
+            &Scene {
+                read,
+                named_q: "",
+                mine,
+            },
+            id,
+        )
+    },
     pane: |_, read, scene, asked| {
         pane(
             &Scene {
@@ -24,6 +37,38 @@ pub const THEME: Theme = Theme {
             },
             asked,
         )
+    },
+    glossary: || {
+        let sets: Vec<AnyView> = std::iter::once(("ticket", "tickets"))
+            .chain(LANES.iter().map(|lane| (lane.title, lane.set)))
+            .map(|(word, name)| {
+                view! {
+                    <dt>{word}</dt>
+                    <dd>"the set "<code>{name}</code>": "<code>{term(name)}</code></dd>
+                }
+                .into_any()
+            })
+            .collect();
+        let words: Vec<AnyView> = WORDS
+            .iter()
+            .map(|(word, stands, gloss)| {
+                view! {
+                    <dt>{*word}</dt>
+                    <dd>
+                        <b>{*stands}</b>
+                        {format!(": {gloss}")}
+                    </dd>
+                }
+                .into_any()
+            })
+            .collect();
+        view! {
+            <details class="words">
+                <summary>"The tracker's words, and the word of Praxis that each stands for"</summary>
+                <dl class="glossary">{sets}{words}</dl>
+            </details>
+        }
+        .into_any()
     },
     page,
 };
@@ -49,12 +94,42 @@ pub const SETS: [(&str, &str); 7] = [
     ),
 ];
 
-const LANES: [(&str, Word); 5] = [
-    ("blocked", ("", "⊘", "Blocked")),
-    ("to-do", ("", "○", "To do")),
-    ("in-progress", ("", "◐", "In progress")),
-    ("failed", ("not-proved", "✗", "Failed")),
-    ("done", ("accepted", "✓", "Done")),
+const LANES: [super::theme::Lane; 5] = [
+    super::theme::Lane {
+        set: "blocked",
+        tone: "",
+        icon: "⊘",
+        title: "Blocked",
+        words: "",
+    },
+    super::theme::Lane {
+        set: "to-do",
+        tone: "",
+        icon: "○",
+        title: "To do",
+        words: "",
+    },
+    super::theme::Lane {
+        set: "in-progress",
+        tone: "",
+        icon: "◐",
+        title: "In progress",
+        words: "",
+    },
+    super::theme::Lane {
+        set: "failed",
+        tone: "not-proved",
+        icon: "✗",
+        title: "Failed",
+        words: "",
+    },
+    super::theme::Lane {
+        set: "done",
+        tone: "accepted",
+        icon: "✓",
+        title: "Done",
+        words: "",
+    },
 ];
 
 const WORDS: [(&str, &str, &str); 11] = [
@@ -138,7 +213,7 @@ fn term(name: &str) -> &'static str {
 fn status(read: &View, id: &str) -> Word {
     LANES
         .iter()
-        .find(|(lane, _)| set(read, lane).contains(id))
+        .find(|lane| set(read, lane.set).contains(id))
         .map_or_else(
             || {
                 [
@@ -149,7 +224,7 @@ fn status(read: &View, id: &str) -> Word {
                 .find_map(|(name, word)| set(read, name).contains(id).then_some(word))
                 .unwrap_or(("open", "○", "Not confirmed"))
             },
-            |(_, word)| *word,
+            |lane| (lane.tone, lane.icon, lane.title),
         )
 }
 
@@ -263,57 +338,6 @@ fn card(scene: &Scene<'_>, id: &str) -> AnyView {
             {waits}
             <p class="flags">{flags(read, id)}</p>
         </article>
-    }
-    .into_any()
-}
-
-fn board(scene: &Scene<'_>, only: Option<&str>) -> AnyView {
-    let read = scene.read;
-    let lanes: Vec<AnyView> = LANES
-        .iter()
-        .map(|(lane, (tone, icon, title))| {
-            let cards: Vec<AnyView> = read
-                .order
-                .iter()
-                .filter(|id| {
-                    set(read, lane).contains(*id)
-                        && only.is_none_or(|machine| {
-                            read.assignment
-                                .contains(&((*id).clone(), machine.to_owned()))
-                        })
-                })
-                .map(|id| card(scene, id))
-                .collect();
-            view! {
-                <section class=format!("lane {tone}")>
-                    <h2 title=format!("The set {lane}: {}", term(lane))>
-                        <span>{super::part::mark(icon)}{format!(" {title}")}</span>
-                        <b>{cards.len()}</b>
-                    </h2>
-                    <div class="jobs">{cards}</div>
-                </section>
-            }
-            .into_any()
-        })
-        .collect();
-    let toggle = scene.mine.map(|_| {
-        let (mine, words) = match only {
-            Some(_) => ("", "All the tickets"),
-            None => ("&mine=1", "Only your tickets"),
-        };
-        view! {
-            <a class="toggle" href=to(format!("/work?view={}{mine}", scene.named_q))>
-                {words}
-            </a>
-        }
-    });
-    view! {
-        <nav class="trail">
-            <b>{crate::plural(set(read, "tickets").len(), "ticket")}</b>
-            {format!("{} done", set(read, "done").len())}
-            {toggle}
-        </nav>
-        <div class="board">{lanes}</div>
     }
     .into_any()
 }
@@ -628,29 +652,6 @@ fn sheet(
                 mine: reader(served).map(|me| me.id.as_str()),
             };
             let (title, body) = draw(&scene)?;
-            let sets: Vec<AnyView> = std::iter::once(("ticket", "tickets"))
-                .chain(LANES.iter().map(|(lane, (_, _, title))| (*title, *lane)))
-                .map(|(word, name)| {
-                    view! {
-                        <dt>{word}</dt>
-                        <dd>"the set "<code>{name}</code>": "<code>{term(name)}</code></dd>
-                    }
-                    .into_any()
-                })
-                .collect();
-            let words: Vec<AnyView> = WORDS
-                .iter()
-                .map(|(word, stands, gloss)| {
-                    view! {
-                        <dt>{*word}</dt>
-                        <dd>
-                            <b>{*stands}</b>
-                            {format!(": {gloss}")}
-                        </dd>
-                    }
-                    .into_any()
-                })
-                .collect();
             shell(
                 served,
                 &seen,
@@ -664,12 +665,7 @@ fn sheet(
                     body: super::focus::beside(
                         view! {
                             {body}
-                            <details class="words">
-                                <summary>
-                                    "The tracker's words, and the word of Praxis that each stands for"
-                                </summary>
-                                <dl class="glossary">{sets}{words}</dl>
-                            </details>
+                            {(THEME.glossary)()}
                         }
                         .into_any(),
                         served
@@ -685,59 +681,6 @@ fn sheet(
             )
         }),
     )
-}
-
-fn graph(scene: &Scene<'_>) -> AnyView {
-    let read = scene.read;
-    let world = super::world::world(read);
-    let tickets = set(read, "tickets");
-    let nodes: Vec<super::canvas::Node> = world
-        .at
-        .iter()
-        .filter(|(id, _)| tickets.contains(*id))
-        .map(|(id, at)| {
-            let label = crate::label(read, id);
-            let (tone, ..) = status(read, id);
-            super::canvas::Node {
-                key: id.clone(),
-                at: *at,
-                size: super::world::CLAIM,
-                class: format!("claim {tone}"),
-                sets: String::new(),
-                said: format!("{label} {}", said(read, id)),
-                how: super::canvas::How::Onto(label),
-                inside: card(scene, id),
-            }
-        })
-        .collect();
-    let lines: Vec<super::canvas::Line> = tickets
-        .iter()
-        .flat_map(|id| {
-            rules(read, id)
-                .into_iter()
-                .flat_map(|rule| parts(read, rule))
-                .filter(|part| tickets.contains(*part))
-                .map(move |part| super::canvas::Line {
-                    a: part.clone(),
-                    b: id.clone(),
-                    class: [("done", "accepted"), ("failed", "not-proved")]
-                        .into_iter()
-                        .find_map(|(lane, tone)| set(read, lane).contains(part).then_some(tone))
-                        .unwrap_or("open")
-                        .to_owned(),
-                    bundle: None,
-                })
-        })
-        .collect();
-    view! {
-        <nav class="trail">
-            <b>"Graph"</b>
-            {format!("{} of {} done", set(read, "done").len(), tickets.len())}
-            <span>"each ticket under the tickets that it depends on"</span>
-        </nav>
-        {super::canvas::plane(world.dense(), nodes, &lines)}
-    }
-    .into_any()
 }
 
 fn pane(scene: &Scene<'_>, asked: &str) -> AnyView {
@@ -766,17 +709,8 @@ fn page(served: &Served, target: &str) -> Reply {
         "/" => sheet(served, &named_view, "list", path, &|scene| {
             found(scene, param("q").unwrap_or_default().trim())
         }),
-        "/work" => sheet(served, &named_view, "work", path, &|scene| {
-            Ok((
-                "the board".to_owned(),
-                board(scene, param("mine").and(scene.mine)),
-            ))
-        }),
         "/breakdown" => sheet(served, &named_view, "breakdown", path, &|scene| {
             Ok(("the breakdown".to_owned(), breakdown(scene)))
-        }),
-        "/log" => sheet(served, &named_view, "log", path, &|scene| {
-            Ok(("the graph".to_owned(), graph(scene)))
         }),
         _ => raw(served, target),
     }

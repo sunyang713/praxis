@@ -208,6 +208,7 @@ pub fn page(
     moment: &Moment<'_>,
     trust: AnyView,
     card: &dyn Fn(&str) -> AnyView,
+    rules: super::theme::Rules,
 ) -> (String, AnyView, AnyView) {
     let Moment {
         named_view,
@@ -247,6 +248,7 @@ pub fn page(
             )
         },
         card,
+        rules,
     );
     let detail = action.map_or_else(
         || view! { <p class="note">"The store has no action yet."</p> }.into_any(),

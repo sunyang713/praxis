@@ -9,37 +9,42 @@ pub enum Scope {
     Mine,
 }
 
-const LANES: [(&str, &str, &str, &str); 5] = [
-    (
-        "no-machine",
-        "○",
-        "No machine",
-        "A claim that is not accepted, with no machine of the named view assigned. An agent assigns a machine to the claim, or writes a claim with premises that concludes the claim.",
-    ),
-    (
-        "waiting",
-        "…",
-        "Waiting on premises",
-        "A machine is assigned to the claim and has not run, and a premise is not accepted yet.",
-    ),
-    (
-        "ready-now",
-        "▸",
-        "Ready to run",
-        "A machine is assigned to the claim and has not run, and every premise is accepted, so an agent that trusts the machine can run the machine now.",
-    ),
-    (
-        "running",
-        "⧗",
-        "Running",
-        "An agent holds the lease of an unsigned assignment and is running its machine.",
-    ),
-    (
-        "not-proved",
-        "✗",
-        "Not proved",
-        "Every machine assigned to the claim has run, and none proved the claim. An agent revises the claim, or assigns another machine.",
-    ),
+pub const LANES: [super::theme::Lane; 5] = [
+    super::theme::Lane {
+        set: "no-machine",
+        tone: "no-machine",
+        icon: "○",
+        title: "No machine",
+        words: "A claim that is not accepted, with no machine of the named view assigned. An agent assigns a machine to the claim, or writes a claim with premises that concludes the claim.",
+    },
+    super::theme::Lane {
+        set: "waiting",
+        tone: "waiting",
+        icon: "…",
+        title: "Waiting on premises",
+        words: "A machine is assigned to the claim and has not run, and a premise is not accepted yet.",
+    },
+    super::theme::Lane {
+        set: "ready-now",
+        tone: "ready-now",
+        icon: "▸",
+        title: "Ready to run",
+        words: "A machine is assigned to the claim and has not run, and every premise is accepted, so an agent that trusts the machine can run the machine now.",
+    },
+    super::theme::Lane {
+        set: "running",
+        tone: "running",
+        icon: "⧗",
+        title: "Running",
+        words: "An agent holds the lease of an unsigned assignment and is running its machine.",
+    },
+    super::theme::Lane {
+        set: "not-proved",
+        tone: "not-proved",
+        icon: "✗",
+        title: "Not proved",
+        words: "Every machine assigned to the claim has run, and none proved the claim. An agent revises the claim, or assigns another machine.",
+    },
 ];
 
 pub fn job(read: &View, id: &str, mine: Option<&str>) -> AnyView {
@@ -119,15 +124,17 @@ pub fn job(read: &View, id: &str, mine: Option<&str>) -> AnyView {
 
 pub fn page(
     read: &View,
+    theme: &super::theme::Theme,
     named_view: &str,
     keep: &str,
     mine: Option<&str>,
     scope: Scope,
 ) -> (String, AnyView) {
     let named_q = encode(named_view);
-    let lanes: Vec<AnyView> = LANES
+    let lanes: Vec<AnyView> = theme
+        .lanes
         .iter()
-        .map(|(set, icon, title, words)| {
+        .map(|lane| {
             let jobs: Vec<AnyView> = read
                 .order
                 .iter()
@@ -139,20 +146,21 @@ pub fn page(
                     read.claims.contains_key(*id)
                         && read
                             .sets
-                            .get(*set)
+                            .get(lane.set)
                             .is_some_and(|members| members.contains(*id))
                         && (scope == Scope::All || yours)
                 })
-                .map(|id| job(read, id, mine))
+                .map(|id| (theme.card)(read, id, mine))
                 .collect();
             let term = SETS
                 .iter()
-                .find(|(name, _)| name == set)
+                .chain(&super::tracker::SETS)
+                .find(|(name, _)| *name == lane.set)
                 .map_or("", |(_, term)| term);
             view! {
-                <section class=format!("lane {set}")>
-                    <h2 title=format!("{words} The set {set}: {term}")>
-                        <span>{super::part::mark(icon)}{format!(" {title}")}</span>
+                <section class=format!("lane {}", lane.tone)>
+                    <h2 title=format!("{} The set {}: {term}", lane.words, lane.set)>
+                        <span>{super::part::mark(lane.icon)}{format!(" {}", lane.title)}</span>
                         <b>{jobs.len()}</b>
                     </h2>
                     <div class="jobs">{jobs}</div>
@@ -169,7 +177,7 @@ pub fn page(
                     class="toggle"
                     href=super::part::to(format!("/work?view={named_q}{keep}&mine=1"))
                 >
-                    "Only the work of your machine"
+                    {theme.narrow[0]}
                 </a>
             }
             .into_any(),
@@ -177,19 +185,17 @@ pub fn page(
         (Some(_), Scope::Mine) => Some(
             view! {
                 <a class="toggle" href=super::part::to(format!("/work?view={named_q}{keep}"))>
-                    "All the work"
+                    {theme.narrow[1]}
                 </a>
             }
             .into_any(),
         ),
     };
     (
-        "the work".to_owned(),
+        "the board".to_owned(),
         view! {
             <nav class="trail">
-                <a href=super::part::to(format!("/?view={named_q}{keep}"))>"the store"</a>
-                " › "
-                <b>"the work"</b>
+                <b>"board"</b>
                 {filter}
             </nav>
             <div class="board">{lanes}</div>

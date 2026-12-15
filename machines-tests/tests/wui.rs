@@ -746,10 +746,10 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
         "the graph draws each ticket as the card that the board draws"
     );
     assert!(
-        graph.matches("class=\"line ").count() == 2
-            && graph.contains("1 of 3 done")
-            && !graph.contains("px-4"),
-        "the graph draws a line from each ticket to the ticket that depends on it and no claim with premises, and counts the done: {graph}"
+        graph.matches(" data-b=\"").count() == 2
+            && graph.contains("class=\"scrub\"")
+            && !graph.contains("class=\"spot rule"),
+        "the graph draws a line from each ticket to the ticket that depends on it, no mark for a claim with premises, and the slider: {graph}"
     );
     let raw_graph = page(&made, "/log");
     assert!(

@@ -81,8 +81,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          without premises; the list lists the tickets; the board sorts each ticket into one of the lanes Blocked, To do, In \
          progress, Failed, and Done; the breakdown lists each ticket above the tickets that it \
          depends on; the graph draws each ticket as the board's card under the tickets that it depends \
-         on, at its place on the map, with a line from each of them, and counts the done \
-         tickets; and the pane at the right shows the ticket in focus with its assignees, what it depends on, what it is \
+         on, at its place on the map, with a line from each of them and the same slider; and the pane at the right shows the ticket in focus with its assignees, what it depends on, what it is \
          needed for, its conflicts, and its history.\n\n  \
          praxis wui\n\n\
          Each count and each list of linked claims is a query, and the page shows the query \

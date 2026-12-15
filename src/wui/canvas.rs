@@ -310,6 +310,7 @@ pub fn claims(
     world: &World,
     classes: &dyn Fn(&str) -> String,
     card: &dyn Fn(&str) -> AnyView,
+    rules: super::theme::Rules,
 ) -> AnyView {
     let born = |id: &str| then.claims.contains_key(id);
     let shown = |id: &str| if born(id) { stroke(then, id) } else { "unborn" };
@@ -328,7 +329,18 @@ pub fn claims(
         Some(entry) if entry.conclusion.is_none() => Some(("rule not", "⊥")),
         Some(_) | None => Some(("rule", "⇒")),
     };
-    let places: Vec<(&String, (i64, i64))> = world.at.iter().map(|(id, at)| (id, *at)).collect();
+    let places: Vec<(&String, (i64, i64))> = world
+        .at
+        .iter()
+        .filter(|(id, _)| match rules {
+            super::theme::Rules::Marks => true,
+            super::theme::Rules::Lines => end
+                .sets
+                .get("tickets")
+                .is_some_and(|tickets| tickets.contains(*id)),
+        })
+        .map(|(id, at)| (id, *at))
+        .collect();
     let bundled = bundles(end, &places);
     let within: BTreeMap<&String, &str> = bundled
         .iter()
@@ -339,10 +351,9 @@ pub fn claims(
                 .map(move |id| (*id, bundle.key.as_str()))
         })
         .collect();
-    let nodes: Vec<Node> = world
-        .at
+    let nodes: Vec<Node> = places
         .iter()
-        .map(|(id, at)| {
+        .map(|&(id, ref at)| {
             let label = crate::label(end, id);
             let said = format!("{label} {}", visible(&line(end, id)));
             let member = if within.contains_key(id) {
@@ -419,23 +430,41 @@ pub fn claims(
     let edges: Vec<(&String, &String, &'static str)> = end
         .claims
         .iter()
-        .flat_map(|(rule, entry)| {
-            entry
-                .premises
-                .iter()
-                .map(move |premise| (premise, rule, Edge::Premise))
-                .chain(
-                    entry
-                        .conclusion
-                        .iter()
-                        .map(move |conclusion| (rule, conclusion, Edge::Conclusion)),
-                )
+        .flat_map(|(rule, entry)| -> Vec<(&String, &String, Edge)> {
+            match rules {
+                super::theme::Rules::Marks => entry
+                    .premises
+                    .iter()
+                    .map(|premise| (premise, rule, Edge::Premise))
+                    .chain(
+                        entry
+                            .conclusion
+                            .iter()
+                            .map(|conclusion| (rule, conclusion, Edge::Conclusion)),
+                    )
+                    .collect(),
+                super::theme::Rules::Lines => entry
+                    .conclusion
+                    .iter()
+                    .filter(|_| {
+                        end.sets
+                            .get("current")
+                            .is_some_and(|current| current.contains(rule))
+                    })
+                    .flat_map(|conclusion| {
+                        entry
+                            .premises
+                            .iter()
+                            .map(move |premise| (premise, conclusion, Edge::Premise))
+                    })
+                    .collect(),
+            }
         })
         .map(|(a, b, edge)| {
-            let tone = if born(a) && born(b) {
-                shade(then, a, b, edge)
-            } else {
-                "unborn"
+            let tone = match (born(a) && born(b), rules) {
+                (false, _) => "unborn",
+                (true, super::theme::Rules::Marks) => shade(then, a, b, edge),
+                (true, super::theme::Rules::Lines) => shown(a),
             };
             (a, b, tone)
         })

@@ -65,7 +65,12 @@ const RAW: Theme = Theme {
     search: "Search the claims, or write a query  ·  press /",
     sheet: "",
     hint: "No claim is in focus. Click a claim to read it here in full.",
+    lanes: &work::LANES,
+    narrow: ["Only the work of your machine", "All the work"],
+    rules: theme::Rules::Marks,
+    card: work::job,
     pane: focus::pane,
+    glossary: || ().into_any(),
     page: raw,
 };
 
@@ -728,7 +733,11 @@ fn raw(served: &Served, target: &str) -> Reply {
     };
     let beside = |drawing: AnyView, end: &View, read: &View, rest: AnyView| {
         focus::beside(
-            drawing,
+            view! {
+                {drawing}
+                {(served.theme.glossary)()}
+            }
+            .into_any(),
             focus
                 .as_deref()
                 .map(|asked| (served.theme.pane)(end, read, scene, asked)),
@@ -863,7 +872,7 @@ fn raw(served: &Served, target: &str) -> Reply {
                 },
                 trust,
                 &|id| {
-                    work::job(
+                    (served.theme.card)(
                         if moment.read.claims.contains_key(id) {
                             &moment.read
                         } else {
@@ -873,6 +882,7 @@ fn raw(served: &Served, target: &str) -> Reply {
                         reader(served).map(|me| me.id.as_str()),
                     )
                 },
+                served.theme.rules,
             );
             shell(
                 served,
@@ -909,6 +919,7 @@ fn raw(served: &Served, target: &str) -> Reply {
             let scope = param("mine").map_or(work::Scope::All, |_| work::Scope::Mine);
             let (title, body) = work::page(
                 &seen.read,
+                served.theme,
                 &named_view,
                 &keep,
                 reader(served).map(|me| me.id.as_str()),
