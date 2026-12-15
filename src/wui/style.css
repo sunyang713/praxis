@@ -201,9 +201,10 @@ body:has(main > .inspector) main { flex: 1 1 0; min-height: 0; padding: 0; displ
 .spot:hover { z-index: 3; box-shadow: inset 0 0 0 1px var(--ink); }
 .spot.rule { gap: .5ch; padding: 0; border-radius: 999px; }
 .spot.rule.not { border-radius: 0; }
-.spot.m-lost, .spot.m-broken, .spot.m-gained, .spot.m-mended { overflow: visible; outline: 2px solid var(--mark); outline-offset: 3px; }
+.spot.now, .spot.m-lost, .spot.m-broken, .spot.m-gained, .spot.m-mended { z-index: 4; overflow: visible; }
+.spot.now::after, .spot.m-lost::after, .spot.m-broken::after, .spot.m-gained::after, .spot.m-mended::after { content: ""; position: absolute; top: calc(100% + 4px / var(--s, 1)); right: 0; left: 0; height: calc(2px / var(--s, 1)); background: var(--mark, var(--ink)); pointer-events: none; }
 .card.revised, .spot.revised { outline: 1px dashed var(--ink); outline-offset: -1px; }
-.spot.beacon, .spot.now { z-index: 4; outline: 2px solid var(--ink); outline-offset: 2px; }
+.spot.beacon { z-index: 4; outline: 2px solid var(--ink); outline-offset: 2px; }
 .spot.claim, .spot.claim:hover { display: block; padding: 0; background: none; box-shadow: none; white-space: normal; cursor: pointer; }
 .spot.claim > .job { height: 100%; overflow: hidden; box-shadow: inset 0 0 0 1px var(--tone, var(--rule)); }
 .spot.claim:hover > .job { box-shadow: inset 0 0 0 1px var(--ink); }
