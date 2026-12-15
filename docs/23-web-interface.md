@@ -1,6 +1,6 @@
 # The web interface
 
-`praxis wui` serves a store to a web browser on this computer, and only reads: it writes no action to the log and changes no named view. Each page reads the store in one named view, and a change of trust that you make on a page lasts only in that page's address. The pages are a list of claims, a map of the claims around one claim, a map of the whole graph through the log's history, a board of the work, the sources and their propositions, and the counts of a level. Each page reads the store again within a second of a change.
+`praxis wui` serves a store to a web browser on this computer, and only reads: it writes no action to the log and changes no named view. Each page reads the store in one named view, and a change of trust that you make on a page lasts only in that page's address. The pages are a list of claims, a map of the claims around one claim, a map of the whole graph through the log's history, a board of the work, the sources and their propositions, and the counts of a level. With `--theme tracker`, the pages are a tracker's instead: a board of tickets, a breakdown, and a page for each ticket, in a tracker's words. Each page reads the store again within a second of a change.
 
 ```mermaid
 flowchart LR
@@ -26,7 +26,7 @@ Each parallelogram is a page, and each arrow is a link from one page to another.
 ## Starting
 
 ```sh
-praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--page TARGET] [--site DIR]
+praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--page TARGET] [--site DIR] [--theme NAME]
 ```
 
 | Option | Effect |
@@ -38,6 +38,7 @@ praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--pag
 | `--page TARGET` | Prints the page at TARGET of one store, such as `/claim/px-3`, and serves nothing; exits 1 when the page does not exist |
 | `--site DIR` | Writes the pages of every store to DIR as files, and serves nothing; [A static site](#a-static-site) describes the files |
 | `--view NAME` or `--view FILE` | Shows a page whose address names no named view in the view passed; a value with a `/`, such as `./view`, is the view's file, with a line `machine <hash>` for each machine and `key <id>` for each key, and the pages name the view by the file's name |
+| `--theme NAME` | Serves or writes every page in the theme NAME, in place of the pages that this document describes first; [Themes](#themes) describes the one theme, `tracker` |
 
 `praxis wui` prints one line for each store, such as `praxis wui: /Users/you/project at http://127.0.0.1:52817/`, and serves until you stop it with `Ctrl-C`. Open that address in a browser. The interface answers only a request to `127.0.0.1` or `localhost` at that port.
 
@@ -157,6 +158,47 @@ The page of a claim and the graph page have a slider under the map, from the act
 | Blue | Yours: your machine, your key, or a claim that waits for you |
 
 On the map, a claim's state colors its lines and its badge, and a claim with premises takes the color in its border. The web interface draws no machine, agent, or assignment on the map; the panel lists a claim's machines. The badges of a claim's state are ⊥ contradiction, ± contested, ✓ accepted, ○ not accepted, ↻ revised, ▸ ready, ⧗ running, and ◌ unsigned.
+
+## Themes
+
+A theme shows a store in the pages and the words of one kind of use, and `--theme NAME` chooses the theme of every page that the command serves or writes. A theme chooses which pages exist, what each page lists, and how each page is arranged. The type, the spacing, the lines, and the colours are the web interface's own in every theme, and each colour keeps its meaning. A store has no theme of its own: the same store is served with any theme or with none.
+
+Each page of a theme ends with a list of the theme's words. The list shows, for each word, the word of [SPEC](../SPEC.md#the-words) or the set that it stands for, and for a set, the query that defines it.
+
+### The tracker
+
+To read a store as a tracker of work, run `praxis wui --theme tracker`. A ticket is a current claim without premises. The tracker draws no claim with premises: such a claim appears as the tickets that its conclusion depends on.
+
+| The tracker's word | In Praxis |
+|---|---|
+| Ticket | A current claim without premises |
+| Depends on | A premise of a claim that concludes the ticket |
+| Needed for | The conclusion of a claim that names the ticket as a premise |
+| Assignee | A machine that an assignment asks to run on the ticket |
+| Signed off | An `accept`: an assignee proved the ticket |
+| Sent back | A `reject`: an assignee did not prove the ticket |
+| Confirmed | Accepted, said of a claim with premises |
+| Conflict | In a contradiction |
+| Disputed | Contested |
+| Replaces | Revises |
+
+The header has two tabs. The board, `/`, sorts each ticket into one of five lanes, and each lane is a set of the view:
+
+| Lane | The tickets in it |
+|---|---|
+| Blocked | Not accepted, with a ticket that it depends on not accepted, and no assignee that can run now |
+| To do | Not accepted, and in no other lane |
+| In progress | An agent holds the lease of the ticket and is running an assignee |
+| Failed | Every assignee ran, and none proved the ticket |
+| Done | Accepted |
+
+A card on the board shows the ticket's assignees, each marked ✓ signed off, ✗ sent back, ◐ working on it, or ○ not signed off, and the tickets that block it. Click "Only your tickets" to narrow the board to the tickets assigned to your machine.
+
+The breakdown, `/breakdown`, lists each ticket above the tickets that it depends on, from the tickets that nothing needs down to the tickets that depend on nothing. Where a ticket has several claims that conclude it, the breakdown lists the premises of each under a line "Done when all of these are done".
+
+The page of a ticket, `/ticket/px-N`, shows the ticket's whole statement, the tickets that it depends on and that it is needed for, its conflicts, the tickets that it replaces and that replace it, its history, and its assignees.
+
+To write a static site in the theme, add `--theme tracker` to the command of [A static site](#a-static-site); the theme applies to every store that the command names.
 
 ## When the store changes
 

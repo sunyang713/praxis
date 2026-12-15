@@ -77,7 +77,7 @@ fn open(href: &str) -> Done {
 }
 
 #[island]
-pub fn Search(value: String, named_view: String) -> impl IntoView {
+pub fn Search(value: String, named_view: String, placeholder: String) -> impl IntoView {
     let found = RwSignal::new(Found::default());
     let on = RwSignal::new(0usize);
     let timer = RwSignal::new(None::<TimeoutHandle>);
@@ -131,7 +131,7 @@ pub fn Search(value: String, named_view: String) -> impl IntoView {
             node_ref=input
             name="q"
             value=value
-            placeholder="Search the claims, or write a query  ·  press /"
+            placeholder=placeholder
             autocomplete="off"
             on:input=move |_| {
                 if let Some(pending) = timer.get_untracked() {

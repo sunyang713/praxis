@@ -3,6 +3,7 @@ mod levels;
 mod log;
 mod part;
 mod source;
+mod tracker;
 mod work;
 mod world;
 
@@ -54,6 +55,30 @@ const COUNTS: [(&str, &str); 8] = [
     ("revised", "revised"),
 ];
 
+struct Theme {
+    tabs: &'static [(&'static str, [&'static str; 2], &'static str)],
+    tiles: &'static [(&'static str, &'static str)],
+    search: &'static str,
+    sheet: &'static str,
+    page: fn(&Served, &str) -> Reply,
+}
+
+const RAW: Theme = Theme {
+    tabs: &[
+        ("/", ["list", "claim"], "claims"),
+        ("/source", ["sources", "sources"], "sources"),
+        ("/log", ["log", "log"], "the graph"),
+        ("/work", ["work", "work"], "the work"),
+        ("/levels", ["levels", "levels"], "levels"),
+    ],
+    tiles: &COUNTS,
+    search: "Search the claims, or write a query  ·  press /",
+    sheet: "",
+    page: raw,
+};
+
+const THEMES: [(&str, &Theme); 1] = [("tracker", &tracker::THEME)];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Change {
     Lost,
@@ -91,6 +116,7 @@ struct Served {
     stores: Arc<Vec<(PathBuf, u16)>>,
     kept: Sender<Kept>,
     view: String,
+    theme: &'static Theme,
 }
 
 enum Kept {
@@ -106,6 +132,7 @@ struct Options {
     key: Option<String>,
     port: Option<String>,
     page: Option<String>,
+    theme: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -181,10 +208,17 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
                 ..parsed
             },
         ),
+        [flag, value, rest @ ..] if flag == "--theme" => options(
+            rest,
+            Options {
+                theme: Some(value.clone()),
+                ..parsed
+            },
+        ),
         [] => Ok(parsed),
         _ => Err(
             "usage: praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] \
-             [--page TARGET] [--site DIR]"
+             [--page TARGET] [--site DIR] [--theme NAME]"
                 .to_owned(),
         ),
     }
@@ -228,6 +262,18 @@ pub fn main(args: &[String]) -> ExitCode {
             .view
             .clone()
             .unwrap_or_else(|| crate::FIRST_VIEW.to_owned());
+        let theme = options.theme.as_deref().map_or(Ok(&RAW), |name| {
+            THEMES
+                .iter()
+                .find(|(known, _)| *known == name)
+                .map(|(_, theme)| *theme)
+                .ok_or_else(|| {
+                    format!(
+                        "--theme: no theme {name}; name one of: {}",
+                        THEMES.map(|(known, _)| known).join(", ")
+                    )
+                })
+        })?;
         if let Some(out) = &options.site {
             if !view.contains('/') {
                 return Err(
@@ -235,7 +281,7 @@ pub fn main(args: &[String]) -> ExitCode {
                         .into(),
                 );
             }
-            return site(&start.join(out), &home, &me, &chosen, &view).map(|lines| {
+            return site(&start.join(out), &home, &me, &chosen, &view, theme).map(|lines| {
                 lines.iter().for_each(|line| println!("praxis wui: {line}"));
                 println!("praxis wui: wrote {}", start.join(out).display());
             });
@@ -253,6 +299,7 @@ pub fn main(args: &[String]) -> ExitCode {
                 stores: Arc::new(vec![(store.clone(), 0)]),
                 kept: keeper(),
                 view,
+                theme,
             };
             return match reply(&served, target) {
                 Reply::Page {
@@ -303,6 +350,7 @@ pub fn main(args: &[String]) -> ExitCode {
                     stores: Arc::clone(&stores),
                     kept: keeper(),
                     view: view.clone(),
+                    theme,
                 });
                 println!(
                     "praxis wui: {} at http://127.0.0.1:{port}/",
@@ -381,7 +429,7 @@ fn drawn(served: &Served, target: &str, still: Option<(part::Still, part::Up)>) 
             provide_context(still);
             provide_context(up);
         }
-        replied(served, target)
+        (served.theme.page)(served, target)
     })
 }
 
@@ -446,6 +494,7 @@ fn site(
     me: &dyn Fn() -> Result<crate::Person, String>,
     chosen: &[(String, PathBuf)],
     view: &str,
+    theme: &'static Theme,
 ) -> Result<Vec<String>, Box<dyn Error>> {
     let next = PathBuf::from(format!("{}.next", out.display()));
     let stores: Arc<Vec<(String, String)>> = Arc::new(
@@ -491,6 +540,7 @@ fn site(
                 stores: Arc::new(Vec::new()),
                 kept: keeper(),
                 view: view.to_owned(),
+                theme,
             };
             let pages = crawl(
                 &served,
@@ -572,13 +622,20 @@ fn site(
     Ok(served.into_iter().map(|(_, line)| line).collect())
 }
 
-fn replied(served: &Served, target: &str) -> Reply {
+fn parsed(target: &str) -> (&str, Vec<(String, String)>) {
     let (path, asked) = target.split_once('?').unwrap_or((target, ""));
-    let params: Vec<(String, String)> = asked
-        .split('&')
-        .filter_map(|pair| pair.split_once('='))
-        .map(|(name, value)| (decode(name), decode(value)))
-        .collect();
+    (
+        path,
+        asked
+            .split('&')
+            .filter_map(|pair| pair.split_once('='))
+            .map(|(name, value)| (decode(name), decode(value)))
+            .collect(),
+    )
+}
+
+fn raw(served: &Served, target: &str) -> Reply {
+    let (path, params) = parsed(target);
     let param = |name: &str| {
         params
             .iter()
@@ -1078,8 +1135,8 @@ const SETS: [(&str, &str); 9] = [
     ),
 ];
 
-fn named(read: View) -> Result<View, Box<dyn Error>> {
-    SETS.iter().try_fold(read, |read, (name, text)| {
+fn named(read: View, sets: &[(&str, &str)]) -> Result<View, Box<dyn Error>> {
+    sets.iter().try_fold(read, |read, (name, text)| {
         let members = query(&read, &text.parse::<Term>()?)?.into_iter().collect();
         Ok(View {
             sets: read
@@ -1143,7 +1200,7 @@ fn folded(
         .send(Kept::Find(basis.clone(), answer))
         .map_err(|e| e.to_string())?;
     let view = answered.recv()?.map_or_else(
-        || named(crate::read(store, at, leased, trusted)?).map(Arc::new),
+        || named(crate::read(store, at, leased, trusted)?, &SETS).map(Arc::new),
         Ok,
     )?;
     served
@@ -1866,7 +1923,9 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
     let named_view = part::visible(page.named_view);
     let named_q = encode(page.named_view);
     let keep = page.keep;
-    let tiles = COUNTS
+    let tiles = served
+        .theme
+        .tiles
         .iter()
         .map(|(set, term)| {
             let count = query(read, &term.parse::<Term>()?)?.len();
@@ -1920,13 +1979,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
         })
         .collect();
     let class = page.class;
-    let pages = [
-        ("/", ["list", "claim"], "claims"),
-        ("/source", ["sources", "sources"], "sources"),
-        ("/log", ["log", "log"], "the graph"),
-        ("/work", ["work", "work"], "the work"),
-        ("/levels", ["levels", "levels"], "levels"),
-    ];
+    let pages = served.theme.tabs;
     let here = pages
         .iter()
         .find(|(_, classes, _)| classes.contains(&class))
@@ -2047,6 +2100,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
                 <praxis_islands::Search
                     value=part::visible(page.search)
                     named_view=named_view.clone()
+                    placeholder=served.theme.search.to_owned()
                 />
                 <input type="hidden" name="view" value=named_view.clone()/>
                 {hidden}
@@ -2062,6 +2116,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
                 <title>{format!("{} · Praxis", part::visible(&page.title))}</title>
                 <link rel="icon" href=icon/>
                 <style inner_html=CSS></style>
+                <style class="theme" inner_html=served.theme.sheet></style>
                 <HydrationScripts
                     options=leptos::config::LeptosOptions::builder()
                         .output_name("praxis_islands")

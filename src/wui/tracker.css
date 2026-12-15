@@ -1,0 +1,15 @@
+.flags, .people li { display: flex; flex-wrap: wrap; gap: 0 1ch; }
+.tree, .tree ul, .people { list-style: none; }
+.tree, .people { padding-left: 0; }
+.branch { display: grid; grid-template-columns: 14ch 6ch minmax(0, 1fr) auto; gap: 0 1ch; }
+.branch .text { -webkit-line-clamp: 1; }
+.issue { display: grid; grid-template-columns: minmax(0, 1fr) calc(16 * var(--u)); gap: calc(2 * var(--u)); align-items: start; max-width: calc(62 * var(--u)); }
+.issue h3, .stated { margin-top: var(--u); }
+.fields h3:first-child { margin-top: 0; }
+.stated { white-space: pre-wrap; }
+.words { margin-top: calc(2 * var(--u)); }
+.words summary { cursor: pointer; }
+.glossary { display: grid; grid-template-columns: 16ch minmax(0, 1fr); gap: 0 var(--u); margin-top: var(--u); }
+@media (max-width: 900px) {
+  .issue, .branch { grid-template-columns: minmax(0, 1fr); }
+}

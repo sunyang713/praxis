@@ -77,8 +77,10 @@ fn the_manual_of_praxis_wui_names_the_levels_page_and_the_named_view_in_the_addr
         .join(" ");
     [
         "usage: praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] \
-         [--page TARGET] [--site DIR]",
+         [--page TARGET] [--site DIR] [--theme NAME]",
         "With --site DIR",
+        "With --theme NAME",
+        "the lanes Blocked, To do, In progress, Failed, and Done",
         "a menu at the top of each page links to the same page of each other store",
         "the claims, the sources, the graph, the work, and the levels",
         "as ?view=NAME",
@@ -290,6 +292,456 @@ fn praxis_wui_page_fails_on_a_page_it_does_not_have() {
     );
     let events = ran(&made, "praxis", &["wui", "--page", "/events"]);
     assert_eq!(events.status.code(), Some(1), "{events:?}");
+}
+
+const ARRANGES: [&str; 46] = [
+    "display",
+    "grid-template-columns",
+    "grid-template-rows",
+    "grid-column",
+    "grid-row",
+    "flex",
+    "flex-direction",
+    "flex-wrap",
+    "gap",
+    "align-items",
+    "align-self",
+    "justify-content",
+    "justify-self",
+    "place-items",
+    "position",
+    "top",
+    "right",
+    "bottom",
+    "left",
+    "z-index",
+    "overflow",
+    "overflow-x",
+    "overflow-y",
+    "width",
+    "min-width",
+    "max-width",
+    "height",
+    "min-height",
+    "max-height",
+    "margin-top",
+    "margin-right",
+    "margin-bottom",
+    "margin-left",
+    "padding-top",
+    "padding-right",
+    "padding-bottom",
+    "padding-left",
+    "white-space",
+    "text-overflow",
+    "text-align",
+    "list-style",
+    "cursor",
+    "-webkit-line-clamp",
+    "-webkit-box-orient",
+    "word-break",
+    "order",
+];
+
+const VERTICAL: [&str; 11] = [
+    "top",
+    "bottom",
+    "height",
+    "min-height",
+    "max-height",
+    "margin-top",
+    "margin-bottom",
+    "padding-top",
+    "padding-bottom",
+    "grid-template-rows",
+    "grid-row",
+];
+
+const VALUES: [&str; 46] = [
+    "auto",
+    "none",
+    "flex",
+    "grid",
+    "block",
+    "inline-flex",
+    "inline-block",
+    "contents",
+    "-webkit-box",
+    "row",
+    "column",
+    "wrap",
+    "nowrap",
+    "center",
+    "start",
+    "end",
+    "baseline",
+    "stretch",
+    "space-between",
+    "sticky",
+    "relative",
+    "absolute",
+    "static",
+    "hidden",
+    "visible",
+    "scroll",
+    "pre-wrap",
+    "ellipsis",
+    "left",
+    "right",
+    "pointer",
+    "help",
+    "default",
+    "vertical",
+    "break-all",
+    "min-content",
+    "max-content",
+    "span",
+    "repeat",
+    "minmax",
+    "calc",
+    "var",
+    "--u",
+    "*",
+    "+",
+    "/",
+];
+
+fn declared(body: &str) -> Result<(), String> {
+    body.split(';')
+        .map(str::trim)
+        .filter(|declaration| !declaration.is_empty())
+        .try_for_each(|declaration| {
+            let (property, value) = declaration
+                .split_once(':')
+                .map(|(property, value)| (property.trim(), value.trim()))
+                .ok_or_else(|| format!("{declaration}: write property: value"))?;
+            if !ARRANGES.contains(&property) {
+                return Err(format!(
+                    "{property}: a theme's sheet arranges; the web UI's own sheet declares {property}"
+                ));
+            }
+            let across = !VERTICAL.contains(&property)
+                && (property != "gap" || value.starts_with("0 "));
+            value
+                .split(|c: char| c.is_whitespace() || "(),".contains(c))
+                .filter(|word| !word.is_empty())
+                .try_for_each(|word| {
+                    let unsigned = word.strip_prefix('-').unwrap_or(word);
+                    let unit =
+                        unsigned.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.');
+                    let fits = if unit.len() < unsigned.len() {
+                        ["", "fr", "vh", "vw"].contains(&unit)
+                            || (across && ["ch", "%"].contains(&unit))
+                    } else {
+                        VALUES.contains(&word)
+                    };
+                    if fits {
+                        Ok(())
+                    } else {
+                        Err(format!(
+                            "{property}: {value}: write a length down the page as calc(N * var(--u)), and one across it in ch"
+                        ))
+                    }
+                })
+        })
+}
+
+fn arranged(sheet: &str) -> Result<&str, String> {
+    let rest = sheet.trim_start();
+    if rest.is_empty() || rest.starts_with('}') {
+        Ok(rest)
+    } else {
+        let (prelude, after) = rest
+            .split_once('{')
+            .ok_or_else(|| format!("{rest}: write selector {{ declarations }}"))?;
+        match prelude.trim().strip_prefix("@media ") {
+            Some(query) => {
+                let width = query
+                    .strip_prefix("(max-width: ")
+                    .and_then(|query| query.strip_suffix("px)"))
+                    .and_then(|width| width.parse::<u32>().ok())
+                    .filter(|width| width % 20 == 0);
+                if width.is_none() {
+                    return Err(format!(
+                        "@media {query}: write @media (max-width: Npx), N a multiple of 20"
+                    ));
+                }
+                arranged(
+                    arranged(after)?
+                        .strip_prefix('}')
+                        .ok_or("@media: write its closing }")?,
+                )
+            }
+            None => {
+                if !prelude
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || " .,>:()-_\n".contains(c))
+                {
+                    return Err(format!(
+                        "{prelude}: write a selector of classes and elements"
+                    ));
+                }
+                let (body, next) = after
+                    .split_once('}')
+                    .ok_or_else(|| format!("{prelude}: write its closing }}"))?;
+                declared(body)?;
+                arranged(next)
+            }
+        }
+    }
+}
+
+fn themed(scratch: &Scratch, target: &str) -> String {
+    let printed = ran(
+        scratch,
+        "praxis",
+        &["wui", "--theme", "tracker", "--page", target],
+    );
+    assert!(
+        printed.status.success(),
+        "praxis wui --theme tracker --page {target}: {printed:?}"
+    );
+    String::from_utf8(printed.stdout).unwrap()
+}
+
+fn lane<'a>(board: &'a str, set: &str) -> &'a str {
+    board
+        .split_once(&format!("The set {set}: "))
+        .and_then(|(_, rest)| rest.split_once("</section>"))
+        .map(|(lane, _)| lane)
+        .unwrap_or_else(|| panic!("no lane {set} in {board}"))
+}
+
+#[test]
+fn a_themes_sheet_arranges_and_declares_no_type_colour_or_line() {
+    let made = scratch("praxis-wui-sheet", &std::env::var_os("PATH").unwrap());
+    assert!(ran(&made, "praxis", &["init"]).status.success());
+    let sheet = |page: String| {
+        page.split_once("class=\"theme\">")
+            .and_then(|(_, rest)| rest.split_once("</style>"))
+            .map(|(sheet, _)| sheet.to_owned())
+            .unwrap_or_else(|| panic!("no theme's sheet in {page}"))
+    };
+    let tracker = sheet(themed(&made, "/"));
+    assert_eq!(
+        arranged(&tracker),
+        Ok(""),
+        "the tracker's sheet is in the language of arrangement"
+    );
+    assert!(
+        tracker.contains(".issue"),
+        "the tracker's sheet arranges a ticket's page: {tracker}"
+    );
+    assert_eq!(
+        sheet(page(&made, "/")),
+        "",
+        "with no theme, the page has the web UI's own sheet alone"
+    );
+    [
+        ".a { color: red; }",
+        ".a { font-size: 15px; }",
+        ".a { font: 600 14px/20px serif; }",
+        ".a { background: var(--surface); }",
+        ".a { box-shadow: 0 0 4px var(--rule); }",
+        ".a { border-radius: 4px; }",
+        ".a { margin-top: 3px; }",
+        ".a { margin-top: 1ch; }",
+        ".a { gap: 1ch; }",
+        ".a { padding-left: var(--yes); }",
+        ".a { margin: 0; }",
+        ".a { display: grid !important; }",
+        "/* a note */ .a { display: grid; }",
+        "@media (max-width: 910px) { .a { display: grid; } }",
+        "@import url(other.css);",
+        ".a { display: grid; } }",
+    ]
+    .iter()
+    .for_each(|refused| {
+        assert!(
+            arranged(refused) != Ok(""),
+            "{refused} is outside the language of arrangement"
+        );
+    });
+    [
+        ".a { margin-top: calc(2 * var(--u)); gap: 0 1ch; }",
+        ".a, .b > c { grid-template-columns: 14ch minmax(0, 1fr) auto; }",
+        "@media (max-width: 900px) { .a { display: block; } }",
+    ]
+    .iter()
+    .for_each(|taken| {
+        assert_eq!(arranged(taken), Ok(""), "{taken}");
+    });
+}
+
+#[test]
+fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
+    let made = scratch("praxis-wui-tracker", &std::env::var_os("PATH").unwrap());
+    assert!(ran(&made, "praxis", &["init"]).status.success());
+    let yes = made.home.join("yes");
+    std::fs::write(&yes, "#!/bin/sh\nexit 0\n").unwrap();
+    std::fs::set_permissions(&yes, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
+    [
+        &["claim", "The blog is launched"][..],
+        &["claim", "The domain points at the host"],
+        &["claim", "The first post is published"],
+        &[
+            "claim",
+            "--premise",
+            "px-2",
+            "--premise",
+            "px-3",
+            "--conclusion",
+            "px-1",
+        ],
+        &["assign", "px-2", "yes"],
+        &["trust", "yes"],
+        &["work"],
+    ]
+    .iter()
+    .for_each(|args| {
+        let ran = ran(&made, "praxis", args);
+        assert!(ran.status.success(), "praxis {args:?}: {ran:?}");
+    });
+    let board = themed(&made, "/");
+    let ticket = |n: usize| format!("href=\"/ticket/px-{n}?view=default\"");
+    [("done", 2), ("blocked", 1), ("to-do", 3)]
+        .iter()
+        .for_each(|(set, n)| {
+            assert!(
+                lane(&board, set).contains(&ticket(*n)),
+                "px-{n} is in the lane {set}: {board}"
+            );
+            assert_eq!(
+                board
+                    .matches(&format!("{} class=\"px\"", ticket(*n)))
+                    .count(),
+                1,
+                "px-{n} is in one lane: {board}"
+            );
+        });
+    assert!(
+        lane(&board, "blocked").contains("blocked by ")
+            && lane(&board, "blocked").contains(&ticket(3))
+            && !lane(&board, "blocked").contains(&ticket(2)),
+        "a blocked ticket names the tickets that block it, and none that is done: {board}"
+    );
+    assert!(
+        !board.contains("px-4") && !board.contains(" style="),
+        "the board draws no claim with premises, and no element carries a style: {board}"
+    );
+    assert!(
+        board.contains("<dt>ticket</dt>")
+            && board.contains("<dt>Done</dt>")
+            && board.contains("(intersect tickets accepted)")
+            && board.contains("<dt>depends on</dt>")
+            && board.contains("<b>premise</b>"),
+        "the page shows the word of Praxis or the set that each of the tracker's words stands for: {board}"
+    );
+    assert!(
+        board.contains(">Board</a>")
+            && board.contains(">Breakdown</a>")
+            && !board.contains("the graph"),
+        "the tabs are the tracker's own: {board}"
+    );
+    let launch = themed(&made, "/ticket/px-1");
+    assert!(
+        launch.contains("Depends on")
+            && launch.contains(&ticket(2))
+            && launch.contains(&ticket(3))
+            && launch.contains("Blocked"),
+        "a ticket's page lists the tickets that it depends on: {launch}"
+    );
+    let domain = themed(&made, "/ticket/px-2");
+    assert!(
+        domain.contains("Needed for")
+            && domain.contains(&ticket(1))
+            && domain.contains("signed off by "),
+        "a ticket's page lists what it is needed for and who signed it off: {domain}"
+    );
+    let breakdown = themed(&made, "/breakdown");
+    assert!(
+        breakdown
+            .split_once(&ticket(1))
+            .is_some_and(|(_, under)| under.contains(&ticket(2)) && under.contains(&ticket(3))),
+        "the breakdown lists a ticket above the tickets that it depends on: {breakdown}"
+    );
+    let raw = page(&made, "/");
+    assert!(
+        raw.contains("the graph") && !raw.contains(">Board</a>"),
+        "with no theme, the pages are the web UI's own: {raw}"
+    );
+    let unknown = ran(
+        &made,
+        "praxis",
+        &["wui", "--theme", "kanban", "--page", "/"],
+    );
+    assert_eq!(unknown.status.code(), Some(1), "{unknown:?}");
+    assert!(
+        String::from_utf8(unknown.stderr)
+            .unwrap()
+            .contains("--theme: no theme kanban; name one of: tracker"),
+        "the error names the themes"
+    );
+    let missing = ran(
+        &made,
+        "praxis",
+        &["wui", "--theme", "tracker", "--page", "/log"],
+    );
+    assert_eq!(missing.status.code(), Some(1), "{missing:?}");
+}
+
+#[test]
+fn praxis_wui_site_writes_the_example_tracker_in_the_tracker_theme() {
+    let made = scratch(
+        "praxis-wui-tracker-site",
+        &std::env::var_os("PATH").unwrap(),
+    );
+    let store = made.home.join("tracker").join(".praxis");
+    std::fs::create_dir_all(&store).unwrap();
+    std::fs::copy(
+        "../examples/tracker/.praxis/praxis.db",
+        store.join("praxis.db"),
+    )
+    .unwrap();
+    let view = std::fs::canonicalize("../examples/view").unwrap();
+    let wrote = ran(
+        &made,
+        "praxis",
+        &[
+            "wui",
+            "--site",
+            "site",
+            "--store",
+            "tracker",
+            "--view",
+            view.to_str().unwrap(),
+            "--theme",
+            "tracker",
+        ],
+    );
+    assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
+    let pages = made.home.join("site").join("tracker");
+    let read =
+        |file: PathBuf| std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{file:?}: {e}"));
+    let board = read(pages.join("index.html"));
+    assert!(
+        board.contains("The team blog is launched.") && board.contains("href=\"ticket/px-1/\""),
+        "the board lists the example's tickets, each with a link to its page: {board}"
+    );
+    assert!(
+        !board.contains("class=\"search\"") && !board.contains("Only your tickets"),
+        "a written page has no search box and marks nothing as yours: {board}"
+    );
+    [
+        pages.join("breakdown").join("index.html"),
+        pages.join("ticket").join("px-1").join("index.html"),
+    ]
+    .iter()
+    .for_each(|file| assert!(file.is_file(), "{file:?} is written"));
+    assert!(
+        !pages.join("log").exists() && !pages.join("claim").exists(),
+        "the site has none of the web UI's own pages"
+    );
 }
 
 #[test]

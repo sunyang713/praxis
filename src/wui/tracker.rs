@@ -1,0 +1,777 @@
+use super::part::{badge, joined, link, said, to, visible};
+use super::{
+    Page, Reply, Served, TEXT, Theme, Toggled, Word, decode, encode, html, named, now, parsed, raw,
+    reader, shell, shown,
+};
+use leptos::prelude::*;
+use praxis_core::{Exit, Line, Term, Type, View, query};
+use std::collections::BTreeSet;
+use std::error::Error;
+
+pub const THEME: Theme = Theme {
+    tabs: &[
+        ("/", ["tickets", "ticket"], "Board"),
+        ("/breakdown", ["breakdown", "breakdown"], "Breakdown"),
+    ],
+    tiles: &[],
+    search: "Search the tickets  ·  press /",
+    sheet: include_str!("tracker.css"),
+    page,
+};
+
+const SETS: [(&str, &str); 7] = [
+    ("tickets", "(minus current (image (converse premise) *))"),
+    ("done", "(intersect tickets accepted)"),
+    ("in-progress", "(intersect tickets running)"),
+    ("failed", "(intersect tickets not-proved)"),
+    (
+        "blocked",
+        "(minus (intersect tickets (image conclusion (intersect current \
+         (image (converse premise) (minus current accepted))))) \
+         (union done (union in-progress (union failed ready-now))))",
+    ),
+    (
+        "to-do",
+        "(minus tickets (union done (union in-progress (union failed blocked))))",
+    ),
+    (
+        "top",
+        "(minus tickets (image premise (intersect current (image (converse conclusion) *))))",
+    ),
+];
+
+const LANES: [(&str, Word); 5] = [
+    ("blocked", ("", "⊘", "Blocked")),
+    ("to-do", ("", "○", "To do")),
+    ("in-progress", ("", "◐", "In progress")),
+    ("failed", ("not-proved", "✗", "Failed")),
+    ("done", ("accepted", "✓", "Done")),
+];
+
+const WORDS: [(&str, &str, &str); 11] = [
+    (
+        "depends on",
+        "premise",
+        "the ticket is the conclusion of a claim with premises, and depends on each premise of that claim",
+    ),
+    (
+        "needed for",
+        "conclusion",
+        "the ticket is a premise of a claim, and is needed for that claim's conclusion",
+    ),
+    (
+        "confirmed",
+        "accepted",
+        "said of a claim with premises: its premises imply its conclusion",
+    ),
+    (
+        "assignee",
+        "assignment",
+        "a machine that an assignment asks to run on the ticket; a person's machine asks that person",
+    ),
+    (
+        "signed off",
+        "accept",
+        "an assignee proved the ticket: a sign of exit 0 that counts",
+    ),
+    (
+        "sent back",
+        "reject",
+        "an assignee did not prove the ticket: a sign of exit 1 that counts",
+    ),
+    (
+        "working on it",
+        "lease",
+        "an agent holds the lease of the ticket and the assignee, and is running the assignee",
+    ),
+    (
+        "conflict",
+        "contradiction",
+        "a NOT is accepted and so is every one of its premises, the ticket among them",
+    ),
+    (
+        "disputed",
+        "contested",
+        "one assignee signed the ticket off and another sent it back",
+    ),
+    (
+        "replaces",
+        "revises",
+        "the ticket is a revision of an earlier ticket",
+    ),
+    (
+        "replaced",
+        "revised",
+        "a revision of the ticket counts, so the ticket is no longer current",
+    ),
+];
+
+static NONE: BTreeSet<String> = BTreeSet::new();
+
+struct Scene<'a> {
+    read: &'a View,
+    named_q: &'a str,
+    mine: Option<&'a str>,
+}
+
+type Drawn = Result<(String, AnyView), Box<dyn Error>>;
+
+fn set<'a>(read: &'a View, name: &str) -> &'a BTreeSet<String> {
+    read.sets.get(name).unwrap_or(&NONE)
+}
+
+fn term(name: &str) -> &'static str {
+    SETS.iter()
+        .find(|(known, _)| *known == name)
+        .map_or("", |(_, term)| term)
+}
+
+fn status(read: &View, id: &str) -> Word {
+    LANES
+        .iter()
+        .find(|(lane, _)| set(read, lane).contains(id))
+        .map_or_else(
+            || {
+                [
+                    ("revised", ("revised", "↻", "Replaced")),
+                    ("accepted", ("accepted", "✓", "Confirmed")),
+                ]
+                .into_iter()
+                .find_map(|(name, word)| set(read, name).contains(id).then_some(word))
+                .unwrap_or(("open", "○", "Not confirmed"))
+            },
+            |(_, word)| *word,
+        )
+}
+
+fn flags(read: &View, id: &str) -> Vec<AnyView> {
+    [
+        ("contradiction", "!", "conflict"),
+        ("contested", "±", "disputed"),
+    ]
+    .into_iter()
+    .filter(|(name, ..)| set(read, name).contains(id))
+    .map(badge)
+    .collect()
+}
+
+fn rules<'a>(read: &'a View, id: &str) -> Vec<&'a String> {
+    read.order
+        .iter()
+        .filter(|rule| {
+            set(read, "current").contains(*rule)
+                && read
+                    .claims
+                    .get(*rule)
+                    .is_some_and(|entry| entry.conclusion.as_deref() == Some(id))
+        })
+        .collect()
+}
+
+fn parts<'a>(read: &'a View, rule: &str) -> Vec<&'a String> {
+    read.order
+        .iter()
+        .filter(|part| {
+            read.claims
+                .get(rule)
+                .is_some_and(|entry| entry.premises.contains(*part))
+        })
+        .collect()
+}
+
+fn signed(read: &View, pair: &(String, String)) -> Word {
+    match (
+        read.lease.contains(pair),
+        read.accept.contains(pair),
+        read.reject.contains(pair),
+    ) {
+        (true, ..) => ("leased", "◐", "is working on it"),
+        (false, true, _) => ("accepted", "✓", "signed off"),
+        (false, false, true) => ("rejected", "✗", "sent back"),
+        (false, false, false) => ("open", "○", "has not signed off"),
+    }
+}
+
+fn href(scene: &Scene<'_>, id: &str) -> String {
+    format!(
+        "/ticket/{}?view={}",
+        encode(&crate::label(scene.read, id)),
+        scene.named_q
+    )
+}
+
+fn who(scene: &Scene<'_>, machine: &str) -> AnyView {
+    if scene.mine == Some(machine) {
+        "you".into_any()
+    } else {
+        view! { <code>{crate::abbrev(machine)}</code> }.into_any()
+    }
+}
+
+fn chips(scene: &Scene<'_>, id: &str) -> Vec<AnyView> {
+    scene
+        .read
+        .assignment
+        .iter()
+        .filter(|(claim, _)| claim == id)
+        .map(|pair| {
+            let (state, icon, did) = signed(scene.read, pair);
+            let yours = if scene.mine == Some(pair.1.as_str()) {
+                " yours"
+            } else {
+                ""
+            };
+            view! {
+                <span
+                    class=format!("state {state}{yours}")
+                    title=format!("the assignee {} {did}", crate::abbrev(&pair.1))
+                >
+                    <i>{icon}</i>
+                    {who(scene, &pair.1)}
+                </span>
+            }
+            .into_any()
+        })
+        .collect()
+}
+
+fn row(scene: &Scene<'_>, id: &str) -> AnyView {
+    view! {
+        <a class="item" href=to(href(scene, id))>
+            <span class="head">
+                <span class="px">{crate::label(scene.read, id)}</span>
+                {badge(status(scene.read, id))}
+            </span>
+            <span class="text">{said(scene.read, id)}</span>
+        </a>
+    }
+    .into_any()
+}
+
+fn card(scene: &Scene<'_>, id: &str) -> AnyView {
+    let read = scene.read;
+    let blockers: Vec<AnyView> = read
+        .order
+        .iter()
+        .filter(|part| {
+            !set(read, "accepted").contains(*part)
+                && rules(read, id).iter().any(|rule| {
+                    read.claims
+                        .get(*rule)
+                        .is_some_and(|entry| entry.premises.contains(*part))
+                })
+        })
+        .map(|part| link(href(scene, part), &crate::label(read, part)))
+        .collect();
+    let waits = (!blockers.is_empty())
+        .then(|| view! { <p class="waits">"blocked by "{joined(blockers, ", ")}</p> });
+    view! {
+        <article class="job">
+            <div class="head">
+                <a class="px" href=to(href(scene, id))>
+                    {crate::label(read, id)}
+                </a>
+                <span class="machines">{chips(scene, id)}</span>
+            </div>
+            <a class="text" href=to(href(scene, id))>
+                {said(read, id)}
+            </a>
+            {waits}
+            <p class="flags">{flags(read, id)}</p>
+        </article>
+    }
+    .into_any()
+}
+
+fn board(scene: &Scene<'_>, only: Option<&str>) -> AnyView {
+    let read = scene.read;
+    let lanes: Vec<AnyView> = LANES
+        .iter()
+        .map(|(lane, (tone, icon, title))| {
+            let cards: Vec<AnyView> = read
+                .order
+                .iter()
+                .filter(|id| {
+                    set(read, lane).contains(*id)
+                        && only.is_none_or(|machine| {
+                            read.assignment
+                                .contains(&((*id).clone(), machine.to_owned()))
+                        })
+                })
+                .map(|id| card(scene, id))
+                .collect();
+            view! {
+                <section class=format!("lane {tone}")>
+                    <h2 title=format!("The set {lane}: {}", term(lane))>
+                        <span><i>{*icon}</i>{format!(" {title}")}</span>
+                        <b>{cards.len()}</b>
+                    </h2>
+                    <div class="jobs">{cards}</div>
+                </section>
+            }
+            .into_any()
+        })
+        .collect();
+    let toggle = scene.mine.map(|_| {
+        let (mine, words) = match only {
+            Some(_) => ("", "All the tickets"),
+            None => ("&mine=1", "Only your tickets"),
+        };
+        view! {
+            <a class="toggle" href=format!("/?view={}{mine}", scene.named_q)>
+                {words}
+            </a>
+        }
+    });
+    view! {
+        <nav class="trail">
+            <b>{crate::plural(set(read, "tickets").len(), "ticket")}</b>
+            {format!("{} done", set(read, "done").len())}
+            {toggle}
+        </nav>
+        <div class="board">{lanes}</div>
+    }
+    .into_any()
+}
+
+fn reached(read: &View, id: &str, seen: BTreeSet<String>) -> BTreeSet<String> {
+    if seen.contains(id) {
+        seen
+    } else {
+        rules(read, id)
+            .iter()
+            .flat_map(|rule| parts(read, rule))
+            .fold(
+                seen.into_iter().chain([id.to_owned()]).collect(),
+                |seen, part| reached(read, part, seen),
+            )
+    }
+}
+
+fn way(read: &View, rule: &str) -> &'static str {
+    [
+        (
+            "not-proved",
+            "Done when all of these are done, which an assignee did not confirm",
+        ),
+        ("accepted", "Done when all of these are done: confirmed"),
+    ]
+    .into_iter()
+    .find_map(|(name, words)| set(read, name).contains(rule).then_some(words))
+    .unwrap_or("Done when all of these are done")
+}
+
+fn branch(scene: &Scene<'_>, id: &str, above: &[&str]) -> AnyView {
+    let read = scene.read;
+    let ways = rules(read, id);
+    let under: Vec<AnyView> = if above.contains(&id) {
+        Vec::new()
+    } else {
+        ways.iter()
+            .flat_map(|rule| {
+                let caption = (ways.len() > 1 || set(read, "not-proved").contains(*rule))
+                    .then(|| view! { <li class="way">{way(read, rule)}</li> }.into_any());
+                caption
+                    .into_iter()
+                    .chain(
+                        parts(read, rule)
+                            .into_iter()
+                            .map(|part| branch(scene, part, &[above, &[id]].concat())),
+                    )
+                    .collect::<Vec<AnyView>>()
+            })
+            .collect()
+    };
+    view! {
+        <li>
+            <div class="branch">
+                {badge(status(read, id))} <a class="px" href=to(href(scene, id))>
+                    {crate::label(read, id)}
+                </a> <a class="text" href=to(href(scene, id))>
+                    {said(read, id)}
+                </a> <span class="flags">{chips(scene, id)}{flags(read, id)}</span>
+            </div>
+            <ul>{under}</ul>
+        </li>
+    }
+    .into_any()
+}
+
+fn breakdown(scene: &Scene<'_>) -> AnyView {
+    let read = scene.read;
+    let tops: Vec<&String> = read
+        .order
+        .iter()
+        .filter(|id| set(read, "top").contains(*id))
+        .collect();
+    let covered = tops
+        .iter()
+        .fold(BTreeSet::new(), |seen, id| reached(read, id, seen));
+    let trees: Vec<AnyView> = tops
+        .iter()
+        .copied()
+        .chain(
+            read.order
+                .iter()
+                .filter(|id| set(read, "tickets").contains(*id) && !covered.contains(*id)),
+        )
+        .map(|id| branch(scene, id, &[]))
+        .collect();
+    view! {
+        <nav class="trail">
+            <b>"Breakdown"</b>
+            "each ticket above the tickets that it depends on"
+        </nav>
+        <ul class="tree">{trees}</ul>
+    }
+    .into_any()
+}
+
+fn found(scene: &Scene<'_>, text: &str) -> Drawn {
+    let asked = format!(
+        "(intersect tickets (match \"{}\"))",
+        text.replace('\\', "\\\\").replace('"', "\\\"")
+    );
+    let hits: Vec<AnyView> = query(scene.read, &asked.parse::<Term>()?)?
+        .iter()
+        .map(|id| row(scene, id))
+        .collect();
+    Ok((
+        text.to_owned(),
+        view! {
+            <section class="listing">
+                <div class="above">
+                    <h1>{crate::plural(hits.len(), "ticket")}</h1>
+                </div>
+                <div class="items">{hits}</div>
+            </section>
+        }
+        .into_any(),
+    ))
+}
+
+fn ticket(scene: &Scene<'_>, name: &str) -> Drawn {
+    let read = scene.read;
+    let id = crate::named(read, name)?;
+    let label = crate::label(read, &id);
+    let stated = read
+        .claims
+        .get(&id)
+        .filter(|entry| entry.premises.is_empty())
+        .map_or_else(
+            || said(read, &id),
+            |entry| visible(&String::from_utf8_lossy(&entry.statement)),
+        );
+    let listed = |ids: Vec<&String>| -> AnyView {
+        if ids.is_empty() {
+            view! { <p>"None."</p> }.into_any()
+        } else {
+            let rows: Vec<AnyView> = ids.into_iter().map(|other| row(scene, other)).collect();
+            view! { <div class="items">{rows}</div> }.into_any()
+        }
+    };
+    let depends: Vec<AnyView> = rules(read, &id)
+        .iter()
+        .map(|rule| {
+            view! {
+                <p class="way">{way(read, rule)}</p>
+                {listed(parts(read, rule))}
+            }
+            .into_any()
+        })
+        .collect();
+    let needed: Vec<&String> = read
+        .order
+        .iter()
+        .filter(|other| {
+            rules(read, other).iter().any(|rule| {
+                read.claims
+                    .get(*rule)
+                    .is_some_and(|entry| entry.premises.contains(&id))
+            })
+        })
+        .collect();
+    let conflicts: Vec<AnyView> =
+        read.order
+            .iter()
+            .filter(|not| {
+                set(read, "accepted").contains(*not)
+                    && read.claims.get(*not).is_some_and(|entry| {
+                        entry.conclusion.is_none() && entry.premises.contains(&id)
+                    })
+            })
+            .map(|not| {
+                let others: Vec<&String> = parts(read, not)
+                    .into_iter()
+                    .filter(|part| **part != id)
+                    .collect();
+                let caption = if others.is_empty() {
+                    "This ticket cannot be done: confirmed"
+                } else {
+                    "This ticket and all of these cannot all be done: confirmed"
+                };
+                view! {
+                    <p class="way">{caption}</p>
+                    {listed(others)}
+                }
+                .into_any()
+            })
+            .collect();
+    let section = |title: &'static str, items: Vec<AnyView>| {
+        (!items.is_empty()).then(|| {
+            view! {
+                <h3>{title}</h3>
+                {items}
+            }
+        })
+    };
+    let earlier: Vec<AnyView> = read
+        .revises
+        .iter()
+        .filter(|(revision, _)| *revision == id)
+        .map(|(_, revised)| row(scene, revised))
+        .collect();
+    let later: Vec<AnyView> = read
+        .revises
+        .iter()
+        .filter(|(_, revised)| *revised == id)
+        .map(|(revision, _)| row(scene, revision))
+        .collect();
+    let people: Vec<AnyView> = read
+        .assignment
+        .iter()
+        .filter(|(claim, _)| *claim == id)
+        .map(|pair| {
+            let (state, icon, did) = signed(read, pair);
+            view! {
+                <li>
+                    <span class=format!("state {state}")>
+                        <i>{icon}</i>
+                        {who(scene, &pair.1)}
+                    </span>
+                    {did}
+                </li>
+            }
+            .into_any()
+        })
+        .collect();
+    let history: Vec<AnyView> = read
+        .actions
+        .iter()
+        .enumerate()
+        .filter(|(_, action)| super::log::named(read, action).contains(&id))
+        .map(|(index, action)| {
+            let (icon, told) = match &action.r#type {
+                Type::Claim { .. } => ("✎", "created".into_any()),
+                Type::Assign { machine, .. } => (
+                    "→",
+                    view! { "assigned to "{who(scene, machine)} }.into_any(),
+                ),
+                Type::Sign {
+                    machine,
+                    exit: Exit::Proved,
+                    ..
+                } => (
+                    "✓",
+                    view! { "signed off by "{who(scene, machine)} }.into_any(),
+                ),
+                Type::Sign {
+                    machine,
+                    exit: Exit::NotProved,
+                    ..
+                } => (
+                    "✗",
+                    view! { "sent back by "{who(scene, machine)} }.into_any(),
+                ),
+                Type::Revise {
+                    revision: Line::Claim(revision),
+                    revises,
+                } if *revision == id => (
+                    "↻",
+                    format!("written to replace {}", crate::labels(read, revises)).into_any(),
+                ),
+                Type::Revise {
+                    revision: Line::Claim(revision),
+                    ..
+                } => (
+                    "↻",
+                    view! {
+                        {link(href(scene, revision), &crate::label(read, revision))}
+                        " was written to replace it"
+                    }
+                    .into_any(),
+                ),
+                Type::Revise {
+                    revision: Line::Machine(_),
+                    ..
+                } => ("↻", "an assignee was replaced".into_any()),
+                Type::Withdraw { .. } => ("⨯", "an assignment was withdrawn".into_any()),
+            };
+            view! {
+                <div class="act">
+                    <span class="n">{index + 1}</span>
+                    <i>{icon}</i>
+                    <span class="said">{told}</span>
+                </div>
+            }
+            .into_any()
+        })
+        .collect();
+    let depending = if depends.is_empty() {
+        view! { <p>"None."</p> }.into_any()
+    } else {
+        depends.into_any()
+    };
+    Ok((
+        format!("{label} {}", said(read, &id)),
+        view! {
+            <nav class="trail">
+                <a href=to(format!("/?view={}", scene.named_q))>"Board"</a>
+                " › "
+                <b>{label.clone()}</b>
+            </nav>
+            <div class="issue">
+                <section>
+                    <div class="head">
+                        <h1 class="px">{label}</h1>
+                        {badge(status(read, &id))}
+                        {flags(read, &id)}
+                    </div>
+                    <p class="stated">{stated}</p>
+                    <h3>"Depends on"</h3>
+                    {depending}
+                    <h3>"Needed for"</h3>
+                    {listed(needed)}
+                    {section("Conflicts", conflicts)}
+                    {section("Replaces", earlier)}
+                    {section("Replaced by", later)}
+                    <h3>"History"</h3>
+                    <div class="acts">{history}</div>
+                </section>
+                <aside class="fields">
+                    <h3>"Assignees"</h3>
+                    {if people.is_empty() {
+                        view! { <p>"None."</p> }.into_any()
+                    } else {
+                        view! { <ul class="people">{people}</ul> }.into_any()
+                    }}
+                    <h3>"Details"</h3>
+                    <dl class="details">
+                        <dt>"Id"</dt>
+                        <dd>
+                            <code>{id.clone()}</code>
+                        </dd>
+                    </dl>
+                </aside>
+            </div>
+        }
+        .into_any(),
+    ))
+}
+
+fn sheet(
+    served: &Served,
+    named_view: &str,
+    class: &str,
+    address: &str,
+    draw: &dyn Fn(&Scene<'_>) -> Drawn,
+) -> Reply {
+    html(
+        now(served, named_view, &Toggled::default()).and_then(|seen| {
+            let read = named((*seen.read).clone(), &SETS)?;
+            let (title, body) = draw(&Scene {
+                read: &read,
+                named_q: &encode(named_view),
+                mine: reader(served).map(|me| me.id.as_str()),
+            })?;
+            let sets: Vec<AnyView> = std::iter::once(("ticket", "tickets"))
+                .chain(LANES.iter().map(|(lane, (_, _, title))| (*title, *lane)))
+                .map(|(word, name)| {
+                    view! {
+                        <dt>{word}</dt>
+                        <dd>"the set "<code>{name}</code>": "<code>{term(name)}</code></dd>
+                    }
+                    .into_any()
+                })
+                .collect();
+            let words: Vec<AnyView> = WORDS
+                .iter()
+                .map(|(word, stands, gloss)| {
+                    view! {
+                        <dt>{*word}</dt>
+                        <dd>
+                            <b>{*stands}</b>
+                            {format!(": {gloss}")}
+                        </dd>
+                    }
+                    .into_any()
+                })
+                .collect();
+            shell(
+                served,
+                &seen,
+                Page {
+                    class,
+                    named_view,
+                    search: "",
+                    keep: "",
+                    toggled: &Toggled::default(),
+                    title,
+                    body: view! {
+                        {body}
+                        <details class="words">
+                            <summary>
+                                "The tracker's words, and the word of Praxis that each stands for"
+                            </summary>
+                            <dl class="glossary">{sets}{words}</dl>
+                        </details>
+                    }
+                    .into_any(),
+                    address: &|other| format!("{address}?view={}", encode(other)),
+                },
+            )
+        }),
+    )
+}
+
+fn page(served: &Served, target: &str) -> Reply {
+    let (path, params) = parsed(target);
+    let param = |name: &str| {
+        params
+            .iter()
+            .find(|(named, _)| named == name)
+            .map(|(_, value)| value.as_str())
+    };
+    let named_view = param("view")
+        .filter(|named| !named.contains('/'))
+        .map_or_else(|| shown(&served.view), str::to_owned);
+    match (path, path.strip_prefix("/ticket/")) {
+        ("/events" | "/mark.svg" | "/wui/praxis_islands.js" | "/wui/praxis_islands_bg.wasm", _) => {
+            raw(served, target)
+        }
+        ("/", _) => sheet(
+            served,
+            &named_view,
+            "tickets",
+            path,
+            &|scene| match param("q").filter(|text| !text.trim().is_empty()) {
+                Some(text) => found(scene, text),
+                None => Ok((
+                    "the board".to_owned(),
+                    board(scene, param("mine").and(scene.mine)),
+                )),
+            },
+        ),
+        ("/breakdown", _) => sheet(served, &named_view, "breakdown", path, &|scene| {
+            Ok(("the breakdown".to_owned(), breakdown(scene)))
+        }),
+        (_, Some(name)) => sheet(served, &named_view, "ticket", path, &|scene| {
+            ticket(scene, &decode(name))
+        }),
+        (_, None) => Reply::Page {
+            status: "404 Not Found",
+            kind: TEXT,
+            body: format!("praxis wui has no page {path} in the theme tracker\n").into_bytes(),
+        },
+    }
+}
