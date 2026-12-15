@@ -57,7 +57,7 @@ Every page has the same header. It has a row of choices for each of four things,
 | Row | Its choices | In a page's address |
 |---|---|---|
 | store | Each store that the command names | `store=NAME`, the store's folder name, or the shortest end of its path that tells it from another store of that name |
-| theme | `raw` and `tracker` | `theme=NAME` |
+| theme | `raw`, `tracker`, `argument`, and `changes` | `theme=NAME` |
 | rendering | The list `/`, the sources `/source`, the graph `/log`, the board `/work`, the breakdown `/breakdown`, and the levels `/levels`, each drawn by every theme | The path, such as `/work` |
 | named view | The files in `~/.config/praxis/views/`, and `default` | `view=NAME` |
 
@@ -155,7 +155,7 @@ On the map, a claim's state colors its lines and its badge, and a claim with pre
 
 ## Themes
 
-A theme shows a store in the renderings and the words of one kind of use. The themes are `raw`, the pages that this document describes first, and `tracker`. The header's row of themes changes the theme with one click, and an address names its theme as `theme=NAME`. A theme chooses which renderings exist, what each lists, and how each is arranged. The type, the spacing, the lines, and the colours are the web interface's own in every theme, and each colour keeps its meaning. A store has no theme of its own: the same store is served in any theme.
+A theme shows a store in the renderings and the words of one kind of use. The themes are `raw`, the pages that this document describes first, `tracker`, `argument`, and `changes`. The header's row of themes changes the theme with one click, and an address names its theme as `theme=NAME`. A theme chooses which renderings exist, what each lists, and how each is arranged. The type, the spacing, the lines, and the colours are the web interface's own in every theme, and each colour keeps its meaning. A store has no theme of its own: the same store is served in any theme.
 
 Each page of a theme ends with a list of the theme's words. The list shows, for each word, the word of [SPEC](../SPEC.md#the-words) or the set that it stands for, and for a set, the query that defines it.
 
@@ -195,6 +195,65 @@ The board, the breakdown, and the graph show the same tickets in three arrangeme
 A click on a ticket in any of the three puts [the focus](#the-focus) on it and keeps the rendering. The right pane shows the ticket in focus: its whole statement, its assignees, the tickets that it depends on and that it is needed for, its conflicts, the tickets that it replaces and that replace it, and its history, in which an action that does not count in the named view is marked so.
 
 A static site, written by the command of [A static site](#a-static-site), contains every store in the tracker's theme too, in the folder `tracker/` of the store's folder. On a static site, the row of stores links to the same rendering of another store in the same theme.
+
+### The argument
+
+To read a store as an argument, such as a design document, a decision, or a body of doctrine, choose the theme `argument` at the top of a page. A point is a current claim without premises, an argument is a claim with premises and a conclusion, and its premises are its reasons. The graph draws each argument as a mark ⇒ and each incompatibility as a mark ⊥ between the points that it joins, as the pages with no theme do.
+
+| The argument's word | In Praxis |
+|---|---|
+| Point | A current claim without premises |
+| Reason | A premise |
+| Argument | A claim with premises and a conclusion |
+| Incompatibility | A NOT |
+| Reviewer | A machine that an assignment asks to run on a point |
+| Upheld | An `accept`: a reviewer proved the point |
+| Established | Accepted |
+| Inconsistent | In a contradiction |
+| Disputed | Contested |
+| Amends | Revises |
+
+The board, `/work`, sorts each point into one of five lanes:
+
+| Lane | The points in it |
+|---|---|
+| Asserted | No argument concludes the point, and no reviewer upheld it |
+| Argued | An argument concludes the point, and the point is not established |
+| Overruled | Every reviewer of the point ran, and none upheld it |
+| Established | Accepted, and in no contradiction |
+| Inconsistent | In a contradiction |
+
+The pane shows the point in focus with the arguments for it, the arguments in which it is a reason, the incompatibilities that name it, the points that it amends and that amend it, its reviewers, and its history. An argument in focus shows its reasons and its point.
+
+### The changes
+
+To read a store as a record of changes, such as a build, a deploy, or a release, choose the theme `changes` at the top of a page. An item is a claim without premises, and the theme shows an item that a later version supersedes beside the latest items. The graph draws each gate as lines from its inputs to the item that it gives, as the tracker does, and the panel under the graph lists what each event made worse: the items no longer verified and the items newly in a conflict.
+
+| The changes' word | In Praxis |
+|---|---|
+| Item | A claim without premises |
+| Later version | A revision |
+| Supersedes | Revises |
+| Latest | Current |
+| Superseded | Revised |
+| Gate | A claim with premises and a conclusion |
+| Conflict check | A NOT |
+| Check | A machine that an assignment asks to run on an item |
+| Passed | An `accept`: a check proved the item |
+| Failed | A `reject`: a check did not prove the item |
+| Verified | Accepted |
+
+The board, `/work`, sorts each item into one of five lanes:
+
+| Lane | The items in it |
+|---|---|
+| Pending | Latest, and not verified, failed, or in a conflict |
+| Failed | Latest, and every check ran and none passed it |
+| Verified | Latest, accepted, and in no contradiction |
+| In a conflict | Latest, and in a contradiction |
+| Superseded | A later version of the item counts |
+
+The pane shows the item in focus with every earlier and later version, the items that it is built from and that it goes into, the conflict checks that name it, its checks, and its history.
 
 ## When the store changes
 

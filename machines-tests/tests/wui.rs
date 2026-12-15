@@ -614,6 +614,64 @@ fn the_breakdown_shows_a_ticket_in_full_once_and_links_to_it_after() {
         });
 }
 
+#[test]
+fn the_argument_and_changes_themes_read_a_store_in_their_own_words() {
+    let made = scratch("praxis-wui-readers", &std::env::var_os("PATH").unwrap());
+    assert!(ran(&made, "praxis", &["init"]).status.success());
+    [
+        &["claim", "The bridge holds 10 tons"][..],
+        &["claim", "The beams of the bridge are rated for 12 tons"],
+        &["claim", "--premise", "px-2", "--conclusion", "px-1"],
+        &["claim", "The bridge holds 12 tons"],
+        &["revise", "px-4", "--revises", "px-1"],
+    ]
+    .iter()
+    .for_each(|args| {
+        let ran = ran(&made, "praxis", args);
+        assert!(ran.status.success(), "praxis {args:?}: {ran:?}");
+    });
+    let shown = |target: &str| {
+        let printed = ran(&made, "praxis", &["wui", "--page", target]);
+        assert!(
+            printed.status.success(),
+            "praxis wui --page {target}: {printed:?}"
+        );
+        String::from_utf8(printed.stdout).unwrap()
+    };
+    let point = shown("/pane/px-2?theme=argument");
+    assert!(
+        point.contains("A reason in") && point.contains(">px-3<") && point.contains("Reviewers"),
+        "a point's pane names the arguments in which it is a reason: {point}"
+    );
+    let argument = shown("/pane/px-3?theme=argument");
+    assert!(
+        argument.contains(" follows from ") && argument.contains("Its reasons"),
+        "an argument's pane says that its point follows from its reasons: {argument}"
+    );
+    let board = shown("/work?theme=argument");
+    assert!(
+        ["Asserted", "Argued", "Overruled", "Established", "Inconsistent"]
+            .iter()
+            .all(|lane| board.contains(lane)),
+        "the argument's board has a lane for each standing of a point: {board}"
+    );
+    let version = shown("/pane/px-4?theme=changes");
+    assert!(
+        version.contains("Earlier versions") && version.contains(">px-1<"),
+        "an item's pane lists the versions that it supersedes: {version}"
+    );
+    let changes = shown("/work?theme=changes");
+    assert!(
+        changes.contains("Superseded") && changes.contains("The bridge holds 10 tons"),
+        "the board keeps a superseded item in a lane of its own: {changes}"
+    );
+    assert!(
+        shown("/?theme=changes").contains("The latest items")
+            && shown("/breakdown?theme=argument").contains("each point above the reasons"),
+        "each rendering says the theme's words"
+    );
+}
+
 fn in_tracker(target: &str) -> String {
     format!(
         "{target}{}theme=tracker",
@@ -1047,7 +1105,7 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
         ),
         (
             "/?theme=kanban",
-            "no theme kanban; name one of: raw, tracker",
+            "no theme kanban; name one of: raw, tracker, argument, changes",
         ),
     ]
     .iter()

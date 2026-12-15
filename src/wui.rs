@@ -1,8 +1,11 @@
+mod argument;
 mod canvas;
+mod changes;
 mod focus;
 mod levels;
 mod log;
 mod part;
+mod reading;
 mod source;
 mod theme;
 mod tracker;
@@ -143,7 +146,7 @@ const RAW: Theme = Theme {
     page: raw,
 };
 
-const THEMES: [&Theme; 2] = [&RAW, &tracker::THEME];
+const THEMES: [&Theme; 4] = [&RAW, &tracker::THEME, &argument::THEME, &changes::THEME];
 
 fn themed(name: &str) -> Result<&'static Theme, String> {
     THEMES
@@ -992,7 +995,7 @@ fn raw(served: &Served, target: &str) -> Reply {
                 &tree::Words {
                     row: &|id| {
                         view! {
-                            {part::badge(status(read, id, me))}
+                            {part::badge((served.theme.status)(read, id, me))}
                             {focus::claim(id, &crate::label(read, id))}
                             <span class="text">{part::said(read, id)}</span>
                         }
@@ -1002,7 +1005,7 @@ fn raw(served: &Served, target: &str) -> Reply {
                         Some(format!(
                             "{} {}",
                             crate::label(read, rule),
-                            status(read, rule, me).2
+                            (served.theme.status)(read, rule, me).2
                         ))
                     },
                 },
@@ -1021,7 +1024,11 @@ fn raw(served: &Served, target: &str) -> Reply {
                         view! {
                             <nav class="trail">
                                 <b>"breakdown"</b>
-                                "each claim above the premises of the claims that conclude it"
+                                {format!(
+                                    "each {claim} above the {premise}s of the {claim}s that conclude it",
+                                    claim = served.theme.words.claim,
+                                    premise = served.theme.words.premise,
+                                )}
                             </nav>
                             {drawn}
                         }
@@ -1329,9 +1336,15 @@ fn folded(
         .map_err(|e| e.to_string())?;
     let view = answered.recv()?.map_or_else(
         || {
-            named(
+            [
+                &tracker::SETS[..],
+                &argument::SETS[..],
+                &changes::SETS[..],
+            ]
+            .into_iter()
+            .try_fold(
                 named(crate::read(store, at, leased, trusted)?, &SETS)?,
-                &tracker::SETS,
+                named,
             )
             .map(Arc::new)
         },
