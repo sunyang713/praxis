@@ -26,7 +26,7 @@ Each parallelogram is a page, and each arrow is a link from one page to another.
 ## Starting
 
 ```sh
-praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--page TARGET] [--site DIR] [--theme NAME]
+praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--page TARGET] [--site DIR] [--theme NAME[=DIR]]...
 ```
 
 | Option | Effect |
@@ -39,6 +39,7 @@ praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--pag
 | `--site DIR` | Writes the pages of every store to DIR as files, and serves nothing; [A static site](#a-static-site) describes the files |
 | `--view NAME` or `--view FILE` | Shows a page whose address names no named view in the view passed; a value with a `/`, such as `./view`, is the view's file, with a line `machine <hash>` for each machine and `key <id>` for each key, and the pages name the view by the file's name |
 | `--theme NAME` | Serves or writes every page in the theme NAME, in place of the pages that this document describes first; [Themes](#themes) describes the one theme, `tracker` |
+| `--theme NAME=DIR` | Gives the theme NAME to the one store that `--store DIR` names, with DIR written as `--store` has it; repeat it for each store that takes a theme |
 
 `praxis wui` prints one line for each store, such as `praxis wui: /Users/you/project at http://127.0.0.1:52817/`, and serves until you stop it with `Ctrl-C`. Open that address in a browser. The interface answers only a request to `127.0.0.1` or `localhost` at that port.
 
@@ -64,7 +65,7 @@ Each page names its store by the store's folder name. Every link in a page is re
 
 The pages of a static site have no search box, no menu of named views, no panel of trust, no levels, and no step through the log, and they mark nothing as yours.
 
-In a clone of Praxis's own repository, `make site STORES='<store's directory>...' VIEW=<view's file>` writes `target/site`: these documents as pages under `docs/`, the specification under `SPEC/`, and the stores under `stores/`. The program `site` in the folder `site/` renders each markdown file.
+In a clone of Praxis's own repository, `make site STORES='<store's directory>...' VIEW=<view's file>` writes `target/site`, and `THEMES='tracker=<store's directory>'` gives a store a theme: these documents as pages under `docs/`, the specification under `SPEC/`, and the stores under `stores/`. The program `site` in the folder `site/` renders each markdown file.
 
 ## The header
 
@@ -198,7 +199,7 @@ The breakdown, `/breakdown`, lists each ticket above the tickets that it depends
 
 The page of a ticket, `/ticket/px-N`, shows the ticket's whole statement, the tickets that it depends on and that it is needed for, its conflicts, the tickets that it replaces and that replace it, its history, and its assignees.
 
-To write a static site in the theme, add `--theme tracker` to the command of [A static site](#a-static-site); the theme applies to every store that the command names.
+To write a static site in the theme, add `--theme tracker` to the command of [A static site](#a-static-site); the theme then applies to every store that the command names. To give the theme to one store of several, name the store as `--store` names it: `--store project --store samples/tracker --theme tracker=samples/tracker`. A theme given to one store prevails there over a theme given to every store. The menu of stores links to the same tab of a store whose theme has that tab, and otherwise to the store's first page.
 
 ## When the store changes
 

@@ -77,7 +77,7 @@ fn the_manual_of_praxis_wui_names_the_levels_page_and_the_named_view_in_the_addr
         .join(" ");
     [
         "usage: praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] \
-         [--page TARGET] [--site DIR] [--theme NAME]",
+         [--page TARGET] [--site DIR] [--theme NAME[=DIR]]...",
         "With --site DIR",
         "With --theme NAME",
         "the lanes Blocked, To do, In progress, Failed, and Done",
@@ -691,34 +691,49 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
 }
 
 #[test]
-fn praxis_wui_site_writes_the_example_tracker_in_the_tracker_theme() {
+fn praxis_wui_site_writes_each_store_in_the_theme_named_for_it() {
     let made = scratch(
         "praxis-wui-tracker-site",
         &std::env::var_os("PATH").unwrap(),
     );
-    let store = made.home.join("tracker").join(".praxis");
-    std::fs::create_dir_all(&store).unwrap();
-    std::fs::copy(
-        "../examples/tracker/.praxis/praxis.db",
-        store.join("praxis.db"),
-    )
-    .unwrap();
+    ["tracker", "fleet"].iter().for_each(|name| {
+        let store = made.home.join(name).join(".praxis");
+        std::fs::create_dir_all(&store).unwrap();
+        std::fs::copy(
+            format!("../examples/{name}/.praxis/praxis.db"),
+            store.join("praxis.db"),
+        )
+        .unwrap();
+    });
     let view = std::fs::canonicalize("../examples/view").unwrap();
-    let wrote = ran(
-        &made,
-        "praxis",
-        &[
-            "wui",
-            "--site",
-            "site",
-            "--store",
-            "tracker",
-            "--view",
-            view.to_str().unwrap(),
-            "--theme",
-            "tracker",
-        ],
+    let site = |theme: &str| {
+        ran(
+            &made,
+            "praxis",
+            &[
+                "wui",
+                "--site",
+                "site",
+                "--store",
+                "tracker",
+                "--store",
+                "fleet",
+                "--view",
+                view.to_str().unwrap(),
+                "--theme",
+                theme,
+            ],
+        )
+    };
+    let unnamed = site("tracker=dinner");
+    assert_eq!(unnamed.status.code(), Some(1), "{unnamed:?}");
+    assert!(
+        String::from_utf8(unnamed.stderr)
+            .unwrap()
+            .contains("--theme tracker=dinner: no --store names "),
+        "the command refuses a theme for a store that no --store names"
     );
+    let wrote = site("tracker=tracker");
     assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
     let pages = made.home.join("site").join("tracker");
     let read =
@@ -740,7 +755,18 @@ fn praxis_wui_site_writes_the_example_tracker_in_the_tracker_theme() {
     .for_each(|file| assert!(file.is_file(), "{file:?} is written"));
     assert!(
         !pages.join("log").exists() && !pages.join("claim").exists(),
-        "the site has none of the web UI's own pages"
+        "the themed store has none of the web UI's own pages"
+    );
+    let fleet = made.home.join("site").join("fleet");
+    let graph = read(fleet.join("log").join("index.html"));
+    assert!(
+        fleet.join("work").join("index.html").is_file() && !fleet.join("breakdown").exists(),
+        "a store that no theme names has the web UI's own pages"
+    );
+    assert!(
+        graph.contains("href=\"../../tracker/\"")
+            && read(pages.join("breakdown").join("index.html")).contains("href=\"../../fleet/\""),
+        "the menu of stores leads to the first page of a store whose theme lacks the tab: {graph}"
     );
 }
 

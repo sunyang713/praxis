@@ -27,7 +27,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
     ),
     (
         "wui",
-        "[--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--page TARGET] [--site DIR] [--theme NAME]",
+        "[--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--page TARGET] [--site DIR] [--theme NAME[=DIR]]...",
         "Serves a store to a web browser on this computer, and prints the address to open. With \
          --store more than once, it serves each store at an address of its own, on consecutive \
          ports from --port, and a menu at the top of each page links to the same page of each \
@@ -66,7 +66,10 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          --site takes its view as a FILE alone, so the command names what the written pages \
          trust. With --theme NAME, every page takes that theme's tabs, pages, and words in place \
          of the ones above, and lists the word of this manual that each of the theme's words \
-         stands for. The theme tracker shows the store as a tracker: a ticket is a current claim \
+         stands for. With --theme NAME=DIR, only the pages of the store that --store DIR names \
+         take the theme, and that theme prevails there over a theme given to every store. The \
+         menu of stores links to the same tab of a store whose theme has that tab, and \
+         otherwise to the store's first page. The theme tracker shows the store as a tracker: a ticket is a current claim \
          without premises; the board sorts each ticket into one of the lanes Blocked, To do, In \
          progress, Failed, and Done; the breakdown lists each ticket above the tickets that it \
          depends on; and a ticket's page lists its assignees, what it depends on, what it is \
