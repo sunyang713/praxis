@@ -70,40 +70,62 @@ fn heads(read: &View) -> Vec<&String> {
         .collect()
 }
 
-fn branch(read: &View, words: &Words<'_>, id: &str, above: &[&str]) -> AnyView {
-    let ways = rules(read, id);
-    let under: Vec<AnyView> = if above.contains(&id) {
-        Vec::new()
+type Drawn = (Vec<AnyView>, BTreeSet<String>);
+
+fn branch(read: &View, words: &Words<'_>, (drawn, shown): Drawn, id: &str) -> Drawn {
+    if shown.contains(id) {
+        let again = view! {
+            <li>
+                <div class="branch">
+                    <span></span>
+                    <a class="px" href=format!("#in-full-{id}")>
+                        {crate::label(read, id)}
+                    </a>
+                    <span class="text">"shown in full above"</span>
+                </div>
+            </li>
+        }
+        .into_any();
+        (drawn.into_iter().chain([again]).collect(), shown)
     } else {
-        ways.iter()
-            .flat_map(|rule| {
-                (words.way)(rule, ways.len())
-                    .map(|caption| view! { <li class="way">{caption}</li> }.into_any())
-                    .into_iter()
-                    .chain(
-                        parts(read, rule)
+        let ways = rules(read, id);
+        let (under, shown) = ways.iter().fold(
+            (
+                Vec::new(),
+                shown.into_iter().chain([id.to_owned()]).collect(),
+            ),
+            |(under, shown), rule| {
+                parts(read, rule).into_iter().fold(
+                    (
+                        under
                             .into_iter()
-                            .map(|part| branch(read, words, part, &[above, &[id]].concat())),
-                    )
-                    .collect::<Vec<AnyView>>()
-            })
-            .collect()
-    };
-    view! {
-        <li>
-            <div class="branch" data-key=id.to_owned()>
-                {(words.row)(id)}
-            </div>
-            <ul>{under}</ul>
-        </li>
+                            .chain((words.way)(rule, ways.len()).map(|caption| {
+                                view! { <li class="way">{caption}</li> }.into_any()
+                            }))
+                            .collect(),
+                        shown,
+                    ),
+                    |under, part| branch(read, words, under, part),
+                )
+            },
+        );
+        let full = view! {
+            <li>
+                <div class="branch" id=format!("in-full-{id}") data-key=id.to_owned()>
+                    {(words.row)(id)}
+                </div>
+                <ul>{under}</ul>
+            </li>
+        }
+        .into_any();
+        (drawn.into_iter().chain([full]).collect(), shown)
     }
-    .into_any()
 }
 
 pub fn tree(read: &View, words: &Words<'_>) -> AnyView {
-    let trees: Vec<AnyView> = heads(read)
-        .into_iter()
-        .map(|id| branch(read, words, id, &[]))
-        .collect();
+    let (trees, _) = heads(read).into_iter().fold(
+        (Vec::new(), BTreeSet::new()),
+        |drawn, id| branch(read, words, drawn, id),
+    );
     view! { <ul class="tree">{trees}</ul> }.into_any()
 }

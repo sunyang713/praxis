@@ -530,6 +530,39 @@ fn arranged(sheet: &str) -> Result<&str, String> {
     }
 }
 
+#[test]
+fn the_breakdown_shows_a_ticket_in_full_once_and_links_to_it_after() {
+    let made = scratch("praxis-wui-breakdown", &std::env::var_os("PATH").unwrap());
+    assert!(ran(&made, "praxis", &["init"]).status.success());
+    [
+        &["claim", "The blog is launched"][..],
+        &["claim", "The first post is published"],
+        &["claim", "The domain points at the host"],
+        &["claim", "--premise", "px-2", "--premise", "px-3", "--conclusion", "px-1"],
+        &["claim", "The feed is published"],
+        &["claim", "--premise", "px-3", "--conclusion", "px-5"],
+    ]
+    .iter()
+    .for_each(|args| {
+        let ran = ran(&made, "praxis", args);
+        assert!(ran.status.success(), "praxis {args:?}: {ran:?}");
+    });
+    [themed(&made, "/breakdown"), page(&made, "/breakdown")]
+        .iter()
+        .for_each(|breakdown| {
+            assert!(
+                breakdown.matches("The domain points at the host").count() == 1
+                    && breakdown.matches("shown in full above").count() == 1
+                    && breakdown.contains("id=\"in-full-")
+                    && breakdown
+                        .split_once("shown in full above")
+                        .and_then(|(before, _)| before.rsplit_once("href=\"#in-full-"))
+                        .is_some_and(|(_, link)| link.contains(">px-3</a>")),
+                "a ticket under two others is shown in full once and linked to at its later place: {breakdown}"
+            );
+        });
+}
+
 fn in_tracker(target: &str) -> String {
     format!(
         "{target}{}theme=tracker",
