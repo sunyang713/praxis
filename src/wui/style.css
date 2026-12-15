@@ -106,8 +106,9 @@ body:has(main > .inspector) { display: flex; flex-direction: column; height: rou
 body:has(main > .inspector) main { flex: 1 1 0; min-height: 0; padding: 0; display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(400px, 30%); grid-template-rows: minmax(0, 1fr); }
 .drawing { min-width: 0; min-height: 0; overflow: auto; padding: var(--u); }
-body.log .drawing { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
-body.log .canvas { flex: 1 1 0; min-height: 0; }
+.drawing:has(.canvas) { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.drawing:has(.canvas) .canvas { flex: 1 1 0; min-height: 0; }
+.drawing:has(.canvas) > .trail, .drawing:has(.canvas) > .words { margin: 0; padding: var(--u); }
 .trail { flex-wrap: wrap; gap: 0 .5ch; padding: 0 0 var(--u); box-shadow: none; }
 .trail .toggle { margin: 0 0 0 auto; }
 .scrub { box-shadow: inset 0 1px var(--rule); }
@@ -170,12 +171,13 @@ body.log .canvas { flex: 1 1 0; min-height: 0; }
 .lines.hovering .line:not(.lit), .plane.picking .lines .line:not(.lit) { stroke-opacity: .1; }
 .lines.hovering .line.lit { stroke-width: 2; }
 .plane.far .line { vector-effect: non-scaling-stroke; }
-body.log .plane.far.dense .lines .line:not(.lit) { opacity: 0; }
-body.log .line { marker-end: url(#m-open); }
-body.log .line.accepted { marker-end: url(#m-accepted); }
-body.log .line.contested { marker-end: url(#m-contested); }
-body.log .line.contradiction { marker-end: url(#m-contradiction); }
-body.log .line.tie { marker-end: none; }
+.plane.far.dense .lines .line:not(.lit) { opacity: 0; }
+.plane .line { marker-end: url(#m-open); }
+.plane .line.accepted { marker-end: url(#m-accepted); }
+.plane .line.contested { marker-end: url(#m-contested); }
+.plane .line.contradiction { marker-end: url(#m-contradiction); }
+.plane .line.not-proved { marker-end: url(#m-not-proved); }
+.plane .line.tie { marker-end: none; }
 .spot { position: absolute; overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 0 .5ch;
   background: var(--surface); box-shadow: inset 0 0 0 1px var(--tone, var(--rule)); white-space: nowrap; transition: opacity .4s; }
 .spot:hover { z-index: 3; box-shadow: inset 0 0 0 1px var(--ink); }
@@ -184,7 +186,9 @@ body.log .line.tie { marker-end: none; }
 .spot.m-lost, .spot.m-broken, .spot.m-gained, .spot.m-mended { overflow: visible; outline: 2px solid var(--mark); outline-offset: 3px; }
 .card.revised, .spot.revised { outline: 1px dashed var(--ink); outline-offset: -1px; }
 .spot.beacon, .spot.now { z-index: 4; outline: 2px solid var(--ink); outline-offset: 2px; }
-.spot .said { overflow: hidden; text-overflow: ellipsis; }
+.spot.claim, .spot.claim:hover { display: block; padding: 0; background: none; box-shadow: none; white-space: normal; cursor: pointer; }
+.spot.claim > .job { height: 100%; overflow: hidden; box-shadow: inset 0 0 0 1px var(--tone, var(--rule)); }
+.spot.claim:hover > .job { box-shadow: inset 0 0 0 1px var(--ink); }
 .spot.bundle { gap: 2px; cursor: default; }
 .spot.bundle b { color: var(--tone, var(--ink)); }
 .spot.bundle b.unborn { opacity: .3; }
@@ -192,17 +196,19 @@ body.log .line.tie { marker-end: none; }
 .spot.bundle.spread { opacity: .35; }
 .spot.bundled:not(.spread), .line.bundled:not(.spread), .line.tie.spread { visibility: hidden; }
 .spot.unborn, .line.unborn { opacity: 0; pointer-events: none; }
-.plane.far.dense .spot { color: transparent; transform: scale(calc(.45 / var(--s))); }
+.plane.far.dense .spot.rule { color: transparent; transform: scale(calc(.45 / var(--s))); }
 .plane.picking .spot:not(.picked) { opacity: .12; }
 .plane.picking .spot.near { z-index: 1; opacity: .85; }
 .plane.picking .spot.unborn { opacity: 0; }
 .plane.picking .lines .line.lit { stroke-opacity: 1; }
 .plane.picking .spot.picked { z-index: 2; outline: 2px solid var(--tone, var(--ink)); outline-offset: 2px; }
-.plane.far.picking .spot.picked { transform: scale(calc(.7 / var(--s))); }
+.plane.far.picking .spot.rule.picked { transform: scale(calc(.7 / var(--s))); }
 .drawing [data-key].focus, .drawing [data-key].focus:hover { box-shadow: inset 0 0 0 2px var(--ink); }
 .drawing .ref.focus, .drawing .ref.focus:hover { box-shadow: none; font-weight: 600; }
 .plane .spot.focus, .plane .spot.focus:hover { z-index: 2; visibility: visible; box-shadow: inset 0 0 0 calc(2px / var(--s, 1)) var(--ink); }
-.plane.far.dense .spot.focus { box-shadow: inset 0 0 0 calc(2px / .45) var(--ink); }
+.plane.far.dense .spot.rule.focus { box-shadow: inset 0 0 0 calc(2px / .45) var(--ink); }
+.plane .spot.claim.focus, .plane .spot.claim.focus:hover { box-shadow: none; }
+.plane .spot.claim.focus > .job, .plane .spot.claim.focus:hover > .job { box-shadow: inset 0 0 0 calc(2px / var(--s, 1)) var(--ink); }
 .peek { position: absolute; z-index: 6; max-width: 320px; padding: var(--u); background: var(--surface); box-shadow: inset 0 0 0 1px var(--rule); pointer-events: none; }
 .peek[hidden] { display: none; }
 

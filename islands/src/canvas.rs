@@ -85,9 +85,8 @@ fn keyed(state: State, event: &KeyboardEvent) -> Done {
 fn hovered(state: State, event: &Event) -> Done {
     let (canvas, plane) = stage()?;
     let node = closest(event, ".spot[data-key]");
-    state
-        .peek
-        .set(closest(event, ".spot[data-peek]").map(|said| {
+    state.peek.set(
+        closest(event, ".spot.rule[data-peek], .plane.far .spot[data-peek]").map(|said| {
             let at = said.get_bounding_client_rect();
             let around = canvas.get_bounding_client_rect();
             Peek {
@@ -95,7 +94,8 @@ fn hovered(state: State, event: &Event) -> Done {
                 left: camera::clamp(0.0, around.width() - 320.0, at.left() - around.left()),
                 top: at.bottom() - around.top() + 6.0,
             }
-        }));
+        }),
+    );
     if let Some(closing) = state.closing.get_untracked() {
         closing.clear();
     }
@@ -194,7 +194,7 @@ fn wheeled(state: State, event: &WheelEvent) -> Done {
 }
 
 fn pressed(state: State, event: &PointerEvent) -> Done {
-    if closest(event, "a").is_none() {
+    if closest(event, "a, [data-onto]").is_none() {
         let (canvas, _) = stage()?;
         state
             .flight
@@ -311,7 +311,7 @@ pub fn Canvas(children: Children) -> impl IntoView {
             on:lostpointercapture=move |_| state.drag.set(None)
             on:wheel=move |event| report(wheeled(state, &event))
             on:dblclick=move |event| {
-                if closest(&event, "a").is_none() {
+                if closest(&event, "a, [data-onto]").is_none() {
                     report(
                         stage().map(|(canvas, plane)| fly(state, &canvas, whole(&canvas, &plane))),
                     );

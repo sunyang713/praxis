@@ -48,7 +48,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          search box that takes text or a query. Every claim has one place on the map, set by its \
          premises and conclusions alone, so its place is the same in every named view and \
          whichever claim is in focus. The graph's page draws \
-         the whole map, every claim at one size, after any number of the log's actions: a slider sets the number, each claim \
+         the whole map, each claim without premises as the card that the work's page draws and each claim with premises as a small mark, after any number of the log's actions: a slider sets the number, each claim \
          appears at the action that wrote it, and the page names each action, the key that signed \
          it, and the claims it changed. A click on a claim there marks the claim with a line 2 \
          pixels wide and moves the view to the claim at the zoom that you set, and no claim \
@@ -78,9 +78,9 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          theme, and that theme prevails there over a theme given to every store. The theme tracker shows the store as a tracker: a ticket is a current claim \
          without premises; the board sorts each ticket into one of the lanes Blocked, To do, In \
          progress, Failed, and Done; the breakdown lists each ticket above the tickets that it \
-         depends on; the graph draws each ticket to the right of the tickets that it depends \
-         on, with a line from each of them, and counts the done tickets of each group of \
-         tickets that depend on one another; and the pane at the right shows the ticket in focus with its assignees, what it depends on, what it is \
+         depends on; the graph draws each ticket as the board's card under the tickets that it depends \
+         on, at its place on the map, with a line from each of them, and counts the done \
+         tickets; and the pane at the right shows the ticket in focus with its assignees, what it depends on, what it is \
          needed for, its conflicts, and its history.\n\n  \
          praxis wui\n\n\
          Each count and each list of linked claims is a query, and the page shows the query \

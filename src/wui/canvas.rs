@@ -5,15 +5,44 @@ use leptos::prelude::*;
 use praxis_core::View;
 use std::collections::{BTreeMap, BTreeSet};
 
-const CLAIM: (i64, i64) = (160, 20);
 const RULE: (i64, i64) = (36, 20);
 const MARGIN: i64 = 240;
-const TONES: [&str; 4] = ["accepted", "contested", "contradiction", "open"];
+const TONES: [&str; 5] = [
+    "accepted",
+    "contested",
+    "contradiction",
+    "not-proved",
+    "open",
+];
 
 #[derive(Clone, Copy)]
 enum Edge {
     Premise,
     Conclusion,
+}
+
+pub enum How {
+    Link(String),
+    Onto(String),
+    Held(String),
+}
+
+pub struct Node {
+    pub key: String,
+    pub at: (i64, i64),
+    pub size: (i64, i64),
+    pub class: String,
+    pub sets: String,
+    pub said: String,
+    pub how: How,
+    pub inside: AnyView,
+}
+
+pub struct Line {
+    pub a: String,
+    pub b: String,
+    pub class: String,
+    pub bundle: Option<String>,
 }
 
 struct Bundle<'a> {
@@ -87,16 +116,6 @@ fn shade(read: &View, from: &str, to: &str, edge: Edge) -> &'static str {
     }
 }
 
-fn shape(read: &View, id: &str) -> (&'static str, (i64, i64), &'static str) {
-    match read.claims.get(id) {
-        Some(entry) if !entry.premises.is_empty() && entry.conclusion.is_none() => {
-            ("rule not", RULE, "⊥")
-        }
-        Some(entry) if !entry.premises.is_empty() => ("rule", RULE, "⇒"),
-        _ => ("claim", CLAIM, ""),
-    }
-}
-
 fn severest(tones: &[&str]) -> &'static str {
     match (
         tones.iter().all(|tone| *tone == "unborn"),
@@ -158,9 +177,9 @@ fn bundles<'a>(end: &'a View, placed: &[(&'a String, (i64, i64))]) -> Vec<Bundle
         .collect()
 }
 
-pub fn plane(end: &View, then: &View, world: &World, classes: &dyn Fn(&str) -> String) -> AnyView {
-    let xs = || world.at.values().map(|at| at.0);
-    let ys = || world.at.values().map(|at| at.1);
+pub fn plane(dense: &'static str, nodes: Vec<Node>, lines: &[Line]) -> AnyView {
+    let xs = || nodes.iter().map(|node| node.at.0);
+    let ys = || nodes.iter().map(|node| node.at.1);
     let (left, top) = (xs().min().unwrap_or(0), ys().min().unwrap_or(0));
     let (dx, dy) = (MARGIN - left, MARGIN - top);
     let (w, h) = (
@@ -168,6 +187,137 @@ pub fn plane(end: &View, then: &View, world: &World, classes: &dyn Fn(&str) -> S
         ys().max().unwrap_or(0) - top + 2 * MARGIN,
     );
     let float = |value: i64| i32::try_from(value).map_or(0.0, f64::from);
+    let boxes: BTreeMap<&str, (f64, f64, f64, f64)> = nodes
+        .iter()
+        .map(|node| {
+            (
+                node.key.as_str(),
+                (
+                    float(node.at.0 + dx),
+                    float(node.at.1 + dy),
+                    float(node.size.0),
+                    float(node.size.1),
+                ),
+            )
+        })
+        .collect();
+    let paths: Vec<AnyView> = lines
+        .iter()
+        .filter_map(|line| {
+            let d = straight(*boxes.get(line.a.as_str())?, *boxes.get(line.b.as_str())?);
+            Some(
+                view! {
+                    <path
+                        class=format!("line {}", line.class)
+                        data-key=format!("{}>{}", line.a, line.b)
+                        data-a=line.a.clone()
+                        data-b=line.b.clone()
+                        data-bundle=line.bundle.clone()
+                        d=d
+                    />
+                }
+                .into_any(),
+            )
+        })
+        .collect();
+    let markers: Vec<AnyView> = TONES
+        .iter()
+        .map(|shown| {
+            view! {
+                <marker
+                    id=format!("m-{shown}")
+                    viewBox="0 0 10 10"
+                    refX="9"
+                    refY="5"
+                    markerWidth="6"
+                    markerHeight="6"
+                    markerUnits="userSpaceOnUse"
+                    orient="auto-start-reverse"
+                >
+                    <path class=format!("tip {shown}") d="M0 1L9 5L0 9z"/>
+                </marker>
+            }
+            .into_any()
+        })
+        .collect();
+    let spots: Vec<AnyView> = nodes
+        .into_iter()
+        .map(|node| {
+            let style = format!(
+                "left:{}px;top:{}px;width:{}px;height:{}px",
+                node.at.0 + dx - node.size.0 / 2,
+                node.at.1 + dy - node.size.1 / 2,
+                node.size.0,
+                node.size.1,
+            );
+            let class = format!("spot {}", node.class);
+            match node.how {
+                How::Link(href) => view! {
+                    <a
+                        style=style
+                        href=href
+                        data-claim
+                        data-key=node.key
+                        data-sets=node.sets
+                        data-peek=node.said.clone()
+                        aria-label=node.said
+                        class=class
+                    >
+                        {node.inside}
+                    </a>
+                }
+                .into_any(),
+                How::Onto(label) => view! {
+                    <div
+                        style=style
+                        data-onto=label
+                        data-key=node.key
+                        data-sets=node.sets
+                        data-peek=node.said
+                        class=class
+                    >
+                        {node.inside}
+                    </div>
+                }
+                .into_any(),
+                How::Held(members) => view! {
+                    <span
+                        style=style
+                        data-key=node.key
+                        data-members=members
+                        data-sets=node.sets
+                        title=node.said
+                        class=class
+                    >
+                        {node.inside}
+                    </span>
+                }
+                .into_any(),
+            }
+        })
+        .collect();
+    let class = format!("plane{dense}");
+    view! {
+        <praxis_islands::Canvas>
+            <div class=class style=format!("width:{w}px;height:{h}px")>
+                <svg class="lines" width=w height=h viewBox=format!("0 0 {w} {h}")>
+                    <defs>{markers}</defs>
+                    {paths}
+                </svg>
+                {spots}
+            </div>
+        </praxis_islands::Canvas>
+    }
+    .into_any()
+}
+
+pub fn claims(
+    end: &View,
+    then: &View,
+    world: &World,
+    classes: &dyn Fn(&str) -> String,
+    card: &dyn Fn(&str) -> AnyView,
+) -> AnyView {
     let born = |id: &str| then.claims.contains_key(id);
     let shown = |id: &str| if born(id) { stroke(then, id) } else { "unborn" };
     let sets = |ids: &[&String]| {
@@ -180,6 +330,11 @@ pub fn plane(end: &View, then: &View, world: &World, classes: &dyn Fn(&str) -> S
             .collect::<Vec<_>>()
             .join(" ")
     };
+    let glyph = |id: &str| match end.claims.get(id) {
+        Some(entry) if entry.premises.is_empty() => None,
+        Some(entry) if entry.conclusion.is_none() => Some(("rule not", "⊥")),
+        Some(_) | None => Some(("rule", "⇒")),
+    };
     let places: Vec<(&String, (i64, i64))> = world.at.iter().map(|(id, at)| (id, *at)).collect();
     let bundled = bundles(end, &places);
     let within: BTreeMap<&String, &str> = bundled
@@ -191,109 +346,81 @@ pub fn plane(end: &View, then: &View, world: &World, classes: &dyn Fn(&str) -> S
                 .map(move |id| (*id, bundle.key.as_str()))
         })
         .collect();
-    let spots: Vec<AnyView> = world
+    let nodes: Vec<Node> = world
         .at
         .iter()
-        .map(|(id, (x, y))| {
-            let (kind, (sw, sh), glyph) = shape(end, id);
+        .map(|(id, at)| {
             let label = crate::label(end, id);
-            let words = visible(&line(end, id));
-            let title = format!("{label} {words}");
+            let said = format!("{label} {}", visible(&line(end, id)));
             let member = if within.contains_key(id) {
                 " bundled"
             } else {
                 ""
             };
-            let inside = match glyph {
-                "" => view! { <span class="said">{words}</span> }.into_any(),
-                _ => glyph.into_any(),
-            };
-            view! {
-                <a
-                    class=format!("spot {kind} {}{}{member}", shown(id), classes(id))
-                    style=format!(
-                        "left:{}px;top:{}px;width:{sw}px;height:{sh}px",
-                        x + dx - sw / 2,
-                        y + dy - sh / 2,
-                    )
-                    href=focus::on(&label)
-                    data-claim
-                    data-key=id.clone()
-                    data-sets=sets(&[id])
-                    data-peek=title.clone()
-                    aria-label=title
-                >
-                    {inside}
-                </a>
+            let class = |kind: &str| format!("{kind} {}{}{member}", shown(id), classes(id));
+            match glyph(id) {
+                None => Node {
+                    key: id.clone(),
+                    at: *at,
+                    size: super::world::CLAIM,
+                    class: class("claim"),
+                    sets: sets(&[id]),
+                    said,
+                    how: How::Onto(label),
+                    inside: card(id),
+                },
+                Some((kind, mark)) => Node {
+                    key: id.clone(),
+                    at: *at,
+                    size: RULE,
+                    class: class(kind),
+                    sets: sets(&[id]),
+                    said,
+                    how: How::Link(focus::on(&label)),
+                    inside: mark.into_any(),
+                },
             }
-            .into_any()
         })
         .chain(bundled.iter().map(|bundle| {
             let glyphs: Vec<AnyView> = bundle
                 .members
                 .iter()
-                .map(|id| {
-                    let (_, _, glyph) = shape(end, id);
-                    view! { <b class=shown(id)>{glyph}</b> }.into_any()
-                })
+                .filter_map(|id| glyph(id).map(|(_, mark)| (id, mark)))
+                .map(|(id, mark)| view! { <b class=shown(id)>{mark}</b> }.into_any())
                 .collect();
-            let tone = severest(
-                &bundle
-                    .members
-                    .iter()
-                    .map(|id| shown(id))
-                    .collect::<Vec<_>>(),
-            );
-            let title = visible(
-                &bundle
-                    .members
-                    .iter()
-                    .map(|id| format!("{} {}", crate::label(end, id), line(end, id)))
-                    .collect::<Vec<_>>()
-                    .join("\n"),
-            );
-            let members = bundle
-                .members
-                .iter()
-                .map(|id| id.as_str())
-                .collect::<Vec<_>>()
-                .join(" ");
-            let (width, height) = (bundle.width, RULE.1);
-            view! {
-                <span
-                    class=format!("spot rule bundle {tone}")
-                    style=format!(
-                        "left:{}px;top:{}px;width:{width}px;height:{height}px",
-                        bundle.at.0 + dx - width / 2,
-                        bundle.at.1 + dy - height / 2,
-                    )
-                    data-key=bundle.key.clone()
-                    data-members=members
-                    data-sets=sets(&bundle.members)
-                    title=title
-                >
-                    {glyphs}
-                </span>
+            Node {
+                key: bundle.key.clone(),
+                at: bundle.at,
+                size: (bundle.width, RULE.1),
+                class: format!(
+                    "rule bundle {}",
+                    severest(
+                        &bundle
+                            .members
+                            .iter()
+                            .map(|id| shown(id))
+                            .collect::<Vec<_>>()
+                    ),
+                ),
+                sets: sets(&bundle.members),
+                said: visible(
+                    &bundle
+                        .members
+                        .iter()
+                        .map(|id| format!("{} {}", crate::label(end, id), line(end, id)))
+                        .collect::<Vec<_>>()
+                        .join("\n"),
+                ),
+                how: How::Held(
+                    bundle
+                        .members
+                        .iter()
+                        .map(|id| id.as_str())
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                ),
+                inside: glyphs.into_any(),
             }
-            .into_any()
-        }))
-        .collect();
-    let boxes: BTreeMap<&str, (f64, f64, f64, f64)> = world
-        .at
-        .iter()
-        .map(|(id, &(x, y))| {
-            let (_, (sw, sh), _) = shape(end, id);
-            (
-                id.as_str(),
-                (float(x + dx), float(y + dy), float(sw), float(sh)),
-            )
-        })
-        .chain(bundled.iter().map(|bundle| {
-            let (x, y) = (bundle.at.0 + dx, bundle.at.1 + dy);
-            (
-                bundle.key.as_str(),
-                (float(x), float(y), float(bundle.width), float(RULE.1)),
-            )
         }))
         .collect();
     let edges: Vec<(&String, &String, &'static str)> = end
@@ -320,96 +447,47 @@ pub fn plane(end: &View, then: &View, world: &World, classes: &dyn Fn(&str) -> S
             (a, b, tone)
         })
         .collect();
-    let lines = edges.iter().filter_map(|&(a, b, tone)| {
-        let d = straight(*boxes.get(a.as_str())?, *boxes.get(b.as_str())?);
-        let bundle = [a, b].into_iter().find_map(|id| within.get(id));
-        let member = if bundle.is_some() { " bundled" } else { "" };
-        Some(
-            view! {
-                <path
-                    class=format!("line {tone}{member}")
-                    data-key=format!("{a}>{b}")
-                    data-a=a.clone()
-                    data-b=b.clone()
-                    data-bundle=bundle.map(|key| (*key).to_owned())
-                    d=d
-                />
-            }
-            .into_any(),
-        )
-    });
-    let ties = bundled.iter().flat_map(|bundle| {
-        let members: BTreeSet<&String> = bundle.members.iter().copied().collect();
-        let touching: Vec<(&String, &str)> = edges
-            .iter()
-            .filter_map(
-                |&(a, b, tone)| match (members.contains(&a), members.contains(&b)) {
-                    (true, false) => Some((b, tone)),
-                    (false, true) => Some((a, tone)),
-                    (true, true) | (false, false) => None,
-                },
-            )
-            .collect();
-        let sides: BTreeSet<&String> = touching.iter().map(|(side, _)| *side).collect();
-        let key = bundle.key.as_str();
-        sides
-            .into_iter()
-            .filter_map(|side| {
-                let tones: Vec<&str> = touching
-                    .iter()
-                    .filter(|(other, _)| *other == side)
-                    .map(|(_, tone)| *tone)
-                    .collect();
-                let tone = severest(&tones);
-                let d = straight(*boxes.get(side.as_str())?, *boxes.get(key)?);
-                Some(
-                    view! {
-                        <path
-                            class=format!("line {tone} tie")
-                            data-key=format!("{side}>{key}")
-                            data-a=side.clone()
-                            data-b=key.to_owned()
-                            data-bundle=key.to_owned()
-                            d=d
-                        />
-                    }
-                    .into_any(),
-                )
-            })
-            .collect::<Vec<_>>()
-    });
-    let paths: Vec<AnyView> = lines.chain(ties).collect();
-    let markers: Vec<AnyView> = TONES
+    let lines: Vec<Line> = edges
         .iter()
-        .map(|shown| {
-            view! {
-                <marker
-                    id=format!("m-{shown}")
-                    viewBox="0 0 10 10"
-                    refX="9"
-                    refY="5"
-                    markerWidth="6"
-                    markerHeight="6"
-                    markerUnits="userSpaceOnUse"
-                    orient="auto-start-reverse"
-                >
-                    <path class=format!("tip {shown}") d="M0 1L9 5L0 9z"/>
-                </marker>
+        .map(|&(a, b, tone)| {
+            let bundle = [a, b].into_iter().find_map(|id| within.get(id));
+            Line {
+                a: a.clone(),
+                b: b.clone(),
+                class: format!("{tone}{}", if bundle.is_some() { " bundled" } else { "" }),
+                bundle: bundle.map(|key| (*key).to_owned()),
             }
-            .into_any()
         })
+        .chain(bundled.iter().flat_map(|bundle| {
+            let members: BTreeSet<&String> = bundle.members.iter().copied().collect();
+            let touching: Vec<(&String, &str)> = edges
+                .iter()
+                .filter_map(
+                    |&(a, b, tone)| match (members.contains(&a), members.contains(&b)) {
+                        (true, false) => Some((b, tone)),
+                        (false, true) => Some((a, tone)),
+                        (true, true) | (false, false) => None,
+                    },
+                )
+                .collect();
+            let sides: BTreeSet<&String> = touching.iter().map(|(side, _)| *side).collect();
+            sides
+                .into_iter()
+                .map(|side| {
+                    let tones: Vec<&str> = touching
+                        .iter()
+                        .filter(|(other, _)| *other == side)
+                        .map(|(_, tone)| *tone)
+                        .collect();
+                    Line {
+                        a: side.clone(),
+                        b: bundle.key.clone(),
+                        class: format!("{} tie", severest(&tones)),
+                        bundle: Some(bundle.key.clone()),
+                    }
+                })
+                .collect::<Vec<_>>()
+        }))
         .collect();
-    let class = format!("plane{}", world.dense());
-    view! {
-        <praxis_islands::Canvas>
-            <div class=class style=format!("width:{w}px;height:{h}px")>
-                <svg class="lines" width=w height=h viewBox=format!("0 0 {w} {h}")>
-                    <defs>{markers}</defs>
-                    {paths}
-                </svg>
-                {spots}
-            </div>
-        </praxis_islands::Canvas>
-    }
-    .into_any()
+    plane(world.dense(), nodes, &lines)
 }

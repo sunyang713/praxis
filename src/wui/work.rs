@@ -1,5 +1,5 @@
 use super::part::said;
-use super::{SETS, encode};
+use super::{SETS, encode, focus};
 use leptos::prelude::*;
 use praxis_core::View;
 
@@ -42,6 +42,81 @@ const LANES: [(&str, &str, &str, &str); 5] = [
     ),
 ];
 
+pub fn job(read: &View, id: &str, mine: Option<&str>) -> AnyView {
+    let machines: Vec<AnyView> = read
+        .assignment
+        .iter()
+        .filter(|(claim, _)| claim == id)
+        .map(|(claim, machine)| {
+            let pair = (claim.clone(), machine.clone());
+            let (state, icon, ran) = match (
+                read.lease.contains(&pair),
+                read.accept.contains(&pair),
+                read.reject.contains(&pair),
+            ) {
+                (true, ..) => ("leased", "⧗", "is running on"),
+                (false, true, _) => ("accepted", "✓", "proved"),
+                (false, false, true) => ("rejected", "✗", "did not prove"),
+                (false, false, false) => ("open", "◌", "has not run on"),
+            };
+            let abbrev = crate::abbrev(machine);
+            let (yours, shown) = if mine == Some(machine.as_str()) {
+                (" yours", "you".to_owned())
+            } else {
+                ("", abbrev.clone())
+            };
+            view! {
+                <span
+                    class=format!("machine {state}{yours}")
+                    title=format!("the machine {abbrev} {ran} {}", crate::label(read, claim))
+                >
+                    <i>{icon}</i>
+                    {shown}
+                </span>
+            }
+            .into_any()
+        })
+        .collect();
+    let accepted = read.sets.get("accepted");
+    let missing: Vec<AnyView> = read
+        .claims
+        .get(id)
+        .map(|entry| {
+            read.order
+                .iter()
+                .filter(|premise| {
+                    entry.premises.contains(*premise)
+                        && !accepted.is_some_and(|set| set.contains(*premise))
+                })
+                .enumerate()
+                .map(|(at, premise)| {
+                    let comma = (at > 0).then_some(", ");
+                    view! {
+                        {comma}
+                        {focus::claim(premise, &crate::label(read, premise))}
+                    }
+                    .into_any()
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let waits = (!missing.is_empty()).then(|| view! { <p class="waits">"waits on "{missing}</p> });
+    let label = crate::label(read, id);
+    view! {
+        <article class="job" data-key=id.to_owned()>
+            <div class="head">
+                <a class="px" href=focus::on(&label) data-claim>
+                    {label.clone()}
+                </a>
+                <span class="machines">{machines}</span>
+            </div>
+            <p class="text">{said(read, id)}</p>
+            {waits}
+        </article>
+    }
+    .into_any()
+}
+
 pub fn page(
     read: &View,
     named_view: &str,
@@ -50,7 +125,6 @@ pub fn page(
     scope: Scope,
 ) -> (String, AnyView) {
     let named_q = encode(named_view);
-    let accepted = read.sets.get("accepted");
     let lanes: Vec<AnyView> = LANES
         .iter()
         .map(|(set, icon, title, words)| {
@@ -69,83 +143,7 @@ pub fn page(
                             .is_some_and(|members| members.contains(*id))
                         && (scope == Scope::All || yours)
                 })
-                .map(|id| {
-                    let machines: Vec<AnyView> = read
-                        .assignment
-                        .iter()
-                        .filter(|(claim, _)| claim == id)
-                        .map(|(claim, machine)| {
-                            let pair = (claim.clone(), machine.clone());
-                            let (state, icon, ran) = match (
-                                read.lease.contains(&pair),
-                                read.accept.contains(&pair),
-                                read.reject.contains(&pair),
-                            ) {
-                                (true, ..) => ("leased", "⧗", "is running on"),
-                                (false, true, _) => ("accepted", "✓", "proved"),
-                                (false, false, true) => ("rejected", "✗", "did not prove"),
-                                (false, false, false) => ("open", "◌", "has not run on"),
-                            };
-                            let abbrev = crate::abbrev(machine);
-                            let (yours, shown) = if mine == Some(machine.as_str()) {
-                                (" yours", "you".to_owned())
-                            } else {
-                                ("", abbrev.clone())
-                            };
-                            view! {
-                                <span
-                                    class=format!("machine {state}{yours}")
-                                    title=format!(
-                                        "the machine {abbrev} {ran} {}",
-                                        crate::label(read, claim),
-                                    )
-                                >
-                                    <i>{icon}</i>
-                                    {shown}
-                                </span>
-                            }
-                            .into_any()
-                        })
-                        .collect();
-                    let missing: Vec<AnyView> = read
-                        .claims
-                        .get(id)
-                        .map(|entry| {
-                            read.order
-                                .iter()
-                                .filter(|premise| {
-                                    entry.premises.contains(*premise)
-                                        && !accepted.is_some_and(|set| set.contains(*premise))
-                                })
-                                .enumerate()
-                                .map(|(at, premise)| {
-                                    let comma = (at > 0).then_some(", ");
-                                    view! {
-                                        {comma}
-                                        {super::focus::claim(premise, &crate::label(read, premise))}
-                                    }
-                                    .into_any()
-                                })
-                                .collect()
-                        })
-                        .unwrap_or_default();
-                    let waits = (!missing.is_empty())
-                        .then(|| view! { <p class="waits">"waits on "{missing}</p> });
-                    let label = crate::label(read, id);
-                    view! {
-                        <article class="job" data-key=id.clone()>
-                            <div class="head">
-                                <a class="px" href=super::focus::on(&label) data-claim>
-                                    {label.clone()}
-                                </a>
-                                <span class="machines">{machines}</span>
-                            </div>
-                            <p class="text">{said(read, id)}</p>
-                            {waits}
-                        </article>
-                    }
-                    .into_any()
-                })
+                .map(|id| job(read, id, mine))
                 .collect();
             let term = SETS
                 .iter()

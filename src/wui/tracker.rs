@@ -736,13 +736,6 @@ fn sheet(
     )
 }
 
-const CARD: (usize, usize) = (14, 7);
-const GAP: (usize, usize) = (3, 1);
-const FINE: usize = 4;
-
-type Ways<'a> = std::collections::BTreeMap<String, Vec<Vec<&'a String>>>;
-type Rows = (std::collections::BTreeMap<String, usize>, usize);
-
 fn heads(read: &View) -> Vec<&String> {
     let tops: Vec<&String> = read
         .order
@@ -762,223 +755,55 @@ fn heads(read: &View) -> Vec<&String> {
         .collect()
 }
 
-fn placed(ways: &Ways<'_>, id: &str, (rows, next): Rows) -> Rows {
-    if rows.contains_key(id) {
-        (rows, next)
-    } else {
-        let (rows, after) = ways.get(id).into_iter().flatten().flatten().fold(
-            (
-                rows.into_iter().chain([(id.to_owned(), next)]).collect(),
-                next,
-            ),
-            |state, part| placed(ways, part, state),
-        );
-        (rows, after.max(next + 1))
-    }
-}
-
-fn chart(scene: &Scene<'_>, group: &BTreeSet<String>, tops: &[&String]) -> AnyView {
-    let read = scene.read;
-    let ways: Ways<'_> = group
-        .iter()
-        .map(|id| {
-            (
-                id.clone(),
-                rules(read, id)
-                    .iter()
-                    .map(|rule| parts(read, rule))
-                    .collect(),
-            )
-        })
-        .collect();
-    let ranks = group.iter().fold(
-        group
-            .iter()
-            .map(|id| (id.as_str(), 0))
-            .collect::<std::collections::BTreeMap<&str, usize>>(),
-        |ranks, _| {
-            group
-                .iter()
-                .map(|id| {
-                    (
-                        id.as_str(),
-                        ways.get(id)
-                            .into_iter()
-                            .flatten()
-                            .flatten()
-                            .filter_map(|part| ranks.get(part.as_str()))
-                            .map(|rank| rank + 1)
-                            .max()
-                            .unwrap_or(0),
-                    )
-                })
-                .collect()
-        },
-    );
-    let (rows, count) = tops
-        .iter()
-        .fold((std::collections::BTreeMap::new(), 0), |state, top| {
-            placed(&ways, top, state)
-        });
-    let at = |id: &str| {
-        (
-            ranks.get(id).copied().unwrap_or(0),
-            rows.get(id).copied().unwrap_or(0),
-        )
-    };
-    let (wide, tall, line) = (CARD.0 + GAP.0, CARD.1 + GAP.1, FINE * 3 / 2);
-    let columns = ranks.values().max().map_or(1, |rank| rank + 1);
-    let cards: Vec<AnyView> = read
-        .order
-        .iter()
-        .filter(|id| group.contains(*id))
-        .map(|id| {
-            let (column, row) = at(id);
-            view! {
-                <div style=format!(
-                    "grid-column:{};grid-row:{};max-height:calc({} * var(--u));overflow:hidden",
-                    column + 1,
-                    row + 1,
-                    CARD.1,
-                )>{card(scene, id)}</div>
-            }
-            .into_any()
-        })
-        .collect();
-    let paths: Vec<AnyView> = ways
-        .iter()
-        .flat_map(|(id, needs)| {
-            let (column, row) = at(id);
-            let (x, y) = (column * wide * FINE, row * tall * FINE + line);
-            needs.iter().enumerate().flat_map(move |(nth, parts)| {
-                let turn = x.saturating_sub(GAP.0 * FINE * (nth + 1) / (needs.len() + 1));
-                parts.iter().map(move |part| {
-                    let (from, level) = at(part);
-                    let tone = [("done", "accepted"), ("failed", "not-proved")]
-                        .into_iter()
-                        .find_map(|(lane, tone)| set(read, lane).contains(*part).then_some(tone))
-                        .unwrap_or("");
-                    view! {
-                        <path
-                            class=format!("line {tone}")
-                            vector-effect="non-scaling-stroke"
-                            d=format!(
-                                "M{} {}H{turn}V{y}H{x}",
-                                (from * wide + CARD.0) * FINE,
-                                level * tall * FINE + line,
-                            )
-                        />
-                    }
-                    .into_any()
-                })
-            })
-        })
-        .collect();
-    let named: Vec<AnyView> = tops
-        .iter()
-        .map(|top| {
-            view! {
-                <a class="px" href=href(scene, top) data-claim>
-                    {crate::label(read, top)}
-                </a>
-                <span>{said(read, top)}</span>
-            }
-            .into_any()
-        })
-        .collect();
-    view! {
-        <section class="track">
-            <div class="head">
-                {named}
-                <span>
-                    {format!(
-                        "{} of {} done",
-                        group.intersection(set(read, "done")).count(),
-                        group.len(),
-                    )}
-                </span>
-            </div>
-            <div
-                class="chart"
-                style=format!(
-                    "grid-auto-columns:calc({} * var(--u));grid-auto-rows:calc({} * var(--u));gap:calc({} * var(--u)) calc({} * var(--u))",
-                    CARD.0,
-                    CARD.1,
-                    GAP.1,
-                    GAP.0,
-                )
-            >
-                {cards}
-                <svg
-                    class="lines"
-                    viewBox=format!(
-                        "0 0 {} {}",
-                        (columns * wide - GAP.0) * FINE,
-                        (count * tall - GAP.1) * FINE,
-                    )
-                    preserveAspectRatio="none"
-                    style=format!(
-                        "width:calc({} * var(--u));height:calc({} * var(--u))",
-                        columns * wide - GAP.0,
-                        count * tall - GAP.1,
-                    )
-                >
-                    {paths}
-                </svg>
-            </div>
-        </section>
-    }
-    .into_any()
-}
-
 fn graph(scene: &Scene<'_>) -> AnyView {
     let read = scene.read;
-    let tops = heads(read);
-    let groups = tops.iter().fold(Vec::new(), |groups, top| {
-        let reach = reached(read, top, BTreeSet::new());
-        let (joined, apart): (Vec<BTreeSet<String>>, Vec<BTreeSet<String>>) = groups
-            .into_iter()
-            .partition(|group: &BTreeSet<String>| !group.is_disjoint(&reach));
-        apart
-            .into_iter()
-            .chain([joined.into_iter().fold(reach, |all, group| &all | &group)])
-            .collect::<Vec<BTreeSet<String>>>()
-    });
-    let tracks: Vec<AnyView> = groups
+    let world = super::world::world(read);
+    let tickets = set(read, "tickets");
+    let nodes: Vec<super::canvas::Node> = world
+        .at
         .iter()
-        .filter(|group| group.len() > 1)
-        .map(|group| {
-            let within: Vec<&String> = tops
-                .iter()
-                .copied()
-                .filter(|top| group.contains(*top))
-                .collect();
-            chart(scene, group, &within)
+        .filter(|(id, _)| tickets.contains(*id))
+        .map(|(id, at)| {
+            let label = crate::label(read, id);
+            let (tone, ..) = status(read, id);
+            super::canvas::Node {
+                key: id.clone(),
+                at: *at,
+                size: super::world::CLAIM,
+                class: format!("claim {tone}"),
+                sets: String::new(),
+                said: format!("{label} {}", said(read, id)),
+                how: super::canvas::How::Onto(label),
+                inside: card(scene, id),
+            }
         })
         .collect();
-    let alone: Vec<AnyView> = read
-        .order
+    let lines: Vec<super::canvas::Line> = tickets
         .iter()
-        .filter(|id| {
-            groups
-                .iter()
-                .any(|group| group.len() == 1 && group.contains(*id))
+        .flat_map(|id| {
+            rules(read, id)
+                .into_iter()
+                .flat_map(|rule| parts(read, rule))
+                .filter(|part| tickets.contains(*part))
+                .map(move |part| super::canvas::Line {
+                    a: part.clone(),
+                    b: id.clone(),
+                    class: [("done", "accepted"), ("failed", "not-proved")]
+                        .into_iter()
+                        .find_map(|(lane, tone)| set(read, lane).contains(part).then_some(tone))
+                        .unwrap_or("open")
+                        .to_owned(),
+                    bundle: None,
+                })
         })
-        .map(|id| row(scene, id))
         .collect();
     view! {
         <nav class="trail">
             <b>"Graph"</b>
-            "each ticket to the right of the tickets that it depends on"
+            {format!("{} of {} done", set(read, "done").len(), tickets.len())}
+            <span>"each ticket under the tickets that it depends on"</span>
         </nav>
-        {tracks}
-        <section class="track">
-            <div class="head">
-                <b>"On their own"</b>
-                <span>"tickets that depend on nothing and that nothing needs"</span>
-            </div>
-            <div class="items">{alone}</div>
-        </section>
+        {super::canvas::plane(world.dense(), nodes, &lines)}
     }
     .into_any()
 }

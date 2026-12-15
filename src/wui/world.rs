@@ -1,14 +1,14 @@
 use praxis_core::View;
 use std::collections::{BTreeMap, BTreeSet};
 
-const ROW: i64 = 120;
+pub const CLAIM: (i64, i64) = (280, 140);
+const ROW: i64 = CLAIM.1 + 40;
 const GAP: f64 = 28.0;
-const CLAIM: i64 = 190;
 const RULE: i64 = 44;
 const SWEEPS: usize = 16;
 const SHELF: usize = 12;
 const WRAP: i64 = 6000;
-const SUBROW: i64 = 60;
+const SUBROW: i64 = ROW;
 
 pub struct World {
     pub at: BTreeMap<String, (i64, i64)>,
@@ -311,7 +311,7 @@ pub fn world(read: &View) -> World {
                 .iter()
                 .position(|other| other == id)
                 .map(|at| bottom + 2 + i64::try_from(at / SHELF).unwrap_or(0));
-            let width = if rule(id) { RULE } else { CLAIM };
+            let width = if rule(id) { RULE } else { CLAIM.0 };
             (
                 (*id).to_owned(),
                 Node {

@@ -114,12 +114,19 @@ fn clicked(event: &MouseEvent) -> Done {
     let page = body()?;
     let here = window().location().href()?;
     let focus = plain(event)
-        .and(closest(event, "a[data-claim]"))
+        .and(closest(event, "a[data-claim], [data-onto]"))
         .filter(|_| one(&page, ".inspector .focus").is_some())
-        .and_then(|link| link.get_attribute("href"))
-        .map(|href| Url::new_with_base(&href, &here))
+        .map(
+            |link| match (link.get_attribute("data-onto"), link.get_attribute("href")) {
+                (Some(label), _) => Ok(Some(label)),
+                (None, Some(href)) => {
+                    Url::new_with_base(&href, &here).map(|to| to.search_params().get("focus"))
+                }
+                (None, None) => Ok(None),
+            },
+        )
         .transpose()?
-        .and_then(|to| to.search_params().get("focus"));
+        .flatten();
     match (focus, closest(event, ".order"), one(&page, ".items")) {
         (Some(focus), ..) => {
             event.prevent_default();

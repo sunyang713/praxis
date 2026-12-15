@@ -468,11 +468,11 @@ async fn retouch(state: State, url: &str, at: String) -> Done {
     let (next, fresh_page) = fetched(url).await?;
     let page = body()?;
     let plane = find(&page, ".plane")?;
-    let keyed: BTreeMap<String, Element> = all(&plane, "[data-key]")
+    let keyed: BTreeMap<String, Element> = all(&plane, ".spot, .line")
         .into_iter()
         .map(|node| (data(&node, "key"), node))
         .collect();
-    all(&fresh_page, ".plane [data-key]")
+    all(&fresh_page, ".plane .spot, .plane .line")
         .iter()
         .try_for_each(|fresh| {
             keyed
@@ -482,7 +482,10 @@ async fn retouch(state: State, url: &str, at: String) -> Done {
                     fresh
                         .get_attribute("data-sets")
                         .map_or(Ok(()), |sets| old.set_attribute("data-sets", &sets))?;
-                    if fresh.class_list().contains("bundle") {
+                    if ["bundle", "claim"]
+                        .iter()
+                        .any(|held| fresh.class_list().contains(held))
+                    {
                         old.replace_children_with_node(&adopted(fresh)?);
                     }
                     Ok(())

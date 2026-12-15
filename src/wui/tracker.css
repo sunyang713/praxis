@@ -7,9 +7,6 @@
 .words { margin-top: calc(2 * var(--u)); }
 .words summary { cursor: pointer; }
 .glossary { display: grid; grid-template-columns: 16ch minmax(0, 1fr); gap: 0 var(--u); margin-top: var(--u); }
-.track { overflow-x: auto; margin-bottom: calc(2 * var(--u)); }
-.track > .head { margin-bottom: var(--u); }
-.chart { position: relative; display: grid; width: max-content; }
 @media (max-width: 900px) {
   .branch { grid-template-columns: minmax(0, 1fr); }
 }

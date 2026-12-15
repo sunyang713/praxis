@@ -204,7 +204,11 @@ pub fn told(
     }
 }
 
-pub fn page(moment: &Moment<'_>, trust: AnyView) -> (String, AnyView, AnyView) {
+pub fn page(
+    moment: &Moment<'_>,
+    trust: AnyView,
+    card: &dyn Fn(&str) -> AnyView,
+) -> (String, AnyView, AnyView) {
     let Moment {
         named_view,
         keep,
@@ -229,15 +233,21 @@ pub fn page(moment: &Moment<'_>, trust: AnyView) -> (String, AnyView, AnyView) {
                 .map(|(_, class, ..)| (worse.claim.as_str(), *class))
         })
         .collect();
-    let plane = canvas::plane(end, then, world, &|id| {
-        format!(
-            "{}{}",
-            if now.contains(id) { " now" } else { "" },
-            marked
-                .get(id)
-                .map_or_else(String::new, |class| format!(" m-{class}")),
-        )
-    });
+    let plane = canvas::claims(
+        end,
+        then,
+        world,
+        &|id| {
+            format!(
+                "{}{}",
+                if now.contains(id) { " now" } else { "" },
+                marked
+                    .get(id)
+                    .map_or_else(String::new, |class| format!(" m-{class}")),
+            )
+        },
+        card,
+    );
     let detail = action.map_or_else(
         || view! { <p class="note">"The store has no action yet."</p> }.into_any(),
         |action| {

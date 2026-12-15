@@ -714,16 +714,18 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
         "the breakdown lists a ticket above the tickets that it depends on: {breakdown}"
     );
     let graph = themed(&made, "/graph");
-    [(1, 2), (2, 1), (3, 1)].iter().for_each(|(n, column)| {
-        assert!(
-            graph
-                .split(&format!("style=\"grid-column:{column};grid-row:"))
-                .skip(1)
-                .filter_map(|rest| rest.split_once("</article>"))
-                .any(|(slot, _)| slot.contains(&format!("{} class=\"px\"", ticket(*n)))),
-            "px-{n} is in column {column} of the graph, to the right of the tickets that it depends on: {graph}"
-        );
-    });
+    let top = |n: usize| -> i64 {
+        graph
+            .split_once(&format!("<div data-onto=\"px-{n}\""))
+            .and_then(|(_, rest)| rest.split_once(";top:"))
+            .and_then(|(_, rest)| rest.split_once("px"))
+            .and_then(|(y, _)| y.parse().ok())
+            .unwrap_or_else(|| panic!("no card of px-{n} on the graph: {graph}"))
+    };
+    assert!(
+        top(1) > top(2) && top(1) > top(3),
+        "px-1 is under the tickets that it depends on: {graph}"
+    );
     let cards = |page: &str| -> Vec<String> {
         page.split(" class=\"job\">")
             .skip(1)
@@ -739,20 +741,18 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
         "the graph draws each ticket as the card that the board draws"
     );
     assert!(
-        graph.matches("<path vector-effect").count() == 2 && graph.contains("1 of 3 done"),
-        "the graph draws a line from each ticket to the ticket that depends on it, and counts the done: {graph}"
+        graph.matches("class=\"line ").count() == 2
+            && graph.contains("1 of 3 done")
+            && !graph.contains("px-4"),
+        "the graph draws a line from each ticket to the ticket that depends on it and no claim with premises, and counts the done: {graph}"
     );
-    graph
-        .split(" style=\"")
-        .skip(1)
-        .filter_map(|rest| rest.split_once('"'))
-        .for_each(|(style, _)| {
-            assert_eq!(
-                declared(style),
-                Ok(()),
-                "an element's own style is in the language of arrangement"
-            );
-        });
+    let raw_graph = page(&made, "/log");
+    assert!(
+        raw_graph.contains("data-onto=\"px-1\"")
+            && raw_graph.matches(" class=\"job\">").count() == 3
+            && raw_graph.contains("class=\"spot rule "),
+        "with no theme, the graph draws each claim without premises as the card that the work board draws, and a claim with premises as a small mark: {raw_graph}"
+    );
     let raw = page(&made, "/");
     assert!(
         raw.contains("the graph") && !raw.contains(">Board</a>"),

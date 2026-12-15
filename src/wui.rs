@@ -872,6 +872,17 @@ fn raw(served: &Served, target: &str) -> Reply {
                     at,
                 },
                 trust,
+                &|id| {
+                    work::job(
+                        if moment.read.claims.contains_key(id) {
+                            &moment.read
+                        } else {
+                            &seen.read
+                        },
+                        id,
+                        reader(served).map(|me| me.id.as_str()),
+                    )
+                },
             );
             shell(
                 served,
