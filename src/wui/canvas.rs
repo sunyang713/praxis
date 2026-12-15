@@ -66,14 +66,7 @@ fn rim((cx, cy, w, h): (f64, f64, f64, f64), (tx, ty): (f64, f64)) -> (f64, f64)
 }
 
 fn straight(from: (f64, f64, f64, f64), to: (f64, f64, f64, f64)) -> String {
-    let ((x1, y1), (x2, y2)) = match (
-        to.1 - to.3 / 2.0 > from.1 + from.3 / 2.0,
-        from.1 - from.3 / 2.0 > to.1 + to.3 / 2.0,
-    ) {
-        (true, _) => ((from.0, from.1 + from.3 / 2.0), (to.0, to.1 - to.3 / 2.0)),
-        (false, true) => ((from.0, from.1 - from.3 / 2.0), (to.0, to.1 + to.3 / 2.0)),
-        (false, false) => (rim(from, (to.0, to.1)), rim(to, (from.0, from.1))),
-    };
+    let ((x1, y1), (x2, y2)) = (rim(from, (to.0, to.1)), rim(to, (from.0, from.1)));
     format!("M{x1:.0} {y1:.0} L{x2:.0} {y2:.0}")
 }
 
