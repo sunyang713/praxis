@@ -38,7 +38,7 @@ const TONES: [&str; 4] = ["accepted", "contested", "contradiction", "open"];
 
 const MARKS: [(&str, &str, &str, &str); 4] = [
     (
-        "k card",
+        "k",
         "",
         "a claim",
         "A claim: a proposition and a task at once. One that is not accepted is work to do.",
