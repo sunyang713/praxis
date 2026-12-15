@@ -1005,6 +1005,15 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
             .contains("twice; name it once"),
         "the command refuses one store named twice"
     );
+    let missing = two("nowhere", "/");
+    assert_eq!(missing.status.code(), Some(1), "{missing:?}");
+    assert!(
+        String::from_utf8(missing.stderr)
+            .unwrap()
+            .contains("--store nowhere: no store in ")
+            && !made.home.join("nowhere").exists(),
+        "the command refuses a folder that holds no store, and makes none there"
+    );
 }
 
 #[test]

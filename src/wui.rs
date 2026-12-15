@@ -307,8 +307,18 @@ pub fn main(args: &[String]) -> ExitCode {
             options
                 .stores
                 .iter()
-                .map(|store| start.join(store))
-                .collect()
+                .map(|store| {
+                    let folder = start.join(store);
+                    if folder.join(".praxis").join("praxis.db").is_file() {
+                        Ok(folder)
+                    } else {
+                        Err(format!(
+                            "--store {store}: no store in {}; name a folder that praxis init made",
+                            folder.display()
+                        ))
+                    }
+                })
+                .collect::<Result<_, String>>()?
         };
         let chosen: Vec<(String, PathBuf)> = folders
             .iter()
