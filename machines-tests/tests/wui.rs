@@ -294,10 +294,12 @@ fn praxis_wui_page_fails_on_a_page_it_does_not_have() {
     assert_eq!(events.status.code(), Some(1), "{events:?}");
 }
 
-const ARRANGES: [&str; 46] = [
+const ARRANGES: [&str; 48] = [
     "display",
     "grid-template-columns",
     "grid-template-rows",
+    "grid-auto-columns",
+    "grid-auto-rows",
     "grid-column",
     "grid-row",
     "flex",
@@ -343,7 +345,8 @@ const ARRANGES: [&str; 46] = [
     "order",
 ];
 
-const VERTICAL: [&str; 11] = [
+const VERTICAL: [&str; 12] = [
+    "grid-auto-rows",
     "top",
     "bottom",
     "height",
@@ -665,6 +668,31 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
             .is_some_and(|(_, under)| under.contains(&ticket(2)) && under.contains(&ticket(3))),
         "the breakdown lists a ticket above the tickets that it depends on: {breakdown}"
     );
+    let graph = themed(&made, "/graph");
+    [(1, 2), (2, 1), (3, 1)].iter().for_each(|(n, column)| {
+        assert!(
+            graph.contains(&format!(
+                "{} class=\"card\" style=\"grid-column:{column};grid-row:",
+                ticket(*n)
+            )),
+            "px-{n} is in column {column} of the graph, to the right of the tickets that it depends on: {graph}"
+        );
+    });
+    assert!(
+        graph.matches("<path vector-effect").count() == 2 && graph.contains("1 of 3 done"),
+        "the graph draws a line from each ticket to the ticket that depends on it, and counts the done: {graph}"
+    );
+    graph
+        .split(" style=\"")
+        .skip(1)
+        .filter_map(|rest| rest.split_once('"'))
+        .for_each(|(style, _)| {
+            assert_eq!(
+                declared(style),
+                Ok(()),
+                "an element's own style is in the language of arrangement"
+            );
+        });
     let raw = page(&made, "/");
     assert!(
         raw.contains("the graph") && !raw.contains(">Board</a>"),

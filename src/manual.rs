@@ -72,7 +72,9 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          otherwise to the store's first page. The theme tracker shows the store as a tracker: a ticket is a current claim \
          without premises; the board sorts each ticket into one of the lanes Blocked, To do, In \
          progress, Failed, and Done; the breakdown lists each ticket above the tickets that it \
-         depends on; and a ticket's page lists its assignees, what it depends on, what it is \
+         depends on; the graph draws each ticket to the right of the tickets that it depends \
+         on, with a line from each of them, and counts the done tickets of each group of \
+         tickets that depend on one another; and a ticket's page lists its assignees, what it depends on, what it is \
          needed for, its conflicts, and its history.\n\n  \
          praxis wui\n\n\
          Each count and each list of linked claims is a query, and the page shows the query \

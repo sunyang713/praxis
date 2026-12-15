@@ -1,6 +1,6 @@
 # The web interface
 
-`praxis wui` serves a store to a web browser on this computer, and only reads: it writes no action to the log and changes no named view. Each page reads the store in one named view, and a change of trust that you make on a page lasts only in that page's address. The pages are a list of claims, a map of the claims around one claim, a map of the whole graph through the log's history, a board of the work, the sources and their propositions, and the counts of a level. With `--theme tracker`, the pages are a tracker's instead: a board of tickets, a breakdown, and a page for each ticket, in a tracker's words. Each page reads the store again within a second of a change.
+`praxis wui` serves a store to a web browser on this computer, and only reads: it writes no action to the log and changes no named view. Each page reads the store in one named view, and a change of trust that you make on a page lasts only in that page's address. The pages are a list of claims, a map of the claims around one claim, a map of the whole graph through the log's history, a board of the work, the sources and their propositions, and the counts of a level. With `--theme tracker`, the pages are a tracker's instead: a board of tickets, a breakdown, a graph, and a page for each ticket, in a tracker's words. Each page reads the store again within a second of a change.
 
 ```mermaid
 flowchart LR
@@ -183,7 +183,7 @@ To read a store as a tracker of work, run `praxis wui --theme tracker`. A ticket
 | Disputed | Contested |
 | Replaces | Revises |
 
-The header has two tabs. The board, `/`, sorts each ticket into one of five lanes, and each lane is a set of the view:
+The header has three tabs. The board, `/`, sorts each ticket into one of five lanes, and each lane is a set of the view:
 
 | Lane | The tickets in it |
 |---|---|
@@ -196,6 +196,8 @@ The header has two tabs. The board, `/`, sorts each ticket into one of five lane
 A card on the board shows the ticket's assignees, each marked ✓ signed off, ✗ sent back, ◐ working on it, or ○ not signed off, and the tickets that block it. Click "Only your tickets" to narrow the board to the tickets assigned to your machine.
 
 The breakdown, `/breakdown`, lists each ticket above the tickets that it depends on, from the tickets that nothing needs down to the tickets that depend on nothing. Where a ticket has several claims that conclude it, the breakdown lists the premises of each under a line "Done when all of these are done".
+
+The graph, `/graph`, draws each ticket once, to the right of the tickets that it depends on, so the work reads from left to right toward the ticket that nothing else needs. A line runs from each ticket to the ticket that depends on it, and the lines into one ticket join before they reach it. A line is green from a ticket that is done, red from a ticket that failed, and gray otherwise. The graph has one drawing for each group of tickets that depend on one another, headed by the tickets that nothing needs and a count such as "5 of 11 done", and lists under "On their own" the tickets that depend on nothing and that nothing needs. A claim has no time in it, so the graph orders tickets by what depends on what and draws no dates.
 
 The page of a ticket, `/ticket/px-N`, shows the ticket's whole statement, the tickets that it depends on and that it is needed for, its conflicts, the tickets that it replaces and that replace it, its history, and its assignees.
 
