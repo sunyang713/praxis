@@ -51,18 +51,24 @@ a:hover, .order:hover { text-decoration: underline; text-decoration-color: var(-
 .text { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 
 header, .tiles, .trail, .scrub { display: flex; gap: var(--u); align-items: center; padding: var(--u); box-shadow: inset 0 -1px var(--rule); }
-header { position: sticky; top: 0; z-index: 3; flex-wrap: wrap; gap: var(--u) calc(2 * var(--u)); background: var(--paper); }
+header { position: sticky; top: 0; z-index: 3; gap: var(--u) calc(2 * var(--u)); background: var(--paper); }
+header > * { flex: 0 0 auto; }
+header > .choice { flex: 0 1 auto; min-width: 12ch; }
+header > .stores { flex-shrink: 10; }
+header > .named-views { flex: 1 1 0; min-width: 28ch; }
 .brand { display: flex; gap: .5ch; font-weight: 600; --regular: hidden; --bold: visible; }
 .mark svg { display: block; width: var(--u); height: var(--u); }
 .mark.dark { display: none; }
-.choice { display: flex; flex-wrap: wrap; gap: 0 1.5ch; }
-.choice a { display: inline-flex; gap: .4ch; align-items: baseline; white-space: nowrap; }
-.choice a.on { font-weight: 600; --regular: hidden; --bold: visible; box-shadow: inset 0 -2px var(--ink); }
+.choice, .choice .options { display: flex; gap: 0 1.5ch; white-space: nowrap; }
+.choice .options { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.choice .options::-webkit-scrollbar { display: none; }
+.choice a { display: inline-flex; flex: 0 0 auto; gap: .4ch; align-items: baseline; }
+.choice a.on { position: sticky; left: 0; right: 0; z-index: 1; font-weight: 600; --regular: hidden; --bold: visible; background: var(--paper); box-shadow: inset 0 -2px var(--ink); }
 .found { position: absolute; z-index: 10; top: calc(100% + var(--u)); left: 0; display: grid; min-width: 200px;
   padding: var(--u) 0; background: var(--surface); box-shadow: inset 0 0 0 1px var(--rule); }
 .found .hit, .found .all { padding: 0 var(--u); }
 .found .hit:hover, .found .hit.on { background: var(--paper); }
-.search { position: relative; flex: 0 1 400px; margin-left: auto; }
+header > .search { position: relative; flex: 0 1 280px; min-width: 16ch; margin-left: auto; }
 .search input { width: 100%; padding: 0 .5ch; box-shadow: inset 0 0 0 1px var(--rule); }
 .found { right: 0; }
 .found:empty { display: none; }

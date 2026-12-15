@@ -1983,7 +1983,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
         view! {
             <nav class=class role="radiogroup" aria-label=label>
                 <span>{label}</span>
-                {options}
+                <span class="options">{options}</span>
             </nav>
         }
         .into_any()
