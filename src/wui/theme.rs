@@ -16,6 +16,13 @@ pub struct Lane {
     pub words: &'static str,
 }
 
+pub struct Tile {
+    pub set: &'static str,
+    pub icon: &'static str,
+    pub words: &'static str,
+    pub term: &'static str,
+}
+
 pub struct Key {
     pub marks: &'static [(&'static str, &'static str, &'static str, &'static str)],
     pub focused: &'static str,
@@ -63,7 +70,7 @@ pub type Told = fn(&View, &Action, &dyn Fn(&str) -> AnyView) -> (&'static str, A
 
 pub struct Theme {
     pub name: &'static str,
-    pub tiles: &'static [(&'static str, &'static str)],
+    pub tiles: &'static [Tile],
     pub search: &'static str,
     pub sheet: &'static str,
     pub hint: &'static str,
@@ -75,6 +82,7 @@ pub struct Theme {
     pub unchanged: &'static str,
     pub told: Told,
     pub words: Vocabulary,
+    pub status: fn(&View, &str, Option<&str>) -> super::Word,
     pub card: fn(&View, &str, Option<&str>) -> AnyView,
     pub pane: fn(&View, &View, focus::Scene<'_>, &str) -> AnyView,
     pub glossary: fn() -> AnyView,

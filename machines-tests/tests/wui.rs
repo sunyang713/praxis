@@ -774,6 +774,14 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
             && themed(&made, "/levels").contains(" sets lack a check"),
         "the panels and the levels say the tracker's words: {graph}"
     );
+    let list = themed(&made, "/?q=(intersect%20tickets%20done)");
+    assert!(
+        list.contains("<h1>1 ticket</h1>")
+            && list.contains("class=\"chip done on\"")
+            && list.contains("The tickets that the query selects")
+            && list.contains("class=\"item accepted\""),
+        "the tracker's list is the one list, with a query, the tracker's sets as chips, and its words: {list}"
+    );
     let raw_graph = page(&made, "/log");
     assert!(
         raw_graph.contains("data-onto=\"px-1\"")

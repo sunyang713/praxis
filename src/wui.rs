@@ -46,22 +46,62 @@ const WORDS: [Word; 8] = [
     ("unsigned", "◌", "unsigned"),
 ];
 
-const COUNTS: [(&str, &str); 8] = [
-    ("accepted", "accepted"),
-    ("open", "(minus current accepted)"),
-    ("contested", "contested"),
-    ("contradiction", "contradiction"),
-    ("ready", "ready"),
-    ("unsigned", "unsigned"),
-    ("leased", "leased"),
-    ("revised", "revised"),
+const TILES: [theme::Tile; 8] = [
+    theme::Tile {
+        set: "accepted",
+        icon: "✓",
+        words: "accepted",
+        term: "accepted",
+    },
+    theme::Tile {
+        set: "open",
+        icon: "○",
+        words: "not accepted",
+        term: "(minus current accepted)",
+    },
+    theme::Tile {
+        set: "contested",
+        icon: "±",
+        words: "contested",
+        term: "contested",
+    },
+    theme::Tile {
+        set: "contradiction",
+        icon: "⊥",
+        words: "in a contradiction",
+        term: "contradiction",
+    },
+    theme::Tile {
+        set: "ready",
+        icon: "▸",
+        words: "ready",
+        term: "ready",
+    },
+    theme::Tile {
+        set: "unsigned",
+        icon: "◌",
+        words: "unsigned",
+        term: "unsigned",
+    },
+    theme::Tile {
+        set: "leased",
+        icon: "⧗",
+        words: "running",
+        term: "leased",
+    },
+    theme::Tile {
+        set: "revised",
+        icon: "↻",
+        words: "revised",
+        term: "revised",
+    },
 ];
 
 use theme::Theme;
 
 const RAW: Theme = Theme {
     name: "raw",
-    tiles: &COUNTS,
+    tiles: &TILES,
     search: "Search the claims, or write a query  ·  press /",
     sheet: "",
     hint: "No claim is in focus. Click a claim to read it here in full.",
@@ -95,6 +135,7 @@ const RAW: Theme = Theme {
         reading: "A machine that reads the source proves only that the source states a proposition, not that the proposition is true. Each proposition below is a claim, and a claim with premises has the source as its premise and the proposition as its conclusion.",
         level: "At level k, every k current claims with no premises have their k + 1 claims with premises: one for each member as the conclusion of the others, and one NOT of them all.",
     },
+    status,
     card: work::job,
     pane: focus::pane,
     glossary: || ().into_any(),
@@ -832,6 +873,7 @@ fn raw(served: &Served, target: &str) -> Reply {
                     &keep,
                     &asked,
                     reader(served).map(|me| me.id.as_str()),
+                    served.theme,
                 )?;
                 shell(
                     served,
@@ -842,7 +884,9 @@ fn raw(served: &Served, target: &str) -> Reply {
                         search: search.as_deref().unwrap_or_default(),
                         keep: &keep,
                         toggled: &toggled,
-                        title: search.clone().unwrap_or_else(|| "claims".to_owned()),
+                        title: search
+                            .clone()
+                            .unwrap_or_else(|| format!("{}s", served.theme.words.claim)),
                         body: beside(
                             view! {
                                 {trust}
@@ -1745,7 +1789,7 @@ fn tone(marks: &[Word]) -> &'static str {
 
 const FEW: usize = 8;
 
-fn pending(read: &View, id: &str) -> Option<AnyView> {
+fn pending(read: &View, id: &str, words: &theme::Vocabulary) -> Option<AnyView> {
     let later: Vec<String> = read
         .revises
         .iter()
@@ -1762,12 +1806,14 @@ fn pending(read: &View, id: &str) -> Option<AnyView> {
             <span
                 class="badge pending"
                 title=format!(
-                    "a revision of {} that is not accepted yet: {named}",
+                    "{} of {} that is not {} yet: {named}",
+                    theme::a(words.revision),
                     part::visible(&crate::label(read, id)),
+                    words.accepted,
                 )
             >
                 {part::mark("↻")}
-                {format!("revision {named} not accepted")}
+                {format!("{} {named} not {}", words.revision, words.accepted)}
             </span>
         }
         .into_any()
@@ -1846,8 +1892,8 @@ fn line(read: &View, id: &str) -> String {
     )
 }
 
-fn card(read: &View, id: &str, me: Option<&str>) -> AnyView {
-    let now = status(read, id, me);
+fn card(read: &View, id: &str, me: Option<&str>, theme: &Theme) -> AnyView {
+    let now = (theme.status)(read, id, me);
     let every = badges(read, id)
         .iter()
         .map(|(_, _, words)| *words)
@@ -1865,7 +1911,7 @@ fn card(read: &View, id: &str, me: Option<&str>) -> AnyView {
             <span class="head">
                 <span class="px">{label.clone()}</span>
                 {part::badge(now)}
-                {pending(read, id)}
+                {pending(read, id, &theme.words)}
             </span>
             <span class="text">{part::said(read, id)}</span>
         </a>
@@ -1895,7 +1941,13 @@ fn listing(
     keep: &str,
     asked: &str,
     me: Option<&str>,
+    theme: &Theme,
 ) -> Result<AnyView, Box<dyn Error>> {
+    let theme::Vocabulary {
+        claim,
+        machine: runner,
+        ..
+    } = theme.words;
     let found = asked
         .parse::<Term>()
         .map_err(|e| e.to_string())
@@ -1930,37 +1982,33 @@ fn listing(
         .filter(|id| read.claims.contains_key(*id))
         .count();
     let count = if claims == members.len() {
-        crate::plural(claims, "claim")
+        crate::plural(claims, claim)
     } else {
         format!(
             "{} and {}",
-            crate::plural(claims, "claim"),
-            crate::plural(members.len() - claims, "machine")
+            crate::plural(claims, claim),
+            crate::plural(members.len() - claims, runner)
         )
     };
-    let narrowed = COUNTS.iter().find_map(|(set, within)| {
+    let narrowed = theme.tiles.iter().find_map(|tile| {
         term.strip_prefix("(intersect ")
-            .and_then(|rest| rest.strip_suffix(&format!(" {within})")))
-            .map(|base| (*set, base.to_owned()))
+            .and_then(|rest| rest.strip_suffix(&format!(" {})", tile.term)))
+            .map(|base| (tile.set, base.to_owned()))
     });
     let base = narrowed
         .as_ref()
         .map_or_else(|| term.clone(), |(_, base)| base.clone());
-    let chips: Vec<AnyView> = std::iter::once(("all", "", base.clone()))
-        .chain(COUNTS.iter().map(|(set, within)| {
-            let (_, icon, _) = WORDS
-                .iter()
-                .find(|(named, ..)| named == set)
-                .copied()
-                .unwrap_or((set, "", set));
-            (*set, icon, format!("(intersect {base} {within})"))
+    let chips: Vec<AnyView> = std::iter::once(("all", "", "all", base.clone()))
+        .chain(theme.tiles.iter().map(|tile| {
+            (
+                tile.set,
+                tile.icon,
+                tile.words,
+                format!("(intersect {base} {})", tile.term),
+            )
         }))
         .filter(|_| use_context::<part::Still>().is_none())
-        .map(|(set, icon, narrow)| {
-            let words = WORDS
-                .iter()
-                .find(|(named, ..)| *named == set)
-                .map_or(set, |(_, _, words)| words);
+        .map(|(set, icon, words, narrow)| {
             let counted = narrow
                 .parse::<Term>()
                 .ok()
@@ -1989,15 +2037,15 @@ fn listing(
         })
         .collect();
     let caption = if term == STATEMENTS {
-        "The current claims without premises"
+        format!("The current {claim}s without premises")
     } else {
-        "The claims that the query selects"
+        format!("The {claim}s that the query selects")
     };
     let cards: Vec<AnyView> = members
         .iter()
         .map(|id| {
             if read.claims.contains_key(id) {
-                card(read, id, me)
+                card(read, id, me, theme)
             } else {
                 machine(read, id, named_view, keep)
             }
@@ -2020,7 +2068,7 @@ fn listing(
                 {chips}
             </nav>
             <div class="items">{cards}</div>
-            <p class="hint">"↑ ↓ to move, Enter to read the claim, / to search"</p>
+            <p class="hint">{format!("↑ ↓ to move, Enter to read the {claim}, / to search")}</p>
         </section>
     }
     .into_any())
@@ -2035,22 +2083,24 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
         .theme
         .tiles
         .iter()
-        .map(|(set, term)| {
+        .map(|tile| {
+            let theme::Tile {
+                set,
+                icon,
+                words,
+                term,
+            } = *tile;
             let count = query(read, &term.parse::<Term>()?)?.len();
-            let (icon, words) = WORDS
-                .iter()
-                .find(|(named, ..)| named == set)
-                .map_or(("", *set), |(_, icon, words)| (*icon, *words));
             let zero = if count == 0 { " zero" } else { "" };
             Ok(view! {
                 <a
                     class=format!("tile {set}{zero}")
                     href=part::to(format!("/?q={}&view={named_q}{keep}", encode(term)))
-                    title=*term
+                    title=term
                 >
                     <span class="label">{part::mark(icon)}{words}</span>
                     <span class="value">{count}</span>
-                    <span class="term">{*term}</span>
+                    <span class="term">{term}</span>
                 </a>
             }
             .into_any())

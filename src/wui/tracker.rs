@@ -5,13 +5,56 @@ use super::{
     reader, shell, shown,
 };
 use leptos::prelude::*;
-use praxis_core::{Exit, Line, Term, Type, View, query};
+use praxis_core::{Exit, Line, Type, View};
 use std::collections::BTreeSet;
 use std::error::Error;
 
 pub const THEME: Theme = Theme {
     name: "tracker",
-    tiles: &[],
+    tiles: &[
+        super::theme::Tile {
+            set: "blocked",
+            icon: "⊘",
+            words: "blocked",
+            term: "blocked",
+        },
+        super::theme::Tile {
+            set: "to-do",
+            icon: "○",
+            words: "to do",
+            term: "to-do",
+        },
+        super::theme::Tile {
+            set: "in-progress",
+            icon: "◐",
+            words: "in progress",
+            term: "in-progress",
+        },
+        super::theme::Tile {
+            set: "failed",
+            icon: "✗",
+            words: "failed",
+            term: "failed",
+        },
+        super::theme::Tile {
+            set: "done",
+            icon: "✓",
+            words: "done",
+            term: "done",
+        },
+        super::theme::Tile {
+            set: "contradiction",
+            icon: "!",
+            words: "in a conflict",
+            term: "contradiction",
+        },
+        super::theme::Tile {
+            set: "contested",
+            icon: "±",
+            words: "disputed",
+            term: "contested",
+        },
+    ],
     search: "Search the tickets  ·  press /",
     sheet: include_str!("tracker.css"),
     hint: "No ticket is in focus. Click a ticket to read it here in full.",
@@ -136,6 +179,7 @@ pub const THEME: Theme = Theme {
             ),
         }
     },
+    status: |read, id, _| status(read, id),
     card: |read, id, mine| {
         card(
             &Scene {
@@ -527,29 +571,6 @@ fn breakdown(scene: &Scene<'_>) -> AnyView {
     .into_any()
 }
 
-fn found(scene: &Scene<'_>, text: &str) -> Drawn {
-    let asked = format!(
-        "(intersect tickets (match \"{}\"))",
-        text.replace('\\', "\\\\").replace('"', "\\\"")
-    );
-    let hits: Vec<AnyView> = query(scene.read, &asked.parse::<Term>()?)?
-        .iter()
-        .map(|id| row(scene, id))
-        .collect();
-    Ok((
-        if text.is_empty() { "tickets" } else { text }.to_owned(),
-        view! {
-            <section class="listing">
-                <div class="above">
-                    <h1>{crate::plural(hits.len(), "ticket")}</h1>
-                </div>
-                <div class="items">{hits}</div>
-            </section>
-        }
-        .into_any(),
-    ))
-}
-
 fn ticket(scene: &Scene<'_>, name: &str) -> Result<AnyView, Box<dyn Error>> {
     let read = scene.read;
     let id = crate::named(read, name)?;
@@ -844,9 +865,6 @@ fn page(served: &Served, target: &str) -> Reply {
         .filter(|named| !named.contains('/'))
         .map_or_else(|| shown(&served.view), str::to_owned);
     match path {
-        "/" => sheet(served, &named_view, "list", path, &|scene| {
-            found(scene, param("q").unwrap_or_default().trim())
-        }),
         "/breakdown" => sheet(served, &named_view, "breakdown", path, &|scene| {
             Ok(("the breakdown".to_owned(), breakdown(scene)))
         }),
