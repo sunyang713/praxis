@@ -9,9 +9,11 @@ const SWEEPS: usize = 16;
 const SHELF: usize = 12;
 const WRAP: i64 = 6000;
 const SUBROW: i64 = ROW;
+const VIA: i64 = 16;
 
 pub struct World {
     pub at: BTreeMap<String, (i64, i64)>,
+    pub via: BTreeMap<(String, String), Vec<(i64, i64)>>,
 }
 
 impl World {
@@ -184,7 +186,6 @@ pub fn world(read: &View) -> World {
         })
         .collect();
     let out = grouped(edges.iter().copied());
-    let into = grouped(edges.iter().map(|(a, b)| (*b, *a)));
     let finished = ids
         .iter()
         .fold((BTreeSet::new(), Vec::new()), |(seen, order), id| {
@@ -195,107 +196,71 @@ pub fn world(read: &View) -> World {
             }
         })
         .1;
-    let component: BTreeMap<&str, usize> =
-        finished
-            .iter()
-            .rev()
-            .enumerate()
-            .fold(BTreeMap::new(), |component, (number, root)| {
-                if component.contains_key(root) {
-                    component
-                } else {
-                    let members: BTreeSet<&str> = std::iter::successors(
-                        Some((BTreeSet::from([*root]), vec![*root])),
-                        |(members, frontier): &(BTreeSet<&str>, Vec<&str>)| {
-                            let next: BTreeSet<&str> = frontier
-                                .iter()
-                                .flat_map(|at| into.get(at).cloned().unwrap_or_default())
-                                .filter(|from| {
-                                    !members.contains(from) && !component.contains_key(from)
-                                })
-                                .collect();
-                            (!next.is_empty()).then(|| {
-                                (
-                                    members
-                                        .iter()
-                                        .copied()
-                                        .chain(next.iter().copied())
-                                        .collect(),
-                                    next.into_iter().collect(),
-                                )
-                            })
-                        },
-                    )
-                    .last()
-                    .map(|(members, _)| members)
-                    .unwrap_or_default();
-                    component
-                        .into_iter()
-                        .chain(members.into_iter().map(|member| (member, number)))
-                        .collect()
-                }
-            });
-    let members = grouped(component.iter().map(|(id, part)| (*part, *id)));
-    let rule = |id: &str| {
-        read.claims
-            .get(id)
-            .is_some_and(|entry| !entry.premises.is_empty())
-    };
-    let band = |part: usize| members.get(&part).is_some_and(|inside| inside.len() > 1);
-    let height = |part: usize| if band(part) { 2 } else { 1 };
-    let links: Vec<(usize, usize)> = edges
+    let finish_rank: BTreeMap<&str, usize> = finished
         .iter()
-        .filter_map(|(a, b)| {
-            let (from, to) = (component.get(a)?, component.get(b)?);
-            (from != to).then_some((*from, *to))
-        })
+        .enumerate()
+        .map(|(number, id)| (*id, number))
         .collect();
-    let before = grouped(links.iter().map(|(from, to)| (*to, *from)));
-    let after = grouped(links.iter().copied());
-    let parts: Vec<usize> = members.keys().copied().collect();
+    let back = |a: &str, b: &str| finish_rank.get(b) >= finish_rank.get(a);
+    let oriented: Vec<Edge> = edges
+        .iter()
+        .filter(|(a, b)| a != b)
+        .map(|&(a, b)| if back(a, b) { (b, a) } else { (a, b) })
+        .collect();
+    let before = grouped(oriented.iter().map(|(a, b)| (*b, *a)));
+    let after = grouped(oriented.iter().copied());
     let deepest = std::iter::successors(
         Some(
-            parts
-                .iter()
-                .map(|part| (*part, 0_i64))
-                .collect::<BTreeMap<usize, i64>>(),
+            ids.iter()
+                .map(|id| (*id, 0_i64))
+                .collect::<BTreeMap<&str, i64>>(),
         ),
         |level| {
-            let next: BTreeMap<usize, i64> = parts
+            let next: BTreeMap<&str, i64> = ids
                 .iter()
-                .map(|part| {
-                    let reached = before.get(part).map_or(0, |feeding| {
+                .map(|id| {
+                    let reached = before.get(id).map_or(0, |feeding| {
                         feeding
                             .iter()
-                            .map(|from| level.get(from).copied().unwrap_or(0) + height(*from))
+                            .map(|from| level.get(from).copied().unwrap_or(0) + 1)
                             .max()
                             .unwrap_or(0)
                     });
-                    (*part, reached)
+                    (*id, reached)
                 })
                 .collect();
             (next != *level).then_some(next)
         },
     )
-    .take(parts.len() + 1)
+    .take(ids.len() + 1)
     .last()
     .unwrap_or_default();
-    let level = |part: usize| -> i64 {
-        let at = deepest.get(&part).copied().unwrap_or(0);
-        match (before.contains_key(&part), after.get(&part)) {
+    let layer = |id: &str| -> i64 {
+        let at = deepest.get(id).copied().unwrap_or(0);
+        match (before.contains_key(id), after.get(id)) {
             (false, Some(feeds)) => feeds
                 .iter()
                 .filter_map(|to| deepest.get(to))
                 .min()
-                .map_or(at, |first| first - height(part)),
+                .map_or(at, |first| first - 1),
             (true, _) | (false, None) => at,
         }
     };
-    let layer = |id: &str| -> i64 {
-        component
+    let rule = |id: &str| {
+        read.claims
             .get(id)
-            .map_or(0, |part| level(*part) + i64::from(band(*part) && rule(id)))
+            .is_some_and(|entry| !entry.premises.is_empty())
     };
+    let via = |u: &str, v: &str| -> Vec<String> {
+        (layer(u) + 1..layer(v))
+            .map(|depth| format!("via {u}>{v} {depth}"))
+            .collect()
+    };
+    let order: BTreeMap<&str, usize> = ids
+        .iter()
+        .enumerate()
+        .map(|(number, id)| (*id, number))
+        .collect();
     let touched: BTreeSet<&str> = edges.iter().flat_map(|(a, b)| [*a, *b]).collect();
     let bottom = ids.iter().map(|id| layer(id)).max().unwrap_or(0);
     let loose: Vec<&str> = ids
@@ -321,12 +286,40 @@ pub fn world(read: &View) -> World {
                 },
             )
         })
+        .chain(oriented.iter().flat_map(|&(u, v)| {
+            let first = order.get(u).copied().unwrap_or(0);
+            via(u, v)
+                .into_iter()
+                .zip(layer(u) + 1..)
+                .map(move |(key, depth)| {
+                    (
+                        key,
+                        Node {
+                            layer: depth,
+                            width: VIA,
+                            order: first,
+                        },
+                    )
+                })
+                .collect::<Vec<_>>()
+        }))
         .collect();
     let x = arrange(
         &nodes,
-        &edges
+        &oriented
             .iter()
-            .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
+            .flat_map(|&(u, v)| {
+                let path: Vec<String> = std::iter::once(u.to_owned())
+                    .chain(via(u, v))
+                    .chain([v.to_owned()])
+                    .collect();
+                path.windows(2)
+                    .filter_map(|pair| match pair {
+                        [a, b] => Some((a.clone(), b.clone())),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>()
+            })
             .collect::<Vec<_>>(),
     );
     let rows = grouped(
@@ -334,10 +327,9 @@ pub fn world(read: &View) -> World {
             .iter()
             .map(|(id, node)| (node.layer, (x.get(id).copied().unwrap_or(0), id.as_str()))),
     );
-    World {
-        at: rows
-            .values()
-            .fold((Vec::new(), 0_i64), |(placed, top): (Placed, i64), row| {
+    let spot: BTreeMap<String, (i64, i64)> = rows
+        .values()
+        .fold((Vec::new(), 0_i64), |(placed, top): (Placed, i64), row| {
                 let left = row.first().map_or(0, |(x, _)| *x);
                 let chunks = grouped(row.iter().map(|(x, id)| ((x - left) / WRAP, (*x, *id))));
                 let below =
@@ -354,8 +346,33 @@ pub fn world(read: &View) -> World {
                     below,
                 )
             })
-            .0
-            .into_iter()
+        .0
+        .into_iter()
+        .collect();
+    World {
+        at: spot
+            .iter()
+            .filter(|(key, _)| order.contains_key(key.as_str()))
+            .map(|(key, at)| (key.clone(), *at))
+            .collect(),
+        via: edges
+            .iter()
+            .filter(|(a, b)| a != b)
+            .map(|&(a, b)| {
+                let (u, v) = if back(a, b) { (b, a) } else { (a, b) };
+                let points: Vec<(i64, i64)> = via(u, v)
+                    .iter()
+                    .filter_map(|key| spot.get(key).copied())
+                    .collect();
+                (
+                    (a.to_owned(), b.to_owned()),
+                    if back(a, b) {
+                        points.into_iter().rev().collect()
+                    } else {
+                        points
+                    },
+                )
+            })
             .collect(),
     }
 }

@@ -531,6 +531,48 @@ fn arranged(sheet: &str) -> Result<&str, String> {
 }
 
 #[test]
+fn a_cycle_is_drawn_down_the_rows_with_its_turned_line_bent_around_the_cards() {
+    let made = scratch("praxis-wui-cycle", &std::env::var_os("PATH").unwrap());
+    assert!(ran(&made, "praxis", &["init"]).status.success());
+    [
+        &["claim", "The fleet has 100 nodes"][..],
+        &["claim", "The fleet has a hundred nodes"],
+        &["claim", "--premise", "px-1", "--conclusion", "px-2"],
+        &["claim", "--premise", "px-2", "--conclusion", "px-1"],
+    ]
+    .iter()
+    .for_each(|args| {
+        let ran = ran(&made, "praxis", args);
+        assert!(ran.status.success(), "praxis {args:?}: {ran:?}");
+    });
+    let graph = page(&made, "/log");
+    let top = |n: usize| -> i64 {
+        graph
+            .split_once(&format!("<div data-onto=\"px-{n}\""))
+            .and_then(|(_, rest)| rest.split_once(";top:"))
+            .and_then(|(_, rest)| rest.split_once("px"))
+            .and_then(|(y, _)| y.parse().ok())
+            .unwrap_or_else(|| panic!("no card of px-{n} on the graph: {graph}"))
+    };
+    assert!(
+        top(1) < top(2),
+        "the first claim of the cycle is above the second: {} and {}",
+        top(1),
+        top(2)
+    );
+    let lines: Vec<&str> = graph
+        .split("<path ")
+        .skip(1)
+        .filter_map(|path| path.split_once('>').map(|(path, _)| path))
+        .filter(|path| path.contains("class=\"line "))
+        .collect();
+    assert!(
+        lines.iter().filter(|path| path.contains(" C")).count() == 1,
+        "the one line that runs back up the cycle bends through the rows between: {lines:?}"
+    );
+}
+
+#[test]
 fn the_breakdown_shows_a_ticket_in_full_once_and_links_to_it_after() {
     let made = scratch("praxis-wui-breakdown", &std::env::var_os("PATH").unwrap());
     assert!(ran(&made, "praxis", &["init"]).status.success());

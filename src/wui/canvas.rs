@@ -43,6 +43,7 @@ pub struct Line {
     pub b: String,
     pub class: String,
     pub bundle: Option<String>,
+    pub via: Vec<(i64, i64)>,
 }
 
 struct Bundle<'a> {
@@ -68,6 +69,38 @@ fn rim((cx, cy, w, h): (f64, f64, f64, f64), (tx, ty): (f64, f64)) -> (f64, f64)
 fn straight(from: (f64, f64, f64, f64), to: (f64, f64, f64, f64)) -> String {
     let ((x1, y1), (x2, y2)) = (rim(from, (to.0, to.1)), rim(to, (from.0, from.1)));
     format!("M{x1:.0} {y1:.0} L{x2:.0} {y2:.0}")
+}
+
+fn through(
+    from: (f64, f64, f64, f64),
+    to: (f64, f64, f64, f64),
+    via: &[(f64, f64)],
+) -> String {
+    match (via.first(), via.last()) {
+        (Some(&first), Some(&last)) => {
+            let (start, end) = (rim(from, first), rim(to, last));
+            let padded: Vec<(f64, f64)> = [start, start]
+                .into_iter()
+                .chain(via.iter().copied())
+                .chain([end, end])
+                .collect();
+            let curves: String = padded
+                .windows(4)
+                .filter_map(|four| match four {
+                    [(ax, ay), (bx, by), (cx, cy), (dx, dy)] => Some(format!(
+                        " C{:.0} {:.0} {:.0} {:.0} {cx:.0} {cy:.0}",
+                        bx + (cx - ax) / 6.0,
+                        by + (cy - ay) / 6.0,
+                        cx - (dx - bx) / 6.0,
+                        cy - (dy - by) / 6.0,
+                    )),
+                    _ => None,
+                })
+                .collect();
+            format!("M{:.0} {:.0}{curves}", start.0, start.1)
+        }
+        _ => straight(from, to),
+    }
 }
 
 pub fn stroke(read: &View, id: &str) -> &'static str {
@@ -197,7 +230,15 @@ pub fn plane(dense: &'static str, nodes: Vec<Node>, lines: &[Line]) -> AnyView {
     let paths: Vec<AnyView> = lines
         .iter()
         .filter_map(|line| {
-            let d = straight(*boxes.get(line.a.as_str())?, *boxes.get(line.b.as_str())?);
+            let d = through(
+                *boxes.get(line.a.as_str())?,
+                *boxes.get(line.b.as_str())?,
+                &line
+                    .via
+                    .iter()
+                    .map(|&(x, y)| (float(x + dx), float(y + dy)))
+                    .collect::<Vec<_>>(),
+            );
             Some(
                 view! {
                     <path
@@ -427,20 +468,29 @@ pub fn claims(
             }
         }))
         .collect();
-    let edges: Vec<(&String, &String, &'static str)> = end
+    let leg = |a: &String, b: &String| -> Vec<(i64, i64)> {
+        world
+            .via
+            .get(&(a.clone(), b.clone()))
+            .cloned()
+            .unwrap_or_default()
+    };
+    type Joined<'a> = (&'a String, &'a String, Edge, Option<&'a String>);
+    type Routed<'a> = (&'a String, &'a String, &'static str, Vec<(i64, i64)>);
+    let edges: Vec<Routed> = end
         .claims
         .iter()
-        .flat_map(|(rule, entry)| -> Vec<(&String, &String, Edge)> {
+        .flat_map(|(rule, entry)| -> Vec<Joined> {
             match rules {
                 super::theme::Rules::Marks => entry
                     .premises
                     .iter()
-                    .map(|premise| (premise, rule, Edge::Premise))
+                    .map(|premise| (premise, rule, Edge::Premise, None))
                     .chain(
                         entry
                             .conclusion
                             .iter()
-                            .map(|conclusion| (rule, conclusion, Edge::Conclusion)),
+                            .map(|conclusion| (rule, conclusion, Edge::Conclusion, None)),
                     )
                     .collect(),
                 super::theme::Rules::Lines => entry
@@ -455,29 +505,40 @@ pub fn claims(
                         entry
                             .premises
                             .iter()
-                            .map(move |premise| (premise, conclusion, Edge::Premise))
+                            .map(move |premise| (premise, conclusion, Edge::Premise, Some(rule)))
                     })
                     .collect(),
             }
         })
-        .map(|(a, b, edge)| {
+        .map(|(a, b, edge, middle)| {
             let tone = match (born(a) && born(b), rules) {
                 (false, _) => "unborn",
                 (true, super::theme::Rules::Marks) => shade(then, a, b, edge),
                 (true, super::theme::Rules::Lines) => shown(a),
             };
-            (a, b, tone)
+            let route = middle.map_or_else(
+                || leg(a, b),
+                |rule| {
+                    leg(a, rule)
+                        .into_iter()
+                        .chain(world.at.get(rule).copied())
+                        .chain(leg(rule, b))
+                        .collect()
+                },
+            );
+            (a, b, tone, route)
         })
         .collect();
     let lines: Vec<Line> = edges
         .iter()
-        .map(|&(a, b, tone)| {
-            let bundle = [a, b].into_iter().find_map(|id| within.get(id));
+        .map(|(a, b, tone, route)| {
+            let bundle = [*a, *b].into_iter().find_map(|id| within.get(id));
             Line {
-                a: a.clone(),
-                b: b.clone(),
+                a: (*a).clone(),
+                b: (*b).clone(),
                 class: format!("{tone}{}", if bundle.is_some() { " bundled" } else { "" }),
                 bundle: bundle.map(|key| (*key).to_owned()),
+                via: route.clone(),
             }
         })
         .chain(bundled.iter().flat_map(|bundle| {
@@ -485,7 +546,7 @@ pub fn claims(
             let touching: Vec<(&String, &str)> = edges
                 .iter()
                 .filter_map(
-                    |&(a, b, tone)| match (members.contains(&a), members.contains(&b)) {
+                    |&(a, b, tone, _)| match (members.contains(&a), members.contains(&b)) {
                         (true, false) => Some((b, tone)),
                         (false, true) => Some((a, tone)),
                         (true, true) | (false, false) => None,
@@ -506,6 +567,7 @@ pub fn claims(
                         b: bundle.key.clone(),
                         class: format!("{} tie", severest(&tones)),
                         bundle: Some(bundle.key.clone()),
+                        via: Vec::new(),
                     }
                 })
                 .collect::<Vec<_>>()
