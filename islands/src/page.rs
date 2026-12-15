@@ -31,27 +31,13 @@ fn clicked(event: &MouseEvent) -> Done {
 
 fn keyed(event: &KeyboardEvent) -> Done {
     let page = body()?;
-    let tabs = all(&page, ".tabs a");
-    let turn = [("v", 1), ("V", tabs.len().saturating_sub(1))]
-        .into_iter()
-        .find(|(key, _)| {
-            event.key() == *key && !event.meta_key() && !event.ctrl_key() && !event.alt_key()
-        })
-        .and_then(|(_, by)| {
-            tabs.iter()
-                .position(|tab| tab.class_list().contains("on"))
-                .and_then(|on| tabs.get((on + by) % tabs.len()))
-                .and_then(|tab| tab.get_attribute("href"))
-        });
     match (
-        at_body(event).and(turn),
         at_body(event),
         one(&page, ".canvas"),
         one(&page, ".items"),
         one(&page, ".order"),
     ) {
-        (Some(href), ..) => window().location().assign(&href),
-        (None, Some(_), None, Some(items), Some(_)) => {
+        (Some(_), None, Some(items), Some(_)) => {
             let rows = all(&items, ".item");
             let shown: Vec<Element> = if items.class_list().contains("newest") {
                 rows.into_iter().rev().collect()

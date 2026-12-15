@@ -70,8 +70,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          renderings and words in place of the ones above, and list the word of this manual that \
          each of the theme's words stands for. The themes are raw, which is the pages above, and \
          tracker. With --theme NAME=DIR, only the store that --store DIR names opens in the \
-         theme, and that theme prevails there over a theme given to every store. On any page, \
-         the key v opens the next rendering and V the one before. The theme tracker shows the store as a tracker: a ticket is a current claim \
+         theme, and that theme prevails there over a theme given to every store. The theme tracker shows the store as a tracker: a ticket is a current claim \
          without premises; the board sorts each ticket into one of the lanes Blocked, To do, In \
          progress, Failed, and Done; the breakdown lists each ticket above the tickets that it \
          depends on; the graph draws each ticket to the right of the tickets that it depends \

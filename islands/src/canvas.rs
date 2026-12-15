@@ -16,6 +16,7 @@ use web_sys::{CustomEvent, Event, KeyboardEvent, MouseEvent, PointerEvent, Url, 
 const ROWS: &str = ".inspector .row, .inspector .tree .twig[data-key]";
 
 fn clicked(state: State, event: &MouseEvent) -> Done {
+    let here = Url::new(&window().location().href()?)?;
     let link = closest(event, "a[href]")
         .and_then(|link| link.get_attribute("href"))
         .map(|href| {
@@ -28,10 +29,15 @@ fn clicked(state: State, event: &MouseEvent) -> Done {
                 .unwrap_or_default()
                 .trim_end_matches('/')
                 .to_owned();
-            Url::new_with_base(&href, &window().location().href()?).map(|url| (within, url))
+            Url::new_with_base(&href, &here.href()).map(|url| (within, url))
         })
         .transpose()?
-        .filter(|(within, _)| within.starts_with("claim/") || within.starts_with("log"));
+        .filter(|(within, url)| {
+            (within.starts_with("claim/") || within.starts_with("log"))
+                && ["store", "theme"]
+                    .iter()
+                    .all(|name| url.search_params().get(name) == here.search_params().get(name))
+        });
     match (
         plain(event),
         closest(event, ".scrub .play"),

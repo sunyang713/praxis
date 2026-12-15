@@ -80,9 +80,9 @@ Every page has the same header. It has a row of choices for each of four things,
 
 - A page whose address names no store shows the first one, and a page whose address names no theme shows the store in the theme that `--theme` gave it.
 - When the command names one store, the header shows the store's folder in place of the row.
-- A choice of another store keeps the rendering where the theme has it, and otherwise opens the theme's first rendering; so does a choice of another theme.
+- A choice of another store keeps the rendering where the theme has it, and otherwise opens the theme's first rendering; so does a choice of another theme, which also keeps the trust that you changed.
+- A choice of another store or theme loads a whole page. On a page with a canvas, every other link to a claim or to the graph moves the canvas in place.
 - A page whose trust you changed shows "trust changed" in the row of named views.
-- Press `v` to open the next rendering and `V` to open the one before.
 - Type in the search box to find claims by their words. The box shows up to 8 claims as you type; press `↑` and `↓` to choose one, `Enter` to open it, and `Esc` to clear the box. Press `/` on any page to move to the search box.
 
 ## The pages
@@ -206,7 +206,7 @@ A card on the board shows the ticket's assignees, each marked ✓ signed off, �
 
 The breakdown, `/breakdown`, lists each ticket above the tickets that it depends on, from the tickets that nothing needs down to the tickets that depend on nothing. Where a ticket has several claims that conclude it, the breakdown lists the premises of each under a line "Done when all of these are done".
 
-The board, the breakdown, and the graph show the same tickets in three arrangements, and `v` and `V` step from one to the next. The graph, `/graph`, draws each ticket once, as the card that the board draws, to the right of the tickets that it depends on, so the work reads from left to right toward the ticket that nothing else needs. A line runs from each ticket to the ticket that depends on it, at the height of the card's first line, and the lines into one ticket join before they reach it. A line is green from a ticket that is done, red from a ticket that failed, and gray otherwise. The graph has one drawing for each group of tickets that depend on one another, headed by the tickets that nothing needs and a count such as "5 of 11 done", and lists under "On their own" the tickets that depend on nothing and that nothing needs. A claim has no time in it, so the graph orders tickets by what depends on what and draws no dates.
+The board, the breakdown, and the graph show the same tickets in three arrangements. The graph, `/graph`, draws each ticket once, as the card that the board draws, to the right of the tickets that it depends on, so the work reads from left to right toward the ticket that nothing else needs. A line runs from each ticket to the ticket that depends on it, at the height of the card's first line, and the lines into one ticket join before they reach it. A line is green from a ticket that is done, red from a ticket that failed, and gray otherwise. The graph has one drawing for each group of tickets that depend on one another, headed by the tickets that nothing needs and a count such as "5 of 11 done", and lists under "On their own" the tickets that depend on nothing and that nothing needs. A claim has no time in it, so the graph orders tickets by what depends on what and draws no dates.
 
 The page of a ticket, `/ticket/px-N`, shows the ticket's whole statement, the tickets that it depends on and that it is needed for, its conflicts, the tickets that it replaces and that replace it, its history, and its assignees.
 

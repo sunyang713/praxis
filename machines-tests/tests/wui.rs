@@ -780,8 +780,19 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
     );
     assert!(
         first.contains(r#"href="/?view=view&amp;store=tracker&amp;theme=raw""#)
-            && first.contains(r#"href="/?view=view&amp;store=fleet&amp;theme=tracker""#),
-        "a choice of another store keeps the theme, and a choice of another theme keeps the store: {first}"
+            && first.contains(r#"href="/?view=view&amp;theme=tracker""#)
+            && !first.contains("store=fleet"),
+        "a choice of another store keeps the theme, a choice of another theme keeps the store, and an address names a store or a theme only where it is no default: {first}"
+    );
+    assert!(
+        first.contains(r#"aria-label="store" class="choice stores""#)
+            && first.contains(r#"aria-label="theme" class="choice themes""#),
+        "the rows of stores and of themes have the classes by which a canvas swaps them after a move in place: {first}"
+    );
+    let toggled = page("/?drop=0000");
+    assert!(
+        toggled.contains(r#"href="/?view=view&amp;drop=0000&amp;theme=tracker""#),
+        "a choice of another theme keeps the trust that the page changed: {toggled}"
     );
     let tracker = page("/?store=tracker");
     assert!(
@@ -797,7 +808,7 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
     let themed = page("/graph?theme=tracker");
     assert!(
         themed.contains(r#"href="/breakdown?view=view&amp;theme=tracker""#)
-            && themed.contains(r#"href="/graph?view=view&amp;store=tracker&amp;theme=tracker""#),
+            && themed.contains(r#"href="/graph?view=view&amp;store=tracker""#),
         "a choice of another store keeps the rendering where the theme has it: {themed}"
     );
     [
@@ -877,6 +888,14 @@ fn praxis_wui_site_writes_each_store_in_the_theme_named_for_it() {
     assert!(
         !board.contains("class=\"search\"") && !board.contains("Only your tickets"),
         "a written page has no search box and marks nothing as yours: {board}"
+    );
+    assert!(
+        board
+            .split_once(r#"aria-label="store" class="choice stores">"#)
+            .and_then(|(_, rest)| rest.split_once("</nav>"))
+            .is_some_and(|(row, _)| row.contains(r#"href="../fleet/""#)
+                && row.contains(r#"<a href="../">all stores</a>"#)),
+        "the row of stores contains each store's link and the link to all stores, so a canvas swaps them together after a move in place: {board}"
     );
     [
         pages.join("breakdown").join("index.html"),

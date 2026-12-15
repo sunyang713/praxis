@@ -2093,12 +2093,21 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
             .find(|(path, ..)| *path == here)
             .map_or("/", |(path, ..)| *path)
     };
-    let address = |path: &str, store: &str, theme: &str| {
-        format!(
-            "{path}?view={named_q}&store={}&theme={}",
-            encode(store),
-            encode(theme)
-        )
+    let address = |path: &str, store: &str, theme: &str, keep: &str| {
+        let first = served.stores.first().map(|(name, ..)| name.as_str());
+        let usual = served
+            .stores
+            .iter()
+            .find(|(name, ..)| name == store)
+            .map(|(.., theme)| theme.name);
+        let chosen: String = [
+            (first != Some(store)).then(|| format!("&store={}", encode(store))),
+            (usual != Some(theme)).then(|| format!("&theme={}", encode(theme))),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        format!("{path}?view={named_q}{keep}{chosen}")
     };
     let store = match (&still, served.stores.as_slice()) {
         (Some(still), _) => {
@@ -2118,11 +2127,14 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
                     )
                 })
                 .collect();
-            view! {
-                {choice("choice", "store", options)}
-                <a href=format!("{up}../")>"all stores"</a>
-            }
-            .into_any()
+            choice(
+                "choice stores",
+                "store",
+                options
+                    .into_iter()
+                    .chain([view! { <a href=format!("{up}../")>"all stores"</a> }.into_any()])
+                    .collect(),
+            )
         }
         (None, [_]) => {
             let path = part::visible(&named(&served.store));
@@ -2134,13 +2146,13 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
             .into_any()
         }
         (None, all) => choice(
-            "choice",
+            "choice stores",
             "store",
             all.iter()
                 .map(|(name, folder, _)| {
                     option(
                         part::visible(name),
-                        address(here, name, served.theme.name),
+                        address(here, name, served.theme.name, ""),
                         if *folder == served.store { "on" } else { "" },
                     )
                 })
@@ -2173,14 +2185,14 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
             .find(|(_, folder, _)| *folder == served.store)
             .map_or("", |(name, ..)| name.as_str());
         choice(
-            "choice",
+            "choice themes",
             "theme",
             THEMES
                 .iter()
                 .map(|theme| {
                     option(
                         theme.name.to_owned(),
-                        address(tab(theme), current, theme.name),
+                        address(tab(theme), current, theme.name, keep),
                         if theme.name == served.theme.name {
                             "on"
                         } else {
