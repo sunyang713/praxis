@@ -751,6 +751,13 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
             && !graph.contains("class=\"spot rule"),
         "the graph draws a line from each ticket to the ticket that depends on it, no mark for a claim with premises, and the slider: {graph}"
     );
+    assert!(
+        graph.contains("the ticket in focus")
+            && graph.contains(" depends on ")
+            && !graph.contains("<code>claim</code>")
+            && !graph.contains("class=\"k rule"),
+        "the graph's panel and key say the tracker's words: {graph}"
+    );
     let raw_graph = page(&made, "/log");
     assert!(
         raw_graph.contains("data-onto=\"px-1\"")

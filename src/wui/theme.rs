@@ -1,6 +1,6 @@
 use super::{Reply, Served, focus};
 use leptos::prelude::AnyView;
-use praxis_core::View;
+use praxis_core::{Action, View};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Rules {
@@ -16,6 +16,15 @@ pub struct Lane {
     pub words: &'static str,
 }
 
+pub struct Key {
+    pub marks: &'static [(&'static str, &'static str, &'static str, &'static str)],
+    pub focused: &'static str,
+    pub lines: &'static [(&'static str, &'static str)],
+    pub how: &'static str,
+}
+
+pub type Told = fn(&View, &Action, &dyn Fn(&str) -> AnyView) -> (&'static str, AnyView);
+
 pub struct Theme {
     pub name: &'static str,
     pub tiles: &'static [(&'static str, &'static str)],
@@ -25,6 +34,10 @@ pub struct Theme {
     pub lanes: &'static [Lane],
     pub narrow: [&'static str; 2],
     pub rules: Rules,
+    pub key: Key,
+    pub changed: [&'static str; 4],
+    pub unchanged: &'static str,
+    pub told: Told,
     pub card: fn(&View, &str, Option<&str>) -> AnyView,
     pub pane: fn(&View, &View, focus::Scene<'_>, &str) -> AnyView,
     pub glossary: fn() -> AnyView,

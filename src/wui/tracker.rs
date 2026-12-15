@@ -18,6 +18,106 @@ pub const THEME: Theme = Theme {
     lanes: &LANES,
     narrow: ["Only your tickets", "All the tickets"],
     rules: super::theme::Rules::Lines,
+    key: super::theme::Key {
+        marks: &[(
+            "k",
+            "",
+            "a ticket",
+            "A ticket: a claim with no premises that no claim revises.",
+        )],
+        focused: "the ticket in focus",
+        lines: &[
+            (
+                "line accepted",
+                "from a done ticket to one that depends on it",
+            ),
+            ("line contested", "from a disputed ticket"),
+            ("line contradiction", "from a ticket in a conflict"),
+            ("line", "from a ticket not done"),
+        ],
+        how: "click a ticket to read it · drag to move · pinch to zoom · double-click to see the whole graph",
+    },
+    changed: [
+        "no longer done",
+        "newly in a conflict",
+        "newly done",
+        "no longer in a conflict",
+    ],
+    unchanged: "No ticket became done or stopped being done at this action, and no conflict began or ended.",
+    told: |read, action, ticket| {
+        let scene = Scene {
+            read,
+            named_q: "",
+            mine: None,
+        };
+        let tickets = |ids: &[&String]| joined(ids.iter().map(|id| ticket(id)).collect(), ", ");
+        match &action.r#type {
+            Type::Claim { claim } => match read.claims.get(claim) {
+                Some(entry) if !entry.premises.is_empty() => {
+                    let premises: Vec<&String> = entry.premises.iter().collect();
+                    entry.conclusion.as_ref().map_or_else(
+                        || {
+                            (
+                                "⊥",
+                                view! { {tickets(&premises)}" cannot all be done" }.into_any(),
+                            )
+                        },
+                        |conclusion| {
+                            (
+                                "✎",
+                                view! { {ticket(conclusion)}" depends on "{tickets(&premises)} }
+                                    .into_any(),
+                            )
+                        },
+                    )
+                }
+                Some(_) | None => ("✎", view! { {ticket(claim)}" was written" }.into_any()),
+            },
+            Type::Revise {
+                revision: Line::Claim(revision),
+                revises,
+            } => (
+                "↻",
+                view! {
+                    {ticket(revision)}
+                    " replaces "
+                    {tickets(&revises.iter().collect::<Vec<_>>())}
+                }
+                .into_any(),
+            ),
+            Type::Revise {
+                revision: Line::Machine(machine),
+                ..
+            } => (
+                "↻",
+                view! { "the assignee "{who(&scene, machine)}" replaces an earlier assignee" }
+                    .into_any(),
+            ),
+            Type::Assign { claim, machine } => (
+                "→",
+                view! { {ticket(claim)}" is assigned to "{who(&scene, machine)} }.into_any(),
+            ),
+            Type::Withdraw { .. } => ("⨯", "an assignment was withdrawn".into_any()),
+            Type::Sign {
+                claim,
+                machine,
+                exit: Exit::Proved,
+            } => (
+                "✓",
+                view! { "the assignee "{who(&scene, machine)}" signed off "{ticket(claim)} }
+                    .into_any(),
+            ),
+            Type::Sign {
+                claim,
+                machine,
+                exit: Exit::NotProved,
+            } => (
+                "✗",
+                view! { "the assignee "{who(&scene, machine)}" sent back "{ticket(claim)} }
+                    .into_any(),
+            ),
+        }
+    },
     card: |read, id, mine| {
         card(
             &Scene {

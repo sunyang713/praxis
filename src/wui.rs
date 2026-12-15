@@ -68,6 +68,15 @@ const RAW: Theme = Theme {
     lanes: &work::LANES,
     narrow: ["Only the work of your machine", "All the work"],
     rules: theme::Rules::Marks,
+    key: log::KEY,
+    changed: [
+        "no longer accepted",
+        "newly in a contradiction",
+        "newly accepted",
+        "no longer in a contradiction",
+    ],
+    unchanged: "No claim became accepted or stopped being accepted at this action, and no contradiction began or ended.",
+    told: log::told,
     card: work::job,
     pane: focus::pane,
     glossary: || ().into_any(),
@@ -96,16 +105,11 @@ enum Change {
     Mended,
 }
 
-const CHANGES: [(Change, &str, &str, &str); 4] = [
-    (Change::Lost, "lost", "−", "no longer accepted"),
-    (Change::Broken, "broken", "⊥", "newly in a contradiction"),
-    (Change::Gained, "gained", "+", "newly accepted"),
-    (
-        Change::Mended,
-        "mended",
-        "✓",
-        "no longer in a contradiction",
-    ),
+const CHANGES: [(Change, &str, &str); 4] = [
+    (Change::Lost, "lost", "−"),
+    (Change::Broken, "broken", "⊥"),
+    (Change::Gained, "gained", "+"),
+    (Change::Mended, "mended", "✓"),
 ];
 
 enum Reply {
@@ -882,7 +886,7 @@ fn raw(served: &Served, target: &str) -> Reply {
                         reader(served).map(|me| me.id.as_str()),
                     )
                 },
-                served.theme.rules,
+                served.theme,
             );
             shell(
                 served,
@@ -1540,7 +1544,8 @@ fn panel(
     });
     let listed: Vec<AnyView> = CHANGES
         .iter()
-        .filter_map(|(change, class, icon, words)| {
+        .zip(served.theme.changed)
+        .filter_map(|((change, class, icon), words)| {
             let these: Vec<&Worse> = changes
                 .iter()
                 .filter(|(other, _)| other == change)

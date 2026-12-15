@@ -41,16 +41,25 @@ const LINES: [(&str, &str); 4] = [
     ("line", "not accepted"),
 ];
 
-fn key() -> AnyView {
-    let marks: Vec<AnyView> = MARKS
-        .into_iter()
-        .map(|(class, glyph, words, title)| {
+pub const KEY: super::theme::Key = super::theme::Key {
+    marks: &MARKS,
+    focused: "the claim in focus",
+    lines: &LINES,
+    how: "click a claim to read it · drag to move · pinch to zoom · double-click to see the whole graph",
+};
+
+fn key(key: &super::theme::Key) -> AnyView {
+    let marks: Vec<AnyView> = key
+        .marks
+        .iter()
+        .map(|&(class, glyph, words, title)| {
             view! { <span title=title><span class=class>{(!glyph.is_empty()).then_some(glyph)}</span>{words}</span> }.into_any()
         })
         .collect();
-    let lines: Vec<AnyView> = LINES
-        .into_iter()
-        .map(|(class, words)| {
+    let lines: Vec<AnyView> = key
+        .lines
+        .iter()
+        .map(|&(class, words)| {
             view! {
                 <span>
                     <svg viewBox="0 0 28 8">
@@ -66,11 +75,9 @@ fn key() -> AnyView {
         <div class="key">
             <b>"Key"</b>
             {marks}
-            <span><span class="k focus"></span>"the claim in focus"</span>
+            <span><span class="k focus"></span>{key.focused}</span>
             {lines}
-            <span class="how">
-                "click a claim to read it · drag to move · pinch to zoom · double-click to see the whole graph"
-            </span>
+            <span class="how">{key.how}</span>
         </div>
     }
     .into_any()
@@ -208,7 +215,7 @@ pub fn page(
     moment: &Moment<'_>,
     trust: AnyView,
     card: &dyn Fn(&str) -> AnyView,
-    rules: super::theme::Rules,
+    theme: &super::theme::Theme,
 ) -> (String, AnyView, AnyView) {
     let Moment {
         named_view,
@@ -248,12 +255,12 @@ pub fn page(
             )
         },
         card,
-        rules,
+        theme.rules,
     );
     let detail = action.map_or_else(
         || view! { <p class="note">"The store has no action yet."</p> }.into_any(),
         |action| {
-            let (icon, sentence) = told(end, action, &linked);
+            let (icon, sentence) = (theme.told)(end, action, &linked);
             let word = match &action.r#type {
                 Type::Sign {
                     exit: Exit::Proved, ..
@@ -336,16 +343,15 @@ pub fn page(
     let changed: Vec<AnyView> = if changes.is_empty() {
         vec![
             view! {
-                <p class="note">
-                    "No claim became accepted or stopped being accepted at this action, and no contradiction began or ended."
-                </p>
+                <p class="note">{theme.unchanged}</p>
             }
             .into_any(),
         ]
     } else {
         CHANGES
             .iter()
-            .filter_map(|(change, class, icon, words)| {
+            .zip(theme.changed)
+            .filter_map(|((change, class, icon), words)| {
                 let these: Vec<AnyView> = changes
                     .iter()
                     .filter(|(other, _)| other == change)
@@ -373,7 +379,7 @@ pub fn page(
         .take(2 * NEAR + 1)
         .map(|(index, action)| {
             let number = index + 1;
-            let (icon, sentence) = told(end, action, &plain);
+            let (icon, sentence) = (theme.told)(end, action, &plain);
             let current = if number == at { " current" } else { "" };
             view! {
                 <a
@@ -425,7 +431,7 @@ pub fn page(
                 <div class="acts">{rows}</div>
             </section>
             {trust}
-            {key()}
+            {key(&theme.key)}
         }
         .into_any(),
     )
