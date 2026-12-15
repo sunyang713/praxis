@@ -193,6 +193,43 @@ fn wheeled(state: State, event: &WheelEvent) -> Done {
     Ok(())
 }
 
+fn pinched(state: State, event: &Event) -> Done {
+    let (canvas, plane) = stage()?;
+    let number = |name: &str| -> Result<f64, JsValue> {
+        js_sys::Reflect::get(event, &JsValue::from_str(name))?
+            .as_f64()
+            .ok_or_else(|| JsValue::from_str(&format!("{}: no number {name}", event.type_())))
+    };
+    event.prevent_default();
+    let begun = match state.pinch.get_untracked() {
+        Some(begun) if event.type_() != "gesturestart" => begun,
+        Some(_) | None => {
+            let (width, height) = room(&canvas);
+            let around = canvas.get_bounding_client_rect();
+            let begun = Drag {
+                start: state.camera.get_untracked(),
+                x: number("clientX")? - around.left() - width / 2.0,
+                y: number("clientY")? - around.top() - height / 2.0,
+            };
+            state
+                .flight
+                .set(state.flight.get_untracked().wrapping_add(1));
+            state.pinch.set(Some(begun));
+            begun
+        }
+    };
+    state.camera.set(camera::zoomed(
+        begun.start,
+        (begun.x, begun.y),
+        camera::clamp(
+            (FAR / 2.0).min(whole(&canvas, &plane).s * 0.8),
+            NEAR,
+            begun.start.s * number("scale")?,
+        ),
+    ));
+    Ok(())
+}
+
 fn pressed(state: State, event: &PointerEvent) -> Done {
     if closest(event, "a, [data-onto]").is_none() {
         let (canvas, _) = stage()?;
@@ -255,6 +292,13 @@ fn begin(state: State) -> Done {
             report(light(""));
         }
     }));
+    ["gesturestart", "gesturechange"].into_iter().for_each(|name| {
+        drop(window_event_listener_untyped(name, move |event| {
+            if closest(&event, ".canvas").is_some() {
+                report(pinched(state, &event));
+            }
+        }));
+    });
     drop(window_event_listener_untyped("praxis-focus", move |_| {
         report(aimed(state));
     }));
@@ -277,6 +321,7 @@ pub fn Canvas(children: Children) -> impl IntoView {
         flight: RwSignal::new(0),
         peek: RwSignal::new(None),
         drag: RwSignal::new(None),
+        pinch: RwSignal::new(None),
         pick: RwSignal::new(String::new()),
         spread: RwSignal::new(String::new()),
         closing: RwSignal::new(None),

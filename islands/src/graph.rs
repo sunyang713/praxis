@@ -59,6 +59,7 @@ pub struct State {
     pub flight: RwSignal<u32>,
     pub peek: RwSignal<Option<Peek>>,
     pub drag: RwSignal<Option<Drag>>,
+    pub pinch: RwSignal<Option<Drag>>,
     pub pick: RwSignal<String>,
     pub spread: RwSignal<String>,
     pub closing: RwSignal<Option<TimeoutHandle>>,
