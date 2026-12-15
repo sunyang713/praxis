@@ -51,10 +51,9 @@ a:hover, .order:hover { text-decoration: underline; text-decoration-color: var(-
 .text { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 
 header, .tiles, .trail, .scrub { display: flex; gap: var(--u); align-items: center; padding: var(--u); box-shadow: inset 0 -1px var(--rule); }
-header { position: sticky; top: 0; z-index: 3; gap: var(--u) calc(2 * var(--u)); background: var(--paper); }
+header { position: sticky; top: 0; z-index: 3; flex-wrap: wrap; gap: var(--u) calc(2 * var(--u)); background: var(--paper); }
 header > * { flex: 0 0 auto; }
 header > .choice { flex: 0 1 auto; min-width: 12ch; }
-header > .stores { flex-shrink: 10; }
 header > .named-views { flex: 1 1 0; min-width: 28ch; }
 .brand { display: flex; gap: .5ch; font-weight: 600; --regular: hidden; --bold: visible; }
 .mark svg { display: block; width: var(--u); height: var(--u); }
@@ -272,7 +271,7 @@ main.failed pre { white-space: pre-wrap; }
   body:has(main > .inspector) main { grid-template-columns: 1fr; grid-template-rows: auto auto; }
   .drawing:has(.canvas) .canvas { flex: 0 0 auto; height: calc(20 * var(--u)); }
   .inspector { box-shadow: inset 0 1px var(--rule); }
-  header { position: static; flex-wrap: wrap; }
+  header { position: static; }
   header > .choice, header > .named-views { min-width: auto; }
 }
 @media (max-width: 900px) {
