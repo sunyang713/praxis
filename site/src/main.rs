@@ -10,6 +10,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
 const CSS: &str = include_str!("../../src/wui/style.css");
+const ARRANGEMENT: &str = include_str!("../../src/wui/arrangement.css");
 const DOCS: &str = include_str!("docs.css");
 const MARK: &str = include_str!("../../brand/mark.svg");
 const MARK_DARK: &str = include_str!("../../brand/mark-dark.svg");
@@ -264,6 +265,7 @@ fn page(title: &str, up: &str, side: String, body: String) -> String {
                 <title>{format!("{title} · Praxis")}</title>
                 <link rel="icon" href=format!("{up}mark.svg")/>
                 <style inner_html=CSS></style>
+                <style inner_html=ARRANGEMENT></style>
                 <style inner_html=DOCS></style>
             </head>
             <body class="doc">

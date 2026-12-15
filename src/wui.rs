@@ -700,6 +700,7 @@ fn site(
                 <title>"Praxis"</title>
                 <link rel="icon" href="mark.svg"/>
                 <style inner_html=CSS></style>
+                <style class="arrangement" inner_html=ARRANGEMENT></style>
             </head>
             <body class="list">
                 <header>
@@ -1153,6 +1154,7 @@ fn html(page: Result<String, Box<dyn Error>>) -> Reply {
                 <meta charset="utf-8"/>
                 <title>"Praxis"</title>
                 <style inner_html=CSS></style>
+                <style class="arrangement" inner_html=ARRANGEMENT></style>
                 <main class="failed">
                     <h1>"praxis wui could not read the store"</h1>
                     <pre>{part::visible(&e.to_string())}</pre>
@@ -2305,6 +2307,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
                 <title>{format!("{} · Praxis", part::visible(&page.title))}</title>
                 <link rel="icon" href=icon/>
                 <style inner_html=CSS></style>
+                <style class="arrangement" inner_html=ARRANGEMENT></style>
                 <style class="theme" inner_html=served.theme.sheet></style>
                 <HydrationScripts
                     options=leptos::config::LeptosOptions::builder()
@@ -2349,3 +2352,4 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
 }
 
 const CSS: &str = include_str!("wui/style.css");
+const ARRANGEMENT: &str = include_str!("wui/arrangement.css");

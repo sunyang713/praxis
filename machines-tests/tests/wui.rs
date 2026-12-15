@@ -396,7 +396,7 @@ const VERTICAL: [&str; 12] = [
     "grid-row",
 ];
 
-const VALUES: [&str; 46] = [
+const VALUES: [&str; 51] = [
     "auto",
     "none",
     "flex",
@@ -443,6 +443,11 @@ const VALUES: [&str; 46] = [
     "*",
     "+",
     "/",
+    "-",
+    "round",
+    "down",
+    "column-reverse",
+    "auto-fill",
 ];
 
 fn declared(body: &str) -> Result<(), String> {
@@ -495,14 +500,18 @@ fn arranged(sheet: &str) -> Result<&str, String> {
             .ok_or_else(|| format!("{rest}: write selector {{ declarations }}"))?;
         match prelude.trim().strip_prefix("@media ") {
             Some(query) => {
-                let width = query
-                    .strip_prefix("(max-width: ")
-                    .and_then(|query| query.strip_suffix("px)"))
-                    .and_then(|width| width.parse::<u32>().ok())
-                    .filter(|width| width % 20 == 0);
-                if width.is_none() {
+                let bounds = query.split(", ").try_for_each(|bound| {
+                    ["(max-width: ", "(max-height: "]
+                        .iter()
+                        .find_map(|side| bound.strip_prefix(side))
+                        .and_then(|bound| bound.strip_suffix("px)"))
+                        .and_then(|length| length.parse::<u32>().ok())
+                        .filter(|length| length % 20 == 0)
+                        .map(|_| ())
+                });
+                if bounds.is_none() {
                     return Err(format!(
-                        "@media {query}: write @media (max-width: Npx), N a multiple of 20"
+                        "@media {query}: write @media (max-width: Npx) or (max-height: Npx), N a multiple of 20, joined by commas"
                     ));
                 }
                 arranged(
@@ -514,7 +523,7 @@ fn arranged(sheet: &str) -> Result<&str, String> {
             None => {
                 if !prelude
                     .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || " .,>:()-_\n".contains(c))
+                    .all(|c| c.is_ascii_alphanumeric() || " .,>:()-_\n[]=\"+*".contains(c))
                 {
                     return Err(format!(
                         "{prelude}: write a selector of classes and elements"
@@ -655,6 +664,17 @@ fn a_themes_sheet_arranges_and_declares_no_type_colour_or_line() {
         "",
         "with no theme, the page has the web UI's own sheet alone"
     );
+    let raw = page(&made, "/");
+    let arrangement = raw
+        .split_once("class=\"arrangement\">")
+        .and_then(|(_, rest)| rest.split_once("</style>"))
+        .map(|(sheet, _)| sheet)
+        .unwrap_or_else(|| panic!("no arrangement's sheet in {raw}"));
+    assert_eq!(
+        arranged(arrangement),
+        Ok(""),
+        "the web UI's own arrangement is in the language of arrangement"
+    );
     [
         ".a { color: red; }",
         ".a { font-size: 15px; }",
@@ -670,6 +690,7 @@ fn a_themes_sheet_arranges_and_declares_no_type_colour_or_line() {
         ".a { display: grid !important; }",
         "/* a note */ .a { display: grid; }",
         "@media (max-width: 910px) { .a { display: grid; } }",
+        "@media (max-width: 900px), (min-height: 600px) { .a { display: grid; } }",
         "@import url(other.css);",
         ".a { display: grid; } }",
     ]
@@ -684,6 +705,7 @@ fn a_themes_sheet_arranges_and_declares_no_type_colour_or_line() {
         ".a { margin-top: calc(2 * var(--u)); gap: 0 1ch; }",
         ".a, .b > c { grid-template-columns: 14ch minmax(0, 1fr) auto; }",
         "@media (max-width: 900px) { .a { display: block; } }",
+        "@media (max-width: 900px), (max-height: 600px) { .a { display: block; } }",
     ]
     .iter()
     .for_each(|taken| {
