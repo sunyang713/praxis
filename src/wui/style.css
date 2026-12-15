@@ -181,8 +181,7 @@ body:has(main > .inspector) main { flex: 1 1 0; min-height: 0; padding: 0; displ
 .k.rule.bundle { min-width: 40px; }
 .k.rule.not { border-radius: 0; }
 
-.canvas { position: relative; overflow: hidden; cursor: grab; touch-action: none; user-select: none;
-  background-image: radial-gradient(var(--rule) 1.1px, transparent 1.3px); background-size: 22px 22px; }
+.canvas { position: relative; overflow: hidden; cursor: grab; touch-action: none; user-select: none; }
 .canvas:active { cursor: grabbing; }
 .plane { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
 .lines { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }

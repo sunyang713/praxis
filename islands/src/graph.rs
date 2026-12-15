@@ -99,16 +99,13 @@ pub fn show(at: Camera) -> Done {
     let (width, height) = room(&canvas);
     let dx = width / 2.0 - at.x * at.s;
     let dy = height / 2.0 - at.y * at.s;
-    let grid = camera::grid(at.s);
     styled(
         &plane,
         "transform",
         &format!("translate({dx}px, {dy}px) scale({})", at.s),
     )?;
     styled(&plane, "--s", &camera::scale(at.s).to_string())?;
-    classed(&plane, "far", (at.s < camera::FAR + 0.05).then_some(()))?;
-    styled(&canvas, "background-size", &format!("{grid}px {grid}px"))?;
-    styled(&canvas, "background-position", &format!("{dx}px {dy}px"))
+    classed(&plane, "far", (at.s < camera::FAR + 0.05).then_some(()))
 }
 
 fn glide(state: State, flight: Flight, start: f64, token: u32) {

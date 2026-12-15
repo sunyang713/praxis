@@ -4,7 +4,6 @@ pub const MOVE: f64 = 1100.0;
 pub const PAD: f64 = 40.0;
 pub const FAR: f64 = 0.4;
 pub const NEAR: f64 = 2.0;
-const GRID: f64 = 22.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Camera {
@@ -116,10 +115,6 @@ pub fn along(flight: &Flight, t: f64) -> Camera {
                 + eased / flight.to.s
                 + flight.rise * (std::f64::consts::PI * t).sin()),
     }
-}
-
-pub fn grid(s: f64) -> f64 {
-    GRID * s * 2.0f64.powf((11.0 / (GRID * s)).log2().ceil().max(0.0))
 }
 
 pub fn scale(s: f64) -> f64 {
