@@ -1552,7 +1552,7 @@ fn panel(
             (!these.is_empty()).then(|| {
                 view! {
                     <h4 class=*class>
-                        <i>{*icon}</i>
+                        {part::mark(icon)}
                         {format!("{} {words}", these.len())}
                     </h4>
                     <ul class=format!("changes {class}")>{items}</ul>
@@ -1675,7 +1675,7 @@ fn pending(read: &View, id: &str) -> Option<AnyView> {
                     part::visible(&crate::label(read, id)),
                 )
             >
-                <i>"↻"</i>
+                {part::mark("↻")}
                 {format!("revision {named} not accepted")}
             </span>
         }
@@ -1889,7 +1889,7 @@ fn listing(
                     )
                     title=part::visible(&narrow)
                 >
-                    <i>{(!icon.is_empty()).then_some(icon)}</i>
+                    {part::mark(icon)}
                     {words}
                     <b>{counted}</b>
                 </a>
@@ -1957,7 +1957,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
                     href=part::to(format!("/?q={}&view={named_q}{keep}", encode(term)))
                     title=*term
                 >
-                    <span class="label"><i>{icon}</i>{words}</span>
+                    <span class="label">{part::mark(icon)}{words}</span>
                     <span class="value">{count}</span>
                     <span class="term">{*term}</span>
                 </a>
@@ -1973,7 +1973,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
         };
         view! {
             <a class=on.to_owned() href=href role="radio" aria-checked=checked>
-                <i>{mark}</i>
+                {part::mark(mark)}
                 {words}
             </a>
         }
@@ -2198,6 +2198,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
             "\n"
             <body class=class.to_owned() data-last=seen.last.clone() data-events=events>
                 "\n"
+                <div class="sprite" inner_html=include_str!("wui/marks.svg")></div>
                 <header>
                     <a class="brand" href=part::to(format!("/?view={named_q}"))>
                         <span class="mark light" inner_html=MARK></span>

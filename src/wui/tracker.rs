@@ -224,7 +224,7 @@ fn chips(scene: &Scene<'_>, id: &str) -> Vec<AnyView> {
                     class=format!("state {state}{yours}")
                     title=format!("the assignee {} {did}", crate::abbrev(&pair.1))
                 >
-                    <i>{icon}</i>
+                    {super::part::mark(icon)}
                     {who(scene, &pair.1)}
                 </span>
             }
@@ -304,7 +304,7 @@ fn board(scene: &Scene<'_>, only: Option<&str>) -> AnyView {
             view! {
                 <section class=format!("lane {tone}")>
                     <h2 title=format!("The set {lane}: {}", term(lane))>
-                        <span><i>{*icon}</i>{format!(" {title}")}</span>
+                        <span>{super::part::mark(icon)}{format!(" {title}")}</span>
                         <b>{cards.len()}</b>
                     </h2>
                     <div class="jobs">{cards}</div>
@@ -532,7 +532,7 @@ fn ticket(scene: &Scene<'_>, name: &str) -> Result<AnyView, Box<dyn Error>> {
             view! {
                 <li>
                     <span class=format!("state {state}")>
-                        <i>{icon}</i>
+                        {super::part::mark(icon)}
                         {who(scene, &pair.1)}
                     </span>
                     {did}
@@ -609,7 +609,7 @@ fn ticket(scene: &Scene<'_>, name: &str) -> Result<AnyView, Box<dyn Error>> {
             view! {
                 <div class=class>
                     <span class="n">{index + 1}</span>
-                    <i>{icon}</i>
+                    {super::part::mark(icon)}
                     <span class="said">{told}{aside}</span>
                 </div>
             }

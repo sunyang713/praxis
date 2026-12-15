@@ -70,7 +70,7 @@ pub fn job(read: &View, id: &str, mine: Option<&str>) -> AnyView {
                     class=format!("machine {state}{yours}")
                     title=format!("the machine {abbrev} {ran} {}", crate::label(read, claim))
                 >
-                    <i>{icon}</i>
+                    {super::part::mark(icon)}
                     {shown}
                 </span>
             }
@@ -152,7 +152,7 @@ pub fn page(
             view! {
                 <section class=format!("lane {set}")>
                     <h2 title=format!("{words} The set {set}: {term}")>
-                        <span><i>{*icon}</i>{format!(" {title}")}</span>
+                        <span>{super::part::mark(icon)}{format!(" {title}")}</span>
                         <b>{jobs.len()}</b>
                     </h2>
                     <div class="jobs">{jobs}</div>

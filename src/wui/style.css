@@ -20,11 +20,18 @@
 leptos-island, leptos-children { display: contents; }
 body:not([data-events]) .scrub { display: none; }
 body { background: var(--paper); color: var(--ink); font: 400 14px/20px var(--sans); font-variant-numeric: tabular-nums; }
-h1, h2, h3, h4, summary, b, strong, .px { font: inherit; font-weight: 600; }
+h1, h2, h3, h4, summary, b, strong, .px { font: inherit; font-weight: 600; --regular: hidden; --bold: visible; }
 ul { padding-left: var(--u); }
 a { color: inherit; text-decoration: none; }
-i { display: inline-block; width: 2ch; font-style: normal; text-align: center; }
+i { display: inline-block; width: 16px; font-style: normal; text-align: center; }
 i:empty { display: none; }
+i svg { width: 16px; height: 16px; vertical-align: -3px; fill: currentColor; }
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.sprite .regular { visibility: var(--regular, visible); }
+.sprite .bold { visibility: var(--bold, hidden); }
+.scrub [data-step="-1"] i { transform: scaleX(-1); }
+.play i { margin-right: .4ch; }
+.play[data-on="1"] .off, .play:not([data-on="1"]) .on { display: none; }
 :is(p, span, a, li, dd, summary, h3, h4, div) > code, i, .glyph, .k { line-height: 1; }
 code, pre, .term, .says, .job .machine, .details dd { font-family: var(--mono); font-size: inherit; }
 input, button { height: var(--u); font: inherit; line-height: var(--u); color: inherit; background: var(--surface); }
@@ -45,12 +52,12 @@ a:hover, .order:hover { text-decoration: underline; text-decoration-color: var(-
 
 header, .tiles, .trail, .scrub { display: flex; gap: var(--u); align-items: center; padding: var(--u); box-shadow: inset 0 -1px var(--rule); }
 header { position: sticky; top: 0; z-index: 3; flex-wrap: wrap; gap: var(--u) calc(2 * var(--u)); background: var(--paper); }
-.brand { display: flex; gap: .5ch; font-weight: 600; }
+.brand { display: flex; gap: .5ch; font-weight: 600; --regular: hidden; --bold: visible; }
 .mark svg { display: block; width: var(--u); height: var(--u); }
 .mark.dark { display: none; }
 .choice { display: flex; flex-wrap: wrap; gap: 0 1.5ch; }
 .choice a { display: inline-flex; gap: .4ch; align-items: baseline; white-space: nowrap; }
-.choice a.on { font-weight: 600; box-shadow: inset 0 -2px var(--ink); }
+.choice a.on { font-weight: 600; --regular: hidden; --bold: visible; box-shadow: inset 0 -2px var(--ink); }
 .found { position: absolute; z-index: 10; top: calc(100% + var(--u)); left: 0; display: grid; min-width: 200px;
   padding: var(--u) 0; background: var(--surface); box-shadow: inset 0 0 0 1px var(--rule); }
 .found .hit, .found .all { padding: 0 var(--u); }
@@ -65,7 +72,7 @@ header { position: sticky; top: 0; z-index: 3; flex-wrap: wrap; gap: var(--u) ca
 body:not(.log) .tiles { display: none; }
 .tiles { overflow-x: auto; }
 .tile { position: relative; display: flex; gap: .5ch; align-items: baseline; cursor: pointer; }
-.tile .value { font-weight: 600; }
+.tile .value { font-weight: 600; --regular: hidden; --bold: visible; }
 .tile.picked { box-shadow: inset 0 -2px var(--ink); }
 .tile .term { position: absolute; top: 100%; left: 0; z-index: 4; padding: 0 .5ch; background: var(--ink); color: var(--paper);
   white-space: nowrap; opacity: 0; pointer-events: none; }
@@ -75,10 +82,10 @@ main { padding: var(--u); }
 .above { display: flex; justify-content: space-between; }
 .order { background: none; cursor: pointer; }
 .query { margin-bottom: var(--u); }
-.query summary { cursor: pointer; font-weight: 400; }
+.query summary { cursor: pointer; font-weight: 400; --regular: visible; --bold: hidden; }
 .query code { display: block; }
 .filters { display: flex; flex-wrap: wrap; gap: 0 var(--u); margin-bottom: var(--u); }
-.chip.on { font-weight: 600; box-shadow: inset 0 -2px var(--ink); }
+.chip.on { font-weight: 600; --regular: hidden; --bold: visible; box-shadow: inset 0 -2px var(--ink); }
 .items { display: flex; flex-direction: column; }
 .items.newest { flex-direction: column-reverse; }
 .item { display: grid; grid-template-columns: minmax(160px, 240px) minmax(0, 1fr); gap: var(--u); padding: 0 var(--u); }
@@ -88,10 +95,10 @@ main { padding: var(--u); }
 .hint, .note, .toggle, .trustbox, .because, .rested, .key { margin-top: var(--u); }
 .toggle { display: inline-block; }
 
-.trustbox summary { cursor: pointer; font-weight: 400; }
+.trustbox summary { cursor: pointer; font-weight: 400; --regular: visible; --bold: hidden; }
 .trustbox[open] summary, .trust .summary, .pills { margin-bottom: var(--u); }
 .pills { display: flex; flex-wrap: wrap; gap: 0 var(--u); }
-.pill.reset { font-weight: 600; }
+.pill.reset { font-weight: 600; --regular: hidden; --bold: visible; }
 .members { display: grid; gap: var(--u); }
 .member { display: grid; grid-template-columns: var(--u) minmax(0, 1fr); }
 .member .box { display: grid; place-items: center; width: var(--u); height: var(--u); padding: 4px; outline: 1px solid var(--ink); outline-offset: -4px; line-height: 1; }
@@ -127,13 +134,13 @@ body:has(main > .inspector) main { flex: 1 1 0; min-height: 0; padding: 0; displ
 .inspector .items { gap: var(--u); }
 .inspector .item { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
 .inspector .item .text { -webkit-line-clamp: 2; }
-.folded > summary { margin-top: var(--u); font-weight: 400; cursor: pointer; }
+.folded > summary { margin-top: var(--u); font-weight: 400; --regular: visible; --bold: hidden; cursor: pointer; }
 .folded > .rows { margin-top: var(--u); }
 .inspector h3, .inspector .drawer > summary, .links h4 { margin-top: var(--u); }
 .inspector .drawer > summary { cursor: pointer; }
 .because h3 { margin-top: 0; }
 .links h4 { display: flex; gap: var(--u); }
-.links h4 b { font-weight: 400; }
+.links h4 b { font-weight: 400; --regular: visible; --bold: hidden; }
 .links h4 .term { margin-left: auto; font-family: var(--sans); white-space: nowrap; }
 .item .px, .row .px { min-width: 6ch; }
 .rows { display: grid; gap: var(--u); }
@@ -143,7 +150,7 @@ body:has(main > .inspector) main { flex: 1 1 0; min-height: 0; padding: 0; displ
 .machines { list-style: none; padding: 0; }
 .acts { display: grid; }
 .act { display: grid; grid-template-columns: 4ch 2ch minmax(0, 1fr); gap: 1ch; align-items: baseline; }
-.act.current { font-weight: 600; }
+.act.current { font-weight: 600; --regular: hidden; --bold: visible; }
 .act .n { text-align: right; }
 .act.foreign i { text-decoration: line-through; }
 .details { display: grid; grid-template-columns: 8ch minmax(0, 1fr); gap: 0 var(--u); }
@@ -204,7 +211,7 @@ body:has(main > .inspector) main { flex: 1 1 0; min-height: 0; padding: 0; displ
 .plane.picking .spot.picked { z-index: 2; outline: 2px solid var(--tone, var(--ink)); outline-offset: 2px; }
 .plane.far.picking .spot.rule.picked { transform: scale(calc(.7 / var(--s))); }
 .drawing [data-key].focus, .drawing [data-key].focus:hover { box-shadow: inset 0 0 0 2px var(--ink); }
-.drawing .ref.focus, .drawing .ref.focus:hover { box-shadow: none; font-weight: 600; }
+.drawing .ref.focus, .drawing .ref.focus:hover { box-shadow: none; font-weight: 600; --regular: hidden; --bold: visible; }
 .plane .spot.focus, .plane .spot.focus:hover { z-index: 2; visibility: visible; box-shadow: inset 0 0 0 calc(2px / var(--s, 1)) var(--ink); }
 .plane.far.dense .spot.rule.focus { box-shadow: inset 0 0 0 calc(2px / .45) var(--ink); }
 .plane .spot.claim.focus, .plane .spot.claim.focus:hover { box-shadow: none; }
@@ -224,7 +231,7 @@ body:has(main > .inspector) main { flex: 1 1 0; min-height: 0; padding: 0; displ
 .whole { padding: var(--u); outline: 1px dashed var(--tone, var(--faint)); outline-offset: -1px; }
 .nots { list-style: none; padding: 0; }
 .nots:empty { display: none; }
-.nots li { font-weight: 400; }
+.nots li { font-weight: 400; --regular: visible; --bold: hidden; }
 .nots li.open, .states.open, .whole.open { --tone: var(--faint); }
 
 .board { display: grid; grid-template-columns: repeat(5, minmax(170px, 1fr)); gap: var(--u); overflow-x: auto; align-items: start; }

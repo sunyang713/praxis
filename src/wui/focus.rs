@@ -367,7 +367,7 @@ fn drawn(
                             {mine}
                         </a>
                         " "
-                        <span class="badge"><i>{icon}</i>{words}</span>
+                        <span class="badge">{super::part::mark(icon)}{words}</span>
                     </li>
                 }
                 .into_any()
@@ -508,7 +508,7 @@ fn drawn(
                     title=format!("the graph after action {number}")
                 >
                     <span class="n">{*number}</span>
-                    <i>{icon}</i>
+                    {super::part::mark(icon)}
                     <span class="said">{sentence}{aside}</span>
                 </a>
             }

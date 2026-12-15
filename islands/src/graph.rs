@@ -235,12 +235,13 @@ fn played(state: State) -> Done {
         .ok()
         .and_then(|page| one(&page, ".scrub .play"))
         .map_or(Ok(()), |play| {
-            let (on, words) = match state.playing.get_untracked() {
-                Playing::Playing => ("1", "❚❚ pause"),
-                Playing::Paused => ("", "▶ play"),
-            };
-            play.set_text_content(Some(words));
-            play.set_attribute("data-on", on)
+            play.set_attribute(
+                "data-on",
+                match state.playing.get_untracked() {
+                    Playing::Playing => "1",
+                    Playing::Paused => "",
+                },
+            )
         })
 }
 

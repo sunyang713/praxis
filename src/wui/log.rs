@@ -321,7 +321,7 @@ pub fn page(
             view! {
                 <h3>{format!("Action {at} of {total}")}</h3>
                 <p class=format!("told {word}")>
-                    <i>{icon}</i>
+                    {super::part::mark(icon)}
                     <span>{sentence}</span>
                 </p>
                 {statement}
@@ -352,7 +352,7 @@ pub fn page(
                 (!these.is_empty()).then(|| {
                     view! {
                         <h4 class=*class>
-                            <i>{*icon}</i>
+                            {super::part::mark(icon)}
                             {format!("{} {words}", these.len())}
                         </h4>
                         <p class="claims">{joined(these, " ")}</p>
@@ -379,7 +379,7 @@ pub fn page(
                     href=super::part::to(format!("/log?view={back}&at={number}{keep}"))
                 >
                     <span class="n">{number}</span>
-                    <i>{icon}</i>
+                    {super::part::mark(icon)}
                     <span class="said">{sentence}</span>
                 </a>
             }
@@ -393,13 +393,14 @@ pub fn page(
             <div class="strip">
                 <div class="scrub">
                     <button type="button" data-step="-1" title="the action before">
-                        "◀"
+                        {super::part::mark("▸")}
                     </button>
                     <button type="button" class="play">
-                        "▶ play"
+                        <span class="off">{super::part::mark("▶")}"play"</span>
+                        <span class="on">{super::part::mark("❚❚")}"pause"</span>
                     </button>
                     <button type="button" data-step="1" title="the action after">
-                        "▶"
+                        {super::part::mark("▸")}
                     </button>
                     <input
                         type="range"

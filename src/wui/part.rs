@@ -28,8 +28,45 @@ pub fn said(read: &View, id: &str) -> String {
     )
 }
 
+const MARKS: [(&str, &str); 16] = [
+    ("✓", "check"),
+    ("✗", "x"),
+    ("○", "circle"),
+    ("◉", "radio-button"),
+    ("⊘", "prohibit"),
+    ("◐", "circle-half"),
+    ("±", "plus-minus"),
+    ("⧗", "hourglass"),
+    ("↻", "arrow-clockwise"),
+    ("✎", "pencil-simple"),
+    ("→", "arrow-right"),
+    ("▶", "play"),
+    ("❚❚", "pause"),
+    ("▸", "caret-right"),
+    ("◌", "circle-dashed"),
+    ("…", "dots-three"),
+];
+
+pub fn mark(icon: &str) -> AnyView {
+    let drawn = MARKS
+        .iter()
+        .find(|(character, _)| *character == icon)
+        .map_or_else(
+            || icon.to_owned().into_any(),
+            |(_, name)| {
+                view! {
+                    <svg viewBox="0 0 256 256" aria-hidden="true">
+                        <use href=format!("#mark-{name}")/>
+                    </svg>
+                }
+                .into_any()
+            },
+        );
+    view! { <i>{drawn}</i> }.into_any()
+}
+
 pub fn badge((set, icon, words): Word) -> AnyView {
-    view! { <span class=format!("badge {set}")><i>{icon}</i>{words}</span> }.into_any()
+    view! { <span class=format!("badge {set}")>{mark(icon)}{words}</span> }.into_any()
 }
 
 #[derive(Clone)]

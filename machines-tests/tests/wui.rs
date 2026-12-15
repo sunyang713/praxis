@@ -226,7 +226,7 @@ fn praxis_wui_site_writes_a_file_for_each_page_that_a_page_links_to() {
         "each page loads the islands from the site's folder, by a path from the page"
     );
     assert!(
-        claims.contains("<i>◉</i>praxis-wui-site</a>"),
+        claims.contains(r##"<use href="#mark-radio-button"></use></svg></i>praxis-wui-site</a>"##),
         "a page names its store by the folder's name: {claims}"
     );
     assert!(
@@ -818,8 +818,8 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
     let first = page("/");
     assert!(
         first.contains(r#"href="/log?view=view""#)
-            && first.contains(r#"class="on"><i>◉</i>fleet</a>"#)
-            && first.contains(r#"class="on"><i>◉</i>raw</a>"#),
+            && first.contains(r##"<use href="#mark-radio-button"></use></svg></i>fleet</a>"##)
+            && first.contains(r##"<use href="#mark-radio-button"></use></svg></i>raw</a>"##),
         "a page whose address names no store and no theme shows the first store in the theme that --theme gave it, and its links name neither: {first}"
     );
     assert!(
@@ -841,7 +841,7 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
     let tracker = page("/?store=tracker");
     assert!(
         tracker.contains(r#"href="/breakdown?view=view&amp;store=tracker""#)
-            && tracker.contains(r#"class="on"><i>◉</i>tracker</a>"#),
+            && tracker.contains(r##"<use href="#mark-radio-button"></use></svg></i>tracker</a>"##),
         "a store opens in the theme that --theme gave it, and each link keeps the store: {tracker}"
     );
     let raw = page("/?store=tracker&theme=raw");
@@ -930,8 +930,10 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
     assert!(alike.status.success(), "{alike:?}");
     let alike = String::from_utf8(alike.stdout).unwrap();
     assert!(
-        alike.contains(r#"class="on"><i>◉</i>copy/fleet</a>"#)
-            && alike.contains("<i>○</i>praxis-wui-choices/fleet</a>")
+        alike.contains(r##"<use href="#mark-radio-button"></use></svg></i>copy/fleet</a>"##)
+            && alike.contains(
+                r##"<use href="#mark-circle"></use></svg></i>praxis-wui-choices/fleet</a>"##
+            )
             && alike.contains(r#"href="/log?view=view&amp;store=copy%2Ffleet""#),
         "two stores whose folders have one name are each named by the shortest end of the path that tells them apart: {alike}"
     );

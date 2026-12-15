@@ -245,7 +245,7 @@ pub fn page(
                     </div>
                     <p class="text">{said(read, proposition)}</p>
                     <p class=format!("states {class}")>
-                        <i>{icon}</i>
+                        {super::part::mark(icon)}
                         <span>
                             {format!(
                                 "That the source states {}: {before}",
@@ -267,7 +267,7 @@ pub fn page(
             let (class, icon, before, after) = stated(read, rule);
             view! {
                 <p class=format!("whole {class}")>
-                    <i>{icon}</i>
+                    {super::part::mark(icon)}
                     <span>
                         {format!(
                             "That the propositions state all that the source states: {before}",
