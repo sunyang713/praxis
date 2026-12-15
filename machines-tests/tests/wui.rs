@@ -83,7 +83,7 @@ fn the_manual_of_praxis_wui_names_the_levels_page_and_the_named_view_in_the_addr
         "the lanes Blocked, To do, In progress, Failed, and Done",
         "it serves every store at the one port that --port names",
         "a click on one choice changes it and keeps the other three",
-        "the claims, the sources, the graph, the work, and the levels",
+        "the list, the sources, the graph, the board, the breakdown, and the levels",
         "such as ?store=NAME&theme=NAME&view=NAME",
         "The levels' page offers levels 1, 2, and 3 and any level typed in",
         "the page itself writes nothing",
@@ -558,8 +558,8 @@ fn a_themes_sheet_arranges_and_declares_no_type_colour_or_line() {
         "the tracker's sheet is in the language of arrangement"
     );
     assert!(
-        tracker.contains(".branch"),
-        "the tracker's sheet arranges the breakdown: {tracker}"
+        tracker.contains(".glossary") && !tracker.contains(".branch"),
+        "the tracker's sheet arranges the tracker's own parts, and no rendering that every theme draws: {tracker}"
     );
     assert_eq!(
         sheet(page(&made, "/")),
@@ -631,7 +631,7 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
         let ran = ran(&made, "praxis", args);
         assert!(ran.status.success(), "praxis {args:?}: {ran:?}");
     });
-    let board = themed(&made, "/");
+    let board = themed(&made, "/work");
     let ticket = |n: usize| format!("href=\"?focus=px-{n}\" data-claim");
     [("done", 2), ("blocked", 1), ("to-do", 3)]
         .iter()
@@ -667,10 +667,15 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
         "the page shows the word of Praxis or the set that each of the tracker's words stands for: {board}"
     );
     assert!(
-        board.contains(">Board</a>")
-            && board.contains(">Breakdown</a>")
-            && !board.contains("the graph"),
-        "the tabs are the tracker's own: {board}"
+        board.contains(">board</a>")
+            && board.contains(">breakdown</a>")
+            && board.contains(">sources</a>"),
+        "the renderings are one set, whatever the theme: {board}"
+    );
+    let listed = themed(&made, "/");
+    assert!(
+        [1, 2, 3].iter().all(|n| listed.contains(&ticket(*n))) && !listed.contains("px-4"),
+        "the list lists each ticket and no claim with premises: {listed}"
     );
     let launch = themed(&made, "/pane/px-1");
     assert!(
@@ -693,7 +698,7 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
     assert!(
         focused.contains(r#"data-asked="px-2""#)
             && focused.contains("Needed for")
-            && focused.contains(r#"href="/graph?view=default&amp;focus=px-2""#),
+            && focused.contains(r#"href="/log?view=default&amp;focus=px-2""#),
         "a page whose address names a focus shows that ticket in full beside its drawing, and a choice of another rendering keeps the focus: {focused}"
     );
     let gone = ran(
@@ -713,7 +718,7 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
             .is_some_and(|(_, under)| under.contains(&ticket(2)) && under.contains(&ticket(3))),
         "the breakdown lists a ticket above the tickets that it depends on: {breakdown}"
     );
-    let graph = themed(&made, "/graph");
+    let graph = themed(&made, "/log");
     let top = |n: usize| -> i64 {
         graph
             .split_once(&format!("<div data-onto=\"px-{n}\""))
@@ -755,8 +760,16 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
     );
     let raw = page(&made, "/");
     assert!(
-        raw.contains("the graph") && !raw.contains(">Board</a>"),
-        "with no theme, the pages are the web UI's own: {raw}"
+        raw.contains(">board</a>") && raw.contains(">breakdown</a>") && raw.contains("3 claims"),
+        "with no theme, the renderings are the same and the list is of claims: {raw}"
+    );
+    let raw_breakdown = page(&made, "/breakdown");
+    assert!(
+        raw_breakdown
+            .split_once(&ticket(1))
+            .is_some_and(|(_, under)| under.contains(&ticket(2)) && under.contains(&ticket(3)))
+            && !raw_breakdown.contains("Blocked"),
+        "with no theme, the breakdown lists a claim above the premises of the claim that concludes it, in the web UI's own words: {raw_breakdown}"
     );
     let unknown = ran(
         &made,
@@ -770,12 +783,21 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
             .contains("--theme: no theme kanban; name one of: raw, tracker"),
         "the error names the themes"
     );
-    let missing = ran(
-        &made,
-        "praxis",
-        &["wui", "--theme", "tracker", "--page", "/log"],
-    );
-    assert_eq!(missing.status.code(), Some(1), "{missing:?}");
+    ["raw", "tracker"].iter().for_each(|theme| {
+        ["/", "/source", "/log", "/work", "/breakdown", "/levels"]
+            .iter()
+            .for_each(|rendering| {
+                let drawn = ran(
+                    &made,
+                    "praxis",
+                    &["wui", "--theme", theme, "--page", rendering],
+                );
+                assert!(
+                    drawn.status.success(),
+                    "the theme {theme} draws the rendering {rendering}: {drawn:?}"
+                );
+            });
+    });
 }
 
 #[test]
@@ -849,11 +871,12 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
         raw.contains(r#"href="/log?view=view&amp;store=tracker&amp;theme=raw""#),
         "a theme that the address names prevails, and each link keeps it: {raw}"
     );
-    let themed = page("/graph?theme=tracker");
+    let themed = page("/breakdown?theme=tracker");
     assert!(
-        themed.contains(r#"href="/breakdown?view=view&amp;theme=tracker""#)
-            && themed.contains(r#"href="/graph?view=view&amp;store=tracker""#),
-        "a choice of another store keeps the rendering where the theme has it: {themed}"
+        themed.contains(r#"href="/log?view=view&amp;theme=tracker""#)
+            && themed.contains(r#"href="/breakdown?view=view&amp;store=tracker""#)
+            && themed.contains(r#"href="/breakdown?view=view""#),
+        "a choice of another store or of another theme keeps the rendering: {themed}"
     );
     let focused = page("/work?focus=px-8");
     assert!(
@@ -864,7 +887,7 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
     );
     assert!(
         focused.contains(r#"href="/log?view=view&amp;focus=px-8""#)
-            && focused.contains(r#"href="/?view=view&amp;focus=px-8&amp;theme=tracker""#)
+            && focused.contains(r#"href="/work?view=view&amp;focus=px-8&amp;theme=tracker""#)
             && focused.contains(r#"href="/work?view=view&amp;store=tracker&amp;theme=raw""#),
         "a choice of another rendering or theme keeps the focus, and a choice of another store drops it: {focused}"
     );
@@ -1014,24 +1037,29 @@ fn praxis_wui_site_writes_each_store_in_the_theme_named_for_it() {
     );
     [
         pages.join("breakdown").join("index.html"),
+        pages.join("log").join("index.html"),
+        pages.join("work").join("index.html"),
+        pages.join("source").join("index.html"),
         pages.join("pane").join("px-1").join("index.html"),
     ]
     .iter()
     .for_each(|file| assert!(file.is_file(), "{file:?} is written"));
     assert!(
-        !pages.join("log").exists() && !pages.join("claim").exists(),
-        "the themed store has none of the web UI's own pages"
+        read(pages.join("work").join("index.html")).contains("Blocked"),
+        "the themed store's board is in the tracker's words"
     );
     let fleet = made.home.join("site").join("fleet");
     let graph = read(fleet.join("log").join("index.html"));
     assert!(
-        fleet.join("work").join("index.html").is_file() && !fleet.join("breakdown").exists(),
-        "a store that no theme names has the web UI's own pages"
+        fleet.join("work").join("index.html").is_file()
+            && fleet.join("breakdown").join("index.html").is_file(),
+        "a store that no theme names has the same renderings"
     );
     assert!(
-        graph.contains("href=\"../../tracker/\"")
-            && read(pages.join("breakdown").join("index.html")).contains("href=\"../../fleet/\""),
-        "the menu of stores leads to the first page of a store whose theme lacks the tab: {graph}"
+        graph.contains("href=\"../../tracker/log/\"")
+            && read(pages.join("breakdown").join("index.html"))
+                .contains("href=\"../../fleet/breakdown/\""),
+        "the menu of stores keeps the rendering: {graph}"
     );
 }
 

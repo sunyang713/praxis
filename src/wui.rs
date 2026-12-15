@@ -4,7 +4,9 @@ mod levels;
 mod log;
 mod part;
 mod source;
+mod theme;
 mod tracker;
+mod tree;
 mod work;
 mod world;
 
@@ -55,27 +57,15 @@ const COUNTS: [(&str, &str); 8] = [
     ("revised", "revised"),
 ];
 
-struct Theme {
-    name: &'static str,
-    tabs: &'static [(&'static str, [&'static str; 2], &'static str)],
-    tiles: &'static [(&'static str, &'static str)],
-    search: &'static str,
-    sheet: &'static str,
-    page: fn(&Served, &str) -> Reply,
-}
+use theme::Theme;
 
 const RAW: Theme = Theme {
     name: "raw",
-    tabs: &[
-        ("/", ["list", "claim"], "claims"),
-        ("/source", ["sources", "sources"], "sources"),
-        ("/log", ["log", "log"], "the graph"),
-        ("/work", ["work", "work"], "the work"),
-        ("/levels", ["levels", "levels"], "levels"),
-    ],
     tiles: &COUNTS,
     search: "Search the claims, or write a query  ·  press /",
     sheet: "",
+    hint: "No claim is in focus. Click a claim to read it here in full.",
+    pane: focus::pane,
     page: raw,
 };
 
@@ -741,8 +731,8 @@ fn raw(served: &Served, target: &str) -> Reply {
             drawing,
             focus
                 .as_deref()
-                .map(|asked| focus::pane(end, read, scene, asked)),
-            "No claim is in focus. Click a claim to read it here in full.",
+                .map(|asked| (served.theme.pane)(end, read, scene, asked)),
+            served.theme.hint,
             rest,
         )
     };
@@ -911,7 +901,7 @@ fn raw(served: &Served, target: &str) -> Reply {
                 } else {
                     past(&seen, at)?
                 };
-                let pane = focus::pane(&seen.read, &read, scene, &asked);
+                let pane = (served.theme.pane)(&seen.read, &read, scene, &asked);
                 Ok(Owner::new().with(|| pane.to_html()))
             }))
         }
@@ -936,6 +926,56 @@ fn raw(served: &Served, target: &str) -> Reply {
                     title,
                     body: beside(body, &seen.read, &seen.read, ().into_any()),
                     address: &|other| format!("/work?view={}", encode(other)),
+                },
+            )
+        })),
+        ("/breakdown", _) => html(now(served, &named_view, &toggled).and_then(|seen| {
+            let me = reader(served).map(|me| me.id.as_str());
+            let read = &seen.read;
+            let drawn = tree::tree(
+                read,
+                &tree::Words {
+                    row: &|id| {
+                        view! {
+                            {part::badge(status(read, id, me))}
+                            {focus::claim(id, &crate::label(read, id))}
+                            <span class="text">{part::said(read, id)}</span>
+                        }
+                        .into_any()
+                    },
+                    way: &|rule, _| {
+                        Some(format!(
+                            "{} {}",
+                            crate::label(read, rule),
+                            status(read, rule, me).2
+                        ))
+                    },
+                },
+            );
+            shell(
+                served,
+                &seen,
+                Page {
+                    class: "breakdown",
+                    named_view: &named_view,
+                    search: "",
+                    keep: &keep,
+                    toggled: &toggled,
+                    title: "the breakdown".to_owned(),
+                    body: beside(
+                        view! {
+                            <nav class="trail">
+                                <b>"breakdown"</b>
+                                "each claim above the premises of the claims that conclude it"
+                            </nav>
+                            {drawn}
+                        }
+                        .into_any(),
+                        read,
+                        read,
+                        ().into_any(),
+                    ),
+                    address: &|other| format!("/breakdown?view={}", encode(other)),
                 },
             )
         })),
@@ -1224,7 +1264,13 @@ fn folded(
         .send(Kept::Find(basis.clone(), answer))
         .map_err(|e| e.to_string())?;
     let view = answered.recv()?.map_or_else(
-        || named(crate::read(store, at, leased, trusted)?, &SETS).map(Arc::new),
+        || {
+            named(
+                named(crate::read(store, at, leased, trusted)?, &SETS)?,
+                &tracker::SETS,
+            )
+            .map(Arc::new)
+        },
         Ok,
     )?;
     served
@@ -2017,7 +2063,14 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
         })
         .collect();
     let class = page.class;
-    let pages = served.theme.tabs;
+    let pages = [
+        ("/", ["list", "claim"], "list"),
+        ("/source", ["sources", "sources"], "sources"),
+        ("/log", ["log", "log"], "graph"),
+        ("/work", ["work", "work"], "board"),
+        ("/breakdown", ["breakdown", "breakdown"], "breakdown"),
+        ("/levels", ["levels", "levels"], "levels"),
+    ];
     let here = pages
         .iter()
         .find(|(_, classes, _)| classes.contains(&class))
@@ -2030,13 +2083,6 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
     };
     let still = use_context::<part::Still>();
     let up = use_context::<part::Up>().map_or_else(String::new, |up| up.0);
-    let tab = |theme: &Theme| {
-        theme
-            .tabs
-            .iter()
-            .find(|(path, ..)| *path == here)
-            .map_or("/", |(path, ..)| *path)
-    };
     let address = |path: &str, store: &str, theme: &str, keep: &str| {
         let first = served.stores.first().map(|(name, ..)| name.as_str());
         let usual = served
@@ -2058,8 +2104,8 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
             let options: Vec<AnyView> = still
                 .stores
                 .iter()
-                .map(|(label, folder, theme)| {
-                    let within: String = part::filed(tab(theme))
+                .map(|(label, folder, _)| {
+                    let within: String = part::filed(here)
                         .1
                         .iter()
                         .map(|part| format!("{part}/"))
@@ -2145,7 +2191,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
                 .map(|theme| {
                     option(
                         theme.name.to_owned(),
-                        address(tab(theme), current, theme.name, &kept),
+                        address(here, current, theme.name, &kept),
                         if theme.name == served.theme.name {
                             "on"
                         } else {

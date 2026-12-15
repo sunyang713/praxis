@@ -37,8 +37,9 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          store, in the theme that --theme gave the store, in the named view default. A store's \
          NAME is its folder's name, and two stores whose folders have one name are each named by \
          the shortest end of the path that tells them apart, such as work/notes. The named \
-         view decides what is accepted. The renderings with no theme are the claims, the \
-         sources, the graph, the work, and the levels. A click on a claim in a rendering puts the \
+         view decides what is accepted. The renderings are the list, the \
+         sources, the graph, the board, the breakdown, and the levels, and every theme draws each \
+         of them, so any store, theme, and rendering make a page. A click on a claim in a rendering puts the \
          focus on that claim and keeps the rendering: the pane at the right of the page shows \
          the claim in focus in full, with its state, the claims linked to it, its machines, and \
          its history, and the page's address names the claim as focus=NAME. A choice of another \
@@ -58,7 +59,8 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          state, whether a machine proved that the source states it, and the NOTs it is a premise \
          of. The work's page sorts each claim that is not accepted by the state of its work: no \
          machine assigned, waiting on premises, ready to run, running under a lease, or run by \
-         every assigned machine and proved by none. The levels' page offers levels 1, 2, and 3 \
+         every assigned machine and proved by none. The breakdown lists each claim above the \
+         premises of the claims that conclude it. The levels' page offers levels 1, 2, and 3 \
          and any level typed in, each with the count of the sets of exactly that many current \
          claims with no premises that lack one of their claims, and shows the command of the \
          program level that writes the missing claims of the levels chosen; the page itself \
@@ -71,12 +73,12 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          --view, a page whose address names no named view uses the one named: a NAME is a named \
          view, and a FILE, written with a /, is a file of the lines machine HASH and key ID. \
          --site takes its view as a FILE alone, so the command names what the written pages \
-         trust. With --theme NAME, every store opens in that theme: its pages take the theme's \
-         renderings and words in place of the ones above, and list the word of this manual that \
+         trust. With --theme NAME, every store opens in that theme: its pages are the same \
+         renderings in the theme's words in place of the ones above, and list the word of this manual that \
          each of the theme's words stands for. The themes are raw, which is the pages above, and \
          tracker. With --theme NAME=DIR, only the store that --store DIR names opens in the \
          theme, and that theme prevails there over a theme given to every store. The theme tracker shows the store as a tracker: a ticket is a current claim \
-         without premises; the board sorts each ticket into one of the lanes Blocked, To do, In \
+         without premises; the list lists the tickets; the board sorts each ticket into one of the lanes Blocked, To do, In \
          progress, Failed, and Done; the breakdown lists each ticket above the tickets that it \
          depends on; the graph draws each ticket as the board's card under the tickets that it depends \
          on, at its place on the map, with a line from each of them, and counts the done \

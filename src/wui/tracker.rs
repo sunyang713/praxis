@@ -1,4 +1,5 @@
 use super::part::{badge, joined, said, to, visible};
+use super::tree::{parts, rules};
 use super::{
     Page, Reply, Served, TEXT, Theme, Toggled, Word, decode, encode, html, named, now, parsed, raw,
     reader, shell, shown,
@@ -10,18 +11,24 @@ use std::error::Error;
 
 pub const THEME: Theme = Theme {
     name: "tracker",
-    tabs: &[
-        ("/", ["tickets", "ticket"], "Board"),
-        ("/breakdown", ["breakdown", "breakdown"], "Breakdown"),
-        ("/graph", ["graph", "graph"], "Graph"),
-    ],
     tiles: &[],
     search: "Search the tickets  ·  press /",
     sheet: include_str!("tracker.css"),
+    hint: "No ticket is in focus. Click a ticket to read it here in full.",
+    pane: |_, read, scene, asked| {
+        pane(
+            &Scene {
+                read,
+                named_q: &encode(scene.named_view),
+                mine: scene.me,
+            },
+            asked,
+        )
+    },
     page,
 };
 
-const SETS: [(&str, &str); 7] = [
+pub const SETS: [(&str, &str); 7] = [
     ("tickets", "(minus current (image (converse premise) *))"),
     ("done", "(intersect tickets accepted)"),
     ("in-progress", "(intersect tickets running)"),
@@ -155,30 +162,6 @@ fn flags(read: &View, id: &str) -> Vec<AnyView> {
     .filter(|(name, ..)| set(read, name).contains(id))
     .map(badge)
     .collect()
-}
-
-fn rules<'a>(read: &'a View, id: &str) -> Vec<&'a String> {
-    read.order
-        .iter()
-        .filter(|rule| {
-            set(read, "current").contains(*rule)
-                && read
-                    .claims
-                    .get(*rule)
-                    .is_some_and(|entry| entry.conclusion.as_deref() == Some(id))
-        })
-        .collect()
-}
-
-fn parts<'a>(read: &'a View, rule: &str) -> Vec<&'a String> {
-    read.order
-        .iter()
-        .filter(|part| {
-            read.claims
-                .get(rule)
-                .is_some_and(|entry| entry.premises.contains(*part))
-        })
-        .collect()
 }
 
 fn signed(read: &View, pair: &(String, String)) -> Word {
@@ -319,7 +302,7 @@ fn board(scene: &Scene<'_>, only: Option<&str>) -> AnyView {
             None => ("&mine=1", "Only your tickets"),
         };
         view! {
-            <a class="toggle" href=to(format!("/?view={}{mine}", scene.named_q))>
+            <a class="toggle" href=to(format!("/work?view={}{mine}", scene.named_q))>
                 {words}
             </a>
         }
@@ -335,20 +318,6 @@ fn board(scene: &Scene<'_>, only: Option<&str>) -> AnyView {
     .into_any()
 }
 
-fn reached(read: &View, id: &str, seen: BTreeSet<String>) -> BTreeSet<String> {
-    if seen.contains(id) {
-        seen
-    } else {
-        rules(read, id)
-            .iter()
-            .flat_map(|rule| parts(read, rule))
-            .fold(
-                seen.into_iter().chain([id.to_owned()]).collect(),
-                |seen, part| reached(read, part, seen),
-            )
-    }
-}
-
 fn way(read: &View, rule: &str) -> &'static str {
     [
         (
@@ -362,53 +331,36 @@ fn way(read: &View, rule: &str) -> &'static str {
     .unwrap_or("Done when all of these are done")
 }
 
-fn branch(scene: &Scene<'_>, id: &str, above: &[&str]) -> AnyView {
-    let read = scene.read;
-    let ways = rules(read, id);
-    let under: Vec<AnyView> = if above.contains(&id) {
-        Vec::new()
-    } else {
-        ways.iter()
-            .flat_map(|rule| {
-                let caption = (ways.len() > 1 || set(read, "not-proved").contains(*rule))
-                    .then(|| view! { <li class="way">{way(read, rule)}</li> }.into_any());
-                caption
-                    .into_iter()
-                    .chain(
-                        parts(read, rule)
-                            .into_iter()
-                            .map(|part| branch(scene, part, &[above, &[id]].concat())),
-                    )
-                    .collect::<Vec<AnyView>>()
-            })
-            .collect()
-    };
-    view! {
-        <li>
-            <div class="branch" data-key=id.to_owned()>
-                {badge(status(read, id))} <a class="px" href=href(scene, id) data-claim>
-                    {crate::label(read, id)}
-                </a> <a class="text" href=href(scene, id) data-claim>
-                    {said(read, id)}
-                </a> <span class="flags">{chips(scene, id)}{flags(read, id)}</span>
-            </div>
-            <ul>{under}</ul>
-        </li>
-    }
-    .into_any()
-}
-
 fn breakdown(scene: &Scene<'_>) -> AnyView {
-    let trees: Vec<AnyView> = heads(scene.read)
-        .into_iter()
-        .map(|id| branch(scene, id, &[]))
-        .collect();
+    let read = scene.read;
+    let drawn = super::tree::tree(
+        read,
+        &super::tree::Words {
+            row: &|id| {
+                view! {
+                    {badge(status(read, id))}
+                    <a class="px" href=href(scene, id) data-claim>
+                        {crate::label(read, id)}
+                    </a>
+                    <a class="text" href=href(scene, id) data-claim>
+                        {said(read, id)}
+                    </a>
+                    <span class="flags">{chips(scene, id)}{flags(read, id)}</span>
+                }
+                .into_any()
+            },
+            way: &|rule, ways| {
+                (ways > 1 || set(read, "not-proved").contains(rule))
+                    .then(|| way(read, rule).to_owned())
+            },
+        },
+    );
     view! {
         <nav class="trail">
-            <b>"Breakdown"</b>
+            <b>"breakdown"</b>
             "each ticket above the tickets that it depends on"
         </nav>
-        <ul class="tree">{trees}</ul>
+        {drawn}
     }
     .into_any()
 }
@@ -423,7 +375,7 @@ fn found(scene: &Scene<'_>, text: &str) -> Drawn {
         .map(|id| row(scene, id))
         .collect();
     Ok((
-        text.to_owned(),
+        if text.is_empty() { "tickets" } else { text }.to_owned(),
         view! {
             <section class="listing">
                 <div class="above">
@@ -670,9 +622,8 @@ fn sheet(
 ) -> Reply {
     html(
         now(served, named_view, &Toggled::default()).and_then(|seen| {
-            let read = named((*seen.read).clone(), &SETS)?;
             let scene = Scene {
-                read: &read,
+                read: &seen.read,
                 named_q: &encode(named_view),
                 mine: reader(served).map(|me| me.id.as_str()),
             };
@@ -734,25 +685,6 @@ fn sheet(
             )
         }),
     )
-}
-
-fn heads(read: &View) -> Vec<&String> {
-    let tops: Vec<&String> = read
-        .order
-        .iter()
-        .filter(|id| set(read, "top").contains(*id))
-        .collect();
-    let covered = tops
-        .iter()
-        .fold(BTreeSet::new(), |seen, id| reached(read, id, seen));
-    tops.iter()
-        .copied()
-        .chain(
-            read.order
-                .iter()
-                .filter(|id| set(read, "tickets").contains(*id) && !covered.contains(*id)),
-        )
-        .collect()
 }
 
 fn graph(scene: &Scene<'_>) -> AnyView {
@@ -830,50 +762,22 @@ fn page(served: &Served, target: &str) -> Reply {
     let named_view = param("view")
         .filter(|named| !named.contains('/'))
         .map_or_else(|| shown(&served.view), str::to_owned);
-    match (path, path.strip_prefix("/pane/")) {
-        ("/events" | "/mark.svg" | "/wui/praxis_islands.js" | "/wui/praxis_islands_bg.wasm", _) => {
-            raw(served, target)
-        }
-        ("/", _) => sheet(
-            served,
-            &named_view,
-            "tickets",
-            path,
-            &|scene| match param("q").filter(|text| !text.trim().is_empty()) {
-                Some(text) => found(scene, text),
-                None => Ok((
-                    "the board".to_owned(),
-                    board(scene, param("mine").and(scene.mine)),
-                )),
-            },
-        ),
-        ("/breakdown", _) => sheet(served, &named_view, "breakdown", path, &|scene| {
+    match path {
+        "/" => sheet(served, &named_view, "list", path, &|scene| {
+            found(scene, param("q").unwrap_or_default().trim())
+        }),
+        "/work" => sheet(served, &named_view, "work", path, &|scene| {
+            Ok((
+                "the board".to_owned(),
+                board(scene, param("mine").and(scene.mine)),
+            ))
+        }),
+        "/breakdown" => sheet(served, &named_view, "breakdown", path, &|scene| {
             Ok(("the breakdown".to_owned(), breakdown(scene)))
         }),
-        ("/graph", _) => sheet(served, &named_view, "graph", path, &|scene| {
+        "/log" => sheet(served, &named_view, "log", path, &|scene| {
             Ok(("the graph".to_owned(), graph(scene)))
         }),
-        (_, Some(name)) => {
-            let asked = decode(name.split('/').next().unwrap_or_default());
-            html(
-                now(served, &named_view, &Toggled::default()).and_then(|seen| {
-                    let read = named((*seen.read).clone(), &SETS)?;
-                    let drawn = pane(
-                        &Scene {
-                            read: &read,
-                            named_q: &encode(&named_view),
-                            mine: reader(served).map(|me| me.id.as_str()),
-                        },
-                        &asked,
-                    );
-                    Ok(Owner::new().with(|| drawn.to_html()))
-                }),
-            )
-        }
-        (_, None) => Reply::Page {
-            status: "404 Not Found",
-            kind: TEXT,
-            body: format!("praxis wui has no page {path} in the theme tracker\n").into_bytes(),
-        },
+        _ => raw(served, target),
     }
 }

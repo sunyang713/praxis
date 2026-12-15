@@ -75,7 +75,13 @@ header > .search { position: relative; flex: 0 1 280px; min-width: 16ch; margin-
 .found .hit { display: grid; }
 .found .hit .text { -webkit-line-clamp: 1; }
 
-body:not(.log) .tiles { display: none; }
+body:not(.log) .tiles, .tiles:not(:has(.tile)) { display: none; }
+.tree, .tree ul { list-style: none; }
+.tree { padding-left: 0; }
+.branch { display: grid; grid-template-columns: 18ch 6ch minmax(0, 1fr) auto; gap: 0 1ch; }
+.branch .text { -webkit-line-clamp: 1; }
+.tree .way { color: var(--faint); }
+@media (max-width: 900px) { .branch { grid-template-columns: minmax(0, 1fr); } }
 .tiles { overflow-x: auto; }
 .tile { position: relative; display: flex; gap: .5ch; align-items: baseline; cursor: pointer; }
 .tile .value { font-weight: 600; --regular: hidden; --bold: visible; }

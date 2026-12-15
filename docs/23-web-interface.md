@@ -2,7 +2,7 @@
 
 `praxis wui` serves a store to a web browser on this computer, and only reads: it writes no action to the log and changes no named view. Each page reads the store in one named view, and a change of trust that you make on a page lasts only in that page's address. The pages are a list of claims, a map of the whole graph through the log's history, a board of the work, the sources and their propositions, and the counts of a level. Every page but the last has two panes: its own drawing of the claims on the left, and on the right the claim in focus, in full. With `--theme tracker`, the pages are a tracker's instead: a board of tickets, a breakdown, and a graph, each beside the ticket in focus, in a tracker's words. Each page reads the store again within a second of a change.
 
-The header of every page links to the five pages: claims, sources, the graph, the work, and levels. A click on a claim stays on its page and puts the focus on the claim. Three links lead from one page to another:
+The header of every page links to the six renderings: the list, the sources, the graph, the board, the breakdown, and the levels. The list is the page of claims, and the board is the page of the work. A click on a claim stays on its page and puts the focus on the claim. Three links lead from one page to another:
 
 - A document on the sources page opens the page of that source.
 - "on the map" on a source's page opens the graph with the focus on the source.
@@ -60,12 +60,12 @@ Every page has the same header. It has a row of choices for each of four things,
 |---|---|---|
 | store | Each store that the command names | `store=NAME`, the store's folder name, or the shortest end of its path that tells it from another store of that name |
 | theme | `raw` and `tracker` | `theme=NAME` |
-| rendering | The theme's pages: with no theme, the claims, the sources, the graph, the work, and the levels | The path, such as `/work` |
+| rendering | The list `/`, the sources `/source`, the graph `/log`, the board `/work`, the breakdown `/breakdown`, and the levels `/levels`, each drawn by every theme | The path, such as `/work` |
 | named view | The files in `~/.config/praxis/views/`, and `default` | `view=NAME` |
 
 - A page whose address names no store shows the first one, and a page whose address names no theme shows the store in the theme that `--theme` gave it.
 - When the command names one store, the header shows the store's folder in place of the row.
-- A choice of another store keeps the rendering where the theme has it, and otherwise opens the theme's first rendering; so does a choice of another theme, which also keeps the trust that you changed.
+- The store, the theme, and the rendering are independent: any three make a page. A choice of another store keeps the theme and the rendering, and a choice of another theme keeps the store, the rendering, and the trust that you changed.
 - A choice of another theme, rendering, or named view keeps [the focus](#the-focus), and a choice of another store drops it, since a claim's number is one store's own.
 - A choice in a row loads a whole page. A click on a claim changes the right pane in place.
 - A page whose trust you changed shows "trust changed" in the row of named views.
@@ -178,7 +178,7 @@ To read a store as a tracker of work, run `praxis wui --theme tracker`. A ticket
 | Disputed | Contested |
 | Replaces | Revises |
 
-The tracker has three renderings. The board, `/`, sorts each ticket into one of five lanes, and each lane is a set of the view:
+The tracker draws the same renderings in its own words. The list, `/`, lists the tickets, and its search box finds tickets by their words. The sources and the levels are the pages with no theme, beside the tracker's pane. The board, `/work`, sorts each ticket into one of five lanes, and each lane is a set of the view:
 
 | Lane | The tickets in it |
 |---|---|
@@ -192,7 +192,7 @@ A card on the board shows the ticket's assignees, each marked âœ“ signed off, âœ
 
 The breakdown, `/breakdown`, lists each ticket above the tickets that it depends on, from the tickets that nothing needs down to the tickets that depend on nothing. Where a ticket has several claims that conclude it, the breakdown lists the premises of each under a line "Done when all of these are done".
 
-The board, the breakdown, and the graph show the same tickets in three arrangements. The graph, `/graph`, draws each ticket once, as the card that the board draws, under the tickets that it depends on, so the work reads from the top down toward the ticket that nothing else needs. Each ticket is at the place that it has on the graph page with no theme, and [the map moves](#moving-on-a-map) in the same way. A line runs from each ticket to the ticket that depends on it. A line is green from a ticket that is done, red from a ticket that failed, and gray otherwise. The line above the graph counts the tickets that are done, such as "10 of 16 done". A claim has no time in it, so the graph orders tickets by what depends on what and draws no dates.
+The board, the breakdown, and the graph show the same tickets in three arrangements. The graph, `/log`, draws each ticket once, as the card that the board draws, under the tickets that it depends on, so the work reads from the top down toward the ticket that nothing else needs. Each ticket is at the place that it has on the graph page with no theme, and [the map moves](#moving-on-a-map) in the same way. A line runs from each ticket to the ticket that depends on it. A line is green from a ticket that is done, red from a ticket that failed, and gray otherwise. The line above the graph counts the tickets that are done, such as "10 of 16 done". A claim has no time in it, so the graph orders tickets by what depends on what and draws no dates.
 
 A click on a ticket in any of the three puts [the focus](#the-focus) on it and keeps the rendering. The right pane shows the ticket in focus: its whole statement, its assignees, the tickets that it depends on and that it is needed for, its conflicts, the tickets that it replaces and that replace it, and its history, in which an action that does not count in the named view is marked so.
 
