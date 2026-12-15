@@ -80,7 +80,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
          progress, Failed, and Done; the breakdown lists each ticket above the tickets that it \
          depends on; the graph draws each ticket to the right of the tickets that it depends \
          on, with a line from each of them, and counts the done tickets of each group of \
-         tickets that depend on one another; and a ticket's page lists its assignees, what it depends on, what it is \
+         tickets that depend on one another; and the pane at the right shows the ticket in focus with its assignees, what it depends on, what it is \
          needed for, its conflicts, and its history.\n\n  \
          praxis wui\n\n\
          Each count and each list of linked claims is a query, and the page shows the query \

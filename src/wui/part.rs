@@ -154,10 +154,6 @@ pub fn to(target: String) -> String {
     }
 }
 
-pub fn link(href: String, label: &str) -> AnyView {
-    view! { <a href=to(href)>{visible(label)}</a> }.into_any()
-}
-
 pub fn joined(items: Vec<AnyView>, mark: &'static str) -> Vec<AnyView> {
     items
         .into_iter()

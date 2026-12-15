@@ -44,7 +44,7 @@ pub fn on(label: &str) -> String {
 
 pub fn claim(id: &str, label: &str) -> AnyView {
     view! {
-        <a href=on(label) data-claim data-key=id.to_owned()>
+        <a class="ref" href=on(label) data-claim data-key=id.to_owned()>
             {visible(label)}
         </a>
     }

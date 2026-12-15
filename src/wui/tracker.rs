@@ -1,4 +1,4 @@
-use super::part::{badge, joined, link, said, to, visible};
+use super::part::{badge, joined, said, to, visible};
 use super::{
     Page, Reply, Served, TEXT, Theme, Toggled, Word, decode, encode, html, named, now, parsed, raw,
     reader, shell, shown,
@@ -195,11 +195,7 @@ fn signed(read: &View, pair: &(String, String)) -> Word {
 }
 
 fn href(scene: &Scene<'_>, id: &str) -> String {
-    format!(
-        "/ticket/{}?view={}",
-        encode(&crate::label(scene.read, id)),
-        scene.named_q
-    )
+    super::focus::on(&crate::label(scene.read, id))
 }
 
 fn who(scene: &Scene<'_>, machine: &str) -> AnyView {
@@ -239,7 +235,7 @@ fn chips(scene: &Scene<'_>, id: &str) -> Vec<AnyView> {
 
 fn row(scene: &Scene<'_>, id: &str) -> AnyView {
     view! {
-        <a class="item" href=to(href(scene, id))>
+        <a class="item" href=href(scene, id) data-claim data-key=id.to_owned()>
             <span class="head">
                 <span class="px">{crate::label(scene.read, id)}</span>
                 {badge(status(scene.read, id))}
@@ -263,22 +259,22 @@ fn card(scene: &Scene<'_>, id: &str) -> AnyView {
                         .is_some_and(|entry| entry.premises.contains(*part))
                 })
         })
-        .map(|part| link(href(scene, part), &crate::label(read, part)))
+        .map(|part| super::focus::claim(part, &crate::label(read, part)))
         .collect();
     let waits = (!blockers.is_empty())
         .then(|| view! { <p class="waits">"blocked by "{joined(blockers, ", ")}</p> });
     view! {
-        <article class="job">
+        <article class="job" data-key=id.to_owned()>
             <div class="head">
                 <span class="flags">
-                    <a class="px" href=to(href(scene, id))>
+                    <a class="px" href=href(scene, id) data-claim>
                         {crate::label(read, id)}
                     </a>
                     {badge(status(read, id))}
                 </span>
                 <span class="machines">{chips(scene, id)}</span>
             </div>
-            <a class="text" href=to(href(scene, id))>
+            <a class="text" href=href(scene, id) data-claim>
                 {said(read, id)}
             </a>
             {waits}
@@ -389,10 +385,10 @@ fn branch(scene: &Scene<'_>, id: &str, above: &[&str]) -> AnyView {
     };
     view! {
         <li>
-            <div class="branch">
-                {badge(status(read, id))} <a class="px" href=to(href(scene, id))>
+            <div class="branch" data-key=id.to_owned()>
+                {badge(status(read, id))} <a class="px" href=href(scene, id) data-claim>
                     {crate::label(read, id)}
-                </a> <a class="text" href=to(href(scene, id))>
+                </a> <a class="text" href=href(scene, id) data-claim>
                     {said(read, id)}
                 </a> <span class="flags">{chips(scene, id)}{flags(read, id)}</span>
             </div>
@@ -403,7 +399,6 @@ fn branch(scene: &Scene<'_>, id: &str, above: &[&str]) -> AnyView {
 }
 
 fn breakdown(scene: &Scene<'_>) -> AnyView {
-    let read = scene.read;
     let trees: Vec<AnyView> = heads(scene.read)
         .into_iter()
         .map(|id| branch(scene, id, &[]))
@@ -441,7 +436,7 @@ fn found(scene: &Scene<'_>, text: &str) -> Drawn {
     ))
 }
 
-fn ticket(scene: &Scene<'_>, name: &str) -> Drawn {
+fn ticket(scene: &Scene<'_>, name: &str) -> Result<AnyView, Box<dyn Error>> {
     let read = scene.read;
     let id = crate::named(read, name)?;
     let label = crate::label(read, &id);
@@ -587,7 +582,7 @@ fn ticket(scene: &Scene<'_>, name: &str) -> Drawn {
                 } => (
                     "↻",
                     view! {
-                        {link(href(scene, revision), &crate::label(read, revision))}
+                        {super::focus::claim(revision, &crate::label(read, revision))}
                         " was written to replace it"
                     }
                     .into_any(),
@@ -598,11 +593,24 @@ fn ticket(scene: &Scene<'_>, name: &str) -> Drawn {
                 } => ("↻", "an assignee was replaced".into_any()),
                 Type::Withdraw { .. } => ("⨯", "an assignment was withdrawn".into_any()),
             };
+            let trusted = read.keys.contains(&action.key);
+            let counts = match &action.r#type {
+                Type::Claim { .. } => true,
+                Type::Sign { machine, .. } | Type::Assign { machine, .. } => {
+                    trusted && read.machines.contains(machine)
+                }
+                Type::Revise { .. } | Type::Withdraw { .. } => trusted,
+            };
+            let (class, aside) = if counts {
+                ("act", None)
+            } else {
+                ("act foreign", Some(" · does not count in the named view"))
+            };
             view! {
-                <div class="act">
+                <div class=class>
                     <span class="n">{index + 1}</span>
                     <i>{icon}</i>
-                    <span class="said">{told}</span>
+                    <span class="said">{told}{aside}</span>
                 </div>
             }
             .into_any()
@@ -613,51 +621,44 @@ fn ticket(scene: &Scene<'_>, name: &str) -> Drawn {
     } else {
         depends.into_any()
     };
-    Ok((
-        format!("{label} {}", said(read, &id)),
-        view! {
-            <nav class="trail">
-                <a href=to(format!("/?view={}", scene.named_q))>"Board"</a>
-                " › "
-                <b>{label.clone()}</b>
-            </nav>
-            <div class="issue">
-                <section>
-                    <div class="head">
-                        <h1 class="px">{label}</h1>
-                        {badge(status(read, &id))}
-                        {flags(read, &id)}
-                    </div>
-                    <p class="stated">{stated}</p>
-                    <h3>"Depends on"</h3>
-                    {depending}
-                    <h3>"Needed for"</h3>
-                    {listed(needed)}
-                    {section("Conflicts", conflicts)}
-                    {section("Replaces", earlier)}
-                    {section("Replaced by", later)}
-                    <h3>"History"</h3>
-                    <div class="acts">{history}</div>
-                </section>
-                <aside class="fields">
-                    <h3>"Assignees"</h3>
-                    {if people.is_empty() {
-                        view! { <p>"None."</p> }.into_any()
-                    } else {
-                        view! { <ul class="people">{people}</ul> }.into_any()
-                    }}
-                    <h3>"Details"</h3>
-                    <dl class="details">
-                        <dt>"Id"</dt>
-                        <dd>
-                            <code>{id.clone()}</code>
-                        </dd>
-                    </dl>
-                </aside>
+    let (tone, ..) = status(read, &id);
+    Ok(view! {
+        <section class=format!("focus {tone}") data-key=id.clone() data-asked=name.to_owned()>
+            <div class="title">
+                <b class="px">{label}</b>
+                {badge(status(read, &id))}
+                {flags(read, &id)}
             </div>
-        }
-        .into_any(),
-    ))
+            <p class="stated">{stated}</p>
+            <h3>"Assignees"</h3>
+            {if people.is_empty() {
+                view! { <p>"None."</p> }.into_any()
+            } else {
+                view! { <ul class="people">{people}</ul> }.into_any()
+            }}
+            <h3>"Depends on"</h3>
+            {depending}
+            <h3>"Needed for"</h3>
+            {listed(needed)}
+            {section("Conflicts", conflicts)}
+            {section("Replaces", earlier)}
+            {section("Replaced by", later)}
+            <details class="drawer">
+                <summary>"History"</summary>
+                <div class="acts">{history}</div>
+            </details>
+            <details class="drawer">
+                <summary>"Details"</summary>
+                <dl class="details">
+                    <dt>"Id"</dt>
+                    <dd>
+                        <code>{id.clone()}</code>
+                    </dd>
+                </dl>
+            </details>
+        </section>
+    }
+    .into_any())
 }
 
 fn sheet(
@@ -670,11 +671,12 @@ fn sheet(
     html(
         now(served, named_view, &Toggled::default()).and_then(|seen| {
             let read = named((*seen.read).clone(), &SETS)?;
-            let (title, body) = draw(&Scene {
+            let scene = Scene {
                 read: &read,
                 named_q: &encode(named_view),
                 mine: reader(served).map(|me| me.id.as_str()),
-            })?;
+            };
+            let (title, body) = draw(&scene)?;
             let sets: Vec<AnyView> = std::iter::once(("ticket", "tickets"))
                 .chain(LANES.iter().map(|(lane, (_, _, title))| (*title, *lane)))
                 .map(|(word, name)| {
@@ -708,16 +710,25 @@ fn sheet(
                     keep: "",
                     toggled: &Toggled::default(),
                     title,
-                    body: view! {
-                        {body}
-                        <details class="words">
-                            <summary>
-                                "The tracker's words, and the word of Praxis that each stands for"
-                            </summary>
-                            <dl class="glossary">{sets}{words}</dl>
-                        </details>
-                    }
-                    .into_any(),
+                    body: super::focus::beside(
+                        view! {
+                            {body}
+                            <details class="words">
+                                <summary>
+                                    "The tracker's words, and the word of Praxis that each stands for"
+                                </summary>
+                                <dl class="glossary">{sets}{words}</dl>
+                            </details>
+                        }
+                        .into_any(),
+                        served
+                            .chosen
+                            .iter()
+                            .find(|(name, _)| *name == "focus")
+                            .map(|(_, asked)| pane(&scene, asked)),
+                        "No ticket is in focus. Click a ticket to read it here in full.",
+                        ().into_any(),
+                    ),
                     address: &|other| format!("{address}?view={}", encode(other)),
                 },
             )
@@ -867,7 +878,7 @@ fn chart(scene: &Scene<'_>, group: &BTreeSet<String>, tops: &[&String]) -> AnyVi
         .iter()
         .map(|top| {
             view! {
-                <a class="px" href=to(href(scene, top))>
+                <a class="px" href=href(scene, top) data-claim>
                     {crate::label(read, top)}
                 </a>
                 <span>{said(read, top)}</span>
@@ -972,6 +983,17 @@ fn graph(scene: &Scene<'_>) -> AnyView {
     .into_any()
 }
 
+fn pane(scene: &Scene<'_>, asked: &str) -> AnyView {
+    ticket(scene, asked).unwrap_or_else(|e| {
+        view! {
+            <section class="focus" data-asked=asked.to_owned()>
+                <p class="note">{visible(&e.to_string())}</p>
+            </section>
+        }
+        .into_any()
+    })
+}
+
 fn page(served: &Served, target: &str) -> Reply {
     let (path, params) = parsed(target);
     let param = |name: &str| {
@@ -983,7 +1005,7 @@ fn page(served: &Served, target: &str) -> Reply {
     let named_view = param("view")
         .filter(|named| !named.contains('/'))
         .map_or_else(|| shown(&served.view), str::to_owned);
-    match (path, path.strip_prefix("/ticket/")) {
+    match (path, path.strip_prefix("/pane/")) {
         ("/events" | "/mark.svg" | "/wui/praxis_islands.js" | "/wui/praxis_islands_bg.wasm", _) => {
             raw(served, target)
         }
@@ -1006,9 +1028,23 @@ fn page(served: &Served, target: &str) -> Reply {
         ("/graph", _) => sheet(served, &named_view, "graph", path, &|scene| {
             Ok(("the graph".to_owned(), graph(scene)))
         }),
-        (_, Some(name)) => sheet(served, &named_view, "ticket", path, &|scene| {
-            ticket(scene, &decode(name))
-        }),
+        (_, Some(name)) => {
+            let asked = decode(name.split('/').next().unwrap_or_default());
+            html(
+                now(served, &named_view, &Toggled::default()).and_then(|seen| {
+                    let read = named((*seen.read).clone(), &SETS)?;
+                    let drawn = pane(
+                        &Scene {
+                            read: &read,
+                            named_q: &encode(&named_view),
+                            mine: reader(served).map(|me| me.id.as_str()),
+                        },
+                        &asked,
+                    );
+                    Ok(Owner::new().with(|| drawn.to_html()))
+                }),
+            )
+        }
         (_, None) => Reply::Page {
             status: "404 Not Found",
             kind: TEXT,

@@ -123,6 +123,9 @@ body.log .canvas { flex: 1 1 0; min-height: 0; }
 .inspector > .nofocus { margin-top: 0; }
 .inspector > .action { margin-top: var(--u); padding-top: var(--u); box-shadow: inset 0 1px var(--rule); }
 .inspector .statement { white-space: pre-wrap; }
+.inspector .items { gap: var(--u); }
+.inspector .item { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
+.inspector .item .text { -webkit-line-clamp: 2; }
 .folded > summary { margin-top: var(--u); font-weight: 400; cursor: pointer; }
 .folded > .rows { margin-top: var(--u); }
 .inspector h3, .inspector .drawer > summary, .links h4 { margin-top: var(--u); }
@@ -197,6 +200,7 @@ body.log .line.tie { marker-end: none; }
 .plane.picking .spot.picked { z-index: 2; outline: 2px solid var(--tone, var(--ink)); outline-offset: 2px; }
 .plane.far.picking .spot.picked { transform: scale(calc(.7 / var(--s))); }
 .drawing [data-key].focus, .drawing [data-key].focus:hover { box-shadow: inset 0 0 0 2px var(--ink); }
+.drawing .ref.focus, .drawing .ref.focus:hover { box-shadow: none; font-weight: 600; }
 .plane .spot.focus, .plane .spot.focus:hover { z-index: 2; visibility: visible; box-shadow: inset 0 0 0 calc(2px / var(--s, 1)) var(--ink); }
 .plane.far.dense .spot.focus { box-shadow: inset 0 0 0 calc(2px / .45) var(--ink); }
 .peek { position: absolute; z-index: 6; max-width: 320px; padding: var(--u); background: var(--surface); box-shadow: inset 0 0 0 1px var(--rule); pointer-events: none; }

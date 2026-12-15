@@ -558,8 +558,8 @@ fn a_themes_sheet_arranges_and_declares_no_type_colour_or_line() {
         "the tracker's sheet is in the language of arrangement"
     );
     assert!(
-        tracker.contains(".issue"),
-        "the tracker's sheet arranges a ticket's page: {tracker}"
+        tracker.contains(".branch"),
+        "the tracker's sheet arranges the breakdown: {tracker}"
     );
     assert_eq!(
         sheet(page(&made, "/")),
@@ -632,7 +632,7 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
         assert!(ran.status.success(), "praxis {args:?}: {ran:?}");
     });
     let board = themed(&made, "/");
-    let ticket = |n: usize| format!("href=\"/ticket/px-{n}?view=default\"");
+    let ticket = |n: usize| format!("href=\"?focus=px-{n}\" data-claim");
     [("done", 2), ("blocked", 1), ("to-do", 3)]
         .iter()
         .for_each(|(set, n)| {
@@ -672,20 +672,39 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
             && !board.contains("the graph"),
         "the tabs are the tracker's own: {board}"
     );
-    let launch = themed(&made, "/ticket/px-1");
+    let launch = themed(&made, "/pane/px-1");
     assert!(
         launch.contains("Depends on")
             && launch.contains(&ticket(2))
             && launch.contains(&ticket(3))
-            && launch.contains("Blocked"),
-        "a ticket's page lists the tickets that it depends on: {launch}"
+            && launch.contains("Blocked")
+            && !launch.contains("<header"),
+        "a ticket in full lists the tickets that it depends on, and is a part of a page: {launch}"
     );
-    let domain = themed(&made, "/ticket/px-2");
+    let domain = themed(&made, "/pane/px-2");
     assert!(
         domain.contains("Needed for")
             && domain.contains(&ticket(1))
-            && domain.contains("signed off by "),
-        "a ticket's page lists what it is needed for and who signed it off: {domain}"
+            && domain.contains("signed off by ")
+            && !domain.contains("does not count"),
+        "a ticket in full lists what it is needed for and who signed it off: {domain}"
+    );
+    let focused = themed(&made, "/breakdown?focus=px-2");
+    assert!(
+        focused.contains(r#"data-asked="px-2""#)
+            && focused.contains("Needed for")
+            && focused.contains(r#"href="/graph?view=default&amp;focus=px-2""#),
+        "a page whose address names a focus shows that ticket in full beside its drawing, and a choice of another rendering keeps the focus: {focused}"
+    );
+    let gone = ran(
+        &made,
+        "praxis",
+        &["wui", "--theme", "tracker", "--page", "/ticket/px-1"],
+    );
+    assert_eq!(
+        gone.status.code(),
+        Some(1),
+        "a ticket has no page of its own: {gone:?}"
     );
     let breakdown = themed(&made, "/breakdown");
     assert!(
@@ -706,7 +725,7 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
         );
     });
     let cards = |page: &str| -> Vec<String> {
-        page.split("<article class=\"job\">")
+        page.split(" class=\"job\">")
             .skip(1)
             .filter_map(|rest| rest.split_once("</article>"))
             .map(|(card, _)| card.to_owned())
@@ -976,8 +995,8 @@ fn praxis_wui_site_writes_each_store_in_the_theme_named_for_it() {
         |file: PathBuf| std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{file:?}: {e}"));
     let board = read(pages.join("index.html"));
     assert!(
-        board.contains("The team blog is launched.") && board.contains("href=\"ticket/px-1/\""),
-        "the board lists the example's tickets, each with a link to its page: {board}"
+        board.contains("The team blog is launched.") && board.contains("href=\"?focus=px-1\""),
+        "the board lists the example's tickets, each with a link that puts the focus on it: {board}"
     );
     assert!(
         !board.contains("class=\"search\"") && !board.contains("Only your tickets"),
@@ -993,7 +1012,7 @@ fn praxis_wui_site_writes_each_store_in_the_theme_named_for_it() {
     );
     [
         pages.join("breakdown").join("index.html"),
-        pages.join("ticket").join("px-1").join("index.html"),
+        pages.join("pane").join("px-1").join("index.html"),
     ]
     .iter()
     .for_each(|file| assert!(file.is_file(), "{file:?} is written"));
