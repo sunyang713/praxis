@@ -1,8 +1,7 @@
-use super::part::{badge, joined, said, to, visible};
+use super::part::{badge, joined, said, visible};
 use super::tree::{parts, rules};
 use super::{
-    Page, Reply, Served, TEXT, Theme, Toggled, Word, decode, encode, html, named, now, parsed, raw,
-    reader, shell, shown,
+    Page, Reply, Served, Theme, Toggled, Word, encode, html, now, parsed, raw, reader, shell, shown,
 };
 use leptos::prelude::*;
 use praxis_core::{Exit, Line, Type, View};
@@ -109,7 +108,6 @@ pub const THEME: Theme = Theme {
     told: |read, action, ticket| {
         let scene = Scene {
             read,
-            named_q: "",
             mine: None,
         };
         let tickets = |ids: &[&String]| joined(ids.iter().map(|id| ticket(id)).collect(), ", ");
@@ -185,7 +183,6 @@ pub const THEME: Theme = Theme {
         card(
             &Scene {
                 read,
-                named_q: "",
                 mine,
             },
             id,
@@ -195,7 +192,6 @@ pub const THEME: Theme = Theme {
         pane(
             &Scene {
                 read,
-                named_q: &encode(scene.named_view),
                 mine: scene.me,
             },
             asked,
@@ -377,7 +373,6 @@ static NONE: BTreeSet<String> = BTreeSet::new();
 
 struct Scene<'a> {
     read: &'a View,
-    named_q: &'a str,
     mine: Option<&'a str>,
 }
 
@@ -808,7 +803,6 @@ fn sheet(
         now(served, named_view, &Toggled::default()).and_then(|seen| {
             let scene = Scene {
                 read: &seen.read,
-                named_q: &encode(named_view),
                 mine: reader(served).map(|me| me.id.as_str()),
             };
             let (title, body) = draw(&scene)?;

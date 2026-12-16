@@ -29,7 +29,6 @@ const TOUCHED: [&str; 4] = ["header .named-views", ".tiles", ".inspector", ".scr
 
 #[derive(Clone, Copy, Debug)]
 pub enum Entry {
-    Push,
     Replace,
 }
 
@@ -404,7 +403,6 @@ async fn visit(state: State, url: &str, entry: Entry) -> Done {
     state.spread.set(String::new());
     let history = window().history()?;
     match entry {
-        Entry::Push => history.push_state_with_url(&JsValue::NULL, "", Some(url)),
         Entry::Replace => history.replace_state_with_url(&JsValue::NULL, "", Some(url)),
     }?;
     let arrived = all(&plane, ".spot");
