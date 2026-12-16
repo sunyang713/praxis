@@ -9,14 +9,6 @@ CARGO := cargo --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$(
 
 programs = entails git-commit git-entails oracle solver what-if level propagate-claim propagate-revise
 
-GATE_TARGETS := check stage
-GATE_STAGE := stage
-check.reads := .
-check.writes := target/release/praxis target/release/praxis.1 $(addprefix target/release/,$(programs))
-stage.reads := Makefile machines skills
-stage.writes := target/stage
-stage.needs := check
-
 all: wui
 	$(CARGO) build --release --locked --workspace
 	target/release/praxis help --roff > target/release/praxis.1
@@ -37,25 +29,18 @@ site: all
 	target/release/site target/site $(SOURCE) docs/README.md docs/[0-9]*.md SPEC.md
 	target/release/praxis wui --site target/site/stores --view $(VIEW) $(addprefix --store ,$(STORES))
 
-define install-files
-mkdir -p $(DESTDIR)$(bindir) $(DESTDIR)$(libexecdir)/praxis $(DESTDIR)$(datarootdir)/praxis/git $(DESTDIR)$(datarootdir)/man/man1
-$(INSTALL) $(addprefix target/release/,$(programs)) $(DESTDIR)$(libexecdir)/praxis
-$(INSTALL) machines/git/reference-transaction $(DESTDIR)$(datarootdir)/praxis/git/reference-transaction
-cp -R skills $(DESTDIR)$(datarootdir)/praxis
-$(INSTALL) -m 644 target/release/praxis.1 $(DESTDIR)$(datarootdir)/man/man1/praxis.1
-$(INSTALL) target/release/praxis $(DESTDIR)$(bindir)/praxis
-endef
-
 install: all
-	$(install-files)
-
-stage: override DESTDIR = $(CURDIR)/target/stage
-stage: override prefix = $(HOME)/workspace
-stage:
-	rm -rf $(DESTDIR)
-	$(install-files)
-	mkdir -p $(DESTDIR)$(prefix)/.claude
+	mkdir -p $(DESTDIR)$(bindir) $(DESTDIR)$(libexecdir)/praxis $(DESTDIR)$(datarootdir)/praxis/git $(DESTDIR)$(datarootdir)/man/man1 $(DESTDIR)$(prefix)/.claude
+	$(INSTALL) $(addprefix target/release/,$(programs)) $(DESTDIR)$(libexecdir)/praxis
+	$(INSTALL) machines/git/reference-transaction $(DESTDIR)$(datarootdir)/praxis/git/reference-transaction
+	cp -R skills $(DESTDIR)$(datarootdir)/praxis
 	cp -R skills $(DESTDIR)$(prefix)/.claude
+	$(INSTALL) -m 644 target/release/praxis.1 $(DESTDIR)$(datarootdir)/man/man1/praxis.1
+	$(INSTALL) target/release/praxis $(DESTDIR)$(bindir)/praxis
+
+installcheck:
+	$(DESTDIR)$(bindir)/praxis help > /dev/null
+	$(foreach program,$(programs),test -x $(DESTDIR)$(libexecdir)/praxis/$(program) &&) test -f $(DESTDIR)$(datarootdir)/man/man1/praxis.1
 
 uninstall:
 	rm -f $(DESTDIR)$(bindir)/praxis $(DESTDIR)$(datarootdir)/man/man1/praxis.1
@@ -69,4 +54,4 @@ toolchain:
 	@$(CARGO) nextest --version
 	@rustc -vV
 
-.PHONY: all wui check site install stage uninstall clean toolchain
+.PHONY: all wui check site install installcheck uninstall clean toolchain
