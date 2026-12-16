@@ -1,6 +1,6 @@
 # Praxis's documentation
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../brand/hero-dark.svg"><img src="../brand/hero.svg" alt="Praxis: the language of knowledge and work"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../brand/hero-animated-dark.svg"><img src="../brand/hero-animated.svg" alt="Praxis: the language of knowledge and work"></picture>
 
 Praxis is the language of knowledge and work. You write what you know, or want to know, as claims, and a claim is accepted when a machine that you trust proves it, or when it is derived from claims that are accepted; a claim that is not accepted is work to do. To start with Claude Code, read [A first session](01-first-session.md), and to start with the command line, read [A first store](03-first-store.md).
 
