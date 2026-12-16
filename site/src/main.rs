@@ -95,6 +95,50 @@ fn linked(files: &[String], source: &str, file: &str, link: &str) -> String {
     }
 }
 
+fn heading(events: &[Event], from: usize) -> String {
+    events
+        .iter()
+        .skip(from)
+        .take_while(|event| !matches!(event, Event::End(TagEnd::Heading(_))))
+        .filter_map(|event| match event {
+            Event::Text(text) | Event::Code(text) => Some(text.to_string()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn sections(files: &[String], index: &str, text: &str) -> Vec<(String, Vec<String>)> {
+    let events: Vec<Event> = Parser::new_ext(text, Options::ENABLE_TABLES).collect();
+    events
+        .iter()
+        .enumerate()
+        .fold(
+            Vec::new(),
+            |sections: Vec<(String, Vec<String>)>, (at, event)| match event {
+                Event::Start(Tag::Heading {
+                    level: HeadingLevel::H2,
+                    ..
+                }) => [sections, vec![(heading(&events, at + 1), Vec::new())]].concat(),
+                Event::Start(Tag::Link { dest_url, .. }) => {
+                    let target = within(index, dest_url.split('#').next().unwrap_or_default());
+                    let listed = sections.iter().any(|(_, pages)| pages.contains(&target));
+                    match sections.split_last() {
+                        Some(((title, pages), before)) if files.contains(&target) && !listed => [
+                            before.to_vec(),
+                            vec![(title.clone(), [pages.clone(), vec![target]].concat())],
+                        ]
+                        .concat(),
+                        _ => sections,
+                    }
+                }
+                _ => sections,
+            },
+        )
+        .into_iter()
+        .filter(|(_, pages)| !pages.is_empty())
+        .collect()
+}
+
 fn rendered(
     files: &[String],
     source: &str,
@@ -103,17 +147,6 @@ fn rendered(
 ) -> Result<(String, String), String> {
     let events: Vec<Event> =
         Parser::new_ext(text, Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH).collect();
-    let said = |from: usize| -> String {
-        events
-            .iter()
-            .skip(from)
-            .take_while(|event| !matches!(event, Event::End(TagEnd::Heading(_))))
-            .filter_map(|event| match event {
-                Event::Text(text) | Event::Code(text) => Some(text.to_string()),
-                _ => None,
-            })
-            .collect()
-    };
     let cell = |at: usize| -> &'static str {
         events
             .iter()
@@ -137,7 +170,7 @@ fn rendered(
                 })
             )
         })
-        .map_or_else(|| file.to_owned(), |at| said(at + 1));
+        .map_or_else(|| file.to_owned(), |at| heading(&events, at + 1));
     let figures = events
         .iter()
         .enumerate()
@@ -194,7 +227,7 @@ fn rendered(
             Event::Start(tag) => match tag {
                 Tag::Paragraph => "<p>".to_owned(),
                 Tag::Heading { level, .. } => {
-                    format!("<{level} id=\"{}\">", escaped(&slug(&said(at + 1))))
+                    format!("<{level} id=\"{}\">", escaped(&slug(&heading(&events, at + 1))))
                 }
                 Tag::BlockQuote(_) => "<blockquote>".to_owned(),
                 Tag::CodeBlock(CodeBlockKind::Fenced(language)) if !language.is_empty() => {
@@ -313,6 +346,13 @@ fn main() -> ExitCode {
                 },
             )
             .collect::<Result<Vec<_>, _>>()?;
+        let outline = files
+            .first()
+            .map(|index| {
+                std::fs::read_to_string(index).map(|text| sections(files, index, &text))
+            })
+            .transpose()?
+            .unwrap_or_default();
         read.iter().enumerate().try_for_each(
             |(at, (file, title, body))| -> Result<(), Box<dyn Error>> {
                 let turn = |rel: &str, found: Option<&(&String, String, String)>| {
@@ -324,16 +364,36 @@ fn main() -> ExitCode {
                         )
                     })
                 };
-                let side: String = read
+                let link = |to: &String| -> String {
+                    read.iter()
+                        .find(|(from, _, _)| *from == to)
+                        .map_or_else(String::new, |(_, title, _)| {
+                            format!(
+                                "<a{} href=\"{}\">{}</a>",
+                                if to == *file { " class=\"on\"" } else { "" },
+                                escaped(&route(file, to)),
+                                escaped(title)
+                            )
+                        })
+                };
+                let side: String = files
                     .iter()
-                    .map(|(to, title, _)| {
+                    .take(1)
+                    .map(link)
+                    .chain(outline.iter().map(|(title, pages)| {
                         format!(
-                            "<a{} href=\"{}\">{}</a>",
-                            if to == file { " class=\"on\"" } else { "" },
-                            escaped(&route(file, to)),
-                            escaped(title)
+                            "<p class=\"part\">{}</p>{}",
+                            escaped(title),
+                            pages.iter().map(link).collect::<String>()
                         )
-                    })
+                    }))
+                    .chain(
+                        files
+                            .iter()
+                            .skip(1)
+                            .filter(|to| !outline.iter().any(|(_, pages)| pages.contains(to)))
+                            .map(link),
+                    )
                     .collect();
                 let folders = place(file);
                 let into = folders

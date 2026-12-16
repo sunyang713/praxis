@@ -5,6 +5,7 @@ article { display: grid; gap: var(--u); align-content: start; }
 .side a { color: var(--faint); }
 .side a:hover, .side a.on { color: var(--ink); }
 .side a.on { font-weight: 600; }
+.side .part { color: var(--ink); font-weight: 600; padding-top: calc(var(--u) / 2); }
 .turn { display: flex; justify-content: space-between; gap: var(--u); padding-top: var(--u); box-shadow: inset 0 1px var(--rule); }
 .turn a[rel="prev"]::before { content: "← "; }
 .turn a[rel="next"] { margin-left: auto; text-align: right; }
