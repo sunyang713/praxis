@@ -262,7 +262,9 @@ pub const OPTIONS: [(&str, &str); 4] = [
     (
         "--port PORT",
         "The command listens on that port of 127.0.0.1. Without this option the system picks a \
-         free port, and the command prints the address.",
+         free port, and the command prints the address. When the command's standard input is a \
+         listening socket, TCP or Unix, as inetd gives a server in its wait mode, the command \
+         serves on that socket in place of a port of its own, and prints that socket's address.",
     ),
 ];
 

@@ -314,6 +314,58 @@ fn praxis_wui_site_writes_a_file_for_each_page_that_a_page_links_to() {
 }
 
 #[test]
+fn praxis_wui_serves_on_the_listening_socket_that_is_its_standard_input() {
+    let made = scratch("praxis-wui-socket", &std::env::var_os("PATH").unwrap());
+    assert!(ran(&made, "praxis", &["init"]).status.success());
+    assert!(
+        ran(&made, "praxis", &["claim", "Deploys run only on weekdays"])
+            .status
+            .success()
+    );
+    let path = made.home.join("s");
+    let listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+    let mut served = Command::new(made.release.join("praxis"))
+        .arg("wui")
+        .current_dir(&made.home)
+        .env("HOME", &made.home)
+        .env("PATH", &made.path)
+        .stdin(std::process::Stdio::from(std::os::fd::OwnedFd::from(
+            listener,
+        )))
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let printed = served.stdout.take().map(|out| {
+        std::io::BufRead::lines(std::io::BufReader::new(out))
+            .next()
+            .transpose()
+    });
+    let fetched = std::os::unix::net::UnixStream::connect(&path).and_then(|stream| {
+        std::io::Write::write_all(
+            &mut { &stream },
+            b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n",
+        )?;
+        let mut page = String::new();
+        std::io::Read::read_to_string(&mut { &stream }, &mut page).map(|_| page)
+    });
+    served.kill().unwrap();
+    served.wait().unwrap();
+    let printed = printed.unwrap().unwrap().unwrap();
+    let page = fetched.unwrap();
+    assert!(
+        printed.ends_with(&format!(
+            " at http://localhost/ through the socket {}",
+            path.display()
+        )),
+        "the command prints the address of the socket that it was given: {printed}"
+    );
+    assert!(
+        page.starts_with("HTTP/1.1 200 OK") && page.contains("Deploys run only on weekdays"),
+        "the command serves a page on the socket that it was given: {page}"
+    );
+}
+
+#[test]
 fn praxis_wui_page_fails_on_a_page_it_does_not_have() {
     let made = scratch("praxis-wui-missing", &std::env::var_os("PATH").unwrap());
     assert!(ran(&made, "praxis", &["init"]).status.success());
