@@ -19,7 +19,7 @@ praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--pag
 | none | Serves the nearest folder, from the current folder up, that contains `.praxis/praxis.db`, and otherwise your home folder |
 | `--store DIR` | Serves the store in DIR; repeat it to serve several stores |
 | `--key FILE` | Names your key, which decides "your machine", "your key", and "waiting for you"; without it, the first key in `~/.ssh` that [the terminal interface](22-terminal-interface.md#starting) also uses |
-| `--port PORT` | Serves every store at PORT; without it, the system chooses a free port; when the standard input is a listening socket, TCP or Unix, the command serves on that socket in its place |
+| `--port PORT` | Serves every store at PORT; without it, the system chooses a free port; when the standard input is a connected socket, TCP or Unix, as tcpserver gives a server, the command answers that one connection, binds no port, prints no address, and exits |
 | `--page TARGET` | Prints the page at TARGET, such as `/log?focus=px-3` or `/?store=tracker&theme=tracker`, and serves nothing; exits 1 when the page, the store, or the theme does not exist |
 | `--site DIR` | Writes the pages of every store to DIR as files, and serves nothing; [A static site](#a-static-site) describes the files |
 | `--view NAME` or `--view FILE` | Shows a page whose address names no named view in the view passed; a value with a `/`, such as `./view`, is the view's file, with a line `machine <hash>` for each machine and `key <id>` for each key, and the pages name the view by the file's name |

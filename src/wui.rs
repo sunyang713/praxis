@@ -22,9 +22,8 @@ use std::collections::BTreeSet;
 use std::env;
 use std::error::Error;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpListener;
+use std::net::{TcpListener, TcpStream};
 use std::os::fd::{AsFd, AsRawFd, OwnedFd};
-use std::os::unix::net::UnixListener;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -394,57 +393,26 @@ pub fn main(args: &[String]) -> ExitCode {
                 Err(e) => Err(format!("{target}: {e}").into()),
             };
         }
-        let listening = match given()? {
-            Some(listening) => listening,
-            None => Listening::Tcp(TcpListener::bind(("127.0.0.1", first))?),
-        };
-        let (hosts, origin, through) = match &listening {
-            Listening::Tcp(listener) => {
-                let address = listener.local_addr()?;
-                (
-                    [address.to_string(), format!("localhost:{}", address.port())],
-                    format!("http://{address}"),
-                    String::new(),
-                )
-            }
-            Listening::Unix(listener) => {
-                let path = listener
-                    .local_addr()?
-                    .as_pathname()
-                    .ok_or("standard input: a Unix socket with no path; give one bound to a path")?
-                    .display()
-                    .to_string();
-                (
-                    ["localhost".to_owned(), "localhost".to_owned()],
-                    "http://localhost".to_owned(),
-                    format!(" through the socket {path}"),
-                )
-            }
-        };
-        let all = Arc::new(serving(hosts));
+        if let Some(connection) = connected()? {
+            return answer(&serving(connection.hosts), &connection.stream);
+        }
+        let listener = TcpListener::bind(("127.0.0.1", first))?;
+        let address = listener.local_addr()?;
+        let all = Arc::new(serving([
+            address.to_string(),
+            format!("localhost:{}", address.port()),
+        ]));
         stores.iter().zip(0..).for_each(|((name, store), at)| {
             let asked = if at == 0 {
                 String::new()
             } else {
                 format!("?store={}", encode(name))
             };
-            println!(
-                "praxis wui: {} at {origin}/{asked}{through}",
-                store.display()
-            );
+            println!("praxis wui: {} at http://{address}/{asked}", store.display());
         });
-        let accepted: Box<dyn Iterator<Item = std::io::Result<OwnedFd>>> = match listening {
-            Listening::Tcp(listener) => Box::new(std::iter::repeat_with(move || {
-                listener.accept().map(|(stream, _)| OwnedFd::from(stream))
-            })),
-            Listening::Unix(listener) => Box::new(std::iter::repeat_with(move || {
-                listener.accept().map(|(stream, _)| OwnedFd::from(stream))
-            })),
-        };
-        accepted.for_each(|stream| match stream {
+        listener.incoming().for_each(|stream| match stream {
             Ok(stream) => {
                 let all = Arc::clone(&all);
-                let stream = std::fs::File::from(stream);
                 thread::spawn(move || {
                     answer(&all, &stream).unwrap_or_else(|e| eprintln!("praxis wui: {e}"));
                 });
@@ -507,18 +475,18 @@ fn picked(all: &[Served], target: &str) -> Result<Served, String> {
     })
 }
 
-enum Listening {
-    Tcp(TcpListener),
-    Unix(UnixListener),
-}
-
 fn called(result: libc::c_int) -> std::io::Result<()> {
     (result == 0)
         .then_some(())
         .ok_or_else(std::io::Error::last_os_error)
 }
 
-fn given() -> Result<Option<Listening>, Box<dyn Error>> {
+struct Connection {
+    stream: std::fs::File,
+    hosts: [String; 2],
+}
+
+fn connected() -> Result<Option<Connection>, Box<dyn Error>> {
     let stdin = std::io::stdin();
     let fd = stdin.as_raw_fd();
     let mut kind: libc::c_int = 0;
@@ -532,8 +500,6 @@ fn given() -> Result<Option<Listening>, Box<dyn Error>> {
             &raw mut length,
         )
     });
-    let mut peer: libc::sockaddr_storage = unsafe { std::mem::zeroed() };
-    let mut peer_size = libc::socklen_t::try_from(size_of::<libc::sockaddr_storage>())?;
     let stream = match typed {
         Ok(()) => kind == libc::SOCK_STREAM,
         Err(e) if matches!(e.raw_os_error(), Some(libc::ENOTSOCK | libc::EBADF)) => false,
@@ -542,9 +508,11 @@ fn given() -> Result<Option<Listening>, Box<dyn Error>> {
     if !stream {
         return Ok(None);
     }
+    let mut peer: libc::sockaddr_storage = unsafe { std::mem::zeroed() };
+    let mut peer_size = libc::socklen_t::try_from(size_of::<libc::sockaddr_storage>())?;
     match called(unsafe { libc::getpeername(fd, (&raw mut peer).cast(), &raw mut peer_size) }) {
-        Ok(()) => return Ok(None),
-        Err(e) if e.raw_os_error() == Some(libc::ENOTCONN) => (),
+        Ok(()) => (),
+        Err(e) if e.raw_os_error() == Some(libc::ENOTCONN) => return Ok(None),
         Err(e) => return Err(format!("standard input: {e}").into()),
     }
     let mut named: libc::sockaddr_storage = unsafe { std::mem::zeroed() };
@@ -552,30 +520,24 @@ fn given() -> Result<Option<Listening>, Box<dyn Error>> {
     called(unsafe { libc::getsockname(fd, (&raw mut named).cast(), &raw mut size) })
         .map_err(|e| format!("standard input: {e}"))?;
     let owned = stdin.as_fd().try_clone_to_owned()?;
-    let listening = match libc::c_int::from(named.ss_family) {
+    match libc::c_int::from(named.ss_family) {
         libc::AF_INET | libc::AF_INET6 => {
-            let listener = TcpListener::from(owned);
-            (listener.local_addr()?.port() != 0)
-                .then_some(())
-                .ok_or("standard input: a TCP socket bound to no port; give a listening socket")?;
-            listener.set_nonblocking(false)?;
-            Listening::Tcp(listener)
+            let tcp = TcpStream::from(owned);
+            let address = tcp.local_addr()?;
+            Ok(Some(Connection {
+                stream: std::fs::File::from(OwnedFd::from(tcp)),
+                hosts: [address.to_string(), format!("localhost:{}", address.port())],
+            }))
         }
-        libc::AF_UNIX => {
-            let listener = UnixListener::from(owned);
-            listener.set_nonblocking(false)?;
-            Listening::Unix(listener)
-        }
-        family => {
-            return Err(format!(
-                "standard input: a socket of the address family {family}; give a TCP or a Unix socket"
-            )
-            .into());
-        }
-    };
-    called(unsafe { libc::listen(fd, libc::SOMAXCONN) })
-        .map_err(|e| format!("standard input: {e}"))?;
-    Ok(Some(listening))
+        libc::AF_UNIX => Ok(Some(Connection {
+            stream: std::fs::File::from(owned),
+            hosts: ["localhost".to_owned(), "localhost".to_owned()],
+        })),
+        family => Err(format!(
+            "standard input: a socket of the address family {family}; give a TCP or a Unix socket"
+        )
+        .into()),
+    }
 }
 
 fn answer<S>(all: &[Served], stream: &S) -> Result<(), Box<dyn Error>>
