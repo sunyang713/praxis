@@ -23,13 +23,12 @@ use std::env;
 use std::error::Error;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::os::fd::{AsFd, AsRawFd, OwnedFd};
+use std::os::fd::{AsFd, AsRawFd, FromRawFd, OwnedFd};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::mpsc::{Sender, channel};
 use std::thread;
-use std::time::Duration;
 
 const MARK: &str = include_str!("../brand/mark.svg");
 const MARK_DARK: &str = include_str!("../brand/mark-dark.svg");
@@ -229,6 +228,12 @@ struct Seen {
 enum Ended {
     Left,
     Failed(Box<dyn Error>),
+}
+
+enum Woke {
+    Store,
+    Page,
+    Again,
 }
 
 struct Page<'a> {
@@ -542,6 +547,7 @@ fn connected() -> Result<Option<Connection>, Box<dyn Error>> {
 
 fn answer<S>(all: &[Served], stream: &S) -> Result<(), Box<dyn Error>>
 where
+    S: AsFd,
     for<'a> &'a S: Read + Write,
 {
     let lines: Vec<String> = BufReader::new(stream)
@@ -1246,22 +1252,109 @@ fn html(page: Result<String, Box<dyn Error>>) -> Reply {
 
 fn events<S>(served: &Served, stream: &S) -> Result<(), Box<dyn Error>>
 where
-    for<'a> &'a S: Write,
+    S: AsFd,
+    for<'a> &'a S: Read + Write,
 {
     let store = open(&served.store)?;
+    let file = std::fs::File::open(served.store.join(".praxis").join("praxis.db"))?;
+    let queue = watching(file.as_raw_fd(), stream.as_fd().as_raw_fd())?;
     { stream }.write_all(
         b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\n\r\n",
     )?;
-    match std::iter::repeat(()).try_for_each(|()| -> Result<(), Ended> {
-        let at = last(&store).map_err(|e| Ended::Failed(e.into()))?;
+    let newest = || last(&store).map_err(|e| Ended::Failed(e.into()));
+    let sent = |at: BTreeSet<String>| -> Result<BTreeSet<String>, Ended> {
         { stream }
             .write_all(format!("data: {}\n\n", tip(&at)).as_bytes())
-            .map_err(|_| Ended::Left)?;
-        thread::sleep(Duration::from_secs(1));
-        Ok(())
+            .map_err(|_| Ended::Left)
+            .map(|()| at)
+    };
+    match newest().and_then(sent).and_then(|first| {
+        std::iter::repeat(()).try_fold(first, |written, ()| match woke(&queue)? {
+            Woke::Store => newest().and_then(|at| {
+                if at == written {
+                    Ok(written)
+                } else {
+                    sent(at)
+                }
+            }),
+            Woke::Page => { stream }
+                .read(&mut [0; 512])
+                .map_err(|_| Ended::Left)
+                .and_then(|count| {
+                    if count == 0 {
+                        Err(Ended::Left)
+                    } else {
+                        Ok(written)
+                    }
+                }),
+            Woke::Again => Ok(written),
+        })
     }) {
-        Ok(()) | Err(Ended::Left) => Ok(()),
+        Ok(_) | Err(Ended::Left) => Ok(()),
         Err(Ended::Failed(e)) => Err(e),
+    }
+}
+
+fn watching(file: libc::c_int, page: libc::c_int) -> Result<OwnedFd, Box<dyn Error>> {
+    let made = unsafe { libc::kqueue() };
+    if made == -1 {
+        return Err(format!("kqueue: {}", std::io::Error::last_os_error()).into());
+    }
+    let queue = unsafe { OwnedFd::from_raw_fd(made) };
+    let changes = [
+        libc::kevent {
+            ident: usize::try_from(file)?,
+            filter: libc::EVFILT_VNODE,
+            flags: libc::EV_ADD | libc::EV_CLEAR,
+            fflags: libc::NOTE_WRITE | libc::NOTE_EXTEND,
+            data: 0,
+            udata: std::ptr::null_mut(),
+        },
+        libc::kevent {
+            ident: usize::try_from(page)?,
+            filter: libc::EVFILT_READ,
+            flags: libc::EV_ADD,
+            fflags: 0,
+            data: 0,
+            udata: std::ptr::null_mut(),
+        },
+    ];
+    called(unsafe {
+        libc::kevent(
+            queue.as_raw_fd(),
+            changes.as_ptr(),
+            libc::c_int::try_from(changes.len())?,
+            std::ptr::null_mut(),
+            0,
+            std::ptr::null(),
+        )
+    })
+    .map_err(|e| format!("kevent: {e}"))?;
+    Ok(queue)
+}
+
+fn woke(queue: &OwnedFd) -> Result<Woke, Ended> {
+    let mut got: libc::kevent = unsafe { std::mem::zeroed() };
+    match (
+        unsafe {
+            libc::kevent(
+                queue.as_raw_fd(),
+                std::ptr::null(),
+                0,
+                &raw mut got,
+                1,
+                std::ptr::null(),
+            )
+        },
+        got.filter,
+    ) {
+        (-1, _) => match std::io::Error::last_os_error() {
+            e if e.kind() == std::io::ErrorKind::Interrupted => Ok(Woke::Again),
+            e => Err(Ended::Failed(format!("kevent: {e}").into())),
+        },
+        (0, _) => Ok(Woke::Again),
+        (_, libc::EVFILT_VNODE) => Ok(Woke::Store),
+        _ => Ok(Woke::Page),
     }
 }
 

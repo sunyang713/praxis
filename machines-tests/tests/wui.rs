@@ -365,6 +365,72 @@ fn praxis_wui_answers_the_connection_that_is_its_standard_input_and_exits() {
 }
 
 #[test]
+fn praxis_wui_events_writes_a_line_when_the_store_changes_and_ends_when_the_page_leaves() {
+    let made = scratch("praxis-wui-events", &std::env::var_os("PATH").unwrap());
+    assert!(ran(&made, "praxis", &["init"]).status.success());
+    assert!(
+        ran(&made, "praxis", &["claim", "Deploys run only on weekdays"])
+            .status
+            .success()
+    );
+    let (ours, theirs) = std::os::unix::net::UnixStream::pair().unwrap();
+    let served = Command::new(made.release.join("praxis"))
+        .arg("wui")
+        .current_dir(&made.home)
+        .env("HOME", &made.home)
+        .env("PATH", &made.path)
+        .stdin(std::process::Stdio::from(std::os::fd::OwnedFd::from(
+            theirs.try_clone().unwrap(),
+        )))
+        .stdout(std::process::Stdio::from(std::os::fd::OwnedFd::from(
+            theirs,
+        )))
+        .spawn()
+        .unwrap();
+    let id = served.id().to_string();
+    let (exited, heard) = std::sync::mpsc::channel();
+    std::thread::spawn(move || exited.send(served.wait_with_output()));
+    ours.set_read_timeout(Some(std::time::Duration::from_secs(60)))
+        .unwrap();
+    std::io::Write::write_all(
+        &mut { &ours },
+        b"GET /events HTTP/1.1\r\nHost: localhost\r\n\r\n",
+    )
+    .unwrap();
+    let mut lines = std::io::BufRead::lines(std::io::BufReader::new(&ours));
+    let mut data = || {
+        lines
+            .by_ref()
+            .map(Result::unwrap)
+            .find(|line| line.starts_with("data: "))
+            .unwrap()
+    };
+    let first = data();
+    assert!(
+        ran(&made, "praxis", &["claim", "Each deploy has two approvals"])
+            .status
+            .success()
+    );
+    let second = data();
+    assert_ne!(
+        first, second,
+        "the stream writes a new line when a claim is written to the store"
+    );
+    drop(ours);
+    let ended = heard
+        .recv_timeout(std::time::Duration::from_secs(60))
+        .unwrap_or_else(|e| {
+            Command::new("kill").args(["-9", &id]).status().unwrap();
+            panic!("praxis wui did not end after the page closed the connection: {e}")
+        })
+        .unwrap();
+    assert!(
+        ended.status.success(),
+        "the command exits 0 when the page closes the connection: {ended:?}"
+    );
+}
+
+#[test]
 fn praxis_wui_page_fails_on_a_page_it_does_not_have() {
     let made = scratch("praxis-wui-missing", &std::env::var_os("PATH").unwrap());
     assert!(ran(&made, "praxis", &["init"]).status.success());
