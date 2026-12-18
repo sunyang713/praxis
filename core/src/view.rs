@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub struct View {
     pub machines: BTreeSet<String>,
     pub keys: BTreeSet<String>,
+    pub aside: BTreeSet<String>,
     pub bytes: BTreeMap<String, Vec<u8>>,
     pub actions: Vec<Action>,
     pub claims: BTreeMap<String, Claim>,
@@ -113,7 +114,7 @@ fn accepted_from(
 }
 
 pub fn accepted(view: &View, among: &BTreeSet<String>) -> BTreeSet<String> {
-    accepted_from(&view.claims, &view.accept, among)
+    accepted_from(&view.claims, &view.accept, &(among - &view.aside))
 }
 
 pub fn view(
@@ -122,6 +123,7 @@ pub fn view(
     leases: &BTreeSet<(String, String)>,
     machines: &BTreeSet<String>,
     keys: &BTreeSet<String>,
+    aside: &BTreeSet<String>,
 ) -> Result<View> {
     let (log, bytes) = store.read(|conn| {
         Ok((
@@ -288,6 +290,7 @@ pub fn view(
     Ok(View {
         machines: machines.clone(),
         keys: keys.clone(),
+        aside: aside.clone(),
         bytes,
         numbers: log
             .numbers
@@ -392,6 +395,9 @@ pub enum Cause {
         claim: String,
         machine: String,
         key: String,
+    },
+    Aside {
+        claim: String,
     },
 }
 
@@ -511,6 +517,7 @@ pub fn provenance(view: &View, accepted: &BTreeSet<String>, claim: &str) -> Prov
 }
 
 fn cause(
+    claim: &String,
     provenance: &Provenance,
     read: &View,
     other: &View,
@@ -560,6 +567,17 @@ fn cause(
                     .collect(),
             }
         }))
+        .chain(
+            provenance
+                .rests
+                .iter()
+                .flat_map(|(from, to)| [from, to])
+                .chain([claim])
+                .filter(|reached| other.aside.contains(*reached) && !read.aside.contains(*reached))
+                .map(|reached| Cause::Aside {
+                    claim: reached.clone(),
+                }),
+        )
         .collect()
 }
 
@@ -594,7 +612,7 @@ pub fn diff(first: &View, second: &View) -> Vec<Worse> {
             Worse {
                 claim: claim.clone(),
                 reason: Reason::NoLongerAccepted,
-                cause: cause(&provenance, first, second, [&was, &now]),
+                cause: cause(claim, &provenance, first, second, [&was, &now]),
                 provenance,
             }
         })
@@ -604,7 +622,7 @@ pub fn diff(first: &View, second: &View) -> Vec<Worse> {
                 .filter_map(|not| second.claims.get(&not).map(|entry| (not, entry)))
                 .flat_map(|(not, entry)| {
                     let provenance = provenance(second, &after, &not);
-                    let cause = cause(&provenance, second, first, [&now, &was]);
+                    let cause = cause(&not, &provenance, second, first, [&now, &was]);
                     entry
                         .premises
                         .iter()

@@ -51,6 +51,7 @@ fn viewed(store: &Store, shell: &Shell, basis: Basis) -> Result<Read, Box<dyn Er
             .cloned()
             .collect(),
         &view.keys,
+        &view.aside,
     )?;
     Ok(Read {
         view,
@@ -75,6 +76,7 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
         let trusted = || crate::Trusted {
             machines: state.read.view.machines.clone(),
             keys: state.read.view.keys.clone(),
+            ..state.read.basis.trusted.clone()
         };
         let kept = |trusted: &crate::Trusted| {
             crate::trust(&shell.home, &state.named_view, trusted).map(|()| {

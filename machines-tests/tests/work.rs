@@ -86,6 +86,27 @@ fn work_prints_each_run_on_standard_output_and_its_trace_on_standard_error() {
         "{code:?} {out:?}"
     );
     assert_eq!(err, format!("trace of {run}:\nthe sum is right\n"));
+    let view = home.join(".config/praxis/views/default");
+    let trust = std::fs::read_to_string(&view).unwrap();
+    let (_, id, _) = praxis(&home, &dir, &["claim", "2 + 2 = 4"]);
+    std::fs::write(
+        &view,
+        format!("{trust}aside {id}goal {id}order {}\n", "a".repeat(64)),
+    )
+    .unwrap();
+    assert_eq!(
+        praxis(&home, &dir, &["query", "(accepted *)"]),
+        (Some(0), String::new(), String::new()),
+        "a claim set aside is not accepted, whatever its accept"
+    );
+    ["aside", "goals"].iter().for_each(|name| {
+        let (code, out, err) = praxis(&home, &dir, &["query", name]);
+        assert!(
+            code == Some(0) && out.starts_with("px-1 [not accepted"),
+            "the set {name} is the named view's: {code:?} {out:?} {err:?}"
+        );
+    });
+    std::fs::write(&view, trust).unwrap();
     std::fs::remove_dir_all(dir.join(".praxis").join("lease")).unwrap();
     let (code, out, err) = praxis(&home, &dir, &["query", "accepted"]);
     assert!(

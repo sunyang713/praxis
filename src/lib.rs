@@ -64,6 +64,9 @@ pub const VOCABULARY: [(&str, &str); 8] = [
 pub struct Trusted {
     pub machines: BTreeSet<String>,
     pub keys: BTreeSet<String>,
+    pub aside: BTreeSet<String>,
+    pub goals: BTreeSet<String>,
+    pub order: Vec<String>,
 }
 
 pub fn abbrev(id: &str) -> String {
@@ -380,6 +383,7 @@ pub fn machine(
                     &BTreeSet::new(),
                     &BTreeSet::from([hash.clone()]),
                     &BTreeSet::new(),
+                    &BTreeSet::new(),
                 )?
                 .bytes
                 .contains_key(&hash)
@@ -444,6 +448,19 @@ pub fn joined(trusted: &Trusted, other: &Trusted) -> Trusted {
     Trusted {
         machines: &trusted.machines | &other.machines,
         keys: &trusted.keys | &other.keys,
+        aside: &trusted.aside | &other.aside,
+        goals: &trusted.goals | &other.goals,
+        order: trusted
+            .order
+            .iter()
+            .chain(
+                other
+                    .order
+                    .iter()
+                    .filter(|machine| !trusted.order.contains(machine)),
+            )
+            .cloned()
+            .collect(),
     }
 }
 
@@ -451,6 +468,14 @@ pub fn parted(trusted: &Trusted, other: &Trusted) -> Trusted {
     Trusted {
         machines: &trusted.machines - &other.machines,
         keys: &trusted.keys - &other.keys,
+        aside: &trusted.aside - &other.aside,
+        goals: &trusted.goals - &other.goals,
+        order: trusted
+            .order
+            .iter()
+            .filter(|machine| !other.order.contains(machine))
+            .cloned()
+            .collect(),
     }
 }
 
@@ -460,6 +485,14 @@ pub fn lines(trusted: &Trusted) -> Vec<String> {
         .iter()
         .map(|machine| format!("machine {machine}"))
         .chain(trusted.keys.iter().map(|key| format!("key {key}")))
+        .chain(trusted.aside.iter().map(|claim| format!("aside {claim}")))
+        .chain(trusted.goals.iter().map(|claim| format!("goal {claim}")))
+        .chain(
+            trusted
+                .order
+                .iter()
+                .map(|machine| format!("order {machine}")),
+        )
         .collect()
 }
 
@@ -470,7 +503,17 @@ pub fn read(
     trusted: &Trusted,
 ) -> Result<View, Box<dyn Error>> {
     VOCABULARY.iter().try_fold(
-        praxis_core::view(store, at, leases, &trusted.machines, &trusted.keys)?,
+        View {
+            sets: [("goals".to_owned(), trusted.goals.clone())].into(),
+            ..praxis_core::view(
+                store,
+                at,
+                leases,
+                &trusted.machines,
+                &trusted.keys,
+                &trusted.aside,
+            )?
+        },
         |read, (name, text)| {
             let members = query(&read, &text.parse::<Term>()?)?.into_iter().collect();
             Ok(View {
@@ -719,6 +762,7 @@ pub fn trusted(home: &Path, view: &str, me: &Result<Person, String>) -> Result<T
             .map(|me| Trusted {
                 machines: BTreeSet::from([me.id.clone()]),
                 keys: BTreeSet::from([me.key.clone()]),
+                ..Trusted::default()
             })
             .map_err(Clone::clone),
         read => read
@@ -734,8 +778,26 @@ pub fn trusted(home: &Path, view: &str, me: &Result<Person, String>) -> Result<T
                             keys: &trusted.keys | &BTreeSet::from([id.to_owned()]),
                             ..trusted
                         }),
+                        Some(("aside", id)) => Ok(Trusted {
+                            aside: &trusted.aside | &BTreeSet::from([id.to_owned()]),
+                            ..trusted
+                        }),
+                        Some(("goal", id)) => Ok(Trusted {
+                            goals: &trusted.goals | &BTreeSet::from([id.to_owned()]),
+                            ..trusted
+                        }),
+                        Some(("order", hash)) => Ok(Trusted {
+                            order: trusted
+                                .order
+                                .iter()
+                                .cloned()
+                                .chain([hash.to_owned()])
+                                .collect(),
+                            ..trusted
+                        }),
                         _ => Err(format!(
-                            "{}: {line:?} is neither `machine <hash>` nor `key <id>`",
+                            "{}: {line:?} is none of `machine <hash>`, `key <id>`, \
+                             `aside <id>`, `goal <id>`, and `order <hash>`",
                             file.display()
                         )),
                     }

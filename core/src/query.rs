@@ -689,6 +689,7 @@ fn eval(term: &Set, view: &View) -> Result<BTreeSet<String>, Unknown> {
             .filter(|member| *member == id || numbered(member).as_ref() == Some(id))
             .cloned()
             .collect()),
+        Set::Named(name) if name.0 == "aside" => Ok(view.aside.clone()),
         Set::Named(name) => view
             .sets
             .get(&name.0)

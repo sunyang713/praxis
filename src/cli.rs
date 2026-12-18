@@ -328,7 +328,10 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                             .cause
                             .iter()
                             .map(|cause| match cause {
-                                Cause::Revision { revision, .. } => (stated(revision), None),
+                                Cause::Revision {
+                                    revision: claim, ..
+                                }
+                                | Cause::Aside { claim } => (stated(claim), None),
                                 Cause::Sign { claim, machine }
                                 | Cause::Machine { claim, machine }
                                 | Cause::Key { claim, machine, .. } => {

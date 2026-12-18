@@ -1374,6 +1374,7 @@ fn members(entries: &BTreeSet<String>) -> crate::Trusted {
             .filter_map(|entry| entry.strip_prefix("key:"))
             .map(str::to_owned)
             .collect(),
+        ..crate::Trusted::default()
     }
 }
 
@@ -1602,6 +1603,7 @@ fn caused(read: &View, cause: &Cause, words: &theme::Vocabulary) -> String {
             machine_named(machine),
             label(claim)
         ),
+        Cause::Aside { claim } => format!("{} is set aside", label(claim)),
     }
 }
 
