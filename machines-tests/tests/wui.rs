@@ -919,6 +919,16 @@ fn a_themes_sheet_arranges_and_declares_no_type_colour_or_line() {
         timeline.contains(".timeline") && !timeline.contains(".branch"),
         "the timeline's sheet arranges the timeline's own parts, and no rendering that every theme draws: {timeline}"
     );
+    let design = sheet(page(&made, "/?theme=design"));
+    assert_eq!(
+        arranged(&design),
+        Ok(""),
+        "the board's sheet is in the language of arrangement"
+    );
+    assert!(
+        design.contains(".design") && design.contains("flex-wrap: wrap") && !design.contains(".branch"),
+        "the board's sheet arranges the board's own parts, wraps its columns, and arranges no rendering that every theme draws: {design}"
+    );
     assert_eq!(
         sheet(page(&made, "/")),
         "",
@@ -3576,6 +3586,382 @@ fn the_machine_historian_proves_px_20_and_not_px_4_from_px_6() {
     );
 }
 
+fn drone(scratch: &Scratch, target: &str) -> String {
+    let printed = ran(
+        scratch,
+        "praxis",
+        &[
+            "wui",
+            "--store",
+            "drone",
+            "--view",
+            "drone/view",
+            "--page",
+            target,
+        ],
+    );
+    assert!(printed.status.success(), "--page {target}: {printed:?}");
+    String::from_utf8(printed.stdout).unwrap()
+}
+
+struct Card {
+    number: u32,
+    classes: BTreeSet<String>,
+    control: String,
+}
+
+fn carried(page: &str, list: &str) -> Vec<Card> {
+    let opening = format!(r#"<ul class="nots {list}">"#);
+    page.split(opening.as_str())
+        .skip(1)
+        .filter_map(|rest| rest.split_once("</ul>"))
+        .flat_map(|(items, _)| items.split("<li ").skip(1))
+        .map(|item| Card {
+            number: numbered_at(item),
+            classes: item
+                .split_once('>')
+                .and_then(|(head, _)| head.split_once(r#"class=""#))
+                .and_then(|(_, rest)| rest.split_once('"'))
+                .map_or_else(BTreeSet::new, |(class, _)| {
+                    class.split(' ').map(str::to_owned).collect()
+                }),
+            control: anchors(item)
+                .find(|attributes| attributes.contains(r#"class="pill flip""#))
+                .and_then(|attributes| attributes.split_once(r#"href=""#))
+                .and_then(|(_, rest)| rest.split_once('"'))
+                .map_or_else(String::new, |(href, _)| href.replace("&amp;", "&")),
+        })
+        .collect()
+}
+
+#[test]
+fn the_board_shows_each_design_of_the_drone_by_its_own_marks() {
+    let made = scratch("praxis-wui-drone", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let of = |numbers: &[u32]| numbers.iter().copied().collect::<BTreeSet<u32>>();
+    let classed = |cards: &[Card], class: &str| -> BTreeSet<u32> {
+        cards
+            .iter()
+            .filter(|card| card.classes.contains(class))
+            .map(|card| card.number)
+            .collect()
+    };
+    let shown = |page: &str| -> (BTreeSet<u32>, bool, bool, BTreeSet<u32>) {
+        let goals = classed(&carried(page, "goals"), "on");
+        let every: Vec<Card> = ["parts", "limits", "goals"]
+            .into_iter()
+            .flat_map(|list| carried(page, list))
+            .collect();
+        (
+            classed(&carried(page, "parts"), "on"),
+            goals.contains(&9),
+            goals.contains(&10),
+            classed(&every, "contradiction"),
+        )
+    };
+    let first = drone(&made, "/?theme=design");
+    let control = |page: &str, list: &str, number: u32| -> String {
+        carried(page, list)
+            .into_iter()
+            .find(|card| card.number == number)
+            .map(|card| card.control)
+            .unwrap_or_else(|| panic!("no px-{number} among the {list} of the board: {page}"))
+    };
+    let chosen = |numbers: &[u32]| -> String {
+        numbers.iter().fold(first.clone(), |page, number| {
+            match control(&page, "parts", *number) {
+                href if href.is_empty() => page,
+                href => drone(&made, &href),
+            }
+        })
+    };
+    let named = |numbers: &[u32]| {
+        numbers
+            .iter()
+            .map(|number| format!("px-{number}"))
+            .collect::<Vec<String>>()
+            .join(", ")
+    };
+    let table: [(&[u32], bool, bool, &[u32]); 8] = [
+        (&[1, 3, 5], false, false, &[]),
+        (&[1, 3, 6], false, false, &[]),
+        (&[1, 4, 5], true, false, &[]),
+        (&[1, 4, 6], true, false, &[1, 4, 6, 8]),
+        (&[2, 3, 5], false, false, &[]),
+        (&[2, 3, 6], false, false, &[2, 3, 6, 8]),
+        (&[2, 4, 5], true, false, &[]),
+        (&[2, 4, 6], true, false, &[2, 4, 6, 7, 8]),
+    ];
+    let designs: Vec<(String, String, String)> = table
+        .iter()
+        .map(|(parts, flies, films, wrong)| {
+            compared(
+                &format!(
+                    "the design of {}: the parts drawn in full, whether px-9 and px-10 are accepted, and the statements with the mark of a contradiction",
+                    named(parts)
+                ),
+                shown(&chosen(parts)),
+                (of(parts), *flies, *films, of(wrong)),
+            )
+        })
+        .collect();
+    let headings = [
+        compared(
+            "the heading of the board in the view's file",
+            headed(&first),
+            "3 of 3 slots filled, 0 of 2 goals reached, no statement in a contradiction".to_owned(),
+        ),
+        compared(
+            "the heading of the design of px-1, px-4, and px-6",
+            headed(&chosen(&[1, 4, 6])),
+            "3 of 3 slots filled, 1 of 2 goals reached, 4 statements in a contradiction".to_owned(),
+        ),
+    ];
+    let every = chosen(&[2, 4, 6]);
+    let costly = drone(&made, &control(&every, "limits", 8));
+    let free = drone(&made, &control(&costly, "limits", 7));
+    let limits = [
+        compared(
+            "the design of px-2, px-4, and px-6 with px-8 set aside: its marks, and the limits set aside",
+            (shown(&costly), classed(&carried(&costly, "limits"), "aside")),
+            ((of(&[2, 4, 6]), true, false, of(&[2, 4, 6, 7])), of(&[8])),
+        ),
+        compared(
+            "the design of px-2, px-4, and px-6 with px-7 and px-8 set aside: its marks, and the limits set aside",
+            (shown(&free), classed(&carried(&free, "limits"), "aside")),
+            ((of(&[2, 4, 6]), true, false, of(&[])), of(&[7, 8])),
+        ),
+    ];
+    let steps: Vec<(String, String)> = [11, 12, 13]
+        .iter()
+        .map(|number| state(&drone(&made, &format!("/pane/px-{number}?theme=design"))))
+        .collect();
+    let listed = drone(
+        &made,
+        "/?theme=design&q=%28image%20%28converse%20slot%29%20%22battery%22%29",
+    );
+    let found: BTreeSet<u32> = listed
+        .split(r#"<span class="px">px-"#)
+        .skip(1)
+        .filter_map(|rest| rest.split_once('<'))
+        .filter_map(|(number, _)| number.parse().ok())
+        .collect();
+    let stores: Vec<String> = std::fs::read_dir("../examples")
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().is_dir())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect::<BTreeSet<String>>()
+        .into_iter()
+        .collect();
+    let views: Vec<String> = stores.iter().map(|store| format!("{store}/view")).collect();
+    let args: Vec<&str> = ["wui", "--site", "site"]
+        .into_iter()
+        .chain(
+            stores
+                .iter()
+                .zip(&views)
+                .flat_map(|(store, view)| ["--store", store.as_str(), "--view", view.as_str()]),
+        )
+        .collect();
+    let wrote = ran(&made, "praxis", &args);
+    assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
+    let printed = String::from_utf8(wrote.stdout).unwrap();
+    let read = |file: &Path| {
+        std::fs::read_to_string(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
+    };
+    let theme =
+        std::fs::canonicalize(made.home.join("site").join("drone").join("design")).unwrap();
+    let folder_of = |from: &Path, href: &str| -> PathBuf {
+        let path = href.split_once('?').map_or(href, |(path, _)| path);
+        std::fs::canonicalize(from.join(path))
+            .unwrap_or_else(|e| panic!("{href} from {}: {e}", from.display()))
+    };
+    let pages: BTreeSet<PathBuf> = files(&theme)
+        .into_iter()
+        .filter(|file| {
+            file.ends_with("index.html") && read(file).contains(r#"<section class="design">"#)
+        })
+        .filter_map(|file| file.parent().map(Path::to_path_buf))
+        .collect();
+    let controls = |folder: &Path| -> Vec<PathBuf> {
+        let page = read(&folder.join("index.html"));
+        anchors(&page)
+            .filter(|attributes| {
+                attributes.contains(r#"class="pill flip""#)
+                    || attributes.contains(r#"class="pill reset""#)
+            })
+            .filter_map(|attributes| attributes.split_once(r#"href=""#))
+            .filter_map(|(_, rest)| rest.split_once('"'))
+            .map(|(href, _)| folder_of(folder, &href.replace("&amp;", "&")))
+            .collect()
+    };
+    let reached: BTreeSet<PathBuf> = std::iter::successors(
+        Some((
+            BTreeSet::from([theme.clone()]),
+            BTreeSet::from([theme.clone()]),
+        )),
+        |(seen, frontier): &(BTreeSet<PathBuf>, BTreeSet<PathBuf>)| {
+            let next: BTreeSet<PathBuf> = frontier
+                .iter()
+                .flat_map(|folder| controls(folder))
+                .filter(|folder| !seen.contains(folder))
+                .collect();
+            (!next.is_empty()).then(|| (seen | &next, next))
+        },
+    )
+    .last()
+    .map_or_else(BTreeSet::new, |(seen, _)| seen);
+    let paned: BTreeSet<PathBuf> = pages
+        .iter()
+        .map(|folder| {
+            let page = read(&folder.join("index.html"));
+            let pane = page
+                .split_once(r#"data-pane=""#)
+                .and_then(|(_, rest)| rest.split_once('"'))
+                .map_or_else(String::new, |(pane, _)| pane.to_owned());
+            folder_of(folder, &pane)
+        })
+        .collect();
+    let count = |store: &str, named: &str| -> usize {
+        let start = format!("praxis wui: {store} in the theme {named}: ");
+        printed
+            .lines()
+            .find_map(|line| line.strip_prefix(start.as_str()))
+            .and_then(|rest| rest.strip_suffix(" pages"))
+            .and_then(|count| count.parse().ok())
+            .unwrap_or_else(|| panic!("no count of {store} in the theme {named}: {printed}"))
+    };
+    let boards = |store: &str| -> usize {
+        files(&made.home.join("site").join(store).join("design"))
+            .into_iter()
+            .filter(|file| {
+                file.ends_with("index.html") && read(file).contains(r#"<section class="design">"#)
+            })
+            .count()
+    };
+    let bounded: Vec<(String, String, String)> = stores
+        .iter()
+        .map(|store| {
+            compared(
+                &format!(
+                    "{store}: at most its pages of the theme raw and one page for each written board but the board of the view's file"
+                ),
+                count(store, "design") < count(store, "raw") + boards(store),
+                true,
+            )
+        })
+        .collect();
+    let stated: [(&str, usize); 11] = [
+        ("constitution", 102),
+        ("decision", 103),
+        ("dinner", 86),
+        ("drone", 134),
+        ("fleet", 75),
+        ("music", 210),
+        ("picnic", 128),
+        ("schools", 101),
+        ("sudoku", 585),
+        ("tracker", 98),
+        ("weather", 108),
+    ];
+    let differ: Vec<String> = headings
+        .into_iter()
+        .chain(designs)
+        .chain(limits)
+        .chain([
+            compared(
+                "the query (image (converse slot) \"battery\")",
+                found,
+                of(&[3, 4]),
+            ),
+            compared(
+                "the states of the steps px-11, px-12, and px-13 in their panes in the view's file",
+                steps,
+                [
+                    ("accepted", "accepted"),
+                    ("rejected", "not proved"),
+                    ("rejected", "not proved"),
+                ]
+                .iter()
+                .map(|(tone, words)| ((*tone).to_owned(), (*words).to_owned()))
+                .collect::<Vec<(String, String)>>(),
+            ),
+            compared(
+                "the written pages of board, each reached by the controls from the board of the view's file, and the folder of the panes of each",
+                (pages.len(), reached == pages, paned),
+                (32, true, BTreeSet::from([theme.join("pane")])),
+            ),
+            compared(
+                "the pages of the theme design of each store",
+                stated
+                    .iter()
+                    .map(|(store, _)| (*store, count(store, "design")))
+                    .collect::<Vec<(&str, usize)>>(),
+                stated.to_vec(),
+            ),
+        ])
+        .chain(bounded)
+        .filter(|(_, got, wanted)| got != wanted)
+        .map(|(what, got, wanted)| {
+            format!("{what}: the pages show {got}, and docs/34 states {wanted}")
+        })
+        .collect();
+    assert!(
+        differ.is_empty(),
+        "the pages differ from docs/34-drone.md:\n{}",
+        differ.join("\n")
+    );
+}
+
+#[test]
+fn the_machine_rules_of_the_drone_proves_px_19_and_not_a_not_of_px_8_px_1_px_3_and_px_6() {
+    let made = scratch("praxis-drone-rules", &std::env::var_os("PATH").unwrap());
+    let claims = std::fs::read_to_string("../examples/drone/claims").unwrap();
+    let statement = |number: usize| -> String {
+        claims
+            .lines()
+            .filter(|line| line.starts_with("statement ") || line.starts_with("premises "))
+            .nth(number.saturating_sub(1))
+            .and_then(|line| line.strip_prefix("statement "))
+            .map(str::to_owned)
+            .unwrap_or_else(|| panic!("px-{number} is no statement of the drone"))
+    };
+    let rules = std::fs::canonicalize("../examples/drone/machines/rules").unwrap();
+    let exit = |premises: &[usize]| -> Option<i32> {
+        let context: String = premises
+            .iter()
+            .map(|number| {
+                let text = statement(*number);
+                format!("premise {}\n{text}", text.len())
+            })
+            .collect();
+        let child = Command::new(&rules)
+            .current_dir(&made.home)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        std::io::Write::write_all(
+            &mut { child.stdin.as_ref().unwrap() },
+            context.as_bytes(),
+        )
+        .unwrap();
+        child.wait_with_output().unwrap().status.code()
+    };
+    assert_eq!(
+        exit(&[8, 2, 4, 6]),
+        Some(0),
+        "rules proves px-19, the NOT of px-8, the cost limit of 500 dollars, and px-2, px-4, and px-6, which cost 560 dollars together"
+    );
+    assert_eq!(
+        exit(&[8, 1, 3, 6]),
+        Some(1),
+        "rules does not prove a NOT of px-8, the cost limit of 500 dollars, and px-1, px-3, and px-6, which cost 460 dollars together"
+    );
+}
+
 #[test]
 fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
     let made = scratch("praxis-wui-tracker", &std::env::var_os("PATH").unwrap());
@@ -4355,7 +4741,7 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
         ),
         (
             "/?theme=kanban",
-            "no theme kanban; name one of: raw, tracker, argument, changes, checklist, grid, maps, text, schools, timeline",
+            "no theme kanban; name one of: raw, tracker, argument, changes, checklist, grid, maps, text, schools, timeline, design",
         ),
     ]
     .iter()

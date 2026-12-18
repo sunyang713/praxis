@@ -66,6 +66,8 @@ The theme `schools` is written with its row of schools. Its folder holds the arg
 
 The theme `timeline` is written with the links of its composers and the control of its pane. Its folder holds the timeline in the view's file, the timeline rooted at each composer in the folder `root/px-N/`, and the timeline at the address of each single change that a pane's control makes in the view's file, such as `aside/px-6/`, so a click on a composer and the control are links between written pages. A written timeline at a change is rooted at the composer that the change sets aside or restores, a click on a composer there shows it in the pane, and a pane there draws no control that would make a second change. Each change has its own folder `pane/`, with a pane of each claim in that address's view, and the rooted timelines share the panes of the view's file. A written timeline holds at most 5,000 pages of its own, (1 + c)(1 + n) + c for a store of c composers and n claims; a store whose timeline would hold more is written in the view's file alone, where a click on a composer shows it in the pane. The music history's 15 composers are 31 pages of timeline, and its timeline is 885 pages.
 
+The theme `design` is written with its controls. Its folder holds the board in the view's file and the board at each address that its controls reach from it: each choice of one part in every slot, with each subset of the limits set aside, such as `aside/px-1/restore/px-2/`, so every control is a link between written pages. A slot in which the view's file does not set aside every part but one counts the view file's own setting among its choices. A store whose board would reach more than 64 addresses has the board of the view's file and the board at the address of each of its controls, and a control there that would make a second change is drawn without a link. The panes are written in the view's file alone, so the right pane beside a board at another address shows a claim as the view's file reads it, and the page says so. A store's theme `design` holds at most its pages of the theme `raw` and one page for each written board but the board of the view's file. The drone's 8 designs with 4 settings of its 2 limits are 32 pages of board, and its theme `design` is 134 pages.
+
 In a clone of Praxis's own repository, `make site` writes `target/site`: these documents as pages under `docs/`, the specification under `SPEC/`, and the example stores under `stores/`, each store in its own view. The program `site` in the folder `site/` renders each markdown file. The script `examples/make FOLDER` writes each folder `examples/NAME` as the store `FOLDER/NAME`, with the store's view's file `FOLDER/NAME/view` beside it, and makes the two keys that sign the stores' actions, `FOLDER/key` and `FOLDER/other`. Each view trusts its store's machines and both keys. The script runs the `praxis` that `PATH` finds, and `make site` runs it into `target/examples` with the `praxis` that it built:
 
 ```sh
@@ -81,7 +83,7 @@ Every page has the same header. It has a row of choices for each of four things,
 | Row | Its choices | In a page's address |
 |---|---|---|
 | store | Each store that the command names | `store=NAME`, the store's folder name, or the shortest end of its path that tells it from another store of that name |
-| theme | `raw`, `tracker`, `argument`, `changes`, `checklist`, `grid`, `maps`, `text`, `schools`, and `timeline` | `theme=NAME` |
+| theme | `raw`, `tracker`, `argument`, `changes`, `checklist`, `grid`, `maps`, `text`, `schools`, `timeline`, and `design` | `theme=NAME` |
 | rendering | The list `/`, the sources `/source`, the graph `/log`, the board `/work`, the breakdown `/breakdown`, and the levels `/levels`, each drawn by every theme | The path, such as `/work` |
 | named view | The files in `~/.config/praxis/views/`, and `default` | `view=NAME` |
 
@@ -112,7 +114,7 @@ The right pane describes the claim in focus:
 
 ### Claims
 
-The claims page, `/`, lists the claims that have no premises and that the named view does not set aside: each claim's label, its state, and its words. Type a query in [SPEC's grammar](../SPEC.md#grammar) in the box at the top, such as `(intersect goals contested)`; the page searches text that is not a query as words. Click a chip under the box to narrow the list to one set: accepted, not accepted, contested, contradiction, goals, work left, set aside, or another set of a view, each shown with its count. Press `↑` and `↓`, or `j` and `k`, to move through the list, and `Enter` to put the focus on the claim. Click "oldest first" to reverse the list. A query can also name the relations `row`, `column`, and `digit` that [the grid](#the-grid) reads, and `day`, `place`, and `sky` that [the maps](#the-maps) read with `row` and `column`, and `part` and `year` that [the text](#the-text) reads, and `composer`, `born`, `died`, and `by` that [the timeline](#the-timeline) reads, and the page lists a member of an answer that is no claim and no machine, such as a row's number or a sky, as a value.
+The claims page, `/`, lists the claims that have no premises and that the named view does not set aside: each claim's label, its state, and its words. Type a query in [SPEC's grammar](../SPEC.md#grammar) in the box at the top, such as `(intersect goals contested)`; the page searches text that is not a query as words. Click a chip under the box to narrow the list to one set: accepted, not accepted, contested, contradiction, goals, work left, set aside, or another set of a view, each shown with its count. Press `↑` and `↓`, or `j` and `k`, to move through the list, and `Enter` to put the focus on the claim. Click "oldest first" to reverse the list. A query can also name the relations `row`, `column`, and `digit` that [the grid](#the-grid) reads, and `day`, `place`, and `sky` that [the maps](#the-maps) read with `row` and `column`, and `part` and `year` that [the text](#the-text) reads, and `composer`, `born`, `died`, and `by` that [the timeline](#the-timeline) reads, and `slot`, `option`, `mass`, and `cost` that [the design](#the-design) reads, and the page lists a member of an answer that is no claim and no machine, such as a row's number or a sky, as a value.
 
 ### The graph
 
@@ -163,7 +165,7 @@ A page's address names a change to the claims that the named view sets aside and
 | `goal=` | Adds the claims to the goals | `praxis goal <claim>...` |
 | `ungoal=` | Removes the claims from the goals | `praxis goal --remove <claim>...` |
 
-The MCP server's tool `trust` names the first two changes `aside` and `restore`. The parameters hold on every page of every theme: the drawings, the counts, the pane, and the trust panel read the changed view. A choice of another theme, rendering, or focus keeps them, as it keeps `add=` and `drop=`, and a choice of another store or named view drops both; the levels page, which reads no acceptance, keeps neither. The row of named views shows "view changed", and the named view's file stays as it was. [The checklist](#the-checklist) draws a link on each item that sets the item aside or restores it, [the grid](#the-grid) draws one in the pane of a fact in an error or erased, [the maps](#the-maps) draw one in the pane of a forecast in a conflict or discounted, [the text](#the-text) draws one in the pane of a part in a conflict or superseded, and beside its slider a row that restores every claim that the named view sets aside, and [the timeline](#the-timeline) draws one in the pane of each composer.
+The MCP server's tool `trust` names the first two changes `aside` and `restore`. The parameters hold on every page of every theme: the drawings, the counts, the pane, and the trust panel read the changed view. A choice of another theme, rendering, or focus keeps them, as it keeps `add=` and `drop=`, and a choice of another store or named view drops both; the levels page, which reads no acceptance, keeps neither. The row of named views shows "view changed", and the named view's file stays as it was. [The checklist](#the-checklist) draws a link on each item that sets the item aside or restores it, [the grid](#the-grid) draws one in the pane of a fact in an error or erased, [the maps](#the-maps) draw one in the pane of a forecast in a conflict or discounted, [the text](#the-text) draws one in the pane of a part in a conflict or superseded, and beside its slider a row that restores every claim that the named view sets aside, [the timeline](#the-timeline) draws one in the pane of each composer, and [the design](#the-design) draws one on each limit and "choose" on the card of a part, which restores the part and sets aside every other part of its slot.
 
 ## Moving through time
 
@@ -201,17 +203,17 @@ On the map, a claim's state colors its lines and its badge, and a claim with pre
 
 ## Themes
 
-A theme shows a store in the renderings and the words of one kind of use. The themes are `raw`, the pages that this document describes first, `tracker`, `argument`, `changes`, `checklist`, `grid`, `maps`, `text`, `schools`, and `timeline`. The header's row of themes changes the theme with one click, and an address names its theme as `theme=NAME`. A theme chooses which renderings exist, what each lists, and how each is arranged. The type, the spacing, the lines, and the colours are the web interface's own in every theme, and each colour keeps its meaning. A store has no theme of its own: the same store is served in any theme.
+A theme shows a store in the renderings and the words of one kind of use. The themes are `raw`, the pages that this document describes first, `tracker`, `argument`, `changes`, `checklist`, `grid`, `maps`, `text`, `schools`, `timeline`, and `design`. The header's row of themes changes the theme with one click, and an address names its theme as `theme=NAME`. A theme chooses which renderings exist, what each lists, and how each is arranged. The type, the spacing, the lines, and the colours are the web interface's own in every theme, and each colour keeps its meaning. A store has no theme of its own: the same store is served in any theme.
 
 Each page of a theme ends with a list of the theme's words. The list shows, for each word, the word of [SPEC](../SPEC.md#terms) or the set that it stands for, and for a set, the query that defines it. Each theme has its own word for each of the named view's choices and for the sets of the work:
 
-| SPEC's word | raw | tracker | argument | changes | checklist | grid | maps | text | schools | timeline |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Set aside | set aside | closed | struck | dropped | crossed out | erased | discounted | superseded | set aside | set aside |
-| Goals | goals | milestones | theses | targets | aims | objectives | watch list | agenda | goals | goals |
-| Needed | needed | in scope | at issue | in scope | required | in play | on watch | on the agenda | needed | needed |
-| Work left | work left | backlog | unresolved | to check | outstanding | unsolved | unsettled | pending | work left | work left |
-| Machine order | machine order | assignee order | order of reviewers | check order | checker order | solver order | forecaster order | record order | machine order | machine order |
+| SPEC's word | raw | tracker | argument | changes | checklist | grid | maps | text | schools | timeline | design |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Set aside | set aside | closed | struck | dropped | crossed out | erased | discounted | superseded | set aside | set aside | set aside |
+| Goals | goals | milestones | theses | targets | aims | objectives | watch list | agenda | goals | goals | goals |
+| Needed | needed | in scope | at issue | in scope | required | in play | on watch | on the agenda | needed | needed | needed |
+| Work left | work left | backlog | unresolved | to check | outstanding | unsolved | unsettled | pending | work left | work left | work left |
+| Machine order | machine order | assignee order | order of reviewers | check order | checker order | solver order | forecaster order | record order | machine order | machine order | machine order |
 
 A count of claims on a page of a theme, such as the board's count of the claims that the goals need or the heading of a list, names the claims in the theme's word for a claim without premises, as in "6 tickets", when no claim counted has premises, and names them claims otherwise, as in "9 claims". Where the lists of a theme name no word for a SPEC term, such as an action, a key, or a `sign`, the theme says SPEC's word.
 
@@ -589,6 +591,41 @@ The list, `/`, is the timeline. Its heading counts the composers accepted and th
 A click on a composer's name loads the timeline rooted at that composer, by the address parameter `focus=`. The heading then names the root, such as "Ludwig van Beethoven rests on 5 composers, and 7 rest on Ludwig van Beethoven", and the counts move to a line under it; each other composer is marked before or after, or drawn faint; and the row of the composer in focus names each direct premise and each direct conclusion with the claim through which it rests, in the lines "rests directly on …" and "rested on directly by …". The timeline reads what a composer rests on from the store's claims with premises, accepted or not, by the queries `(image (closure (union (converse conclusion) premise)) "px-N")` for before and `(image (closure (union (converse premise) conclusion)) "px-N")` for after. A click on an attribution, on a claim with premises, or on a claim in the right pane shows that claim in the pane and keeps the root. The pane is the pane of the theme `raw`; the pane of a composer has the control "set aside", and the pane of a composer set aside the control "restore", each a link that changes `aside=` or `restore=` in the page's address, as the grid's control does, and keeps the focus, the trust, the named view, and the store. The timeline holds no state of its own: what it draws is a function of the view of the page's address and of the four relations.
 
 The board, the graph, the breakdown, the sources, the levels, a search, and a query are the pages of the theme `raw`, and every page ends with the list of the theme's words. The theme's sheet only arranges: the bar's fill, the axis's line, and a faint row are rules of the web interface's own sheet.
+
+### The design
+
+To read a store as a what-if board of the parts of a design, choose the theme `design` at the top of a page. A part is a statement that the relation `slot` names, a design is the view that sets aside every part but one in each slot, and a limit is a claim without premises, no part, that shares a NOT with a part. The theme was made for [the drone](34-drone.md), and it serves any store: a store whose statements name no slot has a board of no columns, and lists each claim without premises under it.
+
+| The board's word | In Praxis |
+|---|---|
+| Part | A statement that the relation `slot` names |
+| Slot | A value of the relation `slot`, drawn as a column of parts |
+| Design | The view that sets aside every part but one in each slot |
+| Choose | Restore a part and set aside every other part of its slot |
+| Limit | A claim without premises, no part, that shares a NOT with a part |
+| Filled | Said of a slot: one of its parts is accepted |
+| Reached | Said of a goal: it is accepted |
+| Faint | Said of a part: the view sets it aside |
+
+The theme says SPEC's word for every other term: a claim, a premise, a claim with premises, a NOT, a machine, a key, accepted, contested, a contradiction, set aside, the goals, needed, work left, and the machine order.
+
+The board reads four named relations, which the kit for parts of a design computes from a statement's bytes in `src/designs.rs`: `slot`, `option`, `mass`, and `cost` relate a statement of the form "The SLOT is the OPTION: MASS g, COST dollars.", or the same with "are" for "is", to SLOT, to OPTION, to MASS, and to COST, and relate a statement of another form to nothing. MASS and COST are digits, with an optional fraction after a point. The web interface adds the four to every view that it reads, so a query names them on every page of every theme: `(image (converse slot) "battery")` lists the parts of the slot battery. Acceptance reads no named relation.
+
+The list, `/`, is the board. Its heading counts the slots filled, the goals reached, and the statements in a contradiction, such as "3 of 3 slots filled, 1 of 2 goals reached, 4 statements in a contradiction", or "no statement in a contradiction". Under the heading the board draws a column for each slot that the relation `slot` names, in the log's order, and in the column a card for each part: its number, its option, its mass, and its cost. The columns wrap to the width of the page, so the board fits a window 1,000 points wide without a horizontal scroll. Under the columns the board lists the limits, under them the goals of the view, and under them, under "Claims without premises outside the board", each claim without premises that is no part, no limit, and no goal.
+
+| Mark | Meaning |
+|---|---|
+| ✓ accepted, and a card or words in full | The part, the limit, or the goal is accepted |
+| ○ not accepted, and gray words | It is neither accepted nor set aside |
+| ⊖ set aside, and a faint card with a dashed outline, or struck-through words | The view sets it aside |
+| ⊥ in a contradiction, in the colour of a contradiction | It is in a contradiction; under a limit, a line "in a contradiction with …" names the parts that share an accepted NOT with it |
+| ± contested, in the colour of a contested claim | It is contested |
+| A line "derived by … from …" | Under an accepted goal, each accepted step that concludes it from accepted premises |
+| A line 2 pixels wide around a card | The claim in focus |
+
+The card of a part that the view sets aside, or that shares its slot with another part that the view does not set aside, has the control "choose", which restores the part and sets aside every other part of its slot. Each limit has the control "set aside", or "restore" when the view sets it aside. Each control is a link that changes `aside=` and `restore=` in the page's address and keeps the rest of the address: the trust, the goals, the focus, the named view, and the store. On a page whose address sets claims aside or restores them, the link "back to the claims that the named view … sets aside" returns to the address without that change. A click on a card, a limit, or a goal puts the focus on its claim, and the right pane shows the claim in full, as the pages with no theme show it. The board holds no state of its own: what it draws is the core's view of the page's address and the four relations, and it adds no mass and no cost, because the NOTs that a machine proved carry the limits.
+
+The board of the work, the graph, the breakdown, the sources, the levels, a search, a query, and the pane are the pages of the theme `raw`, and every page ends with the list of the theme's words.
 
 ## When the store changes
 
