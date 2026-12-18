@@ -31,36 +31,43 @@ impl Claim {
     }
 }
 
-pub(crate) fn lined(form: &[u8]) -> Option<Vec<(&str, &str)>> {
-    std::str::from_utf8(form)
+pub(crate) fn encoded(form: &[u8]) -> Option<(BTreeSet<String>, Option<String>)> {
+    let records = std::str::from_utf8(form)
         .ok()?
         .strip_suffix('\n')?
         .split('\n')
         .map(|line| {
-            line.split_once(' ')
-                .filter(|(head, _)| matches!(*head, "premise" | "conclusion"))
+            line.split_once(' ').filter(|(_, id)| {
+                id.len() == 64 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+            })
         })
-        .collect()
+        .collect::<Option<Vec<(&str, &str)>>>()?;
+    let (premises, conclusion) = match records.split_last()? {
+        (("conclusion", id), premises) => (premises, Some((*id).to_owned())),
+        _ => (records.as_slice(), None),
+    };
+    premises
+        .iter()
+        .map(|record| match record {
+            ("premise", id) => Some(*id),
+            _ => None,
+        })
+        .collect::<Option<Vec<&str>>>()
+        .filter(|ids| !ids.is_empty() && ids.iter().zip(ids.iter().skip(1)).all(|(a, b)| a < b))
+        .map(|ids| (ids.into_iter().map(str::to_owned).collect(), conclusion))
 }
 
 impl From<&[u8]> for Claim {
     fn from(form: &[u8]) -> Self {
-        lined(form).map_or_else(
+        encoded(form).map_or_else(
             || Self {
                 statement: form.to_vec(),
                 ..Self::default()
             },
-            |records| Self {
+            |(premises, conclusion)| Self {
                 statement: Vec::new(),
-                premises: records
-                    .iter()
-                    .filter(|line| matches!(line, ("premise", _)))
-                    .map(|(_, premise)| (*premise).to_owned())
-                    .collect(),
-                conclusion: records
-                    .iter()
-                    .find(|line| matches!(line, ("conclusion", _)))
-                    .map(|(_, conclusion)| (*conclusion).to_owned()),
+                premises,
+                conclusion,
             },
         )
     }

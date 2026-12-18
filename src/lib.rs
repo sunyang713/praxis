@@ -6,9 +6,9 @@ pub mod tui;
 pub mod work;
 pub mod wui;
 
-use praxis_core::{Claim, Exit, Key, Name, Store, Term, Type, View, context, last, query, sign};
+use praxis_core::{Exit, Key, Name, Store, Term, Type, View, context, last, query, sign};
 use ssh_key::{HashAlg, PublicKey};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::error::Error;
 use std::fs::File;
 use std::io::{ErrorKind, Write};
@@ -472,12 +472,12 @@ fn signed(read: &View, claim: &str, machine: &str, key: &str) -> Option<Ended> {
 
 pub fn ran(
     store: &mut Store,
-    claims: &BTreeMap<String, Claim>,
+    seen: &View,
     claim: &str,
     (machine, bytes): (&str, &[u8]),
     agent: &Agent<'_>,
 ) -> Result<(Ended, Vec<u8>), Box<dyn Error>> {
-    let stated = context(claims, claim).ok_or_else(|| format!("no claim {claim}"))?;
+    let stated = context(seen, claim).ok_or_else(|| format!("no claim {claim}"))?;
     std::fs::create_dir_all(store.dir.join("lease"))?;
     let held = std::fs::OpenOptions::new()
         .read(true)
@@ -561,7 +561,7 @@ pub fn worked(
                     if signed(&read, &claim, machine, &agent.me.key).is_some() {
                         ControlFlow::Break(Ok(count))
                     } else {
-                        match ran(store, &read.claims, &claim, (machine, bytes), agent) {
+                        match ran(store, &read, &claim, (machine, bytes), agent) {
                             Err(e) => ControlFlow::Break(Err(e)),
                             Ok((Ended::Unchecked, _)) => ControlFlow::Continue(count),
                             Ok((ended, trace)) => ControlFlow::Break(

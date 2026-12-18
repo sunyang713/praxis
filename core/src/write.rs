@@ -62,8 +62,8 @@ fn shaped(log: &Log, entry: &Claim) -> Result<Claim> {
         (true, true, None) => Err(Refusal::NoStatement),
         (_, true, Some(_)) => Err(Refusal::ConclusionAlone),
         (false, false, _) => Err(Refusal::StatementBesidePremises),
-        (false, true, None) if entry::lined(&entry.statement).is_some() => {
-            Err(Refusal::StatementOfLines)
+        (false, true, None) if entry::encoded(&entry.statement).is_some() => {
+            Err(Refusal::EncodedClaim)
         }
         (false, true, None) | (true, false, _) => entry
             .premises

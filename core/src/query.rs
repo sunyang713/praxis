@@ -132,14 +132,14 @@ impl fmt::Display for Relation {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Found {
     Token { at: usize, text: String },
-    End,
+    End { at: usize },
 }
 
 impl fmt::Display for Found {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Token { at, text } => write!(f, "`{text}` at {at}"),
-            Self::End => f.write_str("the end of the query"),
+            Self::End { at } => write!(f, "the end of the query at {at}"),
         }
     }
 }
@@ -152,6 +152,7 @@ pub enum Error {
     },
     Unclosed {
         at: usize,
+        end: usize,
     },
 }
 
@@ -159,7 +160,10 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Syntax { expected, found } => write!(f, "expected {expected}, found {found}"),
-            Self::Unclosed { at } => write!(f, "the literal at {at} is not closed"),
+            Self::Unclosed { at, end } => write!(
+                f,
+                "expected `\"` closing the literal at {at}, found the end of the query at {end}"
+            ),
         }
     }
 }
@@ -320,7 +324,10 @@ fn tokens(source: &str) -> Result<Vec<Token>, Error> {
         Lex::Literal { at, .. } => (lexed, Some(at)),
     } {
         (tokens, None) => Ok(tokens),
-        (_, Some(at)) => Err(Error::Unclosed { at }),
+        (_, Some(at)) => Err(Error::Unclosed {
+            at,
+            end: source.chars().count(),
+        }),
     }
 }
 
@@ -329,7 +336,7 @@ impl FromStr for Set {
 
     fn from_str(source: &str) -> Result<Self, Error> {
         let lexed = tokens(source)?;
-        let (top, stray) = forms(&lexed);
+        let (top, stray) = forms(&lexed, source.chars().count());
         top.first()
             .map_or_else(|| unexpected("a set", None, stray), set)
             .and_then(|set| finished(set, top.get(1), stray))
@@ -341,7 +348,7 @@ impl FromStr for Term {
 
     fn from_str(source: &str) -> Result<Self, Error> {
         let lexed = tokens(source)?;
-        let (top, stray) = forms(&lexed);
+        let (top, stray) = forms(&lexed, source.chars().count());
         match top.first() {
             Some(Form::List { items, close, .. })
                 if matches!(items.first(), Some(Form::Word { text: "sort", .. })) =>
@@ -401,8 +408,14 @@ enum Form<'t> {
     List {
         at: usize,
         items: Vec<Form<'t>>,
-        close: Option<usize>,
+        close: Close,
     },
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Close {
+    At(usize),
+    End(usize),
 }
 
 type Opened<'t> = (Vec<(usize, Vec<Form<'t>>)>, Vec<Form<'t>>);
@@ -414,7 +427,7 @@ fn place<'t>((open, top): Opened<'t>, form: Form<'t>) -> Opened<'t> {
     }
 }
 
-fn forms(tokens: &[Token]) -> (Vec<Form<'_>>, Option<usize>) {
+fn forms(tokens: &[Token], end: usize) -> (Vec<Form<'_>>, Close) {
     let ((open, top), stray) = match tokens.iter().try_fold(
         (Vec::new(), Vec::new()),
         |(open, top): Opened<'_>, token| match &token.lexeme {
@@ -432,14 +445,14 @@ fn forms(tokens: &[Token]) -> (Vec<Form<'_>>, Option<usize>) {
                     Form::List {
                         at: *at,
                         items: items.clone(),
-                        close: Some(token.at),
+                        close: Close::At(token.at),
                     },
                 )),
             },
         },
     ) {
-        ControlFlow::Continue(opened) => (opened, None),
-        ControlFlow::Break((top, at)) => ((Vec::new(), top), Some(at)),
+        ControlFlow::Continue(opened) => (opened, Close::End(end)),
+        ControlFlow::Break((top, at)) => ((Vec::new(), top), Close::At(at)),
     };
     (
         open.into_iter()
@@ -447,7 +460,7 @@ fn forms(tokens: &[Token]) -> (Vec<Form<'_>>, Option<usize>) {
                 Some(Form::List {
                     at,
                     items: items.into_iter().chain(inner).collect(),
-                    close: None,
+                    close: Close::End(end),
                 })
             })
             .into_iter()
@@ -459,7 +472,7 @@ fn forms(tokens: &[Token]) -> (Vec<Form<'_>>, Option<usize>) {
 fn unexpected<T>(
     expected: &'static str,
     next: Option<&Form>,
-    close: Option<usize>,
+    close: Close,
 ) -> Result<T, Error> {
     Err(Error::Syntax {
         expected,
@@ -476,19 +489,19 @@ fn unexpected<T>(
                 at: *at,
                 text: "(".to_owned(),
             },
-            (None, Some(at)) => Found::Token {
+            (None, Close::At(at)) => Found::Token {
                 at,
                 text: ")".to_owned(),
             },
-            (None, None) => Found::End,
+            (None, Close::End(at)) => Found::End { at },
         },
     })
 }
 
-fn closed(extra: &[Form], close: Option<usize>) -> Result<(), Error> {
+fn closed(extra: &[Form], close: Close) -> Result<(), Error> {
     match (extra, close) {
-        ([], Some(_)) => Ok(()),
-        _ => unexpected(")", extra.first(), None),
+        ([], Close::At(_)) => Ok(()),
+        _ => unexpected(")", extra.first(), close),
     }
 }
 
@@ -526,8 +539,8 @@ fn set(form: &Form) -> Result<Set, Error> {
                     .map(set)
                     .collect::<Result<Vec<_>, _>>()
                     .and_then(|terms| match close {
-                        Some(_) => Ok(Set::Intersect(terms)),
-                        None => unexpected("a set or )", None, None),
+                        Close::At(_) => Ok(Set::Intersect(terms)),
+                        Close::End(_) => unexpected("a set or )", None, *close),
                     }),
                 "image" => match args {
                     [r, s, extra @ ..] => {
@@ -561,7 +574,13 @@ fn set(form: &Form) -> Result<Set, Error> {
 fn relation(form: &Form) -> Result<Relation, Error> {
     match form {
         Form::Word { at, text } => named(text, *at, "a relation").map(Relation::Named),
-        Form::Literal { .. } => unexpected("a relation", Some(form), None),
+        Form::Literal { at, text } => Err(Error::Syntax {
+            expected: "a relation",
+            found: Found::Token {
+                at: *at,
+                text: quoted(text),
+            },
+        }),
         Form::List { items, close, .. } => match items.as_slice() {
             [Form::Word { text, .. }, args @ ..] => match *text {
                 "converse" | "closure" => match args {
@@ -597,8 +616,10 @@ fn relation(form: &Form) -> Result<Relation, Error> {
                     .map(relation)
                     .collect::<Result<Vec<_>, _>>()
                     .and_then(|terms| match (terms.is_empty(), close) {
-                        (false, Some(_)) => Ok(Relation::Intersect(terms)),
-                        (true, _) | (false, None) => unexpected("a relation", None, *close),
+                        (false, Close::At(_)) => Ok(Relation::Intersect(terms)),
+                        (true, _) | (false, Close::End(_)) => {
+                            unexpected("a relation", None, *close)
+                        }
                     }),
                 _ => unexpected(RELATIONS, items.first(), *close),
             },
@@ -607,9 +628,9 @@ fn relation(form: &Form) -> Result<Relation, Error> {
     }
 }
 
-fn finished<T>(term: T, next: Option<&Form>, stray: Option<usize>) -> Result<T, Error> {
+fn finished<T>(term: T, next: Option<&Form>, stray: Close) -> Result<T, Error> {
     match (next, stray) {
-        (None, None) => Ok(term),
+        (None, Close::End(_)) => Ok(term),
         _ => unexpected("the end of the query", next, stray),
     }
 }
@@ -633,9 +654,11 @@ impl std::error::Error for Unknown {}
 
 pub fn query(view: &View, term: &Term) -> Result<Vec<String>, Unknown> {
     let created = |members: &BTreeSet<String>| -> Vec<String> {
+        let named: BTreeSet<&String> = view.order.iter().collect();
         view.order
             .iter()
             .filter(|member| members.contains(*member))
+            .chain(members.iter().filter(|member| !named.contains(member)))
             .cloned()
             .collect()
     };
@@ -686,6 +709,8 @@ fn eval(term: &Set, view: &View) -> Result<BTreeSet<String>, Unknown> {
         Set::Literal(id) => Ok(view
             .order
             .iter()
+            .chain(&view.aside)
+            .chain(view.sets.values().flatten())
             .filter(|member| *member == id || numbered(member).as_ref() == Some(id))
             .cloned()
             .collect()),
@@ -696,10 +721,15 @@ fn eval(term: &Set, view: &View) -> Result<BTreeSet<String>, Unknown> {
             .cloned()
             .ok_or_else(|| Unknown::Set(name.clone())),
         Set::Union(a, b) => Ok(&eval(a, view)? | &eval(b, view)?),
-        Set::Intersect(terms) => terms.iter().try_fold(
-            view.claims.keys().cloned().collect(),
-            |members: BTreeSet<String>, term| Ok(&members & &eval(term, view)?),
-        ),
+        Set::Intersect(terms) => terms
+            .iter()
+            .map(|term| eval(term, view))
+            .collect::<Result<Vec<_>, _>>()
+            .map(|sets| {
+                sets.into_iter()
+                    .reduce(|met, set| &met & &set)
+                    .unwrap_or_else(|| view.claims.keys().cloned().collect())
+            }),
         Set::Minus(a, b) => Ok(&eval(a, view)? - &eval(b, view)?),
         Set::Image(r, s) => {
             let pairs = denote(r, view)?;
@@ -720,7 +750,18 @@ fn eval(term: &Set, view: &View) -> Result<BTreeSet<String>, Unknown> {
                     [
                         Some((*claim).clone()),
                         numbered(claim),
-                        Some(String::from_utf8_lossy(&entry.statement).into_owned()),
+                        Some(
+                            entry
+                                .statement
+                                .utf8_chunks()
+                                .flat_map(|chunk| {
+                                    chunk.valid().chars().chain(std::iter::repeat_n(
+                                        '\u{FFFD}',
+                                        chunk.invalid().len(),
+                                    ))
+                                })
+                                .collect::<String>(),
+                        ),
                     ]
                     .into_iter()
                     .flatten()

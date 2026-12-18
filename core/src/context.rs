@@ -1,9 +1,8 @@
-use crate::entry::Claim;
-use std::collections::BTreeMap;
+use crate::view::{View, identified};
 
-pub fn context(claims: &BTreeMap<String, Claim>, claim: &str) -> Option<Vec<u8>> {
-    let statement = |id: &String| claims.get(id).map(|entry| entry.statement.as_slice());
-    claims.get(claim).and_then(|named| {
+pub fn context(view: &View, claim: &str) -> Option<Vec<u8>> {
+    let statement = |id: &String| view.claims.get(id).map(|entry| entry.statement.as_slice());
+    view.claims.get(&identified(&view.numbers, claim)).and_then(|named| {
         let premises = named
             .premises
             .iter()

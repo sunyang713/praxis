@@ -81,8 +81,29 @@ fn accepted_from(
     )
 }
 
+pub(crate) fn identified(numbers: &BTreeMap<String, usize>, claim: &str) -> String {
+    claim
+        .strip_prefix("px-")
+        .and_then(|number| number.parse::<usize>().ok())
+        .and_then(|number| {
+            numbers
+                .iter()
+                .find(|(_, numbered)| **numbered == number)
+                .map(|(id, _)| id.clone())
+        })
+        .unwrap_or_else(|| claim.to_owned())
+}
+
 pub fn accepted(view: &View, among: &BTreeSet<String>) -> BTreeSet<String> {
-    accepted_from(&view.claims, &view.accept, &(among - &view.aside))
+    accepted_from(
+        &view.claims,
+        &view.accept,
+        &(&among
+            .iter()
+            .map(|claim| identified(&view.numbers, claim))
+            .collect::<BTreeSet<String>>()
+            - &view.aside),
+    )
 }
 
 pub fn view(
@@ -169,7 +190,10 @@ pub fn view(
     Ok(View {
         machines: machines.clone(),
         keys: keys.clone(),
-        aside: aside.clone(),
+        aside: aside
+            .iter()
+            .map(|claim| identified(&log.numbers, claim))
+            .collect(),
         numbers: log
             .numbers
             .into_iter()
@@ -289,7 +313,8 @@ fn chain(
         .unwrap_or(0)
 }
 
-pub fn provenance(view: &View, accepted: &BTreeSet<String>, claim: &str) -> Provenance {
+pub fn provenance(view: &View, accepted: &BTreeSet<String>, named: &str) -> Provenance {
+    let claim = identified(&view.numbers, named);
     let signed: BTreeSet<&String> = view.accept.iter().map(|(from, _)| from).collect();
     let supported: Vec<(&String, &Claim)> = view
         .claims
@@ -317,7 +342,7 @@ pub fn provenance(view: &View, accepted: &BTreeSet<String>, claim: &str) -> Prov
             })
             .collect()
     };
-    let reached = fixpoint(BTreeSet::from([claim.to_owned()]), |reached| {
+    let reached = fixpoint(BTreeSet::from([claim.clone()]), |reached| {
         rests_of(reached)
             .into_iter()
             .map(|(_, on)| on)
@@ -344,8 +369,8 @@ pub fn provenance(view: &View, accepted: &BTreeSet<String>, claim: &str) -> Prov
         chain: chain(
             &rests,
             &view.premise,
-            claim,
-            &BTreeSet::from([claim.to_owned()]),
+            &claim,
+            &BTreeSet::from([claim.clone()]),
         ),
         contested: reached
             .iter()

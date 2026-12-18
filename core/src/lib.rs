@@ -31,7 +31,7 @@ pub enum Error {
 pub enum Refusal {
     NoStatement,
     StatementBesidePremises,
-    StatementOfLines,
+    EncodedClaim,
     ConclusionAlone,
     NotAStatement(String),
     NotAHash(String),
@@ -69,9 +69,9 @@ impl fmt::Display for Refusal {
             Self::StatementBesidePremises => f.write_str(
                 "a statement beside premises: a claim with premises has an empty statement",
             ),
-            Self::StatementOfLines => f.write_str(
-                "a statement that is wholly `premise` and `conclusion` lines is a claim with \
-                 premises: write it with its premises",
+            Self::EncodedClaim => f.write_str(
+                "a statement that is the encoding of a claim with premises is that claim: \
+                 write it with its premises",
             ),
             Self::ConclusionAlone => {
                 f.write_str("a conclusion with no premises: a claim with a conclusion has premises")

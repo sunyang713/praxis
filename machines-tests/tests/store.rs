@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::io::Write;
+use std::process::{Command, Output, Stdio};
 
 fn scratch(name: &str) -> PathBuf {
     let dir = std::fs::canonicalize("../target")
@@ -104,9 +105,31 @@ fn a_store_whose_tables_differ_is_refused_before_anything_is_written() {
     assert_eq!(tables(), before, "the refused store is as it was");
 }
 
-#[test]
-fn a_claim_whose_premise_or_conclusion_has_premises_is_refused() {
-    let dir = scratch("praxis-premise-with-premises");
+fn fed(home: &Path, args: &[&str], input: &[u8]) -> (Option<i32>, String, String) {
+    let child = Command::new(std::fs::canonicalize("../target/release/praxis").unwrap())
+        .args(args)
+        .current_dir(home)
+        .env("HOME", home)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.as_ref().unwrap().write_all(input).unwrap();
+    let Output {
+        status,
+        stdout,
+        stderr,
+    } = child.wait_with_output().unwrap();
+    (
+        status.code(),
+        String::from_utf8(stdout).unwrap(),
+        String::from_utf8(stderr).unwrap(),
+    )
+}
+
+fn keyed(name: &str) -> PathBuf {
+    let dir = scratch(name);
     std::fs::create_dir_all(dir.join(".ssh")).unwrap();
     let made = Command::new("ssh-keygen")
         .args(["-q", "-t", "ed25519", "-N", "", "-C", "", "-f"])
@@ -114,6 +137,70 @@ fn a_claim_whose_premise_or_conclusion_has_premises_is_refused() {
         .status()
         .unwrap();
     assert!(made.success(), "ssh-keygen: {made}");
+    dir
+}
+
+#[test]
+fn bytes_are_a_statement_unless_they_are_the_encoding_of_a_claim_with_premises() {
+    let dir = keyed("praxis-encoding");
+    let [one, two, three] = ["1", "2", "3"].map(|digit| digit.repeat(64));
+    [
+        format!("premise {one}\n"),
+        format!("premise {one}\npremise {two}\nconclusion {three}\n"),
+    ]
+    .iter()
+    .for_each(|bytes| {
+        assert_eq!(
+            fed(&dir, &["claim", "--store", "."], bytes.as_bytes()),
+            (
+                Some(1),
+                String::new(),
+                "praxis: a statement that is the encoding of a claim with premises is that \
+                 claim: write it with its premises\n"
+                    .to_owned()
+            ),
+            "{bytes:?}"
+        );
+    });
+    let statements = [
+        format!("premise {two}\npremise {one}\n"),
+        format!("premise {one}\npremise {one}\n"),
+        format!("conclusion {one}\n"),
+        format!("premise {one}\nconclusion {two}\nconclusion {three}\n"),
+        format!("premise {}\n", "A".repeat(64)),
+        "premise 1234\n".to_owned(),
+        format!("premise {one}\nconclusion {two}"),
+    ];
+    statements.iter().for_each(|bytes| {
+        let wrote = fed(&dir, &["claim", "--store", "."], bytes.as_bytes());
+        assert_eq!((wrote.0, wrote.2.as_str()), (Some(0), ""), "{bytes:?}");
+    });
+    assert_eq!(
+        praxis(&dir, &dir, &["query", "--store", ".", "*"]),
+        (
+            Some(0),
+            statements
+                .iter()
+                .enumerate()
+                .map(|(index, bytes)| {
+                    let text = bytes.trim_end();
+                    format!(
+                        "px-{} [not accepted] {}\n",
+                        index + 1,
+                        text.split_once('\n')
+                            .map_or_else(|| text.to_owned(), |(line, _)| format!("{line} …"))
+                    )
+                })
+                .collect::<String>(),
+            String::new()
+        ),
+        "each statement reads back as the statement it was written as"
+    );
+}
+
+#[test]
+fn a_claim_whose_premise_or_conclusion_has_premises_is_refused() {
+    let dir = keyed("praxis-premise-with-premises");
     ["2 + 2 = 4", "4 is even"].iter().for_each(|statement| {
         let wrote = praxis(&dir, &dir, &["claim", "--store", ".", statement]);
         assert_eq!(wrote.0, Some(0), "{wrote:?}");

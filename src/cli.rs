@@ -212,7 +212,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 let terminal = crate::work::terminal()?;
                 let (ended, trace) = crate::ran(
                     &mut store,
-                    &read.claims,
+                    &read,
                     &on,
                     (&machine, &bytes),
                     &crate::Agent {
