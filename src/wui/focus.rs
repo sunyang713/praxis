@@ -15,6 +15,7 @@ pub struct Scene<'a> {
     pub named_view: &'a str,
     pub keep: &'a str,
     pub me: Option<&'a str>,
+    pub toggled: &'a super::Toggled,
 }
 
 enum Fold {
@@ -133,6 +134,7 @@ fn drawn(
         named_view,
         keep,
         me,
+        ..
     } = scene;
     let id = crate::named(end, asked)?;
     let entry = read

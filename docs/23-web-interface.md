@@ -54,7 +54,9 @@ Each page names its store by the store's folder name. Two stores whose folders h
 
 The pages of a static site have no search box, no row of named views, no panel of trust, no levels, and no step through the log, and they mark nothing as yours. Each store is written in every theme: its folder holds the raw pages, and a folder inside it for each other theme, such as `tracker/`, holds that theme's pages. The row of themes links one to the other.
 
-The theme `checklist` is written with its controls. Its folder holds the checklist in the view's file and the checklist at each address that its controls reach within two changes of the view's file, each change one item crossed out or restored: `restore/px-2/` restores px-2, and `aside/px-9/restore/px-2/` restores px-2 and crosses out px-9. Each such address has its own folder `pane/`, with a pane of each claim in that address's view, and its page draws no control that would make a third change. A store of n items has 1 + n + n(n − 1)/2 such addresses: the picnic, with 17 items and 26 claims, has 154, and its checklist is 4,214 pages. A link from such a page to another rendering, theme, or store, or to a query, leads to that page in the view's file.
+The theme `checklist` is written with its controls. Its folder holds the checklist in the view's file and the checklist at each address that its controls reach within two changes of the view's file, each change one item crossed out or restored: `restore/px-2/` restores px-2, and `aside/px-9/restore/px-2/` restores px-2 and crosses out px-9. Each such address has its own folder `pane/`, with a pane of each claim in that address's view, and its page draws no control that would make a third change. A store of n items has 1 + n + n(n − 1)/2 such addresses: the picnic, with 17 items and 26 claims, has 154, and its checklist is 4,214 pages. A written checklist holds at most 5,000 pages of its own, a page and a pane of each claim at each address: when the addresses within two changes would hold more, the controls reach the addresses within one change, or none. The Sudoku's 83 items would reach 3,487 addresses within two changes and 84 within one, so its checklist is written in the view's file alone, in 361 pages. A link from such a page to another rendering, theme, or store, or to a query, leads to that page in the view's file.
+
+The theme `grid` is written with the control of its pane. Its folder holds the grid in the view's file and, for each claim that the view's file puts in a contradiction or sets aside, the grid at the address of that one change: `aside/px-83/` sets px-83 aside. Each such address has its own folder `pane/`, with a pane of each claim in that address's view, and a pane there draws no control that would make a second change. A written grid has no slider. The Sudoku's view file puts three claims in a contradiction, so its grid is 4 addresses and 761 pages.
 
 In a clone of Praxis's own repository, `make site` writes `target/site`: these documents as pages under `docs/`, the specification under `SPEC/`, and the example stores under `stores/`, each store in its own view. The program `site` in the folder `site/` renders each markdown file. The script `examples/make FOLDER` writes each folder `examples/NAME` as the store `FOLDER/NAME`, with the store's view's file `FOLDER/NAME/view` beside it, and makes the two keys that sign the stores' actions, `FOLDER/key` and `FOLDER/other`. Each view trusts its store's machines and both keys. The script runs the `praxis` that `PATH` finds, and `make site` runs it into `target/examples` with the `praxis` that it built:
 
@@ -71,7 +73,7 @@ Every page has the same header. It has a row of choices for each of four things,
 | Row | Its choices | In a page's address |
 |---|---|---|
 | store | Each store that the command names | `store=NAME`, the store's folder name, or the shortest end of its path that tells it from another store of that name |
-| theme | `raw`, `tracker`, `argument`, `changes`, and `checklist` | `theme=NAME` |
+| theme | `raw`, `tracker`, `argument`, `changes`, `checklist`, and `grid` | `theme=NAME` |
 | rendering | The list `/`, the sources `/source`, the graph `/log`, the board `/work`, the breakdown `/breakdown`, and the levels `/levels`, each drawn by every theme | The path, such as `/work` |
 | named view | The files in `~/.config/praxis/views/`, and `default` | `view=NAME` |
 
@@ -102,7 +104,7 @@ The right pane describes the claim in focus:
 
 ### Claims
 
-The claims page, `/`, lists the claims that have no premises and that the named view does not set aside: each claim's label, its state, and its words. Type a query in [SPEC's grammar](../SPEC.md#grammar) in the box at the top, such as `(intersect goals contested)`; the page searches text that is not a query as words. Click a chip under the box to narrow the list to one set: accepted, not accepted, contested, contradiction, goals, work left, set aside, or another set of a view, each shown with its count. Press `↑` and `↓`, or `j` and `k`, to move through the list, and `Enter` to put the focus on the claim. Click "oldest first" to reverse the list.
+The claims page, `/`, lists the claims that have no premises and that the named view does not set aside: each claim's label, its state, and its words. Type a query in [SPEC's grammar](../SPEC.md#grammar) in the box at the top, such as `(intersect goals contested)`; the page searches text that is not a query as words. Click a chip under the box to narrow the list to one set: accepted, not accepted, contested, contradiction, goals, work left, set aside, or another set of a view, each shown with its count. Press `↑` and `↓`, or `j` and `k`, to move through the list, and `Enter` to put the focus on the claim. Click "oldest first" to reverse the list. A query can also name the relations `row`, `column`, and `digit` that [the grid](#the-grid) reads, and the page lists a member of an answer that is no claim and no machine, such as a row's number, as a value.
 
 ### The graph
 
@@ -153,11 +155,11 @@ A page's address names a change to the claims that the named view sets aside and
 | `goal=` | Adds the claims to the goals | `praxis goal <claim>...` |
 | `ungoal=` | Removes the claims from the goals | `praxis goal --remove <claim>...` |
 
-The MCP server's tool `trust` names the first two changes `aside` and `restore`. The parameters hold on every page of every theme: the drawings, the counts, the pane, and the trust panel read the changed view. A choice of another theme, rendering, or focus keeps them, as it keeps `add=` and `drop=`, and a choice of another store or named view drops both; the levels page, which reads no acceptance, keeps neither. The row of named views shows "view changed", and the named view's file stays as it was. [The checklist](#the-checklist) draws a link on each item that sets the item aside or restores it.
+The MCP server's tool `trust` names the first two changes `aside` and `restore`. The parameters hold on every page of every theme: the drawings, the counts, the pane, and the trust panel read the changed view. A choice of another theme, rendering, or focus keeps them, as it keeps `add=` and `drop=`, and a choice of another store or named view drops both; the levels page, which reads no acceptance, keeps neither. The row of named views shows "view changed", and the named view's file stays as it was. [The checklist](#the-checklist) draws a link on each item that sets the item aside or restores it, and [the grid](#the-grid) draws one in the pane of a fact in an error or erased.
 
 ## Moving through time
 
-The graph page has a slider under the map, from the first action to the last. Drag the slider, press `←` or `→`, or press ▶ to play the actions in order; the map and the right pane show the store as it was at that action. A click on a claim keeps the moment, and the address records it as `at=`.
+The graph page has a slider under the map, from the first action to the last. Drag the slider, press `←` or `→`, or press ▶ to play the actions in order; the map and the right pane show the store as it was at that action. A click on a claim keeps the moment, and the address records it as `at=`. [The grid](#the-grid) has the same slider under the grid, with no ▶: move the slider and press "show", or press a step, and the grid and the right pane show the store after that action.
 
 ## Moving on a map
 
@@ -191,17 +193,17 @@ On the map, a claim's state colors its lines and its badge, and a claim with pre
 
 ## Themes
 
-A theme shows a store in the renderings and the words of one kind of use. The themes are `raw`, the pages that this document describes first, `tracker`, `argument`, `changes`, and `checklist`. The header's row of themes changes the theme with one click, and an address names its theme as `theme=NAME`. A theme chooses which renderings exist, what each lists, and how each is arranged. The type, the spacing, the lines, and the colours are the web interface's own in every theme, and each colour keeps its meaning. A store has no theme of its own: the same store is served in any theme.
+A theme shows a store in the renderings and the words of one kind of use. The themes are `raw`, the pages that this document describes first, `tracker`, `argument`, `changes`, `checklist`, and `grid`. The header's row of themes changes the theme with one click, and an address names its theme as `theme=NAME`. A theme chooses which renderings exist, what each lists, and how each is arranged. The type, the spacing, the lines, and the colours are the web interface's own in every theme, and each colour keeps its meaning. A store has no theme of its own: the same store is served in any theme.
 
 Each page of a theme ends with a list of the theme's words. The list shows, for each word, the word of [SPEC](../SPEC.md#terms) or the set that it stands for, and for a set, the query that defines it. Each theme has its own word for each of the named view's choices and for the sets of the work:
 
-| SPEC's word | raw | tracker | argument | changes | checklist |
-|---|---|---|---|---|---|
-| Set aside | set aside | closed | struck | dropped | crossed out |
-| Goals | goals | milestones | theses | targets | aims |
-| Needed | needed | in scope | at issue | in scope | required |
-| Work left | work left | backlog | unresolved | to check | outstanding |
-| Machine order | machine order | assignee order | order of reviewers | check order | checker order |
+| SPEC's word | raw | tracker | argument | changes | checklist | grid |
+|---|---|---|---|---|---|---|
+| Set aside | set aside | closed | struck | dropped | crossed out | erased |
+| Goals | goals | milestones | theses | targets | aims | objectives |
+| Needed | needed | in scope | at issue | in scope | required | in play |
+| Work left | work left | backlog | unresolved | to check | outstanding | unsolved |
+| Machine order | machine order | assignee order | order of reviewers | check order | checker order | solver order |
 
 ### The tracker
 
@@ -354,6 +356,59 @@ The board, `/work`, sorts each item into one of four lanes, and each lane is a s
 | Crossed out | Set aside |
 
 The graph draws each item as the board's card, with a line from each condition to the item that its rule concludes, as the tracker's graph does. The breakdown, the sources, the levels, and a search or a query are the pages of the theme `raw`, in the checklist's words. The pane shows the item in focus with the rules that conclude it, the rules that it is a condition of, the exclusions that name it, its checkers, and its history.
+
+### The grid
+
+To read a store as a puzzle's grid, choose the theme `grid` at the top of a page. A fact is a claim without premises, and a fact is filled when it is accepted. The theme was made for [the Sudoku](28-sudoku.md), and it serves any store: a store whose statements name no cell has a grid of no cells, and lists each fact under it.
+
+| The grid's word | In Praxis |
+|---|---|
+| Fact | A claim without premises |
+| Reason | A premise |
+| Step | A claim with premises and a conclusion |
+| Conflict | A NOT |
+| Solver | A machine |
+| Confirmed | An `accept`: a solver proved the fact |
+| Did not confirm | A `reject`: a solver did not prove the fact |
+| Check | A `sign` |
+| Move | An action |
+| Player | A key |
+| Filled | Accepted |
+| Error | A contradiction |
+| Disputed | Contested |
+| Erased | Set aside |
+| Objectives | Goals |
+| In play | Needed by the goals |
+| Unsolved | Work left |
+| Solver order | Machine order |
+
+The grid reads three named relations, which the kit for cells computes from a statement's bytes in `src/cells.rs`: `row`, `column`, and `digit` relate a statement of the form "The cell at row R, column C of the puzzle holds D." to R, to C, and to D, and relate a statement of another form to nothing. A view carries the named relations that an interface adds beside the core's four, and the web interface adds these three to every view that it reads, so a query names them on every page of every theme as it names `premise`: `(image (converse row) "3")` lists the facts of row 3. A member of a named relation that is no claim, such as a row's number, is a member of a query's answer as a machine is: `(image row "px-23")` answers `3`, which the claims page lists as a value. Acceptance reads no named relation.
+
+The list, `/`, is the grid. Its heading counts the cells that hold a filled digit, such as "50 of 81 cells filled". The grid has a cell for each pair of a row and a column that the relations name, in boxes that a gap sets apart: a box's side is the square root of the count of rows, 3 for 9 rows, and a count that is no square makes the grid one box. A cell shows the digit of each fact that the relations place in it and that the view does not erase:
+
+| Mark | Meaning |
+|---|---|
+| A digit in bold | A solver confirmed the fact: it is given |
+| A digit in regular weight | The fact is derived |
+| A small gray digit | The fact is not filled |
+| ! on the cell, in the colour of a contradiction | A fact of the cell is in an error; the cell shows each of its filled digits side by side |
+| ± on the cell, in the colour of a contested claim | A fact of the cell is disputed |
+| A line 2 pixels wide around a digit | The fact in focus |
+| A line 2 pixels wide around a cell | The cell holds a reason of the fact in focus |
+
+A click on a digit puts the focus on its fact, and the right pane shows the fact in full. The grid then marks the cells of the facts that the focus is derived from, one step down its provenance: the reasons of each filled step that concludes it from filled reasons, or, for a step in focus, the step's own reasons. The pane of a fact in an error has the control "erase", and the pane of an erased fact the control "restore"; each is a link that changes `aside=` or `restore=` in the page's address, as the checklist's control does, and keeps the focus, the moment, the trust, the named view, and the store. The facts that no cell holds, such as the Sudoku's rule, are listed under the grid with their states. A slider under the grid moves through the log in `at=`: the grid after action k shows what was filled after it, in the rows and the columns that the whole log names. The grid holds no state of its own: what it draws is a function of the view and of the three relations.
+
+The board, `/work`, sorts each fact into one of five lanes, and each lane is a set of the view:
+
+| Lane | The facts in it |
+|---|---|
+| Empty | Neither filled nor erased |
+| Given | A solver confirmed it, and it is in no error |
+| Derived | A filled step concludes it from filled reasons, no solver confirmed it, and it is in no error |
+| Wrong | Filled, and in an error |
+| Erased | Set aside |
+
+The graph draws each fact as the board's card, with a line from each reason to the fact that its step concludes, as the checklist's graph does. The breakdown, the sources, the levels, and a search or a query are the pages of the theme `raw`, in the grid's words. The pane shows the fact in focus with the steps that conclude it, the steps that it is a reason of, the conflicts that name it, its solvers, and its history.
 
 ## When the store changes
 

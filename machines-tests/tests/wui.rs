@@ -869,6 +869,16 @@ fn a_themes_sheet_arranges_and_declares_no_type_colour_or_line() {
         checklist.contains(".checklist") && !checklist.contains(".branch"),
         "the checklist's sheet arranges the checklist's own parts, and no rendering that every theme draws: {checklist}"
     );
+    let grid = sheet(page(&made, "/?theme=grid"));
+    assert_eq!(
+        arranged(&grid),
+        Ok(""),
+        "the grid's sheet is in the language of arrangement"
+    );
+    assert!(
+        grid.contains(".puzzle") && !grid.contains(".branch"),
+        "the grid's sheet arranges the grid's own parts, and no rendering that every theme draws: {grid}"
+    );
     assert_eq!(
         sheet(page(&made, "/")),
         "",
@@ -1160,6 +1170,486 @@ fn the_checklist_shows_each_view_of_the_picnic_by_its_own_marks() {
         assert!(
             written > addresses && written <= addresses * (panes + 1) + count(store, "raw"),
             "{store}: the site holds the checklist at {addresses} addresses, in {written} pages: {printed}"
+        );
+    });
+}
+
+fn sudoku(scratch: &Scratch, target: &str) -> String {
+    let printed = ran(
+        scratch,
+        "praxis",
+        &[
+            "wui",
+            "--store",
+            "sudoku",
+            "--view",
+            "sudoku/view",
+            "--page",
+            target,
+        ],
+    );
+    assert!(printed.status.success(), "--page {target}: {printed:?}");
+    String::from_utf8(printed.stdout).unwrap()
+}
+
+fn stripped(fragment: &str) -> String {
+    fragment
+        .split('<')
+        .enumerate()
+        .map(|(at, part)| match (at, part.split_once('>')) {
+            (0, _) => part,
+            (_, Some((_, after))) => after,
+            (_, None) => "",
+        })
+        .collect()
+}
+
+struct Cell {
+    place: (u32, u32),
+    wrong: bool,
+    marked: bool,
+    digits: Vec<(String, u32, String)>,
+}
+
+fn cells(page: &str) -> Vec<Cell> {
+    page.split("<div ")
+        .skip(1)
+        .filter_map(|cell| {
+            let (head, rest) = cell.split_once('>')?;
+            head.contains(r#"class="spot cell"#)
+                .then_some((head, rest))
+        })
+        .map(|(head, rest)| {
+            let number = |name: &str| -> u32 {
+                head.split_once(&format!("{name}=\""))
+                    .and_then(|(_, value)| value.split_once('"'))
+                    .and_then(|(value, _)| value.parse().ok())
+                    .unwrap_or_else(|| panic!("no {name} in the cell {head}"))
+            };
+            let (marks, list) = rest
+                .split_once(r#"<ul class="nots digits">"#)
+                .unwrap_or_else(|| panic!("no digits in the cell {head}"));
+            Cell {
+                place: (number("data-row"), number("data-column")),
+                wrong: head.contains(r#"class="spot cell contradiction""#),
+                marked: marks.contains(r#"class="rest focus""#),
+                digits: list
+                    .split_once("</ul>")
+                    .map_or(list, |(digits, _)| digits)
+                    .split(r#"<li class=""#)
+                    .skip(1)
+                    .map(|item| {
+                        let (class, rest) = item
+                            .split_once('"')
+                            .unwrap_or_else(|| panic!("no class of the digit {item}"));
+                        let claim = rest
+                            .split_once("focus=px-")
+                            .and_then(|(_, after)| after.split_once('"'))
+                            .and_then(|(number, _)| number.parse().ok())
+                            .unwrap_or_else(|| panic!("no claim in the digit {item}"));
+                        let digit = rest
+                            .split_once("<a ")
+                            .and_then(|(_, after)| after.split_once('>'))
+                            .and_then(|(_, after)| after.split_once("</a>"))
+                            .map(|(inside, _)| stripped(inside))
+                            .unwrap_or_else(|| panic!("no digit in {item}"));
+                        (class.to_owned(), claim, digit)
+                    })
+                    .collect(),
+            }
+        })
+        .collect()
+}
+
+fn off(page: &str) -> Vec<(String, u32)> {
+    page.split_once(r#"<ul class="nots unplaced">"#)
+        .and_then(|(_, rest)| rest.split_once("</ul>"))
+        .map(|(list, _)| list)
+        .unwrap_or_else(|| panic!("no list of the facts that no cell holds in {page}"))
+        .split("<li>")
+        .skip(1)
+        .map(|item| {
+            let state = item
+                .split_once(r#"class="badge "#)
+                .and_then(|(_, rest)| rest.split_once('"'))
+                .map(|(state, _)| state.to_owned())
+                .unwrap_or_else(|| panic!("no state of the fact {item}"));
+            let claim = item
+                .split_once(">px-")
+                .and_then(|(_, rest)| rest.split_once('<'))
+                .and_then(|(number, _)| number.parse().ok())
+                .unwrap_or_else(|| panic!("no number of the fact {item}"));
+            (state, claim)
+        })
+        .collect()
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Shown {
+    accepted: usize,
+    full: Vec<String>,
+    small: Vec<String>,
+    wrong: BTreeSet<u32>,
+}
+
+fn gridded(page: &str) -> Shown {
+    let grid = cells(page);
+    let facts = off(page);
+    let there: Vec<&(String, u32, String)> = grid
+        .iter()
+        .filter(|cell| cell.place == (3, 4))
+        .flat_map(|cell| &cell.digits)
+        .collect();
+    let at = |state: &str| -> Vec<String> {
+        there
+            .iter()
+            .filter(|(class, ..)| class == state)
+            .map(|(.., digit)| digit.clone())
+            .collect()
+    };
+    Shown {
+        accepted: grid
+            .iter()
+            .flat_map(|cell| &cell.digits)
+            .filter(|(class, ..)| class == "on")
+            .count()
+            + facts
+                .iter()
+                .filter(|(state, _)| ["accepted", "contradiction"].contains(&state.as_str()))
+                .count(),
+        full: at("on"),
+        small: at("open"),
+        wrong: grid
+            .iter()
+            .filter(|cell| cell.wrong)
+            .flat_map(|cell| {
+                cell.digits
+                    .iter()
+                    .filter(|(class, ..)| class == "on")
+                    .map(|(_, claim, _)| *claim)
+            })
+            .chain(
+                facts
+                    .iter()
+                    .filter(|(state, _)| state == "contradiction")
+                    .map(|(_, claim)| *claim),
+            )
+            .collect(),
+    }
+}
+
+fn steered(pane: &str) -> String {
+    pane.split("<a ")
+        .find(|tag| {
+            tag.split_once('>')
+                .is_some_and(|(attributes, _)| attributes.contains(r#"class="pill flip""#))
+        })
+        .and_then(|tag| tag.split_once(r#"href=""#))
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .map(|(href, _)| href.replace("&amp;", "&"))
+        .unwrap_or_else(|| panic!("no control in the pane {pane}"))
+}
+
+#[test]
+fn the_grid_shows_each_view_of_the_sudoku_by_its_own_marks() {
+    let made = scratch("praxis-wui-sudoku", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let claims = std::fs::read_to_string("../examples/sudoku/claims").unwrap();
+    let written: Vec<&str> = claims
+        .lines()
+        .filter(|line| line.starts_with("statement ") || line.starts_with("premises "))
+        .collect();
+    let printed_at = written.len()
+        + claims
+            .lines()
+            .find_map(|line| line.strip_prefix("run machines/printed "))
+            .map_or(0, |rest| rest.split_whitespace().count() - 1);
+    std::fs::write(made.home.join("guess"), "").unwrap();
+    let guess = std::fs::canonicalize("../examples/sudoku/machines/guess").unwrap();
+    let trusted = ran(
+        &made,
+        "praxis",
+        &["trust", "--view", "./guess", guess.to_str().unwrap()],
+    );
+    assert!(trusted.status.success(), "praxis trust: {trusted:?}");
+    let hash = std::fs::read_to_string(made.home.join("guess"))
+        .unwrap()
+        .lines()
+        .find_map(|line| line.strip_prefix("machine "))
+        .map(str::to_owned)
+        .unwrap_or_else(|| panic!("no machine in the view of guess"));
+    let digits = |shown: &[&str]| {
+        shown
+            .iter()
+            .map(|digit| (*digit).to_owned())
+            .collect::<Vec<String>>()
+    };
+    let of = |numbers: &[u32]| numbers.iter().copied().collect::<BTreeSet<u32>>();
+    let rows = [
+        (
+            "the view's file",
+            Shown {
+                accepted: 51,
+                full: digits(&["9"]),
+                small: digits(&["3"]),
+                wrong: of(&[1, 21, 83]),
+            },
+        ),
+        (
+            "px-83 set aside",
+            Shown {
+                accepted: 50,
+                full: digits(&[]),
+                small: digits(&["3"]),
+                wrong: of(&[]),
+            },
+        ),
+        (
+            "the machine guess not trusted",
+            Shown {
+                accepted: 50,
+                full: digits(&[]),
+                small: digits(&["3", "9"]),
+                wrong: of(&[]),
+            },
+        ),
+        (
+            "the log after the last sign of printed",
+            Shown {
+                accepted: 35,
+                full: digits(&[]),
+                small: digits(&["3", "9"]),
+                wrong: of(&[]),
+            },
+        ),
+    ];
+    let aside = steered(&sudoku(&made, "/pane/px-83?theme=grid"));
+    let pages = [
+        sudoku(&made, "/?theme=grid"),
+        sudoku(&made, &aside),
+        sudoku(&made, &format!("/?theme=grid&drop=machine:{hash}")),
+        sudoku(&made, &format!("/?theme=grid&at={printed_at}")),
+    ];
+    pages
+        .iter()
+        .zip(&rows)
+        .for_each(|(page, (row, expected))| {
+            assert_eq!(
+                &gridded(page),
+                expected,
+                "the grid of {row} marks the row of the table: {page}"
+            );
+        });
+    assert!(
+        aside.contains("aside=px-83") && pages[1].contains("view changed"),
+        "the control of px-83's pane sets it aside in the address alone, and the row of named views shows the change: {aside}"
+    );
+    assert!(
+        pages[3].contains(r#"type="range""#) && pages[3].contains(&format!("{printed_at} / ")),
+        "the slider under the grid stands at the action of the address: {}",
+        pages[3]
+    );
+    let place = |number: usize| -> Option<(u32, u32)> {
+        let (row, rest) = written
+            .get(number.checked_sub(1)?)?
+            .strip_prefix("statement The cell at row ")?
+            .split_once(", column ")?;
+        Some((row.parse().ok()?, rest.split_once(' ')?.0.parse().ok()?))
+    };
+    let reasons: BTreeSet<(u32, u32)> = written
+        .iter()
+        .find(|line| line.ends_with(" conclusion px-55"))
+        .unwrap_or_else(|| panic!("no step concludes px-55"))
+        .split_whitespace()
+        .filter_map(|word| word.strip_prefix("px-"))
+        .filter_map(|number| number.parse::<usize>().ok())
+        .filter(|number| *number != 55)
+        .filter_map(place)
+        .collect();
+    let focused = sudoku(&made, "/?theme=grid&focus=px-55");
+    assert!(
+        reasons.len() == 8
+            && cells(&focused)
+                .iter()
+                .filter(|cell| cell.marked)
+                .map(|cell| cell.place)
+                .collect::<BTreeSet<(u32, u32)>>()
+                == reasons,
+        "the focus on px-55 marks the eight cells of its premises, {reasons:?}: {focused}"
+    );
+    let row = sudoku(
+        &made,
+        "/?theme=grid&q=%28image%20%28converse%20row%29%20%223%22%29",
+    );
+    assert!(
+        row.contains("<h1>10 facts</h1>")
+            && row.matches("The cell at row 3, column").count() == 10,
+        "the query (image (converse row) \"3\") lists the ten claims of row 3: {row}"
+    );
+    let number = sudoku(&made, "/?theme=grid&q=%28image%20row%20%22px-23%22%29");
+    assert!(
+        number.contains("<h1>0 facts and 1 value</h1>")
+            && number.contains(r#"<span class="px">3</span>"#),
+        "a named relation's member that is no claim is a member of a query's answer: {number}"
+    );
+    let stores: Vec<String> = std::fs::read_dir("../examples")
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().is_dir())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect::<BTreeSet<String>>()
+        .into_iter()
+        .collect();
+    let views: Vec<String> = stores.iter().map(|store| format!("{store}/view")).collect();
+    let args: Vec<&str> = ["wui", "--site", "site"]
+        .into_iter()
+        .chain(
+            stores
+                .iter()
+                .zip(&views)
+                .flat_map(|(store, view)| ["--store", store.as_str(), "--view", view.as_str()]),
+        )
+        .collect();
+    let wrote = ran(&made, "praxis", &args);
+    assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
+    let printed = String::from_utf8(wrote.stdout).unwrap();
+    let read = |file: &Path| {
+        std::fs::read_to_string(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
+    };
+    let led = |pane: &Path| -> PathBuf {
+        pane.join(
+            steered(&read(&pane.join("index.html")))
+                .split('?')
+                .next()
+                .unwrap_or_default(),
+        )
+    };
+    let root = made.home.join("site").join("sudoku").join("grid");
+    let room = led(&root.join("pane").join("px-83"));
+    [(&root, &rows[0]), (&room, &rows[1])]
+        .iter()
+        .for_each(|(folder, (row, expected))| {
+            let page = read(&folder.join("index.html"));
+            assert_eq!(
+                &gridded(&page),
+                expected,
+                "the written grid of {row} marks the row of the table: {page}"
+            );
+        });
+    assert!(
+        led(&room.join("pane").join("px-83"))
+            .join("index.html")
+            .is_file(),
+        "the control that restores px-83 on a written page leads to a written page"
+    );
+    let second = root
+        .join("aside")
+        .join("px-21")
+        .join("pane")
+        .join("px-23")
+        .join("index.html");
+    assert!(
+        !read(&second).contains(r#"class="pill flip""#),
+        "a written pane draws no control that would make a second change"
+    );
+    let count = |store: &str, theme: &str| -> usize {
+        let start = format!("praxis wui: {store} in the theme {theme}: ");
+        printed
+            .lines()
+            .find_map(|line| line.strip_prefix(start.as_str()))
+            .and_then(|rest| rest.strip_suffix(" pages"))
+            .and_then(|count| count.parse().ok())
+            .unwrap_or_else(|| panic!("no count of {store} in the theme {theme}: {printed}"))
+    };
+    stores.iter().for_each(|store| {
+        let panes: Vec<PathBuf> =
+            std::fs::read_dir(made.home.join("site").join(store).join("grid").join("pane"))
+                .map_or_else(
+                    |_| Vec::new(),
+                    |entries| {
+                        entries
+                            .filter_map(Result::ok)
+                            .map(|entry| entry.path())
+                            .collect()
+                    },
+                );
+        let addresses = 1 + panes
+            .iter()
+            .filter(|pane| read(&pane.join("index.html")).contains(r#"class="pill flip""#))
+            .count();
+        assert!(
+            count(store, "grid") <= addresses * (panes.len() + 1) + count(store, "raw")
+                && count(store, "checklist") <= 5_000 + count(store, "raw"),
+            "{store}: the site holds the grid at {addresses} addresses, and the checklist in at most 5,000 pages of its own: {printed}"
+        );
+    });
+}
+
+#[test]
+fn the_machine_rules_does_not_prove_a_cell_from_the_rule_and_seven_others() {
+    let made = scratch("praxis-sudoku-rules", &std::env::var_os("PATH").unwrap());
+    assert!(ran(&made, "praxis", &["init"]).status.success());
+    let claims = std::fs::read_to_string("../examples/sudoku/claims").unwrap();
+    let statements: Vec<&str> = claims
+        .lines()
+        .filter_map(|line| line.strip_prefix("statement "))
+        .collect();
+    let step: Vec<&str> = claims
+        .lines()
+        .find(|line| line.starts_with("premises "))
+        .unwrap_or_else(|| panic!("no claim with premises in the Sudoku"))
+        .split_whitespace()
+        .filter_map(|word| word.strip_prefix("px-"))
+        .filter_map(|number| number.parse::<usize>().ok())
+        .filter_map(|number| statements.get(number.checked_sub(1)?).copied())
+        .collect();
+    let (conclusion, premises) = step
+        .split_last()
+        .unwrap_or_else(|| panic!("px-84 names no statement"));
+    let ids: Vec<(String, &str)> = premises
+        .iter()
+        .map(|premise| {
+            let wrote = ran(&made, "praxis", &["claim", "--store", ".", "--", premise]);
+            assert!(wrote.status.success(), "praxis claim: {wrote:?}");
+            (
+                String::from_utf8(wrote.stdout).unwrap().trim_end().to_owned(),
+                *premise,
+            )
+        })
+        .collect();
+    let record = |kind: &str, statement: &str| format!("{kind} {}\n{statement}", statement.len());
+    let rules = std::fs::canonicalize("../examples/sudoku/machines/rules").unwrap();
+    let exit = |left: Option<usize>| -> Option<i32> {
+        let input: String = ids
+            .iter()
+            .enumerate()
+            .filter(|(at, _)| Some(*at) != left)
+            .map(|(_, pair)| pair.clone())
+            .collect::<BTreeSet<(String, &str)>>()
+            .into_iter()
+            .map(|(_, premise)| record("premise", premise))
+            .chain([record("conclusion", conclusion)])
+            .collect();
+        let child = Command::new(&rules)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        std::io::Write::write_all(&mut { child.stdin.as_ref().unwrap() }, input.as_bytes())
+            .unwrap();
+        child.wait_with_output().unwrap().status.code()
+    };
+    assert_eq!(
+        exit(None),
+        Some(0),
+        "rules proves px-84 from its nine premises"
+    );
+    premises.iter().enumerate().for_each(|(left, premise)| {
+        assert_eq!(
+            exit(Some(left)),
+            Some(1),
+            "rules does not prove px-84 without the premise {premise:?}"
         );
     });
 }
@@ -1518,7 +2008,7 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
         ),
         (
             "/?theme=kanban",
-            "no theme kanban; name one of: raw, tracker, argument, changes, checklist",
+            "no theme kanban; name one of: raw, tracker, argument, changes, checklist, grid",
         ),
     ]
     .iter()

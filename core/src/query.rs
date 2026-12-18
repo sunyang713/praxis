@@ -711,6 +711,12 @@ fn eval(term: &Set, view: &View) -> Result<BTreeSet<String>, Unknown> {
             .iter()
             .chain(&view.aside)
             .chain(view.sets.values().flatten())
+            .chain(
+                view.relations
+                    .values()
+                    .flatten()
+                    .flat_map(|(from, to)| [from, to]),
+            )
             .filter(|member| *member == id || numbered(member).as_ref() == Some(id))
             .cloned()
             .collect()),

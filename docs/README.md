@@ -58,7 +58,7 @@ Each demo is a read-only example store with a theme of the web interface made fo
 
 - 27 [The picnic](27-picnic.md): a plan that depends on the weather, and a correction of the forecast, as a checklist; <a href="../stores/picnic/checklist/">the published checklist</a>.
 
-- 28 [The Sudoku](28-sudoku.md): a puzzle that a machine solves by computing, and a wrong digit that is a contradiction, as the puzzle's grid.
+- 28 [The Sudoku](28-sudoku.md): a puzzle whose steps a machine checks by computing, and a wrong digit that is a contradiction, as the puzzle's grid; <a href="../stores/sudoku/grid/">the published grid</a>.
 
 ## Words
 

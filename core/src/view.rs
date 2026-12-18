@@ -18,6 +18,7 @@ pub struct View {
     pub accept: BTreeSet<(String, String)>,
     pub reject: BTreeSet<(String, String)>,
     pub sets: BTreeMap<String, BTreeSet<String>>,
+    pub relations: BTreeMap<String, BTreeSet<(String, String)>>,
 }
 
 impl View {
@@ -31,6 +32,7 @@ impl View {
         .into_iter()
         .find(|(named, _)| *named == name)
         .map(|(_, relation)| relation)
+        .or_else(|| self.relations.get(name))
     }
 }
 
@@ -226,6 +228,7 @@ pub fn view(
         reject: signed(crate::entry::Exit::NotProved),
         accept: signed(crate::entry::Exit::Proved),
         sets: BTreeMap::new(),
+        relations: BTreeMap::new(),
         claims,
         actions,
     })

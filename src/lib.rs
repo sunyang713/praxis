@@ -1,3 +1,4 @@
+pub mod cells;
 pub mod cli;
 pub mod manual;
 pub mod mcp;

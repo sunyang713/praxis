@@ -191,7 +191,19 @@ pub fn pane(
     scene: Scene<'_>,
     asked: &str,
 ) -> AnyView {
-    drawn(reading, told, end, read, scene, asked).unwrap_or_else(|e| {
+    controlled(reading, told, end, read, scene, asked, None)
+}
+
+pub fn controlled(
+    reading: &Reading,
+    told: Told,
+    end: &View,
+    read: &View,
+    scene: Scene<'_>,
+    asked: &str,
+    control: Option<AnyView>,
+) -> AnyView {
+    drawn(reading, told, end, read, scene, asked, control).unwrap_or_else(|e| {
         view! {
             <section class="focus" data-asked=asked.to_owned()>
                 <p class="note">{visible(&e.to_string())}</p>
@@ -208,6 +220,7 @@ fn drawn(
     read: &View,
     scene: Scene<'_>,
     asked: &str,
+    control: Option<AnyView>,
 ) -> Result<AnyView, Box<dyn Error>> {
     let id = crate::named(end, asked)?;
     let entry = read
@@ -353,13 +366,17 @@ fn drawn(
     } else {
         view! { <ul class="people">{people}</ul> }.into_any()
     };
+    let marked: Vec<AnyView> = flags(reading, read, &id)
+        .into_iter()
+        .chain(control)
+        .collect();
     Ok(view! {
         <section class=format!("focus {}", now.0) data-key=id.clone() data-asked=asked.to_owned()>
             {moment}
             <div class="title">
                 <b class="px">{label}</b>
                 {badge(now)}
-                {flags(reading, read, &id)}
+                {marked}
             </div>
             <p class="stated">{stated}</p>
             {linked}

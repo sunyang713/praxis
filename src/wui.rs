@@ -3,6 +3,7 @@ mod canvas;
 mod changes;
 mod checklist;
 mod focus;
+mod grid;
 mod levels;
 mod log;
 mod part;
@@ -140,12 +141,13 @@ const RAW: Theme = Theme {
     page: raw,
 };
 
-const THEMES: [&Theme; 5] = [
+const THEMES: [&Theme; 6] = [
     &RAW,
     &tracker::THEME,
     &argument::THEME,
     &changes::THEME,
     &checklist::THEME,
+    &grid::THEME,
 ];
 
 fn themed(name: &str) -> Result<&'static Theme, String> {
@@ -863,6 +865,7 @@ fn raw(served: &Served, target: &str) -> Reply {
         named_view: &named_view,
         keep: &keep,
         me: reader(served).map(|me| me.id.as_str()),
+        toggled: &toggled,
     };
     let beside = |drawing: AnyView, end: &View, read: &View, rest: AnyView| {
         focus::beside(
@@ -878,17 +881,7 @@ fn raw(served: &Served, target: &str) -> Reply {
             rest,
         )
     };
-    let past = |seen: &Seen, count: usize| -> Result<Arc<View>, Box<dyn Error>> {
-        folded(
-            served,
-            &open(&served.store)?,
-            &log::frontier(seen.read.actions.get(..count).unwrap_or_default()),
-            &crate::joined(
-                &crate::parted(&seen.trusted, &members(&toggled.drop)),
-                &members(&toggled.add),
-            ),
-        )
-    };
+    let past = |seen: &Seen, count: usize| earlier(served, seen, &toggled, count);
     match (path, path.strip_prefix("/pane/")) {
         ("/events", _) => Reply::Events,
         ("/mark.svg", _) => Reply::Page {
@@ -1539,10 +1532,14 @@ fn folded(
                 &argument::SETS[..],
                 &changes::SETS[..],
                 &checklist::SETS[..],
+                &grid::SETS[..],
             ]
             .into_iter()
             .try_fold(
-                named(crate::read(store, at, trusted)?, &SETS)?,
+                named(
+                    crate::cells::relations(crate::read(store, at, trusted)?),
+                    &SETS,
+                )?,
                 named,
             )
             .map(Arc::new)
@@ -1554,6 +1551,23 @@ fn folded(
         .send(Kept::Keep(basis, Arc::clone(&view)))
         .map_err(|e| e.to_string())?;
     Ok(view)
+}
+
+fn earlier(
+    served: &Served,
+    seen: &Seen,
+    toggled: &Toggled,
+    count: usize,
+) -> Result<Arc<View>, Box<dyn Error>> {
+    folded(
+        served,
+        &open(&served.store)?,
+        &log::frontier(seen.read.actions.get(..count).unwrap_or_default()),
+        &crate::joined(
+            &crate::parted(&seen.trusted, &members(&toggled.drop)),
+            &members(&toggled.add),
+        ),
+    )
 }
 
 fn shown(view: &str) -> String {
@@ -2092,6 +2106,35 @@ fn machine(read: &View, id: &str, named_view: &str, keep: &str) -> AnyView {
     .into_any()
 }
 
+fn value(read: &View, id: &str, named_view: &str, keep: &str, claim: &str) -> AnyView {
+    let literal = format!("\"{}\"", id.replace('\\', "\\\\").replace('"', "\\\""));
+    let relations: Vec<AnyView> = read
+        .relations
+        .iter()
+        .filter_map(|(name, pairs)| {
+            let count = pairs.iter().filter(|(_, to)| to == id).count();
+            (count > 0).then(|| {
+                let q = encode(&format!("(image (converse {name}) {literal})"));
+                view! {
+                    <a href=part::to(format!("/?q={q}&view={}{keep}", encode(named_view)))>
+                        {format!("the {name} of {}", crate::plural(count, claim))}
+                    </a>
+                }
+                .into_any()
+            })
+        })
+        .collect();
+    view! {
+        <div class="item value">
+            <span class="head">
+                <span class="px">{part::visible(id)}</span>
+            </span>
+            <span class="text">{part::joined(relations, ", ")}</span>
+        </div>
+    }
+    .into_any()
+}
+
 fn listing(
     read: &View,
     named_view: &str,
@@ -2138,15 +2181,24 @@ fn listing(
         .iter()
         .filter(|id| read.claims.contains_key(*id))
         .count();
-    let count = if claims == members.len() {
-        crate::plural(claims, claim)
-    } else {
-        format!(
-            "{} and {}",
-            crate::plural(claims, claim),
-            crate::plural(members.len() - claims, runner)
-        )
-    };
+    let valued: BTreeSet<&String> = read
+        .relations
+        .values()
+        .flatten()
+        .flat_map(|(from, to)| [from, to])
+        .filter(|member| !read.claims.contains_key(*member))
+        .collect();
+    let values = members.iter().filter(|id| valued.contains(id)).count();
+    let count = [
+        Some(crate::plural(claims, claim)),
+        (claims + values < members.len())
+            .then(|| crate::plural(members.len() - claims - values, runner)),
+        (values > 0).then(|| crate::plural(values, "value")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(" and ");
     let narrowed = theme.tiles.iter().find_map(|tile| {
         term.strip_prefix("(intersect ")
             .and_then(|rest| rest.strip_suffix(&format!(" {})", tile.term)))
@@ -2200,12 +2252,10 @@ fn listing(
     };
     let cards: Vec<AnyView> = members
         .iter()
-        .map(|id| {
-            if read.claims.contains_key(id) {
-                card(read, id, me, theme)
-            } else {
-                machine(read, id, named_view, keep)
-            }
+        .map(|id| match (read.claims.contains_key(id), valued.contains(&id)) {
+            (true, _) => card(read, id, me, theme),
+            (false, true) => value(read, id, named_view, keep, claim),
+            (false, false) => machine(read, id, named_view, keep),
         })
         .collect();
     Ok(view! {

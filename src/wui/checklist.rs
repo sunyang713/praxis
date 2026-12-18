@@ -18,7 +18,23 @@ pub const SETS: [(&str, &str); 5] = [
     ("unchecked", "(minus checklist (union accepted aside))"),
 ];
 
-const MOST: usize = 2;
+const PAGES: usize = 5_000;
+
+const REACH: [(usize, &str); 2] = [
+    (
+        2,
+        "A written site holds the pages within two changes of the view's file, so this page draws no control that would make a third.",
+    ),
+    (
+        1,
+        "A written site holds the pages within one change of the view's file, because the pages within two would number more than 5,000, so this page draws no control that would make a second.",
+    ),
+];
+
+const ALONE: (usize, &str) = (
+    0,
+    "A written site holds this checklist in the view's file alone, because its pages within one change would number more than 5,000, so this page draws no control.",
+);
 
 const LANES: [Lane; 4] = [
     Lane {
@@ -338,6 +354,7 @@ fn listed(served: &Served, params: &[(String, String)]) -> Reply {
             named_view: &named_view,
             keep: &keep,
             me: reader(served).map(|me| me.id.as_str()),
+            toggled: &toggled,
         };
         shell(
             served,
@@ -391,6 +408,20 @@ fn checklist(sheet: &Sheet<'_>) -> AnyView {
         .filter(|id| member("accepted", id.as_str()))
         .count();
     let still = use_context::<Still>().is_some();
+    let (most, note) = REACH
+        .into_iter()
+        .find(|(reached, _)| {
+            (0..=*reached)
+                .map(|taken| {
+                    (0..taken).fold(1_usize, |ways, at| {
+                        ways.saturating_mul(items.len().saturating_sub(at)) / (at + 1)
+                    })
+                })
+                .sum::<usize>()
+                .saturating_mul(read.claims.len() + 1)
+                <= PAGES
+        })
+        .unwrap_or(ALONE);
     let named_q = encode(named_view);
     let named_aside = before.map_or(&read.aside, |before| &before.aside);
     let flipped = |set: &BTreeSet<String>, id: &str, label: &str| -> BTreeSet<String> {
@@ -422,7 +453,7 @@ fn checklist(sheet: &Sheet<'_>) -> AnyView {
         } else {
             "cross out"
         };
-        (!still || next.aside.len() + next.restore.len() <= MOST).then(|| {
+        (!still || next.aside.len() + next.restore.len() <= most).then(|| {
             view! {
                 <a class="pill flip" href=to(format!("/?view={named_q}{}", kept(&next)))>
                     {words}
@@ -607,13 +638,8 @@ fn checklist(sheet: &Sheet<'_>) -> AnyView {
             </section>
         }
     });
-    let full = (still && toggled.aside.len() + toggled.restore.len() >= MOST).then(|| {
-        view! {
-            <p class="note">
-                "A written site holds the pages within two changes of the view's file, so this page draws no control that would make a third."
-            </p>
-        }
-    });
+    let full = (still && toggled.aside.len() + toggled.restore.len() >= most)
+        .then(|| view! { <p class="note">{note}</p> });
     view! {
         <section class="checklist">
             <div class="above">
