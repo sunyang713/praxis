@@ -49,9 +49,4 @@ uninstall:
 clean:
 	cargo clean
 
-toolchain:
-	@$(CARGO) -vV
-	@$(CARGO) nextest --version
-	@rustc -vV
-
-.PHONY: all wui check site install installcheck uninstall clean toolchain
+.PHONY: all wui check site install installcheck uninstall clean
