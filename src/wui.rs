@@ -10,6 +10,7 @@ mod maps;
 mod part;
 mod reading;
 mod source;
+mod text;
 mod theme;
 mod tracker;
 mod tree;
@@ -142,7 +143,7 @@ const RAW: Theme = Theme {
     page: raw,
 };
 
-const THEMES: [&Theme; 7] = [
+const THEMES: [&Theme; 8] = [
     &RAW,
     &tracker::THEME,
     &argument::THEME,
@@ -150,6 +151,7 @@ const THEMES: [&Theme; 7] = [
     &checklist::THEME,
     &grid::THEME,
     &maps::THEME,
+    &text::THEME,
 ];
 
 fn themed(name: &str) -> Result<&'static Theme, String> {
@@ -1537,12 +1539,13 @@ fn folded(
                 &checklist::SETS[..],
                 &grid::SETS[..],
                 &maps::SETS[..],
+                &text::SETS[..],
             ]
             .into_iter()
             .try_fold(
                 named(
-                    crate::forecasts::relations(crate::cells::relations(
-                        crate::read(store, at, trusted)?,
+                    crate::parts::relations(crate::forecasts::relations(
+                        crate::cells::relations(crate::read(store, at, trusted)?),
                     )),
                     &SETS,
                 )?,

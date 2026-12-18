@@ -1,5 +1,6 @@
 pub mod cells;
 pub mod forecasts;
+pub mod parts;
 pub mod cli;
 pub mod manual;
 pub mod mcp;

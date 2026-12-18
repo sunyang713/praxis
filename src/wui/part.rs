@@ -154,8 +154,9 @@ pub fn shift(target: &str) -> String {
 pub fn filed(target: &str) -> (String, Vec<String>) {
     let path = target.split_once('?').map_or(target, |(path, _)| path);
     let term = asked(target, "q").filter(|term| path == "/" && !term.trim().is_empty());
-    let at = asked(target, "at")
-        .filter(|at| path == "/log" && at.bytes().all(|byte| byte.is_ascii_digit()));
+    let at = asked(target, "at").filter(|at| {
+        ["/", "/log"].contains(&path) && at.bytes().all(|byte| byte.is_ascii_digit())
+    });
     let shifted: Vec<(&str, String)> = moved(target)
         .into_iter()
         .filter(|_| term.is_none() && (path == "/" || path.starts_with("/pane/")))

@@ -889,6 +889,16 @@ fn a_themes_sheet_arranges_and_declares_no_type_colour_or_line() {
         maps.contains(".maps") && !maps.contains(".branch"),
         "the maps' sheet arranges the maps' own parts, and no rendering that every theme draws: {maps}"
     );
+    let text = sheet(page(&made, "/?theme=text"));
+    assert_eq!(
+        arranged(&text),
+        Ok(""),
+        "the text's sheet is in the language of arrangement"
+    );
+    assert!(
+        text.contains(".law") && !text.contains(".branch"),
+        "the text's sheet arranges the text's own parts, and no rendering that every theme draws: {text}"
+    );
     assert_eq!(
         sheet(page(&made, "/")),
         "",
@@ -2234,6 +2244,424 @@ fn the_machine_one_sky_proves_a_not_of_two_skies_of_one_square_and_no_other() {
     );
 }
 
+fn constitution(scratch: &Scratch, target: &str) -> String {
+    let printed = ran(
+        scratch,
+        "praxis",
+        &[
+            "wui",
+            "--store",
+            "constitution",
+            "--view",
+            "constitution/view",
+            "--page",
+            target,
+        ],
+    );
+    assert!(printed.status.success(), "--page {target}: {printed:?}");
+    String::from_utf8(printed.stdout).unwrap()
+}
+
+struct Part {
+    number: u32,
+    classes: Vec<String>,
+    struck: bool,
+    with: String,
+}
+
+fn parts(page: &str) -> Vec<Part> {
+    page.split_once(r#"<ol class="nots parts">"#)
+        .and_then(|(_, rest)| rest.split_once("</ol>"))
+        .map(|(list, _)| list)
+        .unwrap_or_else(|| panic!("no text in {page}"))
+        .split("<li ")
+        .skip(1)
+        .map(|item| {
+            let (head, body) = item
+                .split_once('>')
+                .unwrap_or_else(|| panic!("no part in {item}"));
+            Part {
+                number: body
+                    .split_once("focus=px-")
+                    .map(|(_, rest)| {
+                        rest.chars()
+                            .take_while(char::is_ascii_digit)
+                            .collect::<String>()
+                    })
+                    .and_then(|number| number.parse().ok())
+                    .unwrap_or_else(|| panic!("no claim of the part {item}")),
+                classes: head
+                    .split_once(r#"class=""#)
+                    .and_then(|(_, rest)| rest.split_once('"'))
+                    .map_or_else(Vec::new, |(class, _)| {
+                        class.split(' ').map(str::to_owned).collect()
+                    }),
+                struck: body.contains("<s>"),
+                with: body
+                    .split_once(r#"<p class="with">"#)
+                    .and_then(|(_, rest)| rest.split_once("</p>"))
+                    .map_or_else(String::new, |(with, _)| stripped(with)),
+            }
+        })
+        .collect()
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Year {
+    heading: String,
+    full: usize,
+    struck: BTreeSet<u32>,
+    conflicting: usize,
+}
+
+fn marked(page: &str) -> Year {
+    let drawn = parts(page);
+    let classed = |part: &Part, class: &str| part.classes.iter().any(|named| named == class);
+    Year {
+        heading: page
+            .split_once("<h1>")
+            .and_then(|(_, rest)| rest.split_once("</h1>"))
+            .map_or_else(String::new, |(heading, _)| heading.to_owned()),
+        full: drawn.iter().filter(|part| classed(part, "on")).count(),
+        struck: drawn
+            .iter()
+            .filter(|part| part.struck)
+            .map(|part| part.number)
+            .collect(),
+        conflicting: drawn
+            .iter()
+            .filter(|part| classed(part, "contradiction"))
+            .count(),
+    }
+}
+
+fn choices(page: &str, row: &str) -> Vec<(String, String, bool)> {
+    page.split_once(&format!(r#"class="choice {row}""#))
+        .and_then(|(_, rest)| rest.split_once("</nav>"))
+        .map(|(options, _)| options)
+        .unwrap_or_else(|| panic!("no row {row} in {page}"))
+        .split("<a ")
+        .skip(1)
+        .map(|link| {
+            let (attributes, rest) = link
+                .split_once('>')
+                .unwrap_or_else(|| panic!("no link in {link}"));
+            (
+                stripped(rest.split_once("</a>").map_or(rest, |(words, _)| words)),
+                attributes
+                    .split_once(r#"href=""#)
+                    .and_then(|(_, rest)| rest.split_once('"'))
+                    .map_or_else(String::new, |(href, _)| href.replace("&amp;", "&")),
+                attributes.contains(r#"aria-checked="true""#),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn the_text_shows_each_year_of_the_constitution_by_its_own_marks() {
+    let made = scratch("praxis-wui-constitution", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let of = |numbers: &[u32]| numbers.iter().copied().collect::<BTreeSet<u32>>();
+    let total = 46;
+    let table: [(&str, usize, usize, usize, usize); 10] = [
+        ("1788", 14, 2, 7, 0),
+        ("1791", 16, 3, 8, 0),
+        ("1804", 20, 4, 9, 2),
+        ("1865", 24, 5, 10, 4),
+        ("1868", 28, 6, 11, 6),
+        ("1913", 32, 7, 12, 8),
+        ("1919", 34, 7, 13, 8),
+        ("1920", 36, 8, 14, 8),
+        ("1933", 44, 10, 16, 12),
+        ("1971", 46, 11, 17, 12),
+    ];
+    let first = constitution(&made, "/?theme=text");
+    let stops = choices(&first, "stops");
+    assert_eq!(
+        stops
+            .iter()
+            .map(|(year, ..)| year.as_str())
+            .collect::<Vec<&str>>(),
+        table
+            .iter()
+            .map(|(year, ..)| *year)
+            .collect::<Vec<&str>>(),
+        "the slider has a stop for each year that the relation year names"
+    );
+    let pages: Vec<(&str, String, String)> = table
+        .iter()
+        .zip(&stops)
+        .map(|((year, actions, kept, all, conflicting), (_, href, _))| {
+            let at = href
+                .split(['?', '&'])
+                .find_map(|pair| pair.strip_prefix("at="))
+                .map_or(total, |at| at.parse().unwrap());
+            let page = constitution(&made, href);
+            let none = choices(&page, "superseded")
+                .into_iter()
+                .find(|(words, ..)| words == "none")
+                .map(|(_, href, _)| href)
+                .unwrap_or_else(|| panic!("no control of nothing set aside at {href}"));
+            let bare = constitution(&made, &none);
+            let struck = if *year < "1919" {
+                of(&[2, 3, 4, 5, 6])
+            } else {
+                of(&[2, 3, 4, 5, 6, 17])
+            };
+            assert_eq!(
+                (at, marked(&page), marked(&bare)),
+                (
+                    *actions,
+                    Year {
+                        heading: format!("{kept} of {all} parts in force"),
+                        full: *kept,
+                        struck,
+                        conflicting: 0,
+                    },
+                    Year {
+                        heading: format!("{all} of {all} parts in force"),
+                        full: *all,
+                        struck: of(&[]),
+                        conflicting: *conflicting,
+                    },
+                ),
+                "the text of {year}, at {href} and {none}, marks the row of the table in the view's file and with nothing set aside"
+            );
+            [&page, &bare].iter().for_each(|shown| {
+                assert_eq!(
+                    choices(shown, "stops")
+                        .into_iter()
+                        .filter(|(.., on)| *on)
+                        .map(|(named, ..)| named)
+                        .collect::<Vec<String>>(),
+                    vec![(*year).to_owned()],
+                    "the slider stands at {year} in the view's file and with nothing set aside"
+                );
+            });
+            assert!(
+                *actions == total || none.contains(&format!("at={actions}&")),
+                "the control of nothing set aside keeps the position in the log: {none}"
+            );
+            (*year, page, bare)
+        })
+        .collect();
+    let at = |year: &str| {
+        pages
+            .iter()
+            .find(|(named, ..)| *named == year)
+            .unwrap_or_else(|| panic!("no page of {year}"))
+    };
+    let (_, _, ratified) = at("1788");
+    assert!(
+        parts(ratified)
+            .iter()
+            .map(|part| part.number)
+            .collect::<BTreeSet<u32>>()
+            == (1..=7).collect::<BTreeSet<u32>>()
+            && parts(ratified)
+                .iter()
+                .all(|part| part.classes.iter().any(|class| class == "on") && !part.struck),
+        "the text of 1788 with nothing set aside draws px-1 to px-7 in full and no other statement"
+    );
+    let (_, amended, _) = at("1971");
+    assert!(
+        parts(amended)
+            .iter()
+            .any(|part| part.number == 3 && part.struck && part.with == "with Amendment XVII"),
+        "the text of 1971 in the view's file strikes px-3 through and names Amendment XVII under it"
+    );
+    let restored = steered(&constitution(&made, "/pane/px-3?theme=text"));
+    let back = constitution(&made, &restored);
+    assert!(
+        restored.contains("restore=px-3")
+            && parts(&back).iter().any(|part| {
+                part.number == 3
+                    && !part.struck
+                    && part.classes.iter().any(|class| class == "contradiction")
+                    && part.with == "with Amendment XVII"
+            })
+            && back.contains("view changed"),
+        "the control of px-3's pane restores it in the address alone, and the text then shows px-3 in a conflict with Amendment XVII: {restored}"
+    );
+    let listed = constitution(
+        &made,
+        "/?theme=text&q=%28image%20%28converse%20year%29%20%221933%22%29",
+    );
+    assert!(
+        listed.contains("<h1>2 parts</h1>")
+            && listed
+                .split(r#"<span class="px">px-"#)
+                .skip(1)
+                .filter_map(|rest| rest.split_once('<'))
+                .filter_map(|(number, _)| number.parse().ok())
+                .collect::<BTreeSet<u32>>()
+                == of(&[19, 21]),
+        "the query (image (converse year) \"1933\") lists px-19 and px-21"
+    );
+    let stores: Vec<String> = std::fs::read_dir("../examples")
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().is_dir())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect::<BTreeSet<String>>()
+        .into_iter()
+        .collect();
+    let views: Vec<String> = stores.iter().map(|store| format!("{store}/view")).collect();
+    let args: Vec<&str> = ["wui", "--site", "site"]
+        .into_iter()
+        .chain(
+            stores
+                .iter()
+                .zip(&views)
+                .flat_map(|(store, view)| ["--store", store.as_str(), "--view", view.as_str()]),
+        )
+        .collect();
+    let wrote = ran(&made, "praxis", &args);
+    assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
+    let printed = String::from_utf8(wrote.stdout).unwrap();
+    let read = |file: &Path| {
+        std::fs::read_to_string(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
+    };
+    let linked = |folder: &Path, row: &str| -> BTreeSet<PathBuf> {
+        choices(&read(&folder.join("index.html")), row)
+            .iter()
+            .filter(|(words, ..)| row == "stops" || words == "none")
+            .map(|(_, href, _)| {
+                std::fs::canonicalize(folder.join(href))
+                    .unwrap_or_else(|e| panic!("{href} from {}: {e}", folder.display()))
+            })
+            .collect()
+    };
+    let root = std::fs::canonicalize(made.home.join("site").join("constitution").join("text"))
+        .unwrap();
+    let years = linked(&root, "stops");
+    let bare = linked(&root, "superseded")
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| panic!("no written control of nothing set aside"));
+    let bare_years = linked(&bare, "stops");
+    assert!(
+        years.len() == 10
+            && bare_years.len() == 10
+            && years.contains(&root)
+            && bare_years.contains(&bare)
+            && years.is_disjoint(&bare_years)
+            && years.iter().all(|folder| linked(folder, "stops") == years)
+            && bare_years
+                .iter()
+                .all(|folder| linked(folder, "stops") == bare_years),
+        "a written site holds the 20 pages of text, each linked from the slider of the others: {years:?} {bare_years:?}"
+    );
+    let count = |store: &str, theme: &str| -> usize {
+        let start = format!("praxis wui: {store} in the theme {theme}: ");
+        printed
+            .lines()
+            .find_map(|line| line.strip_prefix(start.as_str()))
+            .and_then(|rest| rest.strip_suffix(" pages"))
+            .and_then(|count| count.parse().ok())
+            .unwrap_or_else(|| panic!("no count of {store} in the theme {theme}: {printed}"))
+    };
+    stores.iter().for_each(|store| {
+        let folder = made.home.join("site").join(store).join("text");
+        let panes: Vec<PathBuf> = std::fs::read_dir(folder.join("pane")).map_or_else(
+            |_| Vec::new(),
+            |entries| {
+                entries
+                    .filter_map(Result::ok)
+                    .map(|entry| entry.path())
+                    .collect()
+            },
+        );
+        let addresses = 1 + panes
+            .iter()
+            .filter(|pane| read(&pane.join("index.html")).contains(r#"class="pill flip""#))
+            .count();
+        let stops = choices(&read(&folder.join("index.html")), "stops").len();
+        assert!(
+            count(store, "text") <= (2 * stops + addresses) * (panes.len() + 1) + count(store, "raw"),
+            "{store}: the site holds the text at {stops} stops and {addresses} addresses: {printed}"
+        );
+    });
+    let stated: [(&str, &str, usize); 11] = [
+        ("constitution", "checklist", 3_753),
+        ("constitution", "grid", 226),
+        ("constitution", "maps", 105),
+        ("constitution", "text", 267),
+        ("decision", "text", 151),
+        ("dinner", "text", 131),
+        ("fleet", "text", 96),
+        ("picnic", "text", 110),
+        ("sudoku", "text", 893),
+        ("tracker", "text", 220),
+        ("weather", "text", 260),
+    ];
+    assert_eq!(
+        stated
+            .iter()
+            .map(|(store, theme, _)| (*store, *theme, count(store, theme)))
+            .collect::<Vec<(&str, &str, usize)>>(),
+        stated.to_vec(),
+        "each written site holds the count of pages that the documents state"
+    );
+}
+
+#[test]
+fn the_machine_supersedes_proves_a_not_of_a_part_and_its_amendment_and_no_other() {
+    let made = scratch(
+        "praxis-constitution-supersedes",
+        &std::env::var_os("PATH").unwrap(),
+    );
+    let claims = std::fs::read_to_string("../examples/constitution/claims").unwrap();
+    let written: Vec<&str> = claims
+        .lines()
+        .filter(|line| line.starts_with("statement ") || line.starts_with("premises "))
+        .collect();
+    let statement = |number: usize| -> &str {
+        written
+            .get(number.saturating_sub(1))
+            .and_then(|line| line.strip_prefix("statement "))
+            .unwrap_or_else(|| panic!("px-{number} is no statement of the Constitution"))
+    };
+    let superseding: Vec<&str> = written
+        .get(15)
+        .and_then(|line| line.strip_prefix("premises "))
+        .unwrap_or_else(|| panic!("px-16 is no NOT of the Constitution"))
+        .split_whitespace()
+        .filter_map(|word| word.strip_prefix("px-"))
+        .filter_map(|number| number.parse().ok())
+        .map(statement)
+        .collect();
+    let supersedes =
+        std::fs::canonicalize("../examples/constitution/machines/supersedes").unwrap();
+    let exit = |premises: &[&str]| -> Option<i32> {
+        let input: String = premises
+            .iter()
+            .map(|premise| format!("premise {}\n{premise}", premise.len()))
+            .collect();
+        let child = Command::new(&supersedes)
+            .current_dir(&made.home)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        std::io::Write::write_all(&mut { child.stdin.as_ref().unwrap() }, input.as_bytes())
+            .unwrap();
+        child.wait_with_output().unwrap().status.code()
+    };
+    assert_eq!(
+        (superseding.len(), exit(&superseding)),
+        (2, Some(0)),
+        "supersedes proves px-16, the NOT of px-3 and Amendment XVII: {superseding:?}"
+    );
+    assert_eq!(
+        exit(&[statement(1), statement(8)]),
+        Some(1),
+        "supersedes does not prove a NOT of px-1 and px-8, two parts that no amendment set against each other"
+    );
+}
+
 #[test]
 fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
     let made = scratch("praxis-wui-tracker", &std::env::var_os("PATH").unwrap());
@@ -3013,7 +3441,7 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
         ),
         (
             "/?theme=kanban",
-            "no theme kanban; name one of: raw, tracker, argument, changes, checklist, grid, maps",
+            "no theme kanban; name one of: raw, tracker, argument, changes, checklist, grid, maps, text",
         ),
     ]
     .iter()
