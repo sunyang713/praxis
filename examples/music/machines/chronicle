@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+echo "The chronicle, which proves by a list each composer whose place in the tradition this store takes as given." >&2
+read -r kind _
+[ "$kind" = statement ] || exit 77
+read -r line
+case $line in
+  "Johann Sebastian Bach (1685-1750) is a composer of the Western tradition.") exit 0 ;;
+  "George Frideric Handel (1685-1759) is a composer of the Western tradition.") exit 0 ;;
+esac
+exit 1

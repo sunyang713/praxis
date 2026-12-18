@@ -1,0 +1,47 @@
+#!/usr/bin/env sh
+echo "The historian, who proves by a list that a composer learned from an earlier composer's music." >&2
+exec awk '
+BEGIN {
+  RS = "\001"
+  pair["Johann Sebastian Bach|Carl Philipp Emanuel Bach"] = 1
+  pair["Carl Philipp Emanuel Bach|Joseph Haydn"] = 1
+  pair["George Frideric Handel|Joseph Haydn"] = 1
+  pair["Joseph Haydn|Wolfgang Amadeus Mozart"] = 1
+  pair["Johann Sebastian Bach|Wolfgang Amadeus Mozart"] = 1
+  pair["Joseph Haydn|Ludwig van Beethoven"] = 1
+  pair["Wolfgang Amadeus Mozart|Ludwig van Beethoven"] = 1
+  pair["George Frideric Handel|Ludwig van Beethoven"] = 1
+  pair["Ludwig van Beethoven|Franz Schubert"] = 1
+  pair["Johann Sebastian Bach|Felix Mendelssohn"] = 1
+  pair["Ludwig van Beethoven|Robert Schumann"] = 1
+  pair["Franz Schubert|Robert Schumann"] = 1
+  pair["Johann Sebastian Bach|Frederic Chopin"] = 1
+  pair["Wolfgang Amadeus Mozart|Frederic Chopin"] = 1
+  pair["Ludwig van Beethoven|Richard Wagner"] = 1
+  pair["Robert Schumann|Johannes Brahms"] = 1
+  pair["Ludwig van Beethoven|Johannes Brahms"] = 1
+  pair["Richard Wagner|Gustav Mahler"] = 1
+  pair["Ludwig van Beethoven|Gustav Mahler"] = 1
+  pair["Frederic Chopin|Claude Debussy"] = 1
+  pair["Richard Wagner|Claude Debussy"] = 1
+  pair["Johannes Brahms|Arnold Schoenberg"] = 1
+  pair["Richard Wagner|Arnold Schoenberg"] = 1
+  pair["Gustav Mahler|Arnold Schoenberg"] = 1
+}
+{ s = s $0 }
+END {
+  while (length(s) > 0) {
+    nl = index(s, "\n")
+    split(substr(s, 1, nl - 1), h, " ")
+    body = substr(s, nl + 1, h[2])
+    s = substr(s, nl + 1 + h[2])
+    p = index(body, " (")
+    if (p == 0) exit 77
+    if (h[1] == "premise") { n++; from = substr(body, 1, p - 1) }
+    else if (h[1] == "conclusion") { m++; to = substr(body, 1, p - 1) }
+    else exit 77
+  }
+  if (n != 1 || m != 1) exit 77
+  if ((from "|" to) in pair) exit 0
+  exit 1
+}'

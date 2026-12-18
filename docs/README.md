@@ -68,6 +68,8 @@ Each demo is a read-only example store with a theme of the web interface made fo
 
 - 32 [The schools](32-schools.md): three schools of philosophy on whether a human act is free, as the argument under the machines that the reader trusts; <a href="../stores/schools/schools/">the published argument</a>.
 
+- 33 [Music history](33-music.md): who learned from whom, from Bach to Schoenberg, as a timeline rooted at any composer; <a href="../stores/music/timeline/">the published timeline</a>.
+
 ## Words
 
 Each word has one meaning on every page, the meaning that [SPEC's terms](../SPEC.md#terms) define.
