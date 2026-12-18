@@ -123,6 +123,13 @@ fn main() -> ExitCode {
                         let (code, word) = match (erred, at.and_then(|at| lines.get(at))) {
                             (false, Some(&"unsat")) => (0, "proved"),
                             (false, Some(&"sat")) => (1, "not proved"),
+                            (false, Some(&"unknown")) => {
+                                (1, "not proved: z3 answered unknown, no certain answer")
+                            }
+                            (false, Some(&"timeout")) => (
+                                1,
+                                "not proved: z3 timed out after 30 seconds, no certain answer",
+                            ),
                             _ => (2, "no answer"),
                         };
                         let core: String = at
