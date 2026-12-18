@@ -5,7 +5,9 @@ BEGIN {
   RS = "\001"
   rule["large pack|20 minutes"] = 1
   rule["light set+small pack|20 minutes"] = 1
+  rule["small pack+light set|20 minutes"] = 1
   rule["strong set+gimbal camera|steady footage"] = 1
+  rule["gimbal camera+strong set|steady footage"] = 1
 }
 { s = s $0 }
 END {

@@ -1,6 +1,6 @@
 # The drone
 
-The drone is an example store of an engineering problem with hard constraints: 6 parts for the 3 slots of a camera drone, 2 limits, 2 goals, 3 steps, and 7 NOTs. The store is read-only, and the theme `design` of [the web interface](23-web-interface.md) draws it as a what-if board: a column for each slot, the limits, and the goals. The board shows what setting a claim aside does in Praxis: a design is the view that sets aside every part but one in each slot, a hard constraint is a NOT that a machine computed, and a reader reads which goals each design reaches and which limits it contradicts.
+The drone is an example store of an engineering problem with hard constraints: 6 parts for the 3 slots of a camera drone, 2 limits, 2 goals, 3 steps, and 7 NOTs. The store is read-only, and the theme `design` of [the web interface](23-web-interface.md) draws it as a what-if board: a column for each slot, the limits, and the goals. The board shows what setting a claim aside does in Praxis: a design is the view that sets aside every part but one in each slot, a hard constraint is a NOT that a machine computed, and a reader who wants both goals reads which limit the design contradicts.
 
 ## The store
 
@@ -21,27 +21,27 @@ The drone is an example store of an engineering problem with hard constraints: 6
 
 Three claims with premises are the steps: px-11 derives px-9 from px-4, px-12 derives px-9 from px-1 and px-3, and px-13 derives px-10 from px-2 and px-6. Seven claims are NOTs. Three are of the two parts of one slot: px-14 of px-1 and px-2, px-15 of px-3 and px-4, and px-16 of px-5 and px-6. Three are of the cost limit and parts that cost more than 500 dollars together: px-17 of px-8, px-1, px-4, and px-6; px-18 of px-8, px-2, px-3, and px-6; and px-19 of px-8, px-2, px-4, and px-6. One is of the mass limit and parts that weigh more than 950 g together: px-20 of px-7, px-2, px-4, and px-6.
 
-Four machines are run on them under one key, and none asks a model.
+Four machines prove them under one key, and none asks a model.
 
 - `supplier` proves the 6 parts, by a list.
 - `client` proves the 2 limits, by a list.
-- `engineer` is run on the 3 steps, by a list of what a choice of parts achieves, and exits 1 on a step that its list lacks. It proves px-11 and exits 1 on px-12 and px-13, so the view accepts neither of those two steps.
+- `engineer` proves the 3 steps, by a list of what a choice of parts achieves, and exits 1 on any other step.
 - `rules` computes. It proves a NOT of two different parts of one slot. It proves a NOT of one limit and some parts when the parts' masses, or their prices, add up to more than the limit. It exits 1 on a NOT of those forms that the numbers do not support, and 77 on any other claim.
 
 The view file trusts the four machines and both keys, has the goals px-9 and px-10, and sets aside px-2, px-4, and px-6, so it reads the design of the light set, the small pack, and the action camera. The log has 38 actions: a `claim` for each of the 20 claims and 18 `sign`s.
 
 | Design: the parts not set aside | px-9 accepted | px-10 accepted | Statements in a contradiction |
 |---|---|---|---|
-| px-1, px-3, px-5, the view file | no | no | none |
-| px-1, px-3, px-6 | no | no | none |
+| px-1, px-3, px-5, the view file | yes | no | none |
+| px-1, px-3, px-6 | yes | no | none |
 | px-1, px-4, px-5 | yes | no | none |
 | px-1, px-4, px-6 | yes | no | px-1, px-4, px-6, px-8 |
 | px-2, px-3, px-5 | no | no | none |
-| px-2, px-3, px-6 | no | no | px-2, px-3, px-6, px-8 |
+| px-2, px-3, px-6 | no | yes | px-2, px-3, px-6, px-8 |
 | px-2, px-4, px-5 | yes | no | none |
-| px-2, px-4, px-6 | yes | no | px-2, px-4, px-6, px-7, px-8 |
+| px-2, px-4, px-6 | yes | yes | px-2, px-4, px-6, px-7, px-8 |
 
-No design reaches both goals. The view accepts px-9 only through px-11, in the four designs with the large pack, and accepts px-10 in no design, because `engineer` did not prove px-12 and px-13. The design of px-2, px-4, and px-6 contradicts both limits. With px-8 also set aside, it has px-2, px-4, px-6, and px-7 in a contradiction; with px-7 and px-8 both set aside, it has no contradiction, px-9 accepted, and px-10 not accepted.
+One design reaches both goals, and it contradicts both limits. With px-8 also set aside, the design of px-2, px-4, and px-6 has px-2, px-4, px-6, and px-7 in a contradiction; with px-7 and px-8 both set aside, it has no contradiction and both goals accepted.
 
 ## The named relations of a part
 
@@ -58,7 +58,7 @@ The theme's list, `/`, is the board.
 - Under the columns the page lists each other claim without premises that shares a NOT with a part, as a limit, with its state and the control "set aside", or "restore" when the view sets the limit aside. A limit in a contradiction names the parts that it is in the contradiction with, in a line "in a contradiction with …".
 - Under the limits the page lists each goal of the view with its state, and under an accepted goal the step that derives it and the step's premises, in a line "derived by … from …".
 - Under the goals the page lists each claim without premises that is no part, no limit, and no goal, under "Claims without premises outside the board", with its state. The drone has none.
-- The heading counts, such as "3 of 3 slots filled, 1 of 2 goals reached, 4 statements in a contradiction", or "no statement in a contradiction". A slot is filled when one of its parts is accepted, and a goal is reached when it is accepted. The view's file draws "3 of 3 slots filled, 0 of 2 goals reached, no statement in a contradiction".
+- The heading counts, such as "3 of 3 slots filled, 1 of 2 goals reached, 4 statements in a contradiction", or "no statement in a contradiction". A slot is filled when one of its parts is accepted, and a goal is reached when it is accepted. The view's file draws "3 of 3 slots filled, 1 of 2 goals reached, no statement in a contradiction".
 - On a page whose address sets claims aside or restores them, one control, "back to the claims that the named view … sets aside", returns to the view file's claims set aside. In its place, the board of the view's file names the named view whose claims set aside it reads.
 - A click on a card puts the focus on its claim, and the right pane shows the claim in full, as in every theme.
 - Each page ends with the list of the theme's words against SPEC's.

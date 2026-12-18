@@ -3683,14 +3683,14 @@ fn the_board_shows_each_design_of_the_drone_by_its_own_marks() {
             .join(", ")
     };
     let table: [(&[u32], bool, bool, &[u32]); 8] = [
-        (&[1, 3, 5], false, false, &[]),
-        (&[1, 3, 6], false, false, &[]),
+        (&[1, 3, 5], true, false, &[]),
+        (&[1, 3, 6], true, false, &[]),
         (&[1, 4, 5], true, false, &[]),
         (&[1, 4, 6], true, false, &[1, 4, 6, 8]),
         (&[2, 3, 5], false, false, &[]),
-        (&[2, 3, 6], false, false, &[2, 3, 6, 8]),
+        (&[2, 3, 6], false, true, &[2, 3, 6, 8]),
         (&[2, 4, 5], true, false, &[]),
-        (&[2, 4, 6], true, false, &[2, 4, 6, 7, 8]),
+        (&[2, 4, 6], true, true, &[2, 4, 6, 7, 8]),
     ];
     let designs: Vec<(String, String, String)> = table
         .iter()
@@ -3709,7 +3709,7 @@ fn the_board_shows_each_design_of_the_drone_by_its_own_marks() {
         compared(
             "the heading of the board in the view's file",
             headed(&first),
-            "3 of 3 slots filled, 0 of 2 goals reached, no statement in a contradiction".to_owned(),
+            "3 of 3 slots filled, 1 of 2 goals reached, no statement in a contradiction".to_owned(),
         ),
         compared(
             "the heading of the design of px-1, px-4, and px-6",
@@ -3724,12 +3724,12 @@ fn the_board_shows_each_design_of_the_drone_by_its_own_marks() {
         compared(
             "the design of px-2, px-4, and px-6 with px-8 set aside: its marks, and the limits set aside",
             (shown(&costly), classed(&carried(&costly, "limits"), "aside")),
-            ((of(&[2, 4, 6]), true, false, of(&[2, 4, 6, 7])), of(&[8])),
+            ((of(&[2, 4, 6]), true, true, of(&[2, 4, 6, 7])), of(&[8])),
         ),
         compared(
             "the design of px-2, px-4, and px-6 with px-7 and px-8 set aside: its marks, and the limits set aside",
             (shown(&free), classed(&carried(&free, "limits"), "aside")),
-            ((of(&[2, 4, 6]), true, false, of(&[])), of(&[7, 8])),
+            ((of(&[2, 4, 6]), true, true, of(&[])), of(&[7, 8])),
         ),
     ];
     let steps: Vec<(String, String)> = [11, 12, 13]
@@ -3878,11 +3878,7 @@ fn the_board_shows_each_design_of_the_drone_by_its_own_marks() {
             compared(
                 "the states of the steps px-11, px-12, and px-13 in their panes in the view's file",
                 steps,
-                [
-                    ("accepted", "accepted"),
-                    ("rejected", "not proved"),
-                    ("rejected", "not proved"),
-                ]
+                [("accepted", "accepted"); 3]
                 .iter()
                 .map(|(tone, words)| ((*tone).to_owned(), (*words).to_owned()))
                 .collect::<Vec<(String, String)>>(),
