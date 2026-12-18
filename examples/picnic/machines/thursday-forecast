@@ -1,0 +1,3 @@
+#!/usr/bin/env sh
+echo "The forecast issued on Thursday, 17 June 2027, proves what it gives for Saturday." >&2
+exit 0

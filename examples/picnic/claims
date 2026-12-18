@@ -1,0 +1,32 @@
+statement The picnic is on Saturday, 19 June 2027, in Riverside Park.
+statement Saturday, 19 June 2027, is dry in Riverside Park.
+statement If Saturday, 19 June 2027, is dry in Riverside Park, the picnic of that day is on the park's lawn.
+statement The picnic of Saturday, 19 June 2027, is on Riverside Park's lawn.
+statement If the picnic of Saturday, 19 June 2027, is on Riverside Park's lawn, its guests sit on blankets.
+statement The guests of the picnic of Saturday, 19 June 2027, sit on blankets.
+statement If the picnic of Saturday, 19 June 2027, is on Riverside Park's lawn, its food is cooked on the lawn's grill.
+statement The food of the picnic of Saturday, 19 June 2027, is cooked on the lawn's grill.
+statement Rain falls in Riverside Park on Saturday, 19 June 2027, from noon.
+statement If rain falls in Riverside Park on Saturday, 19 June 2027, the picnic of that day is under the park's pavilion.
+statement The picnic of Saturday, 19 June 2027, is under Riverside Park's pavilion.
+statement If the picnic of Saturday, 19 June 2027, is under Riverside Park's pavilion, its guests sit at the pavilion's tables.
+statement The guests of the picnic of Saturday, 19 June 2027, sit at the pavilion's tables.
+statement If the picnic of Saturday, 19 June 2027, is under Riverside Park's pavilion, its food is served cold.
+statement The food of the picnic of Saturday, 19 June 2027, is served cold.
+statement The picnic of Saturday, 19 June 2027, has a place, seats for its guests, and a way to serve its food.
+statement The cake for the picnic of Saturday, 19 June 2027, is ordered from the bakery on Mill Street.
+premises px-2 px-3 conclusion px-4
+premises px-4 px-5 conclusion px-6
+premises px-4 px-7 conclusion px-8
+premises px-9 px-10 conclusion px-11
+premises px-11 px-12 conclusion px-13
+premises px-11 px-14 conclusion px-15
+premises px-4 px-6 px-8 conclusion px-16
+premises px-11 px-13 px-15 conclusion px-16
+premises px-2 px-9
+run machines/host key px-1 px-3 px-5 px-7 px-10 px-12 px-14 px-17
+run machines/thursday-forecast key px-2
+run machines/friday-forecast key px-9
+run machines/reader key px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26
+aside px-2
+goal px-16

@@ -52,6 +52,12 @@ A strategy is a program that decides which claims to write. The claims that it w
 - 25 [Case studies](25-case-studies.md): claims in law, medicine, accounting, deploys, sources, and a tracker.
 - 26 [The fields Praxis draws on](26-fields.md): logic, cybernetics, truth maintenance, distributed systems, and the other fields, with their sources.
 
+## Demos
+
+Each demo is a read-only example store with a theme of the web interface made for it.
+
+- 27 [The picnic](27-picnic.md): a plan that depends on the weather, and a correction of the forecast, as a checklist.
+
 ## Words
 
 Each word has one meaning on every page, the meaning that [SPEC's terms](../SPEC.md#terms) define.

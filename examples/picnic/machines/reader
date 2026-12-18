@@ -1,0 +1,3 @@
+#!/usr/bin/env sh
+echo "A reader of the picnic's statements, who proves what follows from them." >&2
+exit 0
