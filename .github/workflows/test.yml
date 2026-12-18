@@ -26,6 +26,5 @@ jobs:
       - name: Show the toolchain
         run: |
           ssh -V
-          make toolchain
       - name: Build and check
         run: make check

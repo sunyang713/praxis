@@ -61,7 +61,7 @@ body:not(.log) .tiles, .tiles:not(:has(.tile)) { display: none; }
 .member { display: grid; grid-template-columns: var(--u) minmax(0, 1fr); }
 .member .box { display: grid; place-items: center; width: var(--u); height: var(--u); }
 .member .what { display: grid; min-width: 0; }
-.member .says, .act .said, .changes a { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.act .said, .changes a { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .trust h4 { display: flex; align-items: baseline; margin-top: var(--u); }
 .changes { list-style: none; }
 .changes li { display: grid; }
