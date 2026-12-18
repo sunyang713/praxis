@@ -1,0 +1,136 @@
+statement In the puzzle, each cell holds one digit, and each row, each column, and each box of three rows and three columns holds each digit from 1 to 9 once.
+statement The cell at row 1, column 1 of the puzzle holds 8.
+statement The cell at row 1, column 2 of the puzzle holds 1.
+statement The cell at row 1, column 3 of the puzzle holds 4.
+statement The cell at row 1, column 4 of the puzzle holds 7.
+statement The cell at row 1, column 5 of the puzzle holds 9.
+statement The cell at row 1, column 6 of the puzzle holds 5.
+statement The cell at row 1, column 7 of the puzzle holds 6.
+statement The cell at row 1, column 8 of the puzzle holds 2.
+statement The cell at row 1, column 9 of the puzzle holds 3.
+statement The cell at row 2, column 1 of the puzzle holds 2.
+statement The cell at row 2, column 2 of the puzzle holds 6.
+statement The cell at row 2, column 3 of the puzzle holds 3.
+statement The cell at row 2, column 4 of the puzzle holds 4.
+statement The cell at row 2, column 5 of the puzzle holds 1.
+statement The cell at row 2, column 6 of the puzzle holds 8.
+statement The cell at row 2, column 7 of the puzzle holds 9.
+statement The cell at row 2, column 8 of the puzzle holds 5.
+statement The cell at row 2, column 9 of the puzzle holds 7.
+statement The cell at row 3, column 1 of the puzzle holds 5.
+statement The cell at row 3, column 2 of the puzzle holds 9.
+statement The cell at row 3, column 3 of the puzzle holds 7.
+statement The cell at row 3, column 4 of the puzzle holds 3.
+statement The cell at row 3, column 5 of the puzzle holds 6.
+statement The cell at row 3, column 6 of the puzzle holds 2.
+statement The cell at row 3, column 7 of the puzzle holds 1.
+statement The cell at row 3, column 8 of the puzzle holds 8.
+statement The cell at row 3, column 9 of the puzzle holds 4.
+statement The cell at row 4, column 1 of the puzzle holds 7.
+statement The cell at row 4, column 2 of the puzzle holds 8.
+statement The cell at row 4, column 3 of the puzzle holds 9.
+statement The cell at row 4, column 4 of the puzzle holds 6.
+statement The cell at row 4, column 5 of the puzzle holds 5.
+statement The cell at row 4, column 6 of the puzzle holds 3.
+statement The cell at row 4, column 7 of the puzzle holds 2.
+statement The cell at row 4, column 8 of the puzzle holds 4.
+statement The cell at row 4, column 9 of the puzzle holds 1.
+statement The cell at row 5, column 1 of the puzzle holds 3.
+statement The cell at row 5, column 2 of the puzzle holds 5.
+statement The cell at row 5, column 3 of the puzzle holds 6.
+statement The cell at row 5, column 4 of the puzzle holds 1.
+statement The cell at row 5, column 5 of the puzzle holds 2.
+statement The cell at row 5, column 6 of the puzzle holds 4.
+statement The cell at row 5, column 7 of the puzzle holds 8.
+statement The cell at row 5, column 8 of the puzzle holds 7.
+statement The cell at row 5, column 9 of the puzzle holds 9.
+statement The cell at row 6, column 1 of the puzzle holds 4.
+statement The cell at row 6, column 2 of the puzzle holds 2.
+statement The cell at row 6, column 3 of the puzzle holds 1.
+statement The cell at row 6, column 4 of the puzzle holds 9.
+statement The cell at row 6, column 5 of the puzzle holds 8.
+statement The cell at row 6, column 6 of the puzzle holds 7.
+statement The cell at row 6, column 7 of the puzzle holds 5.
+statement The cell at row 6, column 8 of the puzzle holds 3.
+statement The cell at row 6, column 9 of the puzzle holds 6.
+statement The cell at row 7, column 1 of the puzzle holds 1.
+statement The cell at row 7, column 2 of the puzzle holds 3.
+statement The cell at row 7, column 3 of the puzzle holds 2.
+statement The cell at row 7, column 4 of the puzzle holds 8.
+statement The cell at row 7, column 5 of the puzzle holds 4.
+statement The cell at row 7, column 6 of the puzzle holds 9.
+statement The cell at row 7, column 7 of the puzzle holds 7.
+statement The cell at row 7, column 8 of the puzzle holds 6.
+statement The cell at row 7, column 9 of the puzzle holds 5.
+statement The cell at row 8, column 1 of the puzzle holds 6.
+statement The cell at row 8, column 2 of the puzzle holds 7.
+statement The cell at row 8, column 3 of the puzzle holds 5.
+statement The cell at row 8, column 4 of the puzzle holds 2.
+statement The cell at row 8, column 5 of the puzzle holds 3.
+statement The cell at row 8, column 6 of the puzzle holds 1.
+statement The cell at row 8, column 7 of the puzzle holds 4.
+statement The cell at row 8, column 8 of the puzzle holds 9.
+statement The cell at row 8, column 9 of the puzzle holds 8.
+statement The cell at row 9, column 1 of the puzzle holds 9.
+statement The cell at row 9, column 2 of the puzzle holds 4.
+statement The cell at row 9, column 3 of the puzzle holds 8.
+statement The cell at row 9, column 4 of the puzzle holds 5.
+statement The cell at row 9, column 5 of the puzzle holds 7.
+statement The cell at row 9, column 6 of the puzzle holds 6.
+statement The cell at row 9, column 7 of the puzzle holds 3.
+statement The cell at row 9, column 8 of the puzzle holds 1.
+statement The cell at row 9, column 9 of the puzzle holds 2.
+statement The cell at row 3, column 4 of the puzzle holds 9.
+premises px-1 px-2 px-3 px-13 px-18 px-21 px-22 px-47 px-65 conclusion px-11
+premises px-1 px-8 px-10 px-11 px-16 px-18 px-26 px-62 px-71 conclusion px-17
+premises px-1 px-2 px-3 px-11 px-13 px-21 px-22 px-47 px-65 conclusion px-20
+premises px-1 px-2 px-3 px-8 px-10 px-11 px-20 px-21 px-22 conclusion px-4
+premises px-1 px-2 px-3 px-4 px-8 px-10 px-25 px-50 px-77 conclusion px-5
+premises px-1 px-2 px-3 px-4 px-8 px-10 px-25 px-61 conclusion px-7
+premises px-1 px-2 px-3 px-4 px-5 px-7 px-8 px-10 px-25 conclusion px-6
+premises px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-10 conclusion px-9
+premises px-1 px-2 px-3 px-4 px-11 px-13 px-17 px-18 px-22 conclusion px-12
+premises px-1 px-2 px-11 px-20 px-38 px-47 px-61 px-62 px-65 conclusion px-56
+premises px-1 px-3 px-12 px-21 px-39 px-48 px-57 px-71 px-76 conclusion px-66
+premises px-1 px-3 px-12 px-21 px-34 px-39 px-47 px-48 px-66 conclusion px-30
+premises px-1 px-8 px-17 px-26 px-30 px-34 px-45 px-53 px-71 conclusion px-35
+premises px-1 px-8 px-17 px-26 px-35 px-38 px-39 px-45 px-71 conclusion px-44
+premises px-1 px-10 px-35 px-37 px-44 px-45 px-47 px-50 px-53 conclusion px-55
+premises px-1 px-4 px-13 px-22 px-30 px-39 px-48 px-50 px-55 conclusion px-49
+premises px-1 px-6 px-34 px-47 px-48 px-49 px-53 px-55 px-78 conclusion px-51
+premises px-1 px-7 px-16 px-25 px-34 px-47 px-49 px-50 px-55 conclusion px-52
+premises px-1 px-6 px-51 px-56 px-57 px-58 px-62 px-64 px-79 conclusion px-60
+premises px-1 px-5 px-6 px-7 px-11 px-12 px-13 px-16 px-60 conclusion px-15
+premises px-1 px-5 px-6 px-7 px-11 px-12 px-13 px-15 px-16 conclusion px-14
+premises px-1 px-8 px-9 px-10 px-14 px-15 px-16 px-17 px-18 conclusion px-19
+premises px-1 px-5 px-14 px-30 px-34 px-35 px-37 px-50 px-77 conclusion px-32
+premises px-1 px-5 px-6 px-7 px-14 px-15 px-16 px-25 px-32 conclusion px-23
+premises px-1 px-5 px-6 px-7 px-14 px-15 px-16 px-23 px-25 conclusion px-24
+premises px-1 px-4 px-13 px-22 px-30 px-32 px-35 px-37 px-39 conclusion px-31
+premises px-1 px-2 px-11 px-20 px-31 px-32 px-34 px-37 px-47 conclusion px-29
+premises px-1 px-6 px-15 px-24 px-29 px-30 px-34 px-35 px-60 conclusion px-33
+premises px-1 px-9 px-18 px-29 px-30 px-31 px-32 px-34 px-37 conclusion px-36
+premises px-1 px-8 px-9 px-10 px-17 px-18 px-19 px-26 px-36 conclusion px-27
+premises px-1 px-8 px-9 px-10 px-17 px-18 px-19 px-26 px-27 conclusion px-28
+premises px-1 px-4 px-13 px-22 px-30 px-31 px-39 px-48 px-49 conclusion px-40
+premises px-1 px-5 px-14 px-23 px-32 px-33 px-44 px-50 px-68 conclusion px-41
+premises px-1 px-6 px-15 px-24 px-33 px-34 px-44 px-45 px-60 conclusion px-42
+premises px-1 px-7 px-16 px-25 px-32 px-34 px-41 px-45 px-50 conclusion px-43
+premises px-1 px-10 px-19 px-28 px-35 px-37 px-39 px-40 px-44 conclusion px-46
+premises px-1 px-5 px-14 px-23 px-32 px-41 px-50 px-58 px-64 conclusion px-59
+premises px-1 px-9 px-18 px-27 px-36 px-45 px-54 px-56 px-61 conclusion px-63
+premises px-1 px-4 px-13 px-22 px-31 px-40 px-49 px-58 px-76 conclusion px-67
+premises px-1 px-6 px-15 px-24 px-33 px-42 px-51 px-60 px-66 conclusion px-69
+premises px-1 px-7 px-16 px-25 px-34 px-43 px-52 px-61 px-65 conclusion px-70
+premises px-1 px-9 px-18 px-27 px-36 px-45 px-54 px-63 px-70 conclusion px-72
+premises px-1 px-10 px-19 px-28 px-37 px-46 px-55 px-64 px-68 conclusion px-73
+premises px-1 px-2 px-11 px-20 px-29 px-38 px-47 px-56 px-65 conclusion px-74
+premises px-1 px-3 px-12 px-21 px-30 px-39 px-48 px-57 px-66 conclusion px-75
+premises px-1 px-8 px-17 px-26 px-35 px-44 px-53 px-62 px-71 conclusion px-80
+premises px-1 px-10 px-19 px-28 px-37 px-46 px-55 px-64 px-73 conclusion px-82
+premises px-1 px-83 px-23
+premises px-1 px-83 px-21
+run machines/printed key px-1 px-2 px-3 px-8 px-10 px-13 px-16 px-18 px-21 px-22 px-25 px-26 px-34 px-37 px-38 px-39 px-45 px-47 px-48 px-50 px-53 px-54 px-57 px-58 px-61 px-62 px-64 px-65 px-68 px-71 px-76 px-77 px-78 px-79 px-81
+run machines/rules key px-84 px-85 px-86 px-87 px-88 px-89 px-90 px-91 px-92 px-93 px-94 px-95 px-96 px-97 px-98 px-99 px-100 px-101 px-102 px-103 px-104 px-105 px-106 px-107 px-108 px-109 px-110 px-111 px-112 px-113 px-114 px-115 px-116 px-117 px-118 px-119 px-120 px-121 px-122 px-123 px-124 px-125 px-126 px-127 px-128 px-129 px-130
+run machines/guess other px-83
+run machines/rules key px-131 px-132

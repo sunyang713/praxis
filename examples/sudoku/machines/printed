@@ -1,0 +1,43 @@
+#!/usr/bin/env sh
+echo "The puzzle as printed, which proves its rule and each cell that the print gives." >&2
+read -r kind _
+[ "$kind" = statement ] || exit 77
+read -r cell
+case $cell in
+  "In the puzzle, each cell holds one digit, and each row, each column, and each box of three rows and three columns holds each digit from 1 to 9 once.") exit 0 ;;
+  "The cell at row 1, column 1 of the puzzle holds 8.") exit 0 ;;
+  "The cell at row 1, column 2 of the puzzle holds 1.") exit 0 ;;
+  "The cell at row 1, column 7 of the puzzle holds 6.") exit 0 ;;
+  "The cell at row 1, column 9 of the puzzle holds 3.") exit 0 ;;
+  "The cell at row 2, column 3 of the puzzle holds 3.") exit 0 ;;
+  "The cell at row 2, column 6 of the puzzle holds 8.") exit 0 ;;
+  "The cell at row 2, column 8 of the puzzle holds 5.") exit 0 ;;
+  "The cell at row 3, column 2 of the puzzle holds 9.") exit 0 ;;
+  "The cell at row 3, column 3 of the puzzle holds 7.") exit 0 ;;
+  "The cell at row 3, column 6 of the puzzle holds 2.") exit 0 ;;
+  "The cell at row 3, column 7 of the puzzle holds 1.") exit 0 ;;
+  "The cell at row 4, column 6 of the puzzle holds 3.") exit 0 ;;
+  "The cell at row 4, column 9 of the puzzle holds 1.") exit 0 ;;
+  "The cell at row 5, column 1 of the puzzle holds 3.") exit 0 ;;
+  "The cell at row 5, column 2 of the puzzle holds 5.") exit 0 ;;
+  "The cell at row 5, column 8 of the puzzle holds 7.") exit 0 ;;
+  "The cell at row 6, column 1 of the puzzle holds 4.") exit 0 ;;
+  "The cell at row 6, column 2 of the puzzle holds 2.") exit 0 ;;
+  "The cell at row 6, column 4 of the puzzle holds 9.") exit 0 ;;
+  "The cell at row 6, column 7 of the puzzle holds 5.") exit 0 ;;
+  "The cell at row 6, column 8 of the puzzle holds 3.") exit 0 ;;
+  "The cell at row 7, column 2 of the puzzle holds 3.") exit 0 ;;
+  "The cell at row 7, column 3 of the puzzle holds 2.") exit 0 ;;
+  "The cell at row 7, column 6 of the puzzle holds 9.") exit 0 ;;
+  "The cell at row 7, column 7 of the puzzle holds 7.") exit 0 ;;
+  "The cell at row 7, column 9 of the puzzle holds 5.") exit 0 ;;
+  "The cell at row 8, column 1 of the puzzle holds 6.") exit 0 ;;
+  "The cell at row 8, column 4 of the puzzle holds 2.") exit 0 ;;
+  "The cell at row 8, column 7 of the puzzle holds 4.") exit 0 ;;
+  "The cell at row 9, column 3 of the puzzle holds 8.") exit 0 ;;
+  "The cell at row 9, column 4 of the puzzle holds 5.") exit 0 ;;
+  "The cell at row 9, column 5 of the puzzle holds 7.") exit 0 ;;
+  "The cell at row 9, column 6 of the puzzle holds 6.") exit 0 ;;
+  "The cell at row 9, column 8 of the puzzle holds 1.") exit 0 ;;
+esac
+exit 1

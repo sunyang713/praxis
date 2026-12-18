@@ -1,0 +1,3 @@
+#!/usr/bin/env sh
+echo "A solver's guess, which proves whatever cell the solver pencilled in." >&2
+exit 0

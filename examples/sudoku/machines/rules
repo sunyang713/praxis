@@ -1,0 +1,40 @@
+#!/usr/bin/env sh
+echo "The rules of Sudoku, computed: a cell holds the one digit that its row, column, and box leave, and two cells that break a rule cannot both be true." >&2
+exec awk '
+function peer(a, b) {
+  return (a != b) && (R[a] == R[b] || C[a] == C[b] || (int((R[a] - 1) / 3) == int((R[b] - 1) / 3) && int((C[a] - 1) / 3) == int((C[b] - 1) / 3)))
+}
+BEGIN { RS = "\001"; rule = "In the puzzle, each cell holds one digit, and each row, each column, and each box of three rows and three columns holds each digit from 1 to 9 once." }
+{ s = s $0 }
+END {
+  n = 0; ruled = 0; goal = 0; other = 0
+  while (length(s) > 0) {
+    nl = index(s, "\n")
+    split(substr(s, 1, nl - 1), h, " ")
+    body = substr(s, nl + 1, h[2])
+    s = substr(s, nl + 1 + h[2])
+    if (h[1] == "statement") exit 77
+    if (body == rule && h[1] == "premise") { ruled = 1; continue }
+    split(body, w, " ")
+    r = substr(w[5], 1, 1) + 0; c = w[7] + 0; d = substr(w[12], 1, 1) + 0
+    if (body != "The cell at row " r ", column " c " of the puzzle holds " d "." || r < 1 || r > 9 || c < 1 || c > 9 || d < 1 || d > 9) { other = 1; continue }
+    n++; R[n] = r; C[n] = c; D[n] = d
+    if (h[1] == "conclusion") goal = n
+  }
+  if (other || n == 0) exit 77
+  if (!ruled) exit 1
+  if (goal) {
+    for (i = 1; i <= n; i++) if (i != goal && peer(i, goal)) {
+      if (D[i] == D[goal]) exit 1
+      seen[D[i]] = 1
+    }
+    left = 0
+    for (d = 1; d <= 9; d++) if (d != D[goal] && !(d in seen)) left++
+    exit (left == 0 ? 0 : 1)
+  }
+  for (i = 1; i <= n; i++) for (j = i + 1; j <= n; j++) {
+    if (R[i] == R[j] && C[i] == C[j] && D[i] != D[j]) exit 0
+    if (peer(i, j) && D[i] == D[j]) exit 0
+  }
+  exit 1
+}'
