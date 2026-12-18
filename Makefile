@@ -24,10 +24,10 @@ check: all
 SOURCE = https://github.com/sunyang713/praxis/blob/master
 
 site: all
-	@test -n "$(STORES)" && test -n "$(VIEW)" || { echo "make site STORES='<store's directory>...' VIEW=<view's file>" >&2; exit 2; }
-	rm -rf target/site
+	rm -rf target/site target/examples
 	target/release/site target/site $(SOURCE) docs/README.md docs/[0-9]*.md SPEC.md
-	target/release/praxis wui --site target/site/stores --view $(VIEW) $(addprefix --store ,$(STORES))
+	PATH="$(CURDIR)/target/release:$$PATH" examples/make target/examples
+	target/release/praxis wui --site target/site/stores $(foreach store,$(sort $(patsubst %/,target/%,$(wildcard examples/*/))),--store $(store) --view $(store)/view)
 
 install: all
 	mkdir -p $(DESTDIR)$(bindir) $(DESTDIR)$(libexecdir)/praxis $(DESTDIR)$(datarootdir)/praxis/git $(DESTDIR)$(datarootdir)/man/man1 $(DESTDIR)$(prefix)/.claude

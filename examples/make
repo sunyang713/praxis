@@ -1,150 +1,114 @@
 #!/usr/bin/env sh
 set -eu
 [ "$#" -eq 1 ] || {
-  echo "usage: examples/make FOLDER" >&2
+  cat >&2 <<'EOF'
+usage: examples/make FOLDER
+
+examples/make writes a store FOLDER/NAME for each folder examples/NAME, and
+beside the store the view's file FOLDER/NAME/view. It signs each action with
+one of two keys that it makes, FOLDER/key and FOLDER/other, and runs the
+praxis that PATH finds.
+
+The file examples/NAME/claims holds the steps that write the store and its
+view, one step to a line, in the order of the steps. A line's first word
+names its step, and the rest of the line gives the step's arguments:
+
+  statement TEXT                writes the statement TEXT
+  premises N...                 writes the NOT whose premises are the claims N
+  premises N... conclusion C    writes the claim that the claims N imply C
+  run MACHINE KEY N...          runs MACHINE on each claim N, and signs each
+                                exit with KEY, which is key or other
+  aside N...                    sets the claims N aside in the view
+  goal N...                     makes the claims N goals of the view
+
+A line names a claim by its number, such as px-3: the store numbers its
+claims in the order of the lines that write them. MACHINE is the path of a
+machine's file from examples/NAME, such as machines/reader. The view trusts
+each MACHINE that a line runs, and both keys.
+EOF
   exit 2
 }
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$1"
 dir=$(cd "$1" && pwd)
-[ ! -e "$dir/view" ] || {
-  echo "$dir/view exists: name a folder without the example stores" >&2
-  exit 2
-}
-mkdir "$dir/machines"
+for made in key other "$here"/*/; do
+  [ ! -e "$dir/$(basename "$made")" ] || {
+    echo "$dir/$(basename "$made") exists: name a folder without the example stores and their keys" >&2
+    exit 2
+  }
+done
 ssh-keygen -q -t ed25519 -N '' -C '' -f "$dir/key"
 ssh-keygen -q -t ed25519 -N '' -C '' -f "$dir/other"
-: >"$dir/view"
 
-machine() {
-  printf '#!/bin/sh\n# %s\n%s\n' "$2" "$3" >"$dir/machines/$1"
+failed() {
+  echo "${folder}claims, line $line: $1; examples/make with no FOLDER prints the steps of a line" >&2
+  exit 2
 }
 
-stated() {
+premises() {
+  count=$#
+  next=premise
+  for word in "$@"; do
+    case $next:$word in
+      premise:conclusion) next=conclusion ;;
+      premise:*) set -- "$@" --premise "$word" ;;
+      conclusion:*)
+        set -- "$@" --conclusion "$word"
+        next=end
+        ;;
+      *) next=over ;;
+    esac
+  done
+  case $count:$next in
+    0:* | *:conclusion | *:over) failed "\"premises $rest\" is no claim with premises" ;;
+  esac
+  shift "$count"
   praxis claim --store "$store" --key "$dir/key" "$@"
 }
 
 ran() {
-  by=$1
-  key=$2
+  case $2 in
+    key | other) ;;
+    *) failed "\"$2\" is no key of the build: key or other" ;;
+  esac
+  machine=$folder$1
+  key=$dir/$2
   shift 2
+  praxis trust --view "$view" "$machine"
   for claim in "$@"; do
-    praxis run --store "$store" --key "$dir/$key" --view "$dir/view" "$claim" "$by"
+    praxis run --store "$store" --key "$key" --view "$view" "$claim" "$machine"
   done
 }
 
-machine operator "The fleet's operator proves each fact that the operator checked." 'exit 0'
-machine ana "Ana proves each ticket that she finished." 'exit 0'
-machine ben "Ben proves each ticket that he finished." 'exit 0'
-machine site-check "The site's check fails on the home page's link to the feed." \
-  'grep -q -e "links to its feed" && exit 1
-exit 0'
-machine host "The dinner's host proves each fact that the host checked." 'exit 0'
-machine reader "A reader of the statements, who proves what follows from them." \
-  'grep -q -e mushroom -e oven -e "Eight people sit" && exit 1
-exit 0'
-machine counter "A second reader of the dinner's claims." \
-  'grep -q -e "seats six" -e oven -e mushroom && exit 1
-exit 0'
-machine lena "Lena proves each fact of the build cache that she checked." 'exit 0'
-machine omar "Omar proves each fact of the CI runners that he checked." 'exit 0'
+listed() {
+  step=$1
+  words=$2
+  set --
+  while [ -n "$words" ]; do
+    set -- "$@" "${words%% *}"
+    words=${words#"${words%% *}"}
+    words=${words#"${words%%[! ]*}"}
+  done
+  case $step in
+    premises) premises "$@" ;;
+    run) ran "$@" ;;
+    aside | goal) praxis "$step" --store "$store" --view "$view" "$@" ;;
+    *) failed "\"$step\" is no step" ;;
+  esac
+}
 
-store=$dir/fleet
-stated "The fleet has 100 nodes"
-stated "Each node of the fleet has a capacity of 1,000 requests a second"
-stated "The fleet's capacity is the sum of the capacities of its nodes"
-stated "The fleet's capacity is 100,000 requests a second"
-stated --premise px-1 --premise px-2 --premise px-3 --conclusion px-4
-stated "The fleet's peak load is 60,000 requests a second"
-stated "A fleet serves any load that does not exceed its capacity"
-stated "The fleet serves its peak load"
-stated --premise px-4 --premise px-6 --premise px-7 --conclusion px-8
-stated "The fleet has 50 nodes"
-stated --premise px-10 --premise px-2 --premise px-3 --conclusion px-4
-stated "The fleet's capacity is 50,000 requests a second"
-stated --premise px-12 --premise px-6 --premise px-7 --conclusion px-8
-stated --premise px-10 --premise px-2 --premise px-3 --conclusion px-12
-ran "$dir/machines/operator" key px-1 px-2 px-3 px-6 px-7 px-10
-ran "$here/../sample/calculator" key px-5 px-9 px-11 px-13 px-14
-praxis aside --store "$store" --view "$dir/view" px-1 px-4
-praxis goal --store "$store" --view "$dir/view" px-8
-
-store=$dir/tracker
-stated "The team blog is launched."
-stated "The blog's domain, blog.example.org, points at the web host."
-stated "The blog uses the default theme."
-stated "The post 'Why we write claims' is published on the blog."
-stated "The post 'A week with the work page' is published on the blog."
-stated "The post 'Contradictions in our deploy docs' is published on the blog."
-stated "The blog's first three posts are published."
-stated "The blog's feed is well-formed XML."
-stated "The blog's home page links to its feed."
-stated "The blog's home page has a title."
-stated "The blog's site passes its checks."
-stated --premise px-4 --premise px-5 --premise px-6 --conclusion px-7
-stated --premise px-8 --premise px-9 --premise px-10 --conclusion px-11
-stated --premise px-2 --premise px-3 --premise px-7 --premise px-11 --conclusion px-1
-stated "The blog uses the company's own theme, in its colours."
-stated --premise px-2 --premise px-7 --premise px-11 --premise px-15 --conclusion px-1
-stated "The team blog launches on Friday, 18 December 2026."
-stated "The author of 'Contradictions in our deploy docs' is on leave from 7 December 2026 to 4 January 2027, and reviews no posts while on leave."
-stated "Each post on the blog is reviewed by its author in the week before it is published."
-stated "All three of the blog's first posts, 'Contradictions in our deploy docs' among them, are published on the day the blog launches."
-stated --premise px-17 --premise px-18 --premise px-19 --premise px-20
-ran "$dir/machines/ana" key px-2 px-3 px-4 px-17 px-18 px-19 px-20
-ran "$dir/machines/site-check" key px-8 px-9 px-10
-ran "$dir/machines/ben" other px-5
-ran "$dir/machines/reader" key px-21
-praxis aside --store "$store" --view "$dir/view" px-3 px-14
-praxis goal --store "$store" --view "$dir/view" px-1
-
-store=$dir/dinner
-stated "The dinner party is on Saturday, 19 December 2026, at 7 pm."
-stated "Eight guests come to the dinner party."
-stated "The dining table seats six people."
-stated "Every guest at the dinner party sits at the dining table."
-stated "Priya, one of the dinner party's guests, eats no meat and no fish."
-stated "The dinner party's only main course is roast lamb."
-stated "Every guest at the dinner party is served a main course that they eat."
-stated "The oven is free from 4 pm on the day of the dinner party."
-stated "Roast lamb is meat."
-stated "Eight people sit at the dining table."
-stated --premise px-4 --premise px-2 --conclusion px-10
-stated --premise px-4 --premise px-2 --premise px-3
-stated --premise px-6 --premise px-7 --premise px-9 --premise px-5
-stated --premise px-8 --premise px-1
-stated "The dinner party's main courses are roast lamb and a mushroom pie."
-stated --premise px-15 --premise px-7 --premise px-9 --premise px-5
-ran "$dir/machines/host" key px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-15
-ran "$dir/machines/reader" key px-11 px-12 px-13 px-14 px-16
-ran "$dir/machines/counter" key px-12 px-13 px-14 px-16
-praxis aside --store "$store" --view "$dir/view" px-6
-
-store=$dir/decision
-stated "Only one process at a time reads or writes the build cache."
-stated "SQLite fits the access pattern of any store that only one process at a time reads or writes."
-stated "SQLite fits the build cache's access pattern."
-stated "The build cache holds 3 GB of data."
-stated "An SQLite database can hold up to 281 TB."
-stated "An SQLite database can hold the build cache's data."
-stated "The build cache costs the team 40 dollars a month, all of it for its Redis server."
-stated "A build cache on SQLite would cost the team nothing a month."
-stated "Moving the build cache to SQLite saves the team 40 dollars a month."
-stated "The team moves the build cache from Redis to SQLite."
-stated --premise px-1 --premise px-2 --conclusion px-3
-stated --premise px-5 --premise px-4 --conclusion px-6
-stated --premise px-8 --premise px-7 --conclusion px-9
-stated --premise px-9 --premise px-3 --premise px-6 --conclusion px-10
-stated "Twelve CI runners on separate machines write to the build cache at the same time, over a network file system."
-stated "SQLite does not fit the access pattern of a store that several machines write at the same time over a network file system."
-stated --premise px-1 --premise px-15
-stated "SQLite does not fit the build cache's access pattern."
-stated --premise px-15 --premise px-16 --conclusion px-18
-stated --premise px-18 --premise px-3
-ran "$dir/machines/lena" key px-1 px-2 px-4 px-5 px-7 px-8 px-14
-ran "$dir/machines/reader" key px-11 px-12 px-13
-ran "$dir/machines/omar" other px-15 px-16
-ran "$dir/machines/reader" other px-17 px-19 px-20
-praxis goal --store "$store" --view "$dir/view" px-10
-
-praxis trust --view "$dir/view" "$dir"/machines/* "$here/../sample/calculator" "$dir/key.pub" "$dir/other.pub"
+for folder in "$here"/*/; do
+  store=$dir/$(basename "$folder")
+  view=$store/view
+  mkdir "$store"
+  : >"$view"
+  line=0
+  while read -r step rest <&3 || [ -n "$step" ]; do
+    line=$((line + 1))
+    case $step in
+      statement) praxis claim --store "$store" --key "$dir/key" -- "$rest" ;;
+      *) listed "$step" "$rest" ;;
+    esac
+  done 3<"${folder}claims"
+  praxis trust --view "$view" "$dir/key.pub" "$dir/other.pub"
+done

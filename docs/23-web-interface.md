@@ -11,7 +11,7 @@ The header of every page links to the six renderings: the list, the sources, the
 ## Starting
 
 ```sh
-praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--page TARGET] [--site DIR]
+praxis wui [--store DIR]... [--view NAME|FILE]... [--key FILE] [--port PORT] [--page TARGET] [--site DIR]
 ```
 
 | Option | Effect |
@@ -22,7 +22,7 @@ praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--pag
 | `--port PORT` | Serves every store at PORT; without it, the system chooses a free port; when the standard input is a connected socket, TCP or Unix, as tcpserver gives a server, the command answers that one connection, binds no port, prints no address, and exits |
 | `--page TARGET` | Prints the page at TARGET, such as `/log?focus=px-3` or `/?store=tracker&theme=tracker`, and serves nothing; exits 1 when the page, the store, or the theme does not exist |
 | `--site DIR` | Writes the pages of every store to DIR as files, and serves nothing; [A static site](#a-static-site) describes the files |
-| `--view NAME` or `--view FILE` | Shows a page whose address names no named view in the view passed; a value with a `/`, such as `./view`, is the view's file, with a line `machine <hash>` for each machine, `key <id>` for each key, `aside <id>` for each claim set aside, `goal <id>` for each goal, and `order <hash>` for each machine of the machine order, and the pages name the view by the file's name |
+| `--view NAME` or `--view FILE` | Shows a page whose address names no named view in the view passed; a value with a `/`, such as `./view`, is the view's file, with a line `machine <hash>` for each machine, `key <id>` for each key, `aside <id>` for each claim set aside, `goal <id>` for each goal, and `order <hash>` for each machine of the machine order, and the pages name the view by the file's name; one `--view` applies to every store, one `--view` for each `--store` gives each store its own view, the first `--view` to the first `--store`, the second to the second, and so on, and any other count of `--view` makes the command exit 1 |
 
 `praxis wui` prints one line for each store, such as `praxis wui: /Users/you/project at http://127.0.0.1:52817/` for the first and `…/?store=tracker` for another, and serves until you stop it with `Ctrl-C`. Open an address in a browser. One server serves every store at one port, so a change of store or of theme needs no restart. The interface answers only a request to `127.0.0.1` or `localhost` at that port.
 
@@ -36,7 +36,13 @@ To publish stores as files that any web server serves, run `praxis wui` with `--
 praxis wui --site site --view ./view --store ~/project --store ~/samples/tracker
 ```
 
-The view's file decides what the pages show as accepted. To make one, create an empty file `view`, and add each machine and key with `praxis trust --view ./view <machine or key>...`. Without `--view FILE`, or with a FILE that does not exist, `praxis wui --site` writes nothing and exits 1.
+The view's file decides what the pages show as accepted. To make one, create an empty file `view`, and add each machine and key with `praxis trust --view ./view <machine or key>...`. To show each store in a view of its own, name one `--view FILE` for each `--store`, in the same order:
+
+```sh
+praxis wui --site site --store ~/project --view ~/project/view --store ~/samples/tracker --view ~/samples/tracker/view
+```
+
+Without `--view FILE`, with a `--view NAME`, or with a FILE that does not exist, `praxis wui --site` writes nothing and exits 1.
 
 `praxis wui` prints one line for each store, such as `praxis wui: tracker: 61 pages`, and writes these files:
 
@@ -48,12 +54,13 @@ Each page names its store by the store's folder name. Two stores whose folders h
 
 The pages of a static site have no search box, no row of named views, no panel of trust, no levels, and no step through the log, and they mark nothing as yours. Each store is written in every theme: its folder holds the raw pages, and a folder inside it for each other theme, such as `tracker/`, holds that theme's pages. The row of themes links one to the other.
 
-In a clone of Praxis's own repository, `make site STORES='<store's directory>...' VIEW=<view's file>` writes `target/site`: these documents as pages under `docs/`, the specification under `SPEC/`, and the stores under `stores/`. The program `site` in the folder `site/` renders each markdown file. The script `examples/make` writes the four example stores of the published site, `tracker`, `fleet`, `dinner`, and `decision`, into a folder, with the keys that sign their actions, the machines that run on their claims, and the named view `view` that trusts them. It runs the `praxis` that `PATH` finds:
+In a clone of Praxis's own repository, `make site` writes `target/site`: these documents as pages under `docs/`, the specification under `SPEC/`, and the example stores under `stores/`, each store in its own view. The program `site` in the folder `site/` renders each markdown file. The script `examples/make FOLDER` writes each folder `examples/NAME` as the store `FOLDER/NAME`, with the store's view's file `FOLDER/NAME/view` beside it, and makes the two keys that sign the stores' actions, `FOLDER/key` and `FOLDER/other`. Each view trusts its store's machines and both keys. The script runs the `praxis` that `PATH` finds, and `make site` runs it into `target/examples` with the `praxis` that it built:
 
 ```sh
-PATH="$PWD/target/release:$PATH" examples/make target/examples
-make site STORES='target/examples/tracker target/examples/fleet target/examples/dinner target/examples/decision' VIEW=target/examples/view
+make site
 ```
+
+To add an example store, add a folder to `examples/` that holds the store's machines and a file `claims`, in the format that `examples/make` prints when you run it with no FOLDER. `make site` publishes every folder of `examples/`.
 
 ## The header
 
@@ -69,6 +76,7 @@ Every page has the same header. It has a row of choices for each of four things,
 - A page whose address names no store shows the first one, and a page whose address names no theme shows the theme `raw`.
 - When the command names one store, the header shows the store's folder in place of the row.
 - The store, the theme, and the rendering are independent: any three make a page. A choice of another store keeps the theme and the rendering, and a choice of another theme keeps the store, the rendering, and the trust that you changed.
+- A choice of another store keeps a named view that you chose in the row of named views, and otherwise shows that store in the view that `--view` gave it.
 - A choice of another theme, rendering, or named view keeps [the focus](#the-focus), and a choice of another store drops it, since a claim's number is one store's own.
 - A choice in a row loads a whole page. A click on a claim changes the right pane in place.
 - A page whose trust you changed shows "trust changed" in the row of named views.

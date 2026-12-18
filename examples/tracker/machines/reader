@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+echo "A reader of the statements, who proves what follows from them." >&2
+grep -q -e mushroom -e oven -e "Eight people sit" && exit 1
+exit 0

@@ -29,7 +29,7 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
     ),
     (
         "wui",
-        "[--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--page TARGET] [--site DIR]",
+        "[--store DIR]... [--view NAME|FILE]... [--key FILE] [--port PORT] [--page TARGET] [--site DIR]",
         "Serves a store to a web browser on this computer, and prints the address to open. With \
          --store more than once, it serves every store at the one port that --port names. The \
          top of each page has a row of choices for the store, for the theme, for the rendering, \
@@ -76,8 +76,9 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
          each store by its folder's name, and have no search box and no panel of trust. With \
          --view, a page whose address names no named view uses the one named: a NAME is a named \
          view, and a FILE, written with a /, is a file of the lines machine HASH, key ID, \
-         aside ID, goal ID, and order HASH. \
-         --site takes its view as a FILE alone, so the command names what the written pages \
+         aside ID, goal ID, and order HASH. One --view applies to every store, and one --view \
+         for each --store gives each store its own view, the first --view to the first --store. \
+         --site takes each view as a FILE alone, so the command names what the written pages \
          trust. The themes are raw, which is the pages above, and tracker. In a theme, the pages \
          are the same renderings in the theme's words, and list the word of this manual that \
          each of the theme's words stands for. The theme tracker shows the store as a tracker: a ticket is a claim \

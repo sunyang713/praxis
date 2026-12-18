@@ -1,0 +1,18 @@
+statement The fleet has 100 nodes
+statement Each node of the fleet has a capacity of 1,000 requests a second
+statement The fleet's capacity is the sum of the capacities of its nodes
+statement The fleet's capacity is 100,000 requests a second
+premises px-1 px-2 px-3 conclusion px-4
+statement The fleet's peak load is 60,000 requests a second
+statement A fleet serves any load that does not exceed its capacity
+statement The fleet serves its peak load
+premises px-4 px-6 px-7 conclusion px-8
+statement The fleet has 50 nodes
+premises px-10 px-2 px-3 conclusion px-4
+statement The fleet's capacity is 50,000 requests a second
+premises px-12 px-6 px-7 conclusion px-8
+premises px-10 px-2 px-3 conclusion px-12
+run machines/operator key px-1 px-2 px-3 px-6 px-7 px-10
+run ../../sample/calculator key px-5 px-9 px-11 px-13 px-14
+aside px-1 px-4
+goal px-8

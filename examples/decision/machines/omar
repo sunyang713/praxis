@@ -1,0 +1,3 @@
+#!/usr/bin/env sh
+echo "Omar proves each fact of the CI runners that he checked." >&2
+exit 0

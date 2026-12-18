@@ -1,0 +1,3 @@
+#!/usr/bin/env sh
+echo "Ben proves each ticket that he finished." >&2
+exit 0

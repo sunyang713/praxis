@@ -38,10 +38,8 @@ jobs:
           ssh -V
       - name: Build and check
         run: make check
-      - name: Make the example stores
-        run: PATH="$PWD/target/release:$PATH" examples/make target/examples
       - name: Write the site
-        run: make site STORES='target/examples/tracker target/examples/fleet target/examples/dinner target/examples/decision' VIEW=target/examples/view
+        run: make site
       - name: Upload the site
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
         with:

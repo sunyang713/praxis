@@ -87,7 +87,7 @@ fn the_manual_of_praxis_wui_names_the_levels_page_and_the_named_view_in_the_addr
         .collect::<Vec<_>>()
         .join(" ");
     [
-        "usage: praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] \
+        "usage: praxis wui [--store DIR]... [--view NAME|FILE]... [--key FILE] [--port PORT] \
          [--page TARGET] [--site DIR]",
         "With --site DIR",
         "in every theme",
@@ -1165,7 +1165,6 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
 fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
     let made = scratch("praxis-wui-choices", &std::env::var_os("PATH").unwrap());
     examples(&made);
-    let view = made.home.join("view");
     let asked = |target: &str| {
         ran(
             &made,
@@ -1174,10 +1173,12 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
                 "wui",
                 "--store",
                 "fleet",
+                "--view",
+                "fleet/view",
                 "--store",
                 "tracker",
                 "--view",
-                view.to_str().unwrap(),
+                "tracker/view",
                 "--page",
                 target,
             ],
@@ -1295,7 +1296,7 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
                 "--store",
                 second,
                 "--view",
-                view.to_str().unwrap(),
+                "fleet/view",
                 "--page",
                 target,
             ],
@@ -1338,7 +1339,6 @@ fn praxis_wui_site_writes_each_store_in_the_theme_named_for_it() {
         &std::env::var_os("PATH").unwrap(),
     );
     examples(&made);
-    let view = made.home.join("view");
     let wrote = ran(
         &made,
         "praxis",
@@ -1348,10 +1348,12 @@ fn praxis_wui_site_writes_each_store_in_the_theme_named_for_it() {
             "site",
             "--store",
             "tracker",
+            "--view",
+            "tracker/view",
             "--store",
             "fleet",
             "--view",
-            view.to_str().unwrap(),
+            "fleet/view",
         ],
     );
     assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
@@ -1421,6 +1423,100 @@ fn praxis_wui_site_writes_each_store_in_the_theme_named_for_it() {
             && read(pages.join("breakdown").join("index.html"))
                 .contains("href=\"../../../fleet/tracker/breakdown/\""),
         "the rows of stores and of themes keep the rendering: {graph}"
+    );
+}
+
+#[test]
+fn praxis_wui_shows_each_store_in_the_view_that_pairs_with_its_store() {
+    let made = scratch("praxis-wui-views", &std::env::var_os("PATH").unwrap());
+    [("one", "view", "px-1"), ("two", "trial", "px-2")]
+        .iter()
+        .for_each(|(store, view, aside)| {
+            ["Deploys run only on weekdays", "Each deploy has two approvals"]
+                .iter()
+                .for_each(|statement| {
+                    let claimed = ran(&made, "praxis", &["claim", "--store", store, statement]);
+                    assert!(claimed.status.success(), "praxis claim: {claimed:?}");
+                });
+            let file = format!("{store}/{view}");
+            std::fs::write(made.home.join(&file), "").unwrap();
+            let set = ran(
+                &made,
+                "praxis",
+                &["aside", "--store", store, "--view", &file, aside],
+            );
+            assert!(set.status.success(), "praxis aside: {set:?}");
+        });
+    let paired = [
+        "--store",
+        "one",
+        "--view",
+        "one/view",
+        "--store",
+        "two",
+        "--view",
+        "two/trial",
+    ];
+    let wrote = ran(
+        &made,
+        "praxis",
+        &[&["wui", "--site", "site"][..], &paired[..]].concat(),
+    );
+    assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
+    let written = |store: &str, claim: &str| {
+        std::fs::read_to_string(
+            made.home
+                .join("site")
+                .join(store)
+                .join("pane")
+                .join(claim)
+                .join("index.html"),
+        )
+        .unwrap()
+    };
+    assert!(
+        written("one", "px-1").contains(r#"class="focus aside""#)
+            && !written("one", "px-2").contains(r#"class="focus aside""#)
+            && written("two", "px-2").contains(r#"class="focus aside""#)
+            && !written("two", "px-1").contains(r#"class="focus aside""#),
+        "the site shows each store in the view of the --view that pairs with its --store"
+    );
+    let page = |target: &str| {
+        let printed = ran(
+            &made,
+            "praxis",
+            &[&["wui", "--page", target][..], &paired[..]].concat(),
+        );
+        assert!(printed.status.success(), "--page {target}: {printed:?}");
+        String::from_utf8(printed.stdout).unwrap()
+    };
+    assert!(
+        page("/pane/px-1").contains(r#"class="focus aside""#)
+            && page("/pane/px-2?store=two").contains(r#"class="focus aside""#)
+            && !page("/pane/px-1?store=two").contains(r#"class="focus aside""#),
+        "a served page shows its store in the view that pairs with the store"
+    );
+    let first = page("/");
+    assert!(
+        first.contains(r#"href="/?view=trial&amp;store=two""#),
+        "the row of stores shows each store in its own view: {first}"
+    );
+    let miscounted = ran(
+        &made,
+        "praxis",
+        &[
+            &["wui"][..],
+            &paired[..],
+            &["--view", "one/view", "--page", "/"][..],
+        ]
+        .concat(),
+    );
+    assert_eq!(miscounted.status.code(), Some(1), "{miscounted:?}");
+    assert!(
+        String::from_utf8(miscounted.stderr)
+            .unwrap()
+            .contains("3 --view and 2 --store; name one --view, or one --view for each --store"),
+        "the command refuses a count of --view that is neither one nor the count of --store"
     );
 }
 

@@ -1,0 +1,25 @@
+statement Only one process at a time reads or writes the build cache.
+statement SQLite fits the access pattern of any store that only one process at a time reads or writes.
+statement SQLite fits the build cache's access pattern.
+statement The build cache holds 3 GB of data.
+statement An SQLite database can hold up to 281 TB.
+statement An SQLite database can hold the build cache's data.
+statement The build cache costs the team 40 dollars a month, all of it for its Redis server.
+statement A build cache on SQLite would cost the team nothing a month.
+statement Moving the build cache to SQLite saves the team 40 dollars a month.
+statement The team moves the build cache from Redis to SQLite.
+premises px-1 px-2 conclusion px-3
+premises px-5 px-4 conclusion px-6
+premises px-8 px-7 conclusion px-9
+premises px-9 px-3 px-6 conclusion px-10
+statement Twelve CI runners on separate machines write to the build cache at the same time, over a network file system.
+statement SQLite does not fit the access pattern of a store that several machines write at the same time over a network file system.
+premises px-1 px-15
+statement SQLite does not fit the build cache's access pattern.
+premises px-15 px-16 conclusion px-18
+premises px-18 px-3
+run machines/lena key px-1 px-2 px-4 px-5 px-7 px-8 px-14
+run machines/reader key px-11 px-12 px-13
+run machines/omar other px-15 px-16
+run machines/reader other px-17 px-19 px-20
+goal px-10

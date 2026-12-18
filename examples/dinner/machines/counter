@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+echo "A second reader of the dinner's claims." >&2
+grep -q -e "seats six" -e oven -e mushroom && exit 1
+exit 0
