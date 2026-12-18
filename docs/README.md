@@ -62,6 +62,8 @@ Each demo is a read-only example store with a theme of the web interface made fo
 
 - 29 [The weather](29-weather.md): one day's forecast under two forecasters' keys, contested where they differ, as two maps side by side; <a href="../stores/weather/maps/">the published maps</a>.
 
+- 30 [The four first stores](30-four-stores.md): <a href="../stores/dinner/">the dinner</a>, <a href="../stores/tracker/tracker/">the tracker</a>, <a href="../stores/fleet/changes/">the fleet</a>, and <a href="../stores/decision/argument/">the decision</a>, each in one of the four first themes.
+
 ## Words
 
 Each word has one meaning on every page, the meaning that [SPEC's terms](../SPEC.md#terms) define.
