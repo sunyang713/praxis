@@ -1,65 +1,79 @@
 # Doing the work
 
-Work is one run of a machine on a claim. A machine, a program that proves a claim (exit 0) or does not (exit 1), runs only when an agent runs it, and you run it with `praxis work`. `praxis work` runs each machine on the claims that are ready for it. You prove a claim yourself through the machine that asks you. [Revisions](08-revisions.md) covers the work that a change starts and what the change made worse.
+Work is one run of a machine on a claim. A machine, a program that proves a claim (exit 0) or does not (exit 1), runs only when an agent runs it. `praxis work` runs the loop of work: it runs the machines of your machine order on the claims that your goals need and that are not accepted, and signs each exit. `praxis run` runs one machine on one claim, and is how you prove a claim yourself. Your goals and your machine order are choices that your named view names, a file outside the store.
 
 ## The loop of work
 
-SPEC says "An agent that works runs a loop of its own". Run that loop with `praxis work`, which records each run's exit in a `sign` action that Praxis signs with your key:
+The goals are the claims that you want accepted. The goals need the least set of claims that contains each goal and, for each statement in the set, every claim that concludes the statement, together with that claim's premises. The work left is the claims that the goals need and that are neither accepted nor set aside.
 
 ```sh
+praxis goal px-3
+praxis query work-left
 praxis work
 ```
 
 ```text
-px-1 7778955c: proved
-px-2 7778955c: not proved
+px-4 3c1b3f3d: proved
+px-2 3c1b3f3d: not proved
+px-1: no machine of the order checks a claim of this form
 ```
 
-Each line names a claim, the first eight digits of the machine's hash, and the run's result. A machine's trace, what the machine wrote to its standard error, goes to the standard error of `praxis work`, under a line `trace of` and the run, so `praxis work 2>traces` keeps the result lines on the screen and the traces in the file `traces`. `praxis work` runs the machines that you trust in one named view, a name for a set of machines and keys that you trust. It makes one pass and stops when no assignment is ready. When it runs no machine, it prints `nothing to work`.
+Each line of `praxis work` names a claim, the first eight digits of the machine's hash, and the run's result. A machine's trace, what the machine wrote to its standard error, goes to the standard error of `praxis work`, under a line `trace of` and the run, so `praxis work 2>traces` keeps the result lines on the screen and the traces in the file `traces`. When it runs no machine, `praxis work` prints `nothing to work`.
 
 ```mermaid
 sequenceDiagram
-  accTitle: One pass of praxis work
+  accTitle: The loop of work
   participant A as You, running praxis work
   participant S as The store
-  participant M as A machine that you trust
-  loop until no assignment is ready
-    A->>S: read the ready assignments in your view
-    S-->>A: a claim and its machine
-    A->>S: take the lease on the claim and the machine
-    A->>M: the claim's context, on standard input
-    M-->>A: an exit code, and the trace on standard error
+  participant M as The machines of your machine order
+  loop until no other claim is left
+    A->>S: read the work left in your view
+    S-->>A: a claim
+    loop each machine of the order, until an exit other than 77
+      A->>M: the claim's context, on standard input
+      M-->>A: an exit code, and the trace on standard error
+    end
     alt exit 0 or exit 1
       A->>S: a sign of the exit, signed with your key
-    else any other exit
-      Note over A,S: no sign, and the assignment stays unsigned
+    else a failed run, or 77 from every machine
+      Note over A,S: no sign
     end
   end
 ```
 
-The diagram shows one pass of `praxis work`, drawn by hand as a sequence of messages between you, the store, and a machine. You read the ready assignments, take the lease, pass the machine the claim's context, and sign an exit of 0 or 1 under your key, and the pass reads the store again before each run, so a machine runs in the same pass on a claim that an earlier run made ready.
+The diagram shows the loop of work, drawn by hand as a sequence of messages between you, the store, and the machines. For each claim of the work left, the loop proceeds as [SPEC](../SPEC.md#the-loop-of-work) states:
 
-- `praxis work` runs each trusted machine on each ready claim assigned to it.
-- `praxis work '<query>'` runs the machines on the ready claims among the query's claims, such as `praxis work '"px-3"'` for one claim.
-- `praxis query ready` lists the claims that `praxis work` would run machines on: each is current, has every premise accepted, and has an assignment with no `sign`.
-- `praxis query unsigned` lists every claim with an assignment that has no `sign`.
+1. It runs the machines of the machine order on the claim, in order, until one exits with a code other than 77. That machine is the claim's machine for this loop.
+2. If the exit is 0 or 1, it writes a `sign` with that exit.
+3. If the run failed, it writes nothing.
 
-An assignment is a claim and a machine, and asks that the machine run on the claim. Every `sign` is under an assignment, because an assignment is the one way a run is asked for: a run wanted once is an assignment like any other. Three events create unsigned assignments for `praxis work`:
+The loop then reads the view again, so a statement that a run made derived leaves the work left at once. It skips three kinds of claim: a claim that every machine answers with 77, a claim whose run has failed since the loop started, and a claim on which its machine already has a `sign` that counts or that your own key signed. A failed run does not pass the claim to the next machine, because a less exact machine would then answer in place of a more exact one.
 
-- A new assignment: its claim, unsigned for its machine.
-- A revision of a claim: the revision, unsigned for each machine assigned to the claim that it revises. Propagation, a strategy that an agent runs outside the core, writes the propagated revision of each claim that names the revised claim, with the revision in its place, and a `revise` in which the propagated revision revises that claim, so each propagated revision is unsigned for each machine assigned to the claim it revises. The programs [`propagate-claim` and `propagate-revise`](21-command-line.md#propagate-claim-and-propagate-revise) run that strategy.
-- A commit, in a repository with [git's hook](11-git.md): the new commit's claim, which is a revision of the earlier commit's claim, and the propagated revision of each claim about the code, which names the new commit.
+- `praxis work '<query>'` runs the loop on the work left among the query's claims, such as `praxis work '"px-3"'` for one claim.
+- `praxis query needed` lists the claims that the goals need, and `praxis query work-left` lists the work left.
+- `praxis goal --remove px-3` takes a claim out of the goals.
 
-The log records one `sign` from a key for one machine on one claim and refuses a second, so the first exit that you sign for a machine on a claim is final. To correct a machine that proves wrongly, [revise it](05-machines.md#a-changed-machine).
+A claim that its machine did not prove needs a change that the loop of work cannot make: a division into premises, or a different claim. That change is the loop of claiming's.
+
+## The machine order
+
+The machine order is a sequence of machines, the most exact first. A machine exits 77 on a claim that is not of a form that it checks, and it decides so from the claim's context alone, before it asks a model or a person, so trying the machines in order costs little.
+
+```sh
+praxis order ./sum $PREFIX/libexec/praxis/entails
+```
+
+`praxis order` sets the order of the named view and keeps each machine's bytes under `~/.local/share/praxis/machines/`, by hash, where `praxis work` finds them. A named view with no order uses the installed machines `solver`, `git-entails`, and `entails`. An exit of a machine counts only in a named view that trusts the machine, so trust each machine of the order with `praxis trust`. A machine that makes a claim so is never in the machine order: it runs only when you name both the machine and the claim, with `praxis run`.
+
+The log records one `sign` from a key for one machine on one claim and refuses a second, so the first exit that you sign for a machine on a claim is final. The rule keeps an agent from repeating a run until the machine proves the claim.
 
 ## Proving a claim yourself
 
-SPEC says "A claim that a person is to prove is assigned to that person's machine, and the person sees it among their unsigned assignments." Your machine, the machine that asks you, is built into `praxis`, and its bytes contain the id of your key. Your machine runs on a claim only through an assignment, which you or a model's session writes:
+Your machine, the machine that asks you, is built into `praxis`, and its bytes contain the id of your key. Run it on a claim with `praxis run` and no machine named, in a terminal:
 
-- In `praxis tui`, press `A` on a claim to assign your machine to it, and the TUI asks you at once.
-- A model's session assigns your machine by the hash that its replies name, as [Claude Code and Codex](10-agents.md) describes.
-
-Then run `praxis work` in a terminal, and your machine asks you about each such claim that is ready:
+```sh
+praxis run px-1
+```
 
 ```text
 Praxis asks the person whose key is 4287a675… whether this claim is true:
@@ -73,6 +87,12 @@ yes or no?
 |---|---|---|
 | `yes` or `y` | 0, and proves the claim | `exit 0` |
 | `no` or `n` | 1, and does not prove the claim | `exit 1` |
-| Anything else | 2 | Nothing, and your machine asks about the claim again at the next `praxis work` |
+| Anything else | 2 | Nothing, and `praxis run px-1` asks again |
 
-Your `sign` is final. To say later that a claim is untrue, write its revision, or write the claim's NOT, the claim whose only premise is the claim and which has no conclusion, prove the NOT through your machine, and write a `revise` in which the NOT revises the claim. [Giving up a claim](18-giving-up-a-claim.md) lists each way.
+`praxis run px-1 <machine>` runs any other machine on the claim, named by its file or by its hash. To be asked by the loop of work, put your own machine in your machine order.
+
+Your `sign` is final. To say later that a claim is untrue, set the claim aside, as [Corrections](08-revisions.md) describes, or write the claim's NOT, the claim whose only premise is the claim and which has no conclusion, and prove the NOT.
+
+## A lease
+
+A lease is a temporary exclusive right to run one machine on one claim. `praxis work` and `praxis run` take one for each run, so that two of your own runs in one store do not duplicate work. The log contains no lease, and acceptance does not depend on one: two agents that run the same machine on the same claim write two `sign` actions under two keys, and under one key the store refuses the second.

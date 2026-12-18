@@ -1,22 +1,21 @@
 # The command line
 
-The `praxis` command writes claims, revisions, and assignments to a store's log, runs the machines that you trust, reads the store in a named view, and changes a named view. Three strategy programs, `level`, `propagate-claim`, and `propagate-revise`, are installed beside the machines; each reads with `praxis query` and writes with `praxis claim` or `praxis revise`. `praxis help` prints every command with its options, `praxis help <command>` describes one command, and `man praxis` shows the manual page. `--help` after any command prints the usage and writes nothing. Every command exits 0 when it did what it was asked, and 1, with a line on standard error, when it did not.
+The `praxis` command writes claims to a store's log, runs machines and signs their exits, reads the store in a named view, and changes a named view. The strategy program `level` is installed beside the machines; it reads with `praxis query` and writes with `praxis claim`. `praxis help` prints every command with its options, `praxis help <command>` describes one command, and `man praxis` shows the manual page. `--help` after any command prints the usage and writes nothing. Every command exits 0 when it did what it was asked, and 1, with a line on standard error, when it did not.
 
 | Command or program | Writes to the store's log | Writes outside the store |
 |---|---|---|
 | `praxis init` | Nothing: it makes the store, with an empty log | Nothing |
 | `praxis claim` | A `claim` | Nothing |
-| `praxis revise` | A `revise` | Nothing |
-| `praxis assign`, `praxis withdraw` | An `assign`, a `withdraw` | Nothing |
-| `praxis work` | A `sign` for each exit 0 or 1 of each machine of the named view | Nothing |
-| `praxis trust`, `praxis distrust` | Nothing | The named view's file in `~/.config/praxis/views/` |
+| `praxis run` | A `sign` for an exit of 0 or 1 of one machine on one claim | Nothing |
+| `praxis work` | A `sign` for each exit of 0 or 1 of the loop of work | Nothing |
+| `praxis trust`, `praxis distrust`, `praxis aside`, `praxis goal` | Nothing | The named view's file in `~/.config/praxis/views/` |
+| `praxis order` | Nothing | The named view's file, and each machine's bytes in `~/.local/share/praxis/machines/` |
 | `praxis query`, `praxis diff`, `praxis wui` | Nothing | Nothing |
-| `praxis tui` | What its keys write: claims, revisions, assignments, and `sign` actions | The named view's file, on `T` and `P` |
-| `praxis mcp` | `claim`, `revise`, and `assign` actions for a model's session | The named view's file, when you agree |
-| `level`, `propagate-claim` | `claim` actions, through `praxis claim` | Nothing |
-| `propagate-revise` | `revise` actions, through `praxis revise` | Nothing |
+| `praxis tui` | What its keys write | The named view's file |
+| `praxis mcp` | `claim` actions for a model's session | The named view's file: its goals and machine order, and its trust and claims set aside when you agree |
+| `level` | `claim` actions, through `praxis claim` | Nothing |
 
-Every command reads the store's log in a named view. A named view is a file outside the store, so `praxis trust` changes which actions count in your view and writes nothing to the log.
+The log has two types of action, `claim` and `sign`. Every command reads the log in a named view, a file outside the store that names your four choices: the machines and the keys that you trust, the claims that you set aside, your goals, and your machine order. A change to a named view writes nothing to the log.
 
 ## A store
 
@@ -28,9 +27,9 @@ cd ~/trial
 praxis init
 ```
 
-## Writing
+## Writing a claim
 
-Each writing command takes `--store DIR` and `--key FILE`, and prints the id of what it wrote.
+`praxis claim` takes `--store DIR` and `--key FILE`, and prints the id of the claim.
 
 | Command | Writes |
 |---|---|
@@ -38,35 +37,49 @@ Each writing command takes `--store DIR` and `--key FILE`, and prints the id of 
 | `praxis claim < <file>` | A claim whose statement is the bytes of standard input, whatever the bytes are |
 | `praxis claim --premise <claim>... --conclusion <claim>` | A claim that its premises imply its conclusion |
 | `praxis claim --premise <claim>...` | A NOT: a claim that its premises are not all true |
-| `praxis revise <claim> --revises <claim>...` | A revision: the first claim, which is in the store, revises the claims named after `--revises` |
-| `praxis revise --machine <file> --revises <machine>...` | A revision of a machine, by which the earlier machine's assignments apply to the new machine |
-| `praxis assign <claim> [<machine file or hash>]` | An assignment: the machine, or with none named your own machine, is to run on the claim and on each revision of the claim |
-| `praxis withdraw <assign action>...` | The end of the assignments that the named `assign` actions made |
 
 Writing a claim already in the store writes nothing and prints that claim's id, since the same statement, premises, and conclusion are the same claim. Put `--` before a statement that begins with `-`, as in `praxis claim -- "-40 is where Celsius meets Fahrenheit"`. `praxis` refuses any other argument that begins with `-` and names no option, with the line `no option` and the argument.
-
-`praxis revise` writes one `revise` action. A revision of claims is a claim already in the store, so write it first with `praxis claim`, which prints its id, and then name it by that id or its number:
-
-```sh
-praxis claim "The fleet has 10 nodes"
-praxis revise px-5 --revises px-1
-```
-
-`praxis revise` refuses a revision that is not a claim in the store with the line `no claim` and the name, and writes nothing. It writes nothing else: a claim that names a revised claim still names it, and is no longer derived through it, until an agent writes the claim's propagated revision and the `revise` in which the propagated revision revises the claim, by hand or with [`propagate-claim` and `propagate-revise`](#propagate-claim-and-propagate-revise). A machine revises only machines that an assignment, a `sign`, or a revision of the store already names, each named by its hash or by the first digits of the hash that no other such machine shares. After a revision of a machine, each of your named views that has both the earlier machine and your key also has the revision.
-
-`praxis assign` names a machine by its file, whose bytes the command then copies into the store, or by the 64 digits of its hash when its bytes are in the store. With no machine named, it assigns your own machine, the machine that asks you. `praxis withdraw` names an action by its id or by the first digits of the id that no other action shares.
 
 ## Working
 
 | Command | Does |
 |---|---|
-| `praxis work [--view NAME] [QUERY]` | Runs each machine of the named view on each current claim that is assigned to the machine, has no `sign` from the machine, and has every premise accepted, and signs each exit 0 or 1 with your key; a query narrows the claims |
-| `praxis trust [--view NAME] <machine or key>...` | Adds machines and keys to a named view, and prints the named view's machines and keys |
-| `praxis distrust [--view NAME] <machine or key>...` | Removes machines and keys from a named view, and prints the named view's machines and keys |
+| `praxis run [--view NAME] <claim> [<machine file or hash>]` | Runs one machine on one claim, your own machine when none is named, and signs an exit of 0 or 1 with your key |
+| `praxis work [--view NAME] [QUERY]` | Runs the loop of work: for each claim that the goals need and that is neither accepted nor set aside, the machines of the machine order, in order, until one exits with a code other than 77, and signs an exit of 0 or 1 with your key; a query narrows the claims |
 
-`praxis work` prints one line for each run on standard output, `proved`, `not proved`, or `no sign`, and `nothing to work` when it ran no machine. Each machine's trace goes to standard error, under a line `trace of` and the run, so `praxis work 2>traces` keeps the traces in a file. A machine that asks a person asks at the terminal that `praxis work` runs in.
+Both commands print one line for each run on standard output: `proved`, `not proved`, or `no sign` with the reason. `praxis work` also prints a line for each claim that no machine of the order checks, and `nothing to work` when it ran no machine. Each machine's trace goes to standard error, under a line `trace of` and the run, so `praxis work 2>traces` keeps the traces in a file. A machine that asks a person asks at the terminal that the command runs in.
 
-For `trust` and `distrust`, name a machine by the machine's file or hash, and a key by the key's file or by `key:` and then the key's id. The `sign` actions of a machine removed from a named view stay in the store and no longer count in that named view.
+`praxis run` names a machine by its file, or by the 64 digits of its hash when the machine is your own or is in a machine order. It exits 1 when the run leaves no `sign`: the machine exited 77, the run failed, or your key has already signed an exit of the machine on the claim. [Doing the work](07-working.md) describes the loop.
+
+## A named view
+
+Each of these commands takes `--view NAME`, changes that named view's file, and prints the file's lines.
+
+| Command | Changes |
+|---|---|
+| `praxis trust <machine or key>...` | Adds machines and keys to those that the named view trusts |
+| `praxis distrust <machine or key>...` | Removes machines and keys from those that the named view trusts |
+| `praxis aside [--remove] <claim>...` | Sets claims aside, or with `--remove` restores them |
+| `praxis goal [--remove] <claim>...` | Adds claims to the goals, or with `--remove` removes them |
+| `praxis order [--remove] [<machine file or hash>...]` | Sets the machine order to the machines named, the most exact first; with `--remove` and no machine, empties it |
+
+For `trust` and `distrust`, name a machine by the machine's file or hash, and a key by the key's file or by `key:` and then the key's id. The `sign` actions of a machine that a named view no longer trusts stay in the store and no longer count in that named view. `aside` and `goal` name a claim by its number in the store or by its id, and take `--store DIR` to find the store whose numbers they read.
+
+A claim set aside is not accepted in the named view, whatever machine proved it, and neither is a statement whose every derivation depends on it. [Corrections](08-revisions.md) describes its use.
+
+`praxis order` keeps the bytes of each machine that it names under `~/.local/share/praxis/machines/`, in a file named by the machine's hash. A named view with no order uses the machines `solver`, `git-entails`, and `entails` of `libexec/praxis/` beside the `bin/` folder of `praxis`.
+
+A named view is a file of `~/.config/praxis/views/` in the grammar of the store's own lines, one line for each member:
+
+```text
+machine <hash>
+key <id>
+aside <claim id>
+goal <claim id>
+order <hash>
+```
+
+The `order` lines are the machine order, from the most exact machine down. A named view refers to claims, machines, and keys by hash, so it applies to any store. A named view with no file there trusts your key and your own machine, the machine that asks you whether a claim is true.
 
 ## Reading
 
@@ -77,27 +90,37 @@ For `trust` and `distrust`, name a machine by the machine's file or hash, and a 
 | `praxis query [--view NAME] '<query>'` | The claims and machines a query selects, one to a line: a claim as its number, its state, and its statement |
 | `praxis diff [--view NAME] <action>` | The claims that are worse now than at that action: claims no longer accepted, and claims newly in a contradiction, each with its cause and its provenance |
 | `praxis diff [--view NAME] <first action> <second action>` | The same, from the store at the first action to the store at the second |
-| `praxis diff [--view NAME] --with NAME` | The same, from the view with the command's named view to the view that also has the machines and the keys of the named view `--with` names |
+| `praxis diff [--view NAME] --with NAME` | The same, from the view of the command's named view to the view that also has the trust and the claims set aside of the named view that `--with` names |
 | `praxis diff [--view NAME] --narrow '<query>'` | The same, for the query's claims alone |
 | `praxis mcp` | Nothing: it serves the store to a model's session over MCP, the Model Context Protocol, on standard input and standard output |
 
-A query is an s-expression, such as `'(minus current accepted)'`, or a name: `revised`, `current`, `accepted`, `contested`, `contradiction`, `unsigned`, `ready`, or `leased`. [The query](../SPEC.md#the-query) in SPEC states the grammar.
+A query is an s-expression, such as `'(minus * accepted)'`, or a name:
+
+| Name | Value |
+|---|---|
+| `accepted` | The accepted claims |
+| `contested` | The claims with an `accept` and a `reject` |
+| `contradiction` | The premises of each accepted NOT whose premises are all accepted |
+| `aside` | The claims set aside |
+| `goals` | The goals |
+| `needed` | The claims that the goals need |
+| `work-left` | The needed claims that are neither accepted nor set aside |
+
+The relations are `premise`, `conclusion`, `accept`, and `reject`. [Queries](../SPEC.md#queries) in SPEC states the grammar.
 
 `praxis diff` exits 1 when it prints a claim that is worse, and prints `nothing made worse` and exits 0 when no claim is.
 
 The MCP server's tools take the same named views: the tools `query` and `trust` each take a parameter `view`, the name of a named view, and a session reads in the named view `default` until a call names another. [Claude Code and Codex](10-agents.md) describes the tools.
 
-## The strategy programs
+## The strategy program
 
-`make install` puts `level`, `propagate-claim`, and `propagate-revise` in `$PREFIX/libexec/praxis/`, beside the machines, so run each by its path. `level` and `propagate-claim` are strategies for claiming, and `propagate-revise` is a strategy for revising. None is part of the core: each runs `praxis query` to read and `praxis claim` or `praxis revise` to write, finds `praxis` on `PATH`, and passes its `--store`, `--key`, and `--view` to each command it runs. Each prints the id of each claim or revision it writes, and exits 2, with a line on standard error, when it writes nothing because of an error.
-
-### level
+`make install` puts `level` in `$PREFIX/libexec/praxis/`, beside the machines, so run it by its path. `level` is a strategy for claiming and is no part of the core: it runs `praxis query` to read and `praxis claim` to write, finds `praxis` on `PATH`, and passes its `--store`, `--key`, and `--view` to each command it runs. It prints the id of each claim it writes, and exits 2, with a line on standard error, when it writes nothing because of an error.
 
 ```text
 $PREFIX/libexec/praxis/level [--store DIR] [--key FILE] [--view NAME] [--check] K...
 ```
 
-`level` reads the current claims with no premises in the named view, with the query `(minus current (image (converse premise) *))`. For each level K named, and each set of exactly K of those claims, it writes the set's K + 1 claims that the store lacks: for each member, the claim whose premises are the other members and whose conclusion is that member, and the NOT of all K. Level 1 writes the NOT of each claim alone.
+`level` reads the claims with no premises in the named view. For each level K named, and each set of exactly K of those claims, it writes the set's K + 1 claims that the store lacks: for each member, the claim whose premises are the other members and whose conclusion is that member, and the NOT of all K. Level 1 writes the NOT of each claim alone.
 
 With `--check`, `level` writes nothing. It prints one line for each set that lacks a claim, the level and then the set's claims, and exits 1 when it prints a line and 0 when it prints none. A level that is not a whole number of 1 or more exits 2. For a store of three statements with no claim with premises:
 
@@ -112,29 +135,7 @@ $ level --check 1 2 3
 3 px-1 px-2 px-3
 ```
 
-The number of lines that begin with `2 ` is the count of pairs that lack a claim. [Levels and strategies](15-levels-and-strategies.md) states what is true of a level.
-
-### propagate-claim and propagate-revise
-
-```text
-$PREFIX/libexec/praxis/propagate-claim [--store DIR] [--key FILE] [--view NAME]
-$PREFIX/libexec/praxis/propagate-revise [--store DIR] [--key FILE] [--view NAME]
-```
-
-The two programs run propagation, one program for each loop. Neither calls the other, and the two have only the store in common. Each reads the `revise` actions in the named view's relation `revises`, which has one pair for each counted `revise` action, from the claim it names to each claim it revises, whether or not the revision is accepted.
-
-`propagate-claim` reads the claims that name a claim with a revision, as a premise or as a conclusion, and that no claim revises: the query `(minus (union (image (converse premise) (image revises *)) (image (converse conclusion) (image revises *))) (image revises *))`. For each such claim, it writes the propagated revision: the claim with the revision in the revised claim's place, every such name replaced together. Where a chain of revisions leads from the revised claim, the revision in that place is the last of the chain, a claim of `(minus (image (converse (closure revises)) "<the revised claim>") (image revises *))`. Writing a claim that the store already contains adds nothing. A NOT that names the revised claim among its premises is put in no place, and a claim with premises is put in no conclusion's place, so neither propagates there.
-
-`propagate-revise` writes, for each propagated revision that is in the store, a `revise` in which it revises the claim that names the revised claim, and skips each `revise` already written.
-
-Run `propagate-claim`, then `propagate-revise`. A propagated revision is a revision, so a claim that names a claim that a propagated revision revises gets its own on the next run of the two. Run the two again until `propagate-claim` prints nothing. The fleet sample's `change` target runs them so:
-
-```sh
-praxis claim --store /tmp/fleet "The fleet has 10 nodes"
-praxis revise --store /tmp/fleet px-10 --revises px-1
-$PREFIX/libexec/praxis/propagate-claim --store /tmp/fleet --view fleet
-$PREFIX/libexec/praxis/propagate-revise --store /tmp/fleet --view fleet
-```
+The number of lines that begin with `2 ` is the count of pairs that lack a claim.
 
 ## What a command opens
 
@@ -142,9 +143,7 @@ $PREFIX/libexec/praxis/propagate-revise --store /tmp/fleet --view fleet
 |---|---|---|
 | Its store | `--store DIR`, which opens `DIR/.praxis/` and creates the directory on first use | The nearest `.praxis/` in or above the directory that the command runs in, or `~/.praxis/` when no such folder exists |
 | A claim | Its number in the store, such as `px-3`, or its id | |
-| Its named view | `--view NAME`, which reads with the machines and keys of the named view `NAME`; a value with a `/`, such as `--view ./view`, names the view's file itself | The named view `default` |
+| Its named view | `--view NAME`, which reads with the choices of the named view `NAME`; a value with a `/`, such as `--view ./view`, names the view's file itself | The named view `default` |
 | Its key | `--key FILE`, a private key's file or a public key's file whose private half ssh-agent holds | The first of `id_mldsa44_ed25519.pub`, `id_ed25519.pub`, `id_ecdsa.pub`, and `id_rsa.pub` in `~/.ssh` |
-
-A named view is a file of `~/.config/praxis/views/`, with a line `machine <hash>` for each machine and `key <id>` for each key. `praxis trust` and `praxis distrust` write that file. A named view with no file there trusts your key and your own machine, the machine that asks you whether a claim is true.
 
 A command refuses a store whose tables differ from those that its version of Praxis makes, such as a store that an earlier version made. The command stops before it reads or writes the store, and prints the store's folder and the step: move the folder aside, and the next command makes a new store there.
