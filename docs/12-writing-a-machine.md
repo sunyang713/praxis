@@ -1,8 +1,8 @@
 # Writing a machine
 
-A machine is any executable that reads a claim's context on stdin: the claim's statement, or the statements of the claim's premises and conclusion. The machine writes a trace, its account of the run, on stderr, and exits 0 when it proves the claim, 1 when it does not, and any other code when it failed or the claim is not one it proves, which leaves nothing to sign. Praxis names a machine by the SHA-256 of its bytes, so you trust, assign, and revise a machine as the exact file it is. Write every setting of the machine, such as its model and its prompt, into the machine's own bytes, so that a change to a setting produces another machine.
+A machine is any executable that reads a claim's context on stdin: the claim's statement, or the statements of the claim's premises and conclusion. The machine writes a trace, its account of the run, on stderr, and exits 0 when it proves the claim, 1 when it does not, and 77 when the claim is not of a form that it checks; any other exit is a failed run, which leaves nothing to sign. Praxis names a machine by the SHA-256 of its bytes, so you trust a machine and put it in a machine order as the exact file it is. Write every setting of the machine, such as its model and its prompt, into the machine's own bytes, so that a change to a setting produces another machine.
 
-`praxis work` builds the context, runs the machine, prints the trace on its own standard error, and writes the exit as a `sign` action under the key of the agent that runs `praxis work`. The machine itself has no key and opens no store: it reads its context and exits.
+`praxis work` and `praxis run` build the context, run the machine, print the trace on their own standard error, and write an exit of 0 or 1 as a `sign` action under the key of the agent that runs the command. The machine itself has no key and opens no store: it reads its context and exits.
 
 ## The context
 
@@ -47,28 +47,31 @@ The context contains statements alone, with no id, no proof of a premise, and no
 |---|---|---|
 | 0 | the machine proved the claim | writes a `sign` of `exit 0` |
 | 1 | the machine did not prove the claim; exit 1 is no proof that the claim is false | writes a `sign` of `exit 1` |
-| any other, or a signal, or the time limit | the claim is not one the machine proves, or the machine failed | writes no `sign`, and the assignment stays unsigned |
+| 77 | the claim is not of a form that the machine checks | writes no `sign`, and runs the next machine of the machine order on the claim |
+| any other, or a signal, or the time limit | the run failed | writes no `sign`, and runs no other machine on the claim |
 
-Have the machine exit 1 when it is unsure, since exit 1 states only that the machine did not prove the claim. Have it exit above 1 for a claim of a shape it does not prove, such as a claim with no premises passed to a machine that reads premises, and for a failure, such as a model that returns no answer.
+Have the machine exit 1 when it is unsure, since exit 1 states only that the machine did not prove the claim. Have it exit 77 for a claim of a form it does not check, such as a claim with no premises passed to a machine that reads premises, and decide so from the context alone, before it asks a model or a person. Have it exit 2 for a failure, such as a model that returns no answer.
 
 ## A machine that computes
 
-A machine of two lines proves a sum such as "2 + 2 = 4", exits 1 on a wrong sum, and exits 2 on any other statement, which leaves nothing to sign:
+A machine of two lines proves a sum such as "2 + 2 = 4", exits 1 on a wrong sum, and exits 77 on any other statement, which leaves nothing to sign:
 
 ```sh
 #!/usr/bin/env sh
-sed -n 2p | { read -r a plus b equals c; test "$plus$equals" = '+=' || exit 2; test "$(expr "$a" + "$b")" -eq "$c"; }
+sed -n 2p | { read -r a plus b equals c; test "$plus$equals" = '+=' || exit 77; test "$(expr "$a" + "$b")" -eq "$c"; }
 ```
 
 `sed -n 2p` reads the context's second line, which is the statement when the statement is one line.
 
 ## A machine that asks a model
 
-Name the model, the effort, and the prompt in the machine's own bytes. To ask a model whether a NOT's premises can all be true, run Claude Code's `claude` with a JSON schema for the reply, and read the reply's `proved` with `jq`:
+Name the model, the effort, and the prompt in the machine's own bytes. To ask a model whether a NOT's premises can all be true, run Claude Code's `claude` with a JSON schema for the reply, and read the reply's `proved` with `jq`. The machine exits 77 on a statement and on a claim with a conclusion before it asks the model:
 
 ```sh
 #!/usr/bin/env sh
 context=$(cat)
+case $context in statement*) exit 77 ;; esac
+printf '%s\n' "$context" | grep -q '^conclusion [0-9][0-9]*$' && exit 77
 answer=$(printf '%s' "$context" | claude -p --model claude-haiku-5-5 --effort low \
   --output-format json --json-schema '{"type":"object","properties":{"proved":{"type":"boolean"}},"required":["proved"]}' \
   'The input is records of premises. Say proved true when they cannot all be true together, and false when they can.')
@@ -82,17 +85,18 @@ esac
 
 The installed `entails`, `solver`, and `oracle` also ask a model, and are written in Rust. [Machines](05-machines.md) lists them.
 
-## Trusting and assigning it
+## Trusting and running it
 
 ```sh
 chmod +x mine
 praxis trust ./mine
-praxis assign px-1 ./mine
+praxis run px-1 ./mine
+praxis order ./mine
 praxis work
 ```
 
-The store contains the bytes written to it, and an edit to the file produces another machine, with another hash, that no assignment names. To make the earlier machine's assignments apply to the edited machine, write the edited machine as a revision of the earlier one: `praxis revise --machine ./mine --revises <the earlier machine's hash>`. The command also adds the edited machine to each of your named views that trusts the earlier machine and your key. [A changed machine](05-machines.md#a-changed-machine) shows which `sign` actions count in each named view after the revision.
+`praxis run` runs the machine on one claim, and `praxis order` makes it the machine order of your named view, which `praxis work` runs on the work left. An edit to the file produces another machine, with another hash, which your named view does not trust and which no machine order names, so trust the edited file and set the order again. [A changed machine](05-machines.md#a-changed-machine) shows which `sign` actions count in each named view after an edit.
 
 ## What a run covers
 
-A run's result holds for what the machine read. A machine that computes from its context alone returns the same exit to every agent that runs it, as a calculator does. A machine that reads a source, such as a repository or a web page, proves a claim whose premise is the source's statement of one version. When the source has a later version, the agent that tracks the source writes the later version as a revision of the earlier one. The revision starts the work again once the programs [`propagate-claim` and `propagate-revise`](21-command-line.md#propagate-claim-and-propagate-revise) have propagated it to each claim that names the earlier version. [Git](11-git.md) shows the case of a commit.
+A run's result holds for what the machine read. A machine that computes from its context alone returns the same exit to every agent that runs it, as a calculator does. A machine that reads a source, such as a repository or a web page, proves a claim whose premise is the source's statement of one version, and the result stays true of that version. When the source has a later version, the agent writes the claims again with the later version as their premise, and the machine runs on the new claims. [Git](11-git.md) shows the case of a commit.

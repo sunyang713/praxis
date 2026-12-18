@@ -13,25 +13,25 @@ Praxis is the language of knowledge and work. You write what you know, or want t
 ## Concepts
 
 - 04 [Claims and the graph](04-the-graph.md): statements, premises, conclusions, and NOTs; AND and OR; derived claims; contradictions.
-- 05 [Machines](05-machines.md): the machines that Praxis installs, trusting and assigning one, and a machine of your own.
+- 05 [Machines](05-machines.md): the machines that Praxis installs, trusting one, the machine order, and a machine of your own.
 - 06 [How Praxis reads a store](06-reading.md): the log, keys, named views, and what accepted and contested mean.
-- 07 [Doing the work](07-working.md): running the machines, and proving a claim yourself.
-- 08 [Revisions](08-revisions.md): a change to a claim, the work that the change starts, and what it made worse.
+- 07 [Doing the work](07-working.md): the goals, the machine order, the loop of work, and proving a claim yourself.
+- 08 [Corrections](08-revisions.md): a new claim and the setting aside of the old one, and what a correction costs.
 
 ## Guides
 
 - 09 [Ingesting a document](09-ingest.md): a document and its propositions as claims, and its contradictions.
 - 10 [Claude Code and Codex](10-agents.md): the MCP server, the skills, and the plugin.
-- 11 [Git](11-git.md): a commit as a claim, and claims about code as the code changes.
+- 11 [Git](11-git.md): a commit as a claim, and claims about the code at a commit.
 - 12 [Writing a machine](12-writing-a-machine.md): what a machine reads, what it writes, and its exit.
 
 ## Strategies
 
-A strategy decides what an agent writes: which claims, which revisions, which machine on which claim, and which work to run. Praxis runs no strategy of its own, and each agent chooses its own.
+A strategy is a program that decides which claims to write. The claims that it writes are proposals, and each is accepted only on a proof, so each agent chooses its own strategies, and Praxis runs none of them.
 
-- 13 [The four loops](13-four-loops.md): claiming, revising, assigning, and work.
+- 13 [The loops](13-four-loops.md): the loop of claiming and the loop of work.
 - 14 [Where a new claim joins](14-joining.md): the three claims that pair a new claim with a claim of the store.
-- 15 [Levels](15-levels-and-strategies.md): the claims that pair every set of k claims, and propagation.
+- 15 [Levels](15-levels-and-strategies.md): the claims that pair every set of k claims.
 - 16 [The search](16-search.md): a NOT over many claims, halved to the claims that it needs.
 - 17 [A what-if](17-what-if.md): what would be derived if a claim were accepted, read in a second named view.
 - 18 [Giving up a claim](18-giving-up-a-claim.md): a correction, a denial, and a doubt.
@@ -48,46 +48,46 @@ A strategy decides what an agent writes: which claims, which revisions, which ma
 
 ## Background
 
-- 24 [The fleet sample](24-fleet.md): a larger store, a change to it step by step, and the diff.
+- 24 [The fleet sample](24-fleet.md): a larger store, a correction to it step by step, and the diff.
 - 25 [Case studies](25-case-studies.md): claims in law, medicine, accounting, deploys, sources, and a tracker.
 - 26 [The fields Praxis draws on](26-fields.md): logic, cybernetics, truth maintenance, distributed systems, and the other fields, with their sources.
 
 ## Words
 
-Each word has one meaning on every page, the meaning that [SPEC's words](../SPEC.md#the-words) define.
+Each word has one meaning on every page, the meaning that [SPEC's terms](../SPEC.md#terms) define.
 
-| Word | Meaning |
-|---|---|
-| Claim | An entry of a store that is true or false: a statement, or premises and at most one conclusion |
-| Statement | A claim's bytes, which machines read and the graph does not |
-| Premise, conclusion | The claims that a claim with premises names as its inputs and as its output |
-| NOT | A claim with premises and no conclusion, which states that its premises are not all true |
-| Derived | The conclusion of an accepted claim whose premises are all accepted |
-| Contradiction | An accepted NOT whose premises are all accepted, which Praxis computes and never writes |
-| Action | One entry of a store's log: a `claim`, `revise`, `assign`, `withdraw`, or `sign` |
-| Key | The SSH key that signs an action |
-| Agent | A person, a model's session, or a script that signs actions with a key; never a machine |
-| Interface | The command line, the terminal interface, the web interface, the MCP server, or a script |
-| Machine | An executable that, run on a claim, exits 0 when it proves the claim and 1 when it does not |
-| Exit | What a `sign` records of a run: 0, proved, or 1, not proved |
-| Assignment | A claim and a machine that is to run on it, from an `assign` that no `withdraw` has ended |
-| Unsigned | An assignment whose machine has no `sign` on its claim yet |
-| Work | One run of a machine on a claim |
-| What-if machine | A machine that reads nothing and proves every claim that it runs on |
-| View | What the function `view` computes from the log and the machines and keys that one agent trusts |
-| Named view | A name that an interface saves for a set of machines and keys that an agent trusts |
-| Counts | An action counts when the agent trusts its key, and a `sign` when the agent also trusts its machine |
-| `accept`, `reject` | A `sign` of exit 0, and of exit 1, that counts; a `reject` is no proof that the claim is false |
-| Accepted | Proved by a trusted machine under a trusted key, or derived |
-| Contested | Proved by one trusted machine and not proved by another, and still accepted |
-| Revision | A claim or a machine that a `revise` names first, with each claim or machine that it revises |
-| Revised, current | A claim that a revision revises, and a claim that is not revised |
-| Propagation | The strategy that writes a revision of each claim that names a revised claim |
-| Diff | The claims that are worse in one view than in another |
-| Provenance | The accepted claims under a claim, down to the claims that a machine proved |
-| Loop | One of claiming, revising, assigning, and work: what an agent wants of a relation, less what the store contains, written as actions |
-| Strategy | What an agent wants of a relation, named by its loop |
-| Level | At level k, every set of k current claims with no premises has its k + 1 claims with premises |
+- Claim: a statement, or a claim with premises: premises and at most one conclusion.
+- Statement: a claim that consists of bytes in some language, which machines read and the core compares by their bytes alone.
+- Premise, conclusion: the statements that a claim with premises names as its inputs and as its output.
+- NOT: a claim with premises and no conclusion, which states that its premises cannot all be true.
+- Derived: accepted as the conclusion of an accepted claim whose premises are all accepted.
+- Contradiction: an accepted NOT whose premises are all accepted, which Praxis computes and never writes.
+- Action: one entry of a store's log, a `claim` or a `sign`.
+- Key: the SSH key that signs an action.
+- Agent: a holder of a key, such as a person, a model's session, or a script.
+- Interface: the command line, the terminal interface, the web interface, or the MCP server.
+- Machine: an executable that, run on a claim, exits 0 when it proves the claim, 1 when it does not, and 77 when the claim is not of a form that it checks.
+- Exit: what a `sign` records of a run, 0, proved, or 1, not proved.
+- Work: one run of a machine on a claim.
+- What-if machine: a machine that reads nothing and proves every claim that it runs on.
+- Trust: the machines and the keys that an agent chooses, whose `sign` actions count in its view.
+- Set aside: chosen by an agent to be left out of its view; a claim set aside, and each statement whose every derivation depends on it, is not accepted there, whatever machine proved it.
+- Goals: the claims that an agent wants accepted.
+- Machine order: the machines that the loop of work runs on a claim, the most exact first, until one exits with a code other than 77.
+- View: the log read with one agent's trust and claims set aside.
+- Named view: a file of `~/.config/praxis/views/` that names one agent's trust, claims set aside, goals, and machine order.
+- Counts: a `sign` counts when the agent trusts its machine and its key.
+- `accept`, `reject`: a `sign` of exit 0, and of exit 1, that counts; a `reject` is no proof that the claim is false.
+- Accepted: not set aside, and proved by an `accept` or derived.
+- Contested: with an `accept` and a `reject`, and still accepted unless set aside.
+- Needed: each goal and, for each needed statement, every claim that concludes the statement, with that claim's premises.
+- Work left: the needed claims that are neither accepted nor set aside.
+- Correction: a new claim and the setting aside of the old one.
+- Diff: the claims that are worse in one view than in another.
+- Provenance: the accepted claims under a claim, down to the `accept` actions on them.
+- Loop: the loop of claiming, which writes the claims that a strategy calls for, or the loop of work, which writes a `sign` on each claim that the goals need.
+- Strategy: a program that decides which claims to write.
+- Level: at level k, every set of k claims with no premises has its k + 1 claims with premises.
 
 ## The diagrams
 
@@ -107,8 +107,7 @@ Every diagram in these pages uses one notation, so a shape, a line, or a color m
 
 - A solid arrow with no label points from a premise to the claim that names it, or from a claim with premises to its conclusion.
 - A solid arrow with a label is the relation that the label names, such as "runs" or "trusts".
-- A plain line with a label is an assignment of a claim to a machine, labeled proved, not proved, or unsigned.
-- A dotted arrow labeled "revised by" is a revision, and points from the earlier claim to the claim that revises it.
+- A plain line with a label joins a claim to a machine, and is a `sign` of the machine's exit on the claim, labeled proved or not proved.
 
 ### Colors
 
@@ -116,7 +115,7 @@ Each color is a claim's state in the diagram's view.
 
 - Green is accepted.
 - Gray is not accepted.
-- Gray with a dashed border is revised.
+- Gray with a dashed border is set aside.
 - Yellow, labeled "contested", is contested: a trusted machine proved the claim, and a trusted machine did not.
 - Red with a thick border, labeled "in a contradiction", is in a contradiction.
 
