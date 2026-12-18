@@ -11,8 +11,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Paragraph, Widget, Wrap};
 use std::collections::{BTreeMap, BTreeSet};
 
-const TRUTH: [(&str, Color); 4] = [
-    ("revised", Color::Reset),
+const TRUTH: [(&str, Color); 3] = [
     ("contradiction", Color::Red),
     ("contested", Color::Yellow),
     ("accepted", Color::Green),
@@ -23,7 +22,7 @@ const CHOSEN: Style = Style::new().add_modifier(Modifier::BOLD);
 const CURSOR: Style = Style::new().add_modifier(Modifier::REVERSED);
 const AWAY: Style = Style::new().bg(Color::DarkGray);
 const FAILED: Style = Style::new().fg(Color::Red);
-const WORK: [&str; 3] = ["leased", "ready", "unsigned"];
+const WORK: [&str; 4] = ["aside", "work-left", "goals", "needed"];
 
 fn ended(exit: praxis_core::Exit) -> &'static str {
     match exit {
@@ -67,11 +66,11 @@ fn words(state: &State, member: &str) -> (&'static str, Color, &'static str) {
             Color::Reset,
             match (
                 state.read.person.as_deref() == Some(member),
-                state.read.wide.bytes.contains_key(member),
+                state.read.basis.trusted.order.iter().any(|machine| machine == member),
             ) {
                 (true, _) => "yours",
-                (false, true) => "bytes",
-                (false, false) => "no bytes",
+                (false, true) => "order",
+                (false, false) => "",
             },
         )
     }
@@ -232,8 +231,7 @@ fn tail(
     view.claims.get(member).map_or_else(
         || {
             vec![Span::raw(format!(
-                "{} {} {}",
-                counted(&wide.assignment, "claim"),
+                "{} {}",
                 counted(&wide.accept, "accept"),
                 counted(&wide.reject, "reject")
             ))]
@@ -425,21 +423,12 @@ fn reference(
 }
 
 fn paired(wide: &View, pair: &(String, String)) -> String {
-    let signed: Vec<&str> = [("accept", &wide.accept), ("reject", &wide.reject)]
+    [("accept", &wide.accept), ("reject", &wide.reject)]
         .into_iter()
         .filter(|(_, pairs)| pairs.contains(pair))
         .map(|(word, _)| word)
-        .collect();
-    if signed.is_empty() {
-        if wide.lease.contains(pair) {
-            "leased"
-        } else {
-            "unsigned"
-        }
-        .to_owned()
-    } else {
-        signed.join(" ")
-    }
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn crossed(
@@ -528,17 +517,6 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
     };
     let tallied = |pair: &(String, String)| Span::raw(format!(" {:<9}", paired(wide, pair)));
     let near = side(&state.read, member);
-    let assigns: BTreeSet<String> = view
-        .actions
-        .iter()
-        .filter(|action| {
-            matches!(
-                &action.r#type,
-                Type::Assign { claim, machine } if claim == member || machine == member
-            )
-        })
-        .map(|action| action.id.clone())
-        .collect();
     [if view.claims.contains_key(member) {
         Detail {
             content: Content::Head(member.to_owned()),
@@ -724,14 +702,10 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                                 || entry.conclusion.as_deref() == Some(member)
                         })
                 }
-                Type::Revise { revision, revises } => {
-                    revision.named() == member || revises.contains(member)
-                }
                 Type::Sign {
                     claim: on, machine, ..
-                }
-                | Type::Assign { claim: on, machine } => on == member || machine == member,
-                Type::Withdraw { assigns: removed } => !removed.is_disjoint(&assigns),
+                } => on == member || machine == member,
+                Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => false,
             })
             .map(|action| Detail {
                 label: String::new(),
@@ -767,16 +741,7 @@ fn change(state: &State, action: &Action) -> Vec<Span<'static>> {
             .into_iter()
             .chain(tail(state, claim, (&BTreeSet::new(), &BTreeSet::new())))
             .collect(),
-        Type::Revise { revision, revises } => {
-            [label(state, revision.named()), Span::raw(" revises")]
-                .into_iter()
-                .chain(
-                    revises
-                        .iter()
-                        .flat_map(|revised| [Span::raw(" "), label(state, revised)]),
-                )
-                .collect()
-        }
+        Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => Vec::new(),
         Type::Sign {
             claim,
             machine,
@@ -787,18 +752,6 @@ fn change(state: &State, action: &Action) -> Vec<Span<'static>> {
             label(state, machine),
             Span::styled(format!(" {}", ended(*exit)), outcome(*exit)),
         ],
-        Type::Assign { claim, machine } => vec![
-            label(state, claim),
-            Span::raw(" to "),
-            label(state, machine),
-        ],
-        Type::Withdraw { assigns } => vec![Span::raw(
-            assigns
-                .iter()
-                .map(|assign| crate::abbrev(assign))
-                .collect::<Vec<_>>()
-                .join(" "),
-        )],
     }
 }
 
@@ -941,10 +894,10 @@ impl Widget for &State {
         traced.render(activity, buf);
         Line::styled(
             match self.run() {
-                super::Run::Idle => "praxis work",
-                super::Run::Working => "praxis work: running",
+                super::Run::Idle => "the last run",
+                super::Run::Working => "running",
                 super::Run::Asking => {
-                    "praxis work asks: y proves it, n does not, Esc signs nothing"
+                    "a machine asks: y proves it, n does not, Esc signs nothing"
                 }
             },
             CHOSEN,
@@ -1759,12 +1712,6 @@ impl Widget for &State {
                 });
             });
 
-        let assigning = self
-            .assigning
-            .iter()
-            .map(|claim| crate::label(view, claim))
-            .collect::<Vec<_>>()
-            .join(" ");
         let right = if matches!(self.mode, Mode::Normal) {
             let crossing = if let Drawn::Matrix(_, pairs) = &screen.drawing.drawn {
                 screen
@@ -1834,14 +1781,8 @@ impl Widget for &State {
                                     .join(" ")
                             ),
                             Purpose::Claim => "new claim".to_owned(),
-                            Purpose::Revise { claim } => {
-                                format!("revise {} with the claim, by px-N or id", crate::label(view, claim))
-                            }
                             Purpose::Trust =>
-                                format!("trust in the named view {} the machine files, by path", self.named_view),
-                            Purpose::Assign => {
-                                format!("assign {assigning} to the machine file, by path")
-                            }
+                                format!("trust in the named view {} the files of machines or keys, by path", self.named_view),
                         }
                     ),
                     INK,
@@ -1859,16 +1800,10 @@ impl Widget for &State {
             Mode::Normal => Line::from(cut(
                 clock
                     .into_iter()
-                    .chain(match (&self.message, self.assigning.is_empty()) {
-                        (Some(Ok(told)), _) => vec![Span::raw(told.clone())],
-                        (Some(Err(failed)), _) => vec![Span::styled(failed.clone(), FAILED)],
-                        (None, false) => vec![Span::styled(
-                            format!(
-                                "Enter assigns {assigning} to the machine · P a machine's file · Esc leaves"
-                            ),
-                            INK,
-                        )],
-                        (None, true) => Vec::new(),
+                    .chain(match &self.message {
+                        Some(Ok(told)) => vec![Span::raw(told.clone())],
+                        Some(Err(failed)) => vec![Span::styled(failed.clone(), FAILED)],
+                        None => Vec::new(),
                     })
                     .collect(),
                 usize::from(status.width),

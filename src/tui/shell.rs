@@ -1,6 +1,6 @@
-use super::{Basis, Effect, Input, Read, State, Time, Write, update};
+use super::{Basis, Effect, Input, Job, Read, State, Time, update};
 use crate::Person;
-use praxis_core::{Claim, Revision, Store, assign, claim, last, leases, revise};
+use praxis_core::{Claim, Store, claim, last, leases};
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::ops::ControlFlow;
@@ -13,7 +13,7 @@ pub struct Shell {
     pub home: PathBuf,
     pub start: PathBuf,
     pub person: Result<Person, String>,
-    pub work: Sender<Vec<String>>,
+    pub work: Sender<Job>,
     pub answer: Sender<String>,
 }
 
@@ -48,6 +48,7 @@ fn viewed(store: &Store, shell: &Shell, basis: Basis) -> Result<Read, Box<dyn Er
             .filter(|id| !view.claims.contains_key(*id))
             .chain(&view.machines)
             .chain(&person)
+            .chain(&basis.trusted.order)
             .cloned()
             .collect(),
         &view.keys,
@@ -81,10 +82,12 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
         let kept = |trusted: &crate::Trusted| {
             crate::trust(&shell.home, &state.named_view, trusted).map(|()| {
                 format!(
-                    "the named view {} has {} and {}",
+                    "the named view {} has {}, {} and {}, and sets aside {}",
                     state.named_view,
                     crate::plural(trusted.machines.len(), "machine"),
-                    crate::plural(trusted.keys.len(), "key")
+                    crate::plural(trusted.keys.len(), "key"),
+                    crate::plural(trusted.goals.len(), "goal"),
+                    crate::plural(trusted.aside.len(), "claim")
                 )
             })
         };
@@ -99,68 +102,24 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                     |read| Input::Read(Box::new(read)),
                 )),
             },
-            Some(Effect::Write(write)) => shell
-                .person
-                .clone()
-                .and_then(|me| match write {
-                    Write::Claim(statement) => crate::by(&me, |by| {
-                        claim(
-                            store,
-                            &Claim {
-                                statement: statement.into_bytes(),
-                                ..Claim::default()
-                            },
-                            by,
-                        )
-                    })
-                    .map(Some)
-                    .map_err(|e| e.to_string()),
-                    Write::Revise { of, revision } => crate::by(&me, |by| {
-                        revise(store, &Revision::Claim(revision), &[of], by)
-                    })
-                    .map(Some)
-                    .map_err(|e| e.to_string()),
-                })
-                .map_or_else(
-                    |e| Some(Input::Failed(e)),
-                    |created| created.map(Input::Created),
-                ),
-            Some(Effect::Assign(claims, text)) => Some(
+            Some(Effect::Claim(statement)) => Some(
                 shell
                     .person
                     .clone()
                     .and_then(|me| {
-                        let machine = crate::machine(store, &shell.person, &text, &shell.start)
-                            .map_err(|e| e.to_string())?;
-                        claims
-                            .iter()
-                            .try_for_each(|claim| {
-                                crate::by(&me, |by| assign(store, claim, &machine, by))
-                                    .map(drop)
-                                    .map_err(|e| e.to_string())
-                            })
-                            .map(|()| crate::id(&machine))
+                        crate::by(&me, |by| {
+                            claim(
+                                store,
+                                &Claim {
+                                    statement: statement.into_bytes(),
+                                    ..Claim::default()
+                                },
+                                by,
+                            )
+                        })
+                        .map_err(|e| e.to_string())
                     })
-                    .map_or_else(Input::Failed, |machine| {
-                        let told = format!(
-                            "assigned {} to {}{}",
-                            claims
-                                .iter()
-                                .map(|claim| crate::label(&state.read.view, claim))
-                                .collect::<Vec<_>>()
-                                .join(" "),
-                            crate::abbrev(&machine),
-                            if state.read.view.machines.contains(&machine) {
-                                String::new()
-                            } else {
-                                format!(
-                                    "; the named view {} lacks the machine: press T in the machines to trust it",
-                                    state.named_view
-                                )
-                            }
-                        );
-                        Input::Machine(machine, told)
-                    }),
+                    .map_or_else(Input::Failed, Input::Created),
             ),
             Some(Effect::Trust(texts)) => Some(
                 texts
@@ -179,44 +138,20 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                         }
                     }),
             ),
-            Some(Effect::Distrust(machine)) => Some(
-                kept(&crate::parted(
-                    &trusted(),
-                    &crate::Trusted {
-                        machines: [machine].into(),
-                        ..crate::Trusted::default()
-                    },
-                ))
-                .map_or_else(Input::Failed, Input::Told),
+            Some(Effect::Join(other)) => Some(
+                kept(&crate::joined(&trusted(), &other)).map_or_else(Input::Failed, Input::Told),
             ),
-            Some(Effect::Prove(claim)) => shell
-                .person
-                .clone()
-                .and_then(|me| {
-                    if state
-                        .read
-                        .view
-                        .assignment
-                        .contains(&(claim.clone(), me.id.clone()))
-                    {
-                        Ok(())
-                    } else {
-                        crate::by(&me, |by| assign(store, &claim, &me.machine, by))
-                            .map(drop)
-                            .map_err(|e| e.to_string())
-                    }
-                })
-                .and_then(|()| shell.work.send(vec![claim]).map_err(|e| e.to_string()))
-                .err()
-                .map(Input::Failed),
+            Some(Effect::Part(other)) => Some(
+                kept(&crate::parted(&trusted(), &other)).map_or_else(Input::Failed, Input::Told),
+            ),
             Some(Effect::Answer(text)) => shell
                 .answer
                 .send(text)
                 .err()
                 .map(|e| Input::Failed(e.to_string())),
-            Some(Effect::Work(claims)) => shell
+            Some(Effect::Job(job)) => shell
                 .work
-                .send(claims)
+                .send(job)
                 .err()
                 .map(|e| Input::Failed(e.to_string())),
         };

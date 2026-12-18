@@ -13,8 +13,9 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
         "tui",
         "[--store DIR] [--key FILE]",
         "Opens the terminal interface on a store. The interface shows the store's claims and \
-         machines as they read in a named view, and writes claims, revisions, and assignments. Press ? to \
-         list the keyboard shortcuts, and q to quit.",
+         machines as they read in a named view, writes claims, runs your own machine and the \
+         loop of work, and changes the trust, the claims set aside, and the goals of the named \
+         view. Press ? to list the keyboard shortcuts, and q to quit.",
     ),
     (
         "mcp",

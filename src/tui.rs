@@ -128,7 +128,7 @@ pub enum Input {
     Told(String),
     Machine(String, String),
     Failed(String),
-    Started(Vec<String>),
+    Started(Job),
     Trace(String),
     Worked(Result<String, String>),
 }
@@ -136,14 +136,19 @@ pub enum Input {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Effect {
     Read(Time),
-    Write(Write),
-    Assign(Vec<String>, String),
-    Work(Vec<String>),
+    Claim(String),
+    Job(Job),
     Trust(Vec<String>),
-    Distrust(String),
-    Prove(String),
+    Join(crate::Trusted),
+    Part(crate::Trusted),
     Answer(String),
     Quit,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Job {
+    Work(Vec<String>),
+    Prove(String),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -151,12 +156,6 @@ pub enum Run {
     Idle,
     Working,
     Asking,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Write {
-    Claim(String),
-    Revise { of: String, revision: String },
 }
 
 #[derive(Debug)]
@@ -322,7 +321,6 @@ const RENDERINGS: [Rendering; 8] = [
 
 const CLAIMS: &str = "claims";
 const MACHINES: &str = "machines";
-const JOIN: &str = "(union assignment (union accept (union reject lease)))";
 
 const CONCLUSION: Shape = Shape {
     name: "conclusion",
@@ -336,15 +334,9 @@ const PREMISE: Shape = Shape {
     from: &[CLAIMS],
     to: &[CLAIMS],
 };
-const REVISION: Shape = Shape {
-    name: "revision",
-    term: "(converse revises)",
-    from: &[CLAIMS, MACHINES],
-    to: &[CLAIMS, MACHINES],
-};
-const ASSIGNMENT: Shape = Shape {
-    name: "assignment",
-    term: JOIN,
+const MACHINE: Shape = Shape {
+    name: "machine",
+    term: "(union accept reject)",
     from: &[CLAIMS],
     to: &[MACHINES],
 };
@@ -358,12 +350,12 @@ const SHAPES: [Shape; 4] = [
     },
     CONCLUSION,
     PREMISE,
-    ASSIGNMENT,
+    MACHINE,
 ];
 
-const REVISED: [Shape; 2] = [REVISION, ASSIGNMENT];
+const SIGNED: [Shape; 1] = [MACHINE];
 
-const FIELDS: [Shape; 4] = [PREMISE, CONCLUSION, REVISION, ASSIGNMENT];
+const FIELDS: [Shape; 3] = [PREMISE, CONCLUSION, MACHINE];
 
 fn shapes(shapes: &'static [Shape], view: &View) -> Vec<(Relation, &'static Shape)> {
     shapes
@@ -488,9 +480,7 @@ enum Purpose {
     Search,
     Narrow,
     Claim,
-    Revise { claim: String },
     Trust,
-    Assign,
 }
 
 #[derive(Clone, Debug)]
@@ -546,7 +536,6 @@ pub struct State {
     actions: Vec<String>,
     here: Side,
     there: Side,
-    assigning: Vec<String>,
     pane: Pane,
     help: bool,
     whole: bool,
@@ -558,10 +547,11 @@ pub struct State {
     running: bool,
 }
 
-fn current(view: &View, ids: &BTreeSet<String>) -> BTreeSet<String> {
-    view.sets
-        .get("current")
-        .map_or_else(BTreeSet::new, |current| current & ids)
+fn claimed(view: &View, ids: &BTreeSet<String>) -> BTreeSet<String> {
+    ids.iter()
+        .filter(|id| view.claims.contains_key(*id))
+        .cloned()
+        .collect()
 }
 
 fn machines(read: &Read) -> Vec<String> {
@@ -611,10 +601,14 @@ fn focused(read: Read, focus: &Name, focused: &BTreeSet<String>) -> Read {
         sets: view.sets.clone().into_iter().chain(sets).collect(),
         ..view
     };
-    let chosen = current(&read.view, focused);
+    let chosen = claimed(&read.view, focused);
     let trusted = &members & &read.view.machines;
+    let aside = read.view.aside.clone();
     Read {
-        view: added(read.view, vec![(focus.to_string(), chosen)]),
+        view: added(
+            read.view,
+            vec![(focus.to_string(), chosen), ("aside".to_owned(), aside)],
+        ),
         wide: View {
             order,
             ..added(
@@ -656,7 +650,7 @@ impl State {
                 read: |read| &read.view,
                 shapes: &SHAPES,
                 query: Query {
-                    base: "current".parse().unwrap_or(Set::All),
+                    base: Set::All,
                     narrow: Vec::new(),
                     sort: None,
                 },
@@ -671,7 +665,7 @@ impl State {
             there: Side {
                 name: MACHINES,
                 read: |read| &read.wide,
-                shapes: &REVISED,
+                shapes: &SIGNED,
                 query: Query {
                     base: MACHINES.parse().unwrap_or(Set::All),
                     narrow: Vec::new(),
@@ -685,7 +679,6 @@ impl State {
                 row: 0,
                 column: None,
             },
-            assigning: Vec::new(),
             pane: Pane::List,
             help: false,
             whole: false,
@@ -1007,7 +1000,7 @@ impl State {
     }
 
     fn chosen(&self) -> Vec<String> {
-        let chosen = current(&self.read.view, &self.focused);
+        let chosen = claimed(&self.read.view, &self.focused);
         let focused: Vec<String> = self
             .read
             .view
@@ -1024,6 +1017,17 @@ impl State {
         } else {
             focused
         }
+    }
+
+    fn chose(self, effect: fn(BTreeSet<String>) -> Effect) -> (Self, Vec<Effect>) {
+        self.live(|state| {
+            let claims: BTreeSet<String> = state.chosen().into_iter().collect();
+            if claims.is_empty() {
+                state.told("the cursor is on none of the claims")
+            } else {
+                (state, vec![effect(claims)])
+            }
+        })
     }
 }
 
@@ -1284,10 +1288,6 @@ fn screen(state: &State) -> Screen {
     }
 }
 
-fn write(write: Write) -> Vec<Effect> {
-    vec![Effect::Write(write), Effect::Read(Time::Live)]
-}
-
 struct Binding {
     codes: &'static [KeyCode],
     control: bool,
@@ -1425,26 +1425,8 @@ const KEYS: &[Binding] = &[
         shift: false,
         label: "Enter",
         group: "go",
-        help: "in: it and what it reaches; or assign to it",
-        transition: |state| {
-            if state.assigning.is_empty() {
-                state.gone(std::convert::identity)
-            } else {
-                state.live(|state| {
-                    state.on(MACHINES, |state, machine| {
-                        let claims = state.assigning.clone();
-                        (
-                            State {
-                                assigning: Vec::new(),
-                                ..state
-                            }
-                            .facing(CLAIMS),
-                            vec![Effect::Assign(claims, machine)],
-                        )
-                    })
-                })
-            }
-        },
+        help: "in: it and what it reaches",
+        transition: |state| state.gone(std::convert::identity),
     },
     Binding {
         codes: &[KeyCode::Esc],
@@ -1452,28 +1434,16 @@ const KEYS: &[Binding] = &[
         shift: false,
         label: "Esc",
         group: "go",
-        help: "out: of the pane, the assigning, the last in",
-        transition: |state| match (
-            state.pane,
-            state.assigning.is_empty(),
-            state.here.crumbs.split_last(),
-        ) {
-            (Pane::Detail(_), _, _) => (
+        help: "out: of the pane, the last in",
+        transition: |state| match (state.pane, state.here.crumbs.split_last()) {
+            (Pane::Detail(_), _) => (
                 State {
                     pane: Pane::List,
                     ..state
                 },
                 Vec::new(),
             ),
-            (Pane::List, false, _) => (
-                State {
-                    assigning: Vec::new(),
-                    ..state
-                }
-                .facing(CLAIMS),
-                Vec::new(),
-            ),
-            (Pane::List, true, Some((last, rest))) => {
+            (Pane::List, Some((last, rest))) => {
                 let (base, crumbs) = (last.clone(), rest.to_vec());
                 (
                     State {
@@ -1490,7 +1460,7 @@ const KEYS: &[Binding] = &[
                     Vec::new(),
                 )
             }
-            (Pane::List, true, None) => (state, Vec::new()),
+            (Pane::List, None) => (state, Vec::new()),
         },
     },
     Binding {
@@ -1719,35 +1689,66 @@ const KEYS: &[Binding] = &[
         transition: |state| state.live(|state| state.prompted(Purpose::Claim, String::new())),
     },
     Binding {
-        codes: &[KeyCode::Char('E')],
+        codes: &[KeyCode::Char('X')],
         control: false,
         shift: false,
-        label: "E",
+        label: "X",
         group: "write",
-        help: "revise this claim with a claim in the store",
+        help: "set the focused claims, else this one, aside",
         transition: |state| {
-            state.live(|state| {
-                state.on(CLAIMS, |state, x| {
-                    state.prompted(Purpose::Revise { claim: x }, String::new())
+            state.chose(|claims| {
+                Effect::Join(crate::Trusted {
+                    aside: claims,
+                    ..crate::Trusted::default()
                 })
             })
         },
     },
     Binding {
-        codes: &[KeyCode::Char('M')],
+        codes: &[KeyCode::Char('U')],
         control: false,
         shift: false,
-        label: "M",
+        label: "U",
         group: "write",
-        help: "assign the focused claims, else this one",
+        help: "restore the focused claims, else this one",
         transition: |state| {
-            state.live(|state| {
-                let assigning = state.chosen();
-                if assigning.is_empty() {
-                    state.told("the cursor is on none of the claims")
-                } else {
-                    (State { assigning, ..state }.facing(MACHINES), Vec::new())
-                }
+            state.chose(|claims| {
+                Effect::Part(crate::Trusted {
+                    aside: claims,
+                    ..crate::Trusted::default()
+                })
+            })
+        },
+    },
+    Binding {
+        codes: &[KeyCode::Char('I')],
+        control: false,
+        shift: false,
+        label: "I",
+        group: "write",
+        help: "add the focused claims, else this one, to the goals",
+        transition: |state| {
+            state.chose(|claims| {
+                Effect::Join(crate::Trusted {
+                    goals: claims,
+                    ..crate::Trusted::default()
+                })
+            })
+        },
+    },
+    Binding {
+        codes: &[KeyCode::Char('O')],
+        control: false,
+        shift: false,
+        label: "O",
+        group: "write",
+        help: "remove the focused claims, else this one, from the goals",
+        transition: |state| {
+            state.chose(|claims| {
+                Effect::Part(crate::Trusted {
+                    goals: claims,
+                    ..crate::Trusted::default()
+                })
             })
         },
     },
@@ -1757,11 +1758,11 @@ const KEYS: &[Binding] = &[
         shift: false,
         label: "A",
         group: "write",
-        help: "prove the claim yourself",
+        help: "prove the claim yourself: praxis run",
         transition: |state| {
             state.live(|state| {
                 state.on(CLAIMS, |state, x| match state.run() {
-                    Run::Idle => (state, vec![Effect::Prove(x)]),
+                    Run::Idle => (state, vec![Effect::Job(Job::Prove(x))]),
                     Run::Working | Run::Asking => state.told("a run is working already"),
                 })
             })
@@ -1773,7 +1774,7 @@ const KEYS: &[Binding] = &[
         shift: false,
         label: "W",
         group: "write",
-        help: "work the claims on screen",
+        help: "work: the work left among the claims on screen",
         transition: |state| {
             state.live(|state| {
                 match query((state.here.read)(&state.read), &state.here.query.term()).map(
@@ -1786,7 +1787,7 @@ const KEYS: &[Binding] = &[
                 ) {
                     Ok(_) if state.run() != Run::Idle => state.told("a run is working already"),
                     Ok(claims) if claims.is_empty() => state.told("no claims on screen"),
-                    Ok(claims) => (state, vec![Effect::Work(claims)]),
+                    Ok(claims) => (state, vec![Effect::Job(Job::Work(claims))]),
                     Err(unknown) => state.failed(unknown.to_string()),
                 }
             })
@@ -1803,7 +1804,10 @@ const KEYS: &[Binding] = &[
             state.live(|state| {
                 state.on(MACHINES, |state, machine| {
                     let effect = if state.read.view.machines.contains(&machine) {
-                        Effect::Distrust(machine)
+                        Effect::Part(crate::Trusted {
+                            machines: BTreeSet::from([machine]),
+                            ..crate::Trusted::default()
+                        })
                     } else {
                         Effect::Trust(vec![machine])
                     };
@@ -1818,17 +1822,8 @@ const KEYS: &[Binding] = &[
         shift: false,
         label: "P",
         group: "write",
-        help: "a machine's file by path: assign, else trust",
-        transition: |state| {
-            state.live(
-                |state| match (state.here.name == MACHINES, state.assigning.is_empty()) {
-                    (true, false) => state.prompted(Purpose::Assign, String::new()),
-                    (true, true) => state.prompted(Purpose::Trust, String::new()),
-                    (false, _) => state
-                        .told("P takes a machine's file among the machines: Shift-Tab goes there"),
-                },
-            )
-        },
+        help: "trust a machine's or a key's file, by path",
+        transition: |state| state.live(|state| state.prompted(Purpose::Trust, String::new())),
     },
     Binding {
         codes: &[KeyCode::Char('z')],
@@ -1943,19 +1938,27 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
             vec![Effect::Read(Time::Live)],
         ),
         Input::Failed(message) => state.failed(message),
-        Input::Started(claims) => (
+        Input::Started(job) => (
             State {
                 trace: format!(
-                    "{}work {}\n",
+                    "{}{}\n",
                     state.trace,
-                    claims
-                        .iter()
-                        .map(|claim| crate::label(&state.read.view, claim))
-                        .collect::<Vec<_>>()
-                        .join(" ")
+                    match &job {
+                        Job::Work(claims) => format!(
+                            "work {}",
+                            claims
+                                .iter()
+                                .map(|claim| crate::label(&state.read.view, claim))
+                                .collect::<Vec<_>>()
+                                .join(" ")
+                        ),
+                        Job::Prove(claim) => {
+                            format!("run {}", crate::label(&state.read.view, claim))
+                        }
+                    }
                 ),
                 running: true,
-                message: Some(Ok("working".to_owned())),
+                message: Some(Ok("running".to_owned())),
                 ..state
             },
             Vec::new(),
@@ -2113,27 +2116,10 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                                 Err(_) => normal.toggled(&text),
                             }
                         }
-                        (KeyCode::Enter, _, false, Purpose::Claim) => {
-                            (normal, write(Write::Claim(text)))
-                        }
-                        (KeyCode::Enter, _, false, Purpose::Revise { claim }) => (
+                        (KeyCode::Enter, _, false, Purpose::Claim) => (
                             normal,
-                            write(Write::Revise {
-                                of: claim,
-                                revision: text,
-                            }),
+                            vec![Effect::Claim(text), Effect::Read(Time::Live)],
                         ),
-                        (KeyCode::Enter, _, false, Purpose::Assign) => {
-                            let claims = normal.assigning.clone();
-                            (
-                                State {
-                                    assigning: Vec::new(),
-                                    ..normal
-                                }
-                                .facing(CLAIMS),
-                                vec![Effect::Assign(claims, text)],
-                            )
-                        }
                         (KeyCode::Enter, _, false, Purpose::Trust) => (
                             normal,
                             vec![Effect::Trust(

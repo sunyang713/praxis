@@ -1,5 +1,5 @@
 use super::shell::{Shell, perform, read};
-use super::{Input, Run, State, Time};
+use super::{Input, Job, Run, State, Time};
 use praxis_core::{Name, open};
 use ratatui::crossterm::event::{
     self, Event, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
@@ -31,7 +31,7 @@ const KEYBOARD: KeyboardEnhancementFlags =
 fn work(
     shell: &Shell,
     named_view: &str,
-    claims: &[String],
+    job: &Job,
     trace: mpsc::Sender<Input>,
 ) -> io::Result<File> {
     let (mut master, mut slave) = (0, 0);
@@ -52,23 +52,26 @@ fn work(
     (unsafe { libc::fcntl(master.as_raw_fd(), libc::F_SETFD, libc::FD_CLOEXEC) } != -1)
         .then_some(())
         .ok_or_else(io::Error::last_os_error)?;
+    let (verb, named) = match job {
+        Job::Work(claims) => (
+            "work",
+            claims
+                .iter()
+                .map(|claim| format!("\"{claim}\""))
+                .reduce(|union, claim| format!("(union {union} {claim})"))
+                .unwrap_or_default(),
+        ),
+        Job::Prove(claim) => ("run", claim.clone()),
+    };
     let mut child = unsafe {
         Command::new(&shell.praxis)
-            .arg("work")
+            .arg(verb)
             .args(["--store", &shell.root.display().to_string()])
             .args(shell.person.as_ref().map_or_else(
                 |_| Vec::new(),
                 |me| vec!["--key".to_owned(), me.file.display().to_string()],
             ))
-            .args([
-                "--view",
-                named_view,
-                &claims
-                    .iter()
-                    .map(|claim| format!("\"{claim}\""))
-                    .reduce(|union, claim| format!("(union {union} {claim})"))
-                    .unwrap_or_default(),
-            ])
+            .args(["--view", named_view, &named])
             .current_dir(&shell.start)
             .env("HOME", &shell.home)
             .stdin(slave.try_clone()?)
@@ -97,9 +100,9 @@ fn work(
         });
         let ended = match (read, child.wait()) {
             (ControlFlow::Break(Err(e)), _) => Err(format!("the trace: {e}")),
-            (_, Err(e)) => Err(format!("praxis work: {e}")),
-            (_, Ok(status)) if status.success() => Ok("worked".to_owned()),
-            (_, Ok(status)) => Err(format!("praxis work: {status}")),
+            (_, Err(e)) => Err(format!("praxis {verb}: {e}")),
+            (_, Ok(status)) if status.success() => Ok(format!("praxis {verb} ended")),
+            (_, Ok(status)) => Err(format!("praxis {verb}: {status}")),
         };
         trace.send(Input::Worked(ended))
     });
@@ -198,20 +201,20 @@ pub fn main(args: &[String]) -> ExitCode {
                             let held = held.filter(|_| state.run() != Run::Idle);
                             works.try_iter().try_fold(
                                 (state, held),
-                                |(state, held), claims: Vec<String>| {
+                                |(state, held), job: Job| {
                                     let (input, held) = match (state.run(), held) {
                                         (Run::Idle, _) => {
                                             match work(
                                                 &shell,
                                                 state.named_view(),
-                                                &claims,
+                                                &job,
                                                 trace.clone(),
                                             ) {
                                                 Ok(terminal) => {
-                                                    (Input::Started(claims), Some(terminal))
+                                                    (Input::Started(job), Some(terminal))
                                                 }
                                                 Err(e) => (
-                                                    Input::Failed(format!("praxis work: {e}")),
+                                                    Input::Failed(format!("praxis: {e}")),
                                                     None,
                                                 ),
                                             }
