@@ -12,6 +12,7 @@ mod reading;
 mod schools;
 mod source;
 mod text;
+mod timeline;
 mod theme;
 mod tracker;
 mod tree;
@@ -144,7 +145,7 @@ const RAW: Theme = Theme {
     page: raw,
 };
 
-const THEMES: [&Theme; 9] = [
+const THEMES: [&Theme; 10] = [
     &RAW,
     &tracker::THEME,
     &argument::THEME,
@@ -154,9 +155,14 @@ const THEMES: [&Theme; 9] = [
     &maps::THEME,
     &text::THEME,
     &schools::THEME,
+    &timeline::THEME,
 ];
 
-const QUOTED: [&str; 2] = [text::THEME.name, schools::THEME.name];
+const QUOTED: [&str; 3] = [
+    text::THEME.name,
+    schools::THEME.name,
+    timeline::THEME.name,
+];
 
 fn themed(name: &str) -> Result<&'static Theme, String> {
     THEMES
@@ -1548,8 +1554,10 @@ fn folded(
             .into_iter()
             .try_fold(
                 named(
-                    crate::parts::relations(crate::forecasts::relations(
-                        crate::cells::relations(crate::read(store, at, trusted)?),
+                    crate::composers::relations(crate::parts::relations(
+                        crate::forecasts::relations(crate::cells::relations(crate::read(
+                            store, at, trusted,
+                        )?)),
                     )),
                     &SETS,
                 )?,

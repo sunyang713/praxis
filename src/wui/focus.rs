@@ -114,7 +114,17 @@ fn premises(read: &View, id: &str) -> Vec<String> {
 }
 
 pub fn pane(end: &View, read: &View, scene: Scene<'_>, asked: &str) -> AnyView {
-    drawn(end, read, scene, asked).unwrap_or_else(|e| {
+    controlled(end, read, scene, asked, None)
+}
+
+pub fn controlled(
+    end: &View,
+    read: &View,
+    scene: Scene<'_>,
+    asked: &str,
+    control: Option<AnyView>,
+) -> AnyView {
+    drawn(end, read, scene, asked, control).unwrap_or_else(|e| {
         view! {
             <section class="focus" data-asked=asked.to_owned()>
                 <p class="note">{visible(&e.to_string())}</p>
@@ -129,6 +139,7 @@ fn drawn(
     read: &View,
     scene: Scene<'_>,
     asked: &str,
+    control: Option<AnyView>,
 ) -> Result<AnyView, Box<dyn Error>> {
     let Scene {
         named_view,
@@ -522,6 +533,23 @@ fn drawn(
             <code>{crate::abbrev(&action.key)}</code>
         }
     });
+    let title = match control {
+        Some(control) => view! {
+            <div class="title">
+                <b class="px">{label.clone()}</b>
+                {badge(now)}
+                {control}
+            </div>
+        }
+        .into_any(),
+        None => view! {
+            <div class="title">
+                <b class="px">{label.clone()}</b>
+                {badge(now)}
+            </div>
+        }
+        .into_any(),
+    };
     Ok(view! {
         <section
             class=format!("focus {}", now.0)
@@ -529,10 +557,7 @@ fn drawn(
             data-asked=asked.to_owned()
         >
             {moment}
-            <div class="title">
-                <b class="px">{label.clone()}</b>
-                {badge(now)}
-            </div>
+            {title}
             {stated}
             {reader}
             <section class="because">

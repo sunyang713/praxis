@@ -130,6 +130,8 @@ const SHIFTS: [&str; 4] = ["aside", "restore", "goal", "ungoal"];
 
 const TRUSTS: [&str; 2] = ["drop", "add"];
 
+const ROOTS: [&str; 1] = ["root"];
+
 fn moved(target: &str, names: &[&'static str]) -> Vec<(&'static str, String)> {
     names
         .iter()
@@ -167,9 +169,14 @@ pub fn filed(target: &str) -> (String, Vec<String>) {
         .into_iter()
         .filter(|_| term.is_none() && path == "/")
         .collect();
+    let rooted: Vec<(&str, String)> = moved(target, &ROOTS)
+        .into_iter()
+        .filter(|_| term.is_none() && path == "/")
+        .collect();
     let kept: Vec<String> = shifted
         .iter()
         .chain(&trusted)
+        .chain(&rooted)
         .map(|(name, value)| format!("{name}={}", super::encode(value)))
         .chain(term.iter().map(|term| format!("q={}", super::encode(term))))
         .chain(at.iter().map(|at| format!("at={at}")))
@@ -185,6 +192,11 @@ pub fn filed(target: &str) -> (String, Vec<String>) {
         .chain(trusted.iter().flat_map(|(name, value)| {
             [(*name).to_owned(), praxis_core::hash(value.as_bytes())]
         }))
+        .chain(
+            rooted
+                .iter()
+                .flat_map(|(name, value)| [(*name).to_owned(), safe(value)]),
+        )
         .chain(
             path.split('/')
                 .filter(|folder| !folder.is_empty())

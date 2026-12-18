@@ -215,26 +215,16 @@ pub fn controlled(
     })
 }
 
-pub fn control(
-    end: &View,
-    read: &View,
-    scene: Scene<'_>,
-    asked: &str,
-    [away, back]: [&'static str; 2],
-) -> Option<AnyView> {
-    let id = crate::named(end, asked).ok()?;
-    let label = crate::label(end, &id);
-    let naming = |entry: &String| crate::named(end, entry).ok().as_deref() == Some(id.as_str());
+pub fn flipped(end: &View, read: &View, toggled: &Toggled, id: &str, label: &str) -> Toggled {
+    let naming = |entry: &String| crate::named(end, entry).ok().as_deref() == Some(id);
     let without = |set: &BTreeSet<String>| -> BTreeSet<String> {
         set.iter().filter(|entry| !naming(entry)).cloned().collect()
     };
     let with = |set: &BTreeSet<String>| -> BTreeSet<String> {
-        set.iter().cloned().chain([label.clone()]).collect()
+        set.iter().cloned().chain([label.to_owned()]).collect()
     };
-    let toggled = scene.toggled;
-    let erased = read.aside.contains(&id);
-    let next = match (
-        erased,
+    match (
+        read.aside.contains(id),
         toggled.aside.iter().any(naming),
         toggled.restore.iter().any(naming),
     ) {
@@ -254,7 +244,20 @@ pub fn control(
             aside: with(&toggled.aside),
             ..toggled.clone()
         },
-    };
+    }
+}
+
+pub fn control(
+    end: &View,
+    read: &View,
+    scene: Scene<'_>,
+    asked: &str,
+    [away, back]: [&'static str; 2],
+) -> Option<AnyView> {
+    let id = crate::named(end, asked).ok()?;
+    let label = crate::label(end, &id);
+    let erased = read.aside.contains(&id);
+    let next = flipped(end, read, scene.toggled, &id, &label);
     let (at, total) = (read.actions.len(), end.actions.len());
     let held = if at == total {
         String::new()

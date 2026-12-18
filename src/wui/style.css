@@ -162,6 +162,9 @@ section.levels input { accent-color: var(--ink); }
 section.levels input[type=number] { padding: 0 .5ch; box-shadow: inset 0 0 0 1px var(--rule); }
 section.levels pre { padding: var(--u); background: var(--surface); box-shadow: inset 0 0 0 1px var(--rule); }
 main.failed { padding: calc(2 * var(--u)); }
+.life { background: currentColor; }
+.ticks { box-shadow: inset 0 -1px var(--rule); }
+.nots li.faint { opacity: .4; }
 @media (max-width: 900px), (max-height: 600px) {
   .inspector { box-shadow: inset 0 1px var(--rule); }
 }

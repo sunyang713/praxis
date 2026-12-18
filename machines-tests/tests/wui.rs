@@ -909,6 +909,16 @@ fn a_themes_sheet_arranges_and_declares_no_type_colour_or_line() {
         schools.contains(".argued") && !schools.contains(".branch"),
         "the schools' sheet arranges the argument's own parts, and no rendering that every theme draws: {schools}"
     );
+    let timeline = sheet(page(&made, "/?theme=timeline"));
+    assert_eq!(
+        arranged(&timeline),
+        Ok(""),
+        "the timeline's sheet is in the language of arrangement"
+    );
+    assert!(
+        timeline.contains(".timeline") && !timeline.contains(".branch"),
+        "the timeline's sheet arranges the timeline's own parts, and no rendering that every theme draws: {timeline}"
+    );
     assert_eq!(
         sheet(page(&made, "/")),
         "",
@@ -3094,6 +3104,478 @@ fn the_machine_libertarian_proves_px_9_and_not_px_1() {
     );
 }
 
+fn music(scratch: &Scratch, target: &str) -> String {
+    let printed = ran(
+        scratch,
+        "praxis",
+        &[
+            "wui",
+            "--store",
+            "music",
+            "--view",
+            "music/view",
+            "--page",
+            target,
+        ],
+    );
+    assert!(printed.status.success(), "--page {target}: {printed:?}");
+    String::from_utf8(printed.stdout).unwrap()
+}
+
+struct Lifeline {
+    number: u32,
+    classes: BTreeSet<String>,
+    struck: bool,
+    sides: BTreeSet<String>,
+    rooting: String,
+    works: Vec<(u32, BTreeSet<String>)>,
+}
+
+fn numbered_at(fragment: &str) -> u32 {
+    fragment
+        .split_once("focus=px-")
+        .map(|(_, rest)| {
+            rest.chars()
+                .take_while(char::is_ascii_digit)
+                .collect::<String>()
+        })
+        .and_then(|number| number.parse().ok())
+        .unwrap_or_else(|| panic!("no claim in {fragment}"))
+}
+
+fn lifelines(page: &str) -> Vec<Lifeline> {
+    page.split_once(r#"<ol class="nots lives">"#)
+        .and_then(|(_, rest)| rest.split_once("</ol>"))
+        .map(|(list, _)| list)
+        .unwrap_or_else(|| panic!("no timeline in {page}"))
+        .split("<li ")
+        .skip(1)
+        .fold(Vec::new(), |lines: Vec<Lifeline>, item| {
+            let classes: BTreeSet<String> = item
+                .split_once('>')
+                .and_then(|(head, _)| head.split_once(r#"class=""#))
+                .and_then(|(_, rest)| rest.split_once('"'))
+                .map_or_else(BTreeSet::new, |(class, _)| {
+                    class.split(' ').map(str::to_owned).collect()
+                });
+            if item.contains(r#"class="who""#) {
+                lines
+                    .into_iter()
+                    .chain([Lifeline {
+                        number: numbered_at(item),
+                        classes,
+                        struck: item.contains("<s>"),
+                        sides: ["before", "after"]
+                            .into_iter()
+                            .filter(|side| item.contains(&format!(r#"class="side {side}""#)))
+                            .map(str::to_owned)
+                            .collect(),
+                        rooting: anchors(item)
+                            .find(|attributes| attributes.contains("data-root"))
+                            .and_then(|attributes| attributes.split_once(r#"href=""#))
+                            .and_then(|(_, rest)| rest.split_once('"'))
+                            .map_or_else(String::new, |(href, _)| href.replace("&amp;", "&")),
+                        works: Vec::new(),
+                    }])
+                    .collect()
+            } else {
+                let last = lines.len().saturating_sub(1);
+                lines
+                    .into_iter()
+                    .enumerate()
+                    .map(|(at, line)| {
+                        if at == last {
+                            Lifeline {
+                                works: line
+                                    .works
+                                    .into_iter()
+                                    .chain([(numbered_at(item), classes.clone())])
+                                    .collect(),
+                                ..line
+                            }
+                        } else {
+                            line
+                        }
+                    })
+                    .collect()
+            }
+        })
+}
+
+fn files(folder: &Path) -> Vec<PathBuf> {
+    std::fs::read_dir(folder).map_or_else(
+        |_| Vec::new(),
+        |entries| {
+            entries
+                .filter_map(Result::ok)
+                .map(|entry| entry.path())
+                .flat_map(|path| {
+                    if path.is_dir() {
+                        files(&path)
+                    } else {
+                        vec![path]
+                    }
+                })
+                .collect()
+        },
+    )
+}
+
+#[test]
+fn the_timeline_shows_each_composer_of_the_music_by_its_own_marks() {
+    let made = scratch("praxis-wui-music", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let of = |numbers: &[u32]| numbers.iter().copied().collect::<BTreeSet<u32>>();
+    let all: BTreeSet<u32> = (1..=15).collect();
+    let classed = |lines: &[Lifeline], class: &str| -> BTreeSet<u32> {
+        lines
+            .iter()
+            .filter(|line| line.classes.contains(class))
+            .map(|line| line.number)
+            .collect()
+    };
+    let flip = |pane: &str| -> Option<String> {
+        anchors(pane)
+            .find(|attributes| attributes.contains(r#"class="pill flip""#))
+            .and_then(|attributes| attributes.split_once(r#"href=""#))
+            .and_then(|(_, rest)| rest.split_once('"'))
+            .map(|(href, _)| href.replace("&amp;", "&"))
+    };
+    let first = music(&made, "/?theme=timeline");
+    let drawn = lifelines(&first);
+    let works: Vec<&(u32, BTreeSet<String>)> =
+        drawn.iter().flat_map(|line| line.works.iter()).collect();
+    let file = [
+        compared(
+            "the composers of the view's file in the order of birth, those drawn in full, and the heading",
+            (
+                drawn.iter().map(|line| line.number).collect::<Vec<u32>>(),
+                classed(&drawn, "on"),
+                headed(&first),
+            ),
+            (
+                (1..=15).collect(),
+                all.clone(),
+                "15 of 15 composers accepted, 3 of 4 attributions contested".to_owned(),
+            ),
+        ),
+        compared(
+            "the attributions under the composers, and those marked contested",
+            (
+                works
+                    .iter()
+                    .map(|(number, _)| *number)
+                    .collect::<BTreeSet<u32>>(),
+                works
+                    .iter()
+                    .filter(|(_, classes)| classes.contains("contested"))
+                    .map(|(number, _)| *number)
+                    .collect::<BTreeSet<u32>>(),
+            ),
+            (of(&[16, 17, 18, 19]), of(&[16, 17, 18])),
+        ),
+    ];
+    let control = |number: u32| -> String {
+        let pane = music(&made, &format!("/pane/px-{number}?theme=timeline"));
+        flip(&pane).unwrap_or_else(|| panic!("no control in the pane of px-{number}: {pane}"))
+    };
+    let set: Vec<(String, String, String)> = [
+        ("nothing", None, 15, of(&[])),
+        ("px-1, Bach", Some(1), 12, of(&[3, 8])),
+        ("px-2, Handel", Some(2), 14, of(&[])),
+        ("px-4, Haydn", Some(4), 14, of(&[])),
+        ("px-6, Beethoven", Some(6), 8, of(&[7, 9, 11, 12, 13, 15])),
+    ]
+    .iter()
+    .map(|(named, number, accepted, lost)| {
+        let page = number.map_or_else(|| first.clone(), |number| music(&made, &control(number)));
+        let lines = lifelines(&page);
+        compared(
+            &format!(
+                "the timeline with {named} set aside: the composers accepted, those no longer accepted besides the one set aside, and those struck through"
+            ),
+            (
+                classed(&lines, "on").len(),
+                classed(&lines, "open"),
+                lines
+                    .iter()
+                    .filter(|line| line.struck)
+                    .map(|line| line.number)
+                    .collect::<BTreeSet<u32>>(),
+            ),
+            (*accepted, lost.clone(), number.iter().copied().collect()),
+        )
+    })
+    .collect();
+    let rooted = |number: u32| -> String {
+        drawn
+            .iter()
+            .find(|line| line.number == number)
+            .map(|line| line.rooting.clone())
+            .filter(|href| !href.is_empty())
+            .unwrap_or_else(|| panic!("no link that roots the timeline at px-{number}: {first}"))
+    };
+    let roots: Vec<(String, String, String)> = [
+        (
+            "px-6, Beethoven",
+            6,
+            of(&[1, 2, 3, 4, 5]),
+            of(&[7, 9, 11, 12, 13, 14, 15]),
+            "Ludwig van Beethoven rests on 5 composers, and 7 rest on Ludwig van Beethoven",
+        ),
+        (
+            "px-14, Debussy",
+            14,
+            of(&[1, 2, 3, 4, 5, 6, 10, 11]),
+            of(&[]),
+            "Claude Debussy rests on 8 composers, and none rests on Claude Debussy",
+        ),
+        (
+            "px-1, Bach",
+            1,
+            of(&[]),
+            &all - &of(&[1, 2]),
+            "Johann Sebastian Bach rests on no composer, and 13 rest on Johann Sebastian Bach",
+        ),
+    ]
+    .iter()
+    .map(|(named, number, before, after, heading)| {
+        let page = music(&made, &rooted(*number));
+        let lines = lifelines(&page);
+        let sided = |side: &str| -> BTreeSet<u32> {
+            lines
+                .iter()
+                .filter(|line| line.sides.contains(side))
+                .map(|line| line.number)
+                .collect()
+        };
+        compared(
+            &format!(
+                "the timeline rooted at {named}: the marks before and after, the composers drawn faint, the composer in focus, and the heading"
+            ),
+            (
+                sided("before"),
+                sided("after"),
+                classed(&lines, "faint"),
+                classed(&lines, "focus"),
+                headed(&page),
+            ),
+            (
+                before.clone(),
+                after.clone(),
+                &(&(&all - before) - after) - &of(&[*number]),
+                of(&[*number]),
+                (*heading).to_owned(),
+            ),
+        )
+    })
+    .collect();
+    let listed = music(
+        &made,
+        "/?theme=timeline&q=%28image%20%28converse%20by%29%20%22Joseph%20Haydn%22%29",
+    );
+    let found: BTreeSet<u32> = listed
+        .split(r#"<span class="px">px-"#)
+        .skip(1)
+        .filter_map(|rest| rest.split_once('<'))
+        .filter_map(|(number, _)| number.parse().ok())
+        .collect();
+    let stores: Vec<String> = std::fs::read_dir("../examples")
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().is_dir())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect::<BTreeSet<String>>()
+        .into_iter()
+        .collect();
+    let views: Vec<String> = stores.iter().map(|store| format!("{store}/view")).collect();
+    let args: Vec<&str> = ["wui", "--site", "site"]
+        .into_iter()
+        .chain(
+            stores
+                .iter()
+                .zip(&views)
+                .flat_map(|(store, view)| ["--store", store.as_str(), "--view", view.as_str()]),
+        )
+        .collect();
+    let wrote = ran(&made, "praxis", &args);
+    assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
+    let printed = String::from_utf8(wrote.stdout).unwrap();
+    let read = |file: &Path| {
+        std::fs::read_to_string(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
+    };
+    let site = made.home.join("site");
+    let theme = std::fs::canonicalize(site.join("music").join("timeline")).unwrap();
+    let folder_of = |from: &Path, href: &str| -> PathBuf {
+        let path = href.split_once('?').map_or(href, |(path, _)| path);
+        std::fs::canonicalize(from.join(path))
+            .unwrap_or_else(|e| panic!("{href} from {}: {e}", from.display()))
+    };
+    let pages: BTreeSet<PathBuf> = files(&theme)
+        .into_iter()
+        .filter(|file| {
+            file.ends_with("index.html") && read(file).contains(r#"<section class="timeline">"#)
+        })
+        .filter_map(|file| file.parent().map(Path::to_path_buf))
+        .collect();
+    let index = lifelines(&read(&theme.join("index.html")));
+    let rooted_pages: BTreeSet<PathBuf> = index
+        .iter()
+        .map(|line| folder_of(&theme, &line.rooting))
+        .collect();
+    let controlled = |number: u32, from: &Path| -> PathBuf {
+        let folder = from.join("pane").join(format!("px-{number}"));
+        let pane = read(&folder.join("index.html"));
+        folder_of(
+            &folder,
+            &flip(&pane).unwrap_or_else(|| {
+                panic!("no written control in the pane of px-{number} at {}", folder.display())
+            }),
+        )
+    };
+    let changed_pages: BTreeSet<PathBuf> = index
+        .iter()
+        .map(|line| controlled(line.number, &theme))
+        .collect();
+    let restored: BTreeSet<PathBuf> = index
+        .iter()
+        .map(|line| controlled(line.number, &controlled(line.number, &theme)))
+        .collect();
+    let reached: BTreeSet<PathBuf> = std::iter::once(theme.clone())
+        .chain(rooted_pages.iter().cloned())
+        .chain(changed_pages.iter().cloned())
+        .collect();
+    let count = |store: &str, named: &str| -> usize {
+        let start = format!("praxis wui: {store} in the theme {named}: ");
+        printed
+            .lines()
+            .find_map(|line| line.strip_prefix(start.as_str()))
+            .and_then(|rest| rest.strip_suffix(" pages"))
+            .and_then(|count| count.parse().ok())
+            .unwrap_or_else(|| panic!("no count of {store} in the theme {named}: {printed}"))
+    };
+    let bounded: Vec<(String, String, String)> = stores
+        .iter()
+        .map(|store| {
+            let folder = site.join(store).join("timeline");
+            let composers = read(&folder.join("index.html"))
+                .matches(r#"class="who""#)
+                .count();
+            let panes = std::fs::read_dir(folder.join("pane")).map_or(0, Iterator::count);
+            compared(
+                &format!(
+                    "{store}: at most its pages of the theme raw, and for each of its {composers} composers two pages of timeline and a pane of each of its {panes} claims with a pane"
+                ),
+                count(store, "timeline") <= count(store, "raw") + composers * (2 + panes),
+                true,
+            )
+        })
+        .collect();
+    let stated: [(&str, usize); 10] = [
+        ("constitution", 102),
+        ("decision", 103),
+        ("dinner", 86),
+        ("fleet", 75),
+        ("music", 885),
+        ("picnic", 128),
+        ("schools", 101),
+        ("sudoku", 585),
+        ("tracker", 98),
+        ("weather", 108),
+    ];
+    let differ: Vec<String> = file
+        .into_iter()
+        .chain(set)
+        .chain(roots)
+        .chain([
+            compared(
+                "the query (image (converse by) \"Joseph Haydn\")",
+                found,
+                of(&[17]),
+            ),
+            compared(
+                "the written pages of timeline, each linked from the timeline in the view's file or from the pane of a composer, and the control at each change that returns to its composer's page",
+                (
+                    pages.len(),
+                    pages == reached,
+                    rooted_pages.len(),
+                    changed_pages.len(),
+                    restored == rooted_pages,
+                ),
+                (31, true, 15, 15, true),
+            ),
+            compared(
+                "the pages of the theme timeline of each store",
+                stated
+                    .iter()
+                    .map(|(store, _)| (*store, count(store, "timeline")))
+                    .collect::<Vec<(&str, usize)>>(),
+                stated.to_vec(),
+            ),
+        ])
+        .chain(bounded)
+        .filter(|(_, got, wanted)| got != wanted)
+        .map(|(what, got, wanted)| {
+            format!("{what}: the pages show {got}, and docs/33 states {wanted}")
+        })
+        .collect();
+    assert!(
+        differ.is_empty(),
+        "the pages differ from docs/33-music.md:\n{}",
+        differ.join("\n")
+    );
+}
+
+#[test]
+fn the_machine_historian_proves_px_20_and_not_px_4_from_px_6() {
+    let made = scratch(
+        "praxis-music-historian",
+        &std::env::var_os("PATH").unwrap(),
+    );
+    let claims = std::fs::read_to_string("../examples/music/claims").unwrap();
+    let statement = |number: usize| -> String {
+        claims
+            .lines()
+            .filter(|line| line.starts_with("statement ") || line.starts_with("premises "))
+            .nth(number.saturating_sub(1))
+            .and_then(|line| line.strip_prefix("statement "))
+            .map(str::to_owned)
+            .unwrap_or_else(|| panic!("px-{number} is no statement of the music"))
+    };
+    let historian = std::fs::canonicalize("../examples/music/machines/historian").unwrap();
+    let exit = |premise: usize, conclusion: usize| -> Option<i32> {
+        let (from, to) = (statement(premise), statement(conclusion));
+        let child = Command::new(&historian)
+            .current_dir(&made.home)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        std::io::Write::write_all(
+            &mut { child.stdin.as_ref().unwrap() },
+            format!(
+                "premise {}\n{from}conclusion {}\n{to}",
+                from.len(),
+                to.len()
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+        child.wait_with_output().unwrap().status.code()
+    };
+    assert_eq!(
+        exit(1, 3),
+        Some(0),
+        "historian proves px-20, the claim that px-1, Johann Sebastian Bach, implies px-3, Carl Philipp Emanuel Bach"
+    );
+    assert_eq!(
+        exit(6, 4),
+        Some(1),
+        "historian does not prove a claim that derives px-4, Joseph Haydn, from px-6, Ludwig van Beethoven"
+    );
+}
+
 #[test]
 fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
     let made = scratch("praxis-wui-tracker", &std::env::var_os("PATH").unwrap());
@@ -3873,7 +4355,7 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
         ),
         (
             "/?theme=kanban",
-            "no theme kanban; name one of: raw, tracker, argument, changes, checklist, grid, maps, text, schools",
+            "no theme kanban; name one of: raw, tracker, argument, changes, checklist, grid, maps, text, schools, timeline",
         ),
     ]
     .iter()

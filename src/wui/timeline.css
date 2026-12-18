@@ -1,0 +1,17 @@
+.timeline { max-width: calc(48 * var(--u)); }
+.timeline .note, .timeline h2, .timeline .axis, .timeline .lives { margin-top: var(--u); }
+.timeline .axis, .timeline .lives > li { display: grid; grid-template-columns: 30ch minmax(0, 1fr); gap: 0 1ch; align-items: center; }
+.timeline .ticks { position: relative; height: var(--u); }
+.timeline .tick { position: absolute; top: 0; white-space: nowrap; }
+.timeline .tick.last { right: 0; }
+.timeline .lives { display: grid; gap: calc(0.5 * var(--u)) 0; }
+.timeline .who { display: flex; flex-wrap: wrap; gap: 0 1ch; align-items: baseline; }
+.timeline .track { display: flex; align-items: center; height: var(--u); }
+.timeline .life { display: block; height: calc(0.25 * var(--u)); }
+.timeline .why, .timeline .works { grid-column: 2; }
+.timeline .works { display: grid; gap: calc(0.25 * var(--u)) 0; padding-left: 0; }
+.timeline .works li, .unplaced li { display: flex; flex-wrap: wrap; gap: 0 1ch; align-items: baseline; }
+.unplaced { display: grid; gap: calc(0.5 * var(--u)) 0; margin-top: var(--u); }
+.words { margin-top: calc(2 * var(--u)); }
+.words summary { cursor: pointer; }
+.glossary { display: grid; grid-template-columns: 16ch minmax(0, 1fr); gap: 0 var(--u); margin-top: var(--u); }

@@ -1,4 +1,5 @@
 pub mod cells;
+pub mod composers;
 pub mod forecasts;
 pub mod parts;
 pub mod cli;

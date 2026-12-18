@@ -70,7 +70,12 @@ pub async fn fill() -> Done {
         })?;
     all(&page, "a[href]:not([data-claim])")
         .iter()
-        .filter(|link| link.closest(".stores").ok().flatten().is_none())
+        .filter(|link| {
+            link.closest(".stores, [data-root]")
+                .ok()
+                .flatten()
+                .is_none()
+        })
         .try_for_each(|link| {
             let to = Url::new_with_base(
                 &link.get_attribute("href").unwrap_or_default(),
