@@ -1,0 +1,26 @@
+statement The motors are the light set: 180 g, 80 dollars.
+statement The motors are the strong set: 280 g, 130 dollars.
+statement The battery is the small pack: 250 g, 60 dollars.
+statement The battery is the large pack: 420 g, 110 dollars.
+statement The camera is the action camera: 110 g, 150 dollars.
+statement The camera is the gimbal camera: 290 g, 320 dollars.
+statement The three parts weigh at most 950 g together.
+statement The three parts cost at most 500 dollars together.
+statement The drone flies for at least 20 minutes.
+statement The drone films steady footage in wind.
+premises px-4 conclusion px-9
+premises px-1 px-3 conclusion px-9
+premises px-2 px-6 conclusion px-10
+premises px-1 px-2
+premises px-3 px-4
+premises px-5 px-6
+premises px-8 px-1 px-4 px-6
+premises px-8 px-2 px-3 px-6
+premises px-8 px-2 px-4 px-6
+premises px-7 px-2 px-4 px-6
+run machines/supplier key px-1 px-2 px-3 px-4 px-5 px-6
+run machines/client key px-7 px-8
+run machines/engineer key px-11 px-12 px-13
+run machines/rules key px-14 px-15 px-16 px-17 px-18 px-19 px-20
+aside px-2 px-4 px-6
+goal px-9 px-10

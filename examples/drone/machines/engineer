@@ -1,0 +1,29 @@
+#!/usr/bin/env sh
+echo "The engineer, who proves by a list what a choice of parts achieves." >&2
+exec awk '
+BEGIN {
+  RS = "\001"
+  rule["large pack|20 minutes"] = 1
+  rule["light set+small pack|20 minutes"] = 1
+  rule["strong set+gimbal camera|steady footage"] = 1
+}
+{ s = s $0 }
+END {
+  while (length(s) > 0) {
+    nl = index(s, "\n")
+    split(substr(s, 1, nl - 1), h, " ")
+    body = substr(s, nl + 1, h[2])
+    s = substr(s, nl + 1 + h[2])
+    if (h[1] == "premise") {
+      a = index(body, " the "); b = index(body, ":")
+      if (a == 0 || b == 0) exit 77
+      from = from sep substr(body, a + 5, b - a - 5); sep = "+"
+    } else if (h[1] == "conclusion") {
+      m++
+      to = (index(body, "20 minutes") > 0) ? "20 minutes" : (index(body, "steady footage") > 0) ? "steady footage" : ""
+    } else exit 77
+  }
+  if (m != 1) exit 77
+  if ((from "|" to) in rule) exit 0
+  exit 1
+}'

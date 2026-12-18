@@ -70,6 +70,8 @@ Each demo is a read-only example store with a theme of the web interface made fo
 
 - 33 [Music history](33-music.md): who learned from whom, from Bach to Schoenberg, as a timeline rooted at any composer; <a href="../stores/music/timeline/">the published timeline</a>.
 
+- 34 [The drone](34-drone.md): the parts of a camera drone under a mass limit and a cost limit, as a what-if board; <a href="../stores/drone/design/">the published board</a>.
+
 ## Words
 
 Each word has one meaning on every page, the meaning that [SPEC's terms](../SPEC.md#terms) define.

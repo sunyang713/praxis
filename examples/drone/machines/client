@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+echo "The client's brief, which proves each limit that the client set." >&2
+read -r kind _
+[ "$kind" = statement ] || exit 77
+read -r line
+case $line in
+  "The three parts weigh at most 950 g together.") exit 0 ;;
+  "The three parts cost at most 500 dollars together.") exit 0 ;;
+esac
+exit 1
