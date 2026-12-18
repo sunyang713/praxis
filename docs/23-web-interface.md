@@ -52,7 +52,7 @@ Without `--view FILE`, with a `--view NAME`, or with a FILE that does not exist,
 
 Each page names its store by the store's folder name. Two stores whose folders have one name are each named by the shortest end of the path that tells them apart, such as `work/tracker` and `samples/tracker`, and the site's folder for such a store has `_2f` in place of the `/`. Every link in a page is relative, so the site works at any address. To add a store, add a `--store` and run the command again; to update the site after a store changes, run the same command again. A run replaces a `site` that an earlier run wrote, and refuses a folder that it did not write.
 
-The pages of a static site have no search box, no row of named views, no panel of trust, no levels, and no step through the log but the slider of the theme `text`, and they mark nothing as yours. Each store is written in every theme: its folder holds the raw pages, and a folder inside it for each other theme, such as `tracker/`, holds that theme's pages. The row of themes links one to the other.
+The pages of a static site have no search box, no row of named views, no panel of trust, no levels, and no step through the log but the slider of the theme `text`, no change of trust but the row of the theme `schools`, and they mark nothing as yours. Each store is written in every theme: its folder holds the raw pages, and a folder inside it for each other theme, such as `tracker/`, holds that theme's pages. The row of themes links one to the other.
 
 The theme `checklist` is written with its controls. Its folder holds the checklist in the view's file and the checklist at each address that its controls reach within two changes of the view's file, each change one item crossed out or restored: `restore/px-2/` restores px-2, and `aside/px-9/restore/px-2/` restores px-2 and crosses out px-9. Each such address has its own folder `pane/`, with a pane of each claim in that address's view, and its page draws no control that would make a third change. A store of n items has 1 + n + n(n − 1)/2 such addresses: the picnic, with 17 items and 26 claims, has 154, and its checklist is 4,214 pages. A written checklist holds at most 5,000 pages of its own, a page and a pane of each claim at each address: when the addresses within two changes would hold more, the controls reach the addresses within one change, or none. The Sudoku's 83 items would reach 3,487 addresses within two changes and 84 within one, so its checklist is written in the view's file alone, in 361 pages. A link from such a page to another rendering, theme, or store, or to a query, leads to that page in the view's file.
 
@@ -61,6 +61,8 @@ The theme `grid` is written with the control of its pane. Its folder holds the g
 The theme `maps` is written as the theme `grid` is: its folder holds the maps in the view's file and, for each claim that the view's file puts in a contradiction or sets aside, the maps at the address of that one change, such as `aside/px-13/`, each address with its own folder `pane/`, and a pane there draws no control that would make a second change. The page in the view's file draws a map for each key that the view's file trusts. The weather's view file puts eight claims in a contradiction, so its maps are 9 addresses and 260 pages.
 
 The theme `text` is written with its slider and the control beside it. Its folder holds the text at each stop of the slider, in the view's file and with nothing set aside, such as `at/14/` and `restore/px-17_2cpx-2_2cpx-3_2cpx-4_2cpx-5_2cpx-6/at/14/`, so the slider and the control are links between written pages, and each of the two has its own folder `pane/` with a pane of each claim at the log's end. As the theme `grid` is written, the folder also holds the text at the log's end at the address of each single change that a pane's control makes in the view's file, each address with its own folder `pane/`; a pane there draws no control that would make a second change, and the slider of such a page leads to the years in the view's file. The Constitution's 10 years are 20 pages of text, and its text is 267 pages.
+
+The theme `schools` is written with its row of schools. Its folder holds the argument in the view's file, with each school that the view's file trusts dropped, and with each school alone, so the row's controls are links between written pages, and a control that leads to a trust with no written page is drawn without a link. The argument at a change of trust is in the folder `drop/HASH/`, `add/HASH/`, or `drop/HASH/add/HASH/` of the theme's folder, where HASH is the SHA-256 of the parameter's value, because the value names each machine by its 64-digit hash. The panes are written in the view's file alone, and a link from the argument at another trust to another rendering, theme, or store leads to that page in the view's file. A store of s schools has at most 1 + 2s pages of argument, so its folder holds at most its pages of the theme `raw` and 2s more. The schools' 3 schools are 7 pages of argument, and its argument is 107 pages.
 
 In a clone of Praxis's own repository, `make site` writes `target/site`: these documents as pages under `docs/`, the specification under `SPEC/`, and the example stores under `stores/`, each store in its own view. The program `site` in the folder `site/` renders each markdown file. The script `examples/make FOLDER` writes each folder `examples/NAME` as the store `FOLDER/NAME`, with the store's view's file `FOLDER/NAME/view` beside it, and makes the two keys that sign the stores' actions, `FOLDER/key` and `FOLDER/other`. Each view trusts its store's machines and both keys. The script runs the `praxis` that `PATH` finds, and `make site` runs it into `target/examples` with the `praxis` that it built:
 
@@ -77,7 +79,7 @@ Every page has the same header. It has a row of choices for each of four things,
 | Row | Its choices | In a page's address |
 |---|---|---|
 | store | Each store that the command names | `store=NAME`, the store's folder name, or the shortest end of its path that tells it from another store of that name |
-| theme | `raw`, `tracker`, `argument`, `changes`, `checklist`, `grid`, `maps`, and `text` | `theme=NAME` |
+| theme | `raw`, `tracker`, `argument`, `changes`, `checklist`, `grid`, `maps`, `text`, and `schools` | `theme=NAME` |
 | rendering | The list `/`, the sources `/source`, the graph `/log`, the board `/work`, the breakdown `/breakdown`, and the levels `/levels`, each drawn by every theme | The path, such as `/work` |
 | named view | The files in `~/.config/praxis/views/`, and `default` | `view=NAME` |
 
@@ -146,7 +148,7 @@ The levels page, `/levels`, counts for each chosen level k the sets of k claims 
 
 ## Trust on one page
 
-The trust panel, on the claims page and on the graph page, lists each machine and each key that the named view, another named view, or the log names. Click one to trust it or stop trusting it on this page: the address records the change, as `add=` and `drop=`, and the named view's file stays as it was. The panel then lists the claims that the change of trust made accepted, not accepted, in a contradiction, or out of one, against the same address with the named view's trust, with the cause of each. Click a button with `+` and another named view's name to add that view's members, or "back to the named view" to remove every change of trust. To change a named view itself, run `praxis trust`, or press `T` in [the terminal interface](22-terminal-interface.md#writing-from-the-interface).
+The trust panel, on the claims page and on the graph page, lists each machine and each key that the named view, another named view, or the log names. Click one to trust it or stop trusting it on this page: the address records the change, as `add=` and `drop=`, and the named view's file stays as it was. The panel then lists the claims that the change of trust made accepted, not accepted, in a contradiction, or out of one, against the same address with the named view's trust, with the cause of each. Click a button with `+` and another named view's name to add that view's members, or "back to the named view" to remove every change of trust. To change a named view itself, run `praxis trust`, or press `T` in [the terminal interface](22-terminal-interface.md#writing-from-the-interface). [The schools](#the-schools) draws a row of the schools above its list, whose controls change `drop=` and `add=` one school at a time.
 
 ## Claims set aside and goals on one page
 
@@ -197,17 +199,17 @@ On the map, a claim's state colors its lines and its badge, and a claim with pre
 
 ## Themes
 
-A theme shows a store in the renderings and the words of one kind of use. The themes are `raw`, the pages that this document describes first, `tracker`, `argument`, `changes`, `checklist`, `grid`, `maps`, and `text`. The header's row of themes changes the theme with one click, and an address names its theme as `theme=NAME`. A theme chooses which renderings exist, what each lists, and how each is arranged. The type, the spacing, the lines, and the colours are the web interface's own in every theme, and each colour keeps its meaning. A store has no theme of its own: the same store is served in any theme.
+A theme shows a store in the renderings and the words of one kind of use. The themes are `raw`, the pages that this document describes first, `tracker`, `argument`, `changes`, `checklist`, `grid`, `maps`, `text`, and `schools`. The header's row of themes changes the theme with one click, and an address names its theme as `theme=NAME`. A theme chooses which renderings exist, what each lists, and how each is arranged. The type, the spacing, the lines, and the colours are the web interface's own in every theme, and each colour keeps its meaning. A store has no theme of its own: the same store is served in any theme.
 
 Each page of a theme ends with a list of the theme's words. The list shows, for each word, the word of [SPEC](../SPEC.md#terms) or the set that it stands for, and for a set, the query that defines it. Each theme has its own word for each of the named view's choices and for the sets of the work:
 
-| SPEC's word | raw | tracker | argument | changes | checklist | grid | maps | text |
-|---|---|---|---|---|---|---|---|---|
-| Set aside | set aside | closed | struck | dropped | crossed out | erased | discounted | superseded |
-| Goals | goals | milestones | theses | targets | aims | objectives | watch list | agenda |
-| Needed | needed | in scope | at issue | in scope | required | in play | on watch | on the agenda |
-| Work left | work left | backlog | unresolved | to check | outstanding | unsolved | unsettled | pending |
-| Machine order | machine order | assignee order | order of reviewers | check order | checker order | solver order | forecaster order | record order |
+| SPEC's word | raw | tracker | argument | changes | checklist | grid | maps | text | schools |
+|---|---|---|---|---|---|---|---|---|---|
+| Set aside | set aside | closed | struck | dropped | crossed out | erased | discounted | superseded | set aside |
+| Goals | goals | milestones | theses | targets | aims | objectives | watch list | agenda | goals |
+| Needed | needed | in scope | at issue | in scope | required | in play | on watch | on the agenda | needed |
+| Work left | work left | backlog | unresolved | to check | outstanding | unsolved | unsettled | pending | work left |
+| Machine order | machine order | assignee order | order of reviewers | check order | checker order | solver order | forecaster order | record order | machine order |
 
 A count of claims on a page of a theme, such as the board's count of the claims that the goals need or the heading of a list, names the claims in the theme's word for a claim without premises, as in "6 tickets", when no claim counted has premises, and names them claims otherwise, as in "9 claims". Where the lists of a theme name no word for a SPEC term, such as an action, a key, or a `sign`, the theme says SPEC's word.
 
@@ -519,6 +521,37 @@ The board, `/work`, sorts each part into one of four lanes, and each lane is a s
 | Superseded | Set aside |
 
 The graph draws each part as the board's card, with a line from each ground to the part that its inference concludes, as the checklist's graph does. The breakdown, the sources, the levels, and a search or a query are the pages of the theme `raw`, in the text's words. The pane shows the part in focus with the inferences that conclude it, the inferences that it is a ground of, the exclusions that name it, its records, and its history.
+
+### The schools
+
+To read a store as schools that each hold some statements and do not hold others, choose the theme `schools` at the top of a page. A statement is a claim without premises, and a school is a machine that signed a statement. The theme was made for [the schools](32-schools.md), and it serves any store: a store in which no machine signed a statement has no school, and draws its statements under an empty row.
+
+| The schools' word | In Praxis |
+|---|---|
+| Statement | A claim without premises |
+| Step | A claim with premises and a conclusion |
+| School | A machine that signed a claim without premises |
+| Trusted | In the machines that the page's view trusts |
+| Proved by | An `accept` of a school |
+| Not proved by | A `reject` of a school |
+| Derived | Accepted as the conclusion of an accepted step whose premises are all accepted |
+
+The theme says SPEC's word for every other term: a NOT, accepted, contested, a contradiction, set aside, the goals, needed, work left, and the machine order.
+
+The list, `/`, is the argument. A row at its top names each school of the store, in the order of its first `sign` in the log, by its short hash, with the statements that it proved and that it did not prove in the log, and with a box that is checked when the page's view trusts the school. The store keeps no trace of a run, so the short hash is the name that a page gives a school. Each school has two controls, each a link that changes `drop=` or `add=` in the page's address and keeps the rest of the address: "drop" or "add" drops the school from the trusted machines or adds it, and "only" drops every other school and adds this one when the named view does not trust it. A machine that is no school, such as one that checks only steps and NOTs, keeps its trust under both controls, and so does every key. On a page whose address changes the trust, "the view's trust" under the row returns to the named view's trust. The heading counts the schools trusted, the statements accepted, and the statements in a contradiction, such as "2 of 3 schools trusted, 8 of 9 statements accepted, 7 in a contradiction", or "none in a contradiction". Under the heading, the page draws each statement in the log's order:
+
+| Mark | Meaning |
+|---|---|
+| ✓ accepted | The statement is accepted |
+| ○ not accepted, and gray words | The statement is neither accepted nor set aside |
+| ⊖ set aside, and struck-through words | The view sets the statement aside |
+| ⊥ in a contradiction, in the colour of a contradiction | The statement is in a contradiction; a line "in a contradiction with …" names the statements that share a NOT with it |
+| ± contested, in the colour of a contested claim | The statement is contested |
+| A line "proved by …; not proved by …" | Beside an accepted statement, the short hash of each trusted school whose `sign` on it counts |
+| A line "derived by … from …" | Beside an accepted statement that no trusted school proved, each accepted step that concludes it from accepted premises |
+| A line 2 pixels wide around a statement | The statement in focus |
+
+A click on a statement puts the focus on it, and the right pane shows the claim in full, as the pages with no theme show it. The theme holds no state of its own: what it draws is the core's view of the page's address, and each control is a link that changes the address. The board, the graph, the breakdown, the sources, the levels, a search, a query, and the pane are the pages of the theme `raw`, in the schools' words, and every page ends with the list of the theme's words.
 
 ## When the store changes
 

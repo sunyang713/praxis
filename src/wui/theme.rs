@@ -71,6 +71,18 @@ pub fn capital(word: &str) -> String {
         .collect()
 }
 
+pub fn plural(count: usize, word: &str) -> String {
+    match (
+        count,
+        word.strip_suffix('y')
+            .filter(|stem| !stem.is_empty() && !stem.ends_with(['a', 'e', 'i', 'o', 'u'])),
+    ) {
+        (1, _) => format!("1 {word}"),
+        (_, Some(stem)) => format!("{count} {stem}ies"),
+        (_, None) => format!("{count} {word}s"),
+    }
+}
+
 pub type Told = fn(&View, &Action, &dyn Fn(&str) -> AnyView) -> (&'static str, AnyView);
 
 pub struct Theme {

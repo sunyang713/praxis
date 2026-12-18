@@ -128,8 +128,10 @@ pub fn asked(target: &str, name: &str) -> Option<String> {
 
 const SHIFTS: [&str; 4] = ["aside", "restore", "goal", "ungoal"];
 
-fn moved(target: &str) -> Vec<(&'static str, String)> {
-    SHIFTS
+const TRUSTS: [&str; 2] = ["drop", "add"];
+
+fn moved(target: &str, names: &[&'static str]) -> Vec<(&'static str, String)> {
+    names
         .iter()
         .filter_map(|name| {
             asked(target, name)
@@ -140,7 +142,7 @@ fn moved(target: &str) -> Vec<(&'static str, String)> {
 }
 
 pub fn shift(target: &str) -> String {
-    let pairs: Vec<String> = moved(target)
+    let pairs: Vec<String> = moved(target, &SHIFTS)
         .iter()
         .map(|(name, value)| format!("{name}={}", super::encode(value)))
         .collect();
@@ -157,12 +159,17 @@ pub fn filed(target: &str) -> (String, Vec<String>) {
     let at = asked(target, "at").filter(|at| {
         ["/", "/log"].contains(&path) && at.bytes().all(|byte| byte.is_ascii_digit())
     });
-    let shifted: Vec<(&str, String)> = moved(target)
+    let shifted: Vec<(&str, String)> = moved(target, &SHIFTS)
         .into_iter()
         .filter(|_| term.is_none() && (path == "/" || path.starts_with("/pane/")))
         .collect();
+    let trusted: Vec<(&str, String)> = moved(target, &TRUSTS)
+        .into_iter()
+        .filter(|_| term.is_none() && path == "/")
+        .collect();
     let kept: Vec<String> = shifted
         .iter()
+        .chain(&trusted)
         .map(|(name, value)| format!("{name}={}", super::encode(value)))
         .chain(term.iter().map(|term| format!("q={}", super::encode(term))))
         .chain(at.iter().map(|at| format!("at={at}")))
@@ -175,6 +182,9 @@ pub fn filed(target: &str) -> (String, Vec<String>) {
     let folders = shifted
         .iter()
         .flat_map(|(name, value)| [(*name).to_owned(), safe(value)])
+        .chain(trusted.iter().flat_map(|(name, value)| {
+            [(*name).to_owned(), praxis_core::hash(value.as_bytes())]
+        }))
         .chain(
             path.split('/')
                 .filter(|folder| !folder.is_empty())

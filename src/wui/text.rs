@@ -1,7 +1,7 @@
 use super::focus::{self, Scene};
 use super::part::{Still, badge, joined, mark, said, to, visible};
 use super::reading::{self, Reading, Verbs};
-use super::theme::{Key, Lane, Rules, Theme, Tile, Vocabulary, capital};
+use super::theme::{Key, Lane, Rules, Theme, Tile, Vocabulary, capital, plural};
 use super::{
     Page, Reply, Seen, Served, Toggled, Word, changes, earlier, encode, html, kept, now, panel,
     parsed, raw, reader, shell, shown, toggles,
@@ -437,7 +437,7 @@ fn listed(served: &Served, params: &[(String, String)]) -> Reply {
             (None, true) => "the text".to_owned(),
             (None, false) => format!(
                 "the text after {at} of {}",
-                crate::plural(total, READING.words.action)
+                plural(total, READING.words.action)
             ),
         };
         let drawing = text(&Sheet {
@@ -692,7 +692,7 @@ fn text(sheet: &Sheet<'_>) -> AnyView {
             <p class="note">
                 {format!(
                     "The text after the store's first {at} of {}.",
-                    crate::plural(total, READING.words.action),
+                    plural(total, READING.words.action),
                 )}
             </p>
         }

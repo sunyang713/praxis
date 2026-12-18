@@ -899,6 +899,16 @@ fn a_themes_sheet_arranges_and_declares_no_type_colour_or_line() {
         text.contains(".law") && !text.contains(".branch"),
         "the text's sheet arranges the text's own parts, and no rendering that every theme draws: {text}"
     );
+    let schools = sheet(page(&made, "/?theme=schools"));
+    assert_eq!(
+        arranged(&schools),
+        Ok(""),
+        "the schools' sheet is in the language of arrangement"
+    );
+    assert!(
+        schools.contains(".argued") && !schools.contains(".branch"),
+        "the schools' sheet arranges the argument's own parts, and no rendering that every theme draws: {schools}"
+    );
     assert_eq!(
         sheet(page(&made, "/")),
         "",
@@ -2471,6 +2481,13 @@ fn the_text_shows_each_year_of_the_constitution_by_its_own_marks() {
             .any(|part| part.number == 3 && part.struck && part.with == "with Amendment XVII"),
         "the text of 1971 in the view's file strikes px-3 through and names Amendment XVII under it"
     );
+    let (_, enacted, _) = at("1913");
+    assert!(
+        stripped(enacted).contains("The text after the store's first 32 of 46 entries.")
+            && stripped(enacted)
+                .contains("Trust: the records and the clerks of the named view “view”"),
+        "the text of 1913 counts its entries in the plural of entry, and its trust line names the view in quotes: {enacted}"
+    );
     let restored = steered(&constitution(&made, "/pane/px-3?theme=text"));
     let back = constitution(&made, &restored);
     assert!(
@@ -2659,6 +2676,421 @@ fn the_machine_supersedes_proves_a_not_of_a_part_and_its_amendment_and_no_other(
         exit(&[statement(1), statement(8)]),
         Some(1),
         "supersedes does not prove a NOT of px-1 and px-8, two parts that no amendment set against each other"
+    );
+}
+
+fn schooled(scratch: &Scratch, target: &str) -> String {
+    let printed = ran(
+        scratch,
+        "praxis",
+        &[
+            "wui",
+            "--store",
+            "schools",
+            "--view",
+            "schools/view",
+            "--page",
+            target,
+        ],
+    );
+    assert!(printed.status.success(), "--page {target}: {printed:?}");
+    String::from_utf8(printed.stdout).unwrap()
+}
+
+struct School {
+    machine: String,
+    trusted: bool,
+    controls: Vec<(String, String)>,
+}
+
+fn row(page: &str) -> Vec<School> {
+    page.split_once(r#"class="schools""#)
+        .and_then(|(_, rest)| rest.split_once("</ul>"))
+        .map(|(row, _)| row)
+        .unwrap_or_else(|| panic!("no row of schools in {page}"))
+        .split("<li ")
+        .skip(1)
+        .map(|member| {
+            let (tag, body) = member
+                .split_once('>')
+                .unwrap_or_else(|| panic!("no school in {member}"));
+            School {
+                machine: tag
+                    .split_once(r#"data-machine=""#)
+                    .and_then(|(_, rest)| rest.split_once('"'))
+                    .map_or_else(String::new, |(machine, _)| machine.to_owned()),
+                trusted: tag.contains(r#"class="member on""#),
+                controls: body
+                    .split("<a ")
+                    .skip(1)
+                    .map(|link| {
+                        let (attributes, rest) = link
+                            .split_once('>')
+                            .unwrap_or_else(|| panic!("no link in {link}"));
+                        (
+                            stripped(rest.split_once("</a>").map_or(rest, |(words, _)| words)),
+                            attributes
+                                .split_once(r#"href=""#)
+                                .and_then(|(_, rest)| rest.split_once('"'))
+                                .map_or_else(String::new, |(href, _)| href.replace("&amp;", "&")),
+                        )
+                    })
+                    .collect(),
+            }
+        })
+        .collect()
+}
+
+fn statements(page: &str) -> Vec<(u32, String)> {
+    page.split_once(r#"class="nots statements""#)
+        .and_then(|(_, rest)| rest.split_once("</ol>"))
+        .map(|(list, _)| list)
+        .unwrap_or_else(|| panic!("no statements in {page}"))
+        .split("<li ")
+        .skip(1)
+        .map(|item| {
+            (
+                item.split_once("focus=px-")
+                    .map(|(_, rest)| {
+                        rest.chars()
+                            .take_while(char::is_ascii_digit)
+                            .collect::<String>()
+                    })
+                    .and_then(|number| number.parse().ok())
+                    .unwrap_or_else(|| panic!("no claim of the statement {item}")),
+                item.to_owned(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn the_schools_show_each_trust_of_the_argument_by_their_own_marks() {
+    let made = scratch("praxis-wui-schools", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let of = |numbers: &[u32]| numbers.iter().copied().collect::<BTreeSet<u32>>();
+    let hashed = |name: &str| -> String {
+        ssh_key::HashAlg::Sha256
+            .digest(&std::fs::read(format!("../examples/schools/machines/{name}")).unwrap())
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    };
+    let determinist = hashed("hard-determinist");
+    let libertarian = hashed("libertarian");
+    let compatibilist = hashed("compatibilist");
+    let held = |schools: &[&String]| -> BTreeSet<String> {
+        schools.iter().copied().cloned().collect()
+    };
+    let first = schooled(&made, "/?theme=schools");
+    let members = row(&first);
+    let control = |school: &String, words: &str| -> String {
+        members
+            .iter()
+            .find(|member| member.machine == *school)
+            .and_then(|member| member.controls.iter().find(|(said, _)| said == words))
+            .map(|(_, href)| href.clone())
+            .unwrap_or_else(|| {
+                panic!("no control {words} of the school {school} in the row: {first}")
+            })
+    };
+    let all: BTreeSet<u32> = (1..=9).collect();
+    let seven = of(&[1, 2, 3, 4, 5, 8, 9]);
+    let table = [
+        (
+            "hard-determinist",
+            control(&determinist, "only"),
+            held(&[&determinist]),
+            of(&[1, 2, 4, 7, 8]),
+            of(&[]),
+            of(&[]),
+        ),
+        (
+            "libertarian",
+            control(&libertarian, "only"),
+            held(&[&libertarian]),
+            of(&[2, 3, 5, 7, 9]),
+            of(&[]),
+            of(&[]),
+        ),
+        (
+            "compatibilist",
+            control(&compatibilist, "only"),
+            held(&[&compatibilist]),
+            of(&[1, 3, 6, 7, 9]),
+            of(&[]),
+            of(&[]),
+        ),
+        (
+            "hard-determinist, libertarian",
+            control(&compatibilist, "drop"),
+            held(&[&determinist, &libertarian]),
+            &all - &of(&[6]),
+            seven.clone(),
+            of(&[1, 9]),
+        ),
+        (
+            "hard-determinist, compatibilist",
+            control(&libertarian, "drop"),
+            held(&[&determinist, &compatibilist]),
+            all.clone(),
+            seven.clone(),
+            of(&[2, 9]),
+        ),
+        (
+            "libertarian, compatibilist",
+            control(&determinist, "drop"),
+            held(&[&libertarian, &compatibilist]),
+            all.clone(),
+            seven.clone(),
+            of(&[1, 2]),
+        ),
+        (
+            "all three, the view file",
+            "/?theme=schools".to_owned(),
+            held(&[&determinist, &libertarian, &compatibilist]),
+            all.clone(),
+            seven.clone(),
+            of(&[1, 2, 9]),
+        ),
+    ];
+    let marked = |page: &str, mark: &str| -> BTreeSet<u32> {
+        statements(page)
+            .into_iter()
+            .filter(|(_, item)| item.contains(&format!(r#"class="badge {mark}""#)))
+            .map(|(number, _)| number)
+            .collect()
+    };
+    let rows: Vec<(String, String, String)> = table
+        .iter()
+        .flat_map(|(named, target, trusted, accepted, wrong, contested)| {
+            let page = schooled(&made, target);
+            let heading = format!(
+                "{} of 3 schools trusted, {} of 9 statements accepted, {} in a contradiction",
+                trusted.len(),
+                accepted.len(),
+                if wrong.is_empty() {
+                    "none".to_owned()
+                } else {
+                    wrong.len().to_string()
+                }
+            );
+            [
+                compared(
+                    &format!("the schools that the row marks trusted with {named}"),
+                    row(&page)
+                        .into_iter()
+                        .filter(|school| school.trusted)
+                        .map(|school| school.machine)
+                        .collect::<BTreeSet<String>>(),
+                    trusted.clone(),
+                ),
+                compared(&format!("the heading with {named}"), headed(&page), heading),
+                compared(
+                    &format!("the accepted statements with {named}"),
+                    marked(&page, "accepted"),
+                    accepted.clone(),
+                ),
+                compared(
+                    &format!("the statements in a contradiction with {named}"),
+                    marked(&page, "contradiction"),
+                    wrong.clone(),
+                ),
+                compared(
+                    &format!("the contested statements with {named}"),
+                    marked(&page, "contested"),
+                    contested.clone(),
+                ),
+            ]
+        })
+        .collect();
+    let reasons: Vec<String> = statements(&schooled(&made, &table[0].1))
+        .into_iter()
+        .filter(|(number, _)| *number == 4)
+        .flat_map(|(_, item)| {
+            item.split(r#"<p class="why">"#)
+                .skip(1)
+                .filter_map(|rest| rest.split_once("</p>").map(|(why, _)| stripped(why)))
+                .collect::<Vec<String>>()
+        })
+        .collect();
+    let stores: Vec<String> = std::fs::read_dir("../examples")
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().is_dir())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect::<BTreeSet<String>>()
+        .into_iter()
+        .collect();
+    let views: Vec<String> = stores.iter().map(|store| format!("{store}/view")).collect();
+    let args: Vec<&str> = ["wui", "--site", "site"]
+        .into_iter()
+        .chain(
+            stores
+                .iter()
+                .zip(&views)
+                .flat_map(|(store, view)| ["--store", store.as_str(), "--view", view.as_str()]),
+        )
+        .collect();
+    let wrote = ran(&made, "praxis", &args);
+    assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
+    let printed = String::from_utf8(wrote.stdout).unwrap();
+    let read = |file: &Path| {
+        std::fs::read_to_string(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
+    };
+    let site = made.home.join("site");
+    let root = std::fs::canonicalize(site.join("schools").join("schools")).unwrap();
+    let linked = |folder: &Path| -> BTreeSet<PathBuf> {
+        row(&read(&folder.join("index.html")))
+            .into_iter()
+            .flat_map(|school| school.controls)
+            .map(|(_, href)| {
+                std::fs::canonicalize(folder.join(&href))
+                    .unwrap_or_else(|e| panic!("{href} from {}: {e}", folder.display()))
+            })
+            .collect()
+    };
+    let reached: BTreeSet<PathBuf> = std::iter::successors(
+        Some(BTreeSet::from([root.clone()])),
+        |seen: &BTreeSet<PathBuf>| {
+            let next: BTreeSet<PathBuf> = seen
+                .iter()
+                .flat_map(|folder| linked(folder))
+                .chain(seen.iter().cloned())
+                .collect();
+            (next.len() > seen.len()).then_some(next)
+        },
+    )
+    .last()
+    .unwrap_or_default();
+    let trusting: BTreeSet<BTreeSet<String>> = reached
+        .iter()
+        .map(|folder| {
+            row(&read(&folder.join("index.html")))
+                .into_iter()
+                .filter(|school| school.trusted)
+                .map(|school| school.machine)
+                .collect()
+        })
+        .collect();
+    let expected: BTreeSet<BTreeSet<String>> = [
+        held(&[&determinist, &libertarian, &compatibilist]),
+        held(&[&libertarian, &compatibilist]),
+        held(&[&determinist, &compatibilist]),
+        held(&[&determinist, &libertarian]),
+        held(&[&determinist]),
+        held(&[&libertarian]),
+        held(&[&compatibilist]),
+    ]
+    .into_iter()
+    .collect();
+    let count = |store: &str, theme: &str| -> usize {
+        let start = format!("praxis wui: {store} in the theme {theme}: ");
+        printed
+            .lines()
+            .find_map(|line| line.strip_prefix(start.as_str()))
+            .and_then(|rest| rest.strip_suffix(" pages"))
+            .and_then(|count| count.parse().ok())
+            .unwrap_or_else(|| panic!("no count of {store} in the theme {theme}: {printed}"))
+    };
+    let bounded: Vec<(String, String, String)> = stores
+        .iter()
+        .map(|store| {
+            let schools = row(&read(&site.join(store).join("schools").join("index.html"))).len();
+            compared(
+                &format!(
+                    "{store}: at most its pages of the theme raw and two for each of its {schools} schools"
+                ),
+                count(store, "schools") <= count(store, "raw") + 2 * schools,
+                true,
+            )
+        })
+        .collect();
+    let stated: [(&str, usize); 9] = [
+        ("constitution", 103),
+        ("decision", 105),
+        ("dinner", 87),
+        ("fleet", 76),
+        ("picnic", 134),
+        ("schools", 107),
+        ("sudoku", 587),
+        ("tracker", 104),
+        ("weather", 110),
+    ];
+    let differ: Vec<String> = rows
+        .into_iter()
+        .chain([
+            compared(
+                "the lines beside px-4 with hard-determinist alone",
+                reasons,
+                vec!["derived by px-10 from px-1 and px-2".to_owned()],
+            ),
+            compared(
+                "the written pages of argument, and the schools that the row of each marks trusted",
+                (reached.len(), reached.contains(&root), trusting),
+                (7, true, expected),
+            ),
+            compared(
+                "the pages of the theme schools of each store",
+                stated
+                    .iter()
+                    .map(|(store, _)| (*store, count(store, "schools")))
+                    .collect::<Vec<(&str, usize)>>(),
+                stated.to_vec(),
+            ),
+        ])
+        .chain(bounded)
+        .filter(|(_, got, wanted)| got != wanted)
+        .map(|(what, got, wanted)| format!("{what}: the pages show {got}, and docs/32 states {wanted}"))
+        .collect();
+    assert!(
+        differ.is_empty(),
+        "the pages differ from docs/32-schools.md:\n{}",
+        differ.join("\n")
+    );
+}
+
+#[test]
+fn the_machine_libertarian_proves_px_9_and_not_px_1() {
+    let made = scratch(
+        "praxis-schools-libertarian",
+        &std::env::var_os("PATH").unwrap(),
+    );
+    let claims = std::fs::read_to_string("../examples/schools/claims").unwrap();
+    let statement = |number: usize| -> String {
+        claims
+            .lines()
+            .filter(|line| line.starts_with("statement ") || line.starts_with("premises "))
+            .nth(number.saturating_sub(1))
+            .and_then(|line| line.strip_prefix("statement "))
+            .map(str::to_owned)
+            .unwrap_or_else(|| panic!("px-{number} is no statement of the schools"))
+    };
+    let libertarian = std::fs::canonicalize("../examples/schools/machines/libertarian").unwrap();
+    let exit = |stated: &str| -> Option<i32> {
+        let child = Command::new(&libertarian)
+            .current_dir(&made.home)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        std::io::Write::write_all(
+            &mut { child.stdin.as_ref().unwrap() },
+            format!("statement {}\n{stated}", stated.len()).as_bytes(),
+        )
+        .unwrap();
+        child.wait_with_output().unwrap().status.code()
+    };
+    assert_eq!(
+        exit(&statement(9)),
+        Some(0),
+        "libertarian proves px-9, that some persons are morally responsible for some acts"
+    );
+    assert_eq!(
+        exit(&statement(1)),
+        Some(1),
+        "libertarian does not prove px-1, that every event is necessitated by earlier events and the laws of nature"
     );
 }
 
@@ -3441,7 +3873,7 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
         ),
         (
             "/?theme=kanban",
-            "no theme kanban; name one of: raw, tracker, argument, changes, checklist, grid, maps, text",
+            "no theme kanban; name one of: raw, tracker, argument, changes, checklist, grid, maps, text, schools",
         ),
     ]
     .iter()

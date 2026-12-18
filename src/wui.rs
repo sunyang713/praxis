@@ -9,6 +9,7 @@ mod log;
 mod maps;
 mod part;
 mod reading;
+mod schools;
 mod source;
 mod text;
 mod theme;
@@ -143,7 +144,7 @@ const RAW: Theme = Theme {
     page: raw,
 };
 
-const THEMES: [&Theme; 8] = [
+const THEMES: [&Theme; 9] = [
     &RAW,
     &tracker::THEME,
     &argument::THEME,
@@ -152,7 +153,10 @@ const THEMES: [&Theme; 8] = [
     &grid::THEME,
     &maps::THEME,
     &text::THEME,
+    &schools::THEME,
 ];
+
+const QUOTED: [&str; 2] = [text::THEME.name, schools::THEME.name];
 
 fn themed(name: &str) -> Result<&'static Theme, String> {
     THEMES
@@ -1725,6 +1729,11 @@ fn panel(
     }
     let read = &seen.read;
     let trusted = entries(&seen.trusted);
+    let called = if QUOTED.contains(&served.theme.name) {
+        format!("“{}”", part::visible(named_view))
+    } else {
+        part::visible(named_view)
+    };
     let named_views: Vec<(String, BTreeSet<String>)> = crate::named_views(&served.home)
         .into_iter()
         .filter_map(|other| {
@@ -1846,7 +1855,7 @@ fn panel(
     let reset = (unchanged != *toggled).then(|| {
         view! {
             <a class="pill reset" href=part::to(here(&unchanged))>
-                {format!("back to the named view {}", part::visible(named_view))}
+                {format!("back to the named view {called}")}
             </a>
         }
     });
@@ -1932,7 +1941,7 @@ fn panel(
             })
         })
         .collect();
-    let shown = part::visible(named_view);
+    let shown = &called;
     let theme::Vocabulary {
         claim,
         machine,
