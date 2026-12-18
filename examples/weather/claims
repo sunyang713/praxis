@@ -1,0 +1,24 @@
+statement The forecast of Saturday, 19 June 2027, for Highmoor, at row 1, column 1 of the map, is rain.
+statement The forecast of Saturday, 19 June 2027, for Tarn Head, at row 1, column 2 of the map, is rain.
+statement The forecast of Saturday, 19 June 2027, for Black Fell, at row 1, column 3 of the map, is cloud.
+statement The forecast of Saturday, 19 June 2027, for Stonegate, at row 1, column 4 of the map, is cloud.
+statement The forecast of Saturday, 19 June 2027, for Wetherby Ford, at row 2, column 1 of the map, is cloud.
+statement The forecast of Saturday, 19 June 2027, for Millbrook, at row 2, column 2 of the map, is rain.
+statement The forecast of Saturday, 19 June 2027, for Harlow, at row 2, column 3 of the map, is cloud.
+statement The forecast of Saturday, 19 June 2027, for Eastmere, at row 2, column 4 of the map, is sun.
+statement The forecast of Saturday, 19 June 2027, for Port Ansel, at row 3, column 1 of the map, is rain.
+statement The forecast of Saturday, 19 June 2027, for Saltmarsh, at row 3, column 2 of the map, is cloud.
+statement The forecast of Saturday, 19 June 2027, for Gull Point, at row 3, column 3 of the map, is sun.
+statement The forecast of Saturday, 19 June 2027, for Low Sands, at row 3, column 4 of the map, is sun.
+statement The forecast of Saturday, 19 June 2027, for Millbrook, at row 2, column 2 of the map, is cloud.
+statement The forecast of Saturday, 19 June 2027, for Harlow, at row 2, column 3 of the map, is sun.
+statement The forecast of Saturday, 19 June 2027, for Port Ansel, at row 3, column 1 of the map, is cloud.
+statement The forecast of Saturday, 19 June 2027, for Saltmarsh, at row 3, column 2 of the map, is sun.
+premises px-6 px-13
+premises px-7 px-14
+premises px-9 px-15
+premises px-10 px-16
+run machines/hill-office key px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16
+run machines/coast-office other px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16
+run machines/one-sky key px-17 px-18 px-19 px-20
+run machines/one-sky other px-17 px-18 px-19 px-20
