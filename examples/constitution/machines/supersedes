@@ -1,0 +1,29 @@
+#!/usr/bin/env sh
+echo "The later law, by a list: a part of the Constitution and the amendment that superseded or repealed it cannot both be in force." >&2
+exec awk '
+BEGIN {
+  RS = "\001"
+  pair["Article II, section 1, clause 3|Amendment XII"] = 1
+  pair["Article IV, section 2, clause 3|Amendment XIII, section 1"] = 1
+  pair["Article I, section 2, clause 3|Amendment XIV, section 2"] = 1
+  pair["Article I, section 3, clause 1|Amendment XVII"] = 1
+  pair["Article I, section 4, clause 2|Amendment XX, section 2"] = 1
+  pair["Amendment XVIII, section 1|Amendment XXI, section 1"] = 1
+}
+{ s = s $0 }
+END {
+  n = 0
+  while (length(s) > 0) {
+    nl = index(s, "\n")
+    split(substr(s, 1, nl - 1), h, " ")
+    body = substr(s, nl + 1, h[2])
+    s = substr(s, nl + 1 + h[2])
+    if (h[1] != "premise") exit 77
+    p = index(body, " (")
+    if (p == 0) exit 77
+    n++; L[n] = substr(body, 1, p - 1)
+  }
+  if (n != 2) exit 77
+  if ((L[1] "|" L[2]) in pair || (L[2] "|" L[1]) in pair) exit 0
+  exit 1
+}'

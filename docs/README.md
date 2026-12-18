@@ -64,6 +64,8 @@ Each demo is a read-only example store with a theme of the web interface made fo
 
 - 30 [The four first stores](30-four-stores.md): <a href="../stores/dinner/">the dinner</a>, <a href="../stores/tracker/tracker/">the tracker</a>, <a href="../stores/fleet/changes/">the fleet</a>, and <a href="../stores/decision/argument/">the decision</a>, each in one of the four first themes.
 
+- 31 [The Constitution](31-constitution.md): parts of the United States Constitution and the amendments that superseded them, as the text with a slider over the log; <a href="../stores/constitution/text/">the published text</a>.
+
 ## Words
 
 Each word has one meaning on every page, the meaning that [SPEC's terms](../SPEC.md#terms) define.
