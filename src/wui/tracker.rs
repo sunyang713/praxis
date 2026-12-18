@@ -1,7 +1,8 @@
 use super::part::{badge, joined, said, visible};
 use super::tree::{parts, rules};
 use super::{
-    Page, Reply, Served, Theme, Toggled, Word, encode, html, now, parsed, raw, reader, shell, shown,
+    Page, Reply, Served, Theme, Toggled, Word, encode, html, kept, now, parsed, raw, reader, shell,
+    shown, toggles,
 };
 use leptos::prelude::*;
 use praxis_core::{Exit, Type, View};
@@ -759,12 +760,14 @@ fn ticket(scene: &Scene<'_>, name: &str) -> Result<AnyView, Box<dyn Error>> {
 fn sheet(
     served: &Served,
     named_view: &str,
+    toggled: &Toggled,
     class: &str,
     address: &str,
     draw: &dyn Fn(&Scene<'_>) -> Drawn,
 ) -> Reply {
+    let keep = kept(toggled);
     html(
-        now(served, named_view, &Toggled::default()).and_then(|seen| {
+        now(served, named_view, toggled).and_then(|seen| {
             let scene = Scene {
                 read: &seen.read,
                 mine: reader(served).map(|me| me.id.as_str()),
@@ -777,8 +780,8 @@ fn sheet(
                     class,
                     named_view,
                     search: "",
-                    keep: "",
-                    toggled: &Toggled::default(),
+                    keep: &keep,
+                    toggled,
                     title,
                     body: super::focus::beside(
                         view! {
@@ -823,8 +826,9 @@ fn page(served: &Served, target: &str) -> Reply {
     let named_view = param("view")
         .filter(|named| !named.contains('/'))
         .map_or_else(|| shown(&served.view), str::to_owned);
+    let toggled = toggles(&params);
     match path {
-        "/breakdown" => sheet(served, &named_view, "breakdown", path, &|scene| {
+        "/breakdown" => sheet(served, &named_view, &toggled, "breakdown", path, &|scene| {
             Ok(("the breakdown".to_owned(), breakdown(scene)))
         }),
         _ => raw(served, target),

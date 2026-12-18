@@ -1,5 +1,6 @@
+use std::collections::BTreeSet;
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 struct Scratch {
@@ -858,6 +859,16 @@ fn a_themes_sheet_arranges_and_declares_no_type_colour_or_line() {
         tracker.contains(".glossary") && !tracker.contains(".branch"),
         "the tracker's sheet arranges the tracker's own parts, and no rendering that every theme draws: {tracker}"
     );
+    let checklist = sheet(page(&made, "/?theme=checklist"));
+    assert_eq!(
+        arranged(&checklist),
+        Ok(""),
+        "the checklist's sheet is in the language of arrangement"
+    );
+    assert!(
+        checklist.contains(".checklist") && !checklist.contains(".branch"),
+        "the checklist's sheet arranges the checklist's own parts, and no rendering that every theme draws: {checklist}"
+    );
     assert_eq!(
         sheet(page(&made, "/")),
         "",
@@ -909,6 +920,247 @@ fn a_themes_sheet_arranges_and_declares_no_type_colour_or_line() {
     .iter()
     .for_each(|taken| {
         assert_eq!(arranged(taken), Ok(""), "{taken}");
+    });
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Marks {
+    checked: BTreeSet<u32>,
+    unchecked: BTreeSet<u32>,
+    struck: BTreeSet<u32>,
+    clashing: BTreeSet<u32>,
+}
+
+fn items(page: &str) -> Vec<(u32, &str)> {
+    page.split_once(r#"class="nots entries""#)
+        .and_then(|(_, rest)| rest.split_once("</ul>"))
+        .map(|(list, _)| list)
+        .unwrap_or_else(|| panic!("no list of items in {page}"))
+        .split("<li ")
+        .skip(1)
+        .map(|item| {
+            let number = item
+                .split_once(">px-")
+                .and_then(|(_, rest)| rest.split_once('<'))
+                .and_then(|(number, _)| number.parse().ok())
+                .unwrap_or_else(|| panic!("no number in the item {item}"));
+            (number, item)
+        })
+        .collect()
+}
+
+fn numbered(page: &str, mark: &str) -> BTreeSet<u32> {
+    items(page)
+        .into_iter()
+        .filter(|(_, item)| item.contains(mark))
+        .map(|(number, _)| number)
+        .collect()
+}
+
+fn marks(page: &str) -> Marks {
+    Marks {
+        checked: numbered(page, r#"class="member on""#),
+        unchecked: numbered(page, r#"class="member off open""#),
+        struck: numbered(page, "<s>"),
+        clashing: numbered(page, "badge contradiction"),
+    }
+}
+
+fn control(page: &str, number: u32) -> String {
+    items(page)
+        .into_iter()
+        .find(|(found, _)| *found == number)
+        .and_then(|(_, item)| {
+            item.split("<a ")
+                .find(|tag| {
+                    tag.split_once('>').is_some_and(|(attributes, _)| {
+                        attributes.contains(r#"class="pill flip""#)
+                    })
+                })
+                .and_then(|tag| tag.split_once(r#"href=""#))
+                .and_then(|(_, rest)| rest.split_once('"'))
+                .map(|(href, _)| href.replace("&amp;", "&"))
+        })
+        .unwrap_or_else(|| panic!("no control on px-{number} in {page}"))
+}
+
+#[test]
+fn the_checklist_shows_each_view_of_the_picnic_by_its_own_marks() {
+    let made = scratch("praxis-wui-picnic", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let shown = |target: &str| {
+        let printed = ran(
+            &made,
+            "praxis",
+            &[
+                "wui",
+                "--store",
+                "picnic",
+                "--view",
+                "picnic/view",
+                "--page",
+                target,
+            ],
+        );
+        assert!(printed.status.success(), "--page {target}: {printed:?}");
+        String::from_utf8(printed.stdout).unwrap()
+    };
+    let of = |numbers: &[u32]| numbers.iter().copied().collect::<BTreeSet<u32>>();
+    let but = |numbers: &[u32]| {
+        (1..=17)
+            .filter(|number| !numbers.contains(number))
+            .collect::<BTreeSet<u32>>()
+    };
+    let rows = [
+        (
+            "the view's file, which sets px-2 aside",
+            Marks {
+                checked: but(&[2, 4, 6, 8]),
+                unchecked: of(&[2, 4, 6, 8]),
+                struck: of(&[2]),
+                clashing: of(&[]),
+            },
+        ),
+        (
+            "px-2 restored",
+            Marks {
+                checked: but(&[]),
+                unchecked: of(&[]),
+                struck: of(&[]),
+                clashing: of(&[2, 9]),
+            },
+        ),
+        (
+            "px-2 restored and px-9 set aside",
+            Marks {
+                checked: but(&[9, 11, 13, 15]),
+                unchecked: of(&[9, 11, 13, 15]),
+                struck: of(&[9]),
+                clashing: of(&[]),
+            },
+        ),
+        (
+            "px-2 and px-9 set aside",
+            Marks {
+                checked: of(&[1, 3, 5, 7, 10, 12, 14, 17]),
+                unchecked: but(&[1, 3, 5, 7, 10, 12, 14, 17]),
+                struck: of(&[2, 9]),
+                clashing: of(&[]),
+            },
+        ),
+    ];
+    let first = shown("/?theme=checklist");
+    let second = shown(&control(&first, 2));
+    let third = shown(&control(&second, 9));
+    let fourth = shown(&control(&first, 9));
+    [&first, &second, &third, &fourth]
+        .iter()
+        .zip(&rows)
+        .for_each(|(page, (row, expected))| {
+            assert_eq!(
+                &marks(page),
+                expected,
+                "the checklist of {row} marks the row of the table: {page}"
+            );
+        });
+    assert!(
+        control(&first, 2).contains("restore=px-2") && second.contains("view changed"),
+        "the control of px-2 restores it in the address alone, and the row of named views shows the change: {second}"
+    );
+    assert!(
+        first.contains("13 of 17 items checked")
+            && !first.contains(r#"class="tally""#)
+            && second.contains("17 of 17 items checked")
+            && second.contains("4 newly checked")
+            && second.contains("2 newly in a clash")
+            && second.contains(r#"class="pill reset""#),
+        "the heading counts the checked items, and a changed page lists what the change made better and worse: {second}"
+    );
+    assert!(
+        items(&second).iter().any(|(number, item)| *number == 4
+            && item.contains("follows from")
+            && item.contains(">px-2</a>")),
+        "a derived item names the items that it is derived from: {second}"
+    );
+    let stores = ["decision", "dinner", "fleet", "picnic", "tracker"];
+    let views: Vec<String> = stores.iter().map(|store| format!("{store}/view")).collect();
+    let args: Vec<&str> = ["wui", "--site", "site"]
+        .into_iter()
+        .chain(
+            stores
+                .iter()
+                .zip(&views)
+                .flat_map(|(store, view)| ["--store", *store, "--view", view.as_str()]),
+        )
+        .collect();
+    let wrote = ran(&made, "praxis", &args);
+    assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
+    let printed = String::from_utf8(wrote.stdout).unwrap();
+    let read = |folder: &Path| {
+        std::fs::read_to_string(folder.join("index.html"))
+            .unwrap_or_else(|e| panic!("{}: {e}", folder.display()))
+    };
+    let root = made.home.join("site").join("picnic").join("checklist");
+    let first = read(&root);
+    let second_at = root.join(control(&first, 2));
+    let second = read(&second_at);
+    let third_at = second_at.join(control(&second, 9));
+    let third = read(&third_at);
+    let fourth_at = root.join(control(&first, 9));
+    let fourth = read(&fourth_at);
+    [&first, &second, &third, &fourth]
+        .iter()
+        .zip(&rows)
+        .for_each(|(page, (row, expected))| {
+            assert_eq!(
+                &marks(page),
+                expected,
+                "the written checklist of {row} marks the row of the table: {page}"
+            );
+        });
+    assert!(
+        numbered(&first, r#"class="pill flip""#).len() == 17
+            && numbered(&second, r#"class="pill flip""#).len() == 17
+            && numbered(&third, r#"class="pill flip""#) == of(&[2, 9]),
+        "a written page draws a control on each item within two changes of the view's file, and none that makes a third change: {third}"
+    );
+    [2, 9].iter().for_each(|number| {
+        let to = third_at.join(control(&third, *number));
+        assert!(
+            to.join("index.html").is_file(),
+            "the control of px-{number} on a written page leads to a written page: {}",
+            to.display()
+        );
+    });
+    let pane = |folder: &Path, page: &str| {
+        page.split_once(r#"data-pane=""#)
+            .and_then(|(_, rest)| rest.split_once('"'))
+            .map(|(base, _)| read(&folder.join(base).join("px-2")))
+            .unwrap_or_else(|| panic!("no folder of panes in {page}"))
+    };
+    assert!(
+        pane(&root, &first).contains("Crossed out") && pane(&second_at, &second).contains("Clashing"),
+        "each written page has the panes of its own view"
+    );
+    let count = |store: &str, theme: &str| -> usize {
+        let start = format!("praxis wui: {store} in the theme {theme}: ");
+        printed
+            .lines()
+            .find_map(|line| line.strip_prefix(start.as_str()))
+            .and_then(|rest| rest.strip_suffix(" pages"))
+            .and_then(|count| count.parse().ok())
+            .unwrap_or_else(|| panic!("no count of {store} in the theme {theme}: {printed}"))
+    };
+    stores.iter().for_each(|store| {
+        let folder = made.home.join("site").join(store).join("checklist");
+        let n = items(&read(&folder)).len();
+        let panes = std::fs::read_dir(folder.join("pane")).map_or(0, Iterator::count);
+        let addresses = 1 + n + n * (n - 1) / 2;
+        let written = count(store, "checklist");
+        assert!(
+            written > addresses && written <= addresses * (panes + 1) + count(store, "raw"),
+            "{store}: the site holds the checklist at {addresses} addresses, in {written} pages: {printed}"
+        );
     });
 }
 
@@ -1266,7 +1518,7 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
         ),
         (
             "/?theme=kanban",
-            "no theme kanban; name one of: raw, tracker, argument, changes",
+            "no theme kanban; name one of: raw, tracker, argument, changes, checklist",
         ),
     ]
     .iter()

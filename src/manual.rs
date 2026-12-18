@@ -46,7 +46,10 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
          the claim in focus in full, with its state, the claims linked to it, its machines, and \
          its history, and the page's address names the claim as focus=NAME. A choice of another \
          rendering, theme, or named view keeps the focus, and a choice of another store drops \
-         it. The claims' page lists the claims without premises that the named view does not \
+         it. A page's address also changes the named view on that page alone: aside=px-2,px-9 \
+         sets claims aside, restore= restores them, goal= adds goals, and ungoal= removes them, \
+         and the row of named views then shows view changed. The claims' page lists the claims \
+         without premises that the named view does not \
          set aside, counts the claims in each state, such as accepted and contested, and has a \
          search box that takes text or a query. Every claim has one place on the map, set by its \
          premises and conclusions alone, so its place is the same in every named view and \

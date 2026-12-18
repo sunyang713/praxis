@@ -1,6 +1,7 @@
 mod argument;
 mod canvas;
 mod changes;
+mod checklist;
 mod focus;
 mod levels;
 mod log;
@@ -139,7 +140,13 @@ const RAW: Theme = Theme {
     page: raw,
 };
 
-const THEMES: [&Theme; 4] = [&RAW, &tracker::THEME, &argument::THEME, &changes::THEME];
+const THEMES: [&Theme; 5] = [
+    &RAW,
+    &tracker::THEME,
+    &argument::THEME,
+    &changes::THEME,
+    &checklist::THEME,
+];
 
 fn themed(name: &str) -> Result<&'static Theme, String> {
     THEMES
@@ -216,6 +223,10 @@ struct Options {
 struct Toggled {
     drop: BTreeSet<String>,
     add: BTreeSet<String>,
+    aside: BTreeSet<String>,
+    restore: BTreeSet<String>,
+    goal: BTreeSet<String>,
+    ungoal: BTreeSet<String>,
 }
 
 struct Seen {
@@ -648,7 +659,10 @@ fn crawl(
     let shelved = shelf(served.theme);
     let found = todo
         .iter()
-        .map(|request| {
+        .map(|request| (part::shift(request), request))
+        .collect::<BTreeSet<(String, &String)>>()
+        .into_iter()
+        .map(|(shift, request)| {
             let (found, heard) = channel();
             let (_, folders) = part::filed(request);
             let still = part::Still {
@@ -656,6 +670,7 @@ fn crawl(
                 label: label.to_owned(),
                 stores: Arc::clone(stores),
                 shelf: shelved.clone(),
+                shift,
             };
             match drawn(
                 served,
@@ -838,21 +853,10 @@ fn raw(served: &Served, target: &str) -> Reply {
             .find(|(named, _)| named == name)
             .map(|(_, value)| value.clone())
     };
-    let listed = |name: &str| -> BTreeSet<String> {
-        param(name)
-            .unwrap_or_default()
-            .split(',')
-            .filter(|entry| !entry.is_empty())
-            .map(str::to_owned)
-            .collect()
-    };
     let named_view = param("view")
         .filter(|named| !named.contains('/'))
         .unwrap_or_else(|| shown(&served.view));
-    let toggled = Toggled {
-        drop: listed("drop"),
-        add: listed("add"),
-    };
+    let toggled = toggles(&params);
     let keep = kept(&toggled);
     let focus = param("focus").filter(|focus| !focus.is_empty());
     let scene = focus::Scene {
@@ -1395,9 +1399,41 @@ fn entries(trusted: &crate::Trusted) -> BTreeSet<String> {
         .collect()
 }
 
+fn parameters(toggled: &Toggled) -> [(&'static str, &BTreeSet<String>); 6] {
+    [
+        ("drop", &toggled.drop),
+        ("add", &toggled.add),
+        ("aside", &toggled.aside),
+        ("restore", &toggled.restore),
+        ("goal", &toggled.goal),
+        ("ungoal", &toggled.ungoal),
+    ]
+}
+
+fn toggles(params: &[(String, String)]) -> Toggled {
+    let listed = |name: &str| -> BTreeSet<String> {
+        params
+            .iter()
+            .find(|(named, _)| named == name)
+            .map_or("", |(_, value)| value.as_str())
+            .split(',')
+            .filter(|entry| !entry.is_empty())
+            .map(str::to_owned)
+            .collect()
+    };
+    Toggled {
+        drop: listed("drop"),
+        add: listed("add"),
+        aside: listed("aside"),
+        restore: listed("restore"),
+        goal: listed("goal"),
+        ungoal: listed("ungoal"),
+    }
+}
+
 fn kept(toggled: &Toggled) -> String {
-    [("drop", &toggled.drop), ("add", &toggled.add)]
-        .iter()
+    parameters(toggled)
+        .into_iter()
         .filter(|(_, set)| !set.is_empty())
         .map(|(name, set)| {
             format!(
@@ -1502,6 +1538,7 @@ fn folded(
                 &tracker::SETS[..],
                 &argument::SETS[..],
                 &changes::SETS[..],
+                &checklist::SETS[..],
             ]
             .into_iter()
             .try_fold(
@@ -1534,7 +1571,9 @@ fn now(served: &Served, named_view: &str, toggled: &Toggled) -> Result<Seen, Box
     } else {
         named_view
     };
-    let trusted = crate::trusted(&served.home, source, &served.me)?;
+    let named = crate::trusted(&served.home, source, &served.me)?;
+    let unshifted = folded(served, &store, &at, &named)?;
+    let trusted = shifted(&unshifted, &named, toggled)?;
     let changed = crate::joined(
         &crate::parted(&trusted, &members(&toggled.drop)),
         &members(&toggled.add),
@@ -1551,6 +1590,31 @@ fn now(served: &Served, named_view: &str, toggled: &Toggled) -> Result<Seen, Box
         trusted,
         last: tip(&at),
     })
+}
+
+fn shifted(
+    read: &View,
+    trusted: &crate::Trusted,
+    toggled: &Toggled,
+) -> Result<crate::Trusted, String> {
+    let claims = |names: &BTreeSet<String>| -> Result<BTreeSet<String>, String> {
+        names.iter().map(|name| crate::named(read, name)).collect()
+    };
+    Ok(crate::joined(
+        &crate::parted(
+            trusted,
+            &crate::Trusted {
+                aside: claims(&toggled.restore)?,
+                goals: claims(&toggled.ungoal)?,
+                ..crate::Trusted::default()
+            },
+        ),
+        &crate::Trusted {
+            aside: claims(&toggled.aside)?,
+            goals: claims(&toggled.goal)?,
+            ..crate::Trusted::default()
+        },
+    ))
 }
 
 fn changes(seen: &Seen) -> Vec<(Change, Worse)> {
@@ -1659,12 +1723,12 @@ fn panel(
             let next = if trusted.contains(*entry) {
                 Toggled {
                     drop: flipped(&toggled.drop),
-                    add: toggled.add.clone(),
+                    ..toggled.clone()
                 }
             } else {
                 Toggled {
-                    drop: toggled.drop.clone(),
                     add: flipped(&toggled.add),
+                    ..toggled.clone()
                 }
             };
             let href = here(&next);
@@ -1721,6 +1785,7 @@ fn panel(
             let href = here(&Toggled {
                 drop: BTreeSet::new(),
                 add: added,
+                ..toggled.clone()
             });
             view! {
                 <a class="pill" href=part::to(href)>
@@ -1730,9 +1795,14 @@ fn panel(
             .into_any()
         })
         .collect();
-    let reset = (*toggled != Toggled::default()).then(|| {
+    let unchanged = Toggled {
+        drop: BTreeSet::new(),
+        add: BTreeSet::new(),
+        ..toggled.clone()
+    };
+    let reset = (unchanged != *toggled).then(|| {
         view! {
-            <a class="pill reset" href=part::to(here(&Toggled::default()))>
+            <a class="pill reset" href=part::to(here(&unchanged))>
                 {format!("back to the named view {}", part::visible(named_view))}
             </a>
         }
@@ -1839,7 +1909,7 @@ fn panel(
             )
         }
     };
-    let changed = *toggled != Toggled::default();
+    let changed = unchanged != *toggled;
     view! {
         <details class="trustbox" open=changed>
             <summary>
@@ -2229,14 +2299,32 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
             )
         })
         .collect();
-    let changed = (*page.toggled != Toggled::default()).then(|| {
+    let changed = (!page.toggled.drop.is_empty() || !page.toggled.add.is_empty()).then(|| {
         view! {
             <span class="changed" title="the pages trust a changed set of machines and keys">
                 "trust changed"
             </span>
         }
     });
-    let hidden: Vec<AnyView> = [("drop", &page.toggled.drop), ("add", &page.toggled.add)]
+    let moved = [
+        &page.toggled.aside,
+        &page.toggled.restore,
+        &page.toggled.goal,
+        &page.toggled.ungoal,
+    ]
+    .iter()
+    .any(|set| !set.is_empty())
+    .then(|| {
+        view! {
+            <span
+                class="changed"
+                title="the pages set claims aside, restore them, or change the goals of the named view"
+            >
+                "view changed"
+            </span>
+        }
+    });
+    let hidden: Vec<AnyView> = parameters(page.toggled)
         .into_iter()
         .filter(|(_, set)| !set.is_empty())
         .map(|(name, set)| {
@@ -2398,7 +2486,11 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
             {choice(
                 "choice named-views",
                 "named view",
-                named_views.into_iter().chain(changed.map(IntoAny::into_any)).collect(),
+                named_views
+                    .into_iter()
+                    .chain(changed.map(IntoAny::into_any))
+                    .chain(moved.map(IntoAny::into_any))
+                    .collect(),
             )}
             "\n"
             <form class="search" action="/" method="get">

@@ -1,6 +1,6 @@
 # The web interface
 
-`praxis wui` serves a store to a web browser on this computer, and only reads: it writes no action to the log and changes no named view. Each page reads the store in one named view, and a change of trust that you make on a page lasts only in that page's address. The pages are a list of claims, a map of the whole graph through the log's history, a board of the work, the sources and their propositions, and the counts of a level. Every page but the last has two panes: its own drawing of the claims on the left, and on the right the claim in focus, in full. In the theme `tracker`, chosen at the top of each page, the same pages are a tracker's, in a tracker's words, each beside the ticket in focus. Each page reads the store again within a second of a change.
+`praxis wui` serves a store to a web browser on this computer, and only reads: it writes no action to the log and changes no named view. Each page reads the store in one named view, and a change of trust, of the claims set aside, or of the goals that you make on a page lasts only in that page's address. The pages are a list of claims, a map of the whole graph through the log's history, a board of the work, the sources and their propositions, and the counts of a level. Every page but the last has two panes: its own drawing of the claims on the left, and on the right the claim in focus, in full. In the theme `tracker`, chosen at the top of each page, the same pages are a tracker's, in a tracker's words, each beside the ticket in focus. Each page reads the store again within a second of a change.
 
 The header of every page links to the six renderings: the list, the sources, the graph, the board, the breakdown, and the levels. The list is the page of claims, and the board is the page of the work. A click on a claim stays on its page and puts the focus on the claim. Three links lead from one page to another:
 
@@ -44,7 +44,7 @@ praxis wui --site site --store ~/project --view ~/project/view --store ~/samples
 
 Without `--view FILE`, with a `--view NAME`, or with a FILE that does not exist, `praxis wui --site` writes nothing and exits 1.
 
-`praxis wui` prints one line for each store, such as `praxis wui: tracker: 61 pages`, and writes these files:
+`praxis wui` prints one line for each store in each theme, such as `praxis wui: tracker in the theme tracker: 70 pages`, and writes these files:
 
 - `site/index.html` lists the stores. Its `Praxis` link leads to the folder that contains `site`, so a larger site that contains `site` as a folder is one step away.
 - `site/project/` and `site/tracker/` each contain one store's pages: the claims, the sources, the graph, the work, and a page for each source and each query that a page links to. The folder `pane/` in each contains one file for each claim, the claim in full, which every page shows in its right pane when its address names the claim, as in `log/?focus=px-3`.
@@ -53,6 +53,8 @@ Without `--view FILE`, with a `--view NAME`, or with a FILE that does not exist,
 Each page names its store by the store's folder name. Two stores whose folders have one name are each named by the shortest end of the path that tells them apart, such as `work/tracker` and `samples/tracker`, and the site's folder for such a store has `_2f` in place of the `/`. Every link in a page is relative, so the site works at any address. To add a store, add a `--store` and run the command again; to update the site after a store changes, run the same command again. A run replaces a `site` that an earlier run wrote, and refuses a folder that it did not write.
 
 The pages of a static site have no search box, no row of named views, no panel of trust, no levels, and no step through the log, and they mark nothing as yours. Each store is written in every theme: its folder holds the raw pages, and a folder inside it for each other theme, such as `tracker/`, holds that theme's pages. The row of themes links one to the other.
+
+The theme `checklist` is written with its controls. Its folder holds the checklist in the view's file and the checklist at each address that its controls reach within two changes of the view's file, each change one item crossed out or restored: `restore/px-2/` restores px-2, and `aside/px-9/restore/px-2/` restores px-2 and crosses out px-9. Each such address has its own folder `pane/`, with a pane of each claim in that address's view, and its page draws no control that would make a third change. A store of n items has 1 + n + n(n − 1)/2 such addresses: the picnic, with 17 items and 26 claims, has 154, and its checklist is 4,214 pages. A link from such a page to another rendering, theme, or store, or to a query, leads to that page in the view's file.
 
 In a clone of Praxis's own repository, `make site` writes `target/site`: these documents as pages under `docs/`, the specification under `SPEC/`, and the example stores under `stores/`, each store in its own view. The program `site` in the folder `site/` renders each markdown file. The script `examples/make FOLDER` writes each folder `examples/NAME` as the store `FOLDER/NAME`, with the store's view's file `FOLDER/NAME/view` beside it, and makes the two keys that sign the stores' actions, `FOLDER/key` and `FOLDER/other`. Each view trusts its store's machines and both keys. The script runs the `praxis` that `PATH` finds, and `make site` runs it into `target/examples` with the `praxis` that it built:
 
@@ -69,17 +71,17 @@ Every page has the same header. It has a row of choices for each of four things,
 | Row | Its choices | In a page's address |
 |---|---|---|
 | store | Each store that the command names | `store=NAME`, the store's folder name, or the shortest end of its path that tells it from another store of that name |
-| theme | `raw`, `tracker`, `argument`, and `changes` | `theme=NAME` |
+| theme | `raw`, `tracker`, `argument`, `changes`, and `checklist` | `theme=NAME` |
 | rendering | The list `/`, the sources `/source`, the graph `/log`, the board `/work`, the breakdown `/breakdown`, and the levels `/levels`, each drawn by every theme | The path, such as `/work` |
 | named view | The files in `~/.config/praxis/views/`, and `default` | `view=NAME` |
 
 - A page whose address names no store shows the first one, and a page whose address names no theme shows the theme `raw`.
 - When the command names one store, the header shows the store's folder in place of the row.
-- The store, the theme, and the rendering are independent: any three make a page. A choice of another store keeps the theme and the rendering, and a choice of another theme keeps the store, the rendering, and the trust that you changed.
+- The store, the theme, and the rendering are independent: any three make a page. A choice of another store keeps the theme and the rendering, and a choice of another theme keeps the store, the rendering, and the trust, the claims set aside, and the goals that the address changes.
 - A choice of another store keeps a named view that you chose in the row of named views, and otherwise shows that store in the view that `--view` gave it.
 - A choice of another theme, rendering, or named view keeps [the focus](#the-focus), and a choice of another store drops it, since a claim's number is one store's own.
 - A choice in a row loads a whole page. A click on a claim changes the right pane in place.
-- A page whose trust you changed shows "trust changed" in the row of named views.
+- A page whose trust you changed shows "trust changed" in the row of named views, and a page whose address changes the claims set aside or the goals shows "view changed".
 - Type in the search box to find claims by their words. The box shows up to 8 claims as you type; press `↑` and `↓` to choose one, `Enter` to open it, and `Esc` to clear the box. Press `/` on any page to move to the search box.
 
 ## The focus
@@ -138,7 +140,20 @@ The levels page, `/levels`, counts for each chosen level k the sets of k claims 
 
 ## Trust on one page
 
-The trust panel, on the claims page and on the graph page, lists each machine and each key that the named view, another named view, or the log names. Click one to trust it or stop trusting it on this page: the address records the change, as `add=` and `drop=`, and the named view's file stays as it was. The panel then lists the claims that the change made accepted, not accepted, in a contradiction, or out of one, with the cause of each. Click a button with `+` and another named view's name to add that view's members, or "back to the named view" to remove every change. To change a named view itself, run `praxis trust`, or press `T` in [the terminal interface](22-terminal-interface.md#writing-from-the-interface).
+The trust panel, on the claims page and on the graph page, lists each machine and each key that the named view, another named view, or the log names. Click one to trust it or stop trusting it on this page: the address records the change, as `add=` and `drop=`, and the named view's file stays as it was. The panel then lists the claims that the change of trust made accepted, not accepted, in a contradiction, or out of one, against the same address with the named view's trust, with the cause of each. Click a button with `+` and another named view's name to add that view's members, or "back to the named view" to remove every change of trust. To change a named view itself, run `praxis trust`, or press `T` in [the terminal interface](22-terminal-interface.md#writing-from-the-interface).
+
+## Claims set aside and goals on one page
+
+A page's address names a change to the claims that the named view sets aside and to its goals, in the form of the trust panel's `add=` and `drop=`: one parameter adds claims to the named view's set, and one removes claims from it. Each takes a list of claims by number, joined by commas, such as `aside=px-9,px-11`.
+
+| Parameter | Change on the page | The same change to the named view's file |
+|---|---|---|
+| `aside=` | Sets the claims aside | `praxis aside <claim>...` |
+| `restore=` | Restores claims that the named view sets aside | `praxis aside --remove <claim>...` |
+| `goal=` | Adds the claims to the goals | `praxis goal <claim>...` |
+| `ungoal=` | Removes the claims from the goals | `praxis goal --remove <claim>...` |
+
+The MCP server's tool `trust` names the first two changes `aside` and `restore`. The parameters hold on every page of every theme: the drawings, the counts, the pane, and the trust panel read the changed view. A choice of another theme, rendering, or focus keeps them, as it keeps `add=` and `drop=`, and a choice of another store or named view drops both; the levels page, which reads no acceptance, keeps neither. The row of named views shows "view changed", and the named view's file stays as it was. [The checklist](#the-checklist) draws a link on each item that sets the item aside or restores it.
 
 ## Moving through time
 
@@ -176,17 +191,17 @@ On the map, a claim's state colors its lines and its badge, and a claim with pre
 
 ## Themes
 
-A theme shows a store in the renderings and the words of one kind of use. The themes are `raw`, the pages that this document describes first, `tracker`, `argument`, and `changes`. The header's row of themes changes the theme with one click, and an address names its theme as `theme=NAME`. A theme chooses which renderings exist, what each lists, and how each is arranged. The type, the spacing, the lines, and the colours are the web interface's own in every theme, and each colour keeps its meaning. A store has no theme of its own: the same store is served in any theme.
+A theme shows a store in the renderings and the words of one kind of use. The themes are `raw`, the pages that this document describes first, `tracker`, `argument`, `changes`, and `checklist`. The header's row of themes changes the theme with one click, and an address names its theme as `theme=NAME`. A theme chooses which renderings exist, what each lists, and how each is arranged. The type, the spacing, the lines, and the colours are the web interface's own in every theme, and each colour keeps its meaning. A store has no theme of its own: the same store is served in any theme.
 
 Each page of a theme ends with a list of the theme's words. The list shows, for each word, the word of [SPEC](../SPEC.md#terms) or the set that it stands for, and for a set, the query that defines it. Each theme has its own word for each of the named view's choices and for the sets of the work:
 
-| SPEC's word | raw | tracker | argument | changes |
-|---|---|---|---|---|
-| Set aside | set aside | closed | struck | dropped |
-| Goals | goals | milestones | theses | targets |
-| Needed | needed | in scope | at issue | in scope |
-| Work left | work left | backlog | unresolved | to check |
-| Machine order | machine order | assignee order | order of reviewers | check order |
+| SPEC's word | raw | tracker | argument | changes | checklist |
+|---|---|---|---|---|---|
+| Set aside | set aside | closed | struck | dropped | crossed out |
+| Goals | goals | milestones | theses | targets | aims |
+| Needed | needed | in scope | at issue | in scope | required |
+| Work left | work left | backlog | unresolved | to check | outstanding |
+| Machine order | machine order | assignee order | order of reviewers | check order | checker order |
 
 ### The tracker
 
@@ -292,6 +307,53 @@ The board, `/work`, sorts each item into one of five lanes:
 | Dropped | Set aside |
 
 The pane shows the item in focus with the items that it is built from and that it goes into, the conflict checks that name it, its checks, what it still needs before it is verified, and its history.
+
+### The checklist
+
+To read a store as a checklist, choose the theme `checklist` at the top of a page. An item is a claim without premises, and an item is checked when it is accepted. The theme was made for [the picnic](27-picnic.md), and it serves any store.
+
+| The checklist's word | In Praxis |
+|---|---|
+| Item | A claim without premises |
+| Condition | A premise |
+| Rule | A claim with premises and a conclusion |
+| Exclusion | A NOT |
+| Checker | A machine |
+| Ticked | An `accept`: a checker proved the item |
+| Did not tick | A `reject`: a checker did not prove the item |
+| Mark | A `sign` |
+| Checked | Accepted |
+| Clash | A contradiction |
+| Disputed | Contested |
+| Crossed out | Set aside |
+| Aims | Goals |
+| Required | Needed by the goals |
+| Outstanding | Work left |
+| Checker order | Machine order |
+
+The list, `/`, is the checklist. Its heading counts the checked items of all items, such as "13 of 17 items checked". The aims come first, each with its state, and then every item in creation order, the items that the view sets aside among them. Each item has a box, its number, and its statement:
+
+| Mark | Meaning |
+|---|---|
+| A checked box | The item is accepted |
+| An empty box and gray words | The item is not accepted |
+| Struck-through words | The view sets the item aside |
+| ! clashing | The item is in a contradiction, in the colour of a contradiction |
+| ± disputed | The item is contested, in the colour of a contested claim |
+| A line "follows from" | The item is derived: the line names the conditions of each rule that derives it, each a link that puts the focus on that item |
+
+Each item has one control, a link: "cross out" on an item that the view does not set aside, and "restore" on an item that it does. The link changes `aside=` or `restore=` in the page's address and keeps the rest of the address: the trust, the goals, the focus, the named view, and the store stay the header's, the trust panel's, and the pane's. On a page whose address crosses out or restores an item, a summary under the heading lists what that change makes worse and better against the same address without it, from the core's `diff` in both directions: the items no longer checked, newly in a clash, newly checked, and no longer in a clash. A link under the summary returns to the address without the change. The checklist holds no state of its own and reads no statement's words: what it draws is a function of the view alone.
+
+The board, `/work`, sorts each item into one of four lanes, and each lane is a set of the view:
+
+| Lane | The items in it |
+|---|---|
+| Unchecked | Neither checked nor crossed out |
+| Checked | Checked, and in no clash |
+| Clashing | Checked, and in a clash |
+| Crossed out | Set aside |
+
+The graph draws each item as the board's card, with a line from each condition to the item that its rule concludes, as the tracker's graph does. The breakdown, the sources, the levels, and a search or a query are the pages of the theme `raw`, in the checklist's words. The pane shows the item in focus with the rules that conclude it, the rules that it is a condition of, the exclusions that name it, its checkers, and its history.
 
 ## When the store changes
 

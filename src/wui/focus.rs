@@ -1,5 +1,5 @@
 use super::encode;
-use super::part::{Still, Up, badge, joined, said, to, visible};
+use super::part::{Still, Up, badge, filed, joined, said, to, visible};
 use leptos::prelude::*;
 use praxis_core::{Term, View, query};
 use std::collections::BTreeSet;
@@ -33,7 +33,7 @@ pub fn on(label: &str) -> String {
     match use_context::<Still>() {
         Some(still) => still
             .found
-            .send(format!("/pane/{focus}"))
+            .send(format!("/pane/{focus}{}", still.shift))
             .map_or_else(|e| e.to_string(), |()| format!("?focus={focus}")),
         None => match use_context::<Here>() {
             Some(Here(rest)) if !rest.is_empty() => format!("?{rest}&focus={focus}"),
@@ -59,9 +59,14 @@ pub fn beside(
 ) -> AnyView {
     let base = use_context::<Still>().map_or_else(
         || "/pane/".to_owned(),
-        |_| {
+        |still| {
+            let room: String = filed(&format!("/{}", still.shift))
+                .1
+                .iter()
+                .map(|folder| format!("{folder}/"))
+                .collect();
             format!(
-                "{}pane/",
+                "{}{room}pane/",
                 use_context::<Up>().map_or_else(String::new, |up| up.0)
             )
         },

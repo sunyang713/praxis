@@ -56,7 +56,7 @@ A strategy is a program that decides which claims to write. The claims that it w
 
 Each demo is a read-only example store with a theme of the web interface made for it.
 
-- 27 [The picnic](27-picnic.md): a plan that depends on the weather, and a correction of the forecast, as a checklist.
+- 27 [The picnic](27-picnic.md): a plan that depends on the weather, and a correction of the forecast, as a checklist; <a href="../stores/picnic/checklist/">the published checklist</a>.
 
 ## Words
 

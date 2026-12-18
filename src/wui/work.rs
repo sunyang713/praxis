@@ -164,6 +164,7 @@ pub fn page(
                 .chain(&super::tracker::SETS)
                 .chain(&super::argument::SETS)
                 .chain(&super::changes::SETS)
+                .chain(&super::checklist::SETS)
                 .find(|(name, _)| *name == lane.set)
                 .map_or("", |(_, term)| term);
             view! {

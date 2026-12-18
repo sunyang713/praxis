@@ -75,6 +75,7 @@ pub struct Still {
     pub label: String,
     pub stores: std::sync::Arc<Vec<(String, String)>>,
     pub shelf: String,
+    pub shift: String,
 }
 
 #[derive(Clone)]
@@ -125,14 +126,44 @@ pub fn asked(target: &str, name: &str) -> Option<String> {
         .map(|(_, value)| super::decode(value))
 }
 
+const SHIFTS: [&str; 4] = ["aside", "restore", "goal", "ungoal"];
+
+fn moved(target: &str) -> Vec<(&'static str, String)> {
+    SHIFTS
+        .iter()
+        .filter_map(|name| {
+            asked(target, name)
+                .filter(|value| !value.is_empty())
+                .map(|value| (*name, value))
+        })
+        .collect()
+}
+
+pub fn shift(target: &str) -> String {
+    let pairs: Vec<String> = moved(target)
+        .iter()
+        .map(|(name, value)| format!("{name}={}", super::encode(value)))
+        .collect();
+    if pairs.is_empty() {
+        String::new()
+    } else {
+        format!("?{}", pairs.join("&"))
+    }
+}
+
 pub fn filed(target: &str) -> (String, Vec<String>) {
     let path = target.split_once('?').map_or(target, |(path, _)| path);
     let term = asked(target, "q").filter(|term| path == "/" && !term.trim().is_empty());
     let at = asked(target, "at")
         .filter(|at| path == "/log" && at.bytes().all(|byte| byte.is_ascii_digit()));
-    let kept: Vec<String> = term
+    let shifted: Vec<(&str, String)> = moved(target)
+        .into_iter()
+        .filter(|_| term.is_none() && (path == "/" || path.starts_with("/pane/")))
+        .collect();
+    let kept: Vec<String> = shifted
         .iter()
-        .map(|term| format!("q={}", super::encode(term)))
+        .map(|(name, value)| format!("{name}={}", super::encode(value)))
+        .chain(term.iter().map(|term| format!("q={}", super::encode(term))))
         .chain(at.iter().map(|at| format!("at={at}")))
         .collect();
     let request = if kept.is_empty() {
@@ -140,10 +171,14 @@ pub fn filed(target: &str) -> (String, Vec<String>) {
     } else {
         format!("{path}?{}", kept.join("&"))
     };
-    let folders = path
-        .split('/')
-        .filter(|folder| !folder.is_empty())
-        .map(|folder| safe(&super::decode(folder)))
+    let folders = shifted
+        .iter()
+        .flat_map(|(name, value)| [(*name).to_owned(), safe(value)])
+        .chain(
+            path.split('/')
+                .filter(|folder| !folder.is_empty())
+                .map(|folder| safe(&super::decode(folder))),
+        )
         .chain(term.iter().flat_map(|term| ["q".to_owned(), safe(term)]))
         .chain(at.iter().flat_map(|at| ["at".to_owned(), at.clone()]))
         .collect();
@@ -160,8 +195,9 @@ pub fn to(target: String) -> String {
                 .chain(folders.iter().map(|folder| format!("{folder}/")))
                 .collect();
             let focus = asked(&target, "focus").map(|focus| super::encode(&focus));
+            let room = shift(&request);
             std::iter::once(request)
-                .chain(focus.iter().map(|focus| format!("/pane/{focus}")))
+                .chain(focus.iter().map(|focus| format!("/pane/{focus}{room}")))
                 .try_for_each(|request| still.found.send(request))
                 .map_or_else(
                     |e| e.to_string(),

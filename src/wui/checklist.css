@@ -1,0 +1,12 @@
+.checklist { max-width: calc(40 * var(--u)); }
+.checklist .nots { display: grid; gap: calc(0.5 * var(--u)) 0; }
+.checklist .member { gap: 0 1ch; }
+.checklist .flip { margin-left: auto; white-space: nowrap; }
+.checklist h2, .tally h4 { margin-top: var(--u); }
+.tally .pills { margin-top: var(--u); }
+.flags, .people li { display: flex; flex-wrap: wrap; gap: 0 1ch; }
+.people { list-style: none; padding-left: 0; }
+.stated { margin-top: var(--u); white-space: pre-wrap; }
+.words { margin-top: calc(2 * var(--u)); }
+.words summary { cursor: pointer; }
+.glossary { display: grid; grid-template-columns: 16ch minmax(0, 1fr); gap: 0 var(--u); margin-top: var(--u); }
