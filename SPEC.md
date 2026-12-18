@@ -223,7 +223,7 @@ A claim that is not accepted is unproved for the agent. It may be true or false.
 
 ### Properties of acceptance
 
-Statements, claims with a conclusion, and NOTs correspond to the facts, the definite clauses, and the goal clauses of propositional Horn logic. The graph of claims joined by premises and conclusions is called the *Horn graph*. T is the least fixpoint of the two rules, as the meaning of a logic program is "the minimal fixpoint of a transformation associated with the program" [2]. Four properties follow:
+Statements, claims with a conclusion, and NOTs correspond to the facts, the definite clauses, and the goal clauses of propositional Horn logic. The word "goal" has two uses here: a NOT has the form of a goal clause, and an agent's goals are the claims that the agent wants accepted, which is the use of the word in logic programming. The graph of claims joined by premises and conclusions is called the *Horn graph*. T is the least fixpoint of the two rules, as the meaning of a logic program is "the minimal fixpoint of a transformation associated with the program" [2]. Four properties follow:
 
 - **Uniqueness.** T exists and is unique, because both rules are monotone and a monotone function on a complete lattice has a least fixpoint [3].
 - **Monotonicity.** With X fixed, T only grows as actions, trusted machines, or trusted keys are added. With the other arguments fixed, T only shrinks as claims are added to X.
@@ -354,9 +354,9 @@ An *agent* is a holder of a key: a person, a model's session, or a script. Each 
 
 ### Named views
 
-A *named view* is a file that gives a name to one value of the four choices. It is in the agent's home folder and refers to claims, machines, and keys by hash, so it applies to any store. A change to a named view overwrites the previous value. An agent that needs the history keeps the file under version control.
+A *named view* is a file that gives a name to one value of the four choices. It is in the agent's home folder, where an interface finds it by its name, and it refers to claims, machines, and keys by hash, so it applies to any store. An interface also accepts the path of a view's file in place of a name, so a view's file can accompany a store. A change to a named view overwrites the previous value. An agent that needs the history keeps the file under version control.
 
-The initial named view is `default`. An interface offers a person a `default` that trusts the person's own machine and key.
+The initial named view is `default`. An interface that makes a named view for a person starts it with the person's own machine and key trusted. The `default` that an interface offers a person also has the installed machines as its machine order.
 
 ### Authority over a named view
 
