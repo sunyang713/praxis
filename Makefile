@@ -27,7 +27,7 @@ site: all
 	rm -rf target/site target/examples
 	target/release/site target/site $(SOURCE) docs/README.md docs/[0-9]*.md SPEC.md
 	PATH="$(CURDIR)/target/release:$$PATH" examples/make target/examples
-	target/release/praxis wui --site target/site/stores $(foreach store,$(sort $(patsubst %/,target/%,$(wildcard examples/*/))),--store $(store) --view $(store)/view)
+	target/release/praxis wui --site target/site/stores $(foreach store,$(sort $(patsubst examples/%/claims,target/examples/%,$(wildcard examples/*/claims))),--store $(store) --view $(store)/view)
 
 install: all
 	mkdir -p $(DESTDIR)$(bindir) $(DESTDIR)$(libexecdir)/praxis $(DESTDIR)$(datarootdir)/praxis/git $(DESTDIR)$(datarootdir)/man/man1 $(DESTDIR)$(prefix)/.claude
