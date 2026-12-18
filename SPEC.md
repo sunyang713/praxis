@@ -2,12 +2,13 @@
 
 Praxis is a store of claims in which a claim is accepted only on a proof that the reader trusts. A claim is a statement, or premises with the conclusion that follows from them, or premises that cannot all be true. A machine, which is a program, proves a claim or does not, and an agent signs the result into the store's log. Each agent chooses the machines and the keys that it trusts, and the claims that are accepted for that agent are computed from the log and those choices.
 
-This document specifies Praxis. A term is in italics where it is defined, and the section "Terms" lists the place of each definition.
+This document specifies the core of Praxis: the definitions, encodings, and rules on which every part of Praxis depends. The documentation in `docs/` specifies each kit, strategy, and interface. A term is in italics where it is defined, and the section "Terms" lists the place of each definition.
 
 ```mermaid
 flowchart LR
   subgraph outside["Outside the core"]
-    L["Loops and strategies"]
+    C["Loop of claiming"]
+    W["Loop of work"]
     M["Machines"]
     N[("Named view: trust, set aside, goals, machine order")]
     I["Interfaces"]
@@ -16,13 +17,15 @@ flowchart LR
     S[("Store: claims and the log")]
     V["View"]
   end
-  L -->|"run on a claim"| M
-  M -->|"exit"| L
-  L -->|"claim, sign"| S
+  C -->|"claim"| S
+  W -->|"run on a claim"| M
+  M -->|"exit"| W
+  W -->|"sign"| S
   S --> V
   N -->|"trust, set aside"| V
-  N -->|"goals, machine order"| L
-  V --> L
+  N -->|"goals, machine order"| W
+  V --> C
+  V --> W
   V --> I
 ```
 
@@ -36,7 +39,7 @@ AI agents produce plausible statements faster than a person can check them, forg
 | Forgetting | The store keeps every claim, and an accepted claim traces to the proofs under it. |
 | Unnoticed contradiction | A set of statements that cannot all be true is itself a claim, which a machine can prove. |
 
-A claim that is not accepted is work to do, so the store is a record of knowledge and a list of tasks at once.
+A claim that is not accepted is work to do, so the store is a record of knowledge and a list of tasks at once. Martin-Löf gives a proposition the same two readings: "A is a problem (task)" and "a is a method of solving the problem" [8].
 
 ## The nine statements
 
@@ -56,18 +59,17 @@ The nine statements are the design. Every other section applies them, and the ni
 
 Praxis consists of a core and the programs around it. The *core* is a library that writes the store and computes views. It reads no statement, runs no machine, and starts no loop.
 
-| Component | Responsibility | Section |
+| Component | Responsibility | Specified in |
 |---|---|---|
 | Core | Write claims and actions, check signatures, compute views, queries, and diffs | The store; Views; Queries |
 | Machine | Prove a claim | Machines |
 | Named view | Store one agent's choices | Agents |
+| Loop of claiming | Write the claims that a strategy calls for | Loops |
 | Loop of work | Run machines on the claims that the goals need, and write each `sign` | Loops |
-| Strategy | Choose which claims to write, and write them | Loops |
-| Lease | Keep two agents from running one machine on one claim at once | Loops |
-| Kit | Supply a language's machines and named relations | Kits |
-| Interface | Show a view and accept a person's input | Interfaces |
+| Kit | Supply a language's statements, machines, and named relations | Kits |
+| Interface | Show a view and accept an agent's input | Interfaces |
 
-Praxis ships at least one of each component. An agent can replace any component except the core.
+An agent can replace any component except the core.
 
 ## Claims
 
@@ -83,6 +85,8 @@ A *statement* is a claim that consists of bytes in some language. The core compa
 
 A conditional about the world, such as "if it rains, the picnic moves", is a statement.
 
+The store does not record which version of a repository or a document is the latest. Statements about two versions are different statements, and both remain true.
+
 ### Claims with premises
 
 A *claim with premises* consists of a nonempty set of statements, its *premises*, and at most one further statement, its *conclusion*.
@@ -92,7 +96,9 @@ A *claim with premises* consists of a nonempty set of statements, its *premises*
 | One | {p₁, …, pₙ} ⇒ c | In every case in which the premises are all true, c is true. |
 | None | {p₁, …, pₙ} ⇒ | In no case are the premises all true. |
 
-A claim with premises and no conclusion is called a *NOT*. A claim with premises *holds* when its meaning is true. Premises *imply* a conclusion when the claim that joins them holds. The two meanings are logical consequence, Γ ⊨ c, and unsatisfiability, Γ ⊨ ⊥. They concern what the statements say, so a claim with premises can hold when its premises are false.
+A claim with premises and no conclusion is called a *NOT*. A claim with premises *holds* when its meaning is true. Premises *imply* a conclusion when the claim that joins them holds.
+
+The two meanings are entailment and unsatisfiability. Γ entails φ "if and only if v ⊨ φ for every valuation v for which v ⊨ Γ", and Γ is unsatisfiable when no valuation satisfies it [1]. Both concern what the statements say, so a claim with premises can hold when its premises are false.
 
 A fact that links the premises to the conclusion is itself a premise:
 
@@ -102,7 +108,7 @@ A fact that links the premises to the conclusion is itself a premise:
 | {"it rains", "if it rains, the picnic moves"} ⇒ "the picnic moves" | Yes |
 | {"it rains", "it does not rain"} ⇒ | Yes |
 
-Premises and conclusions are statements, as the two sides of a sequent are formulas. An implication is therefore used as a premise in the form of a conditional statement. By the deduction theorem, {a} ⇒ c holds exactly when the statement "if a, then c" is true in every case.
+Premises and conclusions are statements, as the two sides of an entailment are formulas. An implication is therefore used as a premise in the form of a conditional statement. By the semantic deduction theorem, "Γ ⊨ φ → ψ if and only if Γ ∪ {φ} ⊨ ψ" [1], so {a} ⇒ c holds exactly when the statement "if a, then c" is true in every case.
 
 Premises are joined by "and". Several claims with the same conclusion are alternative proofs of that conclusion. A conclusion "c and d" is written as two claims, and a conclusion "c or d" is one statement.
 
@@ -150,9 +156,9 @@ A store may save an action in another form, provided that it can reproduce the e
 
 A *key* is an SSH public key. Its id is the SHA-256 of its SSH wire encoding, which is the digest that OpenSSH prints as the key's fingerprint.
 
-A signature is an SSH signature in the namespace `praxis`, in the format of `ssh-keygen -Y sign` [1], and the `signature` line gives its bytes in hexadecimal. The format includes the public key. An action is valid when that public key has the id on the `key` line and the signature verifies over the lines before it.
+A signature is an SSH signature in the namespace `praxis`, in the format of `ssh-keygen -Y sign` [17], and the `signature` line gives its bytes in hexadecimal. The format includes the public key. An action is valid when that public key has the id on the `key` line and the signature verifies over the lines before it.
 
-The core receives a key's id and a signing function. The private key stays with the caller.
+A signature establishes which key asserts an action and does not establish that the action is true, as in the calculus of Abadi and others, where "the key K says s" [10]. The core receives a key's id and a signing function. The private key stays with the caller.
 
 ### Predecessors
 
@@ -163,8 +169,10 @@ Writes to one store are serialized, so concurrent writers do not create branches
 Predecessors serve three purposes:
 
 - **History.** A past state of the store is a set of actions that includes the predecessors of each of its members.
-- **Integrity.** An action's id depends on the ids of its predecessors. An action cannot be backdated, and its removal is detectable wherever a later action remains.
+- **Integrity.** An action's id depends on the ids of its predecessors. An action cannot be backdated, and its removal is detectable wherever a later action remains. Haber and Stornetta introduced such linking for time-stamps, where a service "cannot feasibly back-date a document" because later certificates contain bits of it [14].
 - **Synchronization.** Two stores find their differences by comparing their latest actions and following predecessors.
+
+A log with predecessors is a Merkle-Clock: "New events are added as new root nodes", and the structure "corresponds in fact to a Grow-Only-Set" [15].
 
 A predecessor gives no logical support to the action that names it, and acceptance does not depend on predecessors.
 
@@ -188,13 +196,15 @@ Writing a claim that is already in the store returns the claim's id and adds no 
 
 ### Merging
 
-The *merge* of two stores is the union of their claims and of their logs. The store that takes in the other's actions checks each signature. A merge has no conflicts to resolve, because equal ids denote equal entries.
+The *merge* of two stores is the union of their claims and of their logs. The store that takes in the other's actions checks each signature. A merge has no conflicts to resolve, because equal ids denote equal entries. Union is commutative, associative, and idempotent, which are the conditions under which replicas that received the same updates reach the same state [13].
 
 Two stores can contain two `sign` actions of one key and one machine on one claim. The merged store keeps both.
 
 ## Views
 
 A *view* is a function of a set of actions, the machines M and the keys K that an agent trusts, and the claims X that the agent sets aside. It determines which claims are accepted, contested, and in a contradiction.
+
+No view is privileged. Each agent controls its own trust, which Blaze, Feigenbaum, and Lacy call "local control of trust relationships" [11], and two agents can read one log differently.
 
 ### Counting
 
@@ -213,11 +223,11 @@ A claim that is not accepted is unproved for the agent. It may be true or false.
 
 ### Properties of acceptance
 
-Statements, claims with a conclusion, and NOTs correspond to the facts, the definite clauses, and the goal clauses of propositional Horn logic. The graph of claims joined by premises and conclusions is called the *Horn graph*. Four properties follow:
+Statements, claims with a conclusion, and NOTs correspond to the facts, the definite clauses, and the goal clauses of propositional Horn logic. The graph of claims joined by premises and conclusions is called the *Horn graph*. T is the least fixpoint of the two rules, as the meaning of a logic program is "the minimal fixpoint of a transformation associated with the program" [2]. Four properties follow:
 
-- **Uniqueness.** T exists and is unique, because both rules are monotone.
+- **Uniqueness.** T exists and is unique, because both rules are monotone and a monotone function on a complete lattice has a least fixpoint [3].
 - **Monotonicity.** With X fixed, T only grows as actions, trusted machines, or trusted keys are added. With the other arguments fixed, T only shrinks as claims are added to X.
-- **Order independence.** T depends on the set of actions and on no order of arrival. Stores therefore merge without coordination, as the CALM theorem states for monotone programs [2].
+- **Order independence.** T depends on the set of actions and on no order of arrival. Stores therefore merge without coordination: "the programs that have consistent, coordination-free distributed implementations are exactly the programs that can be expressed in monotonic logic" [12].
 - **Soundness.** If every statement with an `accept` is true and every accepted claim with premises holds, every derived statement is true.
 
 Claims that form a cycle, such as {a} ⇒ b and {b} ⇒ a, state an equivalence. Because T is the least set, neither a nor b is accepted through the cycle alone.
@@ -230,7 +240,7 @@ A `reject` records that a machine did not prove the claim. It is no proof that t
 
 ### Contradictions
 
-A *contradiction* is an accepted NOT whose premises are all accepted. The view reports it, and every claim in it stays accepted.
+A *contradiction* is an accepted NOT whose premises are all accepted. The view reports it, and every claim in it stays accepted. A NOT has the role of a nogood in truth maintenance, a set of assumptions that leads to a contradiction [6].
 
 ```mermaid
 flowchart LR
@@ -271,9 +281,11 @@ The *diff* from a view V₁ to a view V₂ lists what is worse in V₂:
 
 ### Provenance
 
-The *provenance* of an accepted claim is the part of the Horn graph that supports it. From a derived statement, it includes each accepted claim that concludes the statement from accepted premises. From each of those claims, it includes the premises, and so on down. It also includes every `accept` on the claims reached, with the machine and the key of each.
+The *provenance* of an accepted claim is the part of the Horn graph that supports it. From a derived statement, it includes each accepted claim that concludes the statement from accepted premises. From each of those claims, it includes the premises, and so on down. It also includes every `accept` on the claims reached, with the machine and the key of each. Truth maintenance records the same structure, "the reasons for program beliefs" [5].
 
 The *cause* of an entry in a diff is the difference in provenance between the two views: the `sign` actions, machines, keys, and claims set aside that support the claim in one view and not in the other.
+
+The provenance of a derived statement is a proof in the sense of the Curry–Howard correspondence, in which a derivation corresponds to a construction [7]. The correspondence ends at an `accept`. An `accept` is the signed result of a run, and the store contains no proof beneath it. Its worth is the soundness of its machine and the honesty of its key, which is why trust in both is the agent's choice.
 
 ## Machines
 
@@ -300,22 +312,24 @@ record   = " " length "\n" bytes
 | 77 | The claim is not of a form that the machine checks | Nothing |
 | Any other code, a signal, or a timeout | The run failed | Nothing |
 
-A machine decides on exit 77 from the context alone, before it asks a model or a person. Code 77 has the same meaning in GNU Automake, where it marks a skipped test [3].
+A machine decides on exit 77 from the context alone, before it asks a model or a person. Code 77 has the same meaning in GNU Automake, where it marks a skipped test [18].
 
 A machine that reaches no certain answer exits 1. Standard error is the machine's *trace*, in a format of the machine's own, and Praxis does not store it.
 
 ### Runs
 
-The agent that runs a machine sets a time limit. The machine leads its own process group, and the agent ends that group when the machine exits or the limit passes.
+The agent that runs a machine sets a time limit, because no procedure decides whether a program halts [4]. The machine leads its own process group, and the agent ends that group when the machine exits or the limit passes.
 
 A run checks one claim. Of a statement, it asks whether the statement is true. Of a claim with premises, it asks whether the claim holds, and the machine uses the premises alone: an unstated fact, an unstated exception to a rule, and an unstated existence each leave the claim unproved.
+
+A machine can fail to answer on a claim that holds. Church and Turing "independently proved that the entscheidungsproblem is unsolvable" [4], so no machine decides every entailment between statements of first-order logic. For the same reason, the core treats two statements as equal only when their bytes are equal, and an equivalence between two statements is a pair of claims to prove.
 
 ### Means of proof
 
 | Means | Example |
 |---|---|
-| Computing | `solver` decides whether formulas imply a formula. |
-| Asking a model | `entails` asks a model whether the premises imply the conclusion. |
+| Computing | A solver decides whether formulas imply a formula. |
+| Asking a model | A machine asks a model whether the premises imply the conclusion. |
 | Asking a person | A person's machine shows the claim and reads yes or no. |
 | Making the claim so | A deployer makes true "release 12 runs in production on 5 December 2026". |
 
@@ -352,16 +366,26 @@ A model's session may change the goals and the machine order on its own. A machi
 
 ## Loops
 
-A *loop* compares what an agent wants with what the store contains and writes the difference. There are two loops, one for each type of action. Both run outside the core, and an agent starts them.
+A *loop* compares what an agent wants with what the store contains and writes the difference, the form of a controller that "compares a desired state … against the observed state …, and takes actions to converge the observed and desired states" [16]. There are two loops, one for each type of action.
 
 | Loop | Wanted | Written |
 |---|---|---|
-| Work | A `sign` on each claim that the goals need | `sign` |
-| Claiming | The claims that a strategy calls for | `claim` |
+| The loop of claiming | The claims that a strategy calls for | `claim` |
+| The loop of work | A `sign` on each claim that the goals need | `sign` |
+
+The two loops are independent. Each runs outside the core, an agent starts each, and neither calls the other. They interact only through the store: the loop of work proves what the loop of claiming wrote, and the loop of claiming reads what is accepted.
+
+### The loop of claiming
+
+The loop of claiming writes the claims that its strategy calls for and that the store lacks. A *strategy* is a program that decides which claims to write, such as one that divides a goal into premises, one that extracts the propositions of a document, or one that searches for conflicting statements.
+
+The claims that a strategy writes are proposals, and each is accepted only on a proof. An error in a strategy can leave a useful claim unwritten and cannot make a claim accepted. Strategies therefore need no trust, and any number of them can write to one store.
+
+Writing a claim that the store contains adds nothing, so the loop can run again at any time.
 
 ### The loop of work
 
-The goals *need* the least set of claims that contains each goal and, for each statement in the set, every claim that concludes the statement, together with that claim's premises. The *work left* is the claims that the goals need and that are neither accepted nor set aside.
+The loop of work runs machines on the claims that the agent's goals need. The goals *need* the least set of claims that contains each goal and, for each statement in the set, every claim that concludes the statement, together with that claim's premises. The *work left* is the claims that the goals need and that are neither accepted nor set aside.
 
 For each claim of the work left, the loop proceeds as follows:
 
@@ -373,133 +397,17 @@ The loop then reads the view again and continues with the work left. It skips th
 
 A failed run does not pass the claim to the next machine, because a less exact machine would then answer in place of a more exact one.
 
-The default machine order is `solver`, `git-entails`, `entails`. An agent can restrict the loop to the result of a query. A person who wants to be asked adds their own machine to the order.
+A claim that its machine did not prove needs a change that the loop of work cannot make: a division into premises, or a different claim. That change is the loop of claiming's.
 
-A claim that its machine did not prove needs a change that the loop of work cannot make: a division into premises, or a different claim.
-
-### The lease
-
-A *lease* is a temporary exclusive right to run one machine on one claim. It prevents duplicate work and is optional. The log contains no lease, and acceptance does not depend on one.
-
-| Form | Scope | End |
-|---|---|---|
-| Process lock | One computer | The process ends |
-| Timed lock | Several computers | The period passes without renewal |
-
-Two agents that work without a lease can both run the machine. With two keys, the store contains both `sign` actions, and with one key, it refuses the second.
-
-A lease does not guarantee that a change to the world happens once, because an agent can continue after its period has passed. A kit whose machine changes the world supplies its own guard, such as a resource that rejects an outdated fencing token, a number that increases with each lease [4].
-
-### Strategies
-
-A *strategy* is a program that decides which claims to write. The claims that it writes are proposals, and each is accepted only on a proof. An error in a strategy can leave a useful claim unwritten and cannot make a claim accepted.
-
-| Strategy | Reads | Writes |
-|---|---|---|
-| Dividing | A goal | Premises that imply the goal |
-| Ingesting | A document | The propositions that the document states |
-| Searching | Statements that share symbols | NOTs and implications |
-| Suggesting linking facts | Consistent statements that share a symbol | Facts that would make them conflict |
-| Following a source | A new version of a source | The claims of the earlier version, restated for the new one |
-| Simplifying | Accepted claims | Shorter or more general claims |
-
-#### Dividing
-
-Dividing replaces the question of a goal g by the questions of its parts. The strategy writes statements p₁ to pₙ and the claim {p₁, …, pₙ} ⇒ g, and it divides each pᵢ that no machine can check. The parts that are not accepted are the plan for g.
-
-#### Ingesting
-
-Ingesting turns a document into statements that stand alone. The document's bytes at one version are one statement. The strategy cuts those bytes into *factors*, consecutive pieces that together contain every byte exactly once. A factor's statement is the line `factor of <source name>` followed by the piece's bytes.
-
-| Claim | States | Means of proof |
-|---|---|---|
-| {document} ⇒ factor | The document contains the factor. | Computing |
-| {all factors} ⇒ document | The factors make up the document. | Computing |
-| {factor, its dependencies} ⇒ proposition | The factor states the proposition. | Asking |
-| {the factor's propositions, its dependencies} ⇒ factor | The propositions omit nothing that the factor states. | Asking |
-
-A factor's dependencies are the other factors that a reader needs to understand it, such as one that defines a term. A factor that states no proposition, such as a heading, is proved by a machine that asks whether it states one.
-
-The four kinds of claim establish what the document says. The propositions are accepted only if the document is accepted, as when a person vouches for it, or if machines prove the propositions in other ways.
-
-#### Searching
-
-Searching finds sets of statements that are unsatisfiable or that imply another statement. It runs outside the store and writes only the claims that it finds.
-
-The search starts from one statement and repeatedly adds statements that share a *symbol* with those already in the set, a symbol being a constant, a function, or a predicate. It adds statements with the rarest symbol first, and runs `solver` on the set as it grows. It reduces an unsatisfiable set until no statement can be removed [5], and writes the NOT of the result.
-
-The search ends when no further statement shares a symbol with the set, or at a limit that the agent sets. It reports each statement whose search reached the limit.
-
-#### Suggesting linking facts
-
-Two statements can conflict only in the presence of a fact that nobody has written. For consistent statements that share a symbol, the strategy asks a model for an ordinary fact that would make them conflict, and writes the fact as a statement.
-
-| Statement | Origin |
-|---|---|
-| "no deploy occurs on a day that is not a weekday" | The store |
-| "deploy 41 occurs on 5 December 2026" | The store |
-| "5 December 2026 is not a weekday" | The strategy |
-
-`solver` can prove the NOT of the three. The contradiction appears once the suggested fact is also accepted.
-
-#### Following a source
-
-A *source* is something outside the store that changes by versions, such as a repository or a document. The source determines which version is the latest, and the store does not record it.
-
-When a source has a new version, the strategy writes the claims about the earlier version again with the new version in place of the earlier one, and a session changes the goals to the new claims. The claims about the earlier version remain true and accepted. A factor's statement names no version, so an unchanged factor is the same claim and keeps each `sign` on what it states.
-
-#### Simplifying
-
-Simplifying removes premises that an implication does not need, adds intermediate conclusions, and proposes general statements that imply many particular ones. A general statement needs a proof of its own. The original claims remain in the store.
-
-### Hypotheses
-
-A *what-if* is a view in which a claim is accepted as a hypothesis. The what-if machine exits 0 on every claim and examines nothing. An agent runs it on the hypothesis and signs the exit with a key reserved for hypotheses.
-
-A named view that trusts the what-if machine and the reserved key shows what follows from the hypothesis. The diff to that view from the agent's usual one lists the contradictions that the hypothesis would create. The usual view trusts neither, so it is unaffected.
+A *lease* is a temporary exclusive right to run one machine on one claim. An agent can take one to avoid duplicate work. The log contains no lease, and acceptance does not depend on one: two agents that run the same machine on the same claim write two `sign` actions under two keys, and under one key the store refuses the second.
 
 ## Kits
 
 A *kit* supplies statements in a language, machines that read them, and named relations over them. A kit adds no type of action and no rule of acceptance.
 
-| Kit | Statements | Machines | Named relations |
-|---|---|---|---|
-| First-order logic | Formulas in SMT-LIB, in one fixed spelling | `solver` | `vocabulary` |
-| Git | Commits | `git-commit`, `git-entails` | The order of commits |
-| Plain language | Text | `entails`, a person's machine | None |
+A claim with premises can relate statements in different languages. A machine that cannot read every statement of a claim exits 77.
 
-A claim with premises can relate statements in different languages, such as {a Lean file} ⇒ the theorem that the file proves, and {the theorem} ⇒ an English sentence. A machine that cannot read every statement of a claim exits 77.
-
-### Named relations
-
-A *named relation* is a relation that a kit computes and an interface adds to a query. It serves to find and display claims, and acceptance does not depend on it. A named relation can read a live source, as the order of commits is read from git.
-
-### First-order logic
-
-The logic is classical first-order logic with integers and reals. The kit's own document specifies the spelling, the form of a symbol, and the exits of `solver`.
-
-| Proposition | Form |
-|---|---|
-| A and B | Two statements |
-| A or B; not A; if A, then B | One statement each |
-| A implies B | The claim {A} ⇒ B |
-| A and B cannot both be true | The claim {A, B} ⇒ |
-
-The fixed spelling gives one formula over the same symbols one id. Equivalent formulas with different spellings are different statements, and `solver` can prove each from the other. No program can identify all equivalent formulas, because equivalence in first-order logic is undecidable.
-
-`solver` also proves a statement that is true in every case. It exits 77 on any other single statement, whose truth depends on the world.
-
-`vocabulary` relates each statement to its symbols. The graph that it forms is called the *vocabulary graph*. A relation between two symbols is a statement that contains both.
-
-### Git
-
-A commit's statement is the bytes that git hashes for the commit. `git-commit` contains the id of one key and proves a commit that the key signed. An agent that trusts this machine accepts every such commit.
-
-A statement about the code at commit A is the conclusion of a claim whose premise is that commit, and `git-entails` proves the claim by reading the code at A.
-
-### Requests
-
-A request to another agent is a statement, such as "on 2026-12-17, Ana is asked to check claim X". Writing it starts no work.
+A *named relation* is a relation that a kit computes and an interface adds to a query, such as the relation from a statement in logic to its symbols. It serves to find and display claims, and acceptance does not depend on it. A named relation can read a live source, as the order of commits is read from git.
 
 ## Queries
 
@@ -573,7 +481,8 @@ A name in the first column abbreviates its query in later rows.
 | Work left | `(minus needed (union A aside))` |
 | Support of x | `(image premise (image (converse conclusion) "x"))` |
 | Conclusions from x | `(image conclusion (image (converse premise) "x"))` |
-| Statements that share a symbol with x | `(image (converse vocabulary) (image vocabulary "x"))` |
+
+The provenance of a query's answer, why each answer holds, has a general algebraic form for Datalog [9], and provenance in Praxis is its instance for the two rules of acceptance.
 
 ## Interfaces
 
@@ -596,24 +505,6 @@ An *interface* is a program through which an agent reads and writes a store: the
 
 A command opens the nearest store in its working directory or a parent of it, as git does, and otherwise the store in the home folder. A command reads its environment, its working directory, and its arguments once, when it starts.
 
-### Display
-
-An interface limits what it shows by selection, since the store removes nothing. It starts from the goals and shows their support, the contradictions and contested claims in that support, and the work left.
-
-An accepted claim is shown without its proof, and the reader opens the proof one step at a time. A step shows one claim in full. For its support, its conclusions, its conflicts, and the statements that share a symbol with it, the step shows a count and a first few members. The agent sets the size of a step, so the amount that an agent reads depends on the steps it opens and not on the size of the store.
-
-After a write, an interface shows the diff that the write caused. The person reads statements in the diff, and the interface translates between plain language and claims.
-
-A contradiction appears once, with all of its premises. The interface offers to set aside a premise once the NOT and its other premises are accepted.
-
-### Vacuous rules
-
-A consistent set of rules can imply that a case never occurs. Three approval rules, for example, can together imply "no rollback to production occurs". An interface shows such a conclusion next to the contradictions, under a separate label, with the rules that imply it.
-
-### Rejected conclusions
-
-A person can reject a conclusion that is accepted. The interface then shows each derivation of the conclusion down to the claims that have an `accept`, and the person chooses which of those claims to set aside. The conclusion stays accepted until every derivation of it is broken.
-
 ## Terms
 
 | Term | Section |
@@ -630,38 +521,47 @@ A person can reject a conclusion that is accepted. The interface then shows each
 | contradiction | Contradictions |
 | core | Components |
 | diff | Differences between views |
-| factor | Ingesting |
 | Horn graph | Properties of acceptance |
 | id | Encoding |
 | interface | Interfaces |
 | key | Keys and signatures |
-| kit | Kits |
-| lease | The lease |
+| kit, named relation | Kits |
+| lease, need, work left | The loop of work |
 | log, store | The store |
 | log order, predecessor | Predecessors |
 | loop | Loops |
-| machine, trace | Machines |
+| machine | Machines |
 | merge | Merging |
-| named relation | Named relations |
 | named view | Named views |
-| need, work left | The loop of work |
 | proof, work | The nine statements |
 | query | Queries |
 | set aside | Setting a claim aside |
-| source | Following a source |
 | statement | Statements |
-| strategy | Strategies |
-| symbol | Searching |
+| strategy | The loop of claiming |
+| trace | Exit codes |
 | view | Views |
-| vocabulary graph | First-order logic |
-| what-if | Hypotheses |
 
 ---
 
 ## Sources
 
-[1] [`ssh-keygen(1)`, `-Y sign`, in the OpenBSD manual](https://man.openbsd.org/ssh-keygen.1)
-[2] [Hellerstein and Alvaro, "Keeping CALM: When Distributed Consistency Is Easy"](https://arxiv.org/abs/1901.01930)
-[3] [GNU Automake, "Scripts-based Testsuites"](https://www.gnu.org/software/automake/manual/html_node/Scripts_002dbased-Testsuites.html)
-[4] [Kleppmann, "How to do distributed locking"](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)
-[5] [Junker, "QuickXplain: Preferred Explanations and Relaxations for Over-Constrained Problems"](https://cdn.aaai.org/AAAI/2004/AAAI04-027.pdf) (AAAI-04, pp. 170–171)
+The first sixteen sources are those on which the design rests, in the order of the fields: logic, computability, proof, truth maintenance, trust, distribution, and control. The last two are the standards that two encodings follow.
+
+[1] [Open Logic Project, "Propositional Logic: Syntax and Semantics"](https://builds.openlogicproject.org/content/propositional-logic/syntax-and-semantics/syntax-and-semantics.pdf) (Definition syn.18, Proposition syn.20, Theorem syn.21)
+[2] [van Emden and Kowalski, "The Semantics of Predicate Logic as a Programming Language"](https://doi.org/10.1145/321978.321991) (p. 733)
+[3] [Tarski, "A lattice-theoretical fixpoint theorem and its applications"](https://doi.org/10.2140/pjm.1955.5.285) (p. 286)
+[4] [Stanford Encyclopedia of Philosophy, "Computability and Complexity"](https://plato.stanford.edu/entries/computability/) (section 1, reporting Church, "A Note on the Entscheidungsproblem", 1936, and [Turing, "On Computable Numbers, with an Application to the Entscheidungsproblem"](https://doi.org/10.1112/plms/s2-42.1.230), 1936)
+[5] [Doyle, "A Truth Maintenance System"](https://dspace.mit.edu/handle/1721.1/5733)
+[6] [de Kleer, "An Assumption-based TMS"](https://www.dekleer.org/Publications/An%20Assumption-Based%20TMS.pdf)
+[7] [Howard, "The Formulae-as-Types Notion of Construction"](https://www.cs.cmu.edu/~crary/819-f09/Howard80.pdf) (p. 481)
+[8] [Martin-Löf, "Intuitionistic Type Theory"](https://archive-pml.github.io/martin-lof/pdfs/Bibliopolis-Book-retypeset-1984.pdf) (p. 4)
+[9] [Green, Karvounarakis, and Tannen, "Provenance Semirings"](https://doi.org/10.1145/1265530.1265535)
+[10] [Abadi, Burrows, Lampson, and Plotkin, "A Calculus for Access Control in Distributed Systems"](https://doi.org/10.1145/155183.155225) (p. 707)
+[11] [Blaze, Feigenbaum, and Lacy, "Decentralized Trust Management"](https://doi.org/10.1109/SECPRI.1996.502679) (p. 165)
+[12] [Hellerstein and Alvaro, "Keeping CALM: When Distributed Consistency Is Easy"](https://arxiv.org/abs/1901.01930)
+[13] [Shapiro, Preguiça, Baquero, and Zawirski, "Conflict-free Replicated Data Types"](https://doi.org/10.1007/978-3-642-24550-3_29) (p. 4)
+[14] [Haber and Stornetta, "How To Time-Stamp a Digital Document"](https://doi.org/10.1007/BF00196791) (pp. 99, 104)
+[15] [Sanjuán, Pöyhtäri, Teixeira, and Psaras, "Merkle-CRDTs: Merkle-DAGs meet CRDTs"](https://arxiv.org/abs/2004.00107) (section IV)
+[16] [Burns, Grant, Oppenheimer, Brewer, and Wilkes, "Borg, Omega, and Kubernetes"](https://doi.org/10.1145/2890784) (p. 82)
+[17] [`ssh-keygen(1)`, `-Y sign`, in the OpenBSD manual](https://man.openbsd.org/ssh-keygen.1)
+[18] [GNU Automake, "Scripts-based Testsuites"](https://www.gnu.org/software/automake/manual/html_node/Scripts_002dbased-Testsuites.html)
