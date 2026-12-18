@@ -1956,6 +1956,27 @@ fn the_maps_show_each_view_of_the_weather_by_their_own_marks() {
         "the page in the view's file draws two maps of 12 squares, one for each key, in the order of the keys' ids, in which the trust panel lists them: {}",
         pages[0]
     );
+    assert!(
+        pages[0].contains(r#"<p class="note">Forecasts of Saturday, 19 June 2027.</p>"#),
+        "the line under the heading names the day that the relation day names, without the comma that closes the date: {}",
+        pages[0]
+    );
+    let sheet = pages[0]
+        .split_once(r#"class="theme">"#)
+        .and_then(|(_, rest)| rest.split_once("</style>"))
+        .map(|(sheet, _)| sheet)
+        .unwrap_or_else(|| panic!("no theme's sheet in {}", pages[0]));
+    let square: u32 = sheet
+        .split_once(".maps .cell {")
+        .and_then(|(_, rest)| rest.split_once('}'))
+        .and_then(|(body, _)| body.split_once(" width: "))
+        .and_then(|(_, rest)| rest.split_once("ch;"))
+        .and_then(|(width, _)| width.parse().ok())
+        .unwrap_or_else(|| panic!("no width of a square in ch in {sheet}"));
+    assert!(
+        2 * 4 * square * 9 + 2 * 20 <= 1_790 * 7 / 10 - 2 * 20,
+        "two maps of 4 squares {square} ch wide, a ch 9 points wide, and a gap of 2 * 20 points fit side by side in the drawing of a window 1,790 points wide, 70% of the window less its padding: {sheet}"
+    );
     let skies = |signer: &str, place: (u32, u32)| -> Vec<String> {
         drawn
             .iter()
@@ -2369,11 +2390,11 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
         "the graph's panel and key say the tracker's words: {graph}"
     );
     assert!(
-        graph.contains("<h3>Event 5 of 5</h3>")
-            && graph.contains("signed by the account ")
-            && graph.contains("Trust: the assignees and the accounts of the named view")
-            && themed(&made, "/levels").contains(" sets lack a check"),
-        "the panels and the levels say the tracker's words: {graph}"
+        graph.contains("<h3>Action 5 of 5</h3>")
+            && graph.contains("signed by the key ")
+            && graph.contains("Trust: the assignees and the keys of the named view")
+            && themed(&made, "/levels").contains(" sets lack a claim with premises"),
+        "the panels and the levels say the tracker's words, and SPEC's words where docs/23 lists none for the tracker: {graph}"
     );
     assert!(
         themed(&made, "/").contains("<summary>The tickets that are not closed</summary>"),
@@ -2459,6 +2480,431 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
     assert!(
         lane(&page(&made, "/work"), "aside").contains(&ticket(3)),
         "with no theme, a claim set aside is in the lane Set aside"
+    );
+}
+
+fn focused(fragment: &str) -> BTreeSet<u32> {
+    fragment
+        .split("focus=px-")
+        .skip(1)
+        .filter_map(|rest| {
+            rest.chars()
+                .take_while(char::is_ascii_digit)
+                .collect::<String>()
+                .parse()
+                .ok()
+        })
+        .collect()
+}
+
+fn anchors(fragment: &str) -> impl Iterator<Item = &str> {
+    fragment
+        .split("<a ")
+        .skip(1)
+        .filter_map(|tag| tag.split_once('>').map(|(attributes, _)| attributes))
+}
+
+fn carded(fragment: &str) -> BTreeSet<u32> {
+    anchors(fragment)
+        .filter(|attributes| attributes.contains(r#"class="px""#))
+        .flat_map(focused)
+        .collect()
+}
+
+fn toned(page: &str) -> Vec<(u32, String)> {
+    anchors(page)
+        .filter_map(|attributes| {
+            let (_, class) = attributes.split_once(r#"class="item"#)?;
+            let (tone, _) = class.split_once('"')?;
+            focused(attributes)
+                .into_iter()
+                .next()
+                .map(|number| (number, tone.trim().to_owned()))
+        })
+        .collect()
+}
+
+fn itemized(page: &str) -> BTreeSet<u32> {
+    toned(page)
+        .into_iter()
+        .map(|(number, _)| number)
+        .collect()
+}
+
+fn headed(page: &str) -> String {
+    page.split_once("<h1>")
+        .and_then(|(_, rest)| rest.split_once("</h1>"))
+        .map_or_else(String::new, |(heading, _)| heading.to_owned())
+}
+
+fn planned(board: &str, row: &str) -> String {
+    board
+        .split_once(&format!("<dt>{row}</dt><dd>"))
+        .and_then(|(_, rest)| rest.split_once("</dd>"))
+        .map_or_else(|| format!("no row {row}"), |(cell, _)| stripped(cell))
+}
+
+fn state(pane: &str) -> (String, String) {
+    pane.split_once(r#"<div class="title">"#)
+        .and_then(|(_, rest)| rest.split_once(r#"<span class="badge"#))
+        .and_then(|(_, badge)| badge.split_once("\">"))
+        .and_then(|(tone, inside)| {
+            inside.split_once("</span>").map(|(inside, _)| {
+                (
+                    tone.trim().to_owned(),
+                    inside
+                        .rsplit_once("</i>")
+                        .map_or(inside, |(_, words)| words)
+                        .to_owned(),
+                )
+            })
+        })
+        .unwrap_or_default()
+}
+
+fn between(page: &str, from: &str, to: &str) -> Option<BTreeSet<u32>> {
+    page.split_once(from)
+        .and_then(|(_, rest)| rest.split_once(to))
+        .map(|(part, _)| focused(part))
+}
+
+fn compared<T: std::fmt::Debug>(what: &str, got: T, stated: T) -> (String, String, String) {
+    (what.to_owned(), format!("{got:?}"), format!("{stated:?}"))
+}
+
+#[test]
+fn the_four_first_themes_show_each_store_as_its_page_states() {
+    let made = scratch("praxis-wui-four", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let other: String =
+        ssh_key::PublicKey::from_openssh(&std::fs::read_to_string(made.home.join("other.pub")).unwrap())
+            .unwrap()
+            .fingerprint(ssh_key::HashAlg::Sha256)
+            .as_bytes()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+    let of = |numbers: &[u32]| numbers.iter().copied().collect::<BTreeSet<u32>>();
+    let named = |pairs: [(&str, &str); 4]| pairs.map(|(tone, words)| (tone.to_owned(), words.to_owned()));
+    let owned = |cells: [&str; 3]| cells.map(str::to_owned);
+    let read = |store: &str, theme: &str, target: &str| -> String {
+        let view = format!("{store}/view");
+        let asked = format!(
+            "{target}{}theme={theme}",
+            if target.contains('?') { "&" } else { "?" }
+        );
+        let printed = ran(
+            &made,
+            "praxis",
+            &["wui", "--store", store, "--view", &view, "--page", &asked],
+        );
+        assert!(printed.status.success(), "--page {asked}: {printed:?}");
+        String::from_utf8(printed.stdout).unwrap()
+    };
+    let dinner = |target: &str| read("dinner", "raw", target);
+    let tracker = |target: &str| read("tracker", "tracker", target);
+    let fleet = |target: &str| read("fleet", "changes", target);
+    let decision = |target: &str| read("decision", "argument", target);
+    let table: [(&str, &str, usize, usize); 4] = [
+        ("dinner", "raw", 16, 11),
+        ("tracker", "tracker", 21, 10),
+        ("fleet", "changes", 14, 9),
+        ("decision", "argument", 20, 20),
+    ];
+    let counts: Vec<(String, String, String)> = table
+        .iter()
+        .flat_map(|(store, theme, claims, accepted)| {
+            [("*", *claims), ("accepted", *accepted)].map(|(query, count)| {
+                let page = read(store, theme, &format!("/?q={query}"));
+                compared(
+                    &format!("{store} in the theme {theme}, the list of the query {query}"),
+                    (itemized(&page).len(), headed(&page)),
+                    (count, format!("{count} claims")),
+                )
+            })
+        })
+        .collect();
+
+    let meal = dinner("/work");
+    let not = dinner("/pane/px-12");
+    let tickets = tracker("/work");
+    let graph = tracker("/log");
+    let gates = fleet("/work");
+    let points = decision("/work");
+    let trusting = decision(&format!("/work?drop=key:{other}"));
+    let checks = [
+        compared(
+            "the dinner's list, in the log's order, with each claim's state",
+            toned(&dinner("/")),
+            [
+                (1, "accepted"),
+                (2, "contradiction"),
+                (3, "contradiction"),
+                (4, "contradiction"),
+                (5, "accepted"),
+                (7, "accepted"),
+                (8, "accepted"),
+                (9, "accepted"),
+                (10, "none"),
+                (15, "accepted"),
+            ]
+            .iter()
+            .map(|(number, tone)| (*number, (*tone).to_owned()))
+            .collect(),
+        ),
+        compared(
+            "the dinner's board: set aside, not proved, not needed, work left",
+            ["aside", "not-proved", "not-needed", "to-run"].map(|set| carded(lane(&meal, set))),
+            [of(&[6]), of(&[11, 14, 16]), of(&[10]), of(&[])],
+        ),
+        compared(
+            "the dinner's goals and work left",
+            [planned(&meal, "Goals"), planned(&meal, "Work left")],
+            [
+                "none: the named view view has no goals".to_owned(),
+                "0 claims".to_owned(),
+            ],
+        ),
+        compared(
+            "the dinner's claims set aside, in a contradiction, contested, and in a contradiction with px-6 restored",
+            [
+                itemized(&dinner("/?q=aside")),
+                itemized(&dinner("/?q=contradiction")),
+                itemized(&dinner("/?q=contested")),
+                itemized(&dinner("/?q=contradiction&restore=px-6")),
+            ],
+            [
+                of(&[6]),
+                of(&[2, 3, 4]),
+                of(&[12]),
+                of(&[2, 3, 4, 5, 6, 7, 9]),
+            ],
+        ),
+        compared(
+            "px-12's pane: its state, and its premises in a contradiction",
+            (
+                state(&not),
+                not.contains("This NOT is accepted, and so is each of its premises, so "),
+                [2, 3, 4].map(|number| not.contains(&format!(">px-{number}</a>"))),
+            ),
+            (
+                ("contested".to_owned(), "contested".to_owned()),
+                true,
+                [true; 3],
+            ),
+        ),
+        compared(
+            "the states of px-6, px-11, px-14, and px-10 in their panes",
+            [6, 11, 14, 10].map(|number| state(&dinner(&format!("/pane/px-{number}")))),
+            named([
+                ("aside", "set aside"),
+                ("rejected", "not proved"),
+                ("rejected", "not proved"),
+                ("none", "not needed"),
+            ]),
+        ),
+        compared(
+            "px-10's pane reads it as not accepted",
+            dinner("/pane/px-10").contains(r#"<p class="reads">not accepted</p>"#),
+            true,
+        ),
+        compared(
+            "the tracker's list, in the log's order",
+            toned(&tracker("/"))
+                .into_iter()
+                .map(|(number, _)| number)
+                .collect::<Vec<u32>>(),
+            vec![1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 15, 17, 18, 19, 20],
+        ),
+        compared(
+            "the tracker's milestones, in scope, and backlog",
+            ["Milestones", "In scope", "Backlog"].map(|row| planned(&tickets, row)),
+            owned(["px-1", "16 claims", "9 claims"]),
+        ),
+        compared(
+            "the tracker's lanes Blocked, To do, In progress, Failed, and Done",
+            ["blocked", "to-do", "in-progress", "failed", "done"].map(|set| carded(lane(&tickets, set))),
+            [
+                of(&[1, 7, 11]),
+                of(&[]),
+                of(&[6, 15]),
+                of(&[9]),
+                of(&[2, 4, 5, 8, 10, 17, 18, 19, 20]),
+            ],
+        ),
+        compared(
+            "the tracker's claims set aside, work left, and in a contradiction",
+            [
+                itemized(&tracker("/?q=aside")),
+                itemized(&tracker("/?q=work-left")),
+                itemized(&tracker("/?q=contradiction")),
+            ],
+            [
+                of(&[3, 14]),
+                of(&[1, 6, 7, 9, 11, 12, 13, 15, 16]),
+                of(&[17, 18, 19, 20]),
+            ],
+        ),
+        compared(
+            "the states of px-3, px-14, px-9, and px-6 in their panes",
+            [3, 14, 9, 6].map(|number| state(&tracker(&format!("/pane/px-{number}")))),
+            named([
+                ("aside", "Closed"),
+                ("aside", "Closed"),
+                ("not-proved", "Failed"),
+                ("", "In progress"),
+            ]),
+        ),
+        compared(
+            "the tickets that px-1 depends on",
+            between(&tracker("/pane/px-1"), "<h3>Depends on</h3>", "<h3>Needed for</h3>"),
+            Some(of(&[2, 7, 11, 15])),
+        ),
+        compared(
+            "no assignee on px-6 and px-15, and px-9 sent back",
+            (
+                [6, 15].map(|number| {
+                    tracker(&format!("/pane/px-{number}"))
+                        .split_once("<h3>Assignees</h3>")
+                        .and_then(|(_, rest)| rest.split_once("<h3>"))
+                        .is_some_and(|(assignees, _)| assignees.contains("None."))
+                }),
+                tracker("/pane/px-9").contains("sent back"),
+            ),
+            ([true; 2], true),
+        ),
+        compared(
+            "the conflicts of px-17",
+            between(&tracker("/pane/px-17"), "<h3>Conflicts</h3>", "<details"),
+            Some(of(&[18, 19, 20])),
+        ),
+        compared(
+            "the second post in progress with the second key not trusted",
+            carded(lane(&tracker(&format!("/work?drop=key:{other}")), "in-progress")).contains(&5),
+            true,
+        ),
+        compared(
+            "the tracker's words for an action, a key, and a claim with premises: Action, Event, account, check",
+            [
+                graph.contains("<h3>Action "),
+                graph.contains("<h3>Event "),
+                tickets.contains("<dt>account</dt>"),
+                tickets.contains("<dt>check</dt>"),
+            ],
+            [true, false, false, false],
+        ),
+        compared(
+            "the fleet's list, in the log's order",
+            toned(&fleet("/"))
+                .into_iter()
+                .map(|(number, _)| number)
+                .collect::<Vec<u32>>(),
+            vec![2, 3, 6, 7, 8, 10, 12],
+        ),
+        compared(
+            "the fleet's targets, in scope, and to check",
+            ["Targets", "In scope", "To check"].map(|row| planned(&gates, row)),
+            owned(["px-8", "14 claims", "3 claims"]),
+        ),
+        compared(
+            "the fleet's lanes Pending, Failed, Verified, In a conflict, and Dropped",
+            ["pending", "failing", "verified", "conflicting", "dropped"].map(|set| carded(lane(&gates, set))),
+            [
+                of(&[8]),
+                of(&[]),
+                of(&[2, 3, 6, 7, 10, 12]),
+                of(&[]),
+                of(&[1, 4]),
+            ],
+        ),
+        compared(
+            "the fleet's claims set aside, work left, and in a contradiction",
+            [
+                itemized(&fleet("/?q=aside")),
+                itemized(&fleet("/?q=work-left")),
+                itemized(&fleet("/?q=contradiction")),
+            ],
+            [of(&[1, 4]), of(&[8, 11, 13]), of(&[])],
+        ),
+        compared(
+            "the states of px-1, px-4, px-11, and px-13 in their panes",
+            [1, 4, 11, 13].map(|number| state(&fleet(&format!("/pane/px-{number}")))),
+            named([
+                ("aside", "Dropped"),
+                ("aside", "Dropped"),
+                ("not-proved", "Failed"),
+                ("not-proved", "Failed"),
+            ]),
+        ),
+        compared(
+            "the goal px-8 verified with px-1 and px-4 restored",
+            carded(lane(&fleet("/work?restore=px-1,px-4"), "verified")).contains(&8),
+            true,
+        ),
+        compared(
+            "the decision's theses, at issue, and unresolved",
+            ["Theses", "At issue", "Unresolved"].map(|row| planned(&points, row)),
+            owned(["px-10", "14 claims", "0 points"]),
+        ),
+        compared(
+            "the decision's lanes Asserted, Argued, Overruled, Established, and Inconsistent",
+            ["asserted", "argued", "overruled", "established", "inconsistent"]
+                .map(|set| carded(lane(&points, set))),
+            [
+                of(&[]),
+                of(&[]),
+                of(&[]),
+                of(&[2, 4, 5, 6, 7, 8, 9, 10, 16]),
+                of(&[1, 3, 15, 18]),
+            ],
+        ),
+        compared(
+            "the reasons of px-17, px-20, and px-14",
+            [17, 20, 14].map(|number| {
+                between(
+                    &decision(&format!("/pane/px-{number}")),
+                    "<h3>Its reasons</h3>",
+                    "</div>",
+                )
+            }),
+            [Some(of(&[1, 15])), Some(of(&[3, 18])), Some(of(&[3, 6, 9]))],
+        ),
+        compared(
+            "the decision's claims set aside and in a contradiction",
+            [
+                itemized(&decision("/?q=aside")),
+                itemized(&decision("/?q=contradiction")),
+            ],
+            [of(&[]), of(&[1, 3, 15, 18])],
+        ),
+        compared(
+            "the decision's lanes with the second key not trusted: Asserted, Argued, Established, Inconsistent, and the contradictions",
+            [
+                carded(lane(&trusting, "asserted")),
+                carded(lane(&trusting, "argued")),
+                carded(lane(&trusting, "established")),
+                carded(lane(&trusting, "inconsistent")),
+                itemized(&decision(&format!("/?q=contradiction&drop=key:{other}"))),
+            ],
+            [
+                of(&[15, 16]),
+                of(&[18]),
+                of(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+                of(&[]),
+                of(&[]),
+            ],
+        ),
+    ];
+    let differ: Vec<String> = counts
+        .into_iter()
+        .chain(checks)
+        .filter(|(_, got, stated)| got != stated)
+        .map(|(what, got, stated)| format!("{what}: the page shows {got}, and docs/30 states {stated}"))
+        .collect();
+    assert!(
+        differ.is_empty(),
+        "the pages differ from docs/30-four-stores.md:\n{}",
+        differ.join("\n")
     );
 }
 

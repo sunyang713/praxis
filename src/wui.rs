@@ -1107,9 +1107,10 @@ fn raw(served: &Served, target: &str) -> Reply {
                             <nav class="trail">
                                 <b>"breakdown"</b>
                                 {format!(
-                                    "each {claim} above the {premise}s of the {claim}s that conclude it",
+                                    "each {claim} above the {premise}s of each {rule} that concludes it",
                                     claim = served.theme.words.claim,
                                     premise = served.theme.words.premise,
+                                    rule = served.theme.words.rule,
                                 )}
                             </nav>
                             {drawn}
@@ -2028,6 +2029,18 @@ fn tone(marks: &[Word]) -> &'static str {
     marks.first().map_or("open", |mark| mark.0)
 }
 
+fn noun(read: &View, claims: &[&String], word: &'static str) -> &'static str {
+    if claims.iter().all(|id| {
+        read.claims
+            .get(*id)
+            .is_some_and(|entry| entry.premises.is_empty())
+    }) {
+        word
+    } else {
+        "claim"
+    }
+}
+
 const FEW: usize = 8;
 
 fn status(read: &View, id: &str, _: Option<&str>) -> Word {
@@ -2036,27 +2049,12 @@ fn status(read: &View, id: &str, _: Option<&str>) -> Word {
             .get(set)
             .is_some_and(|members| members.contains(id))
     };
-    let within = |set: &str, claim: &str| {
-        read.sets
-            .get(set)
-            .is_some_and(|members| members.contains(claim))
-    };
-    let givers: Vec<&String> = read
-        .claims
-        .iter()
-        .filter(|(rule, entry)| entry.conclusion.as_deref() == Some(id) && !within("aside", rule))
-        .map(|(rule, _)| rule)
-        .collect();
-    let given = givers.iter().any(|rule| !within("not-proved", rule));
-    let refused = !givers.is_empty() && !given;
     [
         (member("contradiction"), WORDS[0]),
         (member("contested"), WORDS[1]),
         (member("accepted"), WORDS[2]),
         (member("aside"), WORDS[4]),
         (member("not-proved"), ("rejected", "✗", "not proved")),
-        (given, ("waiting", "…", "not derived yet")),
-        (refused, ("rejected", "✗", "not derived")),
         (member("to-run"), ("ready", "▸", "work left")),
         (member("not-needed"), ("none", "∅", "not needed")),
     ]
@@ -2202,10 +2200,12 @@ fn listing(
             (term, members, note)
         }
     };
-    let claims = members
+    let claimed: Vec<&String> = members
         .iter()
         .filter(|id| read.claims.contains_key(*id))
-        .count();
+        .collect();
+    let kind = noun(read, &claimed, claim);
+    let claims = claimed.len();
     let valued: BTreeSet<&String> = read
         .relations
         .values()
@@ -2215,7 +2215,7 @@ fn listing(
         .collect();
     let values = members.iter().filter(|id| valued.contains(id)).count();
     let count = [
-        Some(crate::plural(claims, claim)),
+        Some(crate::plural(claims, kind)),
         (claims + values < members.len())
             .then(|| crate::plural(members.len() - claims - values, runner)),
         (values > 0).then(|| crate::plural(values, "value")),
@@ -2273,7 +2273,7 @@ fn listing(
     let caption = if term == STATEMENTS {
         theme.words.listed.to_owned()
     } else {
-        format!("The {claim}s that the query selects")
+        format!("The {kind}s that the query selects")
     };
     let cards: Vec<AnyView> = members
         .iter()

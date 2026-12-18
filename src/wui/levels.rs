@@ -120,7 +120,7 @@ pub fn page(
                 </form>
                 <p class="note">
                     {format!(
-                        "To write the {}s that the chosen levels lack, run the program level in a shell:",
+                        "To write each {} that the chosen levels lack, run the program level in a shell:",
                         words.rule,
                     )}
                 </p>

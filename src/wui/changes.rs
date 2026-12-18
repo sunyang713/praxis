@@ -27,7 +27,7 @@ const LANES: [Lane; 5] = [
         tone: "",
         icon: "◌",
         title: "Pending",
-        words: "An item that is not verified yet and not dropped: a check has not run, or an input is not verified.",
+        words: "An item that no check passed or failed, that no passing gate gives from verified inputs, and that is not dropped.",
     },
     Lane {
         set: "failing",
@@ -69,7 +69,7 @@ const READING: Reading = Reading {
         ("not-proved", ("not-proved", "✗", "Failed")),
     ],
     otherwise: ("open", "◌", "Pending"),
-    flags: &[("contested", "±", "disputed")],
+    flags: &[("contested", "±", "contested")],
     stated: &[
         (
             "Built from",
@@ -103,9 +103,9 @@ const READING: Reading = Reading {
         rule: "gate",
         not: "conflict check",
         machine: "check",
-        key: "account",
+        key: "key",
         action: "event",
-        sign: "check result",
+        sign: "sign action",
         aside: "dropped",
         goals: "targets",
         needed: "in scope",

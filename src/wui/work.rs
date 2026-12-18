@@ -101,12 +101,13 @@ pub fn page(
             .collect()
     };
     let counted = |name: &str| {
+        let these = members(name);
         let href = format!(
             "/?q={}&view={named_q}{keep}",
             encode(&format!("(intersect * {name})"))
         );
         view! {
-            <a href=super::part::to(href)>{crate::plural(members(name).len(), words.claim)}</a>
+            <a href=super::part::to(href)>{crate::plural(these.len(), super::noun(read, &these, words.claim))}</a>
         }
         .into_any()
     };

@@ -18,7 +18,7 @@ const MARKS: [(&str, &str, &str, &str); 4] = [
         "k rule",
         "⇒",
         "a claim with premises",
-        "A claim with premises: its premises imply its conclusion, and a machine proves that they do.",
+        "A claim with premises: its premises imply its conclusion.",
     ),
     (
         "k rule not",

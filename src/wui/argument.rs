@@ -41,7 +41,7 @@ const LANES: [Lane; 5] = [
         tone: "",
         icon: "◐",
         title: "Argued",
-        words: "An argument concludes the point, and the point is not established yet: a reason of the argument, or the argument itself, is not established.",
+        words: "An argument concludes the point, and the point is not established: of each argument for it, a reason or the argument itself is not established.",
     },
     Lane {
         set: "overruled",
@@ -107,9 +107,9 @@ const READING: Reading = Reading {
         rule: "argument",
         not: "incompatibility",
         machine: "reviewer",
-        key: "account",
-        action: "entry",
-        sign: "review",
+        key: "key",
+        action: "action",
+        sign: "sign action",
         aside: "struck",
         goals: "theses",
         needed: "at issue",
@@ -191,16 +191,6 @@ const READING: Reading = Reading {
             "machine order",
             "the reviewers that praxis work runs on an unresolved point, the most exact first",
         ),
-        (
-            "entry",
-            "action",
-            "one entry of the log: a point or an argument stated, or a review",
-        ),
-        (
-            "account",
-            "key",
-            "what signs each entry; its id is the one name of a person, a script, or a session",
-        ),
     ],
 };
 
@@ -269,7 +259,7 @@ pub const THEME: Theme = Theme {
                 "k rule",
                 "⇒",
                 "an argument",
-                "An argument: its reasons imply its point, and a reviewer upholds that they do.",
+                "An argument: its reasons imply its point.",
             ),
             (
                 "k rule not",
@@ -299,7 +289,7 @@ pub const THEME: Theme = Theme {
         "newly established",
         "no longer inconsistent",
     ],
-    unchanged: "No point became established or stopped being established at this entry, and no inconsistency began or ended.",
+    unchanged: "No point became established or stopped being established at this action, and no inconsistency began or ended.",
     told,
     words: READING.words,
     status,

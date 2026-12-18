@@ -191,7 +191,7 @@ The graph page has a slider under the map, from the first action to the last. Dr
 | Gray | Not accepted |
 | Blue | Yours: your machine or your key |
 
-On the map, a claim's state colors its lines and its badge, and a claim with premises takes the color in its border. The web interface draws no machine and no agent on the map; the right pane lists a claim's machines. The badges of a claim's state are ⊥ contradiction, ± contested, ✓ accepted, ○ not accepted, ⊖ set aside, ◎ goal, and ▸ work left.
+On the map, a claim's state colors its lines and its badge, and a claim with premises takes the color in its border. The web interface draws no machine and no agent on the map; the right pane lists a claim's machines. The badges of a claim's state are ⊥ contradiction, ± contested, ✓ accepted, ○ not accepted, ⊖ set aside, ◎ goal, ▸ work left, ✗ not proved, and ∅ not needed.
 
 ## Themes
 
@@ -206,6 +206,8 @@ Each page of a theme ends with a list of the theme's words. The list shows, for 
 | Needed | needed | in scope | at issue | in scope | required | in play | on watch |
 | Work left | work left | backlog | unresolved | to check | outstanding | unsolved | unsettled |
 | Machine order | machine order | assignee order | order of reviewers | check order | checker order | solver order | forecaster order |
+
+A count of claims on a page of a theme, such as the board's count of the claims that the goals need or the heading of a list, names the claims in the theme's word for a claim without premises, as in "6 tickets", when no claim counted has premises, and names them claims otherwise, as in "9 claims". Where the lists of a theme name no word for a SPEC term, such as an action, a key, or a `sign`, the theme says SPEC's word.
 
 ### The tracker
 
@@ -238,7 +240,7 @@ The tracker draws the same renderings in its own words. The list, `/`, lists the
 | Failed | An assignee sent the ticket back, and none signed it off |
 | Done | Accepted |
 
-A closed ticket is in no lane: the tile `closed` lists the closed tickets. A card on the board shows the assignees that signed the ticket off or sent it back, each marked ✓ signed off or ✗ sent back, and the tickets that block it. Above the lanes, the board lists the milestones, the counts of the tickets in scope and in the backlog, and the assignee order.
+A closed ticket is in no lane: the tile `closed` lists the closed tickets. A card on the board shows the assignees that signed the ticket off or sent it back, each marked ✓ signed off or ✗ sent back, and the tickets that block it. Above the lanes, the board lists the milestones, the counts of the claims in scope and in the backlog, and the assignee order.
 
 The breakdown, `/breakdown`, lists each ticket above the tickets that it depends on, from the tickets that nothing needs down to the tickets that depend on nothing. Where a ticket has several claims that conclude it, the breakdown lists the premises of each under a line "Done when all of these are done".
 
@@ -438,9 +440,9 @@ To read a store as maps of forecasts, one map for each key that the view trusts,
 | Unsettled | Work left |
 | Forecaster order | Machine order |
 
-The maps read five named relations, which the kit for forecasts computes from a statement's bytes in `src/forecasts.rs`: `day`, `place`, `row`, `column`, and `sky` relate a statement of the form "The forecast of DAY for PLACE, at row R, column C of the map, is SKY." to each of its five parts, and relate a statement of another form to nothing. `row` and `column` are also relations of the kit for cells, and each is the union of what the two kits compute. The web interface adds the five to every view that it reads, so a query names them on every page of every theme: `(image (converse sky) "rain")` lists the forecasts of rain. Acceptance reads no named relation.
+The maps read five named relations, which the kit for forecasts computes from a statement's bytes in `src/forecasts.rs`: `day`, `place`, `row`, `column`, and `sky` relate a statement of the form "The forecast of DAY for PLACE, at row R, column C of the map, is SKY." to each of its five parts, and relate a statement of another form to nothing. A comma that ends DAY closes the date and is no part of it, as in "The forecast of Saturday, 19 June 2027, for Millbrook, …", whose day is "Saturday, 19 June 2027". `row` and `column` are also relations of the kit for cells, and each is the union of what the two kits compute. The web interface adds the five to every view that it reads, so a query names them on every page of every theme: `(image (converse sky) "rain")` lists the forecasts of rain. Acceptance reads no named relation.
 
-The list, `/`, is the maps. Its heading counts the maps and the squares of each, such as "2 maps of 12 squares". The page draws one map for each key that the view trusts, side by side, in the order in which the trust panel lists keys, each headed by its key as the trust panel names it, and under them the map of the view, with every trusted key. A key's map is the view with that key alone trusted: the log, the view's machines, that key, and the claims that the view sets aside. A map has a square for each pair of a row and a column that the relations name, and a square shows its place and the sky of each forecast that the relations place in it and that the map's view accepts; a forecast to which the relations give no sky shows its number:
+The list, `/`, is the maps. Its heading counts the maps and the squares of each, such as "2 maps of 12 squares", and a line under it names each day that the relation `day` names, such as "Forecasts of Saturday, 19 June 2027.". The page draws one map for each key that the view trusts, side by side where the page has room for them and otherwise one under the other, in the order in which the trust panel lists keys, each headed by its key as the trust panel names it, and under them the map of the view, with every trusted key. A key's map is the view with that key alone trusted: the log, the view's machines, that key, and the claims that the view sets aside. A map has a square for each pair of a row and a column that the relations name, and a square shows its place and the sky of each forecast that the relations place in it and that the map's view accepts; a forecast to which the relations give no sky shows its number:
 
 | Mark | Meaning |
 |---|---|

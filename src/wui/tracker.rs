@@ -91,17 +91,17 @@ pub const THEME: Theme = Theme {
         "newly done",
         "no longer in a conflict",
     ],
-    unchanged: "No ticket became done or stopped being done at this event, and no conflict began or ended.",
+    unchanged: "No ticket became done or stopped being done at this action, and no conflict began or ended.",
     words: super::theme::Vocabulary {
         claim: "ticket",
-        premise: "ticket",
+        premise: "premise",
         proposition: "ticket",
-        rule: "check",
-        not: "conflict check",
+        rule: "claim with premises",
+        not: "NOT",
         machine: "assignee",
-        key: "account",
-        action: "event",
-        sign: "sign-off",
+        key: "key",
+        action: "action",
+        sign: "sign action",
         aside: "closed",
         goals: "milestones",
         needed: "in scope",
@@ -112,8 +112,8 @@ pub const THEME: Theme = Theme {
         proved: "signed off",
         not_proved: "sent back",
         listed: "The tickets that are not closed",
-        reading: "An assignee that reads the source signs off only that the source states a ticket, not that the ticket is done. Each ticket below is the conclusion of a check whose one ticket is the source.",
-        level: "At level k, every k tickets have their k + 1 checks: one for each ticket, that it is done when the others are done, and one conflict check, that they cannot all be done.",
+        reading: "An assignee that reads the source signs off only that the source states a ticket, not that the ticket is done. Each ticket below is the conclusion of a claim with premises whose one premise is the source.",
+        level: "At level k, every k tickets have their k + 1 claims with premises: one for each ticket, that it is done when the others are done, and one NOT, that they cannot all be done.",
     },
     told: |read, action, ticket| {
         let scene = Scene {
@@ -286,27 +286,7 @@ const LANES: [super::theme::Lane; 5] = [
     },
 ];
 
-const WORDS: [(&str, &str, &str); 17] = [
-    (
-        "check",
-        "claim with premises",
-        "the tickets it names imply the ticket it concludes",
-    ),
-    (
-        "conflict check",
-        "NOT",
-        "a check with no conclusion: the tickets it names cannot all be done",
-    ),
-    (
-        "event",
-        "action",
-        "one entry of the log: a ticket or a check written, or a sign-off",
-    ),
-    (
-        "account",
-        "key",
-        "what signs each event; its id is the one name of a person, a script, or a session",
-    ),
+const WORDS: [(&str, &str, &str); 13] = [
     (
         "depends on",
         "premise",
@@ -320,7 +300,7 @@ const WORDS: [(&str, &str, &str); 17] = [
     (
         "confirmed",
         "accepted",
-        "said of a claim with premises: its premises imply its conclusion",
+        "said of a claim with premises: an assignee signed it off",
     ),
     (
         "assignee",
@@ -519,7 +499,7 @@ fn way(read: &View, rule: &str) -> &'static str {
     [
         (
             "not-proved",
-            "Done when all of these are done, which an assignee did not confirm",
+            "Done when all of these are done, which an assignee sent back",
         ),
         ("accepted", "Done when all of these are done: confirmed"),
     ]
@@ -607,10 +587,11 @@ fn ticket(scene: &Scene<'_>, name: &str) -> Result<AnyView, Box<dyn Error>> {
         read.order
             .iter()
             .filter(|not| {
-                set(read, "accepted").contains(*not)
-                    && read.claims.get(*not).is_some_and(|entry| {
-                        entry.conclusion.is_none() && entry.premises.contains(&id)
-                    })
+                set(read, "refuting").contains(*not)
+                    && read
+                        .claims
+                        .get(*not)
+                        .is_some_and(|entry| entry.premises.contains(&id))
             })
             .map(|not| {
                 let others: Vec<&String> = parts(read, not)

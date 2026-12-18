@@ -36,9 +36,13 @@ pub fn relations(read: View) -> View {
                     },
                 )
                 .map(|(found, last)| {
-                    found
-                        .into_iter()
-                        .chain([last.to_owned()])
+                    NAMES
+                        .iter()
+                        .zip(found.into_iter().chain([last.to_owned()]))
+                        .map(|(name, part)| match *name {
+                            "day" => part.strip_suffix(',').unwrap_or(&part).to_owned(),
+                            _ => part,
+                        })
                         .collect::<Vec<String>>()
                 })
                 .filter(|parts| {
