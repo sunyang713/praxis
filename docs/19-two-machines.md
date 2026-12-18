@@ -1,6 +1,6 @@
 # Two machines on one claim
 
-Any machine may be assigned to any claim. When a second machine runs on the claims that a first machine ran on, each claim on which the two return different exits is contested in the view of an agent that trusts both machines: one trusted machine proved the claim and another did not. The skill `praxis-ingest` assigns two machines, `entails` and `solver`, to each NOT, a claim with premises and no conclusion, which states that its premises are not all true. The two machines fail in different ways. The query `contested` lists each claim on which they disagree.
+Any machine may run on any claim. When a second machine runs on the claims that a first machine ran on, each claim on which the two return different exits is contested in the view of an agent that trusts both machines: one trusted machine proved the claim and another did not. The skill `praxis-ingest` runs two machines, `entails` and `solver`, on each NOT of its search, and `solver` on each NOT of a pair that `entails` proves, where a NOT is a claim with premises and no conclusion, which states that its premises are not all true. The two machines fail in different ways. The query `contested` lists each claim on which they disagree.
 
 ```mermaid
 flowchart LR
@@ -13,7 +13,7 @@ flowchart LR
   classDef contested fill:#fff3cd,stroke:#b58900,color:#000
 ```
 
-The hexagon is the NOT, assigned to both machines, and each line is an assignment, labeled proved or not proved. Yellow, labeled "contested", is a claim that one trusted machine proved and another did not. The diagram is drawn by hand.
+The hexagon is the NOT, and each line is a `sign` that counts, labeled proved or not proved. Yellow, labeled "contested", is a claim that one trusted machine proved and another did not. The diagram is drawn by hand.
 
 ## The two machines
 
@@ -32,7 +32,7 @@ List the contested claims in the named view `what-if`:
 praxis query --view what-if contested
 ```
 
-A contested NOT is accepted, because a trusted machine proved it, so its premises are in a contradiction once they are all accepted. SPEC says "Two counting `sign` actions on a claim, one of exit 0 and one of exit 1, make it contested, and nothing resolves it." Read the traces of the two runs, which `praxis work` printed on its standard error: each trace contains the model's reasons for its machine's exit. Then revise a premise, or stop trusting one of the two machines in your named view.
+A contested NOT is accepted, because a trusted machine proved it, so its premises are in a contradiction once they are all accepted. SPEC says "Two counting `sign` actions on a claim, one of exit 0 and one of exit 1, make it contested, and nothing resolves it." Read the traces of the two runs, which `praxis work` and `praxis run` print on their standard error: each trace contains the model's reasons for its machine's exit. Then set a premise or the NOT aside, as [Giving up a claim](18-giving-up-a-claim.md) describes, or stop trusting one of the two machines in your named view.
 
 ## Where they disagreed
 
@@ -40,18 +40,19 @@ On the two documents of the sample's run, the deploy policy and an on-call handb
 
 Both machines also missed a conflict planted in the handbook: paging "within five minutes" and "never sooner than ten minutes" after a failed deploy. Each machine read the two rules as true together in a world where no deploy fails. For that reason, both machines' prompts now state that a rule for a kind of case applies to the cases of that kind that occur, so rules that no such case could satisfy together cannot all be true. With that sentence alone, `entails` also proved the NOT of "every deploy needs two approvals" and "a rollback needs no approval", because `entails` took a rollback to be a deploy, a fact that neither premise states. For that reason, the prompts also state that a machine uses only the facts that the premises state. With both sentences, both machines prove the planted conflict, `entails` proves both NOTs of three claims, and neither machine proves the NOT of the approval rule and the rollback rule.
 
-A page that states a rule in one place and the conditions under which it does not apply in another then produced NOTs that the page does not mean: on the git page's setup, `entails` proved 4 of 7 NOTs such as "Praxis's hook writes revisions and runs no machine" against "Without the git setting praxis.store, Praxis's hook does nothing". So `entails`' prompt also states that a rule stated without a word such as every, all, each, always, or never admits an exception, and that only a rule is an exception: a premise that states a rule for the cases of another rule's kind that meet a condition the other rule does not name governs those cases. With that sentence, `entails` proved none of the 7, and a case stated as a fact still conflicts with a rule, as the Saturday deploy does with "deploys to production run only on weekdays". "Every deploy to production must be approved by two engineers" admits no exception, so the NOT of three stays. `solver`'s prompt does not contain the sentence: in each wording tried, the model restricted the wrong rule in its translation, and `solver` proved the NOT of three in at most 3 of 5 runs, where without the sentence it proved it in 5 of 5.
+A page that states a rule in one place and the conditions under which it does not apply in another then produced NOTs that the page does not mean: on the setup section of an earlier version of the git page, `entails` proved 4 of 7 NOTs, each of a rule of the page's hook and a condition stated elsewhere on the page under which the hook does nothing. So `entails`' prompt also states that a rule stated without a word such as every, all, each, always, or never admits an exception, and that only a rule is an exception: a premise that states a rule for the cases of another rule's kind that meet a condition the other rule does not name governs those cases. With that sentence, `entails` proved none of the 7, and a case stated as a fact still conflicts with a rule, as the Saturday deploy does with "deploys to production run only on weekdays". "Every deploy to production must be approved by two engineers" admits no exception, so the NOT of three stays. `solver`'s prompt does not contain the sentence: in each wording tried, the model restricted the wrong rule in its translation, and `solver` proved the NOT of three in at most 3 of 5 runs, where without the sentence it proved it in 5 of 5.
 
 ## Comparing a machine with another
 
-Compare a machine's revision with the earlier machine on the claims that the earlier machine ran on, as [A changed machine](05-machines.md#a-changed-machine) shows. Compare two unrelated machines the same way: trust both in one named view, assign the second machine to the claims of the first, run the work in that named view, and list the contested claims there:
+Compare two machines on the claims that the first ran on: trust both in one named view, run the second machine on each of those claims with `praxis run`, and list the contested claims there:
 
 ```sh
 praxis trust --view compare <first machine> <second machine>
-praxis assign <claim> <second machine>
-praxis work --view compare
+praxis run --view compare <claim> <second machine>
 praxis query --view compare contested
 ```
+
+`praxis run` runs the second machine on a claim that is already accepted, where `praxis work` runs only on the work left, the needed claims that are neither accepted nor set aside. A changed machine is a different machine, since a machine is identified by the hash of its bytes, so [Machines](05-machines.md) compares a changed machine with the earlier one the same way.
 
 A build of `entails` that asks Claude Opus in place of Claude Haiku, with the same prompt and the same effort, ran this way on 113 claims of the run and returned the same exit as the Haiku build on 112. The one claim on which the two builds differed is the NOT of "Acme's release train has three stages" and "Acme's deploys move through four stages". The Opus build did not prove it, because Opus read the release train and the deploys as two pipelines, which the words never state to be one.
 

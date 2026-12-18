@@ -1,6 +1,6 @@
 # The search for a NOT of three or more
 
-A NOT, a claim with premises and no conclusion, states that its premises are not all true, and a NOT of two states that two claims are not both true. Some claims cannot all be true though every two of them can, such as "every deploy to production needs two approvals", "a rollback is a deploy to production", and "a rollback needs no approval", and only a NOT of the three states their conflict. The agent that searches writes one NOT over many claims. Where a machine proves that NOT, the agent halves the NOT's premises to a smaller NOT, then assigns that NOT under the person's key. The search is a narrowing: it writes fewer claims than a level, it writes NOTs only, and nothing checks what it left. [Levels and strategies](15-levels-and-strategies.md#narrowings) compares the two.
+A NOT, a claim with premises and no conclusion, states that its premises are not all true, and a NOT of two states that two claims are not both true. Some claims cannot all be true though every two of them can, such as "every deploy to production needs two approvals", "a rollback is a deploy to production", and "a rollback needs no approval", and only a NOT of the three states their conflict. The agent that searches writes one NOT over many claims. Where a machine proves that NOT, the agent halves the NOT's premises to a smaller NOT, then runs the machines on that NOT under the person's key. The search is a narrowing: it writes fewer claims than a level, it writes NOTs only, and nothing checks what it left. [Levels and strategies](15-levels-and-strategies.md#narrowings) compares the two.
 
 ```mermaid
 flowchart LR
@@ -17,11 +17,9 @@ flowchart LR
 
 Each hexagon is a NOT. Once a machine proves the NOT found under the person's key, its premises, red with a thick border, are in a contradiction in the named view `what-if`. The diagram is drawn by hand.
 
-SPEC states the halving's bound and its condition in [The agent's own choices](../SPEC.md#the-agents-own-choices): "Halving the premises of a NOT accepted there finds a smaller NOT in at most 2k·log₂(n/k) + 2k runs for n premises and a NOT found of k premises", and "No premise can be left out of the NOT found only where the machine proves every NOT that is true".
-
 ## The search's key
 
-A NOT accepted with every premise accepted puts each of its premises in a contradiction. A proved NOT over every proposition of a document would put every proposition in a contradiction and hide the few propositions that conflict. Sign the search's assignments and `sign` actions, the actions that record each run's exit, with a key kept for the search, and trust that key in the named view `search` alone, as you trust a what-if's key only in the named view `what-if`. Create the key and the named view once, beside your named views in `~/.config/praxis/`, so that the key's private half stays out of every project folder and out of every repository:
+A NOT accepted with every premise accepted puts each of its premises in a contradiction. A proved NOT over every proposition of a document would put every proposition in a contradiction and hide the few propositions that conflict. Sign the search's `sign` actions, the actions that record each run's exit, with a key kept for the search, and trust that key in the named view `search` alone, as you trust the what-if machine only in the named view `what-if`. Create the key and the named view once, beside your named views in `~/.config/praxis/`, so that the key's private half stays out of every project folder and out of every repository:
 
 ```sh
 mkdir -p ~/.config/praxis
@@ -33,13 +31,12 @@ A new named view trusts the person's key and the person's machine from the start
 
 ## A check
 
-To check a set of claims, write the claims' NOT under the search's key, assign `solver` and `entails` to the NOT, run the two machines, and read whether the NOT is accepted in the named view `search`:
+To check a set of claims, write the claims' NOT under the search's key, run `solver` and `entails` on the NOT under the same key, and read whether the NOT is accepted in the named view `search`:
 
 ```sh
 praxis claim --key ~/.config/praxis/search-key --premise <x1> --premise <x2> ...
-praxis assign --key ~/.config/praxis/search-key <the NOT> $PREFIX/libexec/praxis/solver
-praxis assign --key ~/.config/praxis/search-key <the NOT> $PREFIX/libexec/praxis/entails
-praxis work --key ~/.config/praxis/search-key --view search '"<the NOT>"'
+praxis run --key ~/.config/praxis/search-key <the NOT> $PREFIX/libexec/praxis/solver
+praxis run --key ~/.config/praxis/search-key <the NOT> $PREFIX/libexec/praxis/entails
 praxis query --view search '(intersect accepted "<the NOT>")'
 ```
 
@@ -76,11 +73,11 @@ Halving returned A, R, and N in seven checks. Three of the seven were NOTs of pa
 
 ## The next conflict
 
-Assign the NOT found to `solver` and to `entails` under the person's key, with `praxis assign <the NOT> <solver>` and `praxis assign <the NOT> <entails>`, and run `praxis work --view what-if`. Where a machine proves the NOT, the NOT's claims are in a contradiction in the named view `what-if`. To find a next conflict, leave out one claim of that NOT and check the remaining claims. On the sample, the search without N found A, R, and the proposition that a rollback needs no approval because speed matters most when something is broken, in nine checks, seven of them new. Without that proposition as well, the check of the remaining claims did not pass, and the search ended. SPEC states what the search run again finds: "The search run again without one premise of each NOT found finds a next NOT, and not every one." Junker's own search branches on each constraint left out (p. 171), and with a machine that misses, a branch can miss too. A missed conflict leaves a NOT unwritten and makes no claim accepted, and only a level writes the NOT of every set of its size.
+Run `solver` and `entails` on the NOT found under the person's key, with `praxis run <the NOT> $PREFIX/libexec/praxis/solver` and `praxis run <the NOT> $PREFIX/libexec/praxis/entails`. Where a machine proves the NOT, the NOT's claims are in a contradiction in the named view `what-if`. To find a next conflict, leave out one claim of that NOT and check the remaining claims. On the sample, the search without N found A, R, and the proposition that a rollback needs no approval because speed matters most when something is broken, in nine checks, seven of them new. Without that proposition as well, the check of the remaining claims did not pass, and the search ended. The search run again without one premise of each NOT found finds a next NOT, and not every NOT. Junker's own search branches on each constraint left out (p. 171), and with a machine that misses, a branch can miss too. A missed conflict leaves a NOT unwritten and makes no claim accepted, and only a level writes the NOT of every set of its size.
 
 ## A new claim against the whole store
 
-The search also checks one new claim c against every claim in the store, as a person compares a new fact with everything the person knows at once and looks closer only where something seems wrong. Check the NOT of c and every current claim with no premises, other than a document, as [A check](#a-check) defines it. If the check does not pass, neither machine found a conflict, in two runs. If it passes, halve, with c in every half: `find(c, the store's claims)` returns the claims that make a smaller NOT with c, and the NOT of c and those claims is the conflict to assign under the person's key.
+The search also checks one new claim c against every claim in the store, as a person compares a new fact with everything the person knows at once and looks closer only where something seems wrong. Check the NOT of c and every claim with no premises, other than a document, as [A check](#a-check) defines it. If the check does not pass, neither machine found a conflict, in two runs. If it passes, halve, with c in every half: `find(c, the store's claims)` returns the claims that make a smaller NOT with c, and the NOT of c and those claims is the conflict to run the machines on under the person's key.
 
 ```vega
 {
@@ -130,7 +127,7 @@ The search also checks one new claim c against every claim in the store, as a pe
 }
 ```
 
-The chart counts the runs of one machine on logarithmic axes. Pairing c with each of n claims writes three claims a pair, 3n runs. The search with no conflict is one run, and the search that finds a NOT of c and one claim is one run and at most 2k·log₂(n/k) + 2k runs of halving with k = 2, SPEC's bound: 41 runs for 1,024 claims, where pairing takes 3,072.
+The chart counts the runs of one machine on logarithmic axes. Pairing c with each of n claims writes three claims a pair, 3n runs. The search with no conflict is one run, and the search that finds a NOT of c and one claim is one run and at most 2k·log₂(n/k) + 2k runs of halving with k = 2, the bound of [Halving](#halving): 41 runs for 1,024 claims, where pairing takes 3,072.
 
 The check finds no claim that c implies or that implies c, which only [the three claims of each pair](14-joining.md) find, and a machine handed many premises can miss a conflict that it proves in a pair. The machine cases in [`machines/eval/`](../machines/eval) measure the second, each case run five times:
 
@@ -144,7 +141,7 @@ The check finds no claim that c implies or that implies c, which only [the three
 | The approval conflict among other statements | 27 | 5 | 5 |
 | The same 24 other statements with two paging rules that do not conflict | 26 | 5, no NOT proved | 4, no NOT proved, and 1 run with no `sign` |
 
-On these cases the one NOT found the planted conflicts at 26 and 27 premises as often as in a pair, and proved no NOT where nothing conflicts. The approval conflict alone did worse than among 27 statements, where its three premises come in another order. The order of a NOT's premises, which is the order of their ids, may change a machine's exit; a case that changes only the order would test it. Where a miss matters, write the pairs' claims as well, and run them later in the background, since a claim that no machine has run on stays work to do.
+On these cases the one NOT found the planted conflicts at 26 and 27 premises as often as in a pair, and proved no NOT where nothing conflicts. The approval conflict alone did worse than among 27 statements, where its three premises come in another order. The order of a NOT's premises, which is the order of their ids, may change a machine's exit; a case that changes only the order would test it. Where a miss matters, write the pairs' claims as well, make them goals, and run `praxis work` on them later in the background.
 
 ---
 
