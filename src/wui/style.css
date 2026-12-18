@@ -120,7 +120,7 @@ body:has(main > .inspector) main { padding: 0; }
 .spot.rule { gap: .5ch; padding: 0; border-radius: 999px; }
 .spot.rule.not { border-radius: 0; }
 .spot.now::after, .spot.m-lost::after, .spot.m-broken::after, .spot.m-gained::after, .spot.m-mended::after { content: ""; top: calc(100% + 4px / var(--s, 1)); height: calc(2px / var(--s, 1)); background: var(--mark, var(--ink)); pointer-events: none; }
-.card.revised, .spot.revised { outline: 1px dashed var(--ink); outline-offset: -1px; }
+.card.aside, .spot.aside { outline: 1px dashed var(--ink); outline-offset: -1px; }
 .spot.beacon { outline: 2px solid var(--ink); outline-offset: 2px; }
 .spot.claim, .spot.claim:hover { padding: 0; background: none; box-shadow: none; white-space: normal; }
 .spot.claim > .job { height: 100%; box-shadow: inset 0 0 0 1px var(--tone, var(--rule)); }

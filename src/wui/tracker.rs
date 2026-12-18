@@ -4,7 +4,7 @@ use super::{
     Page, Reply, Served, Theme, Toggled, Word, encode, html, now, parsed, raw, reader, shell, shown,
 };
 use leptos::prelude::*;
-use praxis_core::{Exit, Line, Type, View};
+use praxis_core::{Exit, Type, View};
 use std::collections::BTreeSet;
 use std::error::Error;
 
@@ -53,19 +53,24 @@ pub const THEME: Theme = Theme {
             words: "disputed",
             term: "contested",
         },
+        super::theme::Tile {
+            set: "closed",
+            icon: "⊖",
+            words: "closed",
+            term: "closed",
+        },
     ],
     search: "Search the tickets  ·  press /",
     sheet: include_str!("tracker.css"),
     hint: "No ticket is in focus. Click a ticket to read it here in full.",
     lanes: &LANES,
-    narrow: ["Only your tickets", "All the tickets"],
     rules: super::theme::Rules::Lines,
     key: super::theme::Key {
         marks: &[(
             "k",
             "",
             "a ticket",
-            "A ticket: a claim with no premises that no claim revises.",
+            "A ticket: a claim with no premises that the named view does not set aside.",
         )],
         focused: "the ticket in focus",
         lines: &[
@@ -96,14 +101,18 @@ pub const THEME: Theme = Theme {
         key: "account",
         action: "event",
         sign: "sign-off",
-        revision: "replacement",
+        aside: "closed",
+        goals: "milestones",
+        needed: "in scope",
+        work_left: "backlog",
+        order: "assignee order",
         accepted: "done",
         contradiction: "conflict",
         proved: "signed off",
         not_proved: "sent back",
-        listed: "The current tickets",
+        listed: "The tickets that are not closed",
         reading: "An assignee that reads the source signs off only that the source states a ticket, not that the ticket is done. Each ticket below is the conclusion of a check whose one ticket is the source.",
-        level: "At level k, every k current tickets have their k + 1 checks: one for each ticket, that it is done when the others are done, and one conflict check, that they cannot all be done.",
+        level: "At level k, every k tickets have their k + 1 checks: one for each ticket, that it is done when the others are done, and one conflict check, that they cannot all be done.",
     },
     told: |read, action, ticket| {
         let scene = Scene {
@@ -133,31 +142,9 @@ pub const THEME: Theme = Theme {
                 }
                 Some(_) | None => ("✎", view! { {ticket(claim)}" was written" }.into_any()),
             },
-            Type::Revise {
-                revision: Line::Claim(revision),
-                revises,
-            } => (
-                "↻",
-                view! {
-                    {ticket(revision)}
-                    " replaces "
-                    {tickets(&revises.iter().collect::<Vec<_>>())}
-                }
-                .into_any(),
-            ),
-            Type::Revise {
-                revision: Line::Machine(machine),
-                ..
-            } => (
-                "↻",
-                view! { "the assignee "{who(&scene, machine)}" replaces an earlier assignee" }
-                    .into_any(),
-            ),
-            Type::Assign { claim, machine } => (
-                "→",
-                view! { {ticket(claim)}" is assigned to "{who(&scene, machine)} }.into_any(),
-            ),
-            Type::Withdraw { .. } => ("⨯", "an assignment was withdrawn".into_any()),
+            Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => {
+                ("·", super::OTHER.into_any())
+            }
             Type::Sign {
                 claim,
                 machine,
@@ -200,6 +187,7 @@ pub const THEME: Theme = Theme {
     glossary: || {
         let sets: Vec<AnyView> = std::iter::once(("ticket", "tickets"))
             .chain(LANES.iter().map(|lane| (lane.title, lane.set)))
+            .chain([("Closed", "closed")])
             .map(|(word, name)| {
                 view! {
                     <dt>{word}</dt>
@@ -232,24 +220,33 @@ pub const THEME: Theme = Theme {
     page,
 };
 
-pub const SETS: [(&str, &str); 7] = [
-    ("tickets", "(minus current (image (converse premise) *))"),
+pub const SETS: [(&str, &str); 8] = [
+    (
+        "tickets",
+        "(minus (minus * aside) (image (converse premise) *))",
+    ),
     ("done", "(intersect tickets accepted)"),
-    ("in-progress", "(intersect tickets running)"),
     ("failed", "(intersect tickets not-proved)"),
     (
         "blocked",
-        "(minus (intersect tickets (image conclusion (intersect current \
-         (image (converse premise) (minus current accepted))))) \
-         (union done (union in-progress (union failed ready-now))))",
+        "(minus (intersect tickets (image conclusion (minus (image (converse premise) \
+         (minus (minus * aside) accepted)) aside))) (union done failed))",
+    ),
+    (
+        "in-progress",
+        "(minus (intersect tickets work-left) (union blocked failed))",
     ),
     (
         "to-do",
         "(minus tickets (union done (union in-progress (union failed blocked))))",
     ),
     (
+        "closed",
+        "(minus (intersect * aside) (image (converse premise) *))",
+    ),
+    (
         "top",
-        "(minus tickets (image premise (intersect current (image (converse conclusion) *))))",
+        "(minus tickets (image premise (minus (image (converse conclusion) *) aside)))",
     ),
 ];
 
@@ -291,7 +288,7 @@ const LANES: [super::theme::Lane; 5] = [
     },
 ];
 
-const WORDS: [(&str, &str, &str); 15] = [
+const WORDS: [(&str, &str, &str); 17] = [
     (
         "check",
         "claim with premises",
@@ -305,7 +302,7 @@ const WORDS: [(&str, &str, &str); 15] = [
     (
         "event",
         "action",
-        "one entry of the log: a ticket or a check written, a replacement, an assignment, a withdrawal, or a sign-off",
+        "one entry of the log: a ticket or a check written, or a sign-off",
     ),
     (
         "account",
@@ -329,8 +326,8 @@ const WORDS: [(&str, &str, &str); 15] = [
     ),
     (
         "assignee",
-        "assignment",
-        "a machine that an assignment asks to run on the ticket; a person's machine asks that person",
+        "machine",
+        "a program that signs off a ticket or sends it back; a person's assignee asks that person",
     ),
     (
         "signed off",
@@ -343,11 +340,6 @@ const WORDS: [(&str, &str, &str); 15] = [
         "an assignee did not prove the ticket: a sign of exit 1 that counts",
     ),
     (
-        "working on it",
-        "lease",
-        "an agent holds the lease of the ticket and the assignee, and is running the assignee",
-    ),
-    (
         "conflict",
         "contradiction",
         "a NOT is accepted and so is every one of its premises, the ticket among them",
@@ -358,14 +350,21 @@ const WORDS: [(&str, &str, &str); 15] = [
         "one assignee signed the ticket off and another sent it back",
     ),
     (
-        "replaces",
-        "revises",
-        "the ticket is a revision of an earlier ticket",
+        "closed",
+        "set aside",
+        "the named view sets the ticket aside, so the ticket is not done in this view",
     ),
+    ("milestones", "goals", "the tickets that the named view wants done"),
     (
-        "replaced",
-        "revised",
-        "a revision of the ticket counts, so the ticket is no longer current",
+        "in scope",
+        "needed",
+        "a milestone, and each ticket that a ticket in scope depends on",
+    ),
+    ("backlog", "work left", "in scope, and neither done nor closed"),
+    (
+        "assignee order",
+        "machine order",
+        "the assignees that praxis work runs on a backlog ticket, the most exact first",
     ),
 ];
 
@@ -395,7 +394,7 @@ fn status(read: &View, id: &str) -> Word {
         .map_or_else(
             || {
                 [
-                    ("revised", ("revised", "↻", "Replaced")),
+                    ("aside", ("aside", "⊖", "Closed")),
                     ("accepted", ("accepted", "✓", "Confirmed")),
                 ]
                 .into_iter()
@@ -418,15 +417,10 @@ fn flags(read: &View, id: &str) -> Vec<AnyView> {
 }
 
 fn signed(read: &View, pair: &(String, String)) -> Word {
-    match (
-        read.lease.contains(pair),
-        read.accept.contains(pair),
-        read.reject.contains(pair),
-    ) {
-        (true, ..) => ("leased", "◐", "is working on it"),
-        (false, true, _) => ("accepted", "✓", "signed off"),
-        (false, false, true) => ("rejected", "✗", "sent back"),
-        (false, false, false) => ("open", "○", "has not signed off"),
+    if read.accept.contains(pair) {
+        ("accepted", "✓", "signed off")
+    } else {
+        ("rejected", "✗", "sent back")
     }
 }
 
@@ -445,9 +439,12 @@ fn who(scene: &Scene<'_>, machine: &str) -> AnyView {
 fn chips(scene: &Scene<'_>, id: &str) -> Vec<AnyView> {
     scene
         .read
-        .assignment
+        .accept
         .iter()
+        .chain(&scene.read.reject)
         .filter(|(claim, _)| claim == id)
+        .collect::<BTreeSet<&(String, String)>>()
+        .into_iter()
         .map(|pair| {
             let (state, icon, did) = signed(scene.read, pair);
             let yours = if scene.mine == Some(pair.1.as_str()) {
@@ -642,22 +639,17 @@ fn ticket(scene: &Scene<'_>, name: &str) -> Result<AnyView, Box<dyn Error>> {
             }
         })
     };
-    let earlier: Vec<AnyView> = read
-        .revises
+    let needs: Vec<AnyView> = crate::waits(read, &id)
         .iter()
-        .filter(|(revision, _)| *revision == id)
-        .map(|(_, revised)| row(scene, revised))
-        .collect();
-    let later: Vec<AnyView> = read
-        .revises
-        .iter()
-        .filter(|(_, revised)| *revised == id)
-        .map(|(revision, _)| row(scene, revision))
+        .map(|line| view! { <li>{visible(line)}</li> }.into_any())
         .collect();
     let people: Vec<AnyView> = read
-        .assignment
+        .accept
         .iter()
+        .chain(&read.reject)
         .filter(|(claim, _)| *claim == id)
+        .collect::<BTreeSet<&(String, String)>>()
+        .into_iter()
         .map(|pair| {
             let (state, icon, did) = signed(read, pair);
             view! {
@@ -680,10 +672,6 @@ fn ticket(scene: &Scene<'_>, name: &str) -> Result<AnyView, Box<dyn Error>> {
         .map(|(index, action)| {
             let (icon, told) = match &action.r#type {
                 Type::Claim { .. } => ("✎", "created".into_any()),
-                Type::Assign { machine, .. } => (
-                    "→",
-                    view! { "assigned to "{who(scene, machine)} }.into_any(),
-                ),
                 Type::Sign {
                     machine,
                     exit: Exit::Proved,
@@ -700,37 +688,15 @@ fn ticket(scene: &Scene<'_>, name: &str) -> Result<AnyView, Box<dyn Error>> {
                     "✗",
                     view! { "sent back by "{who(scene, machine)} }.into_any(),
                 ),
-                Type::Revise {
-                    revision: Line::Claim(revision),
-                    revises,
-                } if *revision == id => (
-                    "↻",
-                    format!("written to replace {}", crate::labels(read, revises)).into_any(),
-                ),
-                Type::Revise {
-                    revision: Line::Claim(revision),
-                    ..
-                } => (
-                    "↻",
-                    view! {
-                        {super::focus::claim(revision, &crate::label(read, revision))}
-                        " was written to replace it"
-                    }
-                    .into_any(),
-                ),
-                Type::Revise {
-                    revision: Line::Machine(_),
-                    ..
-                } => ("↻", "an assignee was replaced".into_any()),
-                Type::Withdraw { .. } => ("⨯", "an assignment was withdrawn".into_any()),
+                Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => {
+                    ("·", super::OTHER.into_any())
+                }
             };
             let trusted = read.keys.contains(&action.key);
             let counts = match &action.r#type {
                 Type::Claim { .. } => true,
-                Type::Sign { machine, .. } | Type::Assign { machine, .. } => {
-                    trusted && read.machines.contains(machine)
-                }
-                Type::Revise { .. } | Type::Withdraw { .. } => trusted,
+                Type::Sign { machine, .. } => trusted && read.machines.contains(machine),
+                Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => false,
             };
             let (class, aside) = if counts {
                 ("act", None)
@@ -767,13 +733,18 @@ fn ticket(scene: &Scene<'_>, name: &str) -> Result<AnyView, Box<dyn Error>> {
             } else {
                 view! { <ul class="people">{people}</ul> }.into_any()
             }}
+            {(!needs.is_empty())
+                .then(|| {
+                    view! {
+                        <h3>"Before it is done"</h3>
+                        <ul class="people">{needs}</ul>
+                    }
+                })}
             <h3>"Depends on"</h3>
             {depending}
             <h3>"Needed for"</h3>
             {listed(needed)}
             {section("Conflicts", conflicts)}
-            {section("Replaces", earlier)}
-            {section("Replaced by", later)}
             <details class="drawer">
                 <summary>"History"</summary>
                 <div class="acts">{history}</div>

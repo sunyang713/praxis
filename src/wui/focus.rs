@@ -154,12 +154,6 @@ fn drawn(
     )?;
     let own = around(read, format!("(image premise {named})"), &Fold::Nothing)?;
     let concluded = around(read, format!("(image conclusion {named})"), &Fold::Nothing)?;
-    let earlier = around(read, format!("(image revises {named})"), &Fold::Nothing)?;
-    let later = around(
-        read,
-        format!("(image (converse revises) {named})"),
-        &Fold::Nothing,
-    )?;
     let now = super::status(read, &id, me);
     let stated = if entry.premises.is_empty() {
         view! {
@@ -262,6 +256,29 @@ fn drawn(
             }
         })
         .collect();
+    let reads: String = [
+        within("accepted", &id).then(|| "accepted".to_owned()),
+        (!within("accepted", &id)).then(|| "not accepted".to_owned()),
+        within("aside", &id).then(|| "set aside".to_owned()),
+        within("contested", &id).then(|| "contested".to_owned()),
+        within("contradiction", &id).then(|| "in a contradiction".to_owned()),
+        within("goals", &id).then(|| "a goal".to_owned()),
+        within("work-left", &id).then(|| "work left".to_owned()),
+    ]
+    .into_iter()
+    .flatten()
+    .chain(
+        crate::without(read, &id)
+            .into_iter()
+            .map(|(which, claims)| {
+                format!(
+                    "not accepted without {which} {}",
+                    crate::labels(read, &claims)
+                )
+            }),
+    )
+    .collect::<Vec<_>>()
+    .join(", ");
     let (proved, refused) = (signers(&read.accept), signers(&read.reject));
     let breaking = within("refuting", &id).then(|| {
         view! {
@@ -271,7 +288,7 @@ fn drawn(
         }
         .into_any()
     });
-    let waiting: Vec<AnyView> = crate::unaccepted(read, named_view, &id)
+    let waiting: Vec<AnyView> = crate::waits(read, &id)
         .iter()
         .map(|line| {
             line.split('`')
@@ -287,14 +304,6 @@ fn drawn(
                 .into_any()
         })
         .collect();
-    let asks = (now.0 == "mine").then(|| {
-        view! {
-            {format!("Your machine is assigned to {label}: run ")}
-            <code>"praxis work"</code>
-            {format!(" in a terminal, and your machine asks you whether {label} is true.")}
-        }
-        .into_any()
-    });
     let more = waiting.len().saturating_sub(6);
     let why: Vec<AnyView> = [
         (!proved.is_empty()).then(|| view! { "Proved by the machine "{proved}"." }.into_any()),
@@ -305,7 +314,6 @@ fn drawn(
                 .into_any()
         }),
         breaking,
-        asks,
     ]
     .into_iter()
     .flatten()
@@ -314,7 +322,7 @@ fn drawn(
     .chain((more > 0).then(|| format!("and {more} more ways to derive {label}").into_any()))
     .map(|line| view! { <li>{line}</li> }.into_any())
     .collect();
-    let assigned: BTreeSet<&String> = [&read.assignment, &read.accept, &read.reject]
+    let signed: BTreeSet<&String> = [&read.accept, &read.reject]
         .into_iter()
         .flat_map(|pairs| {
             pairs
@@ -323,35 +331,31 @@ fn drawn(
                 .map(|(_, machine)| machine)
         })
         .collect();
-    let machines: Vec<AnyView> = if assigned.is_empty() {
+    let machines: Vec<AnyView> = if signed.is_empty() {
         vec![
             view! {
                 <li class="none">
-                    {format!("no machine of the named view is assigned to {label}")}
+                    {format!("no machine of the named view has signed a run on {label}")}
                 </li>
             }
             .into_any(),
         ]
     } else {
-        assigned
+        signed
             .iter()
             .map(|machine| {
                 let pair = (id.clone(), (*machine).clone());
-                let (icon, words) = match (
-                    read.accept.contains(&pair),
-                    read.reject.contains(&pair),
-                    read.lease.contains(&pair),
-                ) {
-                    (true, true, _) => (
+                let (icon, words) = match (read.accept.contains(&pair), read.reject.contains(&pair)) {
+                    (true, true) => (
                         "±",
                         format!("proved {label} under one key, not under another"),
                     ),
-                    (true, false, _) => ("✓", format!("proved {label}")),
-                    (false, true, _) => ("✗", format!("did not prove {label}")),
-                    (false, false, true) => ("⧗", format!("is running on {label}")),
-                    (false, false, false) => ("◌", format!("has not run on {label}")),
+                    (true, false) => ("✓", format!("proved {label}")),
+                    (false, _) => ("✗", format!("did not prove {label}")),
                 };
-                let q = encode(&format!("(image (converse assignment) \"{machine}\")"));
+                let q = encode(&format!(
+                    "(union (image (converse accept) \"{machine}\") (image (converse reject) \"{machine}\"))"
+                ));
                 let bytes = read
                     .bytes
                     .get(*machine)
@@ -388,8 +392,6 @@ fn drawn(
     .into_iter()
     .chain([
         (format!("NOTs with the premise {label}"), &nots),
-        (format!("Claims that {label} revises"), &earlier),
-        ("Its revisions".to_owned(), &later),
     ])
     .collect();
     let row = |to: &str| {
@@ -485,11 +487,12 @@ fn drawn(
             let trusted = end.keys.contains(&action.key);
             let counts = match &action.r#type {
                 praxis_core::Type::Claim { .. } => true,
-                praxis_core::Type::Sign { machine, .. }
-                | praxis_core::Type::Assign { machine, .. } => {
+                praxis_core::Type::Sign { machine, .. } => {
                     trusted && end.machines.contains(machine)
                 }
-                praxis_core::Type::Revise { .. } | praxis_core::Type::Withdraw { .. } => trusted,
+                praxis_core::Type::Revise { .. }
+                | praxis_core::Type::Assign { .. }
+                | praxis_core::Type::Withdraw { .. } => false,
             };
             let (class, aside) = if counts {
                 ("", None)
@@ -536,7 +539,7 @@ fn drawn(
             {reader}
             <section class="because">
                 <h3>"Its state"</h3>
-                <p class="reads">{visible(&crate::state(read, &id))}</p>
+                <p class="reads">{visible(&reads)}</p>
                 <ul>{why}</ul>
             </section>
             <h3>"Linked claims"</h3>

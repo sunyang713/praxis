@@ -4,7 +4,10 @@ use leptos::prelude::AnyView;
 use praxis_core::{Action, View};
 
 pub const SETS: [(&str, &str); 6] = [
-    ("points", "(minus current (image (converse premise) *))"),
+    (
+        "points",
+        "(minus (minus * aside) (image (converse premise) *))",
+    ),
     ("inconsistent", "(intersect points contradiction)"),
     (
         "overruled",
@@ -16,7 +19,7 @@ pub const SETS: [(&str, &str); 6] = [
     ),
     (
         "argued",
-        "(minus (intersect points (image conclusion (intersect current (image (converse conclusion) *)))) \
+        "(minus (intersect points (image conclusion (minus (image (converse conclusion) *) aside))) \
          (union established (union inconsistent overruled)))",
     ),
     (
@@ -45,7 +48,7 @@ const LANES: [Lane; 5] = [
         tone: "not-proved",
         icon: "✗",
         title: "Overruled",
-        words: "Every reviewer of the point has reviewed it, and none upheld it.",
+        words: "A reviewer did not uphold the point, and none upheld it.",
     },
     Lane {
         set: "established",
@@ -67,7 +70,7 @@ const READING: Reading = Reading {
     sets: &SETS,
     lanes: &LANES,
     others: &[
-        ("revised", ("revised", "↻", "Amended")),
+        ("aside", ("aside", "⊖", "Struck")),
         ("contradiction", ("contradiction", "!", "Inconsistent")),
         ("accepted", ("accepted", "✓", "Upheld")),
         ("not-proved", ("not-proved", "✗", "Not upheld")),
@@ -84,28 +87,18 @@ const READING: Reading = Reading {
             "Incompatibilities that name it",
             "(minus (image (converse premise) {}) (image (converse conclusion) *))",
         ),
-        ("It amends", "(image revises {})"),
-        ("Amended by", "(image (converse revises) {})"),
     ],
     ruled: &[
         ("Its reasons", "(image premise {})"),
         ("Its point", "(image conclusion {})"),
-        ("It amends", "(image revises {})"),
-        ("Amended by", "(image (converse revises) {})"),
     ],
     machines: "Reviewers",
-    running: "is reviewing it",
-    waiting: "has not reviewed it",
     verbs: Verbs {
         stated: "{} was stated",
         follows: "{} follows from {}",
         clash: "{} cannot all hold",
-        revises: "{} amends {}",
-        replaced: "the reviewer {} replaces an earlier reviewer",
-        assigned: "{} is put to the reviewer {}",
         proved: "the reviewer {} upheld {}",
         refused: "the reviewer {} did not uphold {}",
-        withdrawn: "a review was withdrawn",
     },
     words: Vocabulary {
         claim: "point",
@@ -117,14 +110,18 @@ const READING: Reading = Reading {
         key: "account",
         action: "entry",
         sign: "review",
-        revision: "amendment",
+        aside: "struck",
+        goals: "theses",
+        needed: "at issue",
+        work_left: "unresolved",
+        order: "order of reviewers",
         accepted: "established",
         contradiction: "inconsistency",
         proved: "upheld",
         not_proved: "did not uphold",
-        listed: "The current points",
+        listed: "The points that are not struck",
         reading: "A reviewer that reads the source upholds only that the source states a point, not that the point is so. Each point below is the conclusion of an argument whose one reason is the source.",
-        level: "At level k, every k current points have their k + 1 arguments: one for each point, that the others are reasons for it, and one incompatibility, that they cannot all hold.",
+        level: "At level k, every k points have their k + 1 arguments: one for each point, that the others are reasons for it, and one incompatibility, that they cannot all hold.",
     },
     glossary: "The argument's words, and the word of Praxis that each stands for",
     glossed: &[
@@ -146,7 +143,7 @@ const READING: Reading = Reading {
         (
             "reviewer",
             "machine",
-            "what an assignment asks to run on a point; a person's machine asks that person",
+            "a program that reviews a point; a person's reviewer asks that person",
         ),
         (
             "upheld",
@@ -174,14 +171,30 @@ const READING: Reading = Reading {
             "one reviewer upheld the point and another did not",
         ),
         (
-            "amends",
-            "revises",
-            "the point is a revision of an earlier point",
+            "struck",
+            "set aside",
+            "the named view sets the point aside, so the point is not established in this view",
+        ),
+        ("theses", "goals", "the points that the named view wants established"),
+        (
+            "at issue",
+            "needed",
+            "a thesis, and each argument for a point at issue with the argument's reasons",
+        ),
+        (
+            "unresolved",
+            "work left",
+            "at issue, and neither established nor struck",
+        ),
+        (
+            "order of reviewers",
+            "machine order",
+            "the reviewers that praxis work runs on an unresolved point, the most exact first",
         ),
         (
             "entry",
             "action",
-            "one entry of the log: a point or an argument stated, an amendment, an assignment, a withdrawal, or a review",
+            "one entry of the log: a point or an argument stated, or a review",
         ),
         (
             "account",
@@ -243,7 +256,6 @@ pub const THEME: Theme = Theme {
     sheet: include_str!("tracker.css"),
     hint: "No point is in focus. Click a point or an argument to read it here in full.",
     lanes: &LANES,
-    narrow: ["Only the points you review", "All the points"],
     rules: Rules::Marks,
     key: Key {
         marks: &[
@@ -251,7 +263,7 @@ pub const THEME: Theme = Theme {
                 "k",
                 "",
                 "a point",
-                "A point: a claim with no premises that no claim revises.",
+                "A point: a claim with no premises.",
             ),
             (
                 "k rule",

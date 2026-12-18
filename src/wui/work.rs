@@ -1,68 +1,55 @@
-use super::part::said;
+use super::part::{joined, said, visible};
+use super::theme::capital;
 use super::{SETS, encode, focus};
 use leptos::prelude::*;
 use praxis_core::View;
+use std::collections::BTreeSet;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Scope {
-    All,
-    Mine,
-}
-
-pub const LANES: [super::theme::Lane; 5] = [
+pub const LANES: [super::theme::Lane; 4] = [
     super::theme::Lane {
-        set: "no-machine",
-        tone: "no-machine",
+        set: "not-needed",
+        tone: "none",
         icon: "○",
-        title: "No machine",
-        words: "A claim that is not accepted, with no machine of the named view assigned. An agent assigns a machine to the claim, or writes a claim with premises that concludes the claim.",
+        title: "Not needed",
+        words: "A claim that is neither accepted nor set aside, that no machine of the named view has failed to prove, and that no goal needs, so praxis work runs no machine on it. Make the claim a goal, or a premise of a claim that a goal needs.",
     },
     super::theme::Lane {
-        set: "waiting",
-        tone: "waiting",
-        icon: "…",
-        title: "Waiting on premises",
-        words: "A machine is assigned to the claim and has not run, and a premise is not accepted yet.",
-    },
-    super::theme::Lane {
-        set: "ready-now",
-        tone: "ready-now",
+        set: "to-run",
+        tone: "ready",
         icon: "▸",
-        title: "Ready to run",
-        words: "A machine is assigned to the claim and has not run, and every premise is accepted, so an agent that trusts the machine can run the machine now.",
-    },
-    super::theme::Lane {
-        set: "running",
-        tone: "running",
-        icon: "⧗",
-        title: "Running",
-        words: "An agent holds the lease of an unsigned assignment and is running its machine.",
+        title: "Work left",
+        words: "A claim that the goals need, that is neither accepted nor set aside, and that no machine of the named view has failed to prove. praxis work runs the machine order on it.",
     },
     super::theme::Lane {
         set: "not-proved",
         tone: "not-proved",
         icon: "✗",
         title: "Not proved",
-        words: "Every machine assigned to the claim has run, and none proved the claim. An agent revises the claim, or assigns another machine.",
+        words: "A machine of the named view did not prove the claim, and none proved it. Write claims with premises that conclude the claim, or write a different claim and set this one aside.",
+    },
+    super::theme::Lane {
+        set: "aside",
+        tone: "aside",
+        icon: "⊖",
+        title: "Set aside",
+        words: "The named view sets the claim aside, so the claim is not accepted in this view.",
     },
 ];
 
 pub fn job(read: &View, id: &str, mine: Option<&str>) -> AnyView {
     let machines: Vec<AnyView> = read
-        .assignment
+        .accept
         .iter()
+        .chain(&read.reject)
         .filter(|(claim, _)| claim == id)
-        .map(|(claim, machine)| {
-            let pair = (claim.clone(), machine.clone());
-            let (state, icon, ran) = match (
-                read.lease.contains(&pair),
-                read.accept.contains(&pair),
-                read.reject.contains(&pair),
-            ) {
-                (true, ..) => ("leased", "⧗", "is running on"),
-                (false, true, _) => ("accepted", "✓", "proved"),
-                (false, false, true) => ("rejected", "✗", "did not prove"),
-                (false, false, false) => ("open", "◌", "has not run on"),
+        .map(|(_, machine)| machine)
+        .collect::<BTreeSet<&String>>()
+        .into_iter()
+        .map(|machine| {
+            let (state, icon, ran) = if read.accept.contains(&(id.to_owned(), machine.clone())) {
+                ("accepted", "✓", "proved")
+            } else {
+                ("rejected", "✗", "did not prove")
             };
             let abbrev = crate::abbrev(machine);
             let (yours, shown) = if mine == Some(machine.as_str()) {
@@ -73,7 +60,7 @@ pub fn job(read: &View, id: &str, mine: Option<&str>) -> AnyView {
             view! {
                 <span
                     class=format!("machine {state}{yours}")
-                    title=format!("the machine {abbrev} {ran} {}", crate::label(read, claim))
+                    title=format!("the machine {abbrev} {ran} {}", crate::label(read, id))
                 >
                     {super::part::mark(icon)}
                     {shown}
@@ -82,30 +69,6 @@ pub fn job(read: &View, id: &str, mine: Option<&str>) -> AnyView {
             .into_any()
         })
         .collect();
-    let accepted = read.sets.get("accepted");
-    let missing: Vec<AnyView> = read
-        .claims
-        .get(id)
-        .map(|entry| {
-            read.order
-                .iter()
-                .filter(|premise| {
-                    entry.premises.contains(*premise)
-                        && !accepted.is_some_and(|set| set.contains(*premise))
-                })
-                .enumerate()
-                .map(|(at, premise)| {
-                    let comma = (at > 0).then_some(", ");
-                    view! {
-                        {comma}
-                        {focus::claim(premise, &crate::label(read, premise))}
-                    }
-                    .into_any()
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    let waits = (!missing.is_empty()).then(|| view! { <p class="waits">"waits on "{missing}</p> });
     let label = crate::label(read, id);
     view! {
         <article class="job" data-key=id.to_owned()>
@@ -116,7 +79,6 @@ pub fn job(read: &View, id: &str, mine: Option<&str>) -> AnyView {
                 <span class="machines">{machines}</span>
             </div>
             <p class="text">{said(read, id)}</p>
-            {waits}
         </article>
     }
     .into_any()
@@ -128,9 +90,59 @@ pub fn page(
     named_view: &str,
     keep: &str,
     mine: Option<&str>,
-    scope: Scope,
+    order: &[String],
 ) -> (String, AnyView) {
     let named_q = encode(named_view);
+    let words = &theme.words;
+    let members = |name: &str| -> Vec<&String> {
+        read.order
+            .iter()
+            .filter(|id| read.sets.get(name).is_some_and(|set| set.contains(*id)))
+            .collect()
+    };
+    let counted = |name: &str| {
+        let href = format!(
+            "/?q={}&view={named_q}{keep}",
+            encode(&format!("(intersect * {name})"))
+        );
+        view! {
+            <a href=super::part::to(href)>{crate::plural(members(name).len(), words.claim)}</a>
+        }
+        .into_any()
+    };
+    let goals: Vec<AnyView> = members("goals")
+        .into_iter()
+        .map(|id| focus::claim(id, &crate::label(read, id)))
+        .collect();
+    let wanted = if goals.is_empty() {
+        format!(
+            "none: the named view {} has no {}",
+            visible(named_view),
+            words.goals
+        )
+        .into_any()
+    } else {
+        joined(goals, ", ").into_any()
+    };
+    let machines = if order.is_empty() {
+        format!(
+            "none, so praxis work runs {}, installed beside praxis",
+            crate::ORDER.join(", ")
+        )
+        .into_any()
+    } else {
+        joined(
+            order
+                .iter()
+                .map(|machine| {
+                    let yours = (mine == Some(machine.as_str())).then_some(" (yours)");
+                    view! { <code>{crate::abbrev(machine)}</code>{yours} }.into_any()
+                })
+                .collect(),
+            ", ",
+        )
+        .into_any()
+    };
     let lanes: Vec<AnyView> = theme
         .lanes
         .iter()
@@ -139,16 +151,11 @@ pub fn page(
                 .order
                 .iter()
                 .filter(|id| {
-                    let yours = read
-                        .assignment
-                        .iter()
-                        .any(|(claim, machine)| claim == *id && mine == Some(machine.as_str()));
                     read.claims.contains_key(*id)
                         && read
                             .sets
                             .get(lane.set)
                             .is_some_and(|members| members.contains(*id))
-                        && (scope == Scope::All || yours)
                 })
                 .map(|id| (theme.card)(read, id, mine))
                 .collect();
@@ -171,35 +178,22 @@ pub fn page(
             .into_any()
         })
         .collect();
-    let filter = match (mine, scope) {
-        (None, _) => None,
-        (Some(_), Scope::All) => Some(
-            view! {
-                <a
-                    class="toggle"
-                    href=super::part::to(format!("/work?view={named_q}{keep}&mine=1"))
-                >
-                    {theme.narrow[0]}
-                </a>
-            }
-            .into_any(),
-        ),
-        (Some(_), Scope::Mine) => Some(
-            view! {
-                <a class="toggle" href=super::part::to(format!("/work?view={named_q}{keep}"))>
-                    {theme.narrow[1]}
-                </a>
-            }
-            .into_any(),
-        ),
-    };
     (
         "the board".to_owned(),
         view! {
             <nav class="trail">
                 <b>"board"</b>
-                {filter}
             </nav>
+            <dl class="plan">
+                <dt>{capital(words.goals)}</dt>
+                <dd>{wanted}</dd>
+                <dt>{capital(words.needed)}</dt>
+                <dd>{counted("needed")}</dd>
+                <dt>{capital(words.work_left)}</dt>
+                <dd>{counted("work-left")}</dd>
+                <dt>{capital(words.order)}</dt>
+                <dd>{machines}</dd>
+            </dl>
             <div class="board">{lanes}</div>
         }
         .into_any(),

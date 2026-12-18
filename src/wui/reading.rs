@@ -3,7 +3,7 @@ use super::focus::{self, Scene};
 use super::part::{badge, joined, mark, said, visible};
 use super::theme::{Lane, Told, Vocabulary};
 use leptos::prelude::*;
-use praxis_core::{Action, Exit, Line, Term, Type, View, query};
+use praxis_core::{Action, Exit, Term, Type, View, query};
 use std::collections::BTreeSet;
 use std::error::Error;
 
@@ -11,12 +11,8 @@ pub struct Verbs {
     pub stated: &'static str,
     pub follows: &'static str,
     pub clash: &'static str,
-    pub revises: &'static str,
-    pub replaced: &'static str,
-    pub assigned: &'static str,
     pub proved: &'static str,
     pub refused: &'static str,
-    pub withdrawn: &'static str,
 }
 
 pub struct Reading {
@@ -28,8 +24,6 @@ pub struct Reading {
     pub stated: &'static [(&'static str, &'static str)],
     pub ruled: &'static [(&'static str, &'static str)],
     pub machines: &'static str,
-    pub running: &'static str,
-    pub waiting: &'static str,
     pub verbs: Verbs,
     pub words: Vocabulary,
     pub glossary: &'static str,
@@ -112,25 +106,9 @@ pub fn told(
             },
             Some(_) | None => ("✎", filled(verbs.stated, vec![claim(id)])),
         },
-        Type::Revise {
-            revision: Line::Claim(id),
-            revises,
-        } => (
-            "↻",
-            filled(
-                verbs.revises,
-                vec![claim(id), all(revises.iter().collect())],
-            ),
-        ),
-        Type::Revise {
-            revision: Line::Machine(id),
-            ..
-        } => ("↻", filled(verbs.replaced, vec![machine(id)])),
-        Type::Assign {
-            claim: id,
-            machine: by,
-        } => ("→", filled(verbs.assigned, vec![claim(id), machine(by)])),
-        Type::Withdraw { .. } => ("⨯", verbs.withdrawn.into_any()),
+        Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => {
+            ("·", super::OTHER.into_any())
+        }
         Type::Sign {
             claim: id,
             machine: by,
@@ -302,24 +280,23 @@ fn drawn(
         })
         .collect();
     let people: Vec<AnyView> = read
-        .assignment
+        .accept
         .iter()
+        .chain(&read.reject)
         .filter(|(on, _)| *on == id)
-        .map(|pair| {
-            let (state, icon, did) = match (
-                read.lease.contains(pair),
-                read.accept.contains(pair),
-                read.reject.contains(pair),
-            ) {
-                (true, ..) => ("leased", "⧗", reading.running),
-                (false, true, _) => ("accepted", "✓", reading.words.proved),
-                (false, false, true) => ("rejected", "✗", reading.words.not_proved),
-                (false, false, false) => ("open", "◌", reading.waiting),
+        .map(|(_, machine)| machine)
+        .collect::<BTreeSet<&String>>()
+        .into_iter()
+        .map(|machine| {
+            let (state, icon, did) = if read.accept.contains(&(id.clone(), machine.clone())) {
+                ("accepted", "✓", reading.words.proved)
+            } else {
+                ("rejected", "✗", reading.words.not_proved)
             };
-            let who = if scene.me == Some(pair.1.as_str()) {
+            let who = if scene.me == Some(machine.as_str()) {
                 "you".to_owned()
             } else {
-                crate::abbrev(&pair.1)
+                crate::abbrev(machine)
             };
             view! {
                 <li>
@@ -329,6 +306,10 @@ fn drawn(
             }
             .into_any()
         })
+        .collect();
+    let needs: Vec<AnyView> = crate::waits(read, &id)
+        .iter()
+        .map(|line| view! { <li>{visible(line)}</li> }.into_any())
         .collect();
     let plain = |to: &str| visible(&crate::label(end, to)).into_any();
     let history: Vec<AnyView> = read
@@ -341,10 +322,8 @@ fn drawn(
             let trusted = end.keys.contains(&action.key);
             let counts = match &action.r#type {
                 Type::Claim { .. } => true,
-                Type::Sign { machine, .. } | Type::Assign { machine, .. } => {
-                    trusted && end.machines.contains(machine)
-                }
-                Type::Revise { .. } | Type::Withdraw { .. } => trusted,
+                Type::Sign { machine, .. } => trusted && end.machines.contains(machine),
+                Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => false,
             };
             let (class, aside) = if counts {
                 ("act", None)
@@ -390,6 +369,13 @@ fn drawn(
             {linked}
             <h3>{reading.machines}</h3>
             {reviewers}
+            {(!needs.is_empty())
+                .then(|| {
+                    view! {
+                        <h3>{format!("Before it is {}", reading.words.accepted)}</h3>
+                        <ul>{needs}</ul>
+                    }
+                })}
             <details class="drawer">
                 <summary>"History"</summary>
                 <div class="acts">{history}</div>

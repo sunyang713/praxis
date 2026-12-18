@@ -18,15 +18,15 @@ praxis wui [--store DIR]... [--view NAME|FILE] [--key FILE] [--port PORT] [--pag
 |---|---|
 | none | Serves the nearest folder, from the current folder up, that contains `.praxis/praxis.db`, and otherwise your home folder |
 | `--store DIR` | Serves the store in DIR; repeat it to serve several stores |
-| `--key FILE` | Names your key, which decides "your machine", "your key", and "waiting for you"; without it, the first key in `~/.ssh` that [the terminal interface](22-terminal-interface.md#starting) also uses |
+| `--key FILE` | Names your key, which decides "your machine" and "your key"; without it, the first key in `~/.ssh` that [the terminal interface](22-terminal-interface.md#starting) also uses |
 | `--port PORT` | Serves every store at PORT; without it, the system chooses a free port; when the standard input is a connected socket, TCP or Unix, as tcpserver gives a server, the command answers that one connection, binds no port, prints no address, and exits |
 | `--page TARGET` | Prints the page at TARGET, such as `/log?focus=px-3` or `/?store=tracker&theme=tracker`, and serves nothing; exits 1 when the page, the store, or the theme does not exist |
 | `--site DIR` | Writes the pages of every store to DIR as files, and serves nothing; [A static site](#a-static-site) describes the files |
-| `--view NAME` or `--view FILE` | Shows a page whose address names no named view in the view passed; a value with a `/`, such as `./view`, is the view's file, with a line `machine <hash>` for each machine and `key <id>` for each key, and the pages name the view by the file's name |
+| `--view NAME` or `--view FILE` | Shows a page whose address names no named view in the view passed; a value with a `/`, such as `./view`, is the view's file, with a line `machine <hash>` for each machine, `key <id>` for each key, `aside <id>` for each claim set aside, `goal <id>` for each goal, and `order <hash>` for each machine of the machine order, and the pages name the view by the file's name |
 
 `praxis wui` prints one line for each store, such as `praxis wui: /Users/you/project at http://127.0.0.1:52817/` for the first and `…/?store=tracker` for another, and serves until you stop it with `Ctrl-C`. Open an address in a browser. One server serves every store at one port, so a change of store or of theme needs no restart. The interface answers only a request to `127.0.0.1` or `localhost` at that port.
 
-Opening a folder that has no store creates an empty store in it, so name a folder with `--store` only where you want a store.
+`praxis wui` refuses a `--store` folder that contains no store, and makes no store there. To make a store in a folder, run `praxis init` in it.
 
 ## A static site
 
@@ -76,9 +76,9 @@ The focus is the one claim that a page shows in full. Click a claim on any page 
 The right pane describes the claim in focus:
 
 - Its words, or, for a claim with premises, "X and Y imply Z", and for a NOT, "X … cannot all be true".
-- Its state: the machines that proved it and that did not, the claims that it is derived from, the claims that put it in a contradiction, and up to 6 ways that it would be derived.
+- Its state: whether it is accepted, set aside, contested, in a contradiction, a goal, or work left; the machines that proved it and that did not; the claims that it is derived from; the claims that put it in a contradiction; and, while it is not accepted, up to 6 lines of what it still needs, such as a machine of the named view that proves it, or a claim with premises whose premises are accepted.
 - Its linked claims, in groups, each group with a link to the same group as a query on the claims page. When more than 8 claims of one group are not accepted, the pane folds them under "and N not accepted"; click that line to show them. A click on a linked claim puts the focus on it.
-- Its machines, each marked ✓ proved, ✗ not proved, ± contested, ⧗ running, or ◌ unsigned.
+- Its machines: each machine of the named view that signed a run on it, marked ✓ proved, ✗ not proved, or ± proved under one key and not under another. A click on a machine lists the claims that the machine signed.
 - Its history: each action that names it, linked to the graph at the moment of that action. An action that does not count in the named view is marked so.
 - Its details: its number, when it was written, and its id.
 - For a document that was ingested, a link "Read px-N as a source".
@@ -87,7 +87,7 @@ The right pane describes the claim in focus:
 
 ### Claims
 
-The claims page, `/`, lists the current claims that have no premises: each claim's label, its state, and its words. Type a query in [SPEC's grammar](../SPEC.md#grammar) in the box at the top, such as `(intersect current contested)`; the page searches text that is not a query as words. Click a chip under the box to narrow the list to one set: accepted, contested, contradiction, or another set of a view, each shown with its count. Press `↑` and `↓`, or `j` and `k`, to move through the list, and `Enter` to put the focus on the claim. Click "oldest first" to reverse the list.
+The claims page, `/`, lists the claims that have no premises and that the named view does not set aside: each claim's label, its state, and its words. Type a query in [SPEC's grammar](../SPEC.md#grammar) in the box at the top, such as `(intersect goals contested)`; the page searches text that is not a query as words. Click a chip under the box to narrow the list to one set: accepted, not accepted, contested, contradiction, goals, work left, set aside, or another set of a view, each shown with its count. Press `↑` and `↓`, or `j` and `k`, to move through the list, and `Enter` to put the focus on the claim. Click "oldest first" to reverse the list.
 
 ### The graph
 
@@ -95,17 +95,25 @@ The graph page, `/log`, draws every claim of the store at one place, which the c
 
 ### The work
 
-The work page, `/work`, is a board of the claims that are not accepted, in five lanes:
+The work page, `/work`, shows the work that the named view asks for, as [the loop of work](07-working.md) reads it. A list at the top of the page has four rows:
 
-| Lane | Mark | The claims in it |
-|---|---|---|
-| `no-machine` | ○ | No machine is assigned |
-| `waiting` | … | A premise is not accepted yet |
-| `ready-now` | ▸ | A machine can run now |
-| `running` | ⧗ | A machine is running under a lease |
-| `not-proved` | ✗ | A machine ran and did not prove the claim |
+| Row | What it shows |
+|---|---|
+| Goals | The named view's goals, each a link that puts the focus on the claim |
+| Needed | The count of the claims that the goals need, linked to the list of those claims |
+| Work left | The count of the claims that the goals need and that are neither accepted nor set aside, linked to the list of those claims |
+| Machine order | The machines of the named view's machine order, the most exact first; with no machine order, the machines that `praxis work` runs in its place |
 
-Each claim shows its machines with their state, your machine in blue, and the premises that it waits on. Click "Only the work of your machine" to narrow the board to the claims that wait for you.
+Under the list, a board sorts each claim that is not accepted into one of four lanes, and each lane is a set of the view:
+
+| Lane | Set | Mark | The claims in it |
+|---|---|---|---|
+| Not needed | `not-needed` | ○ | No goal needs the claim, so `praxis work` runs no machine on it |
+| Work left | `to-run` | ▸ | A goal needs the claim, and no machine of the named view has signed that it did not prove the claim |
+| Not proved | `not-proved` | ✗ | A machine of the named view did not prove the claim, and none proved it |
+| Set aside | `aside` | ⊖ | The named view sets the claim aside |
+
+Each claim shows the machines that signed a run on it, with your machine in blue. The page writes nothing: to make a claim a goal, run `praxis goal <claim>`; to set a claim aside, run `praxis aside <claim>`; and to set the machine order, run `praxis order <machine>...`. The next load of the page shows the change.
 
 ### Sources
 
@@ -144,74 +152,90 @@ The graph page has a slider under the map, from the first action to the last. Dr
 | A square box with ⊥ | A NOT |
 | A line with an arrow | From a premise to the claim that names it, or from a claim with premises to its conclusion |
 | A line 2 pixels wide around a claim | The claim in focus |
-| A dashed outline | A revised claim |
+| A dashed outline | A claim set aside |
 | Green | Accepted |
 | Amber | Contested |
 | Red | In a contradiction, or not proved |
 | Gray | Not accepted |
-| Blue | Yours: your machine, your key, or a claim that waits for you |
+| Blue | Yours: your machine or your key |
 
-On the map, a claim's state colors its lines and its badge, and a claim with premises takes the color in its border. The web interface draws no machine, agent, or assignment on the map; the right pane lists a claim's machines. The badges of a claim's state are ⊥ contradiction, ± contested, ✓ accepted, ○ not accepted, ↻ revised, ▸ ready, ⧗ running, and ◌ unsigned.
+On the map, a claim's state colors its lines and its badge, and a claim with premises takes the color in its border. The web interface draws no machine and no agent on the map; the right pane lists a claim's machines. The badges of a claim's state are ⊥ contradiction, ± contested, ✓ accepted, ○ not accepted, ⊖ set aside, ◎ goal, and ▸ work left.
 
 ## Themes
 
 A theme shows a store in the renderings and the words of one kind of use. The themes are `raw`, the pages that this document describes first, `tracker`, `argument`, and `changes`. The header's row of themes changes the theme with one click, and an address names its theme as `theme=NAME`. A theme chooses which renderings exist, what each lists, and how each is arranged. The type, the spacing, the lines, and the colours are the web interface's own in every theme, and each colour keeps its meaning. A store has no theme of its own: the same store is served in any theme.
 
-Each page of a theme ends with a list of the theme's words. The list shows, for each word, the word of [SPEC](../SPEC.md#the-words) or the set that it stands for, and for a set, the query that defines it.
+Each page of a theme ends with a list of the theme's words. The list shows, for each word, the word of [SPEC](../SPEC.md#terms) or the set that it stands for, and for a set, the query that defines it. Each theme has its own word for each of the named view's choices and for the sets of the work:
+
+| SPEC's word | raw | tracker | argument | changes |
+|---|---|---|---|---|
+| Set aside | set aside | closed | struck | dropped |
+| Goals | goals | milestones | theses | targets |
+| Needed | needed | in scope | at issue | in scope |
+| Work left | work left | backlog | unresolved | to check |
+| Machine order | machine order | assignee order | order of reviewers | check order |
 
 ### The tracker
 
-To read a store as a tracker of work, choose the theme `tracker` at the top of a page. A ticket is a current claim without premises. The tracker draws no claim with premises: such a claim appears as the tickets that its conclusion depends on.
+To read a store as a tracker of work, choose the theme `tracker` at the top of a page. A ticket is a claim without premises that the named view does not set aside. The tracker draws no claim with premises: such a claim appears as the tickets that its conclusion depends on.
 
 | The tracker's word | In Praxis |
 |---|---|
-| Ticket | A current claim without premises |
+| Ticket | A claim without premises that the named view does not set aside |
 | Depends on | A premise of a claim that concludes the ticket |
 | Needed for | The conclusion of a claim that names the ticket as a premise |
-| Assignee | A machine that an assignment asks to run on the ticket |
+| Assignee | A machine |
 | Signed off | An `accept`: an assignee proved the ticket |
 | Sent back | A `reject`: an assignee did not prove the ticket |
 | Confirmed | Accepted, said of a claim with premises |
 | Conflict | In a contradiction |
 | Disputed | Contested |
-| Replaces | Revises |
+| Closed | Set aside |
+| Milestones | Goals |
+| In scope | Needed by the goals |
+| Backlog | Work left |
+| Assignee order | Machine order |
 
 The tracker draws the same renderings in its own words. The list, `/`, lists the tickets, and its search box finds tickets by their words. The sources and the levels are the pages with no theme, beside the tracker's pane. The board, `/work`, sorts each ticket into one of five lanes, and each lane is a set of the view:
 
 | Lane | The tickets in it |
 |---|---|
-| Blocked | Not accepted, with a ticket that it depends on not accepted, and no assignee that can run now |
-| To do | Not accepted, and in no other lane |
-| In progress | An agent holds the lease of the ticket and is running an assignee |
-| Failed | Every assignee ran, and none proved the ticket |
+| Blocked | Neither done nor failed, and concluded by a claim with premises of which a premise is neither done nor closed |
+| To do | Not done, and in no other lane |
+| In progress | In the backlog, and neither blocked nor failed |
+| Failed | An assignee sent the ticket back, and none signed it off |
 | Done | Accepted |
 
-A card on the board shows the ticket's assignees, each marked ✓ signed off, ✗ sent back, ◐ working on it, or ○ not signed off, and the tickets that block it. Click "Only your tickets" to narrow the board to the tickets assigned to your machine.
+A closed ticket is in no lane: the tile `closed` lists the closed tickets. A card on the board shows the assignees that signed the ticket off or sent it back, each marked ✓ signed off or ✗ sent back, and the tickets that block it. Above the lanes, the board lists the milestones, the counts of the tickets in scope and in the backlog, and the assignee order.
 
 The breakdown, `/breakdown`, lists each ticket above the tickets that it depends on, from the tickets that nothing needs down to the tickets that depend on nothing. Where a ticket has several claims that conclude it, the breakdown lists the premises of each under a line "Done when all of these are done".
 
 The board, the breakdown, and the graph show the same tickets in three arrangements. The graph, `/log`, draws each ticket once, as the card that the board draws, under the tickets that it depends on, so the work reads from the top down toward the ticket that nothing else needs. Each ticket is at the place that it has on the graph page with no theme, and [the map moves](#moving-on-a-map) in the same way. A line runs from each ticket to the ticket that depends on it. A line is green from a ticket that is done, red from a ticket that failed, and gray otherwise. The slider under the graph shows the tickets after any number of the log's actions, as it does with no theme. A claim has no time in it, so the graph orders tickets by what depends on what and draws no dates.
 
-A click on a ticket in any of the three puts [the focus](#the-focus) on it and keeps the rendering. The right pane shows the ticket in focus: its whole statement, its assignees, the tickets that it depends on and that it is needed for, its conflicts, the tickets that it replaces and that replace it, and its history, in which an action that does not count in the named view is marked so.
+A click on a ticket in any of the three puts [the focus](#the-focus) on it and keeps the rendering. The right pane shows the ticket in focus: its whole statement, its assignees, what it still needs before it is done, the tickets that it depends on and that it is needed for, its conflicts, and its history, in which an action that does not count in the named view is marked so.
 
 A static site, written by the command of [A static site](#a-static-site), contains every store in the tracker's theme too, in the folder `tracker/` of the store's folder. On a static site, the row of stores links to the same rendering of another store in the same theme.
 
 ### The argument
 
-To read a store as an argument, such as a design document, a decision, or a body of doctrine, choose the theme `argument` at the top of a page. A point is a current claim without premises, an argument is a claim with premises and a conclusion, and its premises are its reasons. The graph draws each argument as a mark ⇒ and each incompatibility as a mark ⊥ between the points that it joins, as the pages with no theme do.
+To read a store as an argument, such as a design document, a decision, or a body of doctrine, choose the theme `argument` at the top of a page. A point is a claim without premises that the named view does not set aside, an argument is a claim with premises and a conclusion, and its premises are its reasons. The graph draws each argument as a mark ⇒ and each incompatibility as a mark ⊥ between the points that it joins, as the pages with no theme do.
 
 | The argument's word | In Praxis |
 |---|---|
-| Point | A current claim without premises |
+| Point | A claim without premises that the named view does not set aside |
 | Reason | A premise |
 | Argument | A claim with premises and a conclusion |
 | Incompatibility | A NOT |
-| Reviewer | A machine that an assignment asks to run on a point |
+| Reviewer | A machine |
 | Upheld | An `accept`: a reviewer proved the point |
 | Established | Accepted |
 | Inconsistent | In a contradiction |
 | Disputed | Contested |
-| Amends | Revises |
+| Struck | Set aside |
+| Theses | Goals |
+| At issue | Needed by the goals |
+| Unresolved | Work left |
+| Order of reviewers | Machine order |
 
 The board, `/work`, sorts each point into one of five lanes:
 
@@ -219,26 +243,27 @@ The board, `/work`, sorts each point into one of five lanes:
 |---|---|
 | Asserted | No argument concludes the point, and no reviewer upheld it |
 | Argued | An argument concludes the point, and the point is not established |
-| Overruled | Every reviewer of the point ran, and none upheld it |
+| Overruled | A reviewer did not uphold the point, and none upheld it |
 | Established | Accepted, and in no contradiction |
 | Inconsistent | In a contradiction |
 
-The pane shows the point in focus with the arguments for it, the arguments in which it is a reason, the incompatibilities that name it, the points that it amends and that amend it, its reviewers, and its history. An argument in focus shows its reasons and its point.
+A struck point is in no lane, and the pane marks it "Struck". The pane shows the point in focus with the arguments for it, the arguments in which it is a reason, the incompatibilities that name it, its reviewers, what it still needs before it is established, and its history. An argument in focus shows its reasons and its point.
 
 ### The changes
 
-To read a store as a record of changes, such as a build, a deploy, or a release, choose the theme `changes` at the top of a page. An item is a claim without premises, and the theme shows an item that a later version supersedes beside the latest items. The graph draws each gate as lines from its inputs to the item that it gives, as the tracker does, and the panel under the graph lists what each event made worse: the items no longer verified and the items newly in a conflict.
+To read a store as a record of changes, such as a build, a deploy, or a release, choose the theme `changes` at the top of a page. An item is a claim without premises, and the theme shows an item that the named view sets aside as dropped. The graph draws each gate as lines from its inputs to the item that it gives, as the tracker does, and the panel under the graph lists what each event made worse: the items no longer verified and the items newly in a conflict.
 
 | The changes' word | In Praxis |
 |---|---|
 | Item | A claim without premises |
-| Later version | A revision |
-| Supersedes | Revises |
-| Latest | Current |
-| Superseded | Revised |
+| Dropped | Set aside |
+| Targets | Goals |
+| In scope | Needed by the goals |
+| To check | Work left |
+| Check order | Machine order |
 | Gate | A claim with premises and a conclusion |
 | Conflict check | A NOT |
-| Check | A machine that an assignment asks to run on an item |
+| Check | A machine |
 | Passed | An `accept`: a check proved the item |
 | Failed | A `reject`: a check did not prove the item |
 | Verified | Accepted |
@@ -247,13 +272,13 @@ The board, `/work`, sorts each item into one of five lanes:
 
 | Lane | The items in it |
 |---|---|
-| Pending | Latest, and not verified, failed, or in a conflict |
-| Failed | Latest, and every check ran and none passed it |
-| Verified | Latest, accepted, and in no contradiction |
-| In a conflict | Latest, and in a contradiction |
-| Superseded | A later version of the item counts |
+| Pending | Not verified, failed, in a conflict, or dropped |
+| Failed | A check failed the item, and none passed it |
+| Verified | Accepted, and in no contradiction |
+| In a conflict | In a contradiction |
+| Dropped | Set aside |
 
-The pane shows the item in focus with every earlier and later version, the items that it is built from and that it goes into, the conflict checks that name it, its checks, and its history.
+The pane shows the item in focus with the items that it is built from and that it goes into, the conflict checks that name it, its checks, what it still needs before it is verified, and its history.
 
 ## When the store changes
 

@@ -3,23 +3,22 @@ use super::theme::{Key, Lane, Rules, Theme, Tile, Vocabulary};
 use leptos::prelude::AnyView;
 use praxis_core::{Action, View};
 
-pub const SETS: [(&str, &str); 7] = [
+pub const SETS: [(&str, &str); 6] = [
     ("items", "(minus * (image (converse premise) *))"),
-    ("latest", "(intersect items current)"),
-    ("conflicting", "(intersect latest contradiction)"),
+    ("dropped", "(intersect items aside)"),
+    ("conflicting", "(intersect items contradiction)"),
     (
         "verified",
-        "(minus (intersect latest accepted) conflicting)",
+        "(minus (intersect items accepted) (union conflicting dropped))",
     ),
     (
         "failing",
-        "(minus (intersect latest not-proved) (union verified conflicting))",
+        "(minus (intersect items not-proved) (union verified conflicting))",
     ),
     (
         "pending",
-        "(minus latest (union verified (union conflicting failing)))",
+        "(minus items (union verified (union conflicting (union failing dropped))))",
     ),
-    ("superseded", "(minus items current)"),
 ];
 
 const LANES: [Lane; 5] = [
@@ -28,21 +27,21 @@ const LANES: [Lane; 5] = [
         tone: "",
         icon: "◌",
         title: "Pending",
-        words: "The latest version of an item, not verified yet: a check has not run, or an input is not verified.",
+        words: "An item that is not verified yet and not dropped: a check has not run, or an input is not verified.",
     },
     Lane {
         set: "failing",
         tone: "not-proved",
         icon: "✗",
         title: "Failed",
-        words: "Every check of the item has run, and none passed it.",
+        words: "A check failed the item, and none passed it.",
     },
     Lane {
         set: "verified",
         tone: "accepted",
         icon: "✓",
         title: "Verified",
-        words: "A check passed the latest version of the item, or a passing gate gives it from verified inputs.",
+        words: "A check passed the item, or a passing gate gives it from verified inputs.",
     },
     Lane {
         set: "conflicting",
@@ -52,11 +51,11 @@ const LANES: [Lane; 5] = [
         words: "The item is verified, and so are a conflict check that names it and every other item that the conflict check names.",
     },
     Lane {
-        set: "superseded",
-        tone: "",
-        icon: "↻",
-        title: "Superseded",
-        words: "A later version of the item counts, so the item is no longer the latest.",
+        set: "dropped",
+        tone: "aside",
+        icon: "⊖",
+        title: "Dropped",
+        words: "The named view sets the item aside, so the item is not verified in this view.",
     },
 ];
 
@@ -64,7 +63,7 @@ const READING: Reading = Reading {
     sets: &SETS,
     lanes: &LANES,
     others: &[
-        ("revised", ("revised", "↻", "Superseded")),
+        ("aside", ("aside", "⊖", "Dropped")),
         ("contradiction", ("contradiction", "!", "In a conflict")),
         ("accepted", ("accepted", "✓", "Passes")),
         ("not-proved", ("not-proved", "✗", "Failed")),
@@ -72,15 +71,13 @@ const READING: Reading = Reading {
     otherwise: ("open", "◌", "Pending"),
     flags: &[("contested", "±", "disputed")],
     stated: &[
-        ("Earlier versions", "(image (closure revises) {})"),
-        ("Later versions", "(image (closure (converse revises)) {})"),
         (
             "Built from",
-            "(image premise (intersect current (image (converse conclusion) {})))",
+            "(image premise (minus (image (converse conclusion) {}) aside))",
         ),
         (
             "Goes into",
-            "(image conclusion (intersect current (image (converse premise) {})))",
+            "(image conclusion (minus (image (converse premise) {}) aside))",
         ),
         (
             "Conflict checks that name it",
@@ -90,22 +87,14 @@ const READING: Reading = Reading {
     ruled: &[
         ("Its inputs", "(image premise {})"),
         ("What it gives", "(image conclusion {})"),
-        ("Earlier versions", "(image (closure revises) {})"),
-        ("Later versions", "(image (closure (converse revises)) {})"),
     ],
     machines: "Checks",
-    running: "is running",
-    waiting: "has not run",
     verbs: Verbs {
         stated: "{} was recorded",
         follows: "{} is built from {}",
         clash: "{} cannot all be verified",
-        revises: "{} supersedes {}",
-        replaced: "the check {} supersedes an earlier check",
-        assigned: "{} is checked by {}",
         proved: "the check {} passed {}",
         refused: "the check {} failed {}",
-        withdrawn: "a check was withdrawn",
     },
     words: Vocabulary {
         claim: "item",
@@ -117,32 +106,37 @@ const READING: Reading = Reading {
         key: "account",
         action: "event",
         sign: "check result",
-        revision: "later version",
+        aside: "dropped",
+        goals: "targets",
+        needed: "in scope",
+        work_left: "to check",
+        order: "check order",
         accepted: "verified",
         contradiction: "conflict",
         proved: "passed",
         not_proved: "failed",
-        listed: "The latest items",
+        listed: "The items that are not dropped",
         reading: "A check that reads the source passes only that the source states an item, not that the item is so. Each item below is given by a gate whose one input is the source.",
-        level: "At level k, every k latest items have their k + 1 gates: one for each item, that it is verified when the others are, and one conflict check, that they cannot all be verified.",
+        level: "At level k, every k items have their k + 1 gates: one for each item, that it is verified when the others are, and one conflict check, that they cannot all be verified.",
     },
     glossary: "The changes' words, and the word of Praxis that each stands for",
     glossed: &[
         (
-            "later version",
-            "revision",
-            "an item that a revise action names, with each item it supersedes",
+            "dropped",
+            "set aside",
+            "the named view sets the item aside, so the item is not verified in this view",
         ),
+        ("targets", "goals", "the items that the named view wants verified"),
         (
-            "supersedes",
-            "revises",
-            "the item is a later version of an earlier item",
+            "in scope",
+            "needed",
+            "a target, and each gate that gives an item in scope with the gate's inputs",
         ),
-        ("latest", "current", "no later version of the item counts"),
+        ("to check", "work left", "in scope, and neither verified nor dropped"),
         (
-            "superseded",
-            "revised",
-            "a later version of the item counts, so it is no longer the latest",
+            "check order",
+            "machine order",
+            "the checks that praxis work runs on an item to check, the most exact first",
         ),
         (
             "gate",
@@ -157,7 +151,7 @@ const READING: Reading = Reading {
         (
             "check",
             "machine",
-            "what an assignment asks to run on an item; a person's machine asks that person",
+            "a program that checks an item; a person's check asks that person",
         ),
         (
             "passed",
@@ -182,7 +176,7 @@ const READING: Reading = Reading {
         (
             "event",
             "action",
-            "one entry of the log: an item or a gate recorded, a later version, an assignment, a withdrawal, or a check result",
+            "one entry of the log: an item or a gate recorded, or a check result",
         ),
     ],
 };
@@ -223,24 +217,23 @@ pub const THEME: Theme = Theme {
             term: "conflicting",
         },
         Tile {
-            set: "superseded",
-            icon: "↻",
-            words: "superseded",
-            term: "superseded",
+            set: "dropped",
+            icon: "⊖",
+            words: "dropped",
+            term: "dropped",
         },
     ],
     search: "Search the items  ·  press /",
     sheet: include_str!("tracker.css"),
-    hint: "No item is in focus. Click an item to read it here in full, with its versions.",
+    hint: "No item is in focus. Click an item to read it here in full.",
     lanes: &LANES,
-    narrow: ["Only the items your check runs on", "All the items"],
     rules: Rules::Lines,
     key: Key {
         marks: &[(
             "k",
             "",
             "an item",
-            "An item: a claim with no premises that no claim revises.",
+            "An item: a claim with no premises.",
         )],
         focused: "the item in focus",
         lines: &[

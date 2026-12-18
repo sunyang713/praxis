@@ -496,11 +496,7 @@ pub fn claims(
                 super::theme::Rules::Lines => entry
                     .conclusion
                     .iter()
-                    .filter(|_| {
-                        end.sets
-                            .get("current")
-                            .is_some_and(|current| current.contains(rule))
-                    })
+                    .filter(|_| !end.aside.contains(rule))
                     .flat_map(|conclusion| {
                         entry
                             .premises

@@ -13,11 +13,8 @@ mod tree;
 mod work;
 mod world;
 
-use crate::tui::Basis;
 use leptos::prelude::*;
-use praxis_core::{
-    Cause, Reason, Store, Term, Type, View, Worse, diff, discover, last, leases, open, query,
-};
+use praxis_core::{Cause, Reason, Store, Term, Type, View, Worse, diff, discover, last, open, query};
 use std::collections::BTreeSet;
 use std::env;
 use std::error::Error;
@@ -34,22 +31,22 @@ const MARK: &str = include_str!("../brand/mark.svg");
 const MARK_DARK: &str = include_str!("../brand/mark-dark.svg");
 const HTML: &str = "text/html; charset=utf-8";
 const TEXT: &str = "text/plain; charset=utf-8";
-const STATEMENTS: &str = "(minus current (image (converse premise) *))";
+const STATEMENTS: &str = "(minus (minus * aside) (image (converse premise) *))";
+const OTHER: &str = "an action of a type that Praxis no longer writes";
 
 type Word = (&'static str, &'static str, &'static str);
 
-const WORDS: [Word; 8] = [
+const WORDS: [Word; 7] = [
     ("contradiction", "⊥", "in a contradiction"),
     ("contested", "±", "contested"),
     ("accepted", "✓", "accepted"),
     ("open", "○", "not accepted"),
-    ("revised", "↻", "revised"),
-    ("ready", "▸", "ready"),
-    ("leased", "⧗", "running"),
-    ("unsigned", "◌", "unsigned"),
+    ("aside", "⊖", "set aside"),
+    ("goals", "◎", "a goal"),
+    ("work-left", "▸", "work left"),
 ];
 
-const TILES: [theme::Tile; 8] = [
+const TILES: [theme::Tile; 7] = [
     theme::Tile {
         set: "accepted",
         icon: "✓",
@@ -60,7 +57,7 @@ const TILES: [theme::Tile; 8] = [
         set: "open",
         icon: "○",
         words: "not accepted",
-        term: "(minus current accepted)",
+        term: "(minus * (union accepted aside))",
     },
     theme::Tile {
         set: "contested",
@@ -75,28 +72,22 @@ const TILES: [theme::Tile; 8] = [
         term: "contradiction",
     },
     theme::Tile {
-        set: "ready",
+        set: "goals",
+        icon: "◎",
+        words: "goals",
+        term: "(intersect * goals)",
+    },
+    theme::Tile {
+        set: "work-left",
         icon: "▸",
-        words: "ready",
-        term: "ready",
+        words: "work left",
+        term: "(intersect * work-left)",
     },
     theme::Tile {
-        set: "unsigned",
-        icon: "◌",
-        words: "unsigned",
-        term: "unsigned",
-    },
-    theme::Tile {
-        set: "leased",
-        icon: "⧗",
-        words: "running",
-        term: "leased",
-    },
-    theme::Tile {
-        set: "revised",
-        icon: "↻",
-        words: "revised",
-        term: "revised",
+        set: "aside",
+        icon: "⊖",
+        words: "set aside",
+        term: "(intersect * aside)",
     },
 ];
 
@@ -109,7 +100,6 @@ const RAW: Theme = Theme {
     sheet: "",
     hint: "No claim is in focus. Click a claim to read it here in full.",
     lanes: &work::LANES,
-    narrow: ["Only the work of your machine", "All the work"],
     rules: theme::Rules::Marks,
     key: log::KEY,
     changed: [
@@ -130,14 +120,18 @@ const RAW: Theme = Theme {
         key: "key",
         action: "action",
         sign: "sign action",
-        revision: "revision",
+        aside: "set aside",
+        goals: "goals",
+        needed: "needed",
+        work_left: "work left",
+        order: "machine order",
         accepted: "accepted",
         contradiction: "contradiction",
         proved: "proved",
         not_proved: "did not prove",
-        listed: "The current claims without premises",
+        listed: "The claims without premises that the named view does not set aside",
         reading: "A machine that reads the source proves only that the source states a proposition, not that the proposition is true. Each proposition below is a claim, and a claim with premises has the source as its premise and the proposition as its conclusion.",
-        level: "At level k, every k current claims with no premises have their k + 1 claims with premises: one for each member as the conclusion of the others, and one NOT of them all.",
+        level: "At level k, every k claims with no premises have their k + 1 claims with premises: one for each member as the conclusion of the others, and one NOT of them all.",
     },
     status,
     card: work::job,
@@ -195,6 +189,13 @@ struct Served {
     view: String,
     theme: &'static Theme,
     chosen: Vec<(&'static str, String)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Basis {
+    at: BTreeSet<String>,
+    trusted: crate::Trusted,
+    named_views: Vec<String>,
 }
 
 enum Kept {
@@ -869,7 +870,6 @@ fn raw(served: &Served, target: &str) -> Reply {
             served,
             &open(&served.store)?,
             &log::frontier(seen.read.actions.get(..count).unwrap_or_default()),
-            &BTreeSet::new(),
             &crate::joined(
                 &crate::parted(&seen.trusted, &members(&toggled.drop)),
                 &members(&toggled.add),
@@ -1038,14 +1038,13 @@ fn raw(served: &Served, target: &str) -> Reply {
             }))
         }
         ("/work", _) => html(now(served, &named_view, &toggled).and_then(|seen| {
-            let scope = param("mine").map_or(work::Scope::All, |_| work::Scope::Mine);
             let (title, body) = work::page(
                 &seen.read,
                 served.theme,
                 &named_view,
                 &keep,
                 reader(served).map(|me| me.id.as_str()),
-                scope,
+                &seen.trusted.order,
             );
             shell(
                 served,
@@ -1400,7 +1399,7 @@ fn kept(toggled: &Toggled) -> String {
         .collect()
 }
 
-const SETS: [(&str, &str); 9] = [
+const SETS: [(&str, &str); 7] = [
     (
         "nots",
         "(minus (image (converse premise) *) (image (converse conclusion) *))",
@@ -1414,23 +1413,15 @@ const SETS: [(&str, &str); 9] = [
         "(minus (intersect accepted (image (converse conclusion) *)) \
          (image (converse premise) (minus * accepted)))",
     ),
-    (
-        "assigned",
-        "(image (converse assignment) (image assignment *))",
-    ),
-    ("running", "(minus (intersect leased current) accepted)"),
-    ("ready-now", "(minus (minus ready leased) accepted)"),
-    (
-        "waiting",
-        "(minus (intersect unsigned current) (union ready (union leased accepted)))",
-    ),
+    ("aside", "(intersect * aside)"),
     (
         "not-proved",
-        "(minus (intersect assigned current) (union unsigned (union leased accepted)))",
+        "(minus (image (converse reject) (image reject *)) (union accepted aside))",
     ),
+    ("to-run", "(minus work-left not-proved)"),
     (
-        "no-machine",
-        "(minus (minus current accepted) (union assigned leased))",
+        "not-needed",
+        "(minus * (union needed (union accepted (union aside not-proved))))",
     ),
 ];
 
@@ -1484,12 +1475,10 @@ fn folded(
     served: &Served,
     store: &Store,
     at: &BTreeSet<String>,
-    leased: &BTreeSet<(String, String)>,
     trusted: &crate::Trusted,
 ) -> Result<Arc<View>, Box<dyn Error>> {
     let basis = Box::new(Basis {
         at: at.clone(),
-        leased: leased.clone(),
         trusted: trusted.clone(),
         named_views: crate::named_views(&served.home),
     });
@@ -1507,7 +1496,7 @@ fn folded(
             ]
             .into_iter()
             .try_fold(
-                named(crate::read(store, at, leased, trusted)?, &SETS)?,
+                named(crate::read(store, at, &BTreeSet::new(), trusted)?, &SETS)?,
                 named,
             )
             .map(Arc::new)
@@ -1531,7 +1520,6 @@ fn shown(view: &str) -> String {
 fn now(served: &Served, named_view: &str, toggled: &Toggled) -> Result<Seen, Box<dyn Error>> {
     let store = open(&served.store)?;
     let at = last(&store)?;
-    let live = leases(&store)?;
     let source = if named_view == shown(&served.view) {
         served.view.as_str()
     } else {
@@ -1542,11 +1530,11 @@ fn now(served: &Served, named_view: &str, toggled: &Toggled) -> Result<Seen, Box
         &crate::parted(&trusted, &members(&toggled.drop)),
         &members(&toggled.add),
     );
-    let read = folded(served, &store, &at, &live, &changed)?;
+    let read = folded(served, &store, &at, &changed)?;
     let base = if changed == trusted {
         None
     } else {
-        Some(folded(served, &store, &at, &live, &trusted)?)
+        Some(folded(served, &store, &at, &trusted)?)
     };
     Ok(Seen {
         read,
@@ -1580,12 +1568,7 @@ fn caused(read: &View, cause: &Cause, words: &theme::Vocabulary) -> String {
     let label = |id: &str| crate::label(read, id);
     let machine_named = |machine: &str| format!("the {} {}", words.machine, crate::abbrev(machine));
     match cause {
-        Cause::Revision { revision, revised } => format!(
-            "{} is {} of {}",
-            label(revision),
-            theme::a(words.revision),
-            label(revised)
-        ),
+        Cause::Revision { revision, .. } => label(revision),
         Cause::Sign { claim, machine } => {
             format!("the run of {} on {}", machine_named(machine), label(claim))
         }
@@ -1603,7 +1586,7 @@ fn caused(read: &View, cause: &Cause, words: &theme::Vocabulary) -> String {
             machine_named(machine),
             label(claim)
         ),
-        Cause::Aside { claim } => format!("{} is set aside", label(claim)),
+        Cause::Aside { claim } => format!("{} is {}", label(claim), words.aside),
     }
 }
 
@@ -1642,10 +1625,11 @@ fn panel(
             [format!("key:{}", action.key)]
                 .into_iter()
                 .chain(match &action.r#type {
-                    Type::Assign { machine, .. } | Type::Sign { machine, .. } => {
-                        Some(format!("machine:{machine}"))
-                    }
-                    Type::Claim { .. } | Type::Revise { .. } | Type::Withdraw { .. } => None,
+                    Type::Sign { machine, .. } => Some(format!("machine:{machine}")),
+                    Type::Claim { .. }
+                    | Type::Revise { .. }
+                    | Type::Assign { .. }
+                    | Type::Withdraw { .. } => None,
                 })
         })
         .collect();
@@ -1934,7 +1918,7 @@ fn badges(read: &View, id: &str) -> Vec<Word> {
     WORDS
         .into_iter()
         .filter(|(set, ..)| match *set {
-            "open" => !member("accepted") && !member("revised"),
+            "open" => !member("accepted") && !member("aside"),
             set => member(set),
         })
         .collect()
@@ -1946,49 +1930,12 @@ fn tone(marks: &[Word]) -> &'static str {
 
 const FEW: usize = 8;
 
-fn pending(read: &View, id: &str, words: &theme::Vocabulary) -> Option<AnyView> {
-    let later: Vec<String> = read
-        .revises
-        .iter()
-        .filter(|(_, earlier)| earlier == id)
-        .map(|(later, _)| crate::label(read, later))
-        .collect();
-    let revised = read
-        .sets
-        .get("revised")
-        .is_some_and(|members| members.contains(id));
-    (!later.is_empty() && !revised).then(|| {
-        let named = part::visible(&later.join(", "));
-        view! {
-            <span
-                class="badge pending"
-                title=format!(
-                    "{} of {} that is not {} yet: {named}",
-                    theme::a(words.revision),
-                    part::visible(&crate::label(read, id)),
-                    words.accepted,
-                )
-            >
-                {part::mark("↻")}
-                {format!("{} {named} not {}", words.revision, words.accepted)}
-            </span>
-        }
-        .into_any()
-    })
-}
-
-fn status(read: &View, id: &str, me: Option<&str>) -> Word {
+fn status(read: &View, id: &str, _: Option<&str>) -> Word {
     let member = |set: &str| {
         read.sets
             .get(set)
             .is_some_and(|members| members.contains(id))
     };
-    let mine = me.is_some_and(|me| {
-        let pair = (id.to_owned(), me.to_owned());
-        read.assignment.contains(&pair)
-            && !read.accept.contains(&pair)
-            && !read.reject.contains(&pair)
-    });
     let within = |set: &str, claim: &str| {
         read.sets
             .get(set)
@@ -1997,7 +1944,7 @@ fn status(read: &View, id: &str, me: Option<&str>) -> Word {
     let givers: Vec<&String> = read
         .claims
         .iter()
-        .filter(|(rule, entry)| entry.conclusion.as_deref() == Some(id) && !within("revised", rule))
+        .filter(|(rule, entry)| entry.conclusion.as_deref() == Some(id) && !within("aside", rule))
         .map(|(rule, _)| rule)
         .collect();
     let given = givers.iter().any(|rule| !within("not-proved", rule));
@@ -2006,21 +1953,12 @@ fn status(read: &View, id: &str, me: Option<&str>) -> Word {
         (member("contradiction"), WORDS[0]),
         (member("contested"), WORDS[1]),
         (member("accepted"), WORDS[2]),
-        (member("revised"), WORDS[4]),
-        (member("running"), ("leased", "⧗", "running")),
-        (
-            member("ready-now") && mine,
-            ("mine", "▸", "waiting for you"),
-        ),
-        (member("ready-now"), ("ready", "▸", "ready to run")),
-        (
-            member("waiting"),
-            ("waiting", "…", "waiting on its premises"),
-        ),
+        (member("aside"), WORDS[4]),
         (member("not-proved"), ("rejected", "✗", "not proved")),
         (given, ("waiting", "…", "not derived yet")),
         (refused, ("rejected", "✗", "not derived")),
-        (member("no-machine"), ("none", "∅", "no machine")),
+        (member("to-run"), ("ready", "▸", "work left")),
+        (member("not-needed"), ("none", "∅", "not needed")),
     ]
     .into_iter()
     .find_map(|(applies, word)| applies.then_some(word))
@@ -2068,7 +2006,6 @@ fn card(read: &View, id: &str, me: Option<&str>, theme: &Theme) -> AnyView {
             <span class="head">
                 <span class="px">{label.clone()}</span>
                 {part::badge(now)}
-                {pending(read, id, &theme.words)}
             </span>
             <span class="text">{part::said(read, id)}</span>
         </a>
@@ -2077,7 +2014,9 @@ fn card(read: &View, id: &str, me: Option<&str>, theme: &Theme) -> AnyView {
 }
 
 fn machine(read: &View, id: &str, named_view: &str, keep: &str) -> AnyView {
-    let q = encode(&format!("(image (converse assignment) \"{id}\")"));
+    let q = encode(&format!(
+        "(union (image (converse accept) \"{id}\") (image (converse reject) \"{id}\"))"
+    ));
     view! {
         <a
             class="item machine"

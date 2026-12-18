@@ -2,7 +2,7 @@ use super::part::{joined, said, visible};
 use super::world::World;
 use super::{CHANGES, Change, canvas, encode, focus};
 use leptos::prelude::*;
-use praxis_core::{Action, Exit, Line, Type, View, Worse};
+use praxis_core::{Action, Exit, Type, View, Worse};
 use std::collections::{BTreeMap, BTreeSet};
 
 const NEAR: usize = 6;
@@ -104,94 +104,24 @@ pub fn frontier(actions: &[Action]) -> BTreeSet<String> {
         .collect()
 }
 
-pub fn named(read: &View, action: &Action) -> BTreeSet<String> {
+pub fn named(_: &View, action: &Action) -> BTreeSet<String> {
     match &action.r#type {
-        Type::Claim { claim } | Type::Assign { claim, .. } | Type::Sign { claim, .. } => {
-            BTreeSet::from([claim.clone()])
-        }
-        Type::Revise {
-            revision: Line::Claim(claim),
-            revises,
-        } => revises.iter().chain([claim]).cloned().collect(),
-        Type::Revise {
-            revision: Line::Machine(_),
-            ..
-        } => BTreeSet::new(),
-        Type::Withdraw { assigns } => read
-            .actions
-            .iter()
-            .filter(|earlier| assigns.contains(&earlier.id))
-            .flat_map(|earlier| named(read, earlier))
-            .collect(),
+        Type::Claim { claim } | Type::Sign { claim, .. } => BTreeSet::from([claim.clone()]),
+        Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => BTreeSet::new(),
     }
 }
 
 pub fn told(
-    read: &View,
+    _: &View,
     action: &Action,
     claim: &dyn Fn(&str) -> AnyView,
 ) -> (&'static str, AnyView) {
     let machine = |id: &str| view! { "the machine "<code>{crate::abbrev(id)}</code> }.into_any();
-    let all = |ids: &BTreeSet<String>, each: &dyn Fn(&str) -> AnyView| {
-        joined(ids.iter().map(|id| each(id)).collect(), ", ")
-    };
     match &action.r#type {
         Type::Claim { claim: id } => ("✎", view! { <code>"claim"</code>" "{claim(id)} }.into_any()),
-        Type::Revise {
-            revision: Line::Claim(id),
-            revises,
-        } => (
-            "↻",
-            view! { <code>"revise"</code>": "{claim(id)}" revises "{all(revises, claim)} }
-                .into_any(),
-        ),
-        Type::Revise {
-            revision: Line::Machine(id),
-            revises,
-        } => (
-            "↻",
-            view! { <code>"revise"</code>": "{machine(id)}" revises "{all(revises, &machine)} }
-                .into_any(),
-        ),
-        Type::Assign {
-            claim: id,
-            machine: by,
-        } => (
-            "→",
-            view! { <code>"assign"</code>" "{claim(id)}" to "{machine(by)} }.into_any(),
-        ),
-        Type::Withdraw { assigns } => (
-            "⨯",
-            view! {
-                <code>"withdraw"</code>
-                " "
-                {all(
-                    assigns,
-                    &|assign| {
-                        read.actions
-                            .iter()
-                            .find(|earlier| earlier.id == assign)
-                            .and_then(|earlier| match &earlier.r#type {
-                                Type::Assign { claim: id, machine: by } => {
-                                    Some(
-                                        view! { "the assignment of "{claim(id)}" to "{machine(by)} }
-                                            .into_any(),
-                                    )
-                                }
-                                Type::Claim { .. }
-                                | Type::Revise { .. }
-                                | Type::Withdraw { .. }
-                                | Type::Sign { .. } => None,
-                            })
-                            .unwrap_or_else(|| {
-                                view! { "the action "<code>{crate::abbrev(assign)}</code> }
-                                    .into_any()
-                            })
-                    },
-                )}
-            }
-            .into_any(),
-        ),
+        Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => {
+            ("·", super::OTHER.into_any())
+        }
         Type::Sign {
             claim: id,
             machine: by,
@@ -269,7 +199,8 @@ pub fn page(
                     exit: Exit::NotProved,
                     ..
                 } => "sign rejected",
-                other => other.word(),
+                Type::Claim { .. } => "claim",
+                Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => "other",
             };
             let statement = match &action.r#type {
                 Type::Claim { claim } => Some(view! { <p class="shape">{said(end, claim)}</p> }),
@@ -284,10 +215,10 @@ pub fn page(
             let words = &theme.words;
             let (machine, what) = match &action.r#type {
                 Type::Sign { machine, .. } => (Some(machine), Some(words.sign)),
-                Type::Assign { machine, .. } => (Some(machine), Some("assignment")),
-                Type::Revise { .. } => (None, Some(words.revision)),
-                Type::Withdraw { .. } => (None, Some("withdrawal")),
-                Type::Claim { .. } => (None, None),
+                Type::Claim { .. }
+                | Type::Revise { .. }
+                | Type::Assign { .. }
+                | Type::Withdraw { .. } => (None, None),
             };
             let shown = visible(named_view);
             let untrusted = match (

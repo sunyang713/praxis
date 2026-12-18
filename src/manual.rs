@@ -46,8 +46,8 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
          the claim in focus in full, with its state, the claims linked to it, its machines, and \
          its history, and the page's address names the claim as focus=NAME. A choice of another \
          rendering, theme, or named view keeps the focus, and a choice of another store drops \
-         it. The claims' page lists the current claims without \
-         premises, counts the claims in each state, such as accepted and contested, and has a \
+         it. The claims' page lists the claims without premises that the named view does not \
+         set aside, counts the claims in each state, such as accepted and contested, and has a \
          search box that takes text or a query. Every claim has one place on the map, set by its \
          premises and conclusions alone, so its place is the same in every named view and \
          whichever claim is in focus. The graph's page draws \
@@ -59,11 +59,12 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
          Claims with premises among the same claims, such as a claim each way between two claims \
          and a NOT of both, are drawn as one mark until the pointer is over it. A source's page shows a source of prose beside its propositions, each with its \
          state, whether a machine proved that the source states it, and the NOTs it is a premise \
-         of. The work's page sorts each claim that is not accepted by the state of its work: no \
-         machine assigned, waiting on premises, ready to run, running under a lease, or run by \
-         every assigned machine and proved by none. The breakdown lists each claim above the \
+         of. The work's page shows the named view's goals, the count of the claims that the \
+         goals need, the count of the work left, and the machine order, and sorts each claim \
+         that is not accepted into one of the lanes not needed, work left, not proved, and set \
+         aside. The breakdown lists each claim above the \
          premises of the claims that conclude it. The levels' page offers levels 1, 2, and 3 \
-         and any level typed in, each with the count of the sets of exactly that many current \
+         and any level typed in, each with the count of the sets of exactly that many \
          claims with no premises that lack one of their claims, and shows the command of the \
          program level that writes the missing claims of the levels chosen; the page itself \
          writes nothing. With --page TARGET, such as --page '/levels?view=default&level=2', it \
@@ -74,12 +75,13 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
          replaces a DIR that an earlier run wrote. The written pages name \
          each store by its folder's name, and have no search box and no panel of trust. With \
          --view, a page whose address names no named view uses the one named: a NAME is a named \
-         view, and a FILE, written with a /, is a file of the lines machine HASH and key ID. \
+         view, and a FILE, written with a /, is a file of the lines machine HASH, key ID, \
+         aside ID, goal ID, and order HASH. \
          --site takes its view as a FILE alone, so the command names what the written pages \
          trust. The themes are raw, which is the pages above, and tracker. In a theme, the pages \
          are the same renderings in the theme's words, and list the word of this manual that \
-         each of the theme's words stands for. The theme tracker shows the store as a tracker: a ticket is a current claim \
-         without premises; the list lists the tickets; the board sorts each ticket into one of the lanes Blocked, To do, In \
+         each of the theme's words stands for. The theme tracker shows the store as a tracker: a ticket is a claim \
+         without premises that the named view does not set aside; the list lists the tickets; the board sorts each ticket into one of the lanes Blocked, To do, In \
          progress, Failed, and Done; the breakdown lists each ticket above the tickets that it \
          depends on; the graph draws each ticket as the board's card under the tickets that it depends \
          on, at its place on the map, with a line from each of them and the same slider; and the pane at the right shows the ticket in focus with its assignees, what it depends on, what it is \

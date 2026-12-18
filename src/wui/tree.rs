@@ -17,7 +17,7 @@ pub fn rules<'a>(read: &'a View, id: &str) -> Vec<&'a String> {
     read.order
         .iter()
         .filter(|rule| {
-            set(read, "current").contains(*rule)
+            !read.aside.contains(*rule)
                 && read
                     .claims
                     .get(*rule)

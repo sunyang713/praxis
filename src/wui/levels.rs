@@ -1,4 +1,3 @@
-use super::STATEMENTS;
 use super::theme::{Vocabulary, a};
 use leptos::prelude::*;
 use praxis_core::{Term, View, query};
@@ -38,7 +37,7 @@ pub fn page(
     chosen: &BTreeSet<usize>,
     words: &Vocabulary,
 ) -> Result<(String, AnyView), Box<dyn Error>> {
-    let statements: BTreeSet<String> = query(read, &STATEMENTS.parse::<Term>()?)?
+    let statements: BTreeSet<String> = query(read, &"(minus * (image (converse premise) *))".parse::<Term>()?)?
         .into_iter()
         .collect();
     let made: BTreeSet<(BTreeSet<String>, Option<String>)> = read

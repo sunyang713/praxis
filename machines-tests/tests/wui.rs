@@ -772,9 +772,33 @@ fn the_argument_and_changes_themes_read_a_store_in_their_own_words() {
         "the argument's board has a lane for each standing of a point: {board}"
     );
     assert!(
-        shown("/?theme=changes").contains("The latest items")
+        shown("/?theme=changes").contains("The items that are not dropped")
             && shown("/breakdown?theme=argument").contains("each point above the reasons"),
         "each rendering says the theme's words"
+    );
+    let aside = ran(&made, "praxis", &["aside", "px-4"]);
+    assert!(aside.status.success(), "praxis aside px-4: {aside:?}");
+    let dropped = shown("/pane/px-4?theme=changes");
+    assert!(
+        dropped.contains("Dropped") && dropped.contains("class=\"focus aside\""),
+        "the pane marks an item that the named view sets aside as dropped: {dropped}"
+    );
+    let board = shown("/work?theme=changes");
+    assert!(
+        lane(&board, "dropped").contains("focus=px-4\" data-claim")
+            && !lane(&board, "pending").contains("focus=px-4\" data-claim"),
+        "the board puts an item set aside in the lane Dropped alone: {board}"
+    );
+    let listed = shown("/?theme=changes");
+    assert!(
+        !listed.contains("The bridge holds 12 tons")
+            && shown("/?theme=changes&q=dropped").contains("The bridge holds 12 tons"),
+        "the list leaves out an item set aside, and the set dropped lists it: {listed}"
+    );
+    let point = shown("/pane/px-4?theme=argument");
+    assert!(
+        point.contains("Struck") && point.contains("class=\"focus aside\""),
+        "the argument marks a point set aside as struck: {point}"
     );
 }
 
@@ -1040,7 +1064,7 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
         "the panels and the levels say the tracker's words: {graph}"
     );
     assert!(
-        themed(&made, "/").contains("<summary>The current tickets</summary>"),
+        themed(&made, "/").contains("<summary>The tickets that are not closed</summary>"),
         "the tracker's list names its tickets plainly"
     );
     let list = themed(&made, "/?q=(intersect%20tickets%20done)");
@@ -1096,6 +1120,34 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
                 );
             });
     });
+    let goal = ran(&made, "praxis", &["goal", "px-3"]);
+    assert!(goal.status.success(), "praxis goal px-3: {goal:?}");
+    let planned = themed(&made, "/work");
+    assert!(
+        lane(&planned, "in-progress").contains(&ticket(3))
+            && planned.contains("<dt>Milestones</dt>")
+            && planned.contains("<dt>Backlog</dt>")
+            && planned.contains("<dt>closed</dt>"),
+        "a ticket that a milestone needs is in progress, and the board names the milestones, the backlog, and the tracker's word for a claim set aside: {planned}"
+    );
+    let raw_board = page(&made, "/work");
+    assert!(
+        lane(&raw_board, "to-run").contains(&ticket(3))
+            && raw_board.contains("<dt>Goals</dt>")
+            && raw_board.contains("<dt>Machine order</dt>"),
+        "with no theme, a claim that a goal needs is work left, and the board names the goals and the machine order: {raw_board}"
+    );
+    let aside = ran(&made, "praxis", &["aside", "px-3"]);
+    assert!(aside.status.success(), "praxis aside px-3: {aside:?}");
+    let closed = themed(&made, "/pane/px-3");
+    assert!(
+        closed.contains("Closed") && closed.contains("class=\"focus aside\""),
+        "a ticket that the named view sets aside is closed: {closed}"
+    );
+    assert!(
+        lane(&page(&made, "/work"), "aside").contains(&ticket(3)),
+        "with no theme, a claim set aside is in the lane Set aside"
+    );
 }
 
 #[test]

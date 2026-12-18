@@ -8,10 +8,9 @@ use std::collections::BTreeSet;
 use std::error::Error;
 
 fn gives<'a>(read: &'a View, source: &str) -> Vec<(&'a String, &'a String)> {
-    let revised = read.sets.get("revised");
     read.order
         .iter()
-        .filter(|rule| !revised.is_some_and(|set| set.contains(*rule)))
+        .filter(|rule| !read.aside.contains(*rule))
         .filter_map(|rule| {
             let entry = read.claims.get(rule)?;
             match (
@@ -70,7 +69,6 @@ fn stated(
         within("contested"),
         within("accepted"),
         read.reject.iter().any(|(claim, _)| claim == rule),
-        read.assignment.iter().any(|(claim, _)| claim == rule),
     ) {
         (true, ..) => (
             "contested",
@@ -79,9 +77,8 @@ fn stated(
             " and another did not",
         ),
         (false, true, ..) => ("accepted", "✓", format!("{} {proved} ", a(machine)), ""),
-        (false, false, true, _) => ("rejected", "✗", format!("{} {not_proved} ", a(machine)), ""),
-        (false, false, false, true) => ("open", "◌", format!("no {machine} has run on "), " yet"),
-        (false, false, false, false) => ("open", "○", format!("no {machine} is assigned to "), ""),
+        (false, false, true) => ("rejected", "✗", format!("{} {not_proved} ", a(machine)), ""),
+        (false, false, false) => ("open", "○", format!("no {machine} has run on "), " yet"),
     }
 }
 
