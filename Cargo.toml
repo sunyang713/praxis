@@ -26,14 +26,6 @@ test = false
 name = "level"
 test = false
 
-[[bin]]
-name = "propagate-claim"
-test = false
-
-[[bin]]
-name = "propagate-revise"
-test = false
-
 [dependencies]
 hydration_context = "0.3"
 leptos ={ version = "0.8", features = ["ssr", "islands"] }

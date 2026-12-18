@@ -5,24 +5,25 @@ description: Read what a Praxis store contains before answering or writing: what
 
 # Reading a store
 
-A store contains claims, and the person reads them in a view: the store read with the machines and the keys that the person trusts. A named view is a name that an interface keeps for one such set of machines and keys. A claim is accepted in a named view when a machine of the named view proved the claim under a key of the named view, or when the claim is the conclusion of an accepted claim whose premises are all accepted. Not accepted means that no trusted machine has proved the claim and that the claim is not derived; not accepted never means false. In each answer from the store, name the claim, how the claim reads, and why.
+A store contains claims, and the person reads them in a view: the store read with the person's choices, which are the machines and the keys that the person trusts and the claims that the person sets aside. A named view is a file that names one such set of choices, with the person's goals and machine order. A claim is accepted in a named view when a machine that the named view trusts proved the claim under a key that the named view trusts, or when the claim is the conclusion of an accepted claim whose premises are all accepted, and the named view does not set the claim aside. Not accepted means that no trusted machine has proved the claim and that the claim is not derived; not accepted never means false. In each answer from the store, name the claim, how the claim reads, and why.
 
-The MCP server's tool `query` reads the store. `query {q}` takes a query, and `query {id}` takes one claim, by px-N or id, and returns the claim in full: its statement, its premises and conclusion, the claims that name it, its revisions, and the machines assigned to it.
+The MCP server's tool `query` reads the store. `query {q}` takes a query, and `query {id}` takes one claim, by px-N or id, and returns the claim in full: how it reads, what it waits for, its statement, its premises and conclusion, the claims that name it, its provenance, and its history.
 
 | To find | Query |
 |---|---|
 | A claim in the person's words | `(match "<words>")` |
 | What is accepted | `accepted` |
-| What is not yet accepted | `(minus current accepted)` |
-| The work still to do: each claim that is not accepted and has no reject | `(minus (minus current accepted) (image (converse reject) (image reject *)))` |
-| What a machine ran on and did not prove | `(intersect (minus current accepted) (image (converse reject) (image reject *)))` |
+| What is not yet accepted | `(minus * accepted)` |
+| The goals, and the claims that they need | `goals`, `needed` |
+| The work left: each needed claim that is neither accepted nor set aside | `work-left` |
+| What a machine ran on and did not prove | `(intersect (minus * accepted) (image (converse reject) (image reject *)))` |
 | Contested claims: a machine proved the claim and another did not | `contested` |
 | Claims in a contradiction: each a premise of an accepted NOT, a claim with premises and no conclusion, whose premises are all accepted | `contradiction` |
+| The claims set aside | `aside` |
 | The premises of a claim | `(image premise "px-N")` |
 | The claims that imply a claim | `(image (converse conclusion) "px-N")` |
 | The claims that name a claim as a premise | `(image (converse premise) "px-N")` |
 | The machines that proved a claim | `(image accept "px-N")` |
-| Claims with an assignment whose machine has neither an accept nor a reject on them | `unsigned` |
 
 ## Why a claim is accepted
 
@@ -30,7 +31,7 @@ Trace a claim down: `query {id}` shows the claims that imply the claim, and each
 
 ## A what-if
 
-A named view that has the what-if machine reads each claim that the what-if machine is assigned to as accepted. `query {q, view: "what-if"}` reads in that named view, and in a shell, `praxis diff --with what-if` prints each claim that the what-if makes worse, with its cause. Tell the person that a claim accepted only in the named view `what-if` is accepted under the what-if and not accepted in the person's own named view.
+A named view that trusts the what-if machine reads each claim that the what-if machine ran on as accepted. `query {q, view: "what-if"}` reads in that named view, and in a shell, `praxis diff --with what-if` prints each claim that the what-if makes worse, with its cause. Tell the person that a claim accepted only in the named view `what-if` is accepted under the what-if and not accepted in the person's own named view.
 
 ## Answering
 

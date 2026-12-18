@@ -20,6 +20,6 @@ BEGIN {
   }
   if (summed && nodes != "" && each != "" && claimed != "") exit (nodes * each == claimed) ? 0 : 1
   if (serves && asked && capacity != "" && peak != "") exit (peak <= capacity) ? 0 : 1
-  exit 2
+  exit 77
 }
 '

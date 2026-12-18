@@ -270,6 +270,6 @@ pub fn prove(
 ) -> std::io::Result<(u8, String)> {
     match self::context(context).as_ref().and_then(question) {
         Some(asked) => ask(model, effort, "", Path::new("."), &asked),
-        None => Ok((2, proves.to_owned())),
+        None => Ok((77, proves.to_owned())),
     }
 }

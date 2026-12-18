@@ -90,7 +90,7 @@ fn main() -> ExitCode {
                             .to_owned(),
                     ),
                     (Some(_), None) => (
-                        2,
+                        77,
                         "git-commit proves a claim whose statement is a commit, the bytes git hashes \
                          for it"
                             .to_owned(),

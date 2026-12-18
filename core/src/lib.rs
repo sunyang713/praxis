@@ -50,10 +50,6 @@ pub enum Refusal {
         machine: String,
         claim: String,
     },
-    NoAssign {
-        machine: String,
-        claim: String,
-    },
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -111,11 +107,6 @@ impl fmt::Display for Refusal {
             } => write!(
                 f,
                 "the key {key} has already signed an exit of the machine {machine} on the claim {claim}"
-            ),
-            Self::NoAssign { machine, claim } => write!(
-                f,
-                "no assign names the machine {machine} on the claim {claim}: assign the machine \
-                 to the claim first"
             ),
         }
     }

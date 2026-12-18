@@ -81,28 +81,22 @@ fn recipe(skill: &str, needle: &str) -> String {
 }
 
 fn filled(scratch: &Scratch, text: &str, extra: &[(&str, String)]) -> String {
-    [
-        "level",
-        "propagate-claim",
-        "propagate-revise",
-        "entails",
-        "solver",
-    ]
-    .iter()
-    .map(|name| {
-        (
-            format!("<{name}>"),
-            scratch.release.join(name).display().to_string(),
+    ["level", "entails", "solver"]
+        .iter()
+        .map(|name| {
+            (
+                format!("<{name}>"),
+                scratch.release.join(name).display().to_string(),
+            )
+        })
+        .chain(
+            extra
+                .iter()
+                .map(|(placeholder, value)| ((*placeholder).to_owned(), value.clone())),
         )
-    })
-    .chain(
-        extra
-            .iter()
-            .map(|(placeholder, value)| ((*placeholder).to_owned(), value.clone())),
-    )
-    .fold(text.to_owned(), |text, (placeholder, value)| {
-        text.replace(&placeholder, &value)
-    })
+        .fold(text.to_owned(), |text, (placeholder, value)| {
+            text.replace(&placeholder, &value)
+        })
 }
 
 fn stated(scratch: &Scratch) {
@@ -120,101 +114,16 @@ fn stated(scratch: &Scratch) {
     });
 }
 
-fn machines(scratch: &Scratch) -> Vec<(String, usize)> {
-    listed(scratch, "(image (converse premise) *)")
-        .iter()
-        .map(|line| {
-            let label = line.split_once(' ').unwrap().0.to_owned();
-            let count = ran(
-                scratch,
-                "praxis",
-                &["query", &format!("(image assignment \"{label}\")")],
-            )
-            .len();
-            (label, count)
-        })
-        .collect()
-}
-
-fn misassigned(scratch: &Scratch) -> Vec<(String, usize)> {
-    let nots = listed(
-        scratch,
-        "(minus (image (converse premise) *) (image (converse conclusion) *))",
-    );
-    assert_eq!(nots.len(), 3, "level 2 of three claims writes three NOTs");
-    machines(scratch)
-        .into_iter()
-        .filter(|(label, count)| {
-            let not = nots
-                .iter()
-                .any(|line| line.starts_with(&format!("{label} ")));
-            *count != if not { 2 } else { 1 }
-        })
-        .collect()
-}
-
 #[test]
-fn the_write_skills_loop_of_assigning_assigns_the_claims_that_level_wrote() {
-    let made = scratch("praxis-skill-write", &std::env::var_os("PATH").unwrap());
-    ran(&made, "praxis", &["init"]);
-    stated(&made);
-    let ids = ran(&made, "level", &["2"]).join(" ");
-    let script = filled(
-        &made,
-        &recipe("praxis-write", "for c in <the ids>"),
-        &[("<the ids>", ids)],
-    );
-    shell(&made, &script);
-    assert_eq!(machines(&made).len(), 9);
-    assert_eq!(
-        misassigned(&made),
-        Vec::new(),
-        "each claim has entails, and each NOT has solver too"
-    );
-}
-
-#[test]
-fn the_ingest_skills_level_two_writes_and_assigns_the_pairs_claims() {
+fn the_ingest_skills_level_two_writes_the_pairs_claims_and_makes_them_goals() {
     let made = scratch("praxis-skill-ingest", &std::env::var_os("PATH").unwrap());
     ran(&made, "praxis", &["init"]);
     stated(&made);
     let script = filled(&made, &recipe("praxis-ingest", "<level> --view what-if 2"), &[]);
+    let goals = || ran(&made, "praxis", &["query", "--view", "what-if", "goals"]).len();
     shell(&made, &script);
-    assert_eq!(machines(&made).len(), 9);
-    assert_eq!(misassigned(&made), Vec::new());
+    assert_eq!(listed(&made, "(image (converse premise) *)").len(), 9);
+    assert_eq!(goals(), 9, "each claim that level wrote is a goal");
     shell(&made, &script);
-    assert_eq!(
-        misassigned(&made),
-        Vec::new(),
-        "a second run writes no claim, so it assigns nothing more"
-    );
-}
-
-#[test]
-fn the_revise_skills_recipe_writes_the_propagated_revisions_and_their_revise_actions() {
-    let made = scratch("praxis-skill-revise", &std::env::var_os("PATH").unwrap());
-    ran(&made, "praxis", &["init"]);
-    ran(&made, "praxis", &["claim", "The fleet has 100 nodes"]);
-    ran(
-        &made,
-        "praxis",
-        &["claim", "The fleet serves its peak load"],
-    );
-    ran(
-        &made,
-        "praxis",
-        &["claim", "--premise", "px-1", "--conclusion", "px-2"],
-    );
-    ran(&made, "praxis", &["claim", "The fleet has 10 nodes"]);
-    ran(&made, "praxis", &["revise", "px-4", "--revises", "px-1"]);
-    let script = filled(&made, &recipe("praxis-revise", "<propagate-claim>"), &[]);
-    shell(&made, &script);
-    assert_eq!(
-        listed(&made, "(image (converse premise) *)"),
-        ["px-3 {px-1} ⇒ px-2", "px-5 {px-4} ⇒ px-2"]
-    );
-    assert_eq!(
-        listed(&made, "(image revises \"px-5\")"),
-        ["px-3 {px-1} ⇒ px-2"]
-    );
+    assert_eq!(goals(), 9, "a second run writes no claim, so it adds no goal");
 }

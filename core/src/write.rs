@@ -293,40 +293,18 @@ pub fn sign(
                     Type::Sign { claim: on, machine: of, .. } if *on == claim && *of == machine
                 )
         });
-        let revised = crate::view::led(log.actions.iter(), entry::Line::claim);
-        let moved = crate::view::led(log.actions.iter(), entry::Line::machine);
-        let withdrawn: BTreeSet<&String> = log
-            .actions
-            .iter()
-            .flat_map(|action| match &action.r#type {
-                Type::Withdraw { assigns } => assigns.iter().collect(),
-                Type::Claim { .. }
-                | Type::Revise { .. }
-                | Type::Assign { .. }
-                | Type::Sign { .. } => Vec::new(),
-            })
-            .collect();
-        let assigned = log.actions.iter().any(|action| {
-            matches!(
-                &action.r#type,
-                Type::Assign { claim: on, machine: to }
-                    if !withdrawn.contains(&action.id)
-                        && (*on == claim || revised.contains(&(claim.clone(), on.clone())))
-                        && (*to == machine || moved.contains(&(machine.clone(), to.clone())))
-            )
-        });
-        match (signed, assigned) {
-            (true, _) => Err(Error::Refused(Refusal::Signed {
+        if signed {
+            Err(Error::Refused(Refusal::Signed {
                 key: by.id.to_owned(),
                 machine,
                 claim,
-            })),
-            (false, false) => Err(Error::Refused(Refusal::NoAssign { machine, claim })),
-            (false, true) => Ok(Type::Sign {
+            }))
+        } else {
+            Ok(Type::Sign {
                 claim,
                 machine,
                 exit,
-            }),
+            })
         }
     })
 }

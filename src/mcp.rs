@@ -1,7 +1,5 @@
 use crate::{Person, Trusted, labels};
-use praxis_core::{
-    Claim, Revision, Store, Term, Type, View, assign, claim, last, leases, open, query, revise,
-};
+use praxis_core::{Claim, Store, Term, Type, View, claim, last, leases, open, query};
 use serde::Deserialize;
 use serde_json::error::Category;
 use serde_json::{Value, json};
@@ -28,9 +26,11 @@ pub struct Mutation {
     #[serde(default)]
     premises: Vec<String>,
     conclusion: Option<String>,
-    revises: Option<Vec<String>>,
-    id: Option<String>,
-    machine: Option<String>,
+    #[serde(default)]
+    goals: Vec<String>,
+    #[serde(default, rename = "drop")]
+    dropped: Vec<String>,
+    order: Option<Vec<String>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -41,6 +41,10 @@ pub struct Change {
     trust: Vec<String>,
     #[serde(default)]
     distrust: Vec<String>,
+    #[serde(default)]
+    aside: Vec<String>,
+    #[serde(default)]
+    restore: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -73,15 +77,17 @@ const READ: &str = "`q` and `id` both passed or both missing: pass exactly one, 
                     and at most one `view`, the name of a named view";
 
 const WRITE: &str = "pass `statement`, or `premises` with at most one `conclusion`, for a claim; \
-                     `id` and `revises` for a revision, where `id` is a claim in the store that \
-                     revises those claims; or `id` and `machine` for an assignment. In a shell, `praxis work` runs machines, \
-                     `praxis withdraw` ends an assignment, and `--key` names the key that a \
-                     command signs with; the tool `trust` asks the person to change the machines \
-                     and the keys of a named view";
+                     `goals`, `drop`, or both, each a list of claims, to change the goals of the \
+                     session's named view; or `order`, a list of machines, to set its machine \
+                     order. In a shell, `praxis work` runs the machine order on the work left, \
+                     `praxis run` runs one machine on one claim, and `--key` names the key that a \
+                     command signs with; the tool `trust` asks the person to change what a named \
+                     view trusts and sets aside";
 
-const CHANGE: &str = "pass `trust`, `distrust`, or both, each a list of machines and keys: a \
+const CHANGE: &str = "pass any of `trust` and `distrust`, each a list of machines and keys: a \
                       machine's file path or hash, a public key's file path, or `key:` and a \
-                      key's id; and at most one `view`, the session's named view when omitted";
+                      key's id; and of `aside` and `restore`, each a list of claims by px-N or \
+                      id; and at most one `view`, the session's named view when omitted";
 
 fn read(store: &Store, session: &Session) -> Result<View, Failure> {
     crate::read(
@@ -193,10 +199,6 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
                 .map(|(x, y)| if from { y.clone() } else { x.clone() })
                 .collect()
         };
-        let machines: Vec<String> = related(&read.assignment, true)
-            .iter()
-            .map(|machine| crate::abbrev(machine))
-            .collect();
         let held = praxis_core::provenance(
             read,
             &read.sets.get("accepted").cloned().unwrap_or_default(),
@@ -271,11 +273,11 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
             ),
         );
         format!(
-            "{}\n{} [{}]{}\nid: {claim}\npremises: {}\nconclusion: {}\npremise of: {}\nconcluded by: {}\nrevision of: {}\nrevised by: {}\nassigned to: {}\n{provenance}\nstatement:\n{}\nhistory:\n{}",
+            "{}\n{} [{}]{}\nid: {claim}\npremises: {}\nconclusion: {}\npremise of: {}\nconcluded by: {}\n{provenance}\nstatement:\n{}\nhistory:\n{}",
             header(read, &session),
             crate::label(read, claim),
             crate::state(read, claim),
-            crate::unaccepted(read, &session.view, claim)
+            crate::waits(read, claim)
                 .iter()
                 .map(|line| format!("\n  {line}"))
                 .collect::<String>(),
@@ -283,13 +285,6 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
             labels(read, &related(&read.conclusion, true)),
             labels(read, &related(&read.premise, false)),
             labels(read, &related(&read.conclusion, false)),
-            labels(read, &related(&read.revises, true)),
-            labels(read, &related(&read.revises, false)),
-            if machines.is_empty() {
-                "—".to_owned()
-            } else {
-                machines.join(", ")
-            },
             entry.map_or_else(String::new, |entry| {
                 String::from_utf8_lossy(&entry.statement).into_owned()
             }),
@@ -313,9 +308,9 @@ pub fn mutate(
         statement,
         premises,
         conclusion,
-        revises,
-        id,
-        machine,
+        goals,
+        dropped,
+        order,
     } = mutation;
     let mutated = (|| -> Result<String, Failure> {
         let before = read(store, &session)?;
@@ -326,20 +321,75 @@ pub fn mutate(
             conclusion,
         };
         let me = || session.person.clone().map_err(Failure::from);
-        let (said, touched) = match (stated, revises, id, machine) {
-            (true, None, None, None) => {
+        let choices = || crate::trusted(&session.home, &session.view, &session.person);
+        let (said, touched) = match (
+            stated,
+            goals.is_empty() && dropped.is_empty(),
+            order,
+        ) {
+            (true, true, None) => {
                 let made = crate::by(&me()?, |by| claim(store, &entry, by))?;
                 (format!("claim {made}"), BTreeSet::from([made]))
             }
-            (false, Some(of), Some(id), None) => {
-                let made = crate::by(&me()?, |by| revise(store, &Revision::Claim(id), &of, by))?;
-                (format!("claim {made}"), BTreeSet::from([made]))
+            (false, false, None) => {
+                let named = |names: &[String]| {
+                    names
+                        .iter()
+                        .map(|name| crate::named(&before, name))
+                        .collect::<Result<BTreeSet<String>, String>>()
+                };
+                let (added, removed) = (named(&goals)?, named(&dropped)?);
+                let chosen = crate::parted(
+                    &crate::joined(
+                        &choices()?,
+                        &Trusted {
+                            goals: added.clone(),
+                            ..Trusted::default()
+                        },
+                    ),
+                    &Trusted {
+                        goals: removed.clone(),
+                        ..Trusted::default()
+                    },
+                );
+                crate::trust(&session.home, &session.view, &chosen)?;
+                (
+                    format!(
+                        "the goals of the named view {} are {}",
+                        session.view,
+                        labels(&before, &chosen.goals)
+                    ),
+                    &added | &removed,
+                )
             }
-            (false, None, Some(id), Some(machine)) => {
-                let on = crate::named(&before, &id)?;
-                let machine = crate::machine(store, &session.person, &machine, &session.start)?;
-                let assigned = crate::by(&me()?, |by| assign(store, &on, &machine, by))?;
-                (format!("action {assigned}"), BTreeSet::from([on]))
+            (false, true, Some(machines)) => {
+                let order = machines
+                    .iter()
+                    .map(|text| {
+                        crate::chosen(&session.home, &session.person, text, &session.start)
+                            .and_then(|(_, bytes)| crate::keep(&session.home, &bytes))
+                    })
+                    .collect::<Result<Vec<String>, String>>()?;
+                let chosen = Trusted {
+                    order,
+                    ..choices()?
+                };
+                crate::trust(&session.home, &session.view, &chosen)?;
+                (
+                    format!(
+                        "the machine order of the named view {} is {}",
+                        session.view,
+                        match chosen.order.as_slice() {
+                            [] => format!("the installed {}", crate::ORDER.join(", ")),
+                            order => order
+                                .iter()
+                                .map(|machine| crate::abbrev(machine))
+                                .collect::<Vec<_>>()
+                                .join(", "),
+                        }
+                    ),
+                    BTreeSet::new(),
+                )
             }
             _ => Err(format!("the fields passed match no write: {WRITE}"))?,
         };
@@ -356,7 +406,7 @@ pub fn mutate(
                     })
                     .flat_map(|id| {
                         std::iter::once(crate::listed(&after, id)).chain(
-                            crate::unaccepted(&after, &session.view, id)
+                            crate::waits(&after, id)
                                 .into_iter()
                                 .map(|line| format!("  {line}")),
                         )
@@ -438,9 +488,9 @@ fn failure(id: &Value, code: i64, message: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
 }
 
-const QUERY: &str = "A query: an s-expression whose value is a sequence of claims and machines, read from the store as it is, with the machines and the keys of this session's named view. The reply's first line names the store's last action, the named view, and the hash of your machine, the machine that asks the person; then one line per member, in creation order unless sorted: a claim as px-N, [how it reads], and its statement's first line, or for a claim with premises `{premises} ⇒ conclusion` or `{premises}, no conclusion` (a NOT); a machine as its hash.\n\nquery = S | (sort created S) | (sort (topo R) S)\nset = * | \"px-N\" | name | (union S S) | (intersect S ...) | (minus S S) | (image R S) | (accepted S) | (match \"text\")\nrelation = name | (converse R) | (closure R) | (union R R) | (intersect R ...) | (minus R R)\n\n`*` is every claim, revised ones too. (accepted S) is the claims of S accepted among S: each claim with an accept, a `sign` of exit 0 whose machine and key the named view has, and each conclusion of an accepted claim whose premises are all accepted. Relations: premise, conclusion, revises (claim to each claim it revises), each claim to claim; assignment, accept, reject, lease, each claim to machine. (image R S) is one step of R from S; (closure R) is R one or more times; (match \"t\") is the claims whose id, px-N, or statement contains t, ignoring case. A sort is outermost.\n\nNamed sets, each a query already made: revised, each claim with a counted revision that the claim does not revise in turn; current, (minus * revised); accepted, (accepted current); contested, the claims with an accept and a reject; contradiction, the premises of an accepted NOT whose premises are all accepted; unsigned, the claims with an assignment whose machine has neither an accept nor a reject on the claim; ready, the unsigned current claims whose premises are all accepted; leased, the claims with a live lease.\n\nThe current claims: current. Not accepted: (minus current accepted). Premises of x: (image premise \"x\"). The claims that conclude x: (image (converse conclusion) \"x\"). The machines that accepted x: (image accept \"x\"). Assigned to a machine: (image (converse assignment) \"<hash>\").";
+const QUERY: &str = "A query: an s-expression whose value is a sequence of claims and machines, read from the store as it is, in this session's named view. The reply's first line names the store's last action, the named view, and the hash of your machine, the machine that asks the person; then one line per member, in creation order unless sorted: a claim as px-N, [how it reads], and its statement's first line, or for a claim with premises `{premises} ⇒ conclusion` or `{premises}, no conclusion` (a NOT); a machine as its hash.\n\nquery = S | (sort created S) | (sort (topo R) S)\nset = * | \"px-N\" | name | (union S S) | (intersect S ...) | (minus S S) | (image R S) | (accepted S) | (match \"text\")\nrelation = name | (converse R) | (closure R) | (union R R) | (intersect R ...) | (minus R R)\n\n`*` is every claim. (accepted S) is the claims accepted with every claim outside S also set aside: each claim with an accept, a `sign` of exit 0 whose machine and key the named view trusts, and each conclusion of an accepted claim whose premises are all accepted. Relations: premise, conclusion, each claim to claim; accept, reject, each claim to machine. (image R S) is one step of R from S; (closure R) is R one or more times; (match \"t\") is the claims whose id, px-N, or statement contains t, ignoring case. A sort is outermost.\n\nNamed sets: accepted; aside, the claims that the named view sets aside; goals, the claims that the named view wants accepted; needed, the goals with every claim that concludes one of them, that claim's premises, and so on down; work-left, the needed claims that are neither accepted nor set aside; contested, the claims with an accept and a reject; contradiction, the premises of an accepted NOT whose premises are all accepted.\n\nNot accepted: (minus * accepted). Premises of x: (image premise \"x\"). The claims that conclude x: (image (converse conclusion) \"x\"). The machines that accepted x: (image accept \"x\").";
 
-const MUTATE: &str = "Writes to the Praxis log, after the store's last action. Each call is one write, chosen by the fields passed. The log only grows, so a correction is a new write, such as a revision. Every action you write is signed with the session's key, and the log checks the signature. Name a claim by its px-N or its id.\n- {statement}: a claim that states those words.\n- {premises, conclusion}: a claim that its premises imply its conclusion. It has no statement, and its conclusion is a claim with no premises: write {a} ⇒ ({b} ⇒ c) as {a, b} ⇒ c.\n- {premises}: a NOT, the claim that its premises are not all true.\n- {id, revises}: a revision, one `revise` action: the claim `id`, which a claim write already made, revises those claims. Write the revision as a claim first, then revise with its id. Every assignment of a revised claim applies to its revision. The write writes no other action: a claim that names a revised claim keeps naming it until an agent writes the claim's propagated revision, a new claim with the revision in that place, and then revises the claim with it. The programs `propagate-claim` and `propagate-revise` write those claims and those revisions in a shell.\n- {id, machine}: an assignment, which asks that the machine run on the claim and on each revision of the claim. Name the machine by a file's path, whose bytes the store takes as the machine, or by the 64-hex hash of your machine or of a machine whose bytes are in the store. Assign a claim that the person is to prove to your machine, the machine that asks the person, by the hash that each reply's first line states after \"your machine is\".\nA write accepts no claim: a claim is accepted in a named view when a machine of the named view proves it under a key of the named view, or when it is derived from accepted claims. In a shell, `praxis work` runs the machines, and the tool `trust` asks the person to change the machines and the keys of a named view. The reply lists each claim that the write made or touched, with how the claim reads, and under each claim that is not accepted, what the claim waits for.\nWriting a claim already in the store returns that claim, since the same statement, premises, and conclusion are the same claim.";
+const MUTATE: &str = "Writes a claim to the Praxis log, or changes the goals or the machine order of this session's named view. Each call is one write, chosen by the fields passed. The log only grows, so a correction is a new claim, and the person sets the old claim aside through the tool `trust`. Every claim you write is signed with the session's key, and the log checks the signature. Name a claim by its px-N or its id.\n- {statement}: a claim that states those words. A statement names everything that it refers to, states one proposition, and names each time and each version that its truth depends on.\n- {premises, conclusion}: a claim that its premises imply its conclusion: in every case in which the premises are all true, the conclusion is true. Each premise and the conclusion is a statement: write {a} ⇒ ({b} ⇒ c) as {a, b} ⇒ c, and write a fact that links the premises to the conclusion as one more premise.\n- {premises}: a NOT, the claim that its premises are not all true.\n- {goals, drop}: adds the claims of `goals` to the named view's goals, the claims that the person wants accepted, and removes the claims of `drop`. The loop of work runs machines on the claims that the goals need and that are not accepted.\n- {order}: sets the named view's machine order, the machines that the loop of work runs on each claim, the most exact first, each named by a file's path or by its hash. The first machine that does not exit 77 is the claim's machine. An empty list restores the installed order: solver, git-entails, entails. Leave out of the order a machine that makes a claim so.\nA write accepts no claim: a claim is accepted in a named view when a machine that the named view trusts proves it under a key that the named view trusts, or when it is derived from accepted claims. In a shell, `praxis work` runs the loop of work, and `praxis run <claim> [<machine>]` runs one machine on one claim: your machine, which asks the person, when none is named. The tool `trust` asks the person to change what a named view trusts and sets aside. The reply lists each claim that the write made or touched, with how the claim reads, and under each claim that is not accepted, what the claim waits for.\nWriting a claim already in the store returns that claim, since the same statement, premises, and conclusion are the same claim.";
 
 #[derive(Clone, Copy)]
 enum Outcome {
@@ -452,11 +502,11 @@ fn content(text: &str, outcome: Outcome) -> Value {
     json!({"content": [{"type": "text", "text": text}], "isError": matches!(outcome, Outcome::Failed)})
 }
 
-const INSTRUCTIONS: &str = "Praxis is the language of knowledge and work. Its graph is made of claims. A claim is a proposition and a task at once: a claim that is not accepted is work to do. A machine runs on a claim and proves it or does not, and an agent signs the run's exit with its key into the store's log. An agent's view is a function of the log and of the machines and the keys that the agent trusts.\n\nYou are an agent here, working for a person, and your actions are signed with the person's SSH key unless `praxis mcp --key` named another key. Your writing accepts nothing: a claim you write is accepted in an agent's view only when a machine that the agent trusts proves it under a key that the agent trusts, or when it is derived from accepted claims. A wrong proposal is a claim that stays not accepted.\n\n`query` reads what is accepted, what is not yet accepted, what is contested, what is in a contradiction, and what waits for the person to prove. `mutate` writes a claim, a claim with premises, a NOT, a revision, or an assignment. A machine runs on a claim when an agent runs `praxis work` in a shell, and `trust` asks the person whether to change the machines and the keys of a named view.";
+const INSTRUCTIONS: &str = "Praxis is the language of knowledge and work. Its graph is made of claims. A claim is a proposition and a task at once: a claim that is not accepted is work to do. A machine runs on a claim and proves it or does not, and an agent signs the run's exit with its key into the store's log. An agent's view is a function of the log and of the agent's choices: the machines and the keys that the agent trusts, and the claims that the agent sets aside.\n\nYou are an agent here, working for a person, and your actions are signed with the person's SSH key unless `praxis mcp --key` named another key. Your writing accepts nothing: a claim you write is accepted in an agent's view only when a machine that the agent trusts proves it under a key that the agent trusts, or when it is derived from accepted claims. A wrong proposal is a claim that stays not accepted.\n\n`query` reads what is accepted, what is not yet accepted, what is contested, what is in a contradiction, and the work left for the goals. `mutate` writes a statement, a claim with premises, or a NOT, and changes the goals and the machine order of a named view. A machine runs on a claim when an agent runs `praxis work` or `praxis run` in a shell, and `trust` asks the person whether to change the machines and the keys that a named view trusts and the claims that it sets aside.";
 
-const TRUST: &str = "Asks the person whether to change the machines and the keys of a named view, in a question that the client shows the person or answers by a hook that the person set up, and changes the named view only on an accept. The machines and the keys of a named view decide which claims read as accepted in it, so the named view is the person's to change. The reply says whether the person accepted, and lists the named view's machines and keys after the answer. Where the client cannot put a question to the person, the named view stays as it is and the reply names the `praxis trust` command for the person to run.";
+const TRUST: &str = "Asks the person whether to change what a named view trusts and sets aside: the machines and the keys that it trusts, and the claims that it sets aside. The client shows the person the question, or answers it by a hook that the person set up, and the named view changes only on an accept. Trust and the claims set aside decide which claims read as accepted in a named view, so they are the person's to change. A claim set aside is not accepted in the named view, whatever machine proved it, and neither is a statement derived only through it; a correction is a new claim and the setting aside of the old one. The reply says whether the person accepted, and lists the named view's lines after the answer. Where the client cannot put a question to the person, the named view stays as it is and the reply names the `praxis` commands for the person to run.";
 
-fn changing(session: Session, call: &Value, asked: Change) -> (Session, Sent) {
+fn changing(store: &Store, session: Session, call: &Value, asked: Change) -> (Session, Sent) {
     let view = asked.view.unwrap_or_else(|| session.view.clone());
     let start = &session.start;
     let named = |texts: &[String]| {
@@ -464,11 +514,35 @@ fn changing(session: Session, call: &Value, asked: Change) -> (Session, Sent) {
             crate::member(text, start).map(|member| crate::joined(&named, &member))
         })
     };
+    let claims = |names: &[String]| -> Result<Trusted, String> {
+        match names {
+            [] => Ok(Trusted::default()),
+            names => read(store, &session)
+                .map_err(|e| e.to_string())
+                .and_then(|read| {
+                    names
+                        .iter()
+                        .map(|name| crate::named(&read, name))
+                        .collect::<Result<BTreeSet<String>, String>>()
+                })
+                .map(|aside| Trusted {
+                    aside,
+                    ..Trusted::default()
+                }),
+        }
+    };
     let planned = named(&asked.trust).and_then(|trust| {
         named(&asked.distrust).and_then(|distrust| {
-            crate::trusted(&session.home, &view, &session.person).map(|before| {
-                let after = crate::parted(&crate::joined(&before, &trust), &distrust);
-                (before, after)
+            claims(&asked.aside).and_then(|aside| {
+                claims(&asked.restore).and_then(|restore| {
+                    crate::trusted(&session.home, &view, &session.person).map(|before| {
+                        let after = crate::parted(
+                            &crate::joined(&crate::joined(&before, &trust), &aside),
+                            &crate::joined(&distrust, &restore),
+                        );
+                        (before, after)
+                    })
+                })
             })
         })
     });
@@ -483,12 +557,29 @@ fn changing(session: Session, call: &Value, asked: Change) -> (Session, Sent) {
                 )
             })
         })
+        .chain(
+            [
+                ("Set aside", &asked.aside),
+                ("Stop setting aside", &asked.restore),
+            ]
+            .iter()
+            .flat_map(|(verb, names)| {
+                names
+                    .iter()
+                    .map(move |name| format!("{verb} the claim {name}"))
+            }),
+        )
         .collect();
-    let commands: Vec<String> = [("trust", &asked.trust), ("distrust", &asked.distrust)]
-        .iter()
-        .filter(|(_, texts)| !texts.is_empty())
-        .map(|(verb, texts)| format!("praxis {verb} --view {view} {}", texts.join(" ")))
-        .collect();
+    let commands: Vec<String> = [
+        ("trust", &asked.trust),
+        ("distrust", &asked.distrust),
+        ("aside", &asked.aside),
+        ("aside --remove", &asked.restore),
+    ]
+    .iter()
+    .filter(|(_, texts)| !texts.is_empty())
+    .map(|(verb, texts)| format!("praxis {verb} --view {view} {}", texts.join(" ")))
+    .collect();
     match (planned, session.asks) {
         (Err(e), _) => (session, Sent::Reply(Ok(content(&e, Outcome::Failed)))),
         (Ok((before, after)), _) if after == before => (
@@ -528,7 +619,7 @@ fn changing(session: Session, call: &Value, asked: Change) -> (Session, Sent) {
                     "method": "elicitation/create",
                     "params": {
                         "message": format!(
-                            "This session asks to change the machines and the keys of your named view `{view}`.\n{}\nThe machines and the keys of a named view decide which claims read as accepted in it. Accept to change the named view, or decline to leave it as it is.",
+                            "This session asks to change what your named view `{view}` trusts and sets aside.\n{}\nThe machines and the keys that a named view trusts and the claims that it sets aside decide which claims read as accepted in it. Accept to change the named view, or decline to leave it as it is.",
                             listed.join("\n")
                         ),
                         "requestedSchema": {"type": "object", "properties": {}}
@@ -618,14 +709,14 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                     Sent::Reply(Ok(json!({"tools": [
                         {
                             "name": "query",
-                            "description": "Reads the Praxis graph in a named view. A claim is a statement, or premises with at most one conclusion, named by the hash of those bytes and numbered px-N in this store. A named view is a name for a set of machines and keys that the person trusts, and a `sign` counts in it when the set has the machine that the `sign` names and the key that signed it. Pass exactly one of `q` or `id`.",
+                            "description": "Reads the Praxis graph in a named view. A claim is a statement, or premises with at most one conclusion, named by the hash of those bytes and numbered px-N in this store. A named view names the person's choices: the machines and the keys that the person trusts, the claims set aside, the goals, and the machine order. A `sign` counts in it when it trusts the machine that the `sign` names and the key that signed it. Pass exactly one of `q` or `id`.",
                             "inputSchema": {
                                 "type": "object",
                                 "properties": {
                                     "q": {"type": "string", "description": QUERY},
                                     "id": {
                                         "type": "string",
-                                        "description": "A claim, by px-N or id. The reply is that claim in full: how it reads, its id, its premises and conclusion, the claims that name it, its revisions, the machines assigned to it, its provenance, its statement, and its history (every action that names the claim, each with the key that signed the action)."
+                                        "description": "A claim, by px-N or id. The reply is that claim in full: how it reads, what it waits for, its id, its premises and conclusion, the claims that name it, its provenance, its statement, and its history (every action that names the claim, each with the key that signed the action)."
                                     },
                                     "view": {
                                         "type": "string",
@@ -645,9 +736,9 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                                     "statement": {"type": "string", "description": "What the claim states. Omit for a claim with premises."},
                                     "premises": {"type": "array", "items": {"type": "string"}, "description": "The claims that this claim names as its premises."},
                                     "conclusion": {"type": "string", "description": "The claim that the premises imply. Omit for a NOT."},
-                                    "revises": {"type": "array", "items": {"type": "string"}, "description": "The claims that the claim `id` revises."},
-                                    "id": {"type": "string", "description": "With `revises`, the revision, a claim in the store; with `machine`, the claim to assign the machine to."},
-                                    "machine": {"type": "string", "description": "The machine to assign: a file's path, or the hash of your machine or of a machine whose bytes are in the store."}
+                                    "goals": {"type": "array", "items": {"type": "string"}, "description": "The claims to add to the goals of the session's named view."},
+                                    "drop": {"type": "array", "items": {"type": "string"}, "description": "The claims to remove from the goals of the session's named view."},
+                                    "order": {"type": "array", "items": {"type": "string"}, "description": "The machine order of the session's named view, the most exact machine first: each a file's path, or the hash of your machine or of a machine already in a machine order."}
                                 },
                                 "additionalProperties": false
                             },
@@ -661,6 +752,8 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                                 "properties": {
                                     "trust": {"type": "array", "items": {"type": "string"}, "description": "The machines and the keys to add to the named view: a machine's file path or hash, a public key's file path, or `key:` and a key's id."},
                                     "distrust": {"type": "array", "items": {"type": "string"}, "description": "The machines and the keys to take out of the named view, named as for `trust`."},
+                                    "aside": {"type": "array", "items": {"type": "string"}, "description": "The claims to set aside in the named view, each by px-N or id."},
+                                    "restore": {"type": "array", "items": {"type": "string"}, "description": "The claims to stop setting aside in the named view."},
                                     "view": {"type": "string", "description": "The named view to change. The session's named view when omitted."}
                                 },
                                 "additionalProperties": false
@@ -673,7 +766,7 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                     Err(e) => (session, Sent::Reply(Err((-32602, e.to_string())))),
                     Ok(Call { name, arguments }) => match name.as_str() {
                         "trust" => match serde_json::from_value::<Change>(arguments) {
-                            Ok(asked) => changing(session, &id, asked),
+                            Ok(asked) => changing(store, session, &id, asked),
                             Err(e) => (
                                 session,
                                 Sent::Reply(Ok(content(

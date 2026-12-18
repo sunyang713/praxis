@@ -9,7 +9,7 @@ const CLASSES: [(&str, &str); 5] = [
     ),
     ("contested", "fill:#fff3cd,stroke:#b58900,color:#000"),
     (
-        "revised",
+        "aside",
         "fill:#e2e3e5,stroke:#6c757d,stroke-dasharray:4 3,color:#000",
     ),
     ("accepted", "fill:#d4edda,stroke:#2e7d32,color:#000"),
@@ -127,7 +127,7 @@ fn diagram(scratch: &Scratch, view: &View<'_>) -> String {
         [
             ("in a contradiction", "contradiction"),
             ("contested", "contested"),
-            ("revised", "revised"),
+            ("set aside", "aside"),
         ]
         .iter()
         .find(|(word, _)| reading.contains(word))
@@ -145,9 +145,8 @@ fn diagram(scratch: &Scratch, view: &View<'_>) -> String {
             .reading
             .split(", ")
             .filter(|part| {
-                !["accepted", "not accepted"].contains(part)
+                !["accepted", "not accepted", "set aside"].contains(part)
                     && !part.starts_with("not accepted without")
-                    && !part.starts_with("revised by")
             })
             .collect();
         let (words, open, close) = match claim.body.strip_prefix('{') {
@@ -192,20 +191,7 @@ fn diagram(scratch: &Scratch, view: &View<'_>) -> String {
                     .collect()
             })
     });
-    let revisions = claims.iter().filter_map(|claim| {
-        claim
-            .reading
-            .strip_prefix("revised by ")
-            .filter(|revision| drawn(revision))
-            .map(|revision| {
-                format!(
-                    "  {} -. revised by .-> {}",
-                    node(&claim.label),
-                    node(revision)
-                )
-            })
-    });
-    let assigned: Vec<(String, &str, &str)> = claims
+    let signed: Vec<(String, &str, &str)> = claims
         .iter()
         .flat_map(|claim| {
             let on = |relation: &str| {
@@ -215,17 +201,14 @@ fn diagram(scratch: &Scratch, view: &View<'_>) -> String {
                     &format!("(image {relation} \"{}\")", claim.label),
                 )
             };
-            let (accepts, rejects) = (on("accept"), on("reject"));
-            on("assignment")
-                .into_iter()
-                .filter_map(|line| {
+            [("accept", "proved"), ("reject", "not proved")]
+                .iter()
+                .flat_map(|(relation, outcome)| {
+                    on(relation).into_iter().map(move |line| (line, *outcome))
+                })
+                .filter_map(|(line, outcome)| {
                     let hash = line.strip_prefix("machine ")?;
                     let name = named.iter().find(|(id, _)| id == hash)?.1;
-                    let outcome = match (accepts.contains(&line), rejects.contains(&line)) {
-                        (true, _) => "proved",
-                        (false, true) => "not proved",
-                        (false, false) => "unsigned",
-                    };
                     Some((claim.label.clone(), name, outcome))
                 })
                 .collect::<Vec<_>>()
@@ -233,9 +216,9 @@ fn diagram(scratch: &Scratch, view: &View<'_>) -> String {
         .collect();
     let machine_nodes = named
         .iter()
-        .filter(|(_, name)| assigned.iter().any(|(_, used, _)| used == name))
+        .filter(|(_, name)| signed.iter().any(|(_, used, _)| used == name))
         .map(|(_, name)| format!("  {}[[\"{name}\"]]", node(name)));
-    let assignments = assigned
+    let signs = signed
         .iter()
         .map(|(label, name, outcome)| format!("  {} ---|{outcome}| {}", node(label), node(name)));
     let used: Vec<&str> = claims.iter().map(|claim| class(&claim.reading)).collect();
@@ -251,8 +234,7 @@ fn diagram(scratch: &Scratch, view: &View<'_>) -> String {
     .chain(nodes)
     .chain(machine_nodes)
     .chain(structure)
-    .chain(revisions)
-    .chain(assignments)
+    .chain(signs)
     .chain(classes)
     .map(|line| format!("{line}\n"))
     .collect()
@@ -355,17 +337,13 @@ fn the_fleets_diagrams_are_drawn_from_the_fleet_sample() {
     shell(&made, &lines[..changed].join("\n"));
     let before = [
         ("24-fleet.md", "The fleet after the first work", "*"),
-        ("08-revisions.md", "Before the revision", capacity),
+        ("08-revisions.md", "Before the correction", capacity),
     ]
     .map(draw);
     shell(&made, &lines[changed..].join("\n"));
     let after = [
         ("24-fleet.md", "The fleet after the change", "*"),
-        (
-            "08-revisions.md",
-            "After the revision and its work",
-            capacity,
-        ),
+        ("08-revisions.md", "After the correction", capacity),
     ]
     .map(draw);
     missed(&made, &[before, after].concat());

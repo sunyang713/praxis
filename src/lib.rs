@@ -7,10 +7,11 @@ pub mod work;
 pub mod wui;
 
 use praxis_core::{
-    Key, Machine, Name, Store, Term, Type, View, context, last, lease, leases, query, sign,
+    Claim, Exit, Key, Machine, Name, Store, Term, Type, View, context, last, lease, leases, query,
+    sign,
 };
 use ssh_key::{HashAlg, PublicKey};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fs::File;
 use std::io::{ErrorKind, Write};
@@ -26,7 +27,7 @@ pub const FIRST_VIEW: &str = "default";
 
 const PERSON: &[u8] = include_bytes!(env!("PRAXIS_PERSON"));
 
-pub const VOCABULARY: [(&str, &str); 8] = [
+pub const VOCABULARY: [(&str, &str); 10] = [
     (
         "revised",
         "(union (intersect (accepted *) \
@@ -58,6 +59,12 @@ pub const VOCABULARY: [(&str, &str); 8] = [
         "(minus (intersect unsigned current) (image (converse premise) (minus * accepted)))",
     ),
     ("leased", "(image (converse lease) (image lease *))"),
+    (
+        "needed",
+        "(union goals (image (closure (union (converse conclusion) premise)) \
+         (minus goals (image (converse premise) *))))",
+    ),
+    ("work-left", "(minus needed (union accepted aside))"),
 ];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -120,6 +127,7 @@ pub fn state(read: &View, id: &str) -> String {
             ))
         }))
         .chain([
+            read.aside.contains(id).then(|| "set aside".to_owned()),
             within("contested").then(|| "contested".to_owned()),
             within("contradiction").then(|| "in a contradiction".to_owned()),
             within("unsigned").then(|| "unsigned".to_owned()),
@@ -534,6 +542,7 @@ pub struct Person {
     pub key: String,
     pub file: PathBuf,
     pub machine: Machine,
+    pub bytes: Vec<u8>,
     pub id: String,
 }
 
@@ -575,6 +584,7 @@ pub fn from_key(file: &Path) -> Result<Person, String> {
     let private = public.with_extension("");
     Ok(Person {
         id: praxis_core::hash(&machine),
+        bytes: machine.clone(),
         machine: Machine::Bytes(machine),
         file: if private.is_file() { private } else { public },
         key,
@@ -633,113 +643,346 @@ pub struct Agent<'a> {
     pub terminal: Option<&'a File>,
 }
 
-type Worked = (String, String);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ended {
+    Signed(Exit),
+    Unchecked,
+    Failed(End),
+    Already,
+}
+
+impl std::fmt::Display for Ended {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Signed(Exit::Proved) => f.write_str("proved"),
+            Self::Signed(Exit::NotProved) => f.write_str("not proved"),
+            Self::Unchecked => {
+                f.write_str("no sign, exit 77: the machine does not check a claim of this form")
+            }
+            Self::Failed(end) => write!(f, "no sign, {end}"),
+            Self::Already => {
+                f.write_str("no sign: your key has already signed an exit of this machine on it")
+            }
+        }
+    }
+}
+
+fn signed(read: &View, claim: &str, machine: &str, key: &str) -> Option<Ended> {
+    read.actions
+        .iter()
+        .any(|action| {
+            matches!(
+                &action.r#type,
+                Type::Sign { claim: on, machine: of, .. } if on == claim && of == machine
+            ) && (action.key == key
+                || (read.machines.contains(machine) && read.keys.contains(&action.key)))
+        })
+        .then_some(Ended::Already)
+}
+
+pub fn ran(
+    store: &mut Store,
+    claims: &BTreeMap<String, Claim>,
+    claim: &str,
+    (machine, bytes): (&str, &[u8]),
+    agent: &Agent<'_>,
+) -> Result<(Ended, Vec<u8>), Box<dyn Error>> {
+    let stated = context(claims, claim).ok_or_else(|| format!("no claim {claim}"))?;
+    let held = lease(store, claim, machine)?;
+    let none = BTreeSet::new();
+    let again = praxis_core::view(store, &last(store)?, &BTreeSet::new(), &none, &none, &none)?;
+    if let Some(ended) = signed(&again, claim, machine, &agent.me.key) {
+        Ok((ended, Vec::new()))
+    } else {
+        let ran = work::run(
+            &store.dir,
+            bytes,
+            stated,
+            LIMIT,
+            agent.terminal,
+            &held.file,
+        )?;
+        let exit = |store: &mut Store, exit: Exit| {
+            by(agent.me, |by| {
+                sign(store, claim, &Machine::Hash(machine.to_owned()), exit, by)
+            })
+            .map(|_| Ended::Signed(exit))
+        };
+        let ended = match ran.end {
+            End::Exit(0) => exit(store, Exit::Proved)?,
+            End::Exit(1) => exit(store, Exit::NotProved)?,
+            End::Exit(77) => Ended::Unchecked,
+            end @ (End::Exit(_) | End::Signal(_) | End::Timeout) => Ended::Failed(end),
+        };
+        Ok((ended, ran.trace))
+    }
+}
+
+pub fn told(
+    emit: &mut dyn FnMut(&str, &str) -> std::io::Result<()>,
+    run: &str,
+    ended: Ended,
+    trace: &[u8],
+) -> std::io::Result<()> {
+    emit(
+        &format!("{run}: {ended}"),
+        &match String::from_utf8_lossy(trace).trim_end() {
+            "" => String::new(),
+            text => format!("trace of {run}:\n{text}"),
+        },
+    )
+}
 
 pub fn worked(
     store: &mut Store,
     trusted: &Trusted,
+    order: &[(String, Vec<u8>)],
     term: &Term,
     agent: &Agent<'_>,
     emit: &mut dyn FnMut(&str, &str) -> std::io::Result<()>,
 ) -> Result<usize, Box<dyn Error>> {
-    let trusted = joined(
-        trusted,
-        &Trusted {
-            keys: BTreeSet::from([agent.me.key.clone()]),
-            ..Trusted::default()
-        },
-    );
-    match std::iter::repeat(()).try_fold(Vec::new(), |done: Vec<Worked>, ()| {
-        let step = (|| -> Result<Option<Worked>, Box<dyn Error>> {
-            let read = read(store, &last(store)?, &leases(store)?, &trusted)?;
-            let named: BTreeSet<String> = query(&read, term)?.into_iter().collect();
-            let ready = read.sets.get("ready");
-            let next = read
-                .order
-                .iter()
-                .filter(|claim| {
-                    named.contains(*claim) && ready.is_some_and(|ready| ready.contains(*claim))
-                })
-                .flat_map(|claim| {
-                    read.assignment
-                        .iter()
-                        .filter(move |(on, _)| on == claim)
-                        .cloned()
-                })
-                .find(|pair| {
-                    !read.accept.contains(pair)
-                        && !read.reject.contains(pair)
-                        && !read.lease.contains(pair)
-                        && !done.contains(pair)
-                });
-            let Some((claim, machine)) = next else {
-                return Ok(None);
-            };
-            let stated =
-                context(&read.claims, &claim).ok_or_else(|| format!("no claim {claim}"))?;
-            let (outcome, trace) = match read.bytes.get(&machine) {
-                None => (
-                    "no sign, no bytes of the machine in the store: assign the machine \
-                     by its file"
-                        .to_owned(),
-                    Vec::new(),
-                ),
-                Some(bytes) => {
-                    let held = lease(store, &claim, &machine)?;
-                    let again = crate::read(store, &last(store)?, &BTreeSet::new(), &trusted)?;
-                    let pair = (claim.clone(), machine.clone());
-                    if again.accept.contains(&pair) || again.reject.contains(&pair) {
-                        (
-                            "another run signed it during the wait for the lease".to_owned(),
-                            Vec::new(),
-                        )
+    match std::iter::repeat(()).try_fold(
+        (BTreeSet::new(), 0_usize),
+        |(done, runs): (BTreeSet<String>, usize), ()| {
+            let step = (|| -> Result<Option<(String, usize)>, Box<dyn Error>> {
+                let read = read(store, &last(store)?, &leases(store)?, trusted)?;
+                let named: BTreeSet<String> = query(&read, term)?.into_iter().collect();
+                let Some(claim) = read
+                    .order
+                    .iter()
+                    .find(|claim| {
+                        named.contains(*claim)
+                            && !done.contains(*claim)
+                            && read
+                                .sets
+                                .get("work-left")
+                                .is_some_and(|left| left.contains(*claim))
+                    })
+                    .cloned()
+                else {
+                    return Ok(None);
+                };
+                let this = label(&read, &claim);
+                let checked = order.iter().try_fold(0_usize, |count, (machine, bytes)| {
+                    if signed(&read, &claim, machine, &agent.me.key).is_some() {
+                        ControlFlow::Break(Ok(count))
                     } else {
-                        let ran = work::run(
-                            &store.dir,
-                            bytes,
-                            stated,
-                            LIMIT,
-                            agent.terminal,
-                            &held.file,
-                        )?;
-                        let signed = |store: &mut Store, exit: praxis_core::Exit| {
-                            by(agent.me, |by| {
-                                sign(store, &claim, &Machine::Hash(machine.clone()), exit, by)
-                            })
-                        };
-                        let said = match ran.end {
-                            End::Exit(0) => signed(store, praxis_core::Exit::Proved)
-                                .map(|_| "proved".to_owned())?,
-                            End::Exit(1) => signed(store, praxis_core::Exit::NotProved)
-                                .map(|_| "not proved".to_owned())?,
-                            end @ (End::Exit(_) | End::Signal(_) | End::Timeout) => {
-                                format!("no sign, {end}")
-                            }
-                        };
-                        (said, ran.trace)
+                        match ran(store, &read.claims, &claim, (machine, bytes), agent) {
+                            Err(e) => ControlFlow::Break(Err(e)),
+                            Ok((Ended::Unchecked, _)) => ControlFlow::Continue(count),
+                            Ok((ended, trace)) => ControlFlow::Break(
+                                told(
+                                    emit,
+                                    &format!("{this} {}", abbrev(machine)),
+                                    ended,
+                                    &trace,
+                                )
+                                .map(|()| count + 1)
+                                .map_err(Box::<dyn Error>::from),
+                            ),
+                        }
                     }
+                });
+                match checked {
+                    ControlFlow::Break(count) => count,
+                    ControlFlow::Continue(count) => emit(
+                        &format!("{this}: no machine of the order checks a claim of this form"),
+                        "",
+                    )
+                    .map(|()| count)
+                    .map_err(Box::<dyn Error>::from),
                 }
-            };
-            let run = format!("{} {}", label(&read, &claim), abbrev(&machine));
-            emit(
-                &format!("{run}: {outcome}"),
-                &match String::from_utf8_lossy(&trace).trim_end() {
-                    "" => String::new(),
-                    text => format!("trace of {run}:\n{text}"),
-                },
-            )?;
-            Ok(Some((claim, machine)))
-        })();
-        match step {
-            Err(e) => ControlFlow::Break(Err(e)),
-            Ok(None) => ControlFlow::Break(Ok(done)),
-            Ok(Some(worked)) => ControlFlow::Continue(done.into_iter().chain([worked]).collect()),
-        }
-    }) {
+                .map(|count| Some((claim, count)))
+            })();
+            match step {
+                Err(e) => ControlFlow::Break(Err(e)),
+                Ok(None) => ControlFlow::Break(Ok(runs)),
+                Ok(Some((claim, count))) => ControlFlow::Continue((
+                    done.into_iter().chain([claim]).collect(),
+                    runs + count,
+                )),
+            }
+        },
+    ) {
         ControlFlow::Break(worked) => worked,
-        ControlFlow::Continue(done) => Ok(done),
+        ControlFlow::Continue((_, runs)) => Ok(runs),
     }
-    .map(|done| done.len())
+}
+
+const MACHINES: &str = ".local/share/praxis/machines";
+
+pub const ORDER: [&str; 3] = ["solver", "git-entails", "entails"];
+
+pub fn keep(home: &Path, bytes: &[u8]) -> Result<String, String> {
+    let hash = praxis_core::hash(bytes);
+    let file = home.join(MACHINES).join(&hash);
+    if file.is_file() {
+        Ok(hash)
+    } else {
+        std::fs::create_dir_all(home.join(MACHINES))
+            .and_then(|()| std::fs::write(&file, bytes))
+            .map(|()| hash)
+            .map_err(|e| format!("{}: {e}", file.display()))
+    }
+}
+
+fn kept(home: &Path, me: &Result<Person, String>, hash: &str) -> Result<Vec<u8>, String> {
+    match me.as_ref().ok().filter(|me| me.id == hash) {
+        Some(me) => Ok(me.bytes.clone()),
+        None => {
+            let file = home.join(MACHINES).join(hash);
+            std::fs::read(&file)
+                .map_err(|e| {
+                    format!(
+                        "{}: {e}. Name the machine by its file: `praxis order` keeps the bytes \
+                         of each machine of a machine order there",
+                        file.display()
+                    )
+                })
+                .and_then(|bytes| {
+                    if praxis_core::hash(&bytes) == hash {
+                        Ok(bytes)
+                    } else {
+                        Err(format!(
+                            "{}: the file's bytes are not the machine {hash}",
+                            file.display()
+                        ))
+                    }
+                })
+        }
+    }
+}
+
+pub fn chosen(
+    home: &Path,
+    me: &Result<Person, String>,
+    text: &str,
+    start: &Path,
+) -> Result<(String, Vec<u8>), String> {
+    match hashed(text) {
+        Some(hash) => kept(home, me, &hash).map(|bytes| (hash, bytes)),
+        None => std::fs::read(start.join(text))
+            .map(|bytes| (praxis_core::hash(&bytes), bytes))
+            .map_err(|e| {
+                format!(
+                    "{}: {e}. Name a machine by its file, or by the 64-digit hash of your own \
+                     machine or of a machine of a machine order",
+                    start.join(text).display()
+                )
+            }),
+    }
+}
+
+pub fn ordered(
+    home: &Path,
+    me: &Result<Person, String>,
+    choices: &Trusted,
+    installed: &Path,
+) -> Result<Vec<(String, Vec<u8>)>, String> {
+    if choices.order.is_empty() {
+        ORDER
+            .iter()
+            .map(|name| installed.join(name))
+            .filter(|file| file.is_file())
+            .map(|file| {
+                std::fs::read(&file)
+                    .map(|bytes| (praxis_core::hash(&bytes), bytes))
+                    .map_err(|e| format!("{}: {e}", file.display()))
+            })
+            .collect()
+    } else {
+        choices
+            .order
+            .iter()
+            .map(|hash| kept(home, me, hash).map(|bytes| (hash.clone(), bytes)))
+            .collect()
+    }
+}
+
+pub fn waits(read: &View, id: &str) -> Vec<String> {
+    let within = |set: &str, id: &str| {
+        read.sets
+            .get(set)
+            .is_some_and(|members| members.contains(id))
+    };
+    let this = label(read, id);
+    if within("accepted", id) || !read.claims.contains_key(id) {
+        Vec::new()
+    } else {
+        let aside: Vec<String> = read
+            .aside
+            .contains(id)
+            .then(|| format!("{this} is set aside in this named view"))
+            .into_iter()
+            .collect();
+        let signs: Vec<String> = read
+            .actions
+            .iter()
+            .filter_map(|action| match &action.r#type {
+                Type::Sign {
+                    claim,
+                    machine,
+                    exit,
+                } if claim == id => match (
+                    exit,
+                    read.machines.contains(machine),
+                    read.keys.contains(&action.key),
+                ) {
+                    (Exit::NotProved, true, true) => {
+                        Some(format!("the machine {} did not prove {this}", abbrev(machine)))
+                    }
+                    (Exit::Proved, true, true) | (Exit::NotProved, _, _) => None,
+                    (Exit::Proved, trusts, _) => Some(format!(
+                        "the machine {} proved {this} under the key {}, and this named view \
+                         does not trust the {}",
+                        abbrev(machine),
+                        abbrev(&action.key),
+                        if trusts { "key" } else { "machine" }
+                    )),
+                },
+                Type::Sign { .. }
+                | Type::Claim { .. }
+                | Type::Revise { .. }
+                | Type::Assign { .. }
+                | Type::Withdraw { .. } => None,
+            })
+            .collect();
+        let derived: Vec<String> = read
+            .conclusion
+            .iter()
+            .filter(|(_, concluded)| concluded == id)
+            .map(|(claim, _)| {
+                let missing: Vec<&String> = std::iter::once(claim)
+                    .chain(
+                        read.premise
+                            .iter()
+                            .filter(|(of, _)| of == claim)
+                            .map(|(_, premise)| premise),
+                    )
+                    .filter(|needed| !within("accepted", needed))
+                    .collect();
+                format!(
+                    "derived from {} once {} {} accepted",
+                    label(read, claim),
+                    labels(read, missing.iter().copied()),
+                    if missing.len() == 1 { "is" } else { "are" }
+                )
+            })
+            .collect();
+        let needed = if within("needed", id) {
+            Vec::new()
+        } else {
+            vec![format!(
+                "no goal needs {this}, so `praxis work` does not run a machine on it"
+            )]
+        };
+        aside
+            .into_iter()
+            .chain(signs)
+            .chain(derived)
+            .chain(needed)
+            .collect()
+    }
 }
 
 const VIEWS: &str = ".config/praxis/views";

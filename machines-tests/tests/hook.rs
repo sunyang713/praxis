@@ -33,7 +33,7 @@ fn key(file: &Path) -> String {
 }
 
 #[test]
-fn the_hook_writes_the_commit_at_a_branchs_new_tip_as_a_revision_of_the_earlier_tips() {
+fn the_hook_writes_the_commit_at_a_branchs_new_tip_as_a_claim() {
     let target = std::fs::canonicalize("../target").expect("the target directory");
     let hooks = std::fs::canonicalize("../machines/git").expect("the hook's folder");
     let dir = target.join("tmp").join("praxis-hook");
@@ -110,7 +110,6 @@ fn the_hook_writes_the_commit_at_a_branchs_new_tip_as_a_revision_of_the_earlier_
     )
     .unwrap();
     std::fs::set_permissions(&machine, std::fs::Permissions::from_mode(0o700)).unwrap();
-    praxis(&["assign", &first, machine.to_str().unwrap()], b"");
     ran(
         Command::new(target.join("release").join("praxis"))
             .arg("trust")
@@ -118,22 +117,23 @@ fn the_hook_writes_the_commit_at_a_branchs_new_tip_as_a_revision_of_the_earlier_
             .env("HOME", &home),
         b"",
     );
-    praxis(&["work"], b"");
+    praxis(&["run", &first, machine.to_str().unwrap()], b"");
     git(&["config", "praxis.store", store.to_str().unwrap()]);
     git(&["config", "praxis.branch", "master"]);
     git(&["config", "core.hooksPath", hooks.to_str().unwrap()]);
     let second = committed("Go.");
     let read = |query: &str| praxis(&["query", query], b"");
     assert!(
-        read("current").starts_with("px-1 [accepted] commit ")
-            && read(&format!("\"{second}\"")).starts_with("px-2 [not accepted, unsigned] commit "),
+        read("accepted").starts_with("px-1 [accepted] commit ")
+            && read(&format!("\"{second}\"")).starts_with("px-2 [not accepted] commit "),
         "the hook wrote the new tip's commit, which waits for its machine: {}",
         read("*")
     );
-    praxis(&["work"], b"");
-    assert!(
-        read("revised").starts_with("px-1 ") && read("accepted").starts_with("px-2 [accepted] "),
-        "once its machine proves the new tip's commit, the earlier tip's is revised: {}",
+    praxis(&["run", &second, machine.to_str().unwrap()], b"");
+    assert_eq!(
+        read("accepted").lines().count(),
+        2,
+        "the commits at both tips are accepted, and the store records no order between them: {}",
         read("*")
     );
     git(&["checkout", "-q", "-b", "side"]);
@@ -160,15 +160,9 @@ fn the_hook_writes_the_commit_at_a_branchs_new_tip_as_a_revision_of_the_earlier_
         ))
         .unwrap()
     };
-    assert_eq!(
-        within("*").lines().count(),
-        2,
-        "in a store without the earlier tip's claim, the hook writes both tips' claims"
-    );
     assert!(
-        within(&format!("(image revises \"{third}\")")).starts_with("px-1 ")
-            && within(&format!("\"{second}\"")).starts_with("px-1 "),
-        "and the new tip's claim revises the earlier tip's: {}",
+        within("*").lines().count() == 1 && within(&format!("\"{third}\"")).starts_with("px-1 "),
+        "in a store without the earlier tip's claim, the hook writes the new tip's claim alone: {}",
         within("*")
     );
 }

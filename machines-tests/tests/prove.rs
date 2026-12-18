@@ -148,12 +148,12 @@ fn entails_gives_nothing_to_sign_on_a_claim_with_no_premises_and_asks_no_model()
     let proving = model("unasked", &replied(Answer::Proved));
     assert_eq!(
         run(ENTAILS, searched(&proving, &path), "statement 9\n2 + 2 = 4"),
-        (Some(2), "entails proves a claim with premises\n".to_owned())
+        (Some(77), "entails proves a claim with premises\n".to_owned())
     );
     assert!(!proving.join("asked").exists());
     assert_eq!(
         run(ENTAILS, searched(&proving, &path), "premise 99\nshort\n").0,
-        Some(2),
+        Some(77),
         "a context off the grammar is no claim"
     );
 }
@@ -210,7 +210,7 @@ fn oracle_asks_the_model_with_no_tools_of_a_claim_with_a_statement() {
     assert_eq!(
         run(ORACLE, searched(&proving, &path), "conclusion 1\nc"),
         (
-            Some(2),
+            Some(77),
             "oracle proves a statement, premises with a conclusion, or a NOT\n".to_owned()
         )
     );
@@ -321,7 +321,7 @@ fn solver_gives_nothing_to_sign_on_an_error_before_the_result_a_short_translatio
     assert!(!short.join("script").exists(), "z3 is not asked");
     assert_eq!(
         run(SOLVER, searched(&short, &path), "statement 9\n2 + 2 = 4"),
-        (Some(2), "solver proves a claim with premises\n".to_owned())
+        (Some(77), "solver proves a claim with premises\n".to_owned())
     );
 }
 
@@ -427,12 +427,12 @@ fn git_entails_gives_nothing_to_sign_on_a_claim_that_names_no_commit_or_no_folde
     let named = format!("In the repository at `{}`, run is safe", dir.display());
     assert_eq!(
         ran("run takes a lease", &named).0,
-        Some(2),
+        Some(77),
         "no premise is a commit"
     );
     assert_eq!(
         ran(&commit, "run is safe").0,
-        Some(2),
+        Some(77),
         "no words name a folder"
     );
     let (code, trace) = ran(&commit, "In the repository at `/`, run is safe");
@@ -447,7 +447,7 @@ fn git_entails_gives_nothing_to_sign_on_a_claim_that_names_no_commit_or_no_folde
             &record("statement", &commit)
         )
         .0,
-        Some(2),
+        Some(77),
         "a commit alone is the commit machine's to prove"
     );
     assert!(!unasked.join("asked").exists());
@@ -554,7 +554,7 @@ fn git_commit_proves_a_commit_that_the_key_its_file_ends_with_signed() {
     );
     assert_eq!(
         run(&factorys, &path, &record("statement", "2 + 2 = 4")).0,
-        Some(2),
+        Some(77),
         "a statement that is no commit gets nothing to sign"
     );
     assert_eq!(

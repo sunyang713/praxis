@@ -740,7 +740,6 @@ fn the_argument_and_changes_themes_read_a_store_in_their_own_words() {
         &["claim", "The beams of the bridge are rated for 12 tons"],
         &["claim", "--premise", "px-2", "--conclusion", "px-1"],
         &["claim", "The bridge holds 12 tons"],
-        &["revise", "px-4", "--revises", "px-1"],
     ]
     .iter()
     .for_each(|args| {
@@ -771,16 +770,6 @@ fn the_argument_and_changes_themes_read_a_store_in_their_own_words() {
             .iter()
             .all(|lane| board.contains(lane)),
         "the argument's board has a lane for each standing of a point: {board}"
-    );
-    let version = shown("/pane/px-4?theme=changes");
-    assert!(
-        version.contains("Earlier versions") && version.contains(">px-1<"),
-        "an item's pane lists the versions that it supersedes: {version}"
-    );
-    let changes = shown("/work?theme=changes");
-    assert!(
-        changes.contains("Superseded") && changes.contains("The bridge holds 10 tons"),
-        "the board keeps a superseded item in a lane of its own: {changes}"
     );
     assert!(
         shown("/?theme=changes").contains("The latest items")
@@ -908,9 +897,8 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
             "--conclusion",
             "px-1",
         ],
-        &["assign", "px-2", "yes"],
         &["trust", "yes"],
-        &["work"],
+        &["run", "px-2", "yes"],
     ]
     .iter()
     .for_each(|args| {
@@ -1045,7 +1033,7 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
         "the graph's panel and key say the tracker's words: {graph}"
     );
     assert!(
-        graph.contains("<h3>Event 6 of 6</h3>")
+        graph.contains("<h3>Event 5 of 5</h3>")
             && graph.contains("signed by the account ")
             && graph.contains("Trust: the assignees and the accounts of the named view")
             && themed(&made, "/levels").contains(" sets lack a check"),

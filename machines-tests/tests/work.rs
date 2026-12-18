@@ -21,11 +21,11 @@ fn praxis(home: &Path, folder: &Path, args: &[&str]) -> (Option<i32>, String, St
 }
 
 #[test]
-fn assign_with_no_machine_named_assigns_the_persons_own_machine() {
+fn run_signs_one_exit_and_a_named_view_takes_claims_set_aside_and_goals() {
     let dir = std::fs::canonicalize("../target")
         .expect("the target directory")
         .join("tmp")
-        .join("praxis-assign-own");
+        .join("praxis-run-one");
     dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
     let home = dir.join("home");
     std::fs::create_dir_all(home.join(".ssh")).unwrap();
@@ -37,15 +37,62 @@ fn assign_with_no_machine_named_assigns_the_persons_own_machine() {
     assert!(made.success(), "ssh-keygen: {made}");
     let claimed = praxis(&home, &dir, &["claim", "--store", ".", "2 + 2 = 4"]);
     assert_eq!(claimed.0, Some(0), "{claimed:?}");
-    let (code, out, err) = praxis(&home, &dir, &["assign", "px-1"]);
-    assert!(
-        code == Some(0) && out.trim().len() == 64,
-        "the assign action's id: {code:?} {out:?} {err:?}"
+    [("other", 77), ("yes", 0)].iter().for_each(|(name, exit)| {
+        let file = dir.join(name);
+        std::fs::write(&file, format!("#!/bin/sh\nexit {exit}\n")).unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o700)).unwrap();
+    });
+    [
+        (
+            "other",
+            Some(1),
+            ": no sign, exit 77: the machine does not check a claim of this form\n",
+        ),
+        ("yes", Some(0), ": proved\n"),
+        (
+            "yes",
+            Some(1),
+            ": no sign: your key has already signed an exit of this machine on it\n",
+        ),
+    ]
+    .iter()
+    .for_each(|(machine, exit, line)| {
+        let (code, out, err) = praxis(&home, &dir, &["run", "px-1", machine]);
+        assert!(
+            code == *exit && out.starts_with("px-1 ") && out.ends_with(line),
+            "praxis run px-1 {machine}: {code:?} {out:?} {err:?}"
+        );
+    });
+    let read = |query: &str| praxis(&home, &dir, &["query", query]).1;
+    let did = |args: &[&str]| {
+        let ran = praxis(&home, &dir, args);
+        assert_eq!(ran.0, Some(0), "praxis {args:?}: {ran:?}");
+    };
+    assert_eq!(
+        read("accepted"),
+        "",
+        "a sign of a machine that the named view does not trust does not count"
     );
-    let (_, read, _) = praxis(&home, &dir, &["query", "*"]);
+    did(&["trust", "yes"]);
     assert!(
-        read.starts_with("px-1 [not accepted, unsigned] "),
-        "the claim waits for the person's own machine: {read:?}"
+        read("accepted").starts_with("px-1 [accepted] "),
+        "{}",
+        read("*")
+    );
+    did(&["aside", "px-1"]);
+    assert!(
+        read("accepted").is_empty() && read("aside").starts_with("px-1 [not accepted, set aside] "),
+        "a claim set aside is not accepted, whatever proved it: {}",
+        read("*")
+    );
+    did(&["aside", "--remove", "px-1"]);
+    did(&["goal", "px-1"]);
+    assert!(
+        read("accepted").starts_with("px-1 ")
+            && read("needed").starts_with("px-1 ")
+            && read("work-left").is_empty(),
+        "a goal that is accepted leaves no work: {}",
+        read("*")
     );
 }
 
@@ -69,8 +116,9 @@ fn work_prints_each_run_on_standard_output_and_its_trace_on_standard_error() {
     std::fs::set_permissions(&sum, std::fs::Permissions::from_mode(0o700)).unwrap();
     [
         &["claim", "--store", ".", "2 + 2 = 4"][..],
-        &["assign", "px-1", "sum"],
         &["trust", "sum"],
+        &["goal", "px-1"],
+        &["order", "sum"],
     ]
     .iter()
     .for_each(|args| {

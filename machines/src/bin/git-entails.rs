@@ -118,7 +118,7 @@ fn main() -> ExitCode {
                             })
                         }
                         None => Ok((
-                            2,
+                            if looked.is_empty() { 77 } else { 2 },
                             looked
                                 .iter()
                                 .filter_map(|(_, held)| held.as_ref().err().cloned())
@@ -128,7 +128,7 @@ fn main() -> ExitCode {
                         )),
                     }
                 }
-                _ => Ok((2, PROVES.to_owned())),
+                _ => Ok((77, PROVES.to_owned())),
             }
         })
         .unwrap_or_else(|e| (2, format!("git-entails: {e}")));

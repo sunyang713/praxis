@@ -11,14 +11,15 @@ fn main() -> ExitCode {
         ("mcp", mcp::main),
         ("wui", praxis::wui::main),
         ("claim", |args| cli::main("claim", args)),
-        ("revise", |args| cli::main("revise", args)),
-        ("withdraw", |args| cli::main("withdraw", args)),
         ("query", |args| cli::main("query", args)),
+        ("run", |args| cli::main("run", args)),
         ("work", |args| cli::main("work", args)),
         ("diff", |args| cli::main("diff", args)),
         ("trust", |args| cli::main("trust", args)),
         ("distrust", |args| cli::main("distrust", args)),
-        ("assign", |args| cli::main("assign", args)),
+        ("aside", |args| cli::main("aside", args)),
+        ("goal", |args| cli::main("goal", args)),
+        ("order", |args| cli::main("order", args)),
     ];
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.split_first() {

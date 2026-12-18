@@ -38,7 +38,7 @@ claude plugin install praxis@praxis
 
 ## An example
 
-In an empty folder, write the picnic's three claims and the claim that the first two imply the third, and assign each to your own machine, which asks you whether a claim is true:
+In an empty folder, write the picnic's three claims and the claim that the first two imply the third, and run your own machine, which asks you whether a claim is true, on each claim that nothing implies:
 
 ```sh
 praxis init
@@ -46,14 +46,13 @@ praxis claim "The forecast for Saturday is sun"
 praxis claim "The park permit is approved"
 praxis claim "The picnic is on Saturday"
 praxis claim --premise px-1 --premise px-2 --conclusion px-3
-praxis assign px-1 # me
-praxis assign px-2 # me
-praxis assign px-4 # me
-praxis work
+praxis run px-1 # me
+praxis run px-2 # me
+praxis run px-4 # me
 praxis query accepted
 ```
 
-`praxis work` asks you about px-1, px-2, and px-4; answer `y` to each. px-3 is then accepted with no answer of its own, because it is derived: px-4 is accepted, and so are both of its premises. `praxis query accepted` prints:
+Each `praxis run` asks you about its claim; answer `y` to each. px-3 is then accepted with no answer of its own, because it is derived: px-4 is accepted, and so are both of its premises. `praxis query accepted` prints:
 
 ```text
 px-1 [accepted] The forecast for Saturday is sun
@@ -62,14 +61,13 @@ px-3 [accepted] The picnic is on Saturday
 px-4 [accepted] {px-1, px-2} ⇒ px-3
 ```
 
-Then the park turns out to be closed. Write that, and the NOT of it and the picnic, the claim that the two are not both true, and assign both to your own machine. `praxis work` asks you about px-5, and then about px-6 once px-5 is accepted; answer `y` to each:
+Then the park turns out to be closed. Write that, and the NOT of it and the picnic, the claim that the two are not both true, and run your own machine on both; answer `y` to each:
 
 ```sh
 praxis claim "The park is closed on Saturday"
 praxis claim --premise px-3 --premise px-5
-praxis assign px-5 # me
-praxis assign px-6 # me
-praxis work
+praxis run px-5 # me
+praxis run px-6 # me
 praxis query contradiction
 ```
 

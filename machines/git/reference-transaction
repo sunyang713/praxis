@@ -6,18 +6,11 @@ stated() {
 	size=$(git cat-file -s "$1") || return 1
 	printf 'commit %s\0' "$size" && git cat-file commit "$1"
 }
-while read -r old new ref; do
+while read -r _ new ref; do
 	[ "$ref" = "refs/heads/$branch" ] || continue
 	case $new in
 	*[!0]*) ;;
 	*) continue ;;
 	esac
-	case $old in
-	*[!0]*) ;;
-	*) old=$(git rev-parse --quiet --verify "$ref@{1}") || continue ;;
-	esac
-	[ "$old" != "$new" ] || continue
-	earlier=$(stated "$old" | praxis claim --store "$store") || exit 1
-	later=$(stated "$new" | praxis claim --store "$store") || exit 1
-	praxis revise --store "$store" "$later" --revises "$earlier" || exit 1
+	stated "$new" | praxis claim --store "$store" || exit 1
 done

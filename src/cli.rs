@@ -1,6 +1,5 @@
 use praxis_core::{
-    Cause, Claim, Reason, Revision, Term, View, action, assign, claim, diff, discover, last,
-    leases, open, query, revise, withdraw,
+    Cause, Claim, Reason, Term, View, action, claim, diff, discover, last, leases, open, query,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
@@ -18,8 +17,7 @@ struct Options {
     narrow: Option<String>,
     premises: Vec<String>,
     conclusion: Option<String>,
-    revises: Vec<String>,
-    machine: Option<String>,
+    remove: bool,
     rest: Vec<String>,
 }
 
@@ -79,22 +77,10 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
                 ..parsed
             },
         ),
-        [flag, value, rest @ ..] if flag == "--revises" => options(
+        [flag, rest @ ..] if flag == "--remove" => options(
             rest,
             Options {
-                revises: parsed
-                    .revises
-                    .iter()
-                    .cloned()
-                    .chain([value.clone()])
-                    .collect(),
-                ..parsed
-            },
-        ),
-        [flag, value, rest @ ..] if flag == "--machine" => options(
-            rest,
-            Options {
-                machine: Some(value.clone()),
+                remove: true,
                 ..parsed
             },
         ),
@@ -164,6 +150,19 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
             |file| crate::from_key(&start.join(file)),
         );
         let view = options.view.as_deref().unwrap_or(crate::FIRST_VIEW);
+        let installed = std::fs::canonicalize(env::current_exe()?)?
+            .ancestors()
+            .nth(2)
+            .map_or_else(PathBuf::new, |prefix| prefix.join("libexec").join("praxis"));
+        let mut told = |line: &str, trace: &str| {
+            let mut out = io::stdout().lock();
+            out.write_all(format!("{line}\n").as_bytes())
+                .and_then(|()| out.flush())
+                .and_then(|()| match trace {
+                    "" => Ok(()),
+                    trace => io::stderr().write_all(format!("{trace}\n").as_bytes()),
+                })
+        };
         match (verb, options.rest.as_slice()) {
             ("init", []) => {
                 let folder = std::fs::canonicalize(&opened()?.dir)?;
@@ -197,30 +196,90 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 let made = crate::by(&me?, |by| claim(&mut store, &entry, by))?;
                 Ok((vec![made], Clean::Yes))
             }
-            ("revise", rest) if !options.revises.is_empty() => {
+            ("run", [name] | [name, _]) => {
                 let mut store = opened()?;
-                let revision = match (
-                    &options.machine,
-                    rest,
-                    options.premises.is_empty() && options.conclusion.is_none(),
-                ) {
-                    (Some(file), [], true) => std::fs::read(start.join(file))
-                        .map(Revision::Machine)
-                        .map_err(Into::into),
-                    (None, [claim], true) => Ok(Revision::Claim(claim.clone())),
-                    (_, _, _) => Err::<Revision, Box<dyn Error>>(usage.clone().into()),
-                }?;
                 let agent = me.clone()?;
-                let made = crate::by(&agent, |by| {
-                    revise(&mut store, &revision, &options.revises, by)
-                })?;
-                crate::moved(&home, &me, &agent.key, &options.revises, &made)?;
-                Ok((vec![made], Clean::Yes))
+                let (machine, bytes) = match options.rest.get(1) {
+                    Some(text) => crate::chosen(&home, &me, text, &start)?,
+                    None => (agent.id.clone(), agent.bytes.clone()),
+                };
+                let read = crate::read(
+                    &store,
+                    &last(&store)?,
+                    &leases(&store)?,
+                    &crate::trusted(&home, view, &me)?,
+                )?;
+                let on = crate::named(&read, name)?;
+                let terminal = crate::work::terminal()?;
+                let (ended, trace) = crate::ran(
+                    &mut store,
+                    &read.claims,
+                    &on,
+                    (&machine, &bytes),
+                    &crate::Agent {
+                        me: &agent,
+                        terminal: terminal.as_ref(),
+                    },
+                )?;
+                crate::told(
+                    &mut told,
+                    &format!("{} {}", crate::label(&read, &on), crate::abbrev(&machine)),
+                    ended,
+                    &trace,
+                )?;
+                Ok((
+                    Vec::new(),
+                    match ended {
+                        crate::Ended::Signed(_) => Clean::Yes,
+                        crate::Ended::Unchecked
+                        | crate::Ended::Failed(_)
+                        | crate::Ended::Already => Clean::No,
+                    },
+                ))
             }
-            ("withdraw", assigns @ [_, ..]) => {
-                let mut store = opened()?;
-                let made = crate::by(&me?, |by| withdraw(&mut store, assigns, by))?;
-                Ok((vec![made], Clean::Yes))
+            ("goal" | "aside", names @ [_, ..]) => {
+                let store = opened()?;
+                let before = crate::trusted(&home, view, &me)?;
+                let read = crate::read(&store, &last(&store)?, &leases(&store)?, &before)?;
+                let claims: BTreeSet<String> = names
+                    .iter()
+                    .map(|name| crate::named(&read, name))
+                    .collect::<Result<_, _>>()?;
+                let named = if verb == "goal" {
+                    crate::Trusted {
+                        goals: claims,
+                        ..crate::Trusted::default()
+                    }
+                } else {
+                    crate::Trusted {
+                        aside: claims,
+                        ..crate::Trusted::default()
+                    }
+                };
+                let after = if options.remove {
+                    crate::parted(&before, &named)
+                } else {
+                    crate::joined(&before, &named)
+                };
+                crate::trust(&home, view, &after)?;
+                Ok((crate::lines(&after), Clean::Yes))
+            }
+            ("order", machines) => {
+                let before = crate::trusted(&home, view, &me)?;
+                let order: Vec<String> = machines
+                    .iter()
+                    .map(|text| {
+                        crate::chosen(&home, &me, text, &start)
+                            .and_then(|(_, bytes)| crate::keep(&home, &bytes))
+                    })
+                    .collect::<Result<_, _>>()?;
+                let after = if options.remove || !order.is_empty() {
+                    crate::Trusted { order, ..before }
+                } else {
+                    before
+                };
+                crate::trust(&home, view, &after)?;
+                Ok((crate::lines(&after), Clean::Yes))
             }
             ("query", [text]) => {
                 let store = opened()?;
@@ -242,23 +301,27 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 let mut store = opened()?;
                 let term: Term = rest.first().map_or("*", String::as_str).parse()?;
                 let terminal = crate::work::terminal()?;
+                let choices = crate::trusted(&home, view, &me)?;
+                let order = crate::ordered(&home, &me, &choices, &installed)?;
+                if order.is_empty() {
+                    return Err(format!(
+                        "the machine order of the named view {view} is empty, and {} contains \
+                         none of {}: set the order with `praxis order <machine file>...`",
+                        installed.display(),
+                        crate::ORDER.join(", ")
+                    )
+                    .into());
+                }
                 let worked = crate::worked(
                     &mut store,
-                    &crate::trusted(&home, view, &me)?,
+                    &choices,
+                    &order,
                     &term,
                     &crate::Agent {
                         me: &me.clone()?,
                         terminal: terminal.as_ref(),
                     },
-                    &mut |line, trace| {
-                        let mut out = io::stdout().lock();
-                        out.write_all(format!("{line}\n").as_bytes())
-                            .and_then(|()| out.flush())
-                            .and_then(|()| match trace {
-                                "" => Ok(()),
-                                trace => io::stderr().write_all(format!("{trace}\n").as_bytes()),
-                            })
-                    },
+                    &mut told,
                 )?;
                 Ok((
                     match worked {
@@ -420,18 +483,6 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 };
                 crate::trust(&home, view, &after)?;
                 Ok((crate::lines(&after), Clean::Yes))
-            }
-            ("assign", [claim, machine]) => {
-                let mut store = opened()?;
-                let machine = crate::machine(&store, &me, machine, &start)?;
-                let assigned = crate::by(&me?, |by| assign(&mut store, claim, &machine, by))?;
-                Ok((vec![assigned], Clean::Yes))
-            }
-            ("assign", [claim]) => {
-                let mut store = opened()?;
-                let me = me?;
-                let assigned = crate::by(&me, |by| assign(&mut store, claim, &me.machine, by))?;
-                Ok((vec![assigned], Clean::Yes))
             }
             _ => Err(usage.into()),
         }

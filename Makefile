@@ -7,7 +7,7 @@ CARGO_HOME ?= $(HOME)/.cargo
 SYSROOT := $(shell rustc --print sysroot)
 CARGO := cargo --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$(CARGO_HOME)=/cargo\",\"--remap-path-prefix=$(SYSROOT)=/rustc\"]"
 
-programs = entails git-commit git-entails oracle solver what-if level propagate-claim propagate-revise
+programs = entails git-commit git-entails oracle solver what-if level
 
 all: wui
 	$(CARGO) build --release --locked --workspace

@@ -166,7 +166,7 @@ fn main() -> ExitCode {
                 }
             }
             Some(praxis_machines::Context::Stated(_)) | None => {
-                Ok((2, "solver proves a claim with premises".to_owned()))
+                Ok((77, "solver proves a claim with premises".to_owned()))
             }
         })
         .unwrap_or_else(|e| (2, format!("solver: {e}")));
