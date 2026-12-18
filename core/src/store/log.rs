@@ -67,7 +67,7 @@ pub(crate) fn append(conn: Conn<'_>, actions: &[Action], entries: &[Claim]) -> R
                 params![
                     action.id,
                     Action::form(
-                        &action.after,
+                        &action.predecessors,
                         &action.r#type,
                         &action.key,
                         &action.signature
@@ -87,7 +87,10 @@ pub(crate) fn append(conn: Conn<'_>, actions: &[Action], entries: &[Claim]) -> R
 }
 
 pub(crate) fn last(actions: &[Action]) -> BTreeSet<String> {
-    let named: BTreeSet<&String> = actions.iter().flat_map(|action| &action.after).collect();
+    let named: BTreeSet<&String> = actions
+        .iter()
+        .flat_map(|action| &action.predecessors)
+        .collect();
     actions
         .iter()
         .filter(|action| !named.contains(&action.id))

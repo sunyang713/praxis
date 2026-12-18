@@ -356,17 +356,11 @@ fn drawn(
                 let q = encode(&format!(
                     "(union (image (converse accept) \"{machine}\") (image (converse reject) \"{machine}\"))"
                 ));
-                let bytes = read
-                    .bytes
-                    .get(*machine)
-                    .filter(|bytes| bytes.len() < 600)
-                    .and_then(|bytes| std::str::from_utf8(bytes).ok())
-                    .map(visible)
-                    .unwrap_or_default();
+
                 let mine = (me == Some(machine.as_str())).then_some(" your machine");
                 view! {
                     <li>
-                        <a href=to(format!("/?q={q}&view={back}{keep}")) title=bytes>
+                        <a href=to(format!("/?q={q}&view={back}{keep}"))>
                             <code>{crate::abbrev(machine)}</code>
                             {mine}
                         </a>
@@ -490,9 +484,6 @@ fn drawn(
                 praxis_core::Type::Sign { machine, .. } => {
                     trusted && end.machines.contains(machine)
                 }
-                praxis_core::Type::Revise { .. }
-                | praxis_core::Type::Assign { .. }
-                | praxis_core::Type::Withdraw { .. } => false,
             };
             let (class, aside) = if counts {
                 ("", None)

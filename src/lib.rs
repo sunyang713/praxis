@@ -6,10 +6,7 @@ pub mod tui;
 pub mod work;
 pub mod wui;
 
-use praxis_core::{
-    Claim, Exit, Key, Machine, Name, Store, Term, Type, View, context, last, lease, leases, query,
-    sign,
-};
+use praxis_core::{Claim, Exit, Key, Name, Store, Term, Type, View, context, last, query, sign};
 use ssh_key::{HashAlg, PublicKey};
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
@@ -27,17 +24,8 @@ pub const FIRST_VIEW: &str = "default";
 
 const PERSON: &[u8] = include_bytes!(env!("PRAXIS_PERSON"));
 
-pub const VOCABULARY: [(&str, &str); 10] = [
-    (
-        "revised",
-        "(union (intersect (accepted *) \
-         (image (minus (closure revises) (converse (closure revises))) (accepted *))) \
-         (intersect (minus * (accepted *)) \
-         (union (image (minus (closure revises) (converse (closure revises))) *) \
-         (image (closure revises) (accepted *)))))",
-    ),
-    ("current", "(minus * revised)"),
-    ("accepted", "(accepted current)"),
+pub const VOCABULARY: [(&str, &str); 5] = [
+    ("accepted", "(accepted *)"),
     (
         "contested",
         "(intersect (image (converse accept) (image accept *)) \
@@ -49,16 +37,6 @@ pub const VOCABULARY: [(&str, &str); 10] = [
          (image (converse conclusion) *)) accepted) \
          (image (converse premise) (minus * accepted))))",
     ),
-    (
-        "unsigned",
-        "(image (converse (minus assignment (union accept reject))) \
-         (image (minus assignment (union accept reject)) *))",
-    ),
-    (
-        "ready",
-        "(minus (intersect unsigned current) (image (converse premise) (minus * accepted)))",
-    ),
-    ("leased", "(image (converse lease) (image lease *))"),
     (
         "needed",
         "(union goals (image (closure (union (converse conclusion) premise)) \
@@ -100,43 +78,28 @@ pub fn state(read: &View, id: &str) -> String {
             .get(set)
             .is_some_and(|members| members.contains(id))
     };
-    if within("revised") {
-        let revisions = praxis_core::revisions(read);
-        revisions
-            .iter()
-            .find(|(revision, revised)| {
-                revised == id && !revisions.contains(&(revised.clone(), revision.clone()))
-            })
-            .map_or_else(
-                || "revised".to_owned(),
-                |(revision, _)| format!("revised by {}", label(read, revision)),
-            )
-    } else {
-        std::iter::once(Some(
-            if within("accepted") {
-                "accepted"
-            } else {
-                "not accepted"
-            }
-            .to_owned(),
+    std::iter::once(Some(
+        if within("accepted") {
+            "accepted"
+        } else {
+            "not accepted"
+        }
+        .to_owned(),
+    ))
+    .chain(without(read, id).into_iter().map(|(which, claims)| {
+        Some(format!(
+            "not accepted without {which} {}",
+            labels(read, &claims)
         ))
-        .chain(without(read, id).into_iter().map(|(which, claims)| {
-            Some(format!(
-                "not accepted without {which} {}",
-                labels(read, &claims)
-            ))
-        }))
-        .chain([
-            read.aside.contains(id).then(|| "set aside".to_owned()),
-            within("contested").then(|| "contested".to_owned()),
-            within("contradiction").then(|| "in a contradiction".to_owned()),
-            within("unsigned").then(|| "unsigned".to_owned()),
-            within("leased").then(|| "leased".to_owned()),
-        ])
-        .flatten()
-        .collect::<Vec<_>>()
-        .join(", ")
-    }
+    }))
+    .chain([
+        read.aside.contains(id).then(|| "set aside".to_owned()),
+        within("contested").then(|| "contested".to_owned()),
+        within("contradiction").then(|| "in a contradiction".to_owned()),
+    ])
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(", ")
 }
 
 pub fn without(read: &View, id: &str) -> Vec<(&'static str, BTreeSet<String>)> {
@@ -160,7 +123,11 @@ pub fn without(read: &View, id: &str) -> Vec<(&'static str, BTreeSet<String>)> {
     .filter(|(_, claims)| {
         accepted.contains(id)
             && !claims.is_empty()
-            && !praxis_core::accepted(read, &(&set("current") - claims)).contains(id)
+            && !praxis_core::accepted(
+                read,
+                &(&read.claims.keys().cloned().collect::<BTreeSet<String>>() - claims),
+            )
+            .contains(id)
     })
     .collect()
 }
@@ -234,185 +201,12 @@ pub fn listed(read: &View, id: &str) -> String {
     )
 }
 
-pub fn unaccepted(read: &View, named: &str, id: &str) -> Vec<String> {
-    let within = |set: &str, id: &str| {
-        read.sets
-            .get(set)
-            .is_some_and(|members| members.contains(id))
-    };
-    let awaited = |ids: Vec<&String>| {
-        let missing: Vec<&String> = ids
-            .into_iter()
-            .filter(|id| !within("accepted", id))
-            .collect();
-        (!missing.is_empty()).then(|| {
-            format!(
-                "{} {} accepted",
-                labels(read, missing.iter().copied()),
-                if missing.len() == 1 { "is" } else { "are" }
-            )
-        })
-    };
-    let Some(entry) = read
-        .claims
-        .get(id)
-        .filter(|_| !within("accepted", id) && !within("revised", id))
-    else {
-        return Vec::new();
-    };
-    let removed: BTreeSet<&String> = read
-        .actions
-        .iter()
-        .flat_map(|action| match &action.r#type {
-            Type::Withdraw { assigns } => assigns.iter().collect(),
-            Type::Claim { .. } | Type::Revise { .. } | Type::Assign { .. } | Type::Sign { .. } => {
-                Vec::new()
-            }
-        })
-        .collect();
-    let this = label(read, id);
-    let assigned: Vec<String> = read
-        .assignment
-        .iter()
-        .filter(|(on, _)| on == id)
-        .map(|pair| {
-            format!(
-                "the machine {} {} {this}",
-                abbrev(&pair.1),
-                if read.reject.contains(pair) {
-                    "did not prove"
-                } else {
-                    "has not run on"
-                }
-            )
-        })
-        .chain(
-            read.actions
-                .iter()
-                .filter(|action| !removed.contains(&action.id))
-                .filter_map(|action| match &action.r#type {
-                    Type::Assign { claim, machine } => {
-                        (claim == id && !read.machines.contains(machine)).then_some(machine)
-                    }
-                    Type::Claim { .. }
-                    | Type::Revise { .. }
-                    | Type::Withdraw { .. }
-                    | Type::Sign { .. } => None,
-                })
-                .collect::<BTreeSet<&String>>()
-                .into_iter()
-                .map(|machine| {
-                    format!(
-                        "the machine {} is assigned to {this}, but the named view {named} does \
-                         not include that machine; to add the machine, the person runs \
-                         `praxis trust{} {machine}`",
-                        abbrev(machine),
-                        if named == FIRST_VIEW {
-                            String::new()
-                        } else {
-                            format!(" --view {named}")
-                        }
-                    )
-                }),
-        )
-        .collect();
-    let derived: Vec<String> = if entry.premises.is_empty() {
-        let concluding: Vec<String> = read
-            .conclusion
-            .iter()
-            .filter(|(claim, concluded)| concluded == id && !within("revised", claim))
-            .filter_map(|(claim, _)| {
-                awaited(
-                    std::iter::once(claim)
-                        .chain(
-                            read.premise
-                                .iter()
-                                .filter(|(of, _)| of == claim)
-                                .map(|(_, premise)| premise),
-                        )
-                        .collect(),
-                )
-                .map(|awaited| format!("derived from {} once {awaited}", label(read, claim)))
-            })
-            .collect();
-        if concluding.is_empty() {
-            vec![format!("no claim concludes {this}")]
-        } else {
-            concluding
-        }
-    } else {
-        awaited(entry.premises.iter().collect())
-            .filter(|_| !assigned.is_empty())
-            .map(|awaited| format!("`praxis work` runs {this} once {awaited}"))
-            .into_iter()
-            .collect()
-    };
-    if assigned.is_empty() {
-        vec![format!("no machine is assigned to {this}")]
-    } else {
-        assigned
-    }
-    .into_iter()
-    .chain(derived)
-    .collect()
-}
-
 fn hashed(text: &str) -> Option<String> {
     (text.len() == 64
         && text
             .chars()
             .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)))
     .then(|| text.to_owned())
-}
-
-pub fn machine(
-    store: &Store,
-    me: &Result<Person, String>,
-    text: &str,
-    start: &Path,
-) -> Result<Machine, Box<dyn Error>> {
-    match hashed(text) {
-        None => std::fs::read(start.join(text))
-            .map(Machine::Bytes)
-            .map_err(|e| {
-                format!(
-                    "{}: {e}. Name a machine by its file, or by the 64-digit hash of your own \
-                     machine or of a machine whose bytes are in the store",
-                    start.join(text).display()
-                )
-                .into()
-            }),
-        Some(hash) => match me.as_ref().ok().filter(|me| me.id == hash) {
-            Some(me) => Ok(me.machine.clone()),
-            None => {
-                if praxis_core::view(
-                    store,
-                    &last(store)?,
-                    &BTreeSet::new(),
-                    &BTreeSet::from([hash.clone()]),
-                    &BTreeSet::new(),
-                    &BTreeSet::new(),
-                )?
-                .bytes
-                .contains_key(&hash)
-                {
-                    Ok(Machine::Hash(hash))
-                } else {
-                    Err(format!(
-                        "no bytes of the machine {hash} in the store: name the machine's file"
-                    )
-                    .into())
-                }
-            }
-        },
-    }
-}
-
-pub fn id(machine: &Machine) -> String {
-    match machine {
-        Machine::Hash(hash) => hash.clone(),
-        Machine::Bytes(bytes) => praxis_core::hash(bytes),
-    }
 }
 
 fn key_id(line: &str) -> Result<String, ssh_key::Error> {
@@ -507,7 +301,6 @@ pub fn lines(trusted: &Trusted) -> Vec<String> {
 pub fn read(
     store: &Store,
     at: &BTreeSet<String>,
-    leases: &BTreeSet<(String, String)>,
     trusted: &Trusted,
 ) -> Result<View, Box<dyn Error>> {
     VOCABULARY.iter().try_fold(
@@ -516,7 +309,6 @@ pub fn read(
             ..praxis_core::view(
                 store,
                 at,
-                leases,
                 &trusted.machines,
                 &trusted.keys,
                 &trusted.aside,
@@ -541,7 +333,6 @@ pub fn read(
 pub struct Person {
     pub key: String,
     pub file: PathBuf,
-    pub machine: Machine,
     pub bytes: Vec<u8>,
     pub id: String,
 }
@@ -584,8 +375,7 @@ pub fn from_key(file: &Path) -> Result<Person, String> {
     let private = public.with_extension("");
     Ok(Person {
         id: praxis_core::hash(&machine),
-        bytes: machine.clone(),
-        machine: Machine::Bytes(machine),
+        bytes: machine,
         file: if private.is_file() { private } else { public },
         key,
     })
@@ -688,9 +478,16 @@ pub fn ran(
     agent: &Agent<'_>,
 ) -> Result<(Ended, Vec<u8>), Box<dyn Error>> {
     let stated = context(claims, claim).ok_or_else(|| format!("no claim {claim}"))?;
-    let held = lease(store, claim, machine)?;
+    std::fs::create_dir_all(store.dir.join("lease"))?;
+    let held = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(store.dir.join("lease").join(format!("{claim}-{machine}")))?;
+    held.lock()?;
     let none = BTreeSet::new();
-    let again = praxis_core::view(store, &last(store)?, &BTreeSet::new(), &none, &none, &none)?;
+    let again = praxis_core::view(store, &last(store)?, &none, &none, &none)?;
     if let Some(ended) = signed(&again, claim, machine, &agent.me.key) {
         Ok((ended, Vec::new()))
     } else {
@@ -700,13 +497,10 @@ pub fn ran(
             stated,
             LIMIT,
             agent.terminal,
-            &held.file,
+            &held,
         )?;
         let exit = |store: &mut Store, exit: Exit| {
-            by(agent.me, |by| {
-                sign(store, claim, &Machine::Hash(machine.to_owned()), exit, by)
-            })
-            .map(|_| Ended::Signed(exit))
+            by(agent.me, |by| sign(store, claim, machine, exit, by)).map(|_| Ended::Signed(exit))
         };
         let ended = match ran.end {
             End::Exit(0) => exit(store, Exit::Proved)?,
@@ -745,7 +539,7 @@ pub fn worked(
         (BTreeSet::new(), 0_usize),
         |(done, runs): (BTreeSet<String>, usize), ()| {
             let step = (|| -> Result<Option<(String, usize)>, Box<dyn Error>> {
-                let read = read(store, &last(store)?, &leases(store)?, trusted)?;
+                let read = read(store, &last(store)?, trusted)?;
                 let named: BTreeSet<String> = query(&read, term)?.into_iter().collect();
                 let Some(claim) = read
                     .order
@@ -940,11 +734,7 @@ pub fn waits(read: &View, id: &str) -> Vec<String> {
                         if trusts { "key" } else { "machine" }
                     )),
                 },
-                Type::Sign { .. }
-                | Type::Claim { .. }
-                | Type::Revise { .. }
-                | Type::Assign { .. }
-                | Type::Withdraw { .. } => None,
+                Type::Sign { .. } | Type::Claim { .. } => None,
             })
             .collect();
         let derived: Vec<String> = read
@@ -1063,43 +853,6 @@ pub fn trust(home: &Path, view: &str, trusted: &Trusted) -> Result<(), String> {
             )
         })
         .map_err(|e| format!("{}: {e}", file.display()))
-}
-
-pub fn moved(
-    home: &Path,
-    person: &Result<Person, String>,
-    key: &str,
-    revised: &[String],
-    revision: &str,
-) -> Result<Vec<String>, String> {
-    named_views(home)
-        .into_iter()
-        .try_fold(Vec::new(), |moved, named| {
-            let before = trusted(home, &named, person)?;
-            if before.keys.contains(key)
-                && revised.iter().any(|prefix| {
-                    before
-                        .machines
-                        .iter()
-                        .any(|machine| machine.starts_with(prefix.as_str()))
-                })
-            {
-                trust(
-                    home,
-                    &named,
-                    &joined(
-                        &before,
-                        &Trusted {
-                            machines: BTreeSet::from([revision.to_owned()]),
-                            ..Trusted::default()
-                        },
-                    ),
-                )?;
-                Ok(moved.into_iter().chain([named]).collect())
-            } else {
-                Ok(moved)
-            }
-        })
 }
 
 pub fn named_views(home: &Path) -> Vec<String> {

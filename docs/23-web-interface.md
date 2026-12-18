@@ -48,7 +48,12 @@ Each page names its store by the store's folder name. Two stores whose folders h
 
 The pages of a static site have no search box, no row of named views, no panel of trust, no levels, and no step through the log, and they mark nothing as yours. Each store is written in every theme: its folder holds the raw pages, and a folder inside it for each other theme, such as `tracker/`, holds that theme's pages. The row of themes links one to the other.
 
-In a clone of Praxis's own repository, `make site STORES='<store's directory>...' VIEW=<view's file>` writes `target/site`: these documents as pages under `docs/`, the specification under `SPEC/`, and the stores under `stores/`. The program `site` in the folder `site/` renders each markdown file.
+In a clone of Praxis's own repository, `make site STORES='<store's directory>...' VIEW=<view's file>` writes `target/site`: these documents as pages under `docs/`, the specification under `SPEC/`, and the stores under `stores/`. The program `site` in the folder `site/` renders each markdown file. The script `examples/make` writes the four example stores of the published site, `tracker`, `fleet`, `dinner`, and `decision`, into a folder, with the keys that sign their actions, the machines that run on their claims, and the named view `view` that trusts them. It runs the `praxis` that `PATH` finds:
+
+```sh
+PATH="$PWD/target/release:$PATH" examples/make target/examples
+make site STORES='target/examples/tracker target/examples/fleet target/examples/dinner target/examples/decision' VIEW=target/examples/view
+```
 
 ## The header
 

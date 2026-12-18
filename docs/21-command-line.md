@@ -6,8 +6,8 @@ The `praxis` command writes claims to a store's log, runs machines and signs the
 |---|---|---|
 | `praxis init` | Nothing: it makes the store, with an empty log | Nothing |
 | `praxis claim` | A `claim` | Nothing |
-| `praxis run` | A `sign` for an exit of 0 or 1 of one machine on one claim | Nothing |
-| `praxis work` | A `sign` for each exit of 0 or 1 of the loop of work | Nothing |
+| `praxis run` | A `sign` for an exit of 0 or 1 of one machine on one claim | A lock file in `.praxis/lease/`, beside the store's log |
+| `praxis work` | A `sign` for each exit of 0 or 1 of the loop of work | A lock file in `.praxis/lease/` for each run |
 | `praxis trust`, `praxis distrust`, `praxis aside`, `praxis goal` | Nothing | The named view's file in `~/.config/praxis/views/` |
 | `praxis order` | Nothing | The named view's file, and each machine's bytes in `~/.local/share/praxis/machines/` |
 | `praxis query`, `praxis diff`, `praxis wui` | Nothing | Nothing |
@@ -38,6 +38,8 @@ praxis init
 | `praxis claim --premise <claim>... --conclusion <claim>` | A claim that its premises imply its conclusion |
 | `praxis claim --premise <claim>...` | A NOT: a claim that its premises are not all true |
 
+Each premise and each conclusion is a statement, a claim with no premises. `praxis claim` refuses a claim with premises as a premise or a conclusion, with the line `<id> is a claim with premises: each premise and each conclusion is a statement`.
+
 Writing a claim already in the store writes nothing and prints that claim's id, since the same statement, premises, and conclusion are the same claim. Put `--` before a statement that begins with `-`, as in `praxis claim -- "-40 is where Celsius meets Fahrenheit"`. `praxis` refuses any other argument that begins with `-` and names no option, with the line `no option` and the argument.
 
 ## Working
@@ -49,7 +51,7 @@ Writing a claim already in the store writes nothing and prints that claim's id, 
 
 Both commands print one line for each run on standard output: `proved`, `not proved`, or `no sign` with the reason. `praxis work` also prints a line for each claim that no machine of the order checks, and `nothing to work` when it ran no machine. Each machine's trace goes to standard error, under a line `trace of` and the run, so `praxis work 2>traces` keeps the traces in a file. A machine that asks a person asks at the terminal that the command runs in.
 
-`praxis run` names a machine by its file, or by the 64 digits of its hash when the machine is your own or is in a machine order. It exits 1 when the run leaves no `sign`: the machine exited 77, the run failed, or your key has already signed an exit of the machine on the claim. [Doing the work](07-working.md) describes the loop.
+`praxis run` names a machine by its file, or by the 64 digits of its hash when the machine is your own or is in a machine order. It exits 1 when the run leaves no `sign`: the machine exited 77, the run failed, or your key has already signed an exit of the machine on the claim. Each run locks the file `.praxis/lease/<claim>-<machine>` in the store's folder while the machine runs, so a second run of the same machine on the same claim in that store waits for the first. [Doing the work](07-working.md) describes the loop and the lease.
 
 ## A named view
 

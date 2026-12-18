@@ -624,11 +624,7 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                         ),
                     ],
                 )),
-                Type::Claim { .. }
-                | Type::Revise { .. }
-                | Type::Assign { .. }
-                | Type::Withdraw { .. }
-                | Type::Sign { .. } => None,
+                Type::Claim { .. } | Type::Sign { .. } => None,
             })
             .collect(),
     ))
@@ -705,7 +701,6 @@ pub(crate) fn detail(state: &State, member: &str) -> Vec<Detail> {
                 Type::Sign {
                     claim: on, machine, ..
                 } => on == member || machine == member,
-                Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => false,
             })
             .map(|action| Detail {
                 label: String::new(),
@@ -741,7 +736,6 @@ fn change(state: &State, action: &Action) -> Vec<Span<'static>> {
             .into_iter()
             .chain(tail(state, claim, (&BTreeSet::new(), &BTreeSet::new())))
             .collect(),
-        Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => Vec::new(),
         Type::Sign {
             claim,
             machine,

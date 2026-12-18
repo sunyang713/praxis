@@ -35,7 +35,7 @@ A claim's premises and its conclusion are claims written before it, so a claim w
 | One or more | None | That its premises are not all true: a NOT |
 | None | One | Nothing, so `praxis claim` refuses it |
 
-A claim with premises has no statement of its own, because its premises and its conclusion are all that it states. Its conclusion is a claim with no premises: write `{a} ⇒ ({b} ⇒ c)` as `{a, b} ⇒ c`. Write each shape with `praxis claim`, naming each claim by its number in the store:
+A claim with premises has no statement of its own, because its premises and its conclusion are all that it states. Each of its premises and its conclusion is a statement, a claim with no premises, and `praxis claim` refuses a claim with premises in either place: write `{a} ⇒ ({b} ⇒ c)` as `{a, b} ⇒ c`. Write each shape with `praxis claim`, naming each claim by its number in the store:
 
 ```sh
 praxis claim "Each node serves 1,000 requests a second"

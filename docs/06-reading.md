@@ -20,6 +20,8 @@ A store contains claims and a log of signed actions, and every claim in the stor
 - `claim` records a new claim.
 - `sign` records a machine's exit on a claim, `exit 0` or `exit 1`, signed by the agent that ran the machine.
 
+Each action also names its predecessors, the actions that were the latest in the store when the action was written, so an action's id depends on the ids of the actions before it. The store contains no machine, no trace of a run, and no time of writing: a `sign` names a machine by its hash, and the machine's bytes stay in its file, with a copy under `~/.local/share/praxis/machines/` for each machine of a machine order.
+
 Praxis computes every query, every diff, and every screen of the terminal interface from the set of actions and from the agent's choices.
 
 ## Machines
@@ -45,7 +47,7 @@ A `sign` counts in an agent's view when the agent trusts both the machine that t
 - A claim that is not set aside is accepted when it has an `accept`, or when it is the conclusion of an accepted claim whose premises are all accepted.
 - A claim is contested when it has an `accept` and a `reject`.
 
-The states of a ticket tracker map to words like these, which Praxis computes and no agent sets. A ticket is a claim, a blocker is a premise, and the assignee is the claim's machine, the first machine of the machine order that checks the claim. A ticket is work to do while it is in the work left, the claims that the goals need and that are neither accepted nor set aside, and the ticket is done once it is accepted. [The loops](13-four-loops.md) describes the loop of claiming and the loop of work.
+The states of a ticket tracker map to words like these, which Praxis computes and no agent sets. A ticket is a claim, a blocker is a premise, and the assignee is the claim's machine, the first machine of the machine order that checks the claim. A ticket is work to do while it is in the work left, the claims that the goals need and that are neither accepted nor set aside, and the ticket is done once it is accepted. [The two loops](13-four-loops.md) describes the loop of claiming and the loop of work.
 
 ## Two agents, one log
 

@@ -32,7 +32,6 @@ const MARK_DARK: &str = include_str!("../brand/mark-dark.svg");
 const HTML: &str = "text/html; charset=utf-8";
 const TEXT: &str = "text/plain; charset=utf-8";
 const STATEMENTS: &str = "(minus (minus * aside) (image (converse premise) *))";
-const OTHER: &str = "an action of a type that Praxis no longer writes";
 
 type Word = (&'static str, &'static str, &'static str);
 
@@ -1496,7 +1495,7 @@ fn folded(
             ]
             .into_iter()
             .try_fold(
-                named(crate::read(store, at, &BTreeSet::new(), trusted)?, &SETS)?,
+                named(crate::read(store, at, trusted)?, &SETS)?,
                 named,
             )
             .map(Arc::new)
@@ -1568,7 +1567,6 @@ fn caused(read: &View, cause: &Cause, words: &theme::Vocabulary) -> String {
     let label = |id: &str| crate::label(read, id);
     let machine_named = |machine: &str| format!("the {} {}", words.machine, crate::abbrev(machine));
     match cause {
-        Cause::Revision { revision, .. } => label(revision),
         Cause::Sign { claim, machine } => {
             format!("the run of {} on {}", machine_named(machine), label(claim))
         }
@@ -1626,10 +1624,7 @@ fn panel(
                 .into_iter()
                 .chain(match &action.r#type {
                     Type::Sign { machine, .. } => Some(format!("machine:{machine}")),
-                    Type::Claim { .. }
-                    | Type::Revise { .. }
-                    | Type::Assign { .. }
-                    | Type::Withdraw { .. } => None,
+                    Type::Claim { .. } => None,
                 })
         })
         .collect();
@@ -1671,14 +1666,7 @@ fn panel(
                 .filter(|action| match (&action.r#type, kind) {
                     (Type::Sign { machine, .. }, "machine") => machine == id,
                     (_, "key") => action.key == id,
-                    (
-                        Type::Claim { .. }
-                        | Type::Revise { .. }
-                        | Type::Assign { .. }
-                        | Type::Withdraw { .. }
-                        | Type::Sign { .. },
-                        _,
-                    ) => false,
+                    (Type::Claim { .. } | Type::Sign { .. }, _) => false,
                 })
                 .count();
             let words = &served.theme.words;
@@ -1700,13 +1688,7 @@ fn panel(
             } else {
                 format!("in the named views {}", trusting.join(", "))
             };
-            let says = read
-                .bytes
-                .get(id)
-                .filter(|bytes| bytes.len() < 600)
-                .and_then(|bytes| std::str::from_utf8(bytes).ok())
-                .and_then(|text| text.lines().rev().find(|line| !line.trim().is_empty()))
-                .map(|line| view! { <span class="says">{part::visible(line.trim())}</span> });
+
             let state = if on { "on" } else { "off" };
             let mark = on.then_some("✓");
             view! {
@@ -1715,7 +1697,6 @@ fn panel(
                     <span class="what">
                         <span>{format!("{named_as} ")}<code>{abbrev}</code>{mine}</span>
                         <span class="note">{signs}{format!(" · {among}")}</span>
-                        {says}
                     </span>
                 </a>
             }

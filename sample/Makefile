@@ -28,6 +28,7 @@ change: given
 ingest: given empty
 	document=$$($(STATED) < deploy-policy.md) && \
 	propositions=$$(while IFS= read -r line; do $(STATED) "$$line" || exit 1; done < deploy-policy.txt) && \
+	$(PRAXIS) goal --store $(STORE) --view $(VIEW) $$propositions > /dev/null && \
 	for p in $$propositions; do \
 		$(STATED) --premise $$document --conclusion $$p > /dev/null || exit 1; \
 	done && \
@@ -43,7 +44,7 @@ ingest: given empty
 		done; \
 	done
 	$(PRAXIS) trust --view $(VIEW) $(MACHINES)/what-if $(MACHINES)/entails $(MACHINES)/solver
-	$(PRAXIS) order --view $(VIEW) $(MACHINES)/solver $(MACHINES)/entails
+	$(PRAXIS) order --view $(VIEW) $(MACHINES)/entails
 
 empty:
 	@test ! -e "$(STORE)/.praxis" || { echo "$(STORE)/.praxis exists: the sample numbers its claims from px-1" >&2; exit 2; }

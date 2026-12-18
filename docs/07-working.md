@@ -91,8 +91,8 @@ yes or no?
 
 `praxis run px-1 <machine>` runs any other machine on the claim, named by its file or by its hash. To be asked by the loop of work, put your own machine in your machine order.
 
-Your `sign` is final. To say later that a claim is untrue, set the claim aside, as [Corrections](08-revisions.md) describes, or write the claim's NOT, the claim whose only premise is the claim and which has no conclusion, and prove the NOT.
+Your `sign` is final. To say later that a claim is untrue, set the claim aside, as [Corrections](08-revisions.md) describes. To say that a statement c is false, write the statement "not c" and prove it, and write the NOT of c and "not c", which holds by what the two statements say. Each premise of a NOT is a statement, so `praxis claim` refuses a NOT of a claim with premises.
 
 ## A lease
 
-A lease is a temporary exclusive right to run one machine on one claim. `praxis work` and `praxis run` take one for each run, so that two of your own runs in one store do not duplicate work. The log contains no lease, and acceptance does not depend on one: two agents that run the same machine on the same claim write two `sign` actions under two keys, and under one key the store refuses the second.
+A lease is a temporary exclusive right to run one machine on one claim. `praxis work` and `praxis run` take one for each run: they lock the file `.praxis/lease/<claim>-<machine>` in the store's folder, and the machine's processes keep the lock until the last of them ends. A second run of the same machine on the same claim in that store waits for the lock, then finds the first run's `sign` under your key and runs nothing. The lock file is outside the log, and acceptance does not depend on one: two agents that run the same machine on the same claim write two `sign` actions under two keys, and under one key the store refuses the second. A lock holds on one computer, so a machine that changes the world, such as one that deploys, carries its own guard where several computers run it.

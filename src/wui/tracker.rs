@@ -142,9 +142,6 @@ pub const THEME: Theme = Theme {
                 }
                 Some(_) | None => ("✎", view! { {ticket(claim)}" was written" }.into_any()),
             },
-            Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => {
-                ("·", super::OTHER.into_any())
-            }
             Type::Sign {
                 claim,
                 machine,
@@ -688,15 +685,11 @@ fn ticket(scene: &Scene<'_>, name: &str) -> Result<AnyView, Box<dyn Error>> {
                     "✗",
                     view! { "sent back by "{who(scene, machine)} }.into_any(),
                 ),
-                Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => {
-                    ("·", super::OTHER.into_any())
-                }
             };
             let trusted = read.keys.contains(&action.key);
             let counts = match &action.r#type {
                 Type::Claim { .. } => true,
                 Type::Sign { machine, .. } => trusted && read.machines.contains(machine),
-                Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => false,
             };
             let (class, aside) = if counts {
                 ("act", None)

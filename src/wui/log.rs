@@ -95,7 +95,10 @@ pub struct Moment<'a> {
 }
 
 pub fn frontier(actions: &[Action]) -> BTreeSet<String> {
-    let named: BTreeSet<&String> = actions.iter().flat_map(|action| &action.after).collect();
+    let named: BTreeSet<&String> = actions
+        .iter()
+        .flat_map(|action| &action.predecessors)
+        .collect();
     actions
         .iter()
         .map(|action| &action.id)
@@ -107,7 +110,6 @@ pub fn frontier(actions: &[Action]) -> BTreeSet<String> {
 pub fn named(_: &View, action: &Action) -> BTreeSet<String> {
     match &action.r#type {
         Type::Claim { claim } | Type::Sign { claim, .. } => BTreeSet::from([claim.clone()]),
-        Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => BTreeSet::new(),
     }
 }
 
@@ -119,9 +121,6 @@ pub fn told(
     let machine = |id: &str| view! { "the machine "<code>{crate::abbrev(id)}</code> }.into_any();
     match &action.r#type {
         Type::Claim { claim: id } => ("✎", view! { <code>"claim"</code>" "{claim(id)} }.into_any()),
-        Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => {
-            ("·", super::OTHER.into_any())
-        }
         Type::Sign {
             claim: id,
             machine: by,
@@ -200,14 +199,10 @@ pub fn page(
                     ..
                 } => "sign rejected",
                 Type::Claim { .. } => "claim",
-                Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => "other",
             };
             let statement = match &action.r#type {
                 Type::Claim { claim } => Some(view! { <p class="shape">{said(end, claim)}</p> }),
-                Type::Revise { .. }
-                | Type::Assign { .. }
-                | Type::Withdraw { .. }
-                | Type::Sign { .. } => None,
+                Type::Sign { .. } => None,
             };
             let key = crate::abbrev(&action.key);
             let yours = (mine == Some(action.key.as_str()))
@@ -215,10 +210,7 @@ pub fn page(
             let words = &theme.words;
             let (machine, what) = match &action.r#type {
                 Type::Sign { machine, .. } => (Some(machine), Some(words.sign)),
-                Type::Claim { .. }
-                | Type::Revise { .. }
-                | Type::Assign { .. }
-                | Type::Withdraw { .. } => (None, None),
+                Type::Claim { .. } => (None, None),
             };
             let shown = visible(named_view);
             let untrusted = match (

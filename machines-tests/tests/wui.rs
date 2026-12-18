@@ -41,6 +41,17 @@ fn ran(scratch: &Scratch, program: &str, args: &[&str]) -> Output {
         .unwrap()
 }
 
+fn examples(scratch: &Scratch) {
+    let made = Command::new(std::fs::canonicalize("../examples/make").unwrap())
+        .arg(&scratch.home)
+        .current_dir(&scratch.home)
+        .env("HOME", &scratch.home)
+        .env("PATH", &scratch.path)
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "examples/make: {made:?}");
+}
+
 fn page(scratch: &Scratch, target: &str) -> String {
     let printed = ran(scratch, "praxis", &["wui", "--page", target]);
     assert!(
@@ -1153,16 +1164,8 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
 #[test]
 fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
     let made = scratch("praxis-wui-choices", &std::env::var_os("PATH").unwrap());
-    ["tracker", "fleet"].iter().for_each(|name| {
-        let store = made.home.join(name).join(".praxis");
-        std::fs::create_dir_all(&store).unwrap();
-        std::fs::copy(
-            format!("../examples/{name}/.praxis/praxis.db"),
-            store.join("praxis.db"),
-        )
-        .unwrap();
-    });
-    let view = std::fs::canonicalize("../examples/view").unwrap();
+    examples(&made);
+    let view = made.home.join("view");
     let asked = |target: &str| {
         ran(
             &made,
@@ -1277,7 +1280,7 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
     let copy = made.home.join("copy").join("fleet").join(".praxis");
     std::fs::create_dir_all(&copy).unwrap();
     std::fs::copy(
-        "../examples/fleet/.praxis/praxis.db",
+        made.home.join("fleet").join(".praxis").join("praxis.db"),
         copy.join("praxis.db"),
     )
     .unwrap();
@@ -1334,16 +1337,8 @@ fn praxis_wui_site_writes_each_store_in_the_theme_named_for_it() {
         "praxis-wui-tracker-site",
         &std::env::var_os("PATH").unwrap(),
     );
-    ["tracker", "fleet"].iter().for_each(|name| {
-        let store = made.home.join(name).join(".praxis");
-        std::fs::create_dir_all(&store).unwrap();
-        std::fs::copy(
-            format!("../examples/{name}/.praxis/praxis.db"),
-            store.join("praxis.db"),
-        )
-        .unwrap();
-    });
-    let view = std::fs::canonicalize("../examples/view").unwrap();
+    examples(&made);
+    let view = made.home.join("view");
     let wrote = ran(
         &made,
         "praxis",

@@ -105,6 +105,48 @@ fn a_store_whose_tables_differ_is_refused_before_anything_is_written() {
 }
 
 #[test]
+fn a_claim_whose_premise_or_conclusion_has_premises_is_refused() {
+    let dir = scratch("praxis-premise-with-premises");
+    std::fs::create_dir_all(dir.join(".ssh")).unwrap();
+    let made = Command::new("ssh-keygen")
+        .args(["-q", "-t", "ed25519", "-N", "", "-C", "", "-f"])
+        .arg(dir.join(".ssh").join("id_ed25519"))
+        .status()
+        .unwrap();
+    assert!(made.success(), "ssh-keygen: {made}");
+    ["2 + 2 = 4", "4 is even"].iter().for_each(|statement| {
+        let wrote = praxis(&dir, &dir, &["claim", "--store", ".", statement]);
+        assert_eq!(wrote.0, Some(0), "{wrote:?}");
+    });
+    let (code, joined, err) = praxis(
+        &dir,
+        &dir,
+        &["claim", "--premise", "px-1", "--conclusion", "px-2"],
+    );
+    assert_eq!((code, err.as_str()), (Some(0), ""), "{joined}");
+    let joined = joined.trim_end();
+    [
+        ["--premise", joined, "--conclusion", "px-1"],
+        ["--premise", "px-1", "--conclusion", joined],
+    ]
+    .iter()
+    .for_each(|args| {
+        assert_eq!(
+            praxis(&dir, &dir, &[&["claim"][..], &args[..]].concat()),
+            (
+                Some(1),
+                String::new(),
+                format!(
+                    "praxis: {joined} is a claim with premises: each premise and each \
+                     conclusion is a statement\n"
+                )
+            ),
+            "praxis claim {args:?}"
+        );
+    });
+}
+
+#[test]
 fn a_named_view_is_read_from_its_file_in_the_views_folder_and_its_change_is_written_there() {
     let dir = scratch("praxis-views-folder");
     let views = dir.join(".config/praxis/views");

@@ -1,5 +1,5 @@
 use crate::{Person, Trusted, labels};
-use praxis_core::{Claim, Store, Term, Type, View, claim, last, leases, open, query};
+use praxis_core::{Claim, Store, Term, Type, View, claim, last, open, query};
 use serde::Deserialize;
 use serde_json::error::Category;
 use serde_json::{Value, json};
@@ -93,7 +93,6 @@ fn read(store: &Store, session: &Session) -> Result<View, Failure> {
     crate::read(
         store,
         &last(store)?,
-        &leases(store)?,
         &crate::trusted(&session.home, &session.view, &session.person)?,
     )
 }
@@ -133,30 +132,12 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
     };
     let show = |read: &View, claim: &String| -> String {
         let entry = read.claims.get(claim);
-        let assigns: BTreeSet<&String> = read
-            .actions
-            .iter()
-            .filter(
-                |action| matches!(&action.r#type, Type::Assign { claim: on, .. } if on == claim),
-            )
-            .map(|action| &action.id)
-            .collect();
         let history: Vec<String> = read
             .actions
             .iter()
             .filter_map(|action| {
                 match &action.r#type {
                     Type::Claim { claim: made } => (made == claim).then(|| "claim".to_owned()),
-                    Type::Revise { revision, revises } => (revision.named() == claim)
-                        .then(|| format!("revise, revises {}", labels(read, revises)))
-                        .or_else(|| {
-                            revises.contains(claim).then(|| {
-                                format!(
-                                    "revise, revised by {}",
-                                    crate::label(read, revision.named())
-                                )
-                            })
-                        }),
                     Type::Sign {
                         claim: on,
                         machine,
@@ -176,12 +157,6 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
                             }
                         )
                     }),
-                    Type::Assign { claim: on, machine } => (on == claim)
-                        .then(|| format!("assign, the machine {}", crate::abbrev(machine))),
-                    Type::Withdraw { assigns: removed } => removed
-                        .iter()
-                        .any(|assign| assigns.contains(assign))
-                        .then(|| "withdraw".to_owned()),
                 }
                 .map(|said| {
                     format!(
@@ -251,10 +226,7 @@ pub fn ask(store: &Store, session: Session, asked: Query) -> (Session, Result<St
                                     crate::abbrev(machine),
                                     crate::abbrev(&action.key)
                                 )),
-                                Type::Claim { .. }
-                                | Type::Revise { .. }
-                                | Type::Assign { .. }
-                                | Type::Withdraw { .. } => None,
+                                Type::Claim { .. } => None,
                             })
                             .collect::<Vec<_>>()
                             .join(", ")

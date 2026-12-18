@@ -53,7 +53,7 @@ Each `praxis` command writes actions to the store's log, changes your named view
 | `praxis trust sum` | The named view `default`, outside the store | You trust `sum`, your key, and your own machine, the machine that asks you, in `default` |
 | `praxis goal px-1 px-2 px-3` | The named view `default` | The three claims are your goals, the claims that you want accepted |
 | `praxis order sum` | The named view `default`, and the machine's bytes under `~/.local/share/praxis/machines/` | `sum` is your machine order: the one machine that `praxis work` runs |
-| `praxis work` | Two `sign` actions | `sum` proves px-1, does not prove px-2, and exits 77 on px-3, so nothing is signed for px-3 |
+| `praxis work` | Two `sign` actions, and a lock file for each run in `.praxis/lease/` | `sum` proves px-1, does not prove px-2, and exits 77 on px-3, so nothing is signed for px-3 |
 | `praxis query accepted` | Nothing | `px-1 [accepted] 2 + 2 = 4` |
 
 ## The machine

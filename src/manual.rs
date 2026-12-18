@@ -102,7 +102,9 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
          praxis claim --premise px-1 --premise px-2 --conclusion px-3\n  \
          praxis claim --premise px-1 --premise px-4\n\n\
          The first states those words. The second states that px-1 and px-2 together imply px-3. \
-         The third has no conclusion and is a NOT: px-1 and px-4 are not both true.\n\n\
+         The third has no conclusion and is a NOT: px-1 and px-4 are not both true. Each premise \
+         and each conclusion is a statement, and praxis claim refuses a claim with premises in \
+         either place.\n\n\
          Writing a claim accepts nothing. A claim is accepted when a machine that the named \
          view trusts proves it under a key that the named view trusts, or when it \
          is the conclusion of an accepted claim whose premises are all accepted. The same \

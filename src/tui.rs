@@ -54,7 +54,6 @@ fn images(view: &View, order: &[String], relation: &Relation) -> BTreeMap<String
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Basis {
     pub at: BTreeSet<String>,
-    pub leased: BTreeSet<(String, String)>,
     pub trusted: crate::Trusted,
     pub named_views: Vec<String>,
 }

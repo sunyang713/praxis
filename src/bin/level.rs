@@ -70,7 +70,7 @@ fn main() -> ExitCode {
         })
         .and_then(|levels| {
             let statements =
-                strategy::labels(&options, "(minus current (image (converse premise) *))")?;
+                strategy::labels(&options, "(minus * (image (converse premise) *))")?;
             let there: BTreeSet<Shape> = strategy::shapes(&options)?.into_values().collect();
             let lacking: Vec<(usize, BTreeSet<String>, Vec<Shape>)> = levels
                 .iter()

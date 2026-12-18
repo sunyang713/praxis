@@ -1,6 +1,6 @@
 use super::{Basis, Effect, Input, Job, Read, State, Time, update};
 use crate::Person;
-use praxis_core::{Claim, Store, claim, last, leases};
+use praxis_core::{Claim, Store, claim, last};
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::ops::ControlFlow;
@@ -23,25 +23,22 @@ fn basis(
     named_view: &str,
     time: &Time,
 ) -> Result<Basis, Box<dyn Error>> {
-    let (at, leased) = match time {
-        Time::Live => (last(store)?, leases(store)?),
-        Time::At(action) => (BTreeSet::from([action.clone()]), BTreeSet::new()),
-    };
     Ok(Basis {
-        at,
-        leased,
+        at: match time {
+            Time::Live => last(store)?,
+            Time::At(action) => BTreeSet::from([action.clone()]),
+        },
         trusted: crate::trusted(&shell.home, named_view, &shell.person)?,
         named_views: crate::named_views(&shell.home),
     })
 }
 
 fn viewed(store: &Store, shell: &Shell, basis: Basis) -> Result<Read, Box<dyn Error>> {
-    let view = crate::read(store, &basis.at, &basis.leased, &basis.trusted)?;
+    let view = crate::read(store, &basis.at, &basis.trusted)?;
     let person = shell.person.as_ref().ok().map(|me| me.id.clone());
     let wide = praxis_core::view(
         store,
         &basis.at,
-        &basis.leased,
         &view
             .order
             .iter()

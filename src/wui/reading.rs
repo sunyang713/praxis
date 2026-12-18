@@ -106,9 +106,6 @@ pub fn told(
             },
             Some(_) | None => ("✎", filled(verbs.stated, vec![claim(id)])),
         },
-        Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => {
-            ("·", super::OTHER.into_any())
-        }
         Type::Sign {
             claim: id,
             machine: by,
@@ -323,7 +320,6 @@ fn drawn(
             let counts = match &action.r#type {
                 Type::Claim { .. } => true,
                 Type::Sign { machine, .. } => trusted && end.machines.contains(machine),
-                Type::Revise { .. } | Type::Assign { .. } | Type::Withdraw { .. } => false,
             };
             let (class, aside) = if counts {
                 ("act", None)

@@ -9,15 +9,12 @@ mod view;
 mod write;
 
 pub use context::context;
-pub use entry::{Action, Claim, Exit, Line, Type};
+pub use entry::{Action, Claim, Exit, Type};
 pub use query::{Name, Order, Relation, Set, Term, Unknown, query};
 pub use store::cas::{hash, hex};
-pub use store::live::{Lease, lease, leases};
 pub use store::{Store, action, discover, last, open};
-pub use view::{
-    Cause, Provenance, Reason, View, Worse, accepted, diff, provenance, revisions, view,
-};
-pub use write::{Key, Machine, Revision, assign, claim, revise, sign, withdraw};
+pub use view::{Cause, Provenance, Reason, View, Worse, accepted, diff, provenance, view};
+pub use write::{Key, claim, sign};
 
 #[derive(Debug)]
 pub enum Error {
@@ -36,10 +33,7 @@ pub enum Refusal {
     StatementBesidePremises,
     StatementOfLines,
     ConclusionAlone,
-    ConclusionWithPremises(String),
-    RevisionOfItself,
-    NoMachine(String),
-    NotAnAssign(String),
+    NotAStatement(String),
     NotAHash(String),
     Signature {
         key: String,
@@ -82,17 +76,10 @@ impl fmt::Display for Refusal {
             Self::ConclusionAlone => {
                 f.write_str("a conclusion with no premises: a claim with a conclusion has premises")
             }
-            Self::ConclusionWithPremises(id) => {
-                write!(f, "the conclusion {id} has premises of its own")
-            }
-            Self::RevisionOfItself => {
-                f.write_str("the revision names itself among the hashes it revises")
-            }
-            Self::NoMachine(name) => write!(
+            Self::NotAStatement(id) => write!(
                 f,
-                "no `machine` line of the log names {name}, and a machine revises only machines"
+                "{id} is a claim with premises: each premise and each conclusion is a statement"
             ),
-            Self::NotAnAssign(id) => write!(f, "{id} is no assign action"),
             Self::NotAHash(text) => {
                 write!(f, "{text:?} is no hash: 64 lowercase hex digits")
             }

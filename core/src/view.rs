@@ -1,5 +1,5 @@
 use crate::entry::{Action, Claim, Type};
-use crate::store::{Store, cas, log};
+use crate::store::{Store, log};
 use crate::{Error, Result};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
@@ -9,18 +9,14 @@ pub struct View {
     pub machines: BTreeSet<String>,
     pub keys: BTreeSet<String>,
     pub aside: BTreeSet<String>,
-    pub bytes: BTreeMap<String, Vec<u8>>,
     pub actions: Vec<Action>,
     pub claims: BTreeMap<String, Claim>,
     pub numbers: BTreeMap<String, usize>,
     pub order: Vec<String>,
     pub premise: BTreeSet<(String, String)>,
     pub conclusion: BTreeSet<(String, String)>,
-    pub revises: BTreeSet<(String, String)>,
-    pub assignment: BTreeSet<(String, String)>,
     pub accept: BTreeSet<(String, String)>,
     pub reject: BTreeSet<(String, String)>,
-    pub lease: BTreeSet<(String, String)>,
     pub sets: BTreeMap<String, BTreeSet<String>>,
 }
 
@@ -29,11 +25,8 @@ impl View {
         [
             ("premise", &self.premise),
             ("conclusion", &self.conclusion),
-            ("revises", &self.revises),
-            ("assignment", &self.assignment),
             ("accept", &self.accept),
             ("reject", &self.reject),
-            ("lease", &self.lease),
         ]
         .into_iter()
         .find(|(named, _)| *named == name)
@@ -62,31 +55,6 @@ pub(crate) fn closure(relation: &BTreeSet<(String, String)>) -> BTreeSet<(String
             }))
             .collect()
     })
-}
-
-fn pairs<'a>(
-    actions: impl Iterator<Item = &'a Action>,
-    of: fn(&crate::entry::Line) -> Option<&String>,
-) -> BTreeSet<(String, String)> {
-    actions
-        .flat_map(|action| match &action.r#type {
-            Type::Revise { revision, revises } => of(revision)
-                .into_iter()
-                .flat_map(|new| revises.iter().map(move |old| (new.clone(), old.clone())))
-                .collect(),
-            Type::Claim { .. }
-            | Type::Assign { .. }
-            | Type::Withdraw { .. }
-            | Type::Sign { .. } => Vec::new(),
-        })
-        .collect()
-}
-
-pub(crate) fn led<'a>(
-    actions: impl Iterator<Item = &'a Action>,
-    of: fn(&crate::entry::Line) -> Option<&String>,
-) -> BTreeSet<(String, String)> {
-    closure(&pairs(actions, of))
 }
 
 fn accepted_from(
@@ -120,25 +88,11 @@ pub fn accepted(view: &View, among: &BTreeSet<String>) -> BTreeSet<String> {
 pub fn view(
     store: &Store,
     at: &BTreeSet<String>,
-    leases: &BTreeSet<(String, String)>,
     machines: &BTreeSet<String>,
     keys: &BTreeSet<String>,
     aside: &BTreeSet<String>,
 ) -> Result<View> {
-    let (log, bytes) = store.read(|conn| {
-        Ok((
-            log::read(conn)?,
-            machines
-                .iter()
-                .map(|machine| {
-                    cas::get(conn, machine).map(|blob| blob.map(|bytes| (machine.clone(), bytes)))
-                })
-                .collect::<Result<Vec<_>>>()?
-                .into_iter()
-                .flatten()
-                .collect::<BTreeMap<String, Vec<u8>>>(),
-        ))
-    })?;
+    let log = store.read(log::read)?;
     let named: BTreeMap<&String, &Action> = log
         .actions
         .iter()
@@ -151,7 +105,7 @@ pub fn view(
         let before: BTreeSet<String> = frontier
             .iter()
             .filter_map(|id| named.get(id))
-            .flat_map(|action| action.after.iter().cloned())
+            .flat_map(|action| action.predecessors.iter().cloned())
             .collect();
         (!before.is_empty()).then_some(before)
     })
@@ -177,18 +131,14 @@ pub fn view(
                 .claims
                 .get(claim)
                 .map(|entry| (claim.clone(), entry.clone())),
-            Type::Revise { .. }
-            | Type::Sign { .. }
-            | Type::Assign { .. }
-            | Type::Withdraw { .. } => None,
+            Type::Sign { .. } => None,
         })
         .collect();
     let counting: Vec<&Action> = actions
         .iter()
         .filter(|action| keys.contains(&action.key))
         .collect();
-    let revised = led(counting.iter().copied(), crate::entry::Line::claim);
-    let moved = led(counting.iter().copied(), crate::entry::Line::machine);
+
     let signed = |exit: crate::entry::Exit| -> BTreeSet<(String, String)> {
         counting
             .iter()
@@ -200,86 +150,15 @@ pub fn view(
                 } if *ended == exit && machines.contains(machine) => {
                     Some((claim.clone(), machine.clone()))
                 }
-                Type::Claim { .. }
-                | Type::Revise { .. }
-                | Type::Assign { .. }
-                | Type::Withdraw { .. }
-                | Type::Sign { .. } => None,
+                Type::Claim { .. } | Type::Sign { .. } => None,
             })
             .collect()
     };
-    let accept = signed(crate::entry::Exit::Proved);
-    let removed: BTreeSet<&String> = counting
-        .iter()
-        .flat_map(|action| match &action.r#type {
-            Type::Withdraw { assigns } => assigns.iter().collect(),
-            Type::Claim { .. } | Type::Revise { .. } | Type::Sign { .. } | Type::Assign { .. } => {
-                Vec::new()
-            }
-        })
-        .collect();
-    let leading = |led: &BTreeSet<(String, String)>, earlier: &String| -> Vec<String> {
-        std::iter::once(earlier.clone())
-            .chain(
-                led.iter()
-                    .filter(|(_, to)| to == earlier)
-                    .map(|(from, _)| from.clone()),
-            )
-            .collect()
-    };
-    let assignment: BTreeSet<(String, String)> = counting
-        .iter()
-        .filter(|action| !removed.contains(&action.id))
-        .flat_map(|action| match &action.r#type {
-            Type::Assign { claim, machine } => {
-                let trusted: Vec<String> = leading(&moved, machine)
-                    .into_iter()
-                    .filter(|candidate| machines.contains(candidate))
-                    .collect();
-                leading(&revised, claim)
-                    .into_iter()
-                    .flat_map(|claim| {
-                        trusted
-                            .iter()
-                            .filter(|candidate| {
-                                !trusted.iter().any(|other| {
-                                    moved.contains(&(other.clone(), (*candidate).clone()))
-                                        && !moved.contains(&((*candidate).clone(), other.clone()))
-                                })
-                            })
-                            .map(|candidate| (claim.clone(), candidate.clone()))
-                            .collect::<Vec<_>>()
-                    })
-                    .collect()
-            }
-            Type::Claim { .. }
-            | Type::Revise { .. }
-            | Type::Sign { .. }
-            | Type::Withdraw { .. } => Vec::new(),
-        })
-        .collect();
-    let spoken: BTreeSet<(String, String)> = actions
-        .iter()
-        .filter_map(|action| match &action.r#type {
-            Type::Sign { claim, machine, .. } => Some((claim.clone(), machine.clone())),
-            Type::Claim { .. }
-            | Type::Revise { .. }
-            | Type::Assign { .. }
-            | Type::Withdraw { .. } => None,
-        })
-        .collect();
     let firsts: BTreeMap<String, usize> = actions
         .iter()
         .flat_map(|action| match &action.r#type {
             Type::Claim { claim } => vec![claim.clone()],
-            Type::Revise { revision, revises } => std::iter::once(revision.named())
-                .chain(revises)
-                .cloned()
-                .collect(),
-            Type::Assign { claim, machine } | Type::Sign { claim, machine, .. } => {
-                vec![claim.clone(), machine.clone()]
-            }
-            Type::Withdraw { .. } => Vec::new(),
+            Type::Sign { claim, machine, .. } => vec![claim.clone(), machine.clone()],
         })
         .enumerate()
         .map(|(index, id)| (id, index))
@@ -291,7 +170,6 @@ pub fn view(
         machines: machines.clone(),
         keys: keys.clone(),
         aside: aside.clone(),
-        bytes,
         numbers: log
             .numbers
             .into_iter()
@@ -321,28 +199,12 @@ pub fn view(
                     .map(|conclusion| (id.clone(), conclusion.clone()))
             })
             .collect(),
-        revises: pairs(counting.iter().copied(), crate::entry::Line::claim),
-        assignment,
         reject: signed(crate::entry::Exit::NotProved),
-        accept,
-        lease: leases - &spoken,
+        accept: signed(crate::entry::Exit::Proved),
         sets: BTreeMap::new(),
         claims,
         actions,
     })
-}
-
-fn current(view: &View, revisions: &BTreeSet<(String, String)>) -> BTreeSet<String> {
-    let revised: BTreeSet<&String> = revisions
-        .iter()
-        .filter(|(from, to)| !revisions.contains(&(to.clone(), from.clone())))
-        .map(|(_, to)| to)
-        .collect();
-    view.claims
-        .keys()
-        .filter(|claim| !revised.contains(claim))
-        .cloned()
-        .collect()
 }
 
 fn contradictions(
@@ -379,10 +241,6 @@ pub enum Reason {
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Cause {
-    Revision {
-        revision: String,
-        revised: String,
-    },
     Sign {
         claim: String,
         machine: String,
@@ -480,11 +338,7 @@ pub fn provenance(view: &View, accepted: &BTreeSet<String>, claim: &str) -> Prov
                     && view.machines.contains(machine)
                     && view.keys.contains(&action.key))
                 .then(|| (claim.clone(), machine.clone(), action.key.clone())),
-                Type::Sign { .. }
-                | Type::Claim { .. }
-                | Type::Revise { .. }
-                | Type::Assign { .. }
-                | Type::Withdraw { .. } => None,
+                Type::Sign { .. } | Type::Claim { .. } => None,
             })
             .collect(),
         chain: chain(
@@ -521,15 +375,11 @@ fn cause(
     provenance: &Provenance,
     read: &View,
     other: &View,
-    [was, now]: [&BTreeSet<(String, String)>; 2],
 ) -> BTreeSet<Cause> {
-    was.symmetric_difference(now)
-        .filter(|(from, to)| provenance.ends.contains(from) || provenance.ends.contains(to))
-        .map(|(from, to)| Cause::Revision {
-            revision: from.clone(),
-            revised: to.clone(),
-        })
-        .chain(provenance.accepts.iter().flat_map(|(from, to)| {
+    provenance
+        .accepts
+        .iter()
+        .flat_map(|(from, to)| {
             let keys: Vec<&String> = read
                 .actions
                 .iter()
@@ -566,7 +416,7 @@ fn cause(
                     })
                     .collect(),
             }
-        }))
+        })
         .chain(
             provenance
                 .rests
@@ -581,19 +431,9 @@ fn cause(
         .collect()
 }
 
-pub fn revisions(view: &View) -> BTreeSet<(String, String)> {
-    let truth = accepted(view, &view.claims.keys().cloned().collect());
-    closure(&view.revises)
-        .into_iter()
-        .filter(|(from, to)| truth.contains(from) || !truth.contains(to))
-        .collect()
-}
-
 pub fn diff(first: &View, second: &View) -> Vec<Worse> {
-    let was = revisions(first);
-    let now = revisions(second);
-    let before = accepted(first, &current(first, &was));
-    let after = accepted(second, &current(second, &now));
+    let before = accepted(first, &first.claims.keys().cloned().collect());
+    let after = accepted(second, &second.claims.keys().cloned().collect());
     let stood: BTreeSet<&String> = contradictions(&first.claims, &before)
         .iter()
         .filter_map(|not| first.claims.get(not))
@@ -601,18 +441,13 @@ pub fn diff(first: &View, second: &View) -> Vec<Worse> {
         .collect();
     before
         .iter()
-        .filter(|claim| {
-            !after.contains(*claim)
-                && !now
-                    .iter()
-                    .any(|(from, to)| to == *claim && after.contains(from))
-        })
+        .filter(|claim| !after.contains(*claim))
         .map(|claim| {
             let provenance = provenance(first, &before, claim);
             Worse {
                 claim: claim.clone(),
                 reason: Reason::NoLongerAccepted,
-                cause: cause(claim, &provenance, first, second, [&was, &now]),
+                cause: cause(claim, &provenance, first, second),
                 provenance,
             }
         })
@@ -622,7 +457,7 @@ pub fn diff(first: &View, second: &View) -> Vec<Worse> {
                 .filter_map(|not| second.claims.get(&not).map(|entry| (not, entry)))
                 .flat_map(|(not, entry)| {
                     let provenance = provenance(second, &after, &not);
-                    let cause = cause(&not, &provenance, second, first, [&now, &was]);
+                    let cause = cause(&not, &provenance, second, first);
                     entry
                         .premises
                         .iter()

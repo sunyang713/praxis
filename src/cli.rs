@@ -1,5 +1,5 @@
 use praxis_core::{
-    Cause, Claim, Reason, Term, View, action, claim, diff, discover, last, leases, open, query,
+    Cause, Claim, Reason, Term, View, action, claim, diff, discover, last, open, query,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
@@ -206,7 +206,6 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 let read = crate::read(
                     &store,
                     &last(&store)?,
-                    &leases(&store)?,
                     &crate::trusted(&home, view, &me)?,
                 )?;
                 let on = crate::named(&read, name)?;
@@ -240,7 +239,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
             ("goal" | "aside", names @ [_, ..]) => {
                 let store = opened()?;
                 let before = crate::trusted(&home, view, &me)?;
-                let read = crate::read(&store, &last(&store)?, &leases(&store)?, &before)?;
+                let read = crate::read(&store, &last(&store)?, &before)?;
                 let claims: BTreeSet<String> = names
                     .iter()
                     .map(|name| crate::named(&read, name))
@@ -286,7 +285,6 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 let read = crate::read(
                     &store,
                     &last(&store)?,
-                    &leases(&store)?,
                     &crate::trusted(&home, view, &me)?,
                 )?;
                 Ok((
@@ -345,11 +343,10 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                             trusted: &crate::Trusted|
                  -> Result<View, Box<dyn Error>> {
                     match given {
-                        None => crate::read(&store, &last(&store)?, &leases(&store)?, trusted),
+                        None => crate::read(&store, &last(&store)?, trusted),
                         Some(prefix) => crate::read(
                             &store,
                             &BTreeSet::from([action(&store, prefix)?]),
-                            &BTreeSet::new(),
                             trusted,
                         ),
                     }
@@ -391,10 +388,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                             .cause
                             .iter()
                             .map(|cause| match cause {
-                                Cause::Revision {
-                                    revision: claim, ..
-                                }
-                                | Cause::Aside { claim } => (stated(claim), None),
+                                Cause::Aside { claim } => (stated(claim), None),
                                 Cause::Sign { claim, machine }
                                 | Cause::Machine { claim, machine }
                                 | Cause::Key { claim, machine, .. } => {

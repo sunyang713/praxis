@@ -8,7 +8,7 @@
     {
       "name": "praxis",
       "source": "./plugin",
-      "description": "Write claims and assignments into a Praxis store, through the store's MCP server."
+      "description": "Write claims into a Praxis store, and read them, through the store's MCP server."
     }
   ]
 }
