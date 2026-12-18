@@ -431,6 +431,7 @@ pub fn by<T>(me: &Person, write: impl FnOnce(&Key<'_>) -> T) -> T {
 pub struct Agent<'a> {
     pub me: &'a Person,
     pub terminal: Option<&'a File>,
+    pub temporary: &'a Path,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -492,7 +493,7 @@ pub fn ran(
         Ok((ended, Vec::new()))
     } else {
         let ran = work::run(
-            &store.dir,
+            agent.temporary,
             bytes,
             stated,
             LIMIT,

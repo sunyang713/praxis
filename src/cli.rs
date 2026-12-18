@@ -127,6 +127,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
     let ran = (|| -> Ran {
         let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
         let start = env::current_dir()?;
+        let temporary = env::temp_dir();
         let usage = crate::manual::usage().trim_end().to_owned();
         if args
             .iter()
@@ -218,6 +219,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                     &crate::Agent {
                         me: &agent,
                         terminal: terminal.as_ref(),
+                        temporary: &temporary,
                     },
                 )?;
                 crate::told(
@@ -318,6 +320,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                     &crate::Agent {
                         me: &me.clone()?,
                         terminal: terminal.as_ref(),
+                        temporary: &temporary,
                     },
                     &mut told,
                 )?;
