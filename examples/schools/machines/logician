@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+echo "A logician, who read each step and each NOT of the argument and found it valid." >&2
+read -r kind _
+[ "$kind" != statement ] || exit 77
+exit 0

@@ -66,6 +66,8 @@ Each demo is a read-only example store with a theme of the web interface made fo
 
 - 31 [The Constitution](31-constitution.md): parts of the United States Constitution and the amendments that superseded them, as the text with a slider over the log; <a href="../stores/constitution/text/">the published text</a>.
 
+- 32 [The schools](32-schools.md): three schools of philosophy on whether a human act is free, as the argument under the machines that the reader trusts; <a href="../stores/schools/schools/">the published argument</a>.
+
 ## Words
 
 Each word has one meaning on every page, the meaning that [SPEC's terms](../SPEC.md#terms) define.

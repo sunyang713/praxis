@@ -1,0 +1,21 @@
+statement Every event, human acts among them, is necessitated by earlier events and the laws of nature.
+statement If every event is necessitated by earlier events and the laws of nature, no human act is free.
+statement Some human acts are free.
+statement No human act is free.
+statement Some events are not necessitated by earlier events and the laws of nature.
+statement A human act is free when it comes from the agent's own reasons and nothing forces it.
+statement A person is morally responsible only for a free act.
+statement No person is morally responsible for any act.
+statement Some persons are morally responsible for some acts.
+premises px-1 px-2 conclusion px-4
+premises px-9 px-7 conclusion px-3
+premises px-2 px-3 conclusion px-5
+premises px-4 px-7 conclusion px-8
+premises px-1 px-2 px-3
+premises px-3 px-4
+premises px-1 px-5
+premises px-8 px-9
+run machines/hard-determinist key px-1 px-2 px-7 px-9
+run machines/libertarian key px-2 px-7 px-9 px-1
+run machines/compatibilist key px-1 px-6 px-7 px-9 px-2
+run machines/logician key px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17
