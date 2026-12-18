@@ -1355,6 +1355,44 @@ fn the_grid_shows_each_view_of_the_sudoku_by_its_own_marks() {
     let made = scratch("praxis-wui-sudoku", &std::env::var_os("PATH").unwrap());
     examples(&made);
     let claims = std::fs::read_to_string("../examples/sudoku/claims").unwrap();
+    let alone = made.home.join("alone").join("examples");
+    let folder = alone.join("sudoku");
+    std::fs::create_dir_all(folder.join("machines")).unwrap();
+    std::fs::copy("../examples/make", alone.join("make")).unwrap();
+    std::fs::copy("../examples/sudoku/claims", folder.join("claims")).unwrap();
+    std::fs::read_dir("../examples/sudoku/machines")
+        .unwrap()
+        .filter_map(Result::ok)
+        .for_each(|entry| {
+            std::fs::copy(
+                entry.path(),
+                folder.join("machines").join(entry.file_name()),
+            )
+            .unwrap();
+        });
+    let built = Command::new(alone.join("make"))
+        .arg(made.home.join("alone").join("stores"))
+        .current_dir(&made.home)
+        .env("HOME", &made.home)
+        .env("PATH", &made.path)
+        .output()
+        .unwrap();
+    assert!(
+        built.status.success(),
+        "examples/make of the Sudoku alone: {built:?}"
+    );
+    let out = String::from_utf8(built.stdout).unwrap();
+    let runs: usize = claims
+        .lines()
+        .filter_map(|line| line.strip_prefix("run "))
+        .map(|rest| rest.split_whitespace().skip(2).count())
+        .sum();
+    let ending = |end: &str| out.lines().filter(|line| line.ends_with(end)).count();
+    assert_eq!(
+        (ending(": proved"), ending(": not proved")),
+        (runs, 0),
+        "examples/make proves each of the Sudoku's {runs} runs and prints no line \"not proved\": {out}"
+    );
     let written: Vec<&str> = claims
         .lines()
         .filter(|line| line.starts_with("statement ") || line.starts_with("premises "))
@@ -1389,27 +1427,27 @@ fn the_grid_shows_each_view_of_the_sudoku_by_its_own_marks() {
         (
             "the view's file",
             Shown {
-                accepted: 51,
-                full: digits(&["9"]),
-                small: digits(&["3"]),
-                wrong: of(&[1, 21, 83]),
+                accepted: 83,
+                full: digits(&["3", "9"]),
+                small: digits(&[]),
+                wrong: of(&[1, 21, 23, 83]),
             },
         ),
         (
             "px-83 set aside",
             Shown {
-                accepted: 50,
-                full: digits(&[]),
-                small: digits(&["3"]),
+                accepted: 82,
+                full: digits(&["3"]),
+                small: digits(&[]),
                 wrong: of(&[]),
             },
         ),
         (
             "the machine guess not trusted",
             Shown {
-                accepted: 50,
-                full: digits(&[]),
-                small: digits(&["3", "9"]),
+                accepted: 82,
+                full: digits(&["3"]),
+                small: digits(&["9"]),
                 wrong: of(&[]),
             },
         ),
@@ -1458,15 +1496,15 @@ fn the_grid_shows_each_view_of_the_sudoku_by_its_own_marks() {
     };
     let reasons: BTreeSet<(u32, u32)> = written
         .iter()
-        .find(|line| line.ends_with(" conclusion px-55"))
-        .unwrap_or_else(|| panic!("no step concludes px-55"))
+        .find(|line| line.ends_with(" conclusion px-23"))
+        .unwrap_or_else(|| panic!("no step concludes px-23"))
         .split_whitespace()
         .filter_map(|word| word.strip_prefix("px-"))
         .filter_map(|number| number.parse::<usize>().ok())
-        .filter(|number| *number != 55)
+        .filter(|number| *number != 23)
         .filter_map(place)
         .collect();
-    let focused = sudoku(&made, "/?theme=grid&focus=px-55");
+    let focused = sudoku(&made, "/?theme=grid&focus=px-23");
     assert!(
         reasons.len() == 8
             && cells(&focused)
@@ -1475,7 +1513,7 @@ fn the_grid_shows_each_view_of_the_sudoku_by_its_own_marks() {
                 .map(|cell| cell.place)
                 .collect::<BTreeSet<(u32, u32)>>()
                 == reasons,
-        "the focus on px-55 marks the eight cells of its premises, {reasons:?}: {focused}"
+        "the focus on px-23 marks the eight cells of its premises, {reasons:?}: {focused}"
     );
     let row = sudoku(
         &made,
