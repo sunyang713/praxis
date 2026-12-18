@@ -1,7 +1,7 @@
-use super::Word;
 use super::focus::{self, Scene};
-use super::part::{badge, joined, mark, said, visible};
+use super::part::{Still, badge, joined, mark, said, to, visible};
 use super::theme::{Lane, Told, Vocabulary};
+use super::{Toggled, Word, encode, kept};
 use leptos::prelude::*;
 use praxis_core::{Action, Exit, Term, Type, View, query};
 use std::collections::BTreeSet;
@@ -31,6 +31,8 @@ pub struct Reading {
 }
 
 static NONE: BTreeSet<String> = BTreeSet::new();
+
+pub const MOST: usize = 1;
 
 fn set<'a>(read: &'a View, name: &str) -> &'a BTreeSet<String> {
     read.sets.get(name).unwrap_or(&NONE)
@@ -208,6 +210,74 @@ pub fn controlled(
             <section class="focus" data-asked=asked.to_owned()>
                 <p class="note">{visible(&e.to_string())}</p>
             </section>
+        }
+        .into_any()
+    })
+}
+
+pub fn control(
+    end: &View,
+    read: &View,
+    scene: Scene<'_>,
+    asked: &str,
+    [away, back]: [&'static str; 2],
+) -> Option<AnyView> {
+    let id = crate::named(end, asked).ok()?;
+    let label = crate::label(end, &id);
+    let naming = |entry: &String| crate::named(end, entry).ok().as_deref() == Some(id.as_str());
+    let without = |set: &BTreeSet<String>| -> BTreeSet<String> {
+        set.iter().filter(|entry| !naming(entry)).cloned().collect()
+    };
+    let with = |set: &BTreeSet<String>| -> BTreeSet<String> {
+        set.iter().cloned().chain([label.clone()]).collect()
+    };
+    let toggled = scene.toggled;
+    let erased = read.aside.contains(&id);
+    let next = match (
+        erased,
+        toggled.aside.iter().any(naming),
+        toggled.restore.iter().any(naming),
+    ) {
+        (true, true, _) => Toggled {
+            aside: without(&toggled.aside),
+            ..toggled.clone()
+        },
+        (true, false, _) => Toggled {
+            restore: with(&toggled.restore),
+            ..toggled.clone()
+        },
+        (false, _, true) => Toggled {
+            restore: without(&toggled.restore),
+            ..toggled.clone()
+        },
+        (false, _, false) => Toggled {
+            aside: with(&toggled.aside),
+            ..toggled.clone()
+        },
+    };
+    let (at, total) = (read.actions.len(), end.actions.len());
+    let held = if at == total {
+        String::new()
+    } else {
+        format!("&at={at}")
+    };
+    let wrong = read
+        .sets
+        .get("contradiction")
+        .is_some_and(|members| members.contains(&id));
+    let still = use_context::<Still>().is_some();
+    ((erased || wrong) && (!still || next.aside.len() + next.restore.len() <= MOST)).then(|| {
+        let words = if erased { back } else { away };
+        let href = to(format!(
+            "/?view={}{}{held}&focus={}",
+            encode(scene.named_view),
+            kept(&next),
+            encode(&label)
+        ));
+        view! {
+            <a class="pill flip" href=href>
+                {words}
+            </a>
         }
         .into_any()
     })

@@ -166,6 +166,7 @@ pub fn page(
                 .chain(&super::changes::SETS)
                 .chain(&super::checklist::SETS)
                 .chain(&super::grid::SETS)
+                .chain(&super::maps::SETS)
                 .find(|(name, _)| *name == lane.set)
                 .map_or("", |(_, term)| term);
             view! {

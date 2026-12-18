@@ -1,5 +1,5 @@
 use super::focus::{self, Scene};
-use super::part::{Still, badge, mark, said, to, visible};
+use super::part::{Still, badge, mark, said, visible};
 use super::reading::{self, Reading, Verbs};
 use super::theme::{Key, Lane, Rules, Theme, Tile, Vocabulary, capital};
 use super::{
@@ -30,8 +30,6 @@ pub const SETS: [(&str, &str); 7] = [
     ("empty", "(minus facts (union accepted aside))"),
     ("erased", "(intersect facts aside)"),
 ];
-
-const MOST: usize = 1;
 
 const TONES: [(&str, &str); 2] = [("contradiction", "!"), ("contested", "±")];
 
@@ -316,70 +314,8 @@ fn pane(end: &View, read: &View, scene: Scene<'_>, asked: &str) -> AnyView {
         read,
         scene,
         asked,
-        control(end, read, scene, asked),
+        reading::control(end, read, scene, asked, ["erase", "restore"]),
     )
-}
-
-fn control(end: &View, read: &View, scene: Scene<'_>, asked: &str) -> Option<AnyView> {
-    let id = crate::named(end, asked).ok()?;
-    let label = crate::label(end, &id);
-    let naming = |entry: &String| crate::named(end, entry).ok().as_deref() == Some(id.as_str());
-    let without = |set: &BTreeSet<String>| -> BTreeSet<String> {
-        set.iter().filter(|entry| !naming(entry)).cloned().collect()
-    };
-    let with = |set: &BTreeSet<String>| -> BTreeSet<String> {
-        set.iter().cloned().chain([label.clone()]).collect()
-    };
-    let toggled = scene.toggled;
-    let erased = read.aside.contains(&id);
-    let next = match (
-        erased,
-        toggled.aside.iter().any(naming),
-        toggled.restore.iter().any(naming),
-    ) {
-        (true, true, _) => Toggled {
-            aside: without(&toggled.aside),
-            ..toggled.clone()
-        },
-        (true, false, _) => Toggled {
-            restore: with(&toggled.restore),
-            ..toggled.clone()
-        },
-        (false, _, true) => Toggled {
-            restore: without(&toggled.restore),
-            ..toggled.clone()
-        },
-        (false, _, false) => Toggled {
-            aside: with(&toggled.aside),
-            ..toggled.clone()
-        },
-    };
-    let (at, total) = (read.actions.len(), end.actions.len());
-    let held = if at == total {
-        String::new()
-    } else {
-        format!("&at={at}")
-    };
-    let wrong = read
-        .sets
-        .get("contradiction")
-        .is_some_and(|members| members.contains(&id));
-    let still = use_context::<Still>().is_some();
-    ((erased || wrong) && (!still || next.aside.len() + next.restore.len() <= MOST)).then(|| {
-        let words = if erased { "restore" } else { "erase" };
-        let href = to(format!(
-            "/?view={}{}{held}&focus={}",
-            encode(scene.named_view),
-            kept(&next),
-            encode(&label)
-        ));
-        view! {
-            <a class="pill flip" href=href>
-                {words}
-            </a>
-        }
-        .into_any()
-    })
 }
 
 struct Sheet<'a> {
@@ -742,7 +678,7 @@ fn grid(sheet: &Sheet<'_>) -> AnyView {
             </p>
         }
     });
-    let alone = (still && toggled.aside.len() + toggled.restore.len() >= MOST).then(|| {
+    let alone = (still && toggled.aside.len() + toggled.restore.len() >= reading::MOST).then(|| {
         view! {
             <p class="note">
                 "A written site holds the grid in the view's file and at each single change that a pane's control makes, so no pane of this page draws a control that would make a second."

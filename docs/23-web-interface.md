@@ -58,6 +58,8 @@ The theme `checklist` is written with its controls. Its folder holds the checkli
 
 The theme `grid` is written with the control of its pane. Its folder holds the grid in the view's file and, for each claim that the view's file puts in a contradiction or sets aside, the grid at the address of that one change: `aside/px-83/` sets px-83 aside. Each such address has its own folder `pane/`, with a pane of each claim in that address's view, and a pane there draws no control that would make a second change. A written grid has no slider. The Sudoku's view file puts four claims in a contradiction, so its grid is 5 addresses and 894 pages.
 
+The theme `maps` is written as the theme `grid` is: its folder holds the maps in the view's file and, for each claim that the view's file puts in a contradiction or sets aside, the maps at the address of that one change, such as `aside/px-13/`, each address with its own folder `pane/`, and a pane there draws no control that would make a second change. The page in the view's file draws a map for each key that the view's file trusts. The weather's view file puts eight claims in a contradiction, so its maps are 9 addresses and 260 pages.
+
 In a clone of Praxis's own repository, `make site` writes `target/site`: these documents as pages under `docs/`, the specification under `SPEC/`, and the example stores under `stores/`, each store in its own view. The program `site` in the folder `site/` renders each markdown file. The script `examples/make FOLDER` writes each folder `examples/NAME` as the store `FOLDER/NAME`, with the store's view's file `FOLDER/NAME/view` beside it, and makes the two keys that sign the stores' actions, `FOLDER/key` and `FOLDER/other`. Each view trusts its store's machines and both keys. The script runs the `praxis` that `PATH` finds, and `make site` runs it into `target/examples` with the `praxis` that it built:
 
 ```sh
@@ -73,7 +75,7 @@ Every page has the same header. It has a row of choices for each of four things,
 | Row | Its choices | In a page's address |
 |---|---|---|
 | store | Each store that the command names | `store=NAME`, the store's folder name, or the shortest end of its path that tells it from another store of that name |
-| theme | `raw`, `tracker`, `argument`, `changes`, `checklist`, and `grid` | `theme=NAME` |
+| theme | `raw`, `tracker`, `argument`, `changes`, `checklist`, `grid`, and `maps` | `theme=NAME` |
 | rendering | The list `/`, the sources `/source`, the graph `/log`, the board `/work`, the breakdown `/breakdown`, and the levels `/levels`, each drawn by every theme | The path, such as `/work` |
 | named view | The files in `~/.config/praxis/views/`, and `default` | `view=NAME` |
 
@@ -104,7 +106,7 @@ The right pane describes the claim in focus:
 
 ### Claims
 
-The claims page, `/`, lists the claims that have no premises and that the named view does not set aside: each claim's label, its state, and its words. Type a query in [SPEC's grammar](../SPEC.md#grammar) in the box at the top, such as `(intersect goals contested)`; the page searches text that is not a query as words. Click a chip under the box to narrow the list to one set: accepted, not accepted, contested, contradiction, goals, work left, set aside, or another set of a view, each shown with its count. Press `↑` and `↓`, or `j` and `k`, to move through the list, and `Enter` to put the focus on the claim. Click "oldest first" to reverse the list. A query can also name the relations `row`, `column`, and `digit` that [the grid](#the-grid) reads, and the page lists a member of an answer that is no claim and no machine, such as a row's number, as a value.
+The claims page, `/`, lists the claims that have no premises and that the named view does not set aside: each claim's label, its state, and its words. Type a query in [SPEC's grammar](../SPEC.md#grammar) in the box at the top, such as `(intersect goals contested)`; the page searches text that is not a query as words. Click a chip under the box to narrow the list to one set: accepted, not accepted, contested, contradiction, goals, work left, set aside, or another set of a view, each shown with its count. Press `↑` and `↓`, or `j` and `k`, to move through the list, and `Enter` to put the focus on the claim. Click "oldest first" to reverse the list. A query can also name the relations `row`, `column`, and `digit` that [the grid](#the-grid) reads, and `day`, `place`, and `sky` that [the maps](#the-maps) read with `row` and `column`, and the page lists a member of an answer that is no claim and no machine, such as a row's number or a sky, as a value.
 
 ### The graph
 
@@ -155,7 +157,7 @@ A page's address names a change to the claims that the named view sets aside and
 | `goal=` | Adds the claims to the goals | `praxis goal <claim>...` |
 | `ungoal=` | Removes the claims from the goals | `praxis goal --remove <claim>...` |
 
-The MCP server's tool `trust` names the first two changes `aside` and `restore`. The parameters hold on every page of every theme: the drawings, the counts, the pane, and the trust panel read the changed view. A choice of another theme, rendering, or focus keeps them, as it keeps `add=` and `drop=`, and a choice of another store or named view drops both; the levels page, which reads no acceptance, keeps neither. The row of named views shows "view changed", and the named view's file stays as it was. [The checklist](#the-checklist) draws a link on each item that sets the item aside or restores it, and [the grid](#the-grid) draws one in the pane of a fact in an error or erased.
+The MCP server's tool `trust` names the first two changes `aside` and `restore`. The parameters hold on every page of every theme: the drawings, the counts, the pane, and the trust panel read the changed view. A choice of another theme, rendering, or focus keeps them, as it keeps `add=` and `drop=`, and a choice of another store or named view drops both; the levels page, which reads no acceptance, keeps neither. The row of named views shows "view changed", and the named view's file stays as it was. [The checklist](#the-checklist) draws a link on each item that sets the item aside or restores it, [the grid](#the-grid) draws one in the pane of a fact in an error or erased, and [the maps](#the-maps) draw one in the pane of a forecast in a conflict or discounted.
 
 ## Moving through time
 
@@ -193,17 +195,17 @@ On the map, a claim's state colors its lines and its badge, and a claim with pre
 
 ## Themes
 
-A theme shows a store in the renderings and the words of one kind of use. The themes are `raw`, the pages that this document describes first, `tracker`, `argument`, `changes`, `checklist`, and `grid`. The header's row of themes changes the theme with one click, and an address names its theme as `theme=NAME`. A theme chooses which renderings exist, what each lists, and how each is arranged. The type, the spacing, the lines, and the colours are the web interface's own in every theme, and each colour keeps its meaning. A store has no theme of its own: the same store is served in any theme.
+A theme shows a store in the renderings and the words of one kind of use. The themes are `raw`, the pages that this document describes first, `tracker`, `argument`, `changes`, `checklist`, `grid`, and `maps`. The header's row of themes changes the theme with one click, and an address names its theme as `theme=NAME`. A theme chooses which renderings exist, what each lists, and how each is arranged. The type, the spacing, the lines, and the colours are the web interface's own in every theme, and each colour keeps its meaning. A store has no theme of its own: the same store is served in any theme.
 
 Each page of a theme ends with a list of the theme's words. The list shows, for each word, the word of [SPEC](../SPEC.md#terms) or the set that it stands for, and for a set, the query that defines it. Each theme has its own word for each of the named view's choices and for the sets of the work:
 
-| SPEC's word | raw | tracker | argument | changes | checklist | grid |
-|---|---|---|---|---|---|---|
-| Set aside | set aside | closed | struck | dropped | crossed out | erased |
-| Goals | goals | milestones | theses | targets | aims | objectives |
-| Needed | needed | in scope | at issue | in scope | required | in play |
-| Work left | work left | backlog | unresolved | to check | outstanding | unsolved |
-| Machine order | machine order | assignee order | order of reviewers | check order | checker order | solver order |
+| SPEC's word | raw | tracker | argument | changes | checklist | grid | maps |
+|---|---|---|---|---|---|---|---|
+| Set aside | set aside | closed | struck | dropped | crossed out | erased | discounted |
+| Goals | goals | milestones | theses | targets | aims | objectives | watch list |
+| Needed | needed | in scope | at issue | in scope | required | in play | on watch |
+| Work left | work left | backlog | unresolved | to check | outstanding | unsolved | unsettled |
+| Machine order | machine order | assignee order | order of reviewers | check order | checker order | solver order | forecaster order |
 
 ### The tracker
 
@@ -409,6 +411,57 @@ The board, `/work`, sorts each fact into one of five lanes, and each lane is a s
 | Erased | Set aside |
 
 The graph draws each fact as the board's card, with a line from each reason to the fact that its step concludes, as the checklist's graph does. The breakdown, the sources, the levels, and a search or a query are the pages of the theme `raw`, in the grid's words. The pane shows the fact in focus with the steps that conclude it, the steps that it is a reason of, the conflicts that name it, its solvers, and its history.
+
+### The maps
+
+To read a store as maps of forecasts, one map for each key that the view trusts, choose the theme `maps` at the top of a page. A forecast is a claim without premises, and a forecast stands when it is accepted. The theme was made for [the weather](29-weather.md), and it serves any store: a store whose statements name no square has maps of no squares.
+
+| The maps' word | In Praxis |
+|---|---|
+| Forecast | A claim without premises |
+| Ground | A premise |
+| Inference | A claim with premises and a conclusion |
+| Exclusion | A NOT |
+| Forecaster | A machine |
+| Issued | An `accept`: a forecaster proved the forecast |
+| Did not issue | A `reject`: a forecaster did not prove the forecast |
+| Report | A `sign` |
+| Entry | An action |
+| Office | A key |
+| Map | The view with one key alone trusted |
+| Standing | Accepted |
+| Conflict | A contradiction |
+| Disputed | Contested |
+| Discounted | Set aside |
+| Watch list | Goals |
+| On watch | Needed by the goals |
+| Unsettled | Work left |
+| Forecaster order | Machine order |
+
+The maps read five named relations, which the kit for forecasts computes from a statement's bytes in `src/forecasts.rs`: `day`, `place`, `row`, `column`, and `sky` relate a statement of the form "The forecast of DAY for PLACE, at row R, column C of the map, is SKY." to each of its five parts, and relate a statement of another form to nothing. `row` and `column` are also relations of the kit for cells, and each is the union of what the two kits compute. The web interface adds the five to every view that it reads, so a query names them on every page of every theme: `(image (converse sky) "rain")` lists the forecasts of rain. Acceptance reads no named relation.
+
+The list, `/`, is the maps. Its heading counts the maps and the squares of each, such as "2 maps of 12 squares". The page draws one map for each key that the view trusts, side by side, in the order in which the trust panel lists keys, each headed by its key as the trust panel names it, and under them the map of the view, with every trusted key. A key's map is the view with that key alone trusted: the log, the view's machines, that key, and the claims that the view sets aside. A map has a square for each pair of a row and a column that the relations name, and a square shows its place and the sky of each forecast that the relations place in it and that the map's view accepts; a forecast to which the relations give no sky shows its number:
+
+| Mark | Meaning |
+|---|---|
+| ≠ on a square of a key's map | The square's standing skies differ from its standing skies in another key's map |
+| ⊥ on a square, in the colour of a contradiction | A forecast of the square is in a conflict; the square shows each of its standing skies |
+| ± on a sky, in the colour of a contested claim | The forecast is disputed |
+| A line 2 pixels wide around a sky | The forecast in focus, in each map that shows it |
+
+A click on a sky puts the focus on its forecast, and the right pane shows the forecast in full, with each of its reports in its history. The pane of a forecast in a conflict has the control "discount", and the pane of a discounted forecast the control "restore"; each is a link that changes `aside=` or `restore=` in the page's address, as the grid's control does, and keeps the focus, the trust, the named view, and the store. The trust panel adds or drops a key: with one key dropped, the page draws one key's map, and the map of the view equals it. The maps hold no state of their own: each map is a function of the log, the view's machines, one key, and the claims set aside.
+
+The board, `/work`, sorts each forecast into one of five lanes, and each lane is a set of the view:
+
+| Lane | The forecasts in it |
+|---|---|
+| Unissued | Neither standing nor discounted |
+| Undisputed | Standing, neither disputed nor in a conflict |
+| Disputed | Standing and disputed, and in no conflict |
+| In conflict | Standing, and in a conflict |
+| Discounted | Set aside |
+
+The graph draws each forecast as the board's card, with a line from each ground to the forecast that its inference concludes, as the checklist's graph does. The breakdown, the sources, the levels, and a search or a query are the pages of the theme `raw`, in the maps' words. The pane shows the forecast in focus with the inferences that conclude it, the inferences that it is a ground of, the exclusions that name it, its forecasters, and its history.
 
 ## When the store changes
 

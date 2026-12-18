@@ -6,6 +6,7 @@ mod focus;
 mod grid;
 mod levels;
 mod log;
+mod maps;
 mod part;
 mod reading;
 mod source;
@@ -141,13 +142,14 @@ const RAW: Theme = Theme {
     page: raw,
 };
 
-const THEMES: [&Theme; 6] = [
+const THEMES: [&Theme; 7] = [
     &RAW,
     &tracker::THEME,
     &argument::THEME,
     &changes::THEME,
     &checklist::THEME,
     &grid::THEME,
+    &maps::THEME,
 ];
 
 fn themed(name: &str) -> Result<&'static Theme, String> {
@@ -1533,11 +1535,14 @@ fn folded(
                 &changes::SETS[..],
                 &checklist::SETS[..],
                 &grid::SETS[..],
+                &maps::SETS[..],
             ]
             .into_iter()
             .try_fold(
                 named(
-                    crate::cells::relations(crate::read(store, at, trusted)?),
+                    crate::forecasts::relations(crate::cells::relations(
+                        crate::read(store, at, trusted)?,
+                    )),
                     &SETS,
                 )?,
                 named,
@@ -1567,6 +1572,26 @@ fn earlier(
             &crate::parted(&seen.trusted, &members(&toggled.drop)),
             &members(&toggled.add),
         ),
+    )
+}
+
+fn keyed(
+    served: &Served,
+    seen: &Seen,
+    toggled: &Toggled,
+    key: &str,
+) -> Result<Arc<View>, Box<dyn Error>> {
+    folded(
+        served,
+        &open(&served.store)?,
+        &log::frontier(&seen.read.actions),
+        &crate::Trusted {
+            keys: BTreeSet::from([key.to_owned()]),
+            ..crate::joined(
+                &crate::parted(&seen.trusted, &members(&toggled.drop)),
+                &members(&toggled.add),
+            )
+        },
     )
 }
 

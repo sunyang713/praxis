@@ -879,6 +879,16 @@ fn a_themes_sheet_arranges_and_declares_no_type_colour_or_line() {
         grid.contains(".puzzle") && !grid.contains(".branch"),
         "the grid's sheet arranges the grid's own parts, and no rendering that every theme draws: {grid}"
     );
+    let maps = sheet(page(&made, "/?theme=maps"));
+    assert_eq!(
+        arranged(&maps),
+        Ok(""),
+        "the maps' sheet is in the language of arrangement"
+    );
+    assert!(
+        maps.contains(".maps") && !maps.contains(".branch"),
+        "the maps' sheet arranges the maps' own parts, and no rendering that every theme draws: {maps}"
+    );
     assert_eq!(
         sheet(page(&made, "/")),
         "",
@@ -1692,6 +1702,517 @@ fn the_machine_rules_does_not_prove_a_cell_from_the_rule_and_seven_others() {
     });
 }
 
+fn weather(scratch: &Scratch, target: &str) -> String {
+    let printed = ran(
+        scratch,
+        "praxis",
+        &[
+            "wui",
+            "--store",
+            "weather",
+            "--view",
+            "weather/view",
+            "--page",
+            target,
+        ],
+    );
+    assert!(printed.status.success(), "--page {target}: {printed:?}");
+    String::from_utf8(printed.stdout).unwrap()
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Square {
+    place: (u32, u32),
+    named: String,
+    differs: bool,
+    wrong: bool,
+    skies: Vec<(u32, String, bool)>,
+}
+
+struct Chart {
+    signer: Option<String>,
+    squares: Vec<Square>,
+}
+
+fn squares(chart: &str) -> Vec<Square> {
+    chart
+        .split("<div ")
+        .skip(1)
+        .filter_map(|square| {
+            let (head, rest) = square.split_once('>')?;
+            head.contains(r#"class="spot cell"#).then_some((head, rest))
+        })
+        .map(|(head, rest)| {
+            let attribute = |name: &str| -> String {
+                head.split_once(&format!("{name}=\""))
+                    .and_then(|(_, value)| value.split_once('"'))
+                    .map_or_else(String::new, |(value, _)| value.to_owned())
+            };
+            let number = |name: &str| -> u32 {
+                attribute(name)
+                    .parse()
+                    .unwrap_or_else(|_| panic!("no {name} in the square {head}"))
+            };
+            let class = attribute("class");
+            let classes: Vec<&str> = class.split(' ').collect();
+            let list = rest
+                .split_once(r#"<ul class="nots skies">"#)
+                .map(|(_, list)| list.split_once("</ul>").map_or(list, |(items, _)| items))
+                .unwrap_or_else(|| panic!("no skies in the square {head}"));
+            Square {
+                place: (number("data-row"), number("data-column")),
+                named: rest
+                    .split_once(r#"<span class="place">"#)
+                    .and_then(|(_, after)| after.split_once("</span>"))
+                    .map_or_else(String::new, |(place, _)| stripped(place)),
+                differs: classes.contains(&"differs"),
+                wrong: classes.contains(&"contradiction"),
+                skies: list
+                    .split(r#"<li class=""#)
+                    .skip(1)
+                    .map(|item| {
+                        let (state, rest) = item
+                            .split_once('"')
+                            .unwrap_or_else(|| panic!("no class of the sky {item}"));
+                        let claim = rest
+                            .split_once("focus=px-")
+                            .and_then(|(_, after)| after.split_once('"'))
+                            .and_then(|(number, _)| number.parse().ok())
+                            .unwrap_or_else(|| panic!("no claim of the sky {item}"));
+                        let sky = rest
+                            .split_once("<a ")
+                            .and_then(|(_, after)| after.split_once('>'))
+                            .and_then(|(_, after)| after.split_once("</a>"))
+                            .map(|(inside, _)| stripped(inside))
+                            .unwrap_or_else(|| panic!("no sky in {item}"));
+                        (
+                            claim,
+                            sky,
+                            state.split(' ').any(|word| word == "contested"),
+                        )
+                    })
+                    .collect(),
+            }
+        })
+        .collect()
+}
+
+fn charts(page: &str) -> Vec<Chart> {
+    page.split("<section ")
+        .skip(1)
+        .filter_map(|chart| {
+            let (head, body) = chart.split_once('>')?;
+            head.contains(r#"class="chart""#).then_some((head, body))
+        })
+        .map(|(head, body)| Chart {
+            signer: head
+                .split_once(r#"data-signer=""#)
+                .and_then(|(_, rest)| rest.split_once('"'))
+                .map(|(key, _)| key.to_owned())
+                .filter(|key| !key.is_empty()),
+            squares: squares(
+                body.split_once("</section>")
+                    .map_or(body, |(inside, _)| inside),
+            ),
+        })
+        .collect()
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Forecast {
+    maps: usize,
+    squares: BTreeSet<usize>,
+    accepted: BTreeSet<u32>,
+    contested: BTreeSet<u32>,
+    conflicting: BTreeSet<u32>,
+    differing: BTreeSet<(u32, u32)>,
+}
+
+fn forecast(page: &str) -> Forecast {
+    let drawn = charts(page);
+    let view = drawn
+        .iter()
+        .find(|chart| chart.signer.is_none())
+        .unwrap_or_else(|| panic!("no map of the view in {page}"));
+    let shown: Vec<(&Square, &(u32, String, bool))> = view
+        .squares
+        .iter()
+        .flat_map(|square| square.skies.iter().map(move |sky| (square, sky)))
+        .collect();
+    Forecast {
+        maps: drawn.iter().filter(|chart| chart.signer.is_some()).count(),
+        squares: drawn.iter().map(|chart| chart.squares.len()).collect(),
+        accepted: shown.iter().map(|(_, (claim, ..))| *claim).collect(),
+        contested: shown
+            .iter()
+            .filter(|(_, (.., contested))| *contested)
+            .map(|(_, (claim, ..))| *claim)
+            .collect(),
+        conflicting: shown
+            .iter()
+            .filter(|(square, _)| square.wrong)
+            .map(|(_, (claim, ..))| *claim)
+            .collect(),
+        differing: drawn
+            .iter()
+            .filter(|chart| chart.signer.is_some())
+            .flat_map(|chart| &chart.squares)
+            .filter(|square| square.differs)
+            .map(|square| square.place)
+            .collect(),
+    }
+}
+
+#[test]
+fn the_maps_show_each_view_of_the_weather_by_their_own_marks() {
+    let made = scratch("praxis-wui-weather", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let id = |file: &str| -> String {
+        ssh_key::PublicKey::from_openssh(&std::fs::read_to_string(made.home.join(file)).unwrap())
+            .unwrap()
+            .fingerprint(ssh_key::HashAlg::Sha256)
+            .as_bytes()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    };
+    let (first, second) = (id("key.pub"), id("other.pub"));
+    let of = |numbers: &[u32]| numbers.iter().copied().collect::<BTreeSet<u32>>();
+    let at = |places: &[(u32, u32)]| places.iter().copied().collect::<BTreeSet<(u32, u32)>>();
+    let both = [6, 7, 9, 10, 13, 14, 15, 16];
+    let rows = [
+        (
+            "the view's file",
+            Forecast {
+                maps: 2,
+                squares: BTreeSet::from([12]),
+                accepted: (1..=16).collect(),
+                contested: of(&both),
+                conflicting: of(&both),
+                differing: at(&[(2, 2), (2, 3), (3, 1), (3, 2)]),
+            },
+        ),
+        (
+            "the first key alone trusted",
+            Forecast {
+                maps: 1,
+                squares: BTreeSet::from([12]),
+                accepted: (1..=12).collect(),
+                contested: of(&[]),
+                conflicting: of(&[]),
+                differing: at(&[]),
+            },
+        ),
+        (
+            "the second key alone trusted",
+            Forecast {
+                maps: 1,
+                squares: BTreeSet::from([12]),
+                accepted: of(&[1, 2, 3, 4, 5, 8, 11, 12, 13, 14, 15, 16]),
+                contested: of(&[]),
+                conflicting: of(&[]),
+                differing: at(&[]),
+            },
+        ),
+        (
+            "px-13 set aside",
+            Forecast {
+                maps: 2,
+                squares: BTreeSet::from([12]),
+                accepted: (1..=16).filter(|number| *number != 13).collect(),
+                contested: of(&[6, 7, 9, 10, 14, 15, 16]),
+                conflicting: of(&[7, 9, 10, 14, 15, 16]),
+                differing: at(&[(2, 3), (3, 1), (3, 2)]),
+            },
+        ),
+    ];
+    let aside = steered(&weather(&made, "/pane/px-13?theme=maps"));
+    let pages = [
+        weather(&made, "/?theme=maps"),
+        weather(&made, &format!("/?theme=maps&drop=key:{second}")),
+        weather(&made, &format!("/?theme=maps&drop=key:{first}")),
+        weather(&made, &aside),
+    ];
+    pages
+        .iter()
+        .zip(&rows)
+        .for_each(|(page, (row, expected))| {
+            assert_eq!(
+                &forecast(page),
+                expected,
+                "the maps of {row} mark the row of the table: {page}"
+            );
+        });
+    let drawn = charts(&pages[0]);
+    assert!(
+        pages[0].contains("<h1>2 maps of 12 squares</h1>")
+            && drawn
+                .iter()
+                .filter_map(|chart| chart.signer.clone())
+                .collect::<Vec<String>>()
+                == BTreeSet::from([first.clone(), second.clone()])
+                    .into_iter()
+                    .collect::<Vec<String>>(),
+        "the page in the view's file draws two maps of 12 squares, one for each key, in the order of the keys' ids, in which the trust panel lists them: {}",
+        pages[0]
+    );
+    let skies = |signer: &str, place: (u32, u32)| -> Vec<String> {
+        drawn
+            .iter()
+            .filter(|chart| chart.signer.as_deref() == Some(signer))
+            .flat_map(|chart| &chart.squares)
+            .filter(|square| square.place == place)
+            .flat_map(|square| square.skies.iter().map(|(_, sky, _)| sky.clone()))
+            .collect()
+    };
+    assert!(
+        [(2, 2), (3, 1)]
+            .iter()
+            .all(|place| skies(&first, *place) == ["rain"] && skies(&second, *place) == ["cloud"]),
+        "the first key's map has rain over Millbrook and Port Ansel, and the second key's map cloud: {}",
+        pages[0]
+    );
+    assert_eq!(
+        drawn
+            .iter()
+            .flat_map(|chart| &chart.squares)
+            .filter(|square| square.differs)
+            .map(|square| square.named.as_str())
+            .collect::<BTreeSet<&str>>(),
+        BTreeSet::from(["Harlow", "Millbrook", "Port Ansel", "Saltmarsh"]),
+        "exactly the squares of Millbrook, Harlow, Port Ansel, and Saltmarsh have the mark of a difference: {}",
+        pages[0]
+    );
+    let whole = drawn
+        .iter()
+        .find(|chart| chart.signer.is_none())
+        .unwrap_or_else(|| panic!("no map of the view in {}", pages[0]));
+    let wrong: Vec<&Square> = whole.squares.iter().filter(|square| square.wrong).collect();
+    assert!(
+        wrong.len() == 4
+            && wrong.iter().all(|square| {
+                square
+                    .skies
+                    .iter()
+                    .map(|(_, sky, _)| sky)
+                    .collect::<BTreeSet<&String>>()
+                    .len()
+                    == 2
+                    && square.skies.iter().all(|(.., contested)| *contested)
+            })
+            && whole.squares.iter().all(|square| !square.differs),
+        "the map of the view shows both skies in the four squares, each with the mark of a contested claim, in a square with the mark of a contradiction: {}",
+        pages[0]
+    );
+    [&pages[1], &pages[2]].iter().for_each(|page| {
+        let drawn = charts(page);
+        assert!(
+            matches!(drawn.as_slice(), [one, view] if one.signer.is_some() && view.signer.is_none() && one.squares == view.squares)
+                && page.contains("<h1>1 map of 12 squares</h1>"),
+            "with one key dropped, the page draws one map, and the map of the view equals it: {page}"
+        );
+    });
+    assert!(
+        aside.contains("aside=px-13")
+            && pages[3].contains("view changed")
+            && pages[3]
+                .split_once(r#"data-asked="px-13""#)
+                .is_some_and(|(_, pane)| {
+                    pane.contains("badge contested") && pane.contains(r#"class="pill flip""#)
+                }),
+        "the control of px-13's pane sets it aside in the address alone, and its pane shows it contested, with the control that restores it: {}",
+        pages[3]
+    );
+    let rain = weather(
+        &made,
+        "/?theme=maps&q=%28image%20%28converse%20sky%29%20%22rain%22%29",
+    );
+    assert!(
+        rain.contains("<h1>4 forecasts</h1>")
+            && rain
+                .split(r#"<span class="px">px-"#)
+                .skip(1)
+                .filter_map(|rest| rest.split_once('<'))
+                .filter_map(|(number, _)| number.parse().ok())
+                .collect::<BTreeSet<u32>>()
+                == of(&[1, 2, 6, 9]),
+        "the query (image (converse sky) \"rain\") lists px-1, px-2, px-6, and px-9: {rain}"
+    );
+    let stores: Vec<String> = std::fs::read_dir("../examples")
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().is_dir())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect::<BTreeSet<String>>()
+        .into_iter()
+        .collect();
+    let views: Vec<String> = stores.iter().map(|store| format!("{store}/view")).collect();
+    let args: Vec<&str> = ["wui", "--site", "site"]
+        .into_iter()
+        .chain(
+            stores
+                .iter()
+                .zip(&views)
+                .flat_map(|(store, view)| ["--store", store.as_str(), "--view", view.as_str()]),
+        )
+        .collect();
+    let wrote = ran(&made, "praxis", &args);
+    assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
+    let printed = String::from_utf8(wrote.stdout).unwrap();
+    let read = |file: &Path| {
+        std::fs::read_to_string(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
+    };
+    let led = |pane: &Path| -> PathBuf {
+        pane.join(
+            steered(&read(&pane.join("index.html")))
+                .split('?')
+                .next()
+                .unwrap_or_default(),
+        )
+    };
+    let root = made.home.join("site").join("weather").join("maps");
+    let room = led(&root.join("pane").join("px-13"));
+    [(&root, &rows[0]), (&room, &rows[3])]
+        .iter()
+        .for_each(|(folder, (row, expected))| {
+            let page = read(&folder.join("index.html"));
+            assert_eq!(
+                &forecast(&page),
+                expected,
+                "the written maps of {row} mark the row of the table: {page}"
+            );
+        });
+    assert!(
+        led(&room.join("pane").join("px-13"))
+            .join("index.html")
+            .is_file(),
+        "the control that restores px-13 on a written page leads to a written page"
+    );
+    assert!(
+        !read(&room.join("pane").join("px-14").join("index.html")).contains(r#"class="pill flip""#),
+        "a written pane draws no control that would make a second change"
+    );
+    let count = |store: &str, theme: &str| -> usize {
+        let start = format!("praxis wui: {store} in the theme {theme}: ");
+        printed
+            .lines()
+            .find_map(|line| line.strip_prefix(start.as_str()))
+            .and_then(|rest| rest.strip_suffix(" pages"))
+            .and_then(|count| count.parse().ok())
+            .unwrap_or_else(|| panic!("no count of {store} in the theme {theme}: {printed}"))
+    };
+    stores.iter().for_each(|store| {
+        let panes: Vec<PathBuf> =
+            std::fs::read_dir(made.home.join("site").join(store).join("maps").join("pane"))
+                .map_or_else(
+                    |_| Vec::new(),
+                    |entries| {
+                        entries
+                            .filter_map(Result::ok)
+                            .map(|entry| entry.path())
+                            .collect()
+                    },
+                );
+        let addresses = 1 + panes
+            .iter()
+            .filter(|pane| read(&pane.join("index.html")).contains(r#"class="pill flip""#))
+            .count();
+        assert!(
+            count(store, "maps") <= addresses * (panes.len() + 1) + count(store, "raw"),
+            "{store}: the site holds the maps at {addresses} addresses: {printed}"
+        );
+    });
+    let stated: [(&str, &str, usize); 19] = [
+        ("decision", "checklist", 1_978),
+        ("decision", "grid", 152),
+        ("decision", "maps", 151),
+        ("dinner", "checklist", 1_185),
+        ("dinner", "grid", 132),
+        ("dinner", "maps", 92),
+        ("fleet", "checklist", 726),
+        ("fleet", "grid", 82),
+        ("fleet", "maps", 81),
+        ("picnic", "checklist", 4_214),
+        ("picnic", "grid", 111),
+        ("picnic", "maps", 108),
+        ("sudoku", "checklist", 361),
+        ("sudoku", "grid", 894),
+        ("sudoku", "maps", 893),
+        ("tracker", "checklist", 3_058),
+        ("tracker", "grid", 199),
+        ("tracker", "maps", 124),
+        ("weather", "maps", 260),
+    ];
+    assert_eq!(
+        stated
+            .iter()
+            .map(|(store, theme, _)| (*store, *theme, count(store, theme)))
+            .collect::<Vec<(&str, &str, usize)>>(),
+        stated.to_vec(),
+        "each written site holds the count of pages that the documents state"
+    );
+}
+
+#[test]
+fn the_machine_one_sky_proves_a_not_of_two_skies_of_one_square_and_no_other() {
+    let made = scratch("praxis-weather-one-sky", &std::env::var_os("PATH").unwrap());
+    assert!(ran(&made, "praxis", &["init"]).status.success());
+    let claims = std::fs::read_to_string("../examples/weather/claims").unwrap();
+    let statements: Vec<&str> = claims
+        .lines()
+        .filter_map(|line| line.strip_prefix("statement "))
+        .collect();
+    let first_not: Vec<&str> = claims
+        .lines()
+        .find(|line| line.starts_with("premises "))
+        .unwrap_or_else(|| panic!("no NOT in the weather"))
+        .split_whitespace()
+        .filter_map(|word| word.strip_prefix("px-"))
+        .filter_map(|number| number.parse::<usize>().ok())
+        .filter_map(|number| statements.get(number.checked_sub(1)?).copied())
+        .collect();
+    let apart: Vec<&str> = [0, 15]
+        .iter()
+        .filter_map(|at| statements.get(*at).copied())
+        .collect();
+    let one_sky = std::fs::canonicalize("../examples/weather/machines/one-sky").unwrap();
+    let exit = |premises: &[&str]| -> Option<i32> {
+        let input: String = premises
+            .iter()
+            .map(|premise| {
+                let wrote = ran(&made, "praxis", &["claim", "--store", ".", "--", premise]);
+                assert!(wrote.status.success(), "praxis claim: {wrote:?}");
+                (
+                    String::from_utf8(wrote.stdout).unwrap().trim_end().to_owned(),
+                    *premise,
+                )
+            })
+            .collect::<BTreeSet<(String, &str)>>()
+            .into_iter()
+            .map(|(_, premise)| format!("premise {}\n{premise}", premise.len()))
+            .collect();
+        let child = Command::new(&one_sky)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        std::io::Write::write_all(&mut { child.stdin.as_ref().unwrap() }, input.as_bytes())
+            .unwrap();
+        child.wait_with_output().unwrap().status.code()
+    };
+    assert_eq!(
+        (first_not.len(), exit(&first_not)),
+        (2, Some(0)),
+        "one-sky proves px-17, the NOT of two skies over Millbrook: {first_not:?}"
+    );
+    assert_eq!(
+        (apart.len(), exit(&apart)),
+        (2, Some(1)),
+        "one-sky does not prove a NOT of two forecasts of different squares: {apart:?}"
+    );
+}
+
 #[test]
 fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
     let made = scratch("praxis-wui-tracker", &std::env::var_os("PATH").unwrap());
@@ -2046,7 +2567,7 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
         ),
         (
             "/?theme=kanban",
-            "no theme kanban; name one of: raw, tracker, argument, changes, checklist, grid",
+            "no theme kanban; name one of: raw, tracker, argument, changes, checklist, grid, maps",
         ),
     ]
     .iter()

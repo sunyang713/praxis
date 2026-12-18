@@ -1,5 +1,4 @@
 use praxis_core::View;
-use std::collections::{BTreeMap, BTreeSet};
 
 pub const NAMES: [&str; 3] = ["row", "column", "digit"];
 
@@ -38,23 +37,18 @@ pub fn relations(read: View) -> View {
                 .map(|(found, _)| (id.clone(), found))
         })
         .collect();
-    View {
-        relations: read
-            .relations
-            .clone()
-            .into_iter()
-            .chain(NAMES.iter().enumerate().map(|(at, name)| {
-                (
-                    (*name).to_owned(),
-                    placed
-                        .iter()
-                        .filter_map(|(id, values)| {
-                            values.get(at).map(|value| (id.clone(), value.clone()))
-                        })
-                        .collect::<BTreeSet<(String, String)>>(),
-                )
-            }))
-            .collect::<BTreeMap<String, BTreeSet<(String, String)>>>(),
-        ..read
-    }
+    crate::related(
+        read,
+        NAMES.iter().enumerate().map(|(at, name)| {
+            (
+                *name,
+                placed
+                    .iter()
+                    .filter_map(|(id, values)| {
+                        values.get(at).map(|value| (id.clone(), value.clone()))
+                    })
+                    .collect(),
+            )
+        }),
+    )
 }
