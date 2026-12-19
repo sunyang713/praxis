@@ -1,7 +1,7 @@
-pub mod cells;
 pub mod composers;
 pub mod designs;
 pub mod forecasts;
+pub mod logic;
 pub mod parts;
 pub mod cli;
 pub mod manual;

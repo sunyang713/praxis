@@ -2270,6 +2270,7 @@ dependencies = [
  "libc",
  "praxis-core",
  "praxis-islands",
+ "praxis-machines",
  "ratatui",
  "serde",
  "serde_json",

@@ -78,6 +78,23 @@ z3 finds no case in which the two premises hold and the deploy does not ship, so
 
 A NOT from a 4-by-4 Sudoku has a statement of the rules, which declares the 16 cells, asserts that each holds a digit from 1 to 4, and asserts `distinct` of each row, column, and box, and the statements "Row 3, column 3 holds 4" and "Row 1, column 3 holds 4". Column 3 repeats the digit 4, so z3 answers unsat, `smt-decides` exits 0, and the trace lists the rules and the two cells as the unsat core.
 
+## Claims that z3 decides in milliseconds
+
+`smt-decides` asks z3 for a minimal unsat core. After z3 answers unsat, z3 checks the claim again without each statement in turn and keeps each statement without which the check is satisfiable. A proof therefore costs one unsatisfiable check and one satisfiable check for each statement that the proof needs, and in each satisfiable check z3 finds a case that keeps every other statement. The form of a statement decides the cost of those checks. The times below are z3's own, for the claims of [the Sudoku](28-sudoku.md):
+
+| Claim | Each cell's digit as the bounds `(<= 1 x 9)` | Each cell's digit as `(or (= x 1) … (= x 9))` |
+|---|---|---|
+| A step: the rule and 8 cells imply a ninth | 26.5 s in z3 5.5.0, and the limit of 30 s in the z3 of the build | 0.01 s |
+| A cell from the rule and the 34 printed cells alone | 13.7 s in z3 5.5.0, and 16.5 s in the z3 of the build | 0.01 s |
+| A NOT of one cell with two digits | 0.38 s in the z3 of the build, the run included | under 0.5 s, the run included |
+
+A run of `smt-decides` that z3 decides in 0.01 s takes about 0.4 s in all, most of it in `praxis run`. To write claims that z3 decides in milliseconds:
+
+1. Write a finite domain as a disjunction of equations, such as `(or (= x 1) (= x 2) (= x 3))`, and not as bounds, such as `(<= 1 x 3)`.
+2. Write a statement without a quantifier where its domain is finite: a `forall` over the integers states its assertion for every integer, which is more than the cells of a grid.
+3. Give a claim only the premises that its conclusion needs, since each needed premise costs one satisfiable check.
+4. Before you add a claim to an example store, run `smt-decides` on it, and rewrite its statements when the run takes more than a second.
+
 ## Running it
 
 To run `smt-decides` on a claim, trust it in your named view and name it to `praxis run`:
@@ -97,7 +114,7 @@ A claim in English gets exit 77 from `smt-decides`, so the loop of work runs the
 
 ## Reading a statement's symbols
 
-The function `smt::statement` of the crate `praxis-machines` reads a statement by the rules of this page and gives its declarations and its assertions. Its method `declared` gives the symbols that the statement declares, and its method `used` gives each declared symbol that an assertion uses outside the scope of a variable of the same name that `forall`, `exists`, or `let` binds. The function `smt::disagreement` gives the first two statements of a list that declare one symbol differently. A kit computes a named relation from a statement to its symbols with them.
+The function `smt::statement` of the crate `praxis-machines` reads a statement by the rules of this page and gives its declarations and its assertions. Its method `declared` gives the symbols that the statement declares, and its method `used` gives each declared symbol that an assertion uses outside the scope of a variable of the same name that `forall`, `exists`, or `let` binds. The function `smt::disagreement` gives the first two statements of a list that declare one symbol differently. [The logic kit](36-logic-kit.md) computes its named relations with them.
 
 ---
 

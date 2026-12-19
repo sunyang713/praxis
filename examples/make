@@ -21,10 +21,16 @@ names its step, and the rest of the line gives the step's arguments:
   aside N...                    sets the claims N aside in the view
   goal N...                     makes the claims N goals of the view
 
+A line that begins with a space continues the statement of the line above
+it: the statement holds a newline and then the line without that space, as
+an SMT-LIB statement holds its comment of English and then its commands.
+
 A line names a claim by its number, such as px-3: the store numbers its
 claims in the order of the lines that write them. MACHINE is the path of a
-machine's file from examples/NAME, such as machines/reader. The view trusts
-each MACHINE that a line runs, and both keys.
+machine's file from examples/NAME, such as machines/reader, or the name of a
+machine that Praxis installs, such as smt-decides, which examples/make takes
+from the folder of the praxis that PATH finds, where the build puts both.
+The view trusts each MACHINE that a line runs, and both keys.
 EOF
   exit 2
 }
@@ -71,7 +77,10 @@ ran() {
     key | other) ;;
     *) failed "\"$2\" is no key of the build: key or other" ;;
   esac
-  machine=$folder$1
+  case $1 in
+    */*) machine=$folder$1 ;;
+    *) machine=$(dirname "$(command -v praxis)")/$1 ;;
+  esac
   key=$dir/$2
   shift 2
   praxis trust --view "$view" "$machine"
@@ -97,18 +106,43 @@ listed() {
   esac
 }
 
+written() {
+  case $held in
+    yes) printf '%s' "$text" | praxis claim --store "$store" --key "$dir/key" ;;
+  esac
+  held=no
+}
+
 for folder in "$here"/*/; do
   store=$dir/$(basename "$folder")
   view=$store/view
   mkdir "$store"
   : >"$view"
   line=0
-  while read -r step rest <&3 || [ -n "$step" ]; do
+  held=no
+  while IFS= read -r whole <&3 || [ -n "$whole" ]; do
     line=$((line + 1))
-    case $step in
-      statement) praxis claim --store "$store" --key "$dir/key" -- "$rest" ;;
-      *) listed "$step" "$rest" ;;
+    case $whole in
+      " "*)
+        [ "$held" = yes ] || failed "a line that begins with a space continues a statement, and the lines above it write none"
+        text="$text
+${whole#" "}"
+        ;;
+      *)
+        written
+        read -r step rest <<EOF
+$whole
+EOF
+        case $step in
+          statement)
+            held=yes
+            text=$rest
+            ;;
+          *) listed "$step" "$rest" ;;
+        esac
+        ;;
     esac
   done 3<"${folder}claims"
+  written
   praxis trust --view "$view" "$dir/key.pub" "$dir/other.pub"
 done

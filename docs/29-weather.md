@@ -29,7 +29,7 @@ A claim that the view sets aside stays contested, because its `accept` and its `
 
 ## The named relations of a forecast
 
-The kit for forecasts, `src/forecasts.rs`, computes five named relations from a statement's bytes, as the kit for cells computes `row`, `column`, and `digit`: `day`, `place`, `row`, `column`, and `sky` relate a statement of the form "The forecast of DAY for PLACE, at row R, column C of the map, is SKY." to each of its five parts, and relate a statement of another form to nothing. A comma that ends DAY closes the date and is no part of it, so the weather's day is "Saturday, 19 June 2027". `row` and `column` are the names that the kit for cells uses, and each of the two relations is the union of what the two kits compute. The web interface adds the relations to every view that it reads, so `(image (converse sky) "rain")` lists the forecasts of rain, px-1, px-2, px-6, and px-9. Acceptance does not read them.
+The kit for forecasts, `src/forecasts.rs`, computes five named relations from a statement's bytes: `day`, `place`, `row`, `column`, and `sky` relate a statement of the form "The forecast of DAY for PLACE, at row R, column C of the map, is SKY." to each of its five parts, and relate a statement of another form to nothing. A comma that ends DAY closes the date and is no part of it, so the weather's day is "Saturday, 19 June 2027". The web interface adds the relations to every view that it reads, so `(image (converse sky) "rain")` lists the forecasts of rain, px-1, px-2, px-6, and px-9. Acceptance does not read them.
 
 ## The view `maps`
 

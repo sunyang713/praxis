@@ -13,8 +13,8 @@ pub const SETS: [(&str, &str); 7] = [
     ("facts", "(minus * (image (converse premise) *))"),
     (
         "placed",
-        "(intersect facts (image (converse row) (image row *)) \
-         (image (converse column) (image column *)))",
+        "(intersect facts (image (converse cell-1) (image cell-1 *)) \
+         (image (converse cell-2) (image cell-2 *)))",
     ),
     ("wrong", "(intersect facts contradiction)"),
     (
@@ -28,6 +28,14 @@ pub const SETS: [(&str, &str); 7] = [
     ("empty", "(minus facts (union accepted aside))"),
     ("erased", "(intersect facts aside)"),
 ];
+
+const ROW: &str = "cell-1";
+
+const COLUMN: &str = "cell-2";
+
+const DIGIT: &str = "cell";
+
+pub const RELATIONS: [&str; 3] = [ROW, COLUMN, DIGIT];
 
 const TONES: [(&str, &str); 2] = [("contradiction", "!"), ("contested", "±")];
 
@@ -214,12 +222,20 @@ const READING: Reading = Reading {
             "what signs each move; its id is the one name of a person, a script, or a session",
         ),
         (
-            "row, column, digit",
+            "cell-1, cell-2, cell",
             "named relations",
-            "the cell and the digit that the kit for cells reads in a fact of the form \"The cell at row R, column C of the puzzle holds D.\"",
+            "the row, the column, and the digit that the logic kit reads in a fact that asserts (= (cell R C) D)",
         ),
     ],
 };
+
+fn english(read: &View, id: &str) -> String {
+    read.relation(crate::logic::READING)
+        .into_iter()
+        .flatten()
+        .find(|(claim, _)| claim == id)
+        .map_or_else(|| said(read, id), |(_, line)| line.clone())
+}
 
 fn status(read: &View, id: &str, _: Option<&str>) -> super::Word {
     reading::status(&READING, read, id)
@@ -429,7 +445,7 @@ fn grid(sheet: &Sheet<'_>) -> AnyView {
             .unwrap_or(count)
             .max(1)
     };
-    let (rows, columns) = (axis("row"), axis("column"));
+    let (rows, columns) = (axis(ROW), axis(COLUMN));
     let still = use_context::<Still>().is_some();
     let total = end.actions.len();
     let focused = asked.and_then(|asked| crate::named(end, asked).ok());
@@ -460,8 +476,8 @@ fn grid(sheet: &Sheet<'_>) -> AnyView {
             .iter()
             .filter(|id| {
                 !read.aside.contains(*id)
-                    && values("row", id.as_str()).contains(&row)
-                    && values("column", id.as_str()).contains(&column)
+                    && values(ROW, id.as_str()).contains(&row)
+                    && values(COLUMN, id.as_str()).contains(&column)
             })
             .collect();
         let tone = TONES
@@ -487,7 +503,7 @@ fn grid(sheet: &Sheet<'_>) -> AnyView {
             .iter()
             .map(|id| {
                 let label = crate::label(end, id);
-                let written = values("digit", id.as_str())
+                let written = values(DIGIT, id.as_str())
                     .iter()
                     .map(|digit| digit.as_str())
                     .collect::<Vec<&str>>()
@@ -516,7 +532,7 @@ fn grid(sheet: &Sheet<'_>) -> AnyView {
                             href=focus::on(&label)
                             data-claim
                             data-key=(*id).clone()
-                            title=format!("{label}: {}", said(read, id))
+                            title=format!("{label}: {}", english(read, id))
                         >
                             {text}
                         </a>
@@ -569,8 +585,8 @@ fn grid(sheet: &Sheet<'_>) -> AnyView {
         .filter(|(row, column)| {
             read.order.iter().any(|id| {
                 member("accepted", id.as_str())
-                    && values("row", id.as_str()).contains(row)
-                    && values("column", id.as_str()).contains(column)
+                    && values(ROW, id.as_str()).contains(row)
+                    && values(COLUMN, id.as_str()).contains(column)
             })
         })
         .count();
@@ -583,7 +599,7 @@ fn grid(sheet: &Sheet<'_>) -> AnyView {
                 <li>
                     {badge(status(read, id, None))}
                     {focus::claim(id, &crate::label(end, id))}
-                    <span class="said">{said(read, id)}</span>
+                    <span class="said">{english(read, id)}</span>
                 </li>
             }
             .into_any()

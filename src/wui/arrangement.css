@@ -34,7 +34,7 @@ header { position: sticky; top: 0; z-index: 3; display: flex; flex-direction: co
 .choice a { display: inline-flex; flex: 0 0 auto; align-items: baseline; }
 .choice a.on { position: sticky; left: 0; right: 0; z-index: 1; }
 .found { position: absolute; z-index: 10; left: auto; display: grid; min-width: calc(16 * var(--u)); }
-.bar > .search { position: relative; flex: 0 0 calc(8 * var(--u)); }
+.bar > .search { position: relative; flex: 1 1 0; min-width: calc(4 * var(--u)); max-width: calc(8 * var(--u)); }
 .search input { width: 100%; }
 .found { right: 0; }
 .found:empty { display: none; }

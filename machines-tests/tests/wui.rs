@@ -42,15 +42,53 @@ fn ran(scratch: &Scratch, program: &str, args: &[&str]) -> Output {
         .unwrap()
 }
 
-fn examples(scratch: &Scratch) {
-    let made = Command::new(std::fs::canonicalize("../examples/make").unwrap())
-        .arg(&scratch.home)
-        .current_dir(&scratch.home)
-        .env("HOME", &scratch.home)
-        .env("PATH", &scratch.path)
-        .output()
-        .unwrap();
-    assert!(made.status.success(), "examples/make: {made:?}");
+fn examples(made: &Scratch) {
+    let tmp = std::fs::canonicalize("../target")
+        .expect("the target directory")
+        .join("tmp");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let inputs: String = ssh_key::HashAlg::Sha256
+        .digest(
+            &[Path::new("../examples"), Path::new("../sample")]
+                .iter()
+                .flat_map(|folder| files(folder))
+                .chain(["praxis", "smt-decides"].map(|program| made.release.join(program)))
+                .collect::<BTreeSet<PathBuf>>()
+                .iter()
+                .flat_map(|file| {
+                    file.to_string_lossy()
+                        .bytes()
+                        .chain(ssh_key::HashAlg::Sha256.digest(&std::fs::read(file).unwrap()))
+                        .collect::<Vec<u8>>()
+                })
+                .collect::<Vec<u8>>(),
+        )
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let lock = std::fs::File::create(tmp.join("praxis-wui-examples.lock")).unwrap();
+    lock.lock().unwrap();
+    let shared = tmp.join("praxis-wui-examples");
+    let marker = shared.join(".inputs");
+    (std::fs::read_to_string(&marker).ok().as_deref() != Some(inputs.as_str())).then(|| {
+        let built = scratch("praxis-wui-examples", &made.path);
+        let wrote = Command::new(std::fs::canonicalize("../examples/make").unwrap())
+            .arg(&built.home)
+            .current_dir(&built.home)
+            .env("HOME", &built.home)
+            .env("PATH", &built.path)
+            .output()
+            .unwrap();
+        assert!(wrote.status.success(), "examples/make: {wrote:?}");
+        std::fs::write(&marker, &inputs).unwrap();
+    });
+    std::fs::read_dir(&shared)
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
+        .for_each(|entry| {
+            std::os::unix::fs::symlink(entry.path(), made.home.join(entry.file_name())).unwrap();
+        });
 }
 
 fn page(scratch: &Scratch, target: &str) -> String {
@@ -1075,6 +1113,37 @@ fn the_picnic_is_read_by_the_views_that_every_store_has() {
     );
 }
 
+fn claims_of(claims: &str) -> Vec<String> {
+    claims.lines().fold(Vec::new(), |written: Vec<String>, line| {
+        match (line.strip_prefix(' '), line.strip_prefix("statement ")) {
+            (Some(more), _) => match written.split_last() {
+                Some((last, earlier)) => earlier
+                    .iter()
+                    .cloned()
+                    .chain([format!("{last}\n{more}")])
+                    .collect(),
+                None => panic!("the line {line:?} continues no statement"),
+            },
+            (None, Some(text)) => written.into_iter().chain([text.to_owned()]).collect(),
+            (None, None) if line.starts_with("premises ") => {
+                written.into_iter().chain([line.to_owned()]).collect()
+            }
+            (None, None) => written,
+        }
+    })
+}
+
+fn valued(page: &str) -> BTreeSet<String> {
+    page.split(r#"class="item value""#)
+        .skip(1)
+        .filter_map(|item| {
+            item.split_once(r#"<span class="px">"#)
+                .and_then(|(_, rest)| rest.split_once("</span>"))
+                .map(|(value, _)| value.to_owned())
+        })
+        .collect()
+}
+
 fn sudoku(scratch: &Scratch, target: &str) -> String {
     let printed = ran(
         scratch,
@@ -1271,16 +1340,22 @@ fn the_grid_shows_each_view_of_the_sudoku_by_its_own_marks() {
             )
             .unwrap();
         });
+    let bare = std::env::join_paths(std::env::split_paths(&made.path).filter(|dir| {
+        !["claude", "z3"]
+            .iter()
+            .any(|program| dir.join(program).exists())
+    }))
+    .unwrap();
     let built = Command::new(alone.join("make"))
         .arg(made.home.join("alone").join("stores"))
         .current_dir(&made.home)
         .env("HOME", &made.home)
-        .env("PATH", &made.path)
+        .env("PATH", &bare)
         .output()
         .unwrap();
     assert!(
         built.status.success(),
-        "examples/make of the Sudoku alone: {built:?}"
+        "examples/make of the Sudoku alone, with no claude and no z3 on PATH: {built:?}"
     );
     let out = String::from_utf8(built.stdout).unwrap();
     let runs: usize = claims
@@ -1294,10 +1369,54 @@ fn the_grid_shows_each_view_of_the_sudoku_by_its_own_marks() {
         (runs, 0),
         "examples/make proves each of the Sudoku's {runs} runs and prints no line \"not proved\": {out}"
     );
-    let written: Vec<&str> = claims
+    std::fs::write(made.home.join("smt"), "").unwrap();
+    let smt = made.release.join("smt-decides");
+    let trusted = ran(
+        &made,
+        "praxis",
+        &["trust", "--view", "./smt", smt.to_str().unwrap()],
+    );
+    assert!(trusted.status.success(), "praxis trust: {trusted:?}");
+    let decides = std::fs::read_to_string(made.home.join("smt"))
+        .unwrap()
         .lines()
-        .filter(|line| line.starts_with("statement ") || line.starts_with("premises "))
-        .collect();
+        .find_map(|line| line.strip_prefix("machine "))
+        .map(str::to_owned)
+        .unwrap_or_else(|| panic!("no machine in the view of smt-decides"));
+    let store = made.home.join("alone").join("stores").join("sudoku");
+    let queried = |query: &str| -> Vec<String> {
+        let listed = Command::new(made.release.join("praxis"))
+            .args(["query", "--store"])
+            .arg(&store)
+            .arg("--view")
+            .arg(store.join("view"))
+            .arg(query)
+            .env("HOME", &made.home)
+            .output()
+            .unwrap();
+        assert!(listed.status.success(), "praxis query {query}: {listed:?}");
+        String::from_utf8(listed.stdout)
+            .unwrap()
+            .lines()
+            .filter_map(|line| line.split_whitespace().next())
+            .map(str::to_owned)
+            .collect()
+    };
+    let steps = claims
+        .lines()
+        .filter(|line| line.starts_with("premises "))
+        .count();
+    assert_eq!(
+        (
+            queried("(image (converse premise) *)").len(),
+            queried(&format!(
+                "(minus (image (converse premise) *) (image (converse accept) \"{decides}\"))"
+            )),
+        ),
+        (steps, Vec::<String>::new()),
+        "a sign of smt-decides proves each of the Sudoku's {steps} claims with premises"
+    );
+    let written = claims_of(&claims);
     let printed_at = written.len()
         + claims
             .lines()
@@ -1389,11 +1508,11 @@ fn the_grid_shows_each_view_of_the_sudoku_by_its_own_marks() {
         pages[3]
     );
     let place = |number: usize| -> Option<(u32, u32)> {
-        let (row, rest) = written
+        let (_, cell) = written
             .get(number.checked_sub(1)?)?
-            .strip_prefix("statement The cell at row ")?
-            .split_once(", column ")?;
-        Some((row.parse().ok()?, rest.split_once(' ')?.0.parse().ok()?))
+            .split_once("(assert (= (cell ")?;
+        let (row, rest) = cell.split_once(' ')?;
+        Some((row.parse().ok()?, rest.split_once(')')?.0.parse().ok()?))
     };
     let reasons: BTreeSet<(u32, u32)> = written
         .iter()
@@ -1416,21 +1535,62 @@ fn the_grid_shows_each_view_of_the_sudoku_by_its_own_marks() {
                 == reasons,
         "the focus on px-23 marks the eight cells of its premises, {reasons:?}: {focused}"
     );
-    let row = sudoku(
-        &made,
-        "/?view=list&q=%28image%20%28converse%20row%29%20%223%22%29",
-    );
+    let listed = |query: &str| {
+        sudoku(
+            &made,
+            &format!(
+                "/?view=list&q={}",
+                query.replace(' ', "%20").replace('"', "%22")
+            ),
+        )
+    };
+    let row = listed("(image (converse cell-1) \"3\")");
     assert!(
         row.contains("<h1>10 facts</h1>")
             && row.matches("The cell at row 3, column").count() == 10,
-        "the query (image (converse row) \"3\") lists the ten claims of row 3: {row}"
+        "the query (image (converse cell-1) \"3\") lists the ten claims of row 3: {row}"
     );
-    let number = sudoku(&made, "/?view=list&q=%28image%20row%20%22px-23%22%29");
+    let number = listed("(image cell-1 \"px-23\")");
     assert!(
         number.contains("<h1>0 facts and 1 value</h1>")
             && number.contains(r#"<span class="px">3</span>"#),
         "a named relation's member that is no claim is a member of a query's answer: {number}"
     );
+    let traversed: [(&str, BTreeSet<u32>, &[&str]); 6] = [
+        (
+            "(image (converse cell-1) \"3\")",
+            (20..=28).chain([83]).collect(),
+            &[],
+        ),
+        (
+            "(image premise (image (converse conclusion) (intersect (image (converse cell-1) \"3\") \
+             (image (converse cell-2) \"4\"))))",
+            [1, 5, 6, 7, 14, 15, 16, 25, 32].into(),
+            &[],
+        ),
+        ("(image (converse uses) \"cell\")", (1..=83).collect(), &[]),
+        (
+            "(intersect (image (converse uses) \"cell\") (image (converse cell) (image cell *)))",
+            (2..=83).collect(),
+            &[],
+        ),
+        ("(image cell \"px-23\")", BTreeSet::new(), &["3"]),
+        ("(image declares \"px-1\")", BTreeSet::new(), &["cell"]),
+    ];
+    traversed.iter().for_each(|(query, claims, values)| {
+        let page = listed(query);
+        assert_eq!(
+            (itemized(&page), valued(&page)),
+            (
+                claims.clone(),
+                values
+                    .iter()
+                    .map(|value| (*value).to_owned())
+                    .collect::<BTreeSet<String>>()
+            ),
+            "the query {query} gives what docs/36-logic-kit.md states: {page}"
+        );
+    });
     let stores: Vec<String> = std::fs::read_dir("../examples")
         .unwrap()
         .filter_map(Result::ok)
@@ -1493,70 +1653,223 @@ fn the_grid_shows_each_view_of_the_sudoku_by_its_own_marks() {
 }
 
 #[test]
-fn the_machine_rules_does_not_prove_a_cell_from_the_rule_and_seven_others() {
-    let made = scratch("praxis-sudoku-rules", &std::env::var_os("PATH").unwrap());
+fn smt_decides_proves_a_sudoku_step_from_all_its_premises_and_not_from_fewer_or_from_another_digit_in_its_cell()
+ {
+    let made = scratch("praxis-sudoku-steps", &std::env::var_os("PATH").unwrap());
     assert!(ran(&made, "praxis", &["init"]).status.success());
     let claims = std::fs::read_to_string("../examples/sudoku/claims").unwrap();
-    let statements: Vec<&str> = claims
+    let written = claims_of(&claims);
+    let text = |number: usize| -> String {
+        written
+            .get(number.wrapping_sub(1))
+            .cloned()
+            .unwrap_or_else(|| panic!("the Sudoku has no px-{number}"))
+    };
+    let numbers = |line: &str| -> Vec<usize> {
+        line.split_whitespace()
+            .filter_map(|word| word.strip_prefix("px-"))
+            .filter_map(|number| number.parse().ok())
+            .collect()
+    };
+    let place = |number: usize| -> Option<String> {
+        text(number)
+            .split_once("(assert (= (cell ")
+            .and_then(|(_, rest)| rest.split_once(')'))
+            .map(|(place, _)| place.to_owned())
+    };
+    let digit = |number: usize| -> Option<String> {
+        text(number)
+            .split_once("(assert (= (cell ")
+            .and_then(|(_, rest)| rest.split_once(") "))
+            .and_then(|(_, rest)| rest.trim_end().strip_suffix("))").map(str::to_owned))
+    };
+    let guess = claims
         .lines()
-        .filter_map(|line| line.strip_prefix("statement "))
-        .collect();
-    let step: Vec<&str> = claims
-        .lines()
-        .find(|line| line.starts_with("premises "))
-        .unwrap_or_else(|| panic!("no claim with premises in the Sudoku"))
-        .split_whitespace()
-        .filter_map(|word| word.strip_prefix("px-"))
-        .filter_map(|number| number.parse::<usize>().ok())
-        .filter_map(|number| statements.get(number.checked_sub(1)?).copied())
-        .collect();
-    let (conclusion, premises) = step
-        .split_last()
-        .unwrap_or_else(|| panic!("px-84 names no statement"));
-    let ids: Vec<(String, &str)> = premises
+        .find_map(|line| line.strip_prefix("run machines/guess other "))
+        .and_then(|rest| numbers(rest).first().copied())
+        .unwrap_or_else(|| panic!("no run of guess in the Sudoku"));
+    let steps: Vec<Vec<usize>> = written
         .iter()
-        .map(|premise| {
-            let wrote = ran(&made, "praxis", &["claim", "--store", ".", "--", premise]);
+        .filter(|line| line.starts_with("premises ") && line.contains(" conclusion "))
+        .map(|line| numbers(line))
+        .collect();
+    let first = steps
+        .first()
+        .unwrap_or_else(|| panic!("no step in the Sudoku"));
+    let guessed = steps
+        .iter()
+        .find(|step| step.last().and_then(|last| place(*last)) == place(guess))
+        .unwrap_or_else(|| panic!("no step concludes the cell of px-{guess}"));
+    let ids: std::collections::BTreeMap<usize, String> = first
+        .iter()
+        .chain(guessed)
+        .chain([&guess])
+        .map(|number| {
+            let wrote = ran(&made, "praxis", &["claim", "--store", ".", "--", &text(*number)]);
             assert!(wrote.status.success(), "praxis claim: {wrote:?}");
             (
+                *number,
                 String::from_utf8(wrote.stdout).unwrap().trim_end().to_owned(),
-                *premise,
             )
         })
         .collect();
     let record = |kind: &str, statement: &str| format!("{kind} {}\n{statement}", statement.len());
-    let rules = std::fs::canonicalize("../examples/sudoku/machines/rules").unwrap();
-    let exit = |left: Option<usize>| -> Option<i32> {
-        let input: String = ids
+    let decided = |premises: &[usize], conclusion: usize| -> (Option<i32>, String) {
+        let input: String = premises
             .iter()
-            .enumerate()
-            .filter(|(at, _)| Some(*at) != left)
-            .map(|(_, pair)| pair.clone())
-            .collect::<BTreeSet<(String, &str)>>()
+            .map(|number| (ids.get(number).cloned().unwrap_or_default(), text(*number)))
+            .collect::<BTreeSet<(String, String)>>()
             .into_iter()
-            .map(|(_, premise)| record("premise", premise))
-            .chain([record("conclusion", conclusion)])
+            .map(|(_, premise)| record("premise", &premise))
+            .chain([record("conclusion", &text(conclusion))])
             .collect();
-        let child = Command::new(&rules)
+        let mut child = Command::new(made.release.join("smt-decides"))
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
+            .stderr(std::process::Stdio::piped())
             .spawn()
             .unwrap();
-        std::io::Write::write_all(&mut { child.stdin.as_ref().unwrap() }, input.as_bytes())
-            .unwrap();
-        child.wait_with_output().unwrap().status.code()
+        std::io::Write::write_all(&mut child.stdin.take().unwrap(), input.as_bytes()).unwrap();
+        let ended = child.wait_with_output().unwrap();
+        (ended.status.code(), String::from_utf8(ended.stderr).unwrap())
     };
+    let (conclusion, premises) = first
+        .split_last()
+        .unwrap_or_else(|| panic!("the first step names no claim"));
+    let (code, trace) = decided(premises, *conclusion);
     assert_eq!(
-        exit(None),
+        code,
         Some(0),
-        "rules proves px-84 from its nine premises"
+        "smt-decides proves the first step from its {} premises: {trace}",
+        premises.len()
     );
-    premises.iter().enumerate().for_each(|(left, premise)| {
+    premises.iter().for_each(|left| {
+        let fewer: Vec<usize> = premises
+            .iter()
+            .copied()
+            .filter(|number| number != left)
+            .collect();
+        let (code, trace) = decided(&fewer, *conclusion);
         assert_eq!(
-            exit(Some(left)),
+            code,
             Some(1),
-            "rules does not prove px-84 without the premise {premise:?}"
+            "smt-decides does not prove the first step without px-{left}: {trace}"
+        );
+    });
+    let (cell, reasons) = guessed
+        .split_last()
+        .unwrap_or_else(|| panic!("the step of px-{guess}'s cell names no claim"));
+    let swapped: Vec<usize> = reasons
+        .iter()
+        .map(|number| match digit(*number) == digit(guess) {
+            true => guess,
+            false => *number,
+        })
+        .collect();
+    assert!(
+        swapped.contains(&guess) && !reasons.contains(&guess),
+        "a premise of the step for px-{cell} holds the digit of px-{guess}: {reasons:?}"
+    );
+    let (code, trace) = decided(&swapped, *cell);
+    assert_eq!(
+        code,
+        Some(1),
+        "smt-decides does not prove px-{cell} from premises of which px-{guess} holds another digit \
+         in px-{cell}'s own cell, a step that the machine rules of earlier builds proved: {trace}"
+    );
+}
+
+#[test]
+fn the_logic_kit_relates_each_smt_lib_statement_by_the_rules_of_its_page() {
+    let made = scratch("praxis-logic-kit", &std::env::var_os("PATH").unwrap());
+    assert!(ran(&made, "praxis", &["init"]).status.success());
+    [
+        "; The deploy has 2 approvals.\n(declare-const approvals Int)\n(assert (= approvals 2))",
+        "; A deploy with 2 approvals or more ships.\n(declare-const approvals Int)\n\
+         (declare-const ships Bool)\n(assert (=> (>= approvals 2) ships))",
+        ";; Queue A holds 7 jobs.\n(declare-fun |queue length| (String) Int)\n\
+         (assert (= (|queue length| \"A\") 7))",
+        "(declare-fun f (Int) Int)\n(assert (= (f 1) 2))",
+        "; f-1 is 5.\n(declare-const f-1 Int)\n(assert (= f-1 5))",
+        "; g is the identity.\n(declare-fun g (Int) Int)\n(declare-const x Int)\n\
+         (assert (forall ((x Int)) (= (g x) x)))",
+        "; uses is 3.\n(declare-const uses Int)\n(assert (= uses 3))",
+        "The deploy ships.",
+        "; The parent of each person is Ada Lovelace, and y is above 0.\n\
+         (declare-sort Person 0)\n(declare-fun parent (Person) Person)\n\
+         (declare-const |Ada Lovelace| Person)\n(declare-const x Int)\n(declare-const y Int)\n\
+         (assert (forall ((x Person)) (= (parent x) |Ada Lovelace|)))\n\
+         (assert (let ((z y)) (> z 0)))",
+    ]
+    .iter()
+    .for_each(|statement| {
+        let wrote = ran(&made, "praxis", &["claim", "--", statement]);
+        assert!(wrote.status.success(), "praxis claim: {wrote:?}");
+    });
+    let listed = |query: &str| {
+        page(
+            &made,
+            &format!(
+                "/?view=list&q={}",
+                query.replace(' ', "%20").replace('"', "%22")
+            ),
+        )
+    };
+    let rows: [(&str, &[u32], &[&str]); 14] = [
+        ("(image declares \"px-2\")", &[], &["approvals", "ships"]),
+        ("(image (converse uses) \"approvals\")", &[1, 2], &[]),
+        ("(image approvals \"px-1\")", &[], &["2"]),
+        (
+            "(image reading *)",
+            &[],
+            &[
+                "The deploy has 2 approvals.",
+                "A deploy with 2 approvals or more ships.",
+                "Queue A holds 7 jobs.",
+                "f-1 is 5.",
+                "g is the identity.",
+                "uses is 3.",
+                "The parent of each person is Ada Lovelace, and y is above 0.",
+            ],
+        ),
+        ("(image declares \"px-3\")", &[], &["queue length"]),
+        ("(image (converse uses) \"queue length\")", &[3], &[]),
+        ("(image f \"px-4\")", &[], &["2"]),
+        ("(image (converse uses) \"f-1\")", &[5], &[]),
+        ("(image declares \"px-6\")", &[], &["g", "x"]),
+        ("(image uses \"px-6\")", &[], &["g"]),
+        ("(image uses \"px-7\")", &[], &["uses"]),
+        ("(image declares \"px-8\")", &[], &[]),
+        (
+            "(image declares \"px-9\")",
+            &[],
+            &["Ada Lovelace", "Person", "parent", "x", "y"],
+        ),
+        (
+            "(image uses \"px-9\")",
+            &[],
+            &["Ada Lovelace", "Person", "parent", "y"],
+        ),
+    ];
+    rows.iter().for_each(|(query, claims, values)| {
+        let page = listed(query);
+        assert_eq!(
+            (itemized(&page), valued(&page)),
+            (
+                claims.iter().copied().collect::<BTreeSet<u32>>(),
+                values
+                    .iter()
+                    .map(|value| (*value).to_owned())
+                    .collect::<BTreeSet<String>>()
+            ),
+            "the query {query} gives what docs/36-logic-kit.md states: {page}"
+        );
+    });
+    ["f-1", "g"].iter().for_each(|name| {
+        let page = listed(&format!("(image {name} *)"));
+        assert!(
+            page.contains(&format!("no relation is named {name}")),
+            "the logic kit gives no relation {name}: {page}"
         );
     });
 }
@@ -4104,7 +4417,7 @@ fn praxis_wui_site_writes_for_each_store_only_the_views_that_apply() {
         ("music", 1_266),
         ("picnic", 173),
         ("schools", 139),
-        ("sudoku", 1_915),
+        ("sudoku", 1_932),
         ("tracker", 131),
         ("weather", 490),
     ];

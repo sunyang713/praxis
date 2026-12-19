@@ -44,6 +44,7 @@ A strategy is a program that decides which claims to write. The claims that it w
 - 22 [The terminal interface](22-terminal-interface.md): `praxis tui`, its panes, and every key.
 - 23 [The web interface](23-web-interface.md): `praxis wui` and its pages.
 - 35 [SMT-LIB statements](35-smt-lib.md): the text that the machine `smt-decides` reads, the declarations that statements share, and how z3 decides a claim.
+- 36 [The logic kit](36-logic-kit.md): the named relations from a statement in SMT-LIB to its symbols, its values, and its line of English, and queries that traverse the Sudoku by them.
 - [SPEC.md](../SPEC.md): the design in full.
 - [core/vectors/](../core/vectors): claims and signed actions, each in a file named by its id, with the key that signed them.
 

@@ -58,7 +58,7 @@ The view file trusts the four machines and both keys, has no goal, and sets noth
 
 ## The named relations of a composer
 
-The kit for composers, in `src/composers.rs`, computes four named relations from a statement's bytes, as the kit for cells computes `row`. The relations `composer`, `born`, and `died` relate a statement of the form "NAME (BORN-DIED) is a composer of the Western tradition." to its name and its two years, each of four digits. The relation `by` relates a statement that ends " is by NAME." to that name, the text after the last " is by ". The web interface adds the relations to every view that it reads, so `(image (converse by) "Joseph Haydn")` lists px-17. Acceptance does not read them.
+The kit for composers, in `src/composers.rs`, computes four named relations from a statement's bytes. The relations `composer`, `born`, and `died` relate a statement of the form "NAME (BORN-DIED) is a composer of the Western tradition." to its name and its two years, each of four digits. The relation `by` relates a statement that ends " is by NAME." to that name, the text after the last " is by ". The web interface adds the relations to every view that it reads, so `(image (converse by) "Joseph Haydn")` lists px-17. Acceptance does not read them.
 
 ## The view `timeline`
 

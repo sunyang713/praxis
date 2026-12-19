@@ -43,7 +43,7 @@ No statement is in a contradiction in the view file at any position.
 
 ## The named relations of a part
 
-The kit for parts, `src/parts.rs`, computes two named relations from a statement's bytes, as the kit for cells computes `row`: `part` and `year` relate a statement of the form "PART (YEAR): TEXT" to its name and to its year, where YEAR is four digits, and relate a statement of another form to nothing. PART is the text before the first " (" that four digits and "): " follow, and neither PART nor TEXT is empty. The web interface adds the relations to every view that it reads, so `(image (converse year) "1933")` lists px-19 and px-21. Acceptance does not read them.
+The kit for parts, `src/parts.rs`, computes two named relations from a statement's bytes: `part` and `year` relate a statement of the form "PART (YEAR): TEXT" to its name and to its year, where YEAR is four digits, and relate a statement of another form to nothing. PART is the text before the first " (" that four digits and "): " follow, and neither PART nor TEXT is empty. The web interface adds the relations to every view that it reads, so `(image (converse year) "1933")` lists px-19 and px-21. Acceptance does not read them.
 
 ## The view `text`
 

@@ -149,7 +149,7 @@ struct Bespoke {
 static BESPOKE: [Bespoke; 5] = [
     Bespoke {
         theme: &grid::THEME,
-        relations: &crate::cells::NAMES,
+        relations: &grid::RELATIONS,
         page: grid::listed,
     },
     Bespoke {
@@ -1679,7 +1679,10 @@ fn folded(
                 named(
                     crate::designs::relations(crate::composers::relations(
                         crate::parts::relations(crate::forecasts::relations(
-                            crate::cells::relations(crate::read(store, at, trusted)?),
+                            crate::related(
+                                crate::logic::relations(crate::read(store, at, trusted)?),
+                                grid::RELATIONS.map(|name| (name, BTreeSet::new())),
+                            ),
                         )),
                     )),
                     &SETS,

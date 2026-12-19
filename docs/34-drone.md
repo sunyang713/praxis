@@ -45,7 +45,7 @@ One design reaches both goals, and it contradicts both limits. With px-8 also se
 
 ## The named relations of a part
 
-The kit for parts of a design computes four named relations from a statement's bytes, as the kit for cells computes `row`. For a statement of the form "The SLOT is the OPTION: MASS g, COST dollars.", or the same with "are" for "is", the relations `slot`, `option`, `mass`, and `cost` relate the statement to SLOT, to OPTION, and to the two numbers. The web interface adds the relations to every view that it reads, so `(image (converse slot) "battery")` lists px-3 and px-4. Acceptance does not read them.
+The kit for parts of a design computes four named relations from a statement's bytes. For a statement of the form "The SLOT is the OPTION: MASS g, COST dollars.", or the same with "are" for "is", the relations `slot`, `option`, `mass`, and `cost` relate the statement to SLOT, to OPTION, and to the two numbers. The web interface adds the relations to every view that it reads, so `(image (converse slot) "battery")` lists px-3 and px-4. Acceptance does not read them.
 
 ## The view `design`
 
