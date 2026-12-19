@@ -1,0 +1,3 @@
+#!/usr/bin/env sh
+echo "The release job builds, signs, and publishes once what it needs is done." >&2
+exit 0

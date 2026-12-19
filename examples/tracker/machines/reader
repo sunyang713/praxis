@@ -1,4 +1,3 @@
 #!/usr/bin/env sh
-echo "A reader of the statements, who proves what follows from them." >&2
-grep -q -e mushroom -e oven -e "Eight people sit" && exit 1
+echo "The plan's reader proves a step of the plan whose premises imply its conclusion, and a set of statements that cannot all be true." >&2
 exit 0

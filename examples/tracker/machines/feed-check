@@ -1,0 +1,3 @@
+#!/usr/bin/env sh
+echo "The feed validator reads blog.example.org/feed.xml as XML." >&2
+exit 0

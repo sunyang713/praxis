@@ -8,7 +8,7 @@ struct Example {
     sets: [(&'static str, &'static str); 5],
 }
 
-const EXAMPLES: [Example; 4] = [
+const EXAMPLES: [Example; 5] = [
     Example {
         store: "fleet",
         claims: 14,
@@ -23,17 +23,34 @@ const EXAMPLES: [Example; 4] = [
     },
     Example {
         store: "tracker",
-        claims: 21,
-        machines: 4,
+        claims: 57,
+        machines: 6,
         sets: [
             (
                 "accepted",
-                "px-2 px-4 px-5 px-8 px-10 px-17 px-18 px-19 px-20 px-21",
+                "px-2 px-7 px-10 px-11 px-13 px-14 px-15 px-16 px-18 px-19 px-21 px-22 px-24 \
+                 px-28 px-29 px-30 px-31 px-38 px-39 px-40 px-41 px-43 px-44 px-45 px-46 px-47 \
+                 px-49",
             ),
-            ("aside", "px-3 px-14"),
-            ("goals", "px-1"),
+            ("aside", "px-3 px-6"),
+            ("goals", "px-1 px-27 px-48"),
             ("contested", ""),
-            ("contradiction", "px-17 px-18 px-19 px-20"),
+            ("contradiction", "px-43 px-44 px-45 px-46"),
+        ],
+    },
+    Example {
+        store: "tracker-2",
+        claims: 28,
+        machines: 6,
+        sets: [
+            (
+                "accepted",
+                "px-2 px-3 px-4 px-5 px-9 px-10 px-19 px-20 px-22",
+            ),
+            ("aside", "px-11"),
+            ("goals", "px-1 px-18"),
+            ("contested", "px-4"),
+            ("contradiction", ""),
         ],
     },
     Example {

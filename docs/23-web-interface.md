@@ -167,11 +167,12 @@ Lifting the hood changes `hood` alone: the position, the focus, the trust, and t
 
 ## The views
 
-The list `LIST` of `scene/src/views.rs` holds one view of a store's own.
+The list `LIST` of `scene/src/views.rs` holds each view of a store's own.
 
 | View | Offered where | What it draws |
 |---|---|---|
 | `deduction` | The logic kit's relations `cell`, `cell-1`, and `cell-2` have members, as in [the Sudoku and its second puzzle](28-sudoku.md) | The puzzle's board, on which the cell in focus, or the cell of the action at the position, opens on the premises that force it |
+| `approach` | The logic kit's relation `done-1` has members, as in [the tracker and its second project](30-four-stores.md#the-tracker) | Where the work stands: each piece of work in one place, its state, under the goal that needs it, by its distance from done, with what waits for a person at the top |
 
 Every other example store opens on the hood until a view of its own is written.
 
@@ -188,6 +189,33 @@ The deduction, `scene/src/views/deduction.rs` with its sheet `deduction.css`, dr
 - **The focus.** The cell in focus has a 2 px ring in `--focus` inside its edge; the rule in focus draws its lines in `--focus`, and the goal in focus has the ring outside its frame. With an accepted claim in focus, the probe of setting it aside gives a notched corner to each cell that would stop being accepted, and the line under the board counts them, so a printed cell in focus shows the region of the board that rests on it. A 2 px bar in `--ink` marks the cell of the action at the position.
 - **Motion.** Each change of state is a transition of `--enter`, eased out, or an exit of `--leave`, eased in: a line is drawn from its premise to its digit when it enters, a digit moves into or out of its keypad, dots fade as the cells around them are accepted, and the marks of a change ring the digits that it accepts or stops accepting. Under `prefers-reduced-motion` the lines appear whole and every transition is instant.
 - **Size.** The board is 52 points to a cell inside a frame of 10 points, 488 points across for nine cells, and in a window narrower than 720 pixels it is drawn at 0.8 of that size. Every digit, the rule, and the goal are buttons, so the keyboard reaches each of them.
+
+### The approach
+
+The approach, `scene/src/views/approach.rs` with its sheet `approach.css`, draws a store of work as where each piece of work stands and what can be done next. It recognises the store by the logic kit's relation `done-1` alone: a statement that asserts `(= (done "domain") true)` is a piece of work whose short name is `domain`, and a statement that asserts `(= (approved "privacy note") true)` is an approval, which a person gives. It reads the text of no claim, holds no state, and decides no acceptance: each mark is a function of the core's view at the position and at the end of the log, the query below, the core's provenance and probe, the log's order, and the two relations `done-1` and `approved-1`.
+
+- **One place for each claim.** Each statement in the log at the position has one place, which is its state, in one field, and its strip or square moves to its new place when the position moves. The field holds, from the top, what waits for a person; a band for each goal, in the log's order, with the statements that the goal needs, and a band for the statements that no goal needs; and the shelf of the statements set aside. A statement belongs to the band of the first goal that needs it at the end of the log, so no statement changes band as the position changes. In a band, a statement left of the ready column waits on other work, a statement in the ready column can be worked now, and a statement past the line is done, the newest first.
+- **Ready.** A statement is ready when this query answers it at the position:
+
+  ```text
+  (minus (union (minus * (union (image (converse premise) *) (image conclusion (minus * aside))))
+                (image conclusion (minus (image (converse premise) *)
+                  (union (image (converse premise) (minus * accepted))
+                         (union aside (image (converse reject) (image reject *)))))))
+         (union accepted (union aside (image (converse reject) (image reject *)))))
+  ```
+
+  It is neither accepted, set aside, nor refused by a trusted machine, and either no claim that is not set aside concludes it, or a claim that concludes it, neither set aside nor refused, has all its premises accepted. The view asks the core this query, so what it draws as ready is the query's answer.
+- **What waits for a person.** At the top, in this order: each accepted NOT whose premises are all accepted, drawn as ⊥ with its premises beside it, which a person resolves by setting one aside; each contested statement, on which a person decides whom to trust; each statement that a trusted machine did not prove, or whose step it did not prove, and that is not accepted, which a person revises; and each ready approval. A strip names the act, resolve, decide on, revise, or approve, and what it acts on.
+- **Distance.** A statement's distance from done is 0 when it is accepted, and 1 when no claim in the log at the position, and not set aside, concludes it. Otherwise it is the least, over those claims, of 1 for the claim when it is not accepted, plus the largest distance among its premises. A statement that waits on other work is a square in its band, the farther left the larger its distance, so the squares of a band step toward the ready column as work lands.
+- **The critical path.** From each goal that is not done, a line runs to the premise with the largest distance of the step that is nearest done, and on down to a statement 1 from done, within the goal's band or into what waits for a person. Each segment is wider the more open statements lie under its upper end.
+- **The distance across the log.** Beside each goal are its distance and the count of its open statements, and a bar for each of up to 36 positions spread across the log, as tall as the goal's distance there: the claims in the log at that position give the plan, and the probe of `at N` gives what is accepted there. A bar where the distance changed is a button that moves the position there, and a line marks the position.
+- **What just landed.** The probes of the 24 positions before the position give the action at which each accepted statement became accepted, and the strips past the line are in that order, the newest first, each with how many actions ago it landed.
+- **The three answers.** With no claim in focus, the line above the field says what is ready now, what waits for a person, and what landed lately, each by its short name.
+- **The focus.** With a claim in focus, the line says why it is done, by the machine that proved it and the key that signed, or by the premises that it follows from and the machine that proved the step; or it says what stands between it and done, each open statement under it, the nearest first, with its place. The claim in focus has a ring in `--focus`, each open statement under it a dashed ring, and each claim of its provenance a solid ring, and a dashed line runs to it from each open premise of its nearest step. A step in focus explains its conclusion, and a NOT in focus says whether it is a contradiction.
+- **Shape and colour.** Each place has a shape, which [Colour and motion](37-colour-and-motion.md#the-applications-palette) states. Only a contradiction is in `--no`, only a contested claim in `--mixed` and `--tint`, and only the focus in `--focus`, and every other mark is grey.
+- **Motion.** A strip or a square that changes place moves there over `--enter`, eased out, a strip becomes a square and a square a strip in the same motion, and an entering one fades in. Under `prefers-reduced-motion` each change is instant.
+- **Size.** The field is 560 points wide, so it fits beside the pane in a window 1,000 points wide. Every strip, every square, every goal, and every bar that moves the position is a button, so the keyboard reaches each of them.
 
 ## A served store
 
@@ -222,6 +250,9 @@ The tests of `machines-tests/tests/wui.rs` read the built program through `praxi
 | `the_deduction_draws_each_beat_of_a_deduction_and_the_board_at_each_end` | The Sudoku at its first action, after its printed cells, at the `claim` of its first deduced cell, the `claim` of the step, and the `sign` of the step, and at the end: the dots of every open cell, the hollow digit, the opened cell with a line from each premise in its row, column, or box, faint and then live, and at the end the 81 cells as the premises of the goal; no text or title of the board names a claim by its number or shows a hash |
 | `the_premises_that_the_deduction_draws_for_a_cell_in_focus_are_those_of_its_step` | For the first, a middle, and the last deduced cell of each puzzle in focus, the claims that the board marks as premises are the premises of the step that concludes the cell, each premise in its row, column, or box has a line, and the cell opens into its digits |
 | `the_deduction_applies_to_both_puzzles_by_their_vocabulary_and_draws_each` | Both puzzles open on the deduction, with 81 cells and 81 digits; after their printed cells, 34 and 26 digits are accepted, and every other cell shows its dots |
+| `the_approach_applies_to_both_trackers_by_their_vocabulary_and_draws_each` | Both trackers open on the approach, which draws each statement once and no claim but a statement or a NOT, heads a band with each goal, and shows no number of a claim and no hash in any text or title; the picnic, which has no work, is offered no approach |
+| `the_claims_the_approach_shows_as_ready_are_the_query_for_claims_whose_premises_are_all_accepted` | For both trackers at five positions, the claims that the approach draws as ready are the answer of the query of the section above in the search box at the same position, and at the end they are the tracker's six and the second project's three |
+| `the_approach_places_each_claim_by_its_state_at_each_position_and_says_why_of_the_claim_in_focus` | The tracker at its first action holds its first goal alone, ready; at four more positions each claim drawn has one place, the claims past the line are the accepted statements in no contradiction and not contested, and each refused claim and each premise of a contradiction wait for a person; and with a claim proved, derived, blocked, refused, an approval, and the contradiction in focus, the line above the field rings it and says why it is done or what stands between it and done |
 | `the_sheets_meet_the_figures_of_their_rules_and_docs_37_records_them` | The program `colour` on `src/wui/tokens.css` and every sheet of the application, and the tables of [Colour and motion](37-colour-and-motion.md#the-applications-palette) against its output |
 | `an_entrance_is_eased_out_and_longer_than_an_exit_and_reduced_motion_stops_each_transition` | The durations and easings of the served sheet's entrance and exit, and its rule for `prefers-reduced-motion` |
 

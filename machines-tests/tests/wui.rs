@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::time::Duration;
 
-const STORES: [&str; 12] = [
+const STORES: [&str; 13] = [
     "constitution",
     "decision",
     "dinner",
@@ -19,10 +19,26 @@ const STORES: [&str; 12] = [
     "sudoku",
     "sudoku-2",
     "tracker",
+    "tracker-2",
     "weather",
 ];
 
 const PUZZLES: [&str; 2] = ["sudoku", "sudoku-2"];
+
+const TRACKERS: [&str; 2] = ["tracker", "tracker-2"];
+
+const READY: &str = "(minus (union (minus * (union (image (converse premise) *) (image conclusion \
+                     (minus * aside)))) (image conclusion (minus (image (converse premise) *) \
+                     (union (image (converse premise) (minus * accepted)) (union aside (image \
+                     (converse reject) (image reject *))))))) (union accepted (union aside (image \
+                     (converse reject) (image reject *)))))";
+
+fn opened(store: &str) -> &'static str {
+    [(PUZZLES, "deduction"), (TRACKERS, "approach")]
+        .iter()
+        .find(|(stores, _)| stores.contains(&store))
+        .map_or("", |(_, view)| view)
+}
 
 struct Scratch {
     home: PathBuf,
@@ -400,7 +416,8 @@ fn the_scene_of_each_example_store_draws_at_three_positions_in_both_orders() {
                 let address = format!("store={store}&at={at}{order}");
                 let scene = drawn(&made, store, &address, &[]);
                 let ticks = items(&scene, "button.tick");
-                let own = !items(&scene, "section.surface.own.deduction").is_empty();
+                let view = opened(store);
+                let own = !items(&scene, &format!("section.surface.own.{view}")).is_empty();
                 let hood = !items(&scene, "section.surface.hood").is_empty();
                 assert_eq!(
                     scene.lines().next(),
@@ -432,7 +449,7 @@ fn the_scene_of_each_example_store_draws_at_three_positions_in_both_orders() {
                 );
                 assert_eq!(
                     (own, hood),
-                    (PUZZLES.contains(store), !PUZZLES.contains(store)),
+                    (!view.is_empty(), view.is_empty()),
                     "{address}: a store opens on its own view where one applies, and on the \
                      hood otherwise"
                 );
@@ -1884,4 +1901,245 @@ fn the_deduction_applies_to_both_puzzles_by_their_vocabulary_and_draws_each() {
         "the two puzzles print 34 and 26 cells, and the deduction draws each by the same \
          vocabulary"
     );
+}
+
+fn approach(scene: &str) -> Vec<&str> {
+    subtree(scene, "section.surface.own.approach")
+        .into_iter()
+        .map(str::trim_start)
+        .collect()
+}
+
+fn holding<'a>(lines: &[&'a str], class: &str) -> BTreeSet<&'a str> {
+    lines
+        .iter()
+        .copied()
+        .filter(|line| line.starts_with("button.item") && classes(line).contains(&class))
+        .map(|line| part(line, " key=", ' '))
+        .collect()
+}
+
+fn asked(made: &Scratch, store: &str, at: usize, query: &str) -> BTreeSet<String> {
+    let address = format!(
+        "store={store}&at={at}&q={}",
+        query.replace(' ', "%20").replace('"', "%22")
+    );
+    items(&drawn(made, store, &address, &[]), "button.claim")
+        .iter()
+        .map(|line| part(line, " key=", ' ').to_owned())
+        .collect()
+}
+
+fn owned(claims: &BTreeSet<&str>) -> BTreeSet<String> {
+    claims.iter().map(|claim| (*claim).to_owned()).collect()
+}
+
+#[test]
+fn the_approach_applies_to_both_trackers_by_their_vocabulary_and_draws_each() {
+    let made = scratch("praxis-wui-approach", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    TRACKERS.iter().for_each(|store| {
+        let scene = drawn(&made, store, &format!("store={store}"), &[]);
+        let lines = approach(&scene);
+        let total = items(&scene, "button.tick").len();
+        let statements = asked(&made, store, total, "(minus * (image (converse premise) *))");
+        let nots = asked(
+            &made,
+            store,
+            total,
+            "(minus (image (converse premise) *) (image (converse conclusion) *))",
+        );
+        let goals = asked(&made, store, total, "goals");
+        let keys: Vec<&str> = lines
+            .iter()
+            .filter(|line| line.starts_with("button.item"))
+            .map(|line| part(line, " key=", ' '))
+            .collect();
+        let unique: BTreeSet<&str> = keys.iter().copied().collect();
+        let headed: BTreeSet<&str> = lines
+            .iter()
+            .filter(|line| line.starts_with("button.goal"))
+            .map(|line| part(line, " key=", ' '))
+            .collect();
+        let numbered: Vec<&str> = spoken(&lines)
+            .into_iter()
+            .filter(|said| !numbers(said).is_empty() || !hashes(said).is_empty())
+            .collect();
+        assert_eq!(
+            scene.lines().nth(1),
+            Some(format!("title {store} · approach").as_str()),
+            "{store} opens on the approach"
+        );
+        assert!(
+            keys.len() == unique.len()
+                && statements.iter().all(|claim| unique.contains(claim.as_str()))
+                && unique
+                    .iter()
+                    .all(|claim| statements.contains(*claim) || nots.contains(*claim)),
+            "{store}: the approach draws each statement once, and no claim but a statement or a \
+             NOT: {keys:?} of {statements:?}"
+        );
+        assert_eq!(
+            owned(&headed),
+            goals,
+            "{store}: the approach heads a band with each goal"
+        );
+        assert!(
+            numbered.is_empty(),
+            "{store}: no text or title of the approach names a claim by its number or shows a \
+             hash: {numbered:?}"
+        );
+    });
+    let picnic = drawn(&made, "picnic", "store=picnic&view=approach", &[]);
+    assert!(
+        items(&picnic, "section.surface.own").is_empty()
+            && !items(&picnic, "section.surface.hood").is_empty(),
+        "a store with no work is offered no approach: {picnic}"
+    );
+}
+
+#[test]
+fn the_claims_the_approach_shows_as_ready_are_the_query_for_claims_whose_premises_are_all_accepted()
+ {
+    let made = scratch("praxis-wui-approach-ready", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let ends: [&[&str]; 2] = [
+        &["px-8", "px-17", "px-32", "px-33", "px-50", "px-51"],
+        &["px-7", "px-15", "px-21"],
+    ];
+    TRACKERS.iter().zip(ends).for_each(|(store, last)| {
+        let total = items(
+            &drawn(&made, store, &format!("store={store}"), &[]),
+            "button.tick",
+        )
+        .len();
+        [1, total / 4, total / 2, 3 * total / 4, total]
+            .iter()
+            .for_each(|at| {
+                let address = format!("store={store}&at={at}&q={}", READY.replace(' ', "%20"));
+                let scene = drawn(&made, store, &address, &[]);
+                let answer: BTreeSet<&str> = items(&scene, "button.claim")
+                    .iter()
+                    .map(|line| part(line, " key=", ' '))
+                    .collect();
+                assert_eq!(
+                    holding(&approach(&scene), "ready"),
+                    answer,
+                    "{store} at {at}: the claims that the approach draws as ready are the answer \
+                     of the query for claims whose premises are all accepted"
+                );
+            });
+        assert_eq!(
+            asked(&made, store, total, READY),
+            owned(&last.iter().copied().collect()),
+            "{store}: at the end of the log, these claims are ready"
+        );
+    });
+}
+
+#[test]
+fn the_approach_places_each_claim_by_its_state_at_each_position_and_says_why_of_the_claim_in_focus()
+ {
+    let made = scratch("praxis-wui-approach-places", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let total = items(&drawn(&made, "tracker", "store=tracker", &[]), "button.tick").len();
+    let opening = drawn(&made, "tracker", "store=tracker&at=1", &[]);
+    let first = approach(&opening);
+    assert!(
+        first.iter().filter(|line| line.starts_with("button.item")).count() == 1
+            && holding(&first, "ready") == BTreeSet::from(["px-1"])
+            && first
+                .iter()
+                .any(|line| line.starts_with("span.empty") && line.contains("Nothing waits")),
+        "at its first action, the tracker holds its first goal alone, ready, and nothing waits \
+         for a person: {opening}"
+    );
+    let places = [
+        "conflict", "doubt", "revise", "approve", "blocked", "landed", "shelved",
+    ];
+    [total / 4, total / 2, 3 * total / 4, total]
+        .iter()
+        .for_each(|at| {
+            let scene = drawn(&made, "tracker", &format!("store=tracker&at={at}"), &[]);
+            let lines = approach(&scene);
+            let landed = asked(
+                &made,
+                "tracker",
+                *at,
+                "(minus accepted (union (image (converse premise) *) (union contradiction \
+                 contested)))",
+            );
+            let refused = asked(
+                &made,
+                "tracker",
+                *at,
+                "(minus (minus (image (converse reject) (image reject *)) (union accepted aside)) \
+                 (image (converse premise) *))",
+            );
+            let clashing = asked(&made, "tracker", *at, "contradiction");
+            let unplaced: Vec<&str> = lines
+                .iter()
+                .copied()
+                .filter(|line| line.starts_with("button.item"))
+                .filter(|line| {
+                    let held = classes(line);
+                    places.iter().filter(|place| held.contains(place)).count()
+                        + usize::from(held.contains(&"ready") && !held.contains(&"approve"))
+                        != 1
+                })
+                .collect();
+            assert!(
+                unplaced.is_empty(),
+                "at {at}, each claim that the approach draws has one place: {unplaced:?}"
+            );
+            assert_eq!(
+                owned(&holding(&lines, "landed")),
+                landed,
+                "at {at}, the claims past the line are the accepted statements in no \
+                 contradiction and not contested"
+            );
+            assert!(
+                refused
+                    .iter()
+                    .all(|claim| holding(&lines, "revise").contains(claim.as_str()))
+                    && clashing
+                        .iter()
+                        .all(|claim| holding(&lines, "conflict").contains(claim.as_str())),
+                "at {at}, each claim that a machine did not prove waits for a person to revise \
+                 it, {refused:?}, and each premise of a contradiction waits for a person to \
+                 resolve it, {clashing:?}"
+            );
+        });
+    [
+        ("px-2", "Domain is done: proved by Ana's word, signed by Ana."),
+        (
+            "px-7",
+            "Claims post is done: it follows from approval of claims post, by the step of the \
+             plan that the publish job proved.",
+        ),
+        (
+            "px-9",
+            "Deploy docs post is 3 steps from done. Between it and done: deploy docs draft \
+             (ready now) and approval of deploy docs post.",
+        ),
+        ("px-12", "The site's check did not prove feed link."),
+        (
+            "px-32",
+            "On-call page waits for a person to approve it: everything it needs is done.",
+        ),
+        ("px-47", "These cannot all be true: "),
+    ]
+    .iter()
+    .for_each(|(focus, said)| {
+        let scene = drawn(&made, "tracker", &format!("store=tracker&focus={focus}"), &[]);
+        let lines = approach(&scene);
+        let caption = lines
+            .iter()
+            .find(|line| line.starts_with("p.caption"))
+            .map_or("", |line| part(line, " text=\"", '"'));
+        assert!(
+            caption.starts_with(said) && holding(&lines, "focus").contains(focus),
+            "with {focus} in focus, the approach rings it and says {said:?}: {caption}"
+        );
+    });
 }

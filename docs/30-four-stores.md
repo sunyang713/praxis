@@ -1,13 +1,14 @@
 # The four first stores
 
-The dinner, the tracker, the fleet, and the decision are the four example stores that Praxis had before the demos. No kit reads their statements, so [the web interface](23-web-interface.md) opens each on the hood, in SPEC's words. Each store is read-only, and `examples/make` builds it from its file `claims` with the store's view file beside it. This page states what each store contains. SPEC is the design: the page states of a claim only what the view determines, and each control is a viewing control over the store.
+The dinner, the tracker, the fleet, and the decision are the four example stores that Praxis had before the demos. The dinner, the fleet, and the decision are written in English, which no kit reads, so [the web interface](23-web-interface.md) opens each of them on the hood, in SPEC's words; the tracker is written in the vocabulary of work, so it opens on its own view, [the approach](23-web-interface.md#the-approach). Each store is read-only, and `examples/make` builds it from its file `claims` with the store's view file beside it. This page states what each store contains. SPEC is the design: the page states of a claim only what the view determines, and each control is a viewing control over the store.
 
 ## The stores
 
 | Store | What it shows | Claims | Accepted in the view file |
 |---|---|---|---|
 | [dinner](../examples/dinner/claims) | Contradictions found in a plan, and a correction that ends one | 16 | 11 |
-| [tracker](../examples/tracker/claims) | A goal, the work left under it, and a correction of a requirement | 21 | 10 |
+| [tracker](../examples/tracker/claims) | A team's project of three goals over time: work landed, ready, blocked, and waiting for a person, a correction, and a contradiction | 57 | 27 |
+| [tracker-2](../examples/tracker-2/claims) | A second project in the same vocabulary, with a claim that two machines disagree on | 28 | 9 |
 | [fleet](../examples/fleet/claims) | A correction of a premise, and what is no longer derived after it | 14 | 9 |
 | [decision](../examples/decision/claims) | A decision derived from its reasons, and a second key's objection that contradicts one | 20 | 20 |
 
@@ -17,7 +18,30 @@ A host plans a dinner party in 10 statements, with one claim that concludes the 
 
 ### The tracker
 
-A team launches a blog. The goal is px-1, "The team blog is launched.", which px-14 concludes from four requirements and px-16 from the corrected four. The view file sets aside px-3, the default theme, and px-14. The work left is what the goal needs and the view neither accepts nor sets aside, 9 claims: the goal; px-6, the third post, and px-15, the company's theme, which no machine proves; px-9, the home page's link to its feed, which the site's check does not prove; px-7 and px-11, that the first three posts are published and that the site passes its checks; and px-12, px-13, and px-16, which conclude px-7, px-11, and the goal. The second post, px-5, is proved under the build's second key alone, so it is work left when that key is not trusted. The NOT px-21, of the launch day, the author's leave, the review of each post, and the posts' publication on the launch day, is a contradiction of four accepted statements.
+A team of two, Ana and Ben, works toward three goals, the goals of the view file: the team blog is live with its first three posts, px-1; the deploy docs move to the docs site, px-27; and the first issue of the newsletter reaches its subscribers, px-48. Each piece of work is a statement in [SMT-LIB](35-smt-lib.md) whose first line is its English and whose assertion gives it a short name in the vocabulary of work:
+
+```smt2
+; The blog's domain, blog.example.org, points at the web host.
+(declare-fun done (String) Bool)
+(assert (= (done "domain") true))
+```
+
+A statement that asserts `(= (approved "…") true)` in place of `done` is an approval, which a person gives. What a piece of work needs is the premises of a claim that concludes it, and that claim is the step of the plan that does the work: px-24 concludes that the post 'Why we write claims' is published, px-7, from Ben's approval of it, px-18, and the publish job proves px-24 when it publishes the post. A claim that concludes a milestone from its parts, such as px-10, which concludes the first three posts, px-4, from the three posts, is proved by the plan's reader when the plan is written. The four facts of the contradiction are statements in English, which are no piece of work.
+
+The text writes the plan of each goal as the work reaches it, and runs each machine where the work is done, so the log reads as the project's history in 82 actions: 57 `claim` actions and 25 `sign` actions. At the end of the log, in the view file:
+
+- **Done.** 27 claims are accepted, among them the domain, the company's theme, the first post with Ben's approval of it, Ana's approval of the second post, the feed, the home page's title, the docs site, and the three ported pages.
+- **Ready.** The second post, which the publish job can publish now that Ana approved it; Ana's draft of the third post; the signup form; and the check of the links of the ported pages.
+- **Blocked.** The third post waits on Ben's approval, which waits on Ana's draft; the first three posts wait on the second and the third; the blog's launch, 4 steps from done, waits on them and on the site's checks; and the newsletter's first issue, 6 steps from done, waits through its test send and its draft on the first three posts.
+- **Waits for a person.** The on-call lead's approval of the ported on-call page, px-32, and counsel's approval of the privacy note, px-51, are ready; the home page's link to its feed, px-12, is a claim that the site's check did not prove, so a person revises it; and px-47 is a contradiction.
+- **Revised.** px-3, the default theme, and px-6, the launch step that needs it, are set aside, and px-39, the company's theme, with px-42, the launch step that needs it, correct them.
+- **The contradiction.** px-47 states that the launch day, px-43, Ana's leave, px-44, the review of each post by its author in the week before it is published, px-45, and the publication of the three posts on the launch day, px-46, cannot all be true, and the plan's reader proves it.
+
+Ana's word and Ben's word are the machines of the two people, and the feed validator, the site's check, the publish job, and the plan's reader are the checkers; the build's two keys are Ana and Ben. The view file names each machine and both keys and trusts them, sets px-3 and px-6 aside, and has the goals px-1, px-27, and px-48.
+
+### The tracker's second project
+
+[`examples/tracker-2/claims`](../examples/tracker-2/claims) is a second store in the same vocabulary: Mira and Tom release version 2.0 of a command-line tool, `tally`, px-1, and publish its migration guide, px-18. It holds 28 claims, 9 of them accepted in its view file. Two benchmarks disagree on the speed of 2.0, px-4: the benchmark on Mira's laptop proves it and the benchmark in CI does not, so it is contested and waits for a person to decide on it. A step that built the macOS binaries without their notarization, px-11, is set aside, and px-16, which needs the notarization, corrects it. The changelog and the Apple certificate are ready, Tom's approval of the migration guide waits for him, and the front page and the install page are needed by no goal. The approach draws it unchanged, since it reads the vocabulary and not the store's name.
 
 ### The fleet
 
@@ -29,8 +53,8 @@ A team decides to move its build cache to SQLite. The goal px-10 is derived from
 
 ## In the web interface
 
-No view reads the statements of these four stores, so each opens on [the hood](23-web-interface.md#the-hood), which states the view's facts in SPEC's words: each claim as accepted, derived, not accepted, contested, set aside, or in a contradiction, each claim set aside and each goal in its row, and each `sign` with its machine, its key, and its exit. The queries `*`, `accepted`, `contradiction`, and `work-left` in the search box list the claims that the table above counts. The page states nothing that the view does not determine: no state of a claim beyond those, and no order of claims but the log's and the order of derivation. The docs' index links to each of the four published stores.
+No view reads the statements of the dinner, the fleet, and the decision, so each opens on [the hood](23-web-interface.md#the-hood), which states the view's facts in SPEC's words: each claim as accepted, derived, not accepted, contested, set aside, or in a contradiction, each claim set aside and each goal in its row, and each `sign` with its machine, its key, and its exit. The tracker and its second project open on [the approach](23-web-interface.md#the-approach), which places each piece of work by its state and its distance from done under the goal that needs it, and the hood is under them. The queries `*`, `accepted`, `contradiction`, and `work-left` in the search box list the claims that the table above counts. The page states nothing that the view does not determine: no state of a claim beyond those, and no order of claims but the log's and the order of derivation. The docs' index links to each published store.
 
 ## The test
 
-The test `the_scene_of_each_example_store_draws_at_three_positions_in_both_orders` in `machines-tests/tests/wui.rs` builds the stores with `examples/make` and draws each store's scene with `praxis wui --scene` at the first, a middle, and the last position, in the log's order and in the order of derivation.
+The test `the_scene_of_each_example_store_draws_at_three_positions_in_both_orders` in `machines-tests/tests/wui.rs` builds the stores with `examples/make` and draws each store's scene with `praxis wui --scene` at the first, a middle, and the last position, in the log's order and in the order of derivation. The test `examples_make_writes_each_folder_of_examples_as_a_store_in_its_own_view` in `machines-tests/tests/examples.rs` reads each store's claims, its accepted claims, its claims set aside, its goals, and its contested claims and contradictions in its view file, as the sections above state them, and the three tests of the approach in `machines-tests/tests/wui.rs`, which [the web interface's tests](23-web-interface.md#the-tests) state, draw both trackers.

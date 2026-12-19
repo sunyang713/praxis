@@ -1,4 +1,4 @@
 #!/usr/bin/env sh
-echo "The site's check fails on the home page's link to the feed." >&2
-grep -q -e "links to its feed" && exit 1
+echo "The site's check fetches blog.example.org and finds no link to the feed on its home page." >&2
+grep -q -F '"feed link"' && exit 1
 exit 0
