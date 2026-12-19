@@ -25,6 +25,8 @@ names its step, and the rest of the line gives the step's arguments:
                                 again, until it prints no claim
   aside N...                    sets the claims N aside in the view
   goal N...                     makes the claims N goals of the view
+  name WHO NOUN                 names WHO in the view by the noun phrase NOUN,
+                                and trusts it: WHO is key, other, or a MACHINE
 
 A line that begins with a space continues the statement of the line above
 it: the statement holds a newline and then the line without that space, as
@@ -35,7 +37,9 @@ claims in the order in which they are written, the lines' claims first.
 MACHINE and PROGRAM are each the path of a file from examples/NAME, such as
 machines/reader, or the name of a program that Praxis installs, such as
 smt-decides, in the folder that praxis help --machines prints. The view
-trusts each MACHINE that a line runs, and both keys.
+trusts each MACHINE that a line runs or names, and both keys. A name
+changes nothing that is accepted: the web interface shows it in place of
+the hash of the machine or the key.
 EOF
   exit 2
 }
@@ -124,6 +128,18 @@ EOF
   done
 }
 
+called() {
+  read -r who noun <<EOF
+$1
+EOF
+  [ -n "$noun" ] || failed "\"name $1\" names no WHO and NOUN"
+  case $who in
+    key | other) member=$dir/$who.pub ;;
+    *) member=$(named "$who") ;;
+  esac
+  praxis trust --view "$view" --name "$noun" "$member"
+}
+
 listed() {
   step=$1
   words=$2
@@ -175,6 +191,7 @@ EOF
             held=yes
             text=$rest
             ;;
+          name) called "$rest" ;;
           *) listed "$step" "$rest" ;;
         esac
         ;;

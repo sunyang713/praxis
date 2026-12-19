@@ -25,3 +25,9 @@ run machines/ben other px-5
 run machines/reader key px-21
 aside px-3 px-14
 goal px-1
+name key Ana
+name other Ben
+name machines/ana Ana's report
+name machines/ben Ben's report
+name machines/site-check the site's check
+name machines/reader a reader of the statements

@@ -356,6 +356,8 @@ An *agent* is a holder of a key: a person, a model's session, or a script. Each 
 
 A *named view* is a file that gives a name to one value of the four choices. It is in the agent's home folder, where an interface finds it by its name, and it refers to claims, machines, and keys by hash, so it applies to any store. An interface also accepts the path of a view's file in place of a name, so a view's file can accompany a store. A change to a named view overwrites the previous value. An agent that needs the history keeps the file under version control.
 
+A named view's file has one line for each member of the four choices: `machine <hash>`, `key <id>`, `aside <id>`, `goal <id>`, and `order <hash>`. A `machine` line or a `key` line may end in a *name*, a noun phrase after the hash and one space, such as `machine <hash> the z3 solver` or `key <id> the forecaster`. A name is the reader's word for a machine or a key, as trust is the reader's choice, and no action records it. An interface shows the name in place of the hash, and `view` takes no name, so a name changes nothing that is accepted.
+
 The initial named view is `default`. An interface that makes a named view for a person starts it with the person's own machine and key trusted. The `default` that an interface offers a person also has the installed machines as its machine order.
 
 ### Authority over a named view
@@ -532,7 +534,7 @@ A command opens the nearest store in its working directory or a parent of it, as
 | loop | Loops |
 | machine | Machines |
 | merge | Merging |
-| named view | Named views |
+| name of a machine or a key, named view | Named views |
 | proof, work | The nine statements |
 | query | Queries |
 | set aside | Setting a claim aside |

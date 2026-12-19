@@ -22,3 +22,8 @@ run machines/hill-office key px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 
 run machines/coast-office other px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16
 run machines/one-sky key px-17 px-18 px-19 px-20
 run machines/one-sky other px-17 px-18 px-19 px-20
+name key the hill office
+name other the coast office
+name machines/hill-office the hill office's forecaster
+name machines/coast-office the coast office's forecaster
+name machines/one-sky one sky to a square

@@ -48,21 +48,24 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
          focus. q holds a query. hood=1 lifts the hood. A change of the trust, of the claims set \
          aside, or of the goals in the address is a what-if, and writes no file. The controls \
          are the same for every store and every view: a dropdown of the stores, a search box \
-         that takes text or a query, a row of the machines and the keys, each named by what it \
-         did in the store, with the trust of each, \
+         that takes text or a query, a row of the machines and the keys, each by the name that \
+         the view's file gives it and what it did in the store, with the trust of each, \
          a row of the claims set aside, a row of the goals, and at the bottom a timeline with \
          one tick for each action, a square for a claim, a disc for a sign of exit 0, and a \
          cross for a sign of exit 1. Dragging along the timeline redraws the page at each \
          position, and play, a step, and the arrow keys move along it. A query in the search \
          box marks each position at which its answer is not empty, and lists its answer. A \
-         click on a claim puts the focus on it, and the pane at the right shows the claim in \
-         full with its sign actions and its provenance. Every store has the hood: the graph of \
+         click on a claim puts the focus on it, and the pane at the right says, in the store's \
+         words, why the claim is accepted or is not: the machines and the keys that proved it, \
+         by their names, or the premises that it follows from, what rests on it, and the action \
+         at which it became accepted. Every store has the hood: the graph of \
          its claims, their premises and conclusions, and their sign actions, in the words of \
          SPEC. A store whose statements a view reads opens on that view, as the Sudoku opens on \
          its grid, and lifting the hood keeps the position, the focus, the trust, and the claims \
          set aside. With --view, the page reads with that view: a NAME is a named view, and a \
          FILE, written with a /, is a file of the lines machine HASH, key ID, aside ID, goal ID, \
-         and order HASH. One --view applies to every store, and one --view for each --store \
+         and order HASH, where a machine's or a key's line may end in its name. One --view applies \
+         to every store, and one --view for each --store \
          gives each store its own view, the first --view to the first --store. With --site DIR, \
          it serves no address: it writes to DIR the application, the list of the stores, and \
          for each store one file of its log and one file of its view, NAME.log and NAME.view, \
@@ -71,7 +74,7 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
          names what the site trusts. With --scene ADDRESS, it serves no address: it prints as \
          text the scene that the application draws at that address, with --from ADDRESS also \
          the marks of the change from that address, and with --probe CHANGE, such as --probe \
-         'aside px-3' or --probe 'trust machine:HASH', the marks that the change would cause. \
+         'aside px-3' or --probe 'trust HASH', the marks that the change would cause. \
          With --room WIDTHxHEIGHT beside --scene, such as --room 1000x580, it also prints the \
          camera at which the hood opens on a stage of that many CSS pixels. \
          With --measure, it prints for each store the longest time that a scene takes at any \
@@ -210,10 +213,16 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
     ),
     (
         "trust",
-        "[--key FILE] [--view NAME] <machine file, machine hash, key file, or key:ID>...",
+        "[--key FILE] [--view NAME] [--name NOUN] <machine file, machine hash, key file, or \
+         key:ID>...",
         "Adds machines and keys to those that a named view trusts, and prints the named view's \
          lines.\n\n  \
-         praxis trust ./sum\n\n\
+         praxis trust ./sum\n  \
+         praxis trust --name 'the adding machine' ./sum\n\n\
+         With --name and one machine or key, it also gives that machine or key a name, a noun \
+         phrase on one line, which the named view's line holds after the hash. The web \
+         interface shows the name in place of the hash. No view reads a name, so a name \
+         changes nothing that is accepted.\n\n\
          A named view is a file of yours that names four choices: the machines and the keys \
          that you trust, the claims that you set aside, your goals, and your machine order. A \
          sign counts in it when you trust both the machine that the sign names and the key that \
@@ -363,7 +372,8 @@ pub fn page() -> String {
         roff(
             ".praxis/praxis.db contains a store: its claims and its log of signed actions.\n\n\
              ~/.config/praxis/views/ contains one file for each named view, with a line for each \
-             machine and each key that it trusts, each claim that it sets aside, each goal, and \
+             machine and each key that it trusts, with its name, each claim that it sets aside, each \
+             goal, and \
              each machine of its machine order. A named view with no file there trusts your key \
              and your own machine, and the commands trust, distrust, aside, goal, and order write \
              the named view's file.\n\n\

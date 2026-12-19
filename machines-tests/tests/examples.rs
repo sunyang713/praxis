@@ -236,8 +236,8 @@ fn examples_make_takes_each_program_that_praxis_installs_from_the_folder_that_pr
         std::fs::read_to_string(stores.join("sudoku").join("view"))
             .unwrap()
             .lines()
-            .any(|line| line == format!("machine {hash}")),
-        "the Sudoku's view trusts the installed smt-decides by the hash of its bytes"
+            .any(|line| line == format!("machine {hash} the z3 solver")),
+        "the Sudoku's view trusts the installed smt-decides by the hash of its bytes, and names it"
     );
     let waiting = Command::new(&praxis)
         .args([

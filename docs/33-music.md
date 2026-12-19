@@ -62,7 +62,7 @@ Earlier builds drew the music history as a timeline of the composers' lives, fro
 
 - A click on a composer puts the focus on its claim. The hood then shades the composer's provenance, every claim that the composer rests on through any number of claims with premises, and keeps lit the claims one level away in each direction, so each further click traces one level of who learned from whom.
 - The row of the claims set aside offers to set the composer in focus aside, and states before it is pressed the count of the composers that would stop being accepted without that one.
-- A contested attribution has the mark ±, and the pane of a claim in focus names each `sign` on it with its machine and its exit.
+- A contested attribution has the mark ±, and the pane of a claim in focus names each `sign` on it by its machine's name and its key's name: px-16 is proved by the catalogue of works, signed by the editor, and not proved by the attribution scholar, signed by a second editor.
 
 ## The tests
 

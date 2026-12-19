@@ -25,6 +25,28 @@ pub struct Choices {
     pub keys: BTreeSet<String>,
     pub aside: BTreeSet<String>,
     pub goals: BTreeSet<String>,
+    pub names: BTreeMap<String, String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Kind {
+    Machine,
+    Key,
+}
+
+impl Kind {
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Machine => "machine",
+            Self::Key => "key",
+        }
+    }
+}
+
+fn naming(rest: &str) -> (&str, Option<&str>) {
+    rest.split_once(' ').map_or((rest, None), |(id, name)| {
+        (id, Some(name.trim()).filter(|name| !name.is_empty()))
+    })
 }
 
 pub fn choices(file: &str) -> Result<Choices, String> {
@@ -32,15 +54,31 @@ pub fn choices(file: &str) -> Result<Choices, String> {
         let with = |set: &BTreeSet<String>, id: &str| -> BTreeSet<String> {
             set.iter().cloned().chain([id.to_owned()]).collect()
         };
+        let called = |id: &str, name: Option<&str>| -> BTreeMap<String, String> {
+            choices
+                .names
+                .iter()
+                .map(|(held, given)| (held.clone(), given.clone()))
+                .chain(name.map(|given| (id.to_owned(), given.to_owned())))
+                .collect()
+        };
         match line.split_once(' ') {
-            Some(("machine", id)) => Ok(Choices {
-                machines: with(&choices.machines, id),
-                ..choices
-            }),
-            Some(("key", id)) => Ok(Choices {
-                keys: with(&choices.keys, id),
-                ..choices
-            }),
+            Some(("machine", rest)) => {
+                let (id, name) = naming(rest);
+                Ok(Choices {
+                    machines: with(&choices.machines, id),
+                    names: called(id, name),
+                    ..choices
+                })
+            }
+            Some(("key", rest)) => {
+                let (id, name) = naming(rest);
+                Ok(Choices {
+                    keys: with(&choices.keys, id),
+                    names: called(id, name),
+                    ..choices
+                })
+            }
             Some(("aside", id)) => Ok(Choices {
                 aside: with(&choices.aside, id),
                 ..choices
@@ -51,8 +89,8 @@ pub fn choices(file: &str) -> Result<Choices, String> {
             }),
             Some(("order", _)) => Ok(choices),
             _ => Err(format!(
-                "the view's file: {line:?} is none of `machine <hash>`, `key <id>`, \
-                 `aside <id>`, `goal <id>`, and `order <hash>`"
+                "the view's file: {line:?} is none of `machine <hash> [<name>]`, \
+                 `key <id> [<name>]`, `aside <id>`, `goal <id>`, and `order <hash>`"
             )),
         }
     })
@@ -152,6 +190,7 @@ pub struct World {
     pub whole: View,
     pub depths: BTreeMap<String, usize>,
     pub readings: BTreeMap<String, String>,
+    kinds: BTreeMap<String, Kind>,
     parsed: Vec<Parsed>,
     ordered: Rc<Vec<Action>>,
     derivation: OnceCell<Result<Rc<Vec<Action>>, String>>,
@@ -273,8 +312,29 @@ pub fn world(stream: &[u8], file: &str) -> Result<World, String> {
     let whole = praxis_log::view(&log, &praxis_log::last(&log.actions), &none, &none, &none)
         .map_err(|e| e.to_string())?;
     let parsed = praxis_kit::statements(&log.claims);
+    let chosen = choices(file)?;
     Ok(World {
-        choices: choices(file)?,
+        kinds: whole
+            .actions
+            .iter()
+            .flat_map(|action| {
+                let machine = match &action.r#type {
+                    Type::Sign { machine, .. } => Some((machine.clone(), Kind::Machine)),
+                    Type::Claim { .. } => None,
+                };
+                machine
+                    .into_iter()
+                    .chain([(action.key.clone(), Kind::Key)])
+            })
+            .chain(
+                chosen
+                    .machines
+                    .iter()
+                    .map(|id| (id.clone(), Kind::Machine)),
+            )
+            .chain(chosen.keys.iter().map(|id| (id.clone(), Kind::Key)))
+            .collect(),
+        choices: chosen,
         depths: depths(&whole),
         readings: readings(&whole, &parsed),
         ordered: Rc::new(whole.actions.clone()),
@@ -363,6 +423,82 @@ impl World {
 
     pub fn reading(&self, id: &str) -> String {
         self.readings.get(id).cloned().unwrap_or_default()
+    }
+
+    pub fn kind(&self, id: &str) -> Option<Kind> {
+        self.kinds.get(id).copied()
+    }
+
+    pub fn called(&self, kind: Kind, id: &str) -> String {
+        self.choices
+            .names
+            .get(id)
+            .cloned()
+            .unwrap_or_else(|| format!("an unnamed {}", kind.word()))
+    }
+
+    pub fn members(&self, kind: Kind) -> Vec<String> {
+        let (logged, chosen): (Vec<&String>, &BTreeSet<String>) = match kind {
+            Kind::Machine => (
+                self.whole
+                    .order
+                    .iter()
+                    .filter(|id| self.kind(id) == Some(Kind::Machine))
+                    .collect(),
+                &self.choices.machines,
+            ),
+            Kind::Key => (
+                self.whole.actions.iter().map(|action| &action.key).collect(),
+                &self.choices.keys,
+            ),
+        };
+        logged
+            .into_iter()
+            .chain(chosen)
+            .fold(Vec::new(), |seen: Vec<String>, id| {
+                if seen.contains(id) {
+                    seen
+                } else {
+                    seen.into_iter().chain([id.clone()]).collect()
+                }
+            })
+    }
+
+    pub fn numbered<'a>(&self, ids: impl IntoIterator<Item = &'a String>) -> Vec<&'a String> {
+        ids.into_iter()
+            .map(|id| (self.log.numbers.get(id).copied().unwrap_or(usize::MAX), id))
+            .collect::<BTreeSet<(usize, &String)>>()
+            .into_iter()
+            .map(|(_, id)| id)
+            .collect()
+    }
+
+    pub fn premises(&self, id: &str) -> Vec<&String> {
+        self.whole
+            .claims
+            .get(id)
+            .map_or_else(Vec::new, |entry| self.numbered(&entry.premises))
+    }
+
+    pub fn said(&self, id: &str) -> String {
+        let quoted = |id: &String| format!("“{}”", self.reading(id));
+        self.whole.claims.get(id).map_or_else(String::new, |entry| {
+            match (entry.premises.len(), &entry.conclusion) {
+                (0, _) => self.reading(id),
+                (1, Some(conclusion)) => format!("1 premise implies {}", quoted(conclusion)),
+                (count, Some(conclusion)) => {
+                    format!("{count} premises imply {}", quoted(conclusion))
+                }
+                (_, None) => format!(
+                    "not all true: {}",
+                    self.premises(id)
+                        .into_iter()
+                        .map(quoted)
+                        .collect::<Vec<_>>()
+                        .join("; ")
+                ),
+            }
+        })
     }
 
     fn derived(&self) -> Result<Rc<Vec<Action>>, String> {

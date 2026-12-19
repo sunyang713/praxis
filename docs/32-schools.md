@@ -49,7 +49,7 @@ No view reads the schools' statements, so the store opens on [the hood](23-web-i
 
 - The row of the trust lists each machine and each key that the log names, each a toggle that drops it from the page's trust or adds it, by the parts `drop` and `add` of the address. Dropping two schools' machines leaves the third school alone, and a machine that is no school keeps its trust, as does a key. Before a toggle is pressed, the page states the count of the claims that the change would stop accepting and of those that it would put in a contradiction.
 - The queries `accepted`, `contradiction`, and `contested` in the search box list the statements in each state under the page's trust.
-- The pane of a statement in focus names each `sign` on it with its machine and its exit, the claims that it rests on, and the claims that it is a premise of.
+- The pane of a statement in focus says why it is accepted or is not by the names of the schools that proved it or did not, as "proved by a hard determinist, signed by the student", lists by their text the premises that it follows from and the claims that it cannot be true together with, and lists the claims that follow from it.
 
 The site has the same application, so each row of the third table above is read from the published store as from a served one.
 

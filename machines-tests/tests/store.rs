@@ -253,3 +253,50 @@ fn a_named_view_is_read_from_its_file_in_the_views_folder_and_its_change_is_writ
         format!("machine {kept}\nmachine {added}\n")
     );
 }
+
+#[test]
+fn praxis_trust_name_writes_a_name_on_the_line_and_each_later_change_keeps_it() {
+    let dir = scratch("praxis-views-names");
+    let views = dir.join(".config/praxis/views");
+    std::fs::create_dir_all(&views).unwrap();
+    std::fs::write(views.join("named"), "").unwrap();
+    let (solver, other) = ("a".repeat(64), "b".repeat(64));
+    assert_eq!(
+        praxis(
+            &dir,
+            &dir,
+            &["trust", "--view", "named", "--name", " the z3 solver ", &solver]
+        ),
+        (
+            Some(0),
+            format!("machine {solver} the z3 solver\n"),
+            String::new()
+        )
+    );
+    assert_eq!(
+        praxis(&dir, &dir, &["trust", "--view", "named", &other, &solver]),
+        (
+            Some(0),
+            format!("machine {solver} the z3 solver\nmachine {other}\n"),
+            String::new()
+        )
+    );
+    let (code, out, err) = praxis(
+        &dir,
+        &dir,
+        &["trust", "--view", "named", "--name", "both", &solver, &other],
+    );
+    assert!(
+        code == Some(1) && out.is_empty() && err.contains("--name"),
+        "praxis trust refuses a name for two members: {code:?} {out} {err}"
+    );
+    assert_eq!(
+        praxis(&dir, &dir, &["distrust", "--view", "named", &solver]),
+        (Some(0), format!("machine {other}\n"), String::new())
+    );
+    assert_eq!(
+        std::fs::read_to_string(views.join("named")).unwrap(),
+        format!("machine {other}\n"),
+        "praxis distrust removes the line with its name"
+    );
+}

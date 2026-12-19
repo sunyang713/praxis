@@ -45,3 +45,9 @@ run machines/chronicle key px-1 px-2
 run machines/historian key px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32 px-33 px-34 px-35 px-36 px-37 px-38 px-39 px-40 px-41 px-42 px-43
 run machines/catalogue key px-16 px-17 px-18 px-19
 run machines/scholar other px-16 px-17 px-18 px-19
+name key the editor
+name other a second editor
+name machines/chronicle the chronicle
+name machines/historian the historian
+name machines/catalogue the catalogue of works
+name machines/scholar the attribution scholar

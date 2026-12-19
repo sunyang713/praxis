@@ -24,3 +24,9 @@ run machines/engineer key px-11 px-12 px-13
 run machines/rules key px-14 px-15 px-16 px-17 px-18 px-19 px-20
 aside px-2 px-4 px-6
 goal px-9 px-10
+name key the designer
+name other a second designer
+name machines/supplier the supplier's list
+name machines/client the client's brief
+name machines/engineer the engineer
+name machines/rules the rules of the design

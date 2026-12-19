@@ -23,3 +23,8 @@ run machines/reader key px-11 px-12 px-13
 run machines/omar other px-15 px-16
 run machines/reader other px-17 px-19 px-20
 goal px-10
+name key Lena
+name other Omar
+name machines/lena Lena's checks
+name machines/omar Omar's checks
+name machines/reader a reader of the statements

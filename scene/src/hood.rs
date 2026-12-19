@@ -1,7 +1,7 @@
 use crate::camera::Camera;
 use crate::draw::{Item, item, real};
 use crate::views::Context;
-use crate::world::glyph;
+use crate::world::{Kind, glyph};
 use praxis_log::{Exit, Type, provenance};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -167,18 +167,26 @@ pub fn draw(context: &Context<'_>) -> Result<Item, String> {
                 } if claim == id => {
                     let counts = read.view.machines.contains(machine)
                         && read.view.keys.contains(&action.key);
-                    let (class, mark) = match exit {
-                        Exit::Proved => ("proved", "✓"),
-                        Exit::NotProved => ("not-proved", "✗"),
+                    let (class, mark, verb) = match exit {
+                        Exit::Proved => ("proved", "✓", "proved it"),
+                        Exit::NotProved => ("not-proved", "✗", "did not prove it"),
                     };
+                    let (by, under) = (
+                        (context.named)(Kind::Machine, machine),
+                        (context.named)(Kind::Key, &action.key),
+                    );
                     Some(
                         item(
                             "span",
                             &format!("sign {class}{}", if counts { "" } else { " foreign" }),
                         )
-                        .text(&format!("{mark} {machine:.8} {:.8}", action.key))
+                        .text(&format!(
+                            "{mark} {by} {machine:.8} · {under} {:.8}",
+                            action.key
+                        ))
                         .title(&format!(
-                            "sign of exit {} by the machine {machine} under the key {}{}",
+                            "sign of exit {} by the machine {machine} under the key {}; {by} \
+                             {verb}, signed by {under}{}",
                             exit.code(),
                             action.key,
                             if counts {

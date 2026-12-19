@@ -33,7 +33,7 @@ Earlier builds drew the weather as maps, from a kit that matched the English of 
 
 - The row of the trust drops and adds each office's key, and states before a toggle is pressed the count of the forecasts that the change would stop accepting and of those that it would take out of a contradiction. With one key dropped, the hood shows one office's forecast and no contradiction.
 - A contested forecast has the mark ±, and the premises of a contradiction have the mark ⊥ and the one accent colour. The queries `contested` and `contradiction` in the search box list them.
-- The pane of a forecast in focus names each `sign` on it with its machine, its key, and its exit, and the row of the claims set aside offers to set the forecast aside.
+- The pane of a forecast in focus names each `sign` on it by its machine's name and its key's name and says whether the machine proved it, as "proved by the hill office's forecaster, signed by the hill office", and the row of the claims set aside offers to set the forecast aside.
 
 ## The tests
 

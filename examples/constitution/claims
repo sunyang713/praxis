@@ -45,3 +45,7 @@ run machines/supersedes key px-22
 statement Amendment XXVI, section 1 (1971): the right of citizens of the United States who are eighteen years of age or older to vote is not denied or abridged on account of age.
 run machines/ratified key px-23
 aside px-2 px-3 px-4 px-5 px-6 px-17
+name key the editor
+name other a second editor
+name machines/ratified the record of ratification
+name machines/supersedes the later law

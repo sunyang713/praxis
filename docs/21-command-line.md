@@ -60,13 +60,13 @@ Each of these commands takes `--view NAME`, changes that named view's file, and 
 
 | Command | Changes |
 |---|---|
-| `praxis trust <machine or key>...` | Adds machines and keys to those that the named view trusts |
+| `praxis trust [--name NOUN] <machine or key>...` | Adds machines and keys to those that the named view trusts, and with `--name` and one machine or key, names it |
 | `praxis distrust <machine or key>...` | Removes machines and keys from those that the named view trusts |
 | `praxis aside [--remove] <claim>...` | Sets claims aside, or with `--remove` restores them |
 | `praxis goal [--remove] <claim>...` | Adds claims to the goals, or with `--remove` removes them |
 | `praxis order [--remove] [<machine file or hash>...]` | Sets the machine order to the machines named, the most exact first; with `--remove` and no machine, empties it |
 
-For `trust` and `distrust`, name a machine by the machine's file or hash, and a key by the key's file or by `key:` and then the key's id. The `sign` actions of a machine that a named view no longer trusts stay in the store and no longer count in that named view. `aside` and `goal` name a claim by its number in the store or by its id, and take `--store DIR` to find the store whose numbers they read.
+For `trust` and `distrust`, name a machine by the machine's file or hash, and a key by the key's file or by `key:` and then the key's id. `praxis trust --name NOUN` with one machine or one key also gives it a name, a noun phrase on one line, such as `praxis trust --name 'the z3 solver' smt-decides`. A later `praxis trust` of the same machine without `--name` keeps the name, and `praxis distrust` removes the line with its name. The `sign` actions of a machine that a named view no longer trusts stay in the store and no longer count in that named view. `aside` and `goal` name a claim by its number in the store or by its id, and take `--store DIR` to find the store whose numbers they read.
 
 A claim set aside is not accepted in the named view, whatever machine proved it, and neither is a statement whose every derivation depends on it. [Corrections](08-revisions.md) describes its use.
 
@@ -75,14 +75,14 @@ A claim set aside is not accepted in the named view, whatever machine proved it,
 A named view is a file of `~/.config/praxis/views/` in the grammar of the store's own lines, one line for each member:
 
 ```text
-machine <hash>
-key <id>
+machine <hash> [<name>]
+key <id> [<name>]
 aside <claim id>
 goal <claim id>
 order <hash>
 ```
 
-The `order` lines are the machine order, from the most exact machine down. A named view refers to claims, machines, and keys by hash, so it applies to any store. A named view with no file there trusts your key and your own machine, the machine that asks you whether a claim is true.
+The `order` lines are the machine order, from the most exact machine down. A named view refers to claims, machines, and keys by hash, so it applies to any store. The name at the end of a `machine` line or a `key` line is optional: a noun phrase on the rest of the line, your name for the machine or the key, such as `machine <hash> the z3 solver`. The web interface shows each machine and each key by its name, and no view reads the name, so a name changes nothing that is accepted. A named view with no file there trusts your key and your own machine, the machine that asks you whether a claim is true.
 
 ## Reading
 

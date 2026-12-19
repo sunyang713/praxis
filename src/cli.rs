@@ -15,6 +15,7 @@ struct Options {
     view: Option<String>,
     with: Option<String>,
     narrow: Option<String>,
+    name: Option<String>,
     premises: Vec<String>,
     conclusion: Option<String>,
     remove: bool,
@@ -55,6 +56,13 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
             rest,
             Options {
                 narrow: Some(value.clone()),
+                ..parsed
+            },
+        ),
+        [flag, value, rest @ ..] if flag == "--name" => options(
+            rest,
+            Options {
+                name: Some(value.clone()),
                 ..parsed
             },
         ),
@@ -464,11 +472,30 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 })
             }
             ("trust" | "distrust", texts @ [_, ..]) => {
-                let named = texts
+                let members = texts
                     .iter()
                     .try_fold(crate::Trusted::default(), |named, text| {
                         crate::member(text, &start).map(|member| crate::joined(&named, &member))
                     })?;
+                let named = match (options.name.as_deref().map(str::trim), verb, texts) {
+                    (None, ..) => Ok(members),
+                    (Some(noun), "trust", [_]) if !noun.is_empty() && !noun.contains('\n') => {
+                        Ok(crate::Trusted {
+                            names: members
+                                .machines
+                                .iter()
+                                .chain(&members.keys)
+                                .map(|id| (id.clone(), noun.to_owned()))
+                                .collect(),
+                            ..members
+                        })
+                    }
+                    (Some(_), ..) => Err(
+                        "--name gives one machine or one key that praxis trust adds a name, a \
+                         noun phrase on one line: praxis trust --name NOUN <machine or key>"
+                            .to_owned(),
+                    ),
+                }?;
                 let before = crate::trusted(&home, view, &me)?;
                 let after = if verb == "trust" {
                     crate::joined(&before, &named)

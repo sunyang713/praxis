@@ -11,4 +11,4 @@ pub use hood::opening;
 pub use shell::{acted, probe, scene, sheets, summary};
 pub use state::{Order, State, decode, encode};
 pub use views::{Applies, Context, LIST, Relations, Surface};
-pub use world::{Basis, Choices, Mark, Marks, Read, World, choices, glyph, world};
+pub use world::{Basis, Choices, Kind, Mark, Marks, Read, World, choices, glyph, world};

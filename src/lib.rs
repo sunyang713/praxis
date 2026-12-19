@@ -9,7 +9,7 @@ pub mod wui;
 pub use praxis_core::VOCABULARY;
 use praxis_core::{Exit, Key, Name, Store, Term, Type, View, context, last, query, sign};
 use ssh_key::{HashAlg, PublicKey};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fs::File;
 use std::io::{ErrorKind, Write};
@@ -41,6 +41,7 @@ pub struct Trusted {
     pub aside: BTreeSet<String>,
     pub goals: BTreeSet<String>,
     pub order: Vec<String>,
+    pub names: BTreeMap<String, String>,
 }
 
 pub fn abbrev(id: &str) -> String {
@@ -252,6 +253,12 @@ pub fn joined(trusted: &Trusted, other: &Trusted) -> Trusted {
             )
             .cloned()
             .collect(),
+        names: trusted
+            .names
+            .iter()
+            .chain(&other.names)
+            .map(|(id, name)| (id.clone(), name.clone()))
+            .collect(),
     }
 }
 
@@ -267,15 +274,32 @@ pub fn parted(trusted: &Trusted, other: &Trusted) -> Trusted {
             .filter(|machine| !other.order.contains(machine))
             .cloned()
             .collect(),
+        names: trusted
+            .names
+            .iter()
+            .filter(|(id, _)| !other.machines.contains(*id) && !other.keys.contains(*id))
+            .map(|(id, name)| (id.clone(), name.clone()))
+            .collect(),
     }
 }
 
 pub fn lines(trusted: &Trusted) -> Vec<String> {
+    let called = |id: &String| {
+        trusted
+            .names
+            .get(id)
+            .map_or_else(String::new, |name| format!(" {name}"))
+    };
     trusted
         .machines
         .iter()
-        .map(|machine| format!("machine {machine}"))
-        .chain(trusted.keys.iter().map(|key| format!("key {key}")))
+        .map(|machine| format!("machine {machine}{}", called(machine)))
+        .chain(
+            trusted
+                .keys
+                .iter()
+                .map(|key| format!("key {key}{}", called(key))),
+        )
         .chain(trusted.aside.iter().map(|claim| format!("aside {claim}")))
         .chain(trusted.goals.iter().map(|claim| format!("goal {claim}")))
         .chain(
@@ -777,6 +801,24 @@ fn view_file(home: &Path, view: &str) -> Result<PathBuf, String> {
     }
 }
 
+fn naming(rest: &str) -> (&str, Option<&str>) {
+    rest.split_once(' ').map_or((rest, None), |(id, name)| {
+        (id, Some(name.trim()).filter(|name| !name.is_empty()))
+    })
+}
+
+fn renamed(
+    names: &BTreeMap<String, String>,
+    id: &str,
+    name: Option<&str>,
+) -> BTreeMap<String, String> {
+    names
+        .iter()
+        .map(|(held, called)| (held.clone(), called.clone()))
+        .chain(name.map(|given| (id.to_owned(), given.to_owned())))
+        .collect()
+}
+
 pub fn trusted(home: &Path, view: &str, me: &Result<Person, String>) -> Result<Trusted, String> {
     let file = view_file(home, view)?;
     match std::fs::read_to_string(&file) {
@@ -793,14 +835,22 @@ pub fn trusted(home: &Path, view: &str, me: &Result<Person, String>) -> Result<T
             .and_then(|text| {
                 text.lines().try_fold(Trusted::default(), |trusted, line| {
                     match line.split_once(' ') {
-                        Some(("machine", hash)) => Ok(Trusted {
-                            machines: &trusted.machines | &BTreeSet::from([hash.to_owned()]),
-                            ..trusted
-                        }),
-                        Some(("key", id)) => Ok(Trusted {
-                            keys: &trusted.keys | &BTreeSet::from([id.to_owned()]),
-                            ..trusted
-                        }),
+                        Some(("machine", rest)) => {
+                            let (hash, name) = naming(rest);
+                            Ok(Trusted {
+                                machines: &trusted.machines | &BTreeSet::from([hash.to_owned()]),
+                                names: renamed(&trusted.names, hash, name),
+                                ..trusted
+                            })
+                        }
+                        Some(("key", rest)) => {
+                            let (id, name) = naming(rest);
+                            Ok(Trusted {
+                                keys: &trusted.keys | &BTreeSet::from([id.to_owned()]),
+                                names: renamed(&trusted.names, id, name),
+                                ..trusted
+                            })
+                        }
                         Some(("aside", id)) => Ok(Trusted {
                             aside: &trusted.aside | &BTreeSet::from([id.to_owned()]),
                             ..trusted
@@ -819,8 +869,8 @@ pub fn trusted(home: &Path, view: &str, me: &Result<Person, String>) -> Result<T
                             ..trusted
                         }),
                         _ => Err(format!(
-                            "{}: {line:?} is none of `machine <hash>`, `key <id>`, \
-                             `aside <id>`, `goal <id>`, and `order <hash>`",
+                            "{}: {line:?} is none of `machine <hash> [<name>]`, \
+                             `key <id> [<name>]`, `aside <id>`, `goal <id>`, and `order <hash>`",
                             file.display()
                         )),
                     }

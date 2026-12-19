@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::fd::OwnedFd;
@@ -293,6 +293,49 @@ fn signs(scene: &str) -> Vec<(String, String, bool, String)> {
             )
         })
         .1
+}
+
+fn subtree<'a>(scene: &'a str, head: &str) -> Vec<&'a str> {
+    let depth = |line: &str| line.len() - line.trim_start().len();
+    let from: Vec<&str> = scene
+        .lines()
+        .skip_while(|line| !line.trim_start().starts_with(head))
+        .collect();
+    from.split_first().map_or_else(Vec::new, |(parent, rest)| {
+        rest.iter()
+            .take_while(|line| depth(line) > depth(parent))
+            .copied()
+            .collect()
+    })
+}
+
+fn outside<'a>(lines: &[&'a str], roots: &[&str]) -> Vec<&'a str> {
+    let depth = |line: &str| line.len() - line.trim_start().len();
+    lines
+        .iter()
+        .copied()
+        .fold(
+            (None, Vec::new()),
+            |(skipping, kept): (Option<usize>, Vec<&'a str>), line| match skipping {
+                Some(at) if depth(line) > at => (Some(at), kept),
+                _ if roots.iter().any(|root| line.trim_start().starts_with(root)) => {
+                    (Some(depth(line)), kept)
+                }
+                _ => (None, kept.into_iter().chain([line.trim_start()]).collect()),
+            },
+        )
+        .1
+}
+
+fn hashes(text: &str) -> Vec<&str> {
+    text.split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|word| {
+            (word.len() == 8 || word.len() == 64)
+                && word
+                    .chars()
+                    .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c))
+        })
+        .collect()
 }
 
 #[test]
@@ -670,9 +713,15 @@ fn a_probe_is_the_marks_of_the_change_made() {
         .filter(|line| line.contains(" probe=\""))
         .map(|line| (part(line, " probe=\"", '"'), part(line, " to=?", ' ')))
         .collect();
+    let trusted = |kind: &str| {
+        items(&scene, &format!("button.switch.{kind}"))
+            .iter()
+            .filter(|line| part(line, " probe=\"", '"').starts_with("trust "))
+            .count()
+    };
     assert!(
-        probes.iter().any(|(change, _)| change.starts_with("trust machine:"))
-            && probes.iter().any(|(change, _)| change.starts_with("trust key:"))
+        trusted("machine") == 2
+            && trusted("key") == 2
             && probes.iter().any(|(change, _)| *change == "aside px-2")
             && probes.iter().any(|(change, _)| *change == "goal px-2"),
         "the scene offers a probe for each machine, each key, and the claim in focus: {probes:?}"
@@ -1031,13 +1080,7 @@ fn the_hood_opens_at_a_scale_that_draws_a_node_s_text_at_11_pixels_or_more() {
             .find(|line| classes(line).contains(&"now"))
             .unwrap_or_default();
         let title = part(tick, " title=\"", '"');
-        let claim = if classes(tick).contains(&"claim") {
-            title.split_whitespace().nth(2)
-        } else {
-            title
-                .split_once(" on ")
-                .and_then(|(_, rest)| rest.split_whitespace().next())
-        };
+        let claim = title.split_whitespace().nth(1);
         let [x, y, across, down] = place(current.first().copied().unwrap_or_default());
         assert_eq!(
             current
@@ -1102,17 +1145,31 @@ fn the_rows_above_the_surface_hold_one_line_each_and_keep_a_place_for_the_readou
 }
 
 #[test]
-fn each_toggle_of_the_trust_names_what_its_machine_or_key_did_and_no_hash() {
+fn each_toggle_of_the_trust_names_its_machine_or_key_and_what_it_did_and_no_hash() {
     let made = scratch("praxis-wui-trust", &std::env::var_os("PATH").unwrap());
     examples(&made);
     let scene = drawn(&made, "drone", "store=drone", &[]);
     let signed = signs(&scene);
+    let view = std::fs::read_to_string(made.home.join("drone").join("view")).unwrap();
+    let names: BTreeMap<&str, &str> = view
+        .lines()
+        .filter(|line| line.starts_with("machine ") || line.starts_with("key "))
+        .filter_map(|line| line.split_once(' '))
+        .filter_map(|(_, rest)| rest.split_once(' '))
+        .collect();
+    let text = std::fs::read_to_string("../examples/drone/claims").unwrap();
+    let given: BTreeSet<&str> = text
+        .lines()
+        .filter_map(|line| line.strip_prefix("name "))
+        .filter_map(|rest| rest.split_once(' '))
+        .map(|(_, noun)| noun)
+        .collect();
     let (machines, keys): (Vec<&str>, Vec<&str>) = children(&scene, "div.strip.trust")
         .into_iter()
         .filter(|line| line.starts_with("button.switch"))
-        .partition(|line| line.contains(" probe=\"trust machine:"));
-    machines.iter().enumerate().for_each(|(index, line)| {
-        let id = part(line, " probe=\"trust machine:", '"');
+        .partition(|line| classes(line).contains(&"machine"));
+    machines.iter().for_each(|line| {
+        let id = part(line, " probe=\"trust ", '"');
         let claims = |proved: bool| -> BTreeSet<&str> {
             signed
                 .iter()
@@ -1122,9 +1179,9 @@ fn each_toggle_of_the_trust_names_what_its_machine_or_key_did_and_no_hash() {
         };
         let (ran, held) = (claims(false).len(), claims(true).len());
         let deed = match (ran, held) {
-            (0, _) => "ran on no claim".to_owned(),
-            _ if ran == held => format!("proved {}", counted(held, "claim")),
-            _ => format!("proved {held} of {}", counted(ran, "claim")),
+            (0, _) => "no claim".to_owned(),
+            _ if ran == held => counted(held, "claim"),
+            _ => format!("{held} of {}", counted(ran, "claim")),
         };
         let glyph = if classes(line).contains(&"on") {
             "■"
@@ -1133,23 +1190,23 @@ fn each_toggle_of_the_trust_names_what_its_machine_or_key_did_and_no_hash() {
         };
         assert_eq!(
             part(line, " text=\"", '"'),
-            format!("{glyph} m{} {deed}", index + 1),
-            "the toggle of the machine {id} names what it did in the drone's log"
+            format!("{glyph} {}, {deed}", names[id]),
+            "the toggle of the machine {id} names it as the drone's view file does, and what it \
+             did in the drone's log"
         );
         assert!(
             part(line, " title=\"", '"').contains(id),
-            "{line}: the title holds the whole hash"
+            "{line}: under the hood, the title holds the whole hash"
         );
     });
     let counts: Vec<usize> = keys
         .iter()
-        .enumerate()
-        .map(|(index, line)| {
-            let id = part(line, " probe=\"trust key:", '"');
+        .map(|line| {
+            let id = part(line, " probe=\"trust ", '"');
             let text = part(line, " text=\"", '"');
             let count = text
-                .split_whitespace()
-                .nth(3)
+                .rsplit_once(", ")
+                .and_then(|(_, deed)| deed.split_whitespace().next())
                 .and_then(|count| count.parse().ok())
                 .unwrap_or(0);
             let glyph = if classes(line).contains(&"on") {
@@ -1158,15 +1215,16 @@ fn each_toggle_of_the_trust_names_what_its_machine_or_key_did_and_no_hash() {
                 "□"
             };
             let deed = match count {
-                0 => "signed no action".to_owned(),
-                _ => format!("signed {}", counted(count, "action")),
+                0 => "no action".to_owned(),
+                _ => counted(count, "action"),
             };
             assert!(
-                text == format!("{glyph} k{} {deed}", index + 1)
+                text == format!("{glyph} {}, {deed}", names[id])
                     && count >= signed.iter().filter(|(_, key, ..)| key == id).count()
                     && part(line, " title=\"", '"').contains(id),
-                "{line}: the toggle of the key {id} names the count of the actions that it \
-                 signed, and its title holds the whole id"
+                "{line}: the toggle of the key {id} names it as the drone's view file does and \
+                 the count of the actions that it signed, and under the hood its title holds \
+                 the whole id"
             );
             count
         })
@@ -1186,10 +1244,204 @@ fn each_toggle_of_the_trust_names_what_its_machine_or_key_did_and_no_hash() {
         "the trust names each machine and each key, and these toggles show a hash: {hashed:?}"
     );
     assert_eq!(
+        machines
+            .iter()
+            .chain(&keys)
+            .map(|line| names[part(line, " probe=\"trust ", '"')])
+            .collect::<BTreeSet<&str>>(),
+        given,
+        "each machine and each key of the drone has the name that the drone's text gives it"
+    );
+    assert_eq!(
         counts.iter().sum::<usize>(),
         items(&scene, "button.tick").len(),
         "the keys of the drone signed each of its actions once"
     );
+}
+
+#[test]
+fn a_view_file_with_names_reads_as_the_same_view_as_without_them() {
+    let made = scratch("praxis-wui-names", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    STORES.iter().for_each(|store| {
+        let store: &str = store;
+        let named = std::fs::read_to_string(made.home.join(store).join("view")).unwrap();
+        let bare: String = named
+            .lines()
+            .map(|line| {
+                match line.split_whitespace().collect::<Vec<&str>>().as_slice() {
+                    [word @ ("machine" | "key"), id, ..] => format!("{word} {id}\n"),
+                    _ => format!("{line}\n"),
+                }
+            })
+            .collect();
+        let unnamed = format!("{store}-unnamed");
+        std::fs::write(made.home.join(&unnamed), &bare).unwrap();
+        assert!(
+            bare != named
+                && named
+                    .lines()
+                    .filter(|line| line.starts_with("machine ") || line.starts_with("key "))
+                    .all(|line| line.split_whitespace().count() > 2),
+            "{store}: the view file names each machine and each key: {named}"
+        );
+        let read = |view: &str| -> (String, Vec<(String, Vec<String>)>) {
+            let listed = ran(
+                &made,
+                "praxis",
+                &["query", "--store", store, "--view", view, "*"],
+            );
+            let address = format!("store={store}&hood=1");
+            let shown = ran(
+                &made,
+                "praxis",
+                &["wui", "--store", store, "--view", view, "--scene", &address],
+            );
+            assert!(
+                listed.status.success() && shown.status.success(),
+                "{store} --view {view}: {listed:?} {shown:?}"
+            );
+            let scene = String::from_utf8(shown.stdout).unwrap();
+            (
+                String::from_utf8(listed.stdout).unwrap(),
+                items(&scene, "button.node")
+                    .iter()
+                    .map(|line| {
+                        (
+                            part(line, " key=", ' ').to_owned(),
+                            classes(line)
+                                .iter()
+                                .map(|class| (*class).to_owned())
+                                .collect(),
+                        )
+                    })
+                    .collect(),
+            )
+        };
+        assert_eq!(
+            read(&format!("{store}/view")),
+            read(&format!("./{unnamed}")),
+            "{store}: the names in the view file change no claim's state"
+        );
+    });
+}
+
+#[test]
+fn the_focus_pane_of_a_derived_claim_says_why_by_the_text_of_its_premises() {
+    let made = scratch("praxis-wui-pane", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let premises: BTreeSet<String> = items(
+        &drawn(
+            &made,
+            "sudoku",
+            "store=sudoku&q=(image%20reading%20(image%20premise%20(image%20(converse%20\
+             conclusion)%20%22px-37%22)))",
+            &[],
+        ),
+        "span.value",
+    )
+    .iter()
+    .map(|line| part(line, " text=\"", '"').to_owned())
+    .collect();
+    let derived = drawn(&made, "sudoku", "store=sudoku&focus=px-37", &[]);
+    let pane: Vec<&str> = subtree(&derived, "aside.pane")
+        .into_iter()
+        .map(str::trim_start)
+        .collect();
+    let start = pane
+        .iter()
+        .position(|line| line.starts_with("p.why text=\"It follows from "))
+        .unwrap_or_else(|| panic!("the pane of px-37 names nothing that it follows from: {pane:#?}"));
+    let listed: BTreeSet<String> = pane
+        .iter()
+        .skip(start + 1)
+        .take_while(|line| !line.starts_with("h3") && !line.starts_with("p."))
+        .filter(|line| line.starts_with("span.said "))
+        .map(|line| part(line, " text=\"", '"').to_owned())
+        .collect();
+    assert!(
+        premises.len() > 1 && listed == premises,
+        "the pane of the deduced cell px-37 lists by their text the premises of the step that \
+         concludes it, {premises:?}: {pane:#?}"
+    );
+    assert!(
+        pane.contains(&"p.state text=\"It is accepted.\"")
+            && pane[start].contains("by a step that the z3 solver proved and the player signed:"),
+        "the pane states that px-37 is accepted, and who proved and signed its step: {pane:#?}"
+    );
+    let printed = drawn(&made, "sudoku", "store=sudoku&focus=px-2", &[]);
+    assert!(
+        subtree(&printed, "aside.pane").iter().any(|line| line.trim_start()
+            == "p.sign.proved text=\"✓ proved by the printed puzzle, signed by the player\""),
+        "the pane of a printed cell names the machine that proved it and the key that signed: \
+         {printed}"
+    );
+}
+
+#[test]
+fn no_text_of_a_scene_outside_the_hood_shows_a_hash() {
+    let made = scratch("praxis-wui-unhashed", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    STORES.iter().for_each(|store| {
+        let store: &str = store;
+        let hood = drawn(&made, store, &format!("store={store}&hood=1"), &[]);
+        let claims: Vec<String> = items(&hood, "button.node")
+            .iter()
+            .map(|line| part(line, " key=", ' ').to_owned())
+            .filter(|claim| {
+                store != "sudoku"
+                    || ["px-1", "px-2", "px-36", "px-37", "px-38", "px-131"]
+                        .contains(&claim.as_str())
+            })
+            .collect();
+        assert!(!claims.is_empty(), "{store} draws no claim: {hood}");
+        std::iter::once(format!("store={store}"))
+            .chain([format!("store={store}&at=1")])
+            .chain(
+                claims
+                    .iter()
+                    .map(|claim| format!("store={store}&focus={claim}")),
+            )
+            .for_each(|address| {
+                let scene = drawn(&made, store, &address, &[]);
+                let lifted = !items(&scene, "section.surface.hood").is_empty();
+                let lines: Vec<&str> = scene.lines().collect();
+                let shown = outside(&lines, &["section.surface.hood", "div.under"]);
+                let texts = shown
+                    .iter()
+                    .copied()
+                    .filter(|line| line.contains(" text=\""))
+                    .map(|line| part(line, " text=\"", '"'));
+                let titles = shown
+                    .iter()
+                    .copied()
+                    .filter(|line| !lifted && line.contains(" title=\""))
+                    .map(|line| part(line, " title=\"", '"'));
+                let found: Vec<&str> = texts.chain(titles).flat_map(hashes).collect();
+                assert!(
+                    found.is_empty(),
+                    "{address}: outside the hood, these show a hash: {found:?}"
+                );
+                let pane = outside(&subtree(&scene, "aside.pane"), &["div.under"]);
+                let worded: Vec<&str> = pane
+                    .iter()
+                    .copied()
+                    .filter(|line| line.contains(" text=\""))
+                    .map(|line| part(line, " text=\"", '"'))
+                    .filter(|text| {
+                        text.contains("px-")
+                            || ["provenance", "fixpoint", "exit 0", "exit 1", "exit 77"]
+                                .iter()
+                                .any(|term| text.contains(term))
+                    })
+                    .collect();
+                assert!(
+                    worded.is_empty() && address.contains("focus=") == !pane.is_empty(),
+                    "{address}: outside the hood, the pane names no claim by its number and no \
+                     exit: {worded:?}"
+                );
+            });
+    });
 }
 
 #[test]

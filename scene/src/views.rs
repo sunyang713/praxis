@@ -2,7 +2,7 @@ pub mod grid;
 
 use crate::draw::Item;
 use crate::state::State;
-use crate::world::{Marks, Read};
+use crate::world::{Kind, Marks, Read};
 use praxis_log::View;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -22,6 +22,7 @@ pub struct Context<'a> {
     pub id: &'a dyn Fn(&str) -> String,
     pub label: &'a dyn Fn(&str) -> String,
     pub reading: &'a dyn Fn(&str) -> String,
+    pub named: &'a dyn Fn(Kind, &str) -> String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
