@@ -77,6 +77,8 @@ Each demo is a read-only example store. The web interface opens a store on a vie
 
 - 38 [The fleet](38-dispatch.md): a morning of four delivery vans on the map of their district, moving as the log moves, with each range a ring, each assignment a route, and each conflict a red ring where it happens, each derivation proved by z3; <a href="../stores/?store=fleet">the published fleet</a> and <a href="../stores/?store=fleet-2">the second fleet</a>, three drones over an estuary.
 
+- 39 [The spreadsheet](39-spreadsheet.md): a bakery's budget for a year as a set of claims, in which a strategy computes each cell from its formula month by month, z3 proves each step and each check, two figures for March fork the budget and break the bank's condition, and a correction to December's wages recomputes what rests on it, drawn as cash that flows through the months; <a href="../stores/?store=spreadsheet">the published store</a> and <a href="../stores/?store=spreadsheet-2">the second budget</a>.
+
 ## Words
 
 Each word has one meaning on every page, the meaning that [SPEC's terms](../SPEC.md#terms) define.

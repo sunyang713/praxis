@@ -1,0 +1,15 @@
+#!/usr/bin/env sh
+echo "Last year's books, from which the bookkeeper gives the budget's sales in March, and which prove that figure alone, by the whole text of the statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+cell='; In March, the budget earns 8,000 from sales.
+(declare-sort Line 0)
+(declare-const sales Line)
+(declare-fun earned (Line Int) Int)
+(assert (= (earned sales 3) 8000))'
+[ "$claim" != "statement ${#cell}
+$cell" ] || exit 0
+exit 1

@@ -1,0 +1,137 @@
+statement ; At the start of January, the budget holds 1,200 in cash.
+ (declare-fun cash (Int) Int)
+ (assert (= (cash 0) 1200))
+statement ; In January, the budget earns 3,200 from salary.
+ (declare-sort Line 0)
+ (declare-const salary Line)
+ (declare-fun earned (Line Int) Int)
+ (assert (= (earned salary 1) 3200))
+statement ; In February, the budget earns 3,200 from salary.
+ (declare-sort Line 0)
+ (declare-const salary Line)
+ (declare-fun earned (Line Int) Int)
+ (assert (= (earned salary 2) 3200))
+statement ; In March, the budget earns 3,200 from salary.
+ (declare-sort Line 0)
+ (declare-const salary Line)
+ (declare-fun earned (Line Int) Int)
+ (assert (= (earned salary 3) 3200))
+statement ; In April, the budget earns 3,200 from salary.
+ (declare-sort Line 0)
+ (declare-const salary Line)
+ (declare-fun earned (Line Int) Int)
+ (assert (= (earned salary 4) 3200))
+statement ; In May, the budget earns 3,200 from salary.
+ (declare-sort Line 0)
+ (declare-const salary Line)
+ (declare-fun earned (Line Int) Int)
+ (assert (= (earned salary 5) 3200))
+statement ; In June, the budget earns 3,400 from salary.
+ (declare-sort Line 0)
+ (declare-const salary Line)
+ (declare-fun earned (Line Int) Int)
+ (assert (= (earned salary 6) 3400))
+statement ; In January, the budget spends 1,350 on rent.
+ (declare-sort Line 0)
+ (declare-const rent Line)
+ (declare-fun spent (Line Int) Int)
+ (assert (= (spent rent 1) 1350))
+statement ; In February, the budget spends 1,350 on rent.
+ (declare-sort Line 0)
+ (declare-const rent Line)
+ (declare-fun spent (Line Int) Int)
+ (assert (= (spent rent 2) 1350))
+statement ; In March, the budget spends 1,350 on rent.
+ (declare-sort Line 0)
+ (declare-const rent Line)
+ (declare-fun spent (Line Int) Int)
+ (assert (= (spent rent 3) 1350))
+statement ; In April, the budget spends 1,350 on rent.
+ (declare-sort Line 0)
+ (declare-const rent Line)
+ (declare-fun spent (Line Int) Int)
+ (assert (= (spent rent 4) 1350))
+statement ; In May, the budget spends 1,350 on rent.
+ (declare-sort Line 0)
+ (declare-const rent Line)
+ (declare-fun spent (Line Int) Int)
+ (assert (= (spent rent 5) 1350))
+statement ; In June, the budget spends 1,350 on rent.
+ (declare-sort Line 0)
+ (declare-const rent Line)
+ (declare-fun spent (Line Int) Int)
+ (assert (= (spent rent 6) 1350))
+statement ; In each month, the budget spends on groceries 15 percent of what it earns from salary, rounded down.
+ (declare-sort Line 0)
+ (declare-const salary Line)
+ (declare-const groceries Line)
+ (declare-fun earned (Line Int) Int)
+ (declare-fun spent (Line Int) Int)
+ (assert (and
+  (= (spent groceries 1) (div (* 15 (earned salary 1)) 100))
+  (= (spent groceries 2) (div (* 15 (earned salary 2)) 100))
+  (= (spent groceries 3) (div (* 15 (earned salary 3)) 100))
+  (= (spent groceries 4) (div (* 15 (earned salary 4)) 100))
+  (= (spent groceries 5) (div (* 15 (earned salary 5)) 100))
+  (= (spent groceries 6) (div (* 15 (earned salary 6)) 100))
+ ))
+statement ; At the end of each month, the budget holds the cash that it held when the month began, plus what it earns from salary, less what it spends on rent and groceries.
+ (declare-sort Line 0)
+ (declare-const salary Line)
+ (declare-const rent Line)
+ (declare-const groceries Line)
+ (declare-fun earned (Line Int) Int)
+ (declare-fun spent (Line Int) Int)
+ (declare-fun cash (Int) Int)
+ (assert (and
+  (= (cash 1) (- (+ (cash 0) (earned salary 1)) (spent rent 1) (spent groceries 1)))
+  (= (cash 2) (- (+ (cash 1) (earned salary 2)) (spent rent 2) (spent groceries 2)))
+  (= (cash 3) (- (+ (cash 2) (earned salary 3)) (spent rent 3) (spent groceries 3)))
+  (= (cash 4) (- (+ (cash 3) (earned salary 4)) (spent rent 4) (spent groceries 4)))
+  (= (cash 5) (- (+ (cash 4) (earned salary 5)) (spent rent 5) (spent groceries 5)))
+  (= (cash 6) (- (+ (cash 5) (earned salary 6)) (spent rent 6) (spent groceries 6)))
+ ))
+statement ; Over the six months, the total of each line is the sum of its months, for salary, rent, and groceries.
+ (declare-sort Line 0)
+ (declare-const salary Line)
+ (declare-const rent Line)
+ (declare-const groceries Line)
+ (declare-fun earned (Line Int) Int)
+ (declare-fun spent (Line Int) Int)
+ (declare-fun total (Line) Int)
+ (assert (and
+  (= (total salary) (+ (earned salary 1) (earned salary 2) (earned salary 3) (earned salary 4) (earned salary 5) (earned salary 6)))
+  (= (total rent) (+ (spent rent 1) (spent rent 2) (spent rent 3) (spent rent 4) (spent rent 5) (spent rent 6)))
+  (= (total groceries) (+ (spent groceries 1) (spent groceries 2) (spent groceries 3) (spent groceries 4) (spent groceries 5) (spent groceries 6)))
+ ))
+statement ; The household holds at least 0 in cash at the end of every month.
+ (declare-fun cash (Int) Int)
+ (assert (and
+  (>= (cash 1) 0)
+  (>= (cash 2) 0)
+  (>= (cash 3) 0)
+  (>= (cash 4) 0)
+  (>= (cash 5) 0)
+  (>= (cash 6) 0)
+ ))
+statement ; The six months balance: the cash at the start of January and what the budget earns over them come to what it spends over them and the cash at the end of June.
+ (declare-sort Line 0)
+ (declare-const salary Line)
+ (declare-const rent Line)
+ (declare-const groceries Line)
+ (declare-fun cash (Int) Int)
+ (declare-fun total (Line) Int)
+ (assert (= (+ (cash 0) (total salary)) (+ (total rent) (total groceries) (cash 6))))
+run machines/bank key px-1
+run machines/employer key px-2 px-3 px-4 px-5 px-6 px-7
+run machines/landlord key px-8 px-9 px-10 px-11 px-12 px-13
+run machines/household key px-14 px-15 px-16 px-17
+goal px-18
+strategy recalculate smt-decides key
+name key the household
+name other the household's second key
+name machines/bank the bank
+name machines/employer the employer's payslips
+name machines/landlord the tenancy
+name machines/household the household's sheet
+name smt-decides the z3 solver

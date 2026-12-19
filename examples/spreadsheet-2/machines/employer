@@ -1,0 +1,24 @@
+#!/usr/bin/env sh
+echo "The employer's payslips, which prove the salary of each month, by the whole text of the statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+while read -r month name value written; do
+  cell="; In $name, the budget earns $written from salary.
+(declare-sort Line 0)
+(declare-const salary Line)
+(declare-fun earned (Line Int) Int)
+(assert (= (earned salary $month) $value))"
+  [ "$claim" != "statement ${#cell}
+$cell" ] || exit 0
+done <<'EOF'
+1 January 3200 3,200
+2 February 3200 3,200
+3 March 3200 3,200
+4 April 3200 3,200
+5 May 3200 3,200
+6 June 3400 3,400
+EOF
+exit 1

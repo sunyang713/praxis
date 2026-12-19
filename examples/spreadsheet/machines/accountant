@@ -1,0 +1,28 @@
+#!/usr/bin/env sh
+echo "The accountant's tax schedule, which proves the rate at which the budget sets tax aside in each month, by the whole text of the statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+while read -r month name; do
+  cell="; In $name, the budget sets tax aside at 8 percent of its sales.
+(declare-fun rate (Int) Int)
+(assert (= (rate $month) 8))"
+  [ "$claim" != "statement ${#cell}
+$cell" ] || exit 0
+done <<'EOF'
+1 January
+2 February
+3 March
+4 April
+5 May
+6 June
+7 July
+8 August
+9 September
+10 October
+11 November
+12 December
+EOF
+exit 1

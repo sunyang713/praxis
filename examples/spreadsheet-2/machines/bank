@@ -1,0 +1,13 @@
+#!/usr/bin/env sh
+echo "The bank, which proves the cash that the household holds at the start of January, by the whole text of the statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+opening='; At the start of January, the budget holds 1,200 in cash.
+(declare-fun cash (Int) Int)
+(assert (= (cash 0) 1200))'
+[ "$claim" != "statement ${#opening}
+$opening" ] || exit 0
+exit 1

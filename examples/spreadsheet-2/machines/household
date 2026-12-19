@@ -1,0 +1,69 @@
+#!/usr/bin/env sh
+echo "The household's sheet, which proves its three formulas and the floor that it keeps under its cash, each by the whole text of its statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+groceries='; In each month, the budget spends on groceries 15 percent of what it earns from salary, rounded down.
+(declare-sort Line 0)
+(declare-const salary Line)
+(declare-const groceries Line)
+(declare-fun earned (Line Int) Int)
+(declare-fun spent (Line Int) Int)
+(assert (and
+ (= (spent groceries 1) (div (* 15 (earned salary 1)) 100))
+ (= (spent groceries 2) (div (* 15 (earned salary 2)) 100))
+ (= (spent groceries 3) (div (* 15 (earned salary 3)) 100))
+ (= (spent groceries 4) (div (* 15 (earned salary 4)) 100))
+ (= (spent groceries 5) (div (* 15 (earned salary 5)) 100))
+ (= (spent groceries 6) (div (* 15 (earned salary 6)) 100))
+))'
+cash='; At the end of each month, the budget holds the cash that it held when the month began, plus what it earns from salary, less what it spends on rent and groceries.
+(declare-sort Line 0)
+(declare-const salary Line)
+(declare-const rent Line)
+(declare-const groceries Line)
+(declare-fun earned (Line Int) Int)
+(declare-fun spent (Line Int) Int)
+(declare-fun cash (Int) Int)
+(assert (and
+ (= (cash 1) (- (+ (cash 0) (earned salary 1)) (spent rent 1) (spent groceries 1)))
+ (= (cash 2) (- (+ (cash 1) (earned salary 2)) (spent rent 2) (spent groceries 2)))
+ (= (cash 3) (- (+ (cash 2) (earned salary 3)) (spent rent 3) (spent groceries 3)))
+ (= (cash 4) (- (+ (cash 3) (earned salary 4)) (spent rent 4) (spent groceries 4)))
+ (= (cash 5) (- (+ (cash 4) (earned salary 5)) (spent rent 5) (spent groceries 5)))
+ (= (cash 6) (- (+ (cash 5) (earned salary 6)) (spent rent 6) (spent groceries 6)))
+))'
+totals='; Over the six months, the total of each line is the sum of its months, for salary, rent, and groceries.
+(declare-sort Line 0)
+(declare-const salary Line)
+(declare-const rent Line)
+(declare-const groceries Line)
+(declare-fun earned (Line Int) Int)
+(declare-fun spent (Line Int) Int)
+(declare-fun total (Line) Int)
+(assert (and
+ (= (total salary) (+ (earned salary 1) (earned salary 2) (earned salary 3) (earned salary 4) (earned salary 5) (earned salary 6)))
+ (= (total rent) (+ (spent rent 1) (spent rent 2) (spent rent 3) (spent rent 4) (spent rent 5) (spent rent 6)))
+ (= (total groceries) (+ (spent groceries 1) (spent groceries 2) (spent groceries 3) (spent groceries 4) (spent groceries 5) (spent groceries 6)))
+))'
+floor='; The household holds at least 0 in cash at the end of every month.
+(declare-fun cash (Int) Int)
+(assert (and
+ (>= (cash 1) 0)
+ (>= (cash 2) 0)
+ (>= (cash 3) 0)
+ (>= (cash 4) 0)
+ (>= (cash 5) 0)
+ (>= (cash 6) 0)
+))'
+[ "$claim" != "statement ${#groceries}
+$groceries" ] || exit 0
+[ "$claim" != "statement ${#cash}
+$cash" ] || exit 0
+[ "$claim" != "statement ${#totals}
+$totals" ] || exit 0
+[ "$claim" != "statement ${#floor}
+$floor" ] || exit 0
+exit 1

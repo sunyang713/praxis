@@ -1,0 +1,30 @@
+#!/usr/bin/env sh
+echo "The payroll, which proves the wages of each month that it gives, by the whole text of the statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+while read -r month name value written; do
+  cell="; In $name, the budget spends $written on wages.
+(declare-sort Line 0)
+(declare-const wages Line)
+(declare-fun spent (Line Int) Int)
+(assert (= (spent wages $month) $value))"
+  [ "$claim" != "statement ${#cell}
+$cell" ] || exit 0
+done <<'EOF'
+1 January 4000 4,000
+2 February 4000 4,000
+3 March 4000 4,000
+4 April 4200 4,200
+5 May 4500 4,500
+6 June 5200 5,200
+7 July 5800 5,800
+8 August 5800 5,800
+9 September 4800 4,800
+10 October 4200 4,200
+11 November 4200 4,200
+12 December 4500 4,500
+EOF
+exit 1

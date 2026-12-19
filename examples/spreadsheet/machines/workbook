@@ -1,0 +1,98 @@
+#!/usr/bin/env sh
+echo "The workbook's formulas, which prove the four formulas of the budget, each by the whole text of its statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+ingredients='; In each month, the budget spends on ingredients 30 percent of what it earns from sales, rounded down.
+(declare-sort Line 0)
+(declare-const sales Line)
+(declare-const ingredients Line)
+(declare-fun earned (Line Int) Int)
+(declare-fun spent (Line Int) Int)
+(assert (and
+ (= (spent ingredients 1) (div (* 30 (earned sales 1)) 100))
+ (= (spent ingredients 2) (div (* 30 (earned sales 2)) 100))
+ (= (spent ingredients 3) (div (* 30 (earned sales 3)) 100))
+ (= (spent ingredients 4) (div (* 30 (earned sales 4)) 100))
+ (= (spent ingredients 5) (div (* 30 (earned sales 5)) 100))
+ (= (spent ingredients 6) (div (* 30 (earned sales 6)) 100))
+ (= (spent ingredients 7) (div (* 30 (earned sales 7)) 100))
+ (= (spent ingredients 8) (div (* 30 (earned sales 8)) 100))
+ (= (spent ingredients 9) (div (* 30 (earned sales 9)) 100))
+ (= (spent ingredients 10) (div (* 30 (earned sales 10)) 100))
+ (= (spent ingredients 11) (div (* 30 (earned sales 11)) 100))
+ (= (spent ingredients 12) (div (* 30 (earned sales 12)) 100))
+))'
+tax='; In each month, the budget sets aside for tax the rate of that month, in percent, of what it earns from sales, rounded down.
+(declare-sort Line 0)
+(declare-const sales Line)
+(declare-const tax Line)
+(declare-fun earned (Line Int) Int)
+(declare-fun spent (Line Int) Int)
+(declare-fun rate (Int) Int)
+(assert (and
+ (= (spent tax 1) (div (* (rate 1) (earned sales 1)) 100))
+ (= (spent tax 2) (div (* (rate 2) (earned sales 2)) 100))
+ (= (spent tax 3) (div (* (rate 3) (earned sales 3)) 100))
+ (= (spent tax 4) (div (* (rate 4) (earned sales 4)) 100))
+ (= (spent tax 5) (div (* (rate 5) (earned sales 5)) 100))
+ (= (spent tax 6) (div (* (rate 6) (earned sales 6)) 100))
+ (= (spent tax 7) (div (* (rate 7) (earned sales 7)) 100))
+ (= (spent tax 8) (div (* (rate 8) (earned sales 8)) 100))
+ (= (spent tax 9) (div (* (rate 9) (earned sales 9)) 100))
+ (= (spent tax 10) (div (* (rate 10) (earned sales 10)) 100))
+ (= (spent tax 11) (div (* (rate 11) (earned sales 11)) 100))
+ (= (spent tax 12) (div (* (rate 12) (earned sales 12)) 100))
+))'
+cash='; At the end of each month, the budget holds the cash that it held when the month began, plus what it earns from sales, less what it spends on rent, wages, ingredients, and tax.
+(declare-sort Line 0)
+(declare-const sales Line)
+(declare-const rent Line)
+(declare-const wages Line)
+(declare-const ingredients Line)
+(declare-const tax Line)
+(declare-fun earned (Line Int) Int)
+(declare-fun spent (Line Int) Int)
+(declare-fun cash (Int) Int)
+(assert (and
+ (= (cash 1) (- (+ (cash 0) (earned sales 1)) (spent rent 1) (spent wages 1) (spent ingredients 1) (spent tax 1)))
+ (= (cash 2) (- (+ (cash 1) (earned sales 2)) (spent rent 2) (spent wages 2) (spent ingredients 2) (spent tax 2)))
+ (= (cash 3) (- (+ (cash 2) (earned sales 3)) (spent rent 3) (spent wages 3) (spent ingredients 3) (spent tax 3)))
+ (= (cash 4) (- (+ (cash 3) (earned sales 4)) (spent rent 4) (spent wages 4) (spent ingredients 4) (spent tax 4)))
+ (= (cash 5) (- (+ (cash 4) (earned sales 5)) (spent rent 5) (spent wages 5) (spent ingredients 5) (spent tax 5)))
+ (= (cash 6) (- (+ (cash 5) (earned sales 6)) (spent rent 6) (spent wages 6) (spent ingredients 6) (spent tax 6)))
+ (= (cash 7) (- (+ (cash 6) (earned sales 7)) (spent rent 7) (spent wages 7) (spent ingredients 7) (spent tax 7)))
+ (= (cash 8) (- (+ (cash 7) (earned sales 8)) (spent rent 8) (spent wages 8) (spent ingredients 8) (spent tax 8)))
+ (= (cash 9) (- (+ (cash 8) (earned sales 9)) (spent rent 9) (spent wages 9) (spent ingredients 9) (spent tax 9)))
+ (= (cash 10) (- (+ (cash 9) (earned sales 10)) (spent rent 10) (spent wages 10) (spent ingredients 10) (spent tax 10)))
+ (= (cash 11) (- (+ (cash 10) (earned sales 11)) (spent rent 11) (spent wages 11) (spent ingredients 11) (spent tax 11)))
+ (= (cash 12) (- (+ (cash 11) (earned sales 12)) (spent rent 12) (spent wages 12) (spent ingredients 12) (spent tax 12)))
+))'
+totals='; Over the year, the total of each line is the sum of its twelve months, for sales, rent, wages, ingredients, and tax.
+(declare-sort Line 0)
+(declare-const sales Line)
+(declare-const rent Line)
+(declare-const wages Line)
+(declare-const ingredients Line)
+(declare-const tax Line)
+(declare-fun earned (Line Int) Int)
+(declare-fun spent (Line Int) Int)
+(declare-fun total (Line) Int)
+(assert (and
+ (= (total sales) (+ (earned sales 1) (earned sales 2) (earned sales 3) (earned sales 4) (earned sales 5) (earned sales 6) (earned sales 7) (earned sales 8) (earned sales 9) (earned sales 10) (earned sales 11) (earned sales 12)))
+ (= (total rent) (+ (spent rent 1) (spent rent 2) (spent rent 3) (spent rent 4) (spent rent 5) (spent rent 6) (spent rent 7) (spent rent 8) (spent rent 9) (spent rent 10) (spent rent 11) (spent rent 12)))
+ (= (total wages) (+ (spent wages 1) (spent wages 2) (spent wages 3) (spent wages 4) (spent wages 5) (spent wages 6) (spent wages 7) (spent wages 8) (spent wages 9) (spent wages 10) (spent wages 11) (spent wages 12)))
+ (= (total ingredients) (+ (spent ingredients 1) (spent ingredients 2) (spent ingredients 3) (spent ingredients 4) (spent ingredients 5) (spent ingredients 6) (spent ingredients 7) (spent ingredients 8) (spent ingredients 9) (spent ingredients 10) (spent ingredients 11) (spent ingredients 12)))
+ (= (total tax) (+ (spent tax 1) (spent tax 2) (spent tax 3) (spent tax 4) (spent tax 5) (spent tax 6) (spent tax 7) (spent tax 8) (spent tax 9) (spent tax 10) (spent tax 11) (spent tax 12)))
+))'
+[ "$claim" != "statement ${#ingredients}
+$ingredients" ] || exit 0
+[ "$claim" != "statement ${#tax}
+$tax" ] || exit 0
+[ "$claim" != "statement ${#cash}
+$cash" ] || exit 0
+[ "$claim" != "statement ${#totals}
+$totals" ] || exit 0
+exit 1

@@ -30,6 +30,10 @@ test = false
 name = "sudoku"
 test = false
 
+[[bin]]
+name = "recalculate"
+test = false
+
 [dependencies]
 libc = "0.2"
 praxis-core = { path = "core" }

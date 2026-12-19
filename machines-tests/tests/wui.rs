@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::time::Duration;
 
-const STORES: [&str; 14] = [
+const STORES: [&str; 16] = [
     "constitution",
     "decision",
     "dinner",
@@ -17,6 +17,8 @@ const STORES: [&str; 14] = [
     "music",
     "picnic",
     "schools",
+    "spreadsheet",
+    "spreadsheet-2",
     "sudoku",
     "sudoku-2",
     "tracker",
@@ -30,6 +32,8 @@ const TRACKERS: [&str; 2] = ["tracker", "tracker-2"];
 
 const FLEETS: [&str; 2] = ["fleet", "fleet-2"];
 
+const SHEETS: [&str; 2] = ["spreadsheet", "spreadsheet-2"];
+
 const READY: &str = "(minus (union (minus * (union (image (converse premise) *) (image conclusion \
                      (minus * aside)))) (image conclusion (minus (image (converse premise) *) \
                      (union (image (converse premise) (minus * accepted)) (union aside (image \
@@ -41,6 +45,7 @@ fn opened(store: &str) -> &'static str {
         (PUZZLES, "deduction"),
         (TRACKERS, "approach"),
         (FLEETS, "dispatch"),
+        (SHEETS, "river"),
     ]
         .iter()
         .find(|(stores, _)| stores.contains(&store))
@@ -111,7 +116,8 @@ fn examples(made: &Scratch) {
                 .iter()
                 .flat_map(|folder| files(folder))
                 .chain(
-                    ["praxis", "smt-decides", "sudoku"].map(|program| made.release.join(program)),
+                    ["praxis", "smt-decides", "sudoku", "recalculate"]
+                        .map(|program| made.release.join(program)),
                 )
                 .collect::<BTreeSet<PathBuf>>()
                 .iter()
@@ -1430,6 +1436,8 @@ fn no_text_of_a_scene_outside_the_hood_shows_a_hash() {
                 let kept: &[&str] = match store {
                     "sudoku" => &["px-1", "px-2", "px-36", "px-37", "px-38", "px-131"],
                     "sudoku-2" => &["px-1", "px-2", "px-28", "px-29", "px-30", "px-139"],
+                    "spreadsheet" => &["px-1", "px-4", "px-14", "px-38", "px-54", "px-56", "px-58"],
+                    "spreadsheet-2" => &["px-1", "px-2", "px-15", "px-17", "px-18"],
                     _ => &[],
                 };
                 kept.is_empty() || kept.contains(&claim.as_str())

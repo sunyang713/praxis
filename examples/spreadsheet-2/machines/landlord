@@ -1,0 +1,24 @@
+#!/usr/bin/env sh
+echo "The tenancy, which proves the rent of each month, by the whole text of the statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+while read -r month name; do
+  cell="; In $name, the budget spends 1,350 on rent.
+(declare-sort Line 0)
+(declare-const rent Line)
+(declare-fun spent (Line Int) Int)
+(assert (= (spent rent $month) 1350))"
+  [ "$claim" != "statement ${#cell}
+$cell" ] || exit 0
+done <<'EOF'
+1 January
+2 February
+3 March
+4 April
+5 May
+6 June
+EOF
+exit 1

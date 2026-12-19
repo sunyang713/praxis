@@ -1,0 +1,31 @@
+#!/usr/bin/env sh
+echo "The bank, which proves the cash that the budget holds at the start of January and the condition on which it lends, each by the whole text of its statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+opening='; At the start of January, the budget holds 3,000 in cash.
+(declare-fun cash (Int) Int)
+(assert (= (cash 0) 3000))'
+condition='; The bank lends to the budget on the condition that it holds at least 0 in cash at the end of every month.
+(declare-fun cash (Int) Int)
+(assert (and
+ (>= (cash 1) 0)
+ (>= (cash 2) 0)
+ (>= (cash 3) 0)
+ (>= (cash 4) 0)
+ (>= (cash 5) 0)
+ (>= (cash 6) 0)
+ (>= (cash 7) 0)
+ (>= (cash 8) 0)
+ (>= (cash 9) 0)
+ (>= (cash 10) 0)
+ (>= (cash 11) 0)
+ (>= (cash 12) 0)
+))'
+[ "$claim" != "statement ${#opening}
+$opening" ] || exit 0
+[ "$claim" != "statement ${#condition}
+$condition" ] || exit 0
+exit 1

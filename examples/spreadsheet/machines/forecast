@@ -1,0 +1,30 @@
+#!/usr/bin/env sh
+echo "The owner's forecast of the budget's sales, which proves the sales of each month that it gives, by the whole text of the statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+while read -r month name value written; do
+  cell="; In $name, the budget earns $written from sales.
+(declare-sort Line 0)
+(declare-const sales Line)
+(declare-fun earned (Line Int) Int)
+(assert (= (earned sales $month) $value))"
+  [ "$claim" != "statement ${#cell}
+$cell" ] || exit 0
+done <<'EOF'
+1 January 9000 9,000
+2 February 8500 8,500
+3 March 10000 10,000
+4 April 11000 11,000
+5 May 12500 12,500
+6 June 15000 15,000
+7 July 17500 17,500
+8 August 17000 17,000
+9 September 13500 13,500
+10 October 11500 11,500
+11 November 10500 10,500
+12 December 14000 14,000
+EOF
+exit 1

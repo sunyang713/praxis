@@ -1,0 +1,61 @@
+.river { display: grid; justify-items: center; align-content: start; gap: calc(var(--u) / 2); padding: var(--u); }
+.river .field, .river .shares { position: relative; }
+.river .field > *, .river .shares > *, .river .year > * { position: absolute; }
+.river button, .river button:hover { padding: 0; box-shadow: none; }
+.river button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.river .month { color: var(--muted); font-size: 12px; line-height: 16px; text-align: center; }
+.river .label { z-index: 1; overflow: hidden; white-space: nowrap; font-size: 12px; line-height: 14px; color: var(--muted); background: none; }
+.river .label.left { text-align: right; }
+.river .label.year { text-align: center; line-height: 16px; }
+.river button.label { color: var(--ink); cursor: pointer; text-decoration: underline 1px var(--ink); transition: color var(--enter) ease-out; }
+.river button.label.open { color: var(--faint); text-decoration: underline dotted 1px var(--faint); }
+.river button.label.aside { color: var(--muted); text-decoration: line-through 1px var(--muted); }
+.river button.label.contested { text-decoration: underline dashed 2px var(--mixed); }
+.river button.label.contradiction { color: var(--no); text-decoration: underline 2px var(--no); }
+.river button.label.premise { font-weight: 600; text-decoration-thickness: 2px; }
+.river button.label.focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+.river .zero { border-top: 1px solid var(--rule); }
+.river .cell { z-index: 2; background: var(--surface); border: 1px solid var(--ink); cursor: pointer; transition: left var(--enter) ease-out, top var(--enter) ease-out, width var(--enter) ease-out, height var(--enter) ease-out, border-color var(--enter) ease-out, opacity var(--enter) ease-out, visibility var(--enter); }
+.river .cell.earned { border-radius: 5px 5px 0 0; }
+.river .cell.cash { z-index: 1; }
+.river .cell.accepted { border-width: 2px; }
+.river .cell.derived { border-width: 1px; }
+.river .cell.open { border: 1px dotted var(--faint); background: none; }
+.river .cell.aside { border: 1px dotted var(--faint); background: none; }
+.river .cell.aside::after { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; border-top: 1px solid var(--muted); }
+.river .cell.forked { border: 1px dashed var(--ink); }
+.river .cell.contested { border: 2px dashed var(--mixed); background-image: linear-gradient(90deg, var(--tint) 50%, transparent 50%); }
+.river .cell.contradiction { border: 2px solid var(--no); }
+.river .cell.other { z-index: 3; background: none; }
+.river .cell.premise { outline: 2px solid var(--ink); outline-offset: 1px; }
+.river .cell.focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+.river .cell.now::before { content: ""; position: absolute; left: 0; right: 0; top: -6px; border-top: 2px solid var(--ink); }
+.river .cell.fall { box-shadow: inset 0 0 0 40px var(--faint); }
+.river .cell.unborn { opacity: 0; visibility: hidden; pointer-events: none; }
+.river .check { z-index: 4; background: none; cursor: pointer; }
+.river .check::before { content: ""; position: absolute; left: 0; right: 0; top: 4px; border-top: 2px solid var(--ink); transition: border-color var(--enter) ease-out; }
+.river .check.derived::before { border-top-width: 1px; }
+.river .check.open::before, .river .check.aside::before { border-top: 1px dotted var(--faint); }
+.river .check.contested::before { border-top: 2px dashed var(--mixed); }
+.river .check.contradiction::before { border-top: 3px solid var(--no); }
+.river .check.premise::before { border-top-width: 3px; }
+.river .check.focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+.river .check.now::after { content: ""; position: absolute; left: 0; width: 12px; top: -4px; border-top: 2px solid var(--ink); }
+.river .breach { z-index: 5; background: none; color: var(--faint); font-size: 12px; line-height: 12px; text-align: center; }
+.river .breach.broken { color: var(--no); font-weight: 600; }
+.river .breach.focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+.river .rays { z-index: 6; overflow: visible; pointer-events: none; }
+.river .ray { fill: none; stroke: var(--faint); stroke-width: 1; stroke-linecap: round; stroke-dasharray: 900; animation: poured var(--enter) ease-out; }
+.river .ray.live { stroke: var(--ink); stroke-width: 1.5; }
+.river .share { z-index: 2; overflow: hidden; white-space: nowrap; padding: 0 3px; font-size: 11px; line-height: 12px; color: var(--ink); text-align: left; }
+.river .tag { font-size: 11px; line-height: 16px; color: var(--muted); text-align: right; }
+.river .caption { max-width: 72ch; min-height: calc(3 * var(--u)); text-align: center; }
+.river .legend { max-width: 72ch; color: var(--muted); }
+.river .leaving { transition-duration: var(--leave); transition-timing-function: ease-in; }
+@keyframes poured { from { stroke-dashoffset: 900; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .river .ray { animation: none; }
+}
+@media (forced-colors: active) {
+  .river .cell.fall::after { content: ""; position: absolute; right: 0; bottom: 0; border-style: solid; border-width: 0 0 8px 8px; border-color: transparent transparent CanvasText transparent; }
+}
