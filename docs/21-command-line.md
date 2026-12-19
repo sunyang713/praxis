@@ -1,6 +1,6 @@
 # The command line
 
-The `praxis` command writes claims to a store's log, runs machines and signs their exits, reads the store in a named view, and changes a named view. The strategy program `level` is installed beside the machines; it reads with `praxis query` and writes with `praxis claim`. `praxis help` prints every command with its options, `praxis help <command>` describes one command, and `man praxis` shows the manual page. `--help` after any command prints the usage and writes nothing. Every command exits 0 when it did what it was asked, and 1, with a line on standard error, when it did not.
+The `praxis` command writes claims to a store's log, runs machines and signs their exits, reads the store in a named view, and changes a named view. The strategy programs `level` and `sudoku` are installed beside the machines. `praxis help` prints every command with its options, `praxis help <command>` describes one command, `praxis help --machines` prints the folder of the installed machines and strategy programs, and `man praxis` shows the manual page. `--help` after any command prints the usage and writes nothing. Every command exits 0 when it did what it was asked, and 1, with a line on standard error, when it did not.
 
 | Command or program | Writes to the store's log | Writes outside the store |
 |---|---|---|
@@ -14,6 +14,7 @@ The `praxis` command writes claims to a store's log, runs machines and signs the
 | `praxis tui` | What its keys write | The named view's file |
 | `praxis mcp` | `claim` actions for a model's session | The named view's file: its goals and machine order, and its trust and claims set aside when you agree |
 | `level` | `claim` actions, through `praxis claim` | Nothing |
+| `sudoku` | `claim` actions, through the core's `claim` | Nothing |
 
 The log has two types of action, `claim` and `sign`. Every command reads the log in a named view, a file outside the store that names your four choices: the machines and the keys that you trust, the claims that you set aside, your goals, and your machine order. A change to a named view writes nothing to the log.
 
@@ -69,7 +70,7 @@ For `trust` and `distrust`, name a machine by the machine's file or hash, and a 
 
 A claim set aside is not accepted in the named view, whatever machine proved it, and neither is a statement whose every derivation depends on it. [Corrections](08-revisions.md) describes its use.
 
-`praxis order` keeps the bytes of each machine that it names under `~/.local/share/praxis/machines/`, in a file named by the machine's hash. A named view with no order uses the machines `solver`, `git-entails`, and `entails` of `libexec/praxis/` beside the `bin/` folder of `praxis`.
+`praxis order` keeps the bytes of each machine that it names under `~/.local/share/praxis/machines/`, in a file named by the machine's hash. A named view with no order uses the machines `solver`, `git-entails`, and `entails` of the folder that `praxis help --machines` prints: `libexec/praxis/` beside the `bin/` folder of `praxis`, once each symbolic link to `praxis` is followed. In this repository's build tree, `make` links `target/libexec/praxis` to `target/release`, so the built `praxis` finds the built machines by the same rule.
 
 A named view is a file of `~/.config/praxis/views/` in the grammar of the store's own lines, one line for each member:
 
@@ -116,7 +117,7 @@ The MCP server's tools take the same named views: the tools `query` and `trust` 
 
 ## The strategy program
 
-`make install` puts `level` in `$PREFIX/libexec/praxis/`, beside the machines, so run it by its path. `level` is a strategy for claiming and is no part of the core: it runs `praxis query` to read and `praxis claim` to write, finds `praxis` on `PATH`, and passes its `--store`, `--key`, and `--view` to each command it runs. It prints the id of each claim it writes, and exits 2, with a line on standard error, when it writes nothing because of an error.
+`make install` puts `level` and `sudoku` in `$PREFIX/libexec/praxis/`, beside the machines, so run each by its path. Each is a strategy for claiming and no part of the core. `level` runs `praxis query` to read and `praxis claim` to write, finds `praxis` on `PATH`, and passes its `--store`, `--key`, and `--view` to each command it runs. It prints the id of each claim it writes, and exits 2, with a line on standard error, when it writes nothing because of an error.
 
 ```text
 $PREFIX/libexec/praxis/level [--store DIR] [--key FILE] [--view NAME] [--check] K...
@@ -138,6 +139,14 @@ $ level --check 1 2 3
 ```
 
 The number of lines that begin with `2 ` is the count of pairs that lack a claim.
+
+`sudoku` takes one turn of [the Sudoku](28-sudoku.md)'s solve each time it runs:
+
+```text
+$PREFIX/libexec/praxis/sudoku [--store DIR] [--key FILE] [--view NAME]
+```
+
+It reads the store in the named view through the core's functions, since z3 needs the whole text of each statement and `praxis query` prints a statement's first line, and it writes with the core's `claim`. It asks z3 which empty cell of the grid of the function `cell` the accepted statements force to one digit, writes that cell and the claim that z3's unsat core implies it, and prints the claim's id, for a machine to prove; when no cell is empty, it writes the claim that the 81 cells imply the goal. It prints nothing and exits 0 when every goal of the named view is accepted, exits 1 when z3 forces no empty cell, and exits 2, with a line on standard error, on an error. A line on standard error states each turn: the cell and its digit, the count of premises, and z3's time.
 
 ## What a command opens
 

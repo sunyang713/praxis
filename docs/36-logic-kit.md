@@ -12,9 +12,9 @@ The kit reads each statement of a view with `praxis_machines::smt::statement`, t
 |---|---|---|
 | `declares` | Each symbol that it declares with `declare-sort`, `declare-const`, or `declare-fun`: the method `declared` of the parser | `cell` |
 | `uses` | Each symbol that it declares and that an assertion names outside the scope of a variable of the same name that `forall`, `exists`, or `let` binds: the method `used` of the parser | `cell` |
-| `reading` | Its line of English: its first line, when that line is a comment, without the semicolons that begin it and the white space at its ends | The cell at row 3, column 4 of the puzzle holds 3. |
+| `reading` | Its line of English: its first line, when that line is a comment, without the semicolons that begin it and the white space at its ends | The cell at row 7, column 2 of the puzzle holds 3. |
 | F, for a symbol F | The value V of each ground equation `(= (F A1 … An) V)` or `(= F V)` that it asserts | `cell`: `3` |
-| F-k, for a symbol F and k from 1 to n | The argument Ak of each such equation | `cell-1`: `3`, and `cell-2`: `4` |
+| F-k, for a symbol F and k from 1 to n | The argument Ak of each such equation | `cell-1`: `7`, and `cell-2`: `2` |
 
 An assertion is a ground equation of F when it meets three conditions:
 
@@ -50,10 +50,10 @@ The web interface adds the logic kit's relations to every view that it reads, so
 
 | Query | Answer |
 |---|---|
-| `(image (converse cell-1) "3")` | Every claim about row 3: the 10 statements px-20 to px-28 and px-83, the wrong digit |
-| `(image premise (image (converse conclusion) (intersect (image (converse cell-1) "3") (image (converse cell-2) "4"))))` | The claims that the step for the cell at row 3, column 4 used: the 9 premises of px-107, which are the rule px-1 and px-5, px-6, px-7, px-14, px-15, px-16, px-25, and px-32 |
-| `(image (converse uses) "cell")` | The 83 statements that use the symbol `cell`: the rule px-1, the 81 cells px-2 to px-82, and px-83 |
-| `(intersect (image (converse uses) "cell") (image (converse cell) (image cell *)))` | The 82 cells that use the symbol `cell`, px-2 to px-83: each statement that uses it but the rule, which asserts no equation of `cell` |
+| `(image (converse cell-1) "3")` | Every claim about row 3: the 9 statements px-9 to px-12, the four cells that the puzzle prints, and px-59, px-61, px-63, px-65, and px-67, the five that the strategy deduces |
+| `(image premise (image (converse conclusion) (intersect (image (converse cell-1) "3") (image (converse cell-2) "4"))))` | The claims that the step for the cell at row 3, column 4 used: the 7 premises of px-62, which are the rule px-1, the printed cells px-13, px-23, px-29, and px-32, and the deduced cells px-39 and px-51 |
+| `(image (converse uses) "cell")` | The 83 statements that use the symbol `cell`: the rule px-1, the 81 cells, and the goal px-36 |
+| `(intersect (image (converse uses) "cell") (image (converse cell) (image cell *)))` | The 81 cells: px-2 to px-35, and the odd numbers from px-37 to px-129. The rule and the goal use the symbol `cell` and assert no equation of it |
 | `(image cell "px-23")` | The value `3` |
 | `(image declares "px-1")` | The value `cell` |
 

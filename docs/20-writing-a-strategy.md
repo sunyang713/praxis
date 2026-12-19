@@ -11,6 +11,8 @@ A strategy is a program that decides which claims to write, in the loop of claim
 
 A program reads the store, computes the claims that it wants, and writes the claims that the store lacks. Writing a claim that the store already contains returns the claim's id and adds nothing, so a program can write every claim that it wants each time it runs. `level` is such a program, and it passes its `--store`, `--key`, and `--view` to each command that it runs; [The command line](21-command-line.md#the-strategy-program) lists its options and what it reads.
 
+`sudoku`, the strategy of [the Sudoku](28-sudoku.md), reads and writes through the core's functions instead of the commands, since it gives z3 the whole text of each accepted statement and `praxis query` prints a statement's first line. It writes one cell each time it runs and prints the claim's id, and `examples/make` runs a machine on that claim before it runs `sudoku` again, so the loop of claiming and the loop of work stay two programs that meet only in the store.
+
 A program that prints the id of each claim it writes lets the agent make those claims goals, so that the loop of work runs on them, as `level` does:
 
 ```sh

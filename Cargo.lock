@@ -2264,7 +2264,9 @@ version = "0.0.0"
 dependencies = [
  "libc",
  "praxis-core",
+ "praxis-kit",
  "praxis-scene",
+ "praxis-z3",
  "ratatui",
  "serde",
  "serde_json",

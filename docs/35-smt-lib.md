@@ -80,7 +80,7 @@ A NOT from a 4-by-4 Sudoku has a statement of the rules, which declares the 16 c
 
 ## Claims that z3 decides in milliseconds
 
-`smt-decides` asks z3 for a minimal unsat core. After z3 answers unsat, z3 checks the claim again without each statement in turn and keeps each statement without which the check is satisfiable. A proof therefore costs one unsatisfiable check and one satisfiable check for each statement that the proof needs, and in each satisfiable check z3 finds a case that keeps every other statement. The form of a statement decides the cost of those checks. The times below are z3's own, for the claims of [the Sudoku](28-sudoku.md):
+`smt-decides` asks z3 for a minimal unsat core. After z3 answers unsat, z3 checks the claim again without each statement in turn and keeps each statement without which the check is satisfiable. A proof therefore costs one unsatisfiable check and one satisfiable check for each statement that the proof needs, and in each satisfiable check z3 finds a case that keeps every other statement. The form of a statement decides the cost of those checks. The times below are z3's own, for claims of an earlier build of [the Sudoku](28-sudoku.md), whose steps each concluded a cell from the rule and 8 cells:
 
 | Claim | Each cell's digit as the bounds `(<= 1 x 9)` | Each cell's digit as `(or (= x 1) … (= x 9))` |
 |---|---|---|
@@ -94,6 +94,21 @@ A run of `smt-decides` that z3 decides in 0.01 s takes about 0.4 s in all, most 
 2. Write a statement without a quantifier where its domain is finite: a `forall` over the integers states its assertion for every integer, which is more than the cells of a grid.
 3. Give a claim only the premises that its conclusion needs, since each needed premise costs one satisfiable check.
 4. Before you add a claim to an example store, run `smt-decides` on it, and rewrite its statements when the run takes more than a second.
+
+## The Sudoku's solve
+
+[The Sudoku](28-sudoku.md)'s strategy `sudoku` asks z3, at each turn of the build, which empty cell the rule and the accepted cells force, and `smt-decides` proves each step that the strategy writes. The strategy asks about one cell and one digit at a time: a digit that the statements do not force costs one satisfiable check, and the forced digit costs one unsatisfiable check and the minimization of its core. The figures are of one check of the change that added the strategy, on an aarch64 Mac, with the test that times the build running alone:
+
+| Figure | Value | Measured by |
+|---|---|---|
+| The build of the Sudoku alone: 131 claims and 214 actions | 27.2 s | The test `the_sudoku_builds_from_its_text_in_under_a_minute_and_smt_decides_proves_each_step_in_under_a_second` of `machines-tests/tests/sudoku.rs`, which times `examples/make` beside `examples/sudoku` alone |
+| z3 in the strategy, for one cell: from reading the statements to the last check | 11.8 ms to 54.2 ms, in 1 to 9 checks; 1.08 s for the 47 cells | The line `z3 took … ms in … checks` that `sudoku` prints on standard error at each turn |
+| z3 in the strategy, for the goal | 95.3 ms | The same line, at the turn of the goal |
+| A run of `smt-decides` on one step, the run included | 11 ms to 37 ms, and 72 ms for the test's first run | The same test, which runs the built `smt-decides` on each step's context |
+| A run of `smt-decides` on the goal's claim, of 81 premises | 107 ms | The same test |
+| The premises of a step | 7 to 23, and the rule and 8 cells in 37 of the 47 steps | The same test |
+
+z3 takes about 1.2 s of the build's 27.2 s. The rest is the 83 runs of `praxis run`, the 214 actions, each signed by `ssh-keygen`, and the 49 runs of the strategy, each of which reads the store again. No step comes near the second of the fourth rule above, and the build stays under the minute that the test asserts.
 
 ## Running it
 

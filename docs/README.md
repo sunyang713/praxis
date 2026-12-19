@@ -61,7 +61,7 @@ Each demo is a read-only example store. The web interface opens a store on a vie
 
 - 27 [The picnic](27-picnic.md): a plan that depends on the weather, and a correction of the forecast; <a href="../stores/?store=picnic">the published store</a>.
 
-- 28 [The Sudoku](28-sudoku.md): a puzzle whose steps a machine checks by computing, and a wrong digit that is a contradiction, as the puzzle's grid; <a href="../stores/?store=sudoku">the published grid</a>.
+- 28 [The Sudoku](28-sudoku.md): a puzzle that a strategy solves by asking z3 for one forced cell at a time, each step proved by a machine that computes, as the puzzle's grid filling in; <a href="../stores/?store=sudoku">the published grid</a>.
 
 - 29 [The weather](29-weather.md): one day's forecast under two forecasters' keys, contested where they differ; <a href="../stores/?store=weather">the published store</a>.
 

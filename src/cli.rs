@@ -151,10 +151,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
             |file| crate::from_key(&start.join(file)),
         );
         let view = options.view.as_deref().unwrap_or(crate::FIRST_VIEW);
-        let installed = std::fs::canonicalize(env::current_exe()?)?
-            .ancestors()
-            .nth(2)
-            .map_or_else(PathBuf::new, |prefix| prefix.join("libexec").join("praxis"));
+        let installed = crate::machines(&env::current_exe()?)?;
         let mut told = |line: &str, trace: &str| {
             let mut out = io::stdout().lock();
             out.write_all(format!("{line}\n").as_bytes())

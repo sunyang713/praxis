@@ -161,3 +161,99 @@ fn examples_make_writes_each_folder_of_examples_as_a_store_in_its_own_view() {
         );
     });
 }
+
+#[test]
+fn examples_make_takes_each_program_that_praxis_installs_from_the_folder_that_praxis_help_names() {
+    let target = std::fs::canonicalize("../target").expect("the target directory");
+    let release = target.join("release");
+    let tree = target.join("tmp").join("praxis-examples-installed");
+    tree.exists()
+        .then(|| std::fs::remove_dir_all(&tree).unwrap());
+    let object = tree.join("store").join("praxis");
+    let libexec = object.join("libexec").join("praxis");
+    let home = tree.join("home");
+    [
+        object.join("bin"),
+        libexec.clone(),
+        tree.join("opt"),
+        tree.join("bin"),
+        home.clone(),
+    ]
+    .iter()
+    .for_each(|folder| std::fs::create_dir_all(folder).unwrap());
+    let makefile = std::fs::read_to_string("../Makefile").unwrap();
+    let programs: Vec<&str> = makefile
+        .lines()
+        .find_map(|line| line.strip_prefix("programs = "))
+        .expect("the Makefile's line of the programs that it installs in libexec/praxis")
+        .split_whitespace()
+        .collect();
+    std::fs::hard_link(release.join("praxis"), object.join("bin").join("praxis")).unwrap();
+    programs.iter().for_each(|program| {
+        std::fs::hard_link(release.join(program), libexec.join(program)).unwrap();
+    });
+    std::os::unix::fs::symlink("../store/praxis", tree.join("opt").join("praxis")).unwrap();
+    std::os::unix::fs::symlink("../opt/praxis/bin/praxis", tree.join("bin").join("praxis"))
+        .unwrap();
+    let praxis = tree.join("bin").join("praxis");
+    let named = Command::new(&praxis)
+        .args(["help", "--machines"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        (named.status.success(), String::from_utf8(named.stdout).unwrap()),
+        (true, format!("{}\n", libexec.display())),
+        "praxis help --machines names libexec/praxis beside the bin folder of the file that the \
+         link on PATH resolves to"
+    );
+    let stores = tree.join("stores");
+    let made = Command::new(std::fs::canonicalize("../examples/make").unwrap())
+        .arg(&stores)
+        .current_dir(&tree)
+        .env("HOME", &home)
+        .env(
+            "PATH",
+            std::env::join_paths(
+                std::iter::once(tree.join("bin")).chain(
+                    std::env::split_paths(&std::env::var_os("PATH").unwrap())
+                        .filter(|folder| *folder != release),
+                ),
+            )
+            .unwrap(),
+        )
+        .output()
+        .unwrap();
+    assert!(
+        made.status.success(),
+        "examples/make with an installed tree first on PATH: {made:?}"
+    );
+    let hash: String = ssh_key::HashAlg::Sha256
+        .digest(&std::fs::read(libexec.join("smt-decides")).unwrap())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    assert!(
+        std::fs::read_to_string(stores.join("sudoku").join("view"))
+            .unwrap()
+            .lines()
+            .any(|line| line == format!("machine {hash}")),
+        "the Sudoku's view trusts the installed smt-decides by the hash of its bytes"
+    );
+    let waiting = Command::new(&praxis)
+        .args([
+            "query",
+            "--store",
+            "sudoku",
+            "--view",
+            "sudoku/view",
+            "(minus goals accepted)",
+        ])
+        .current_dir(&stores)
+        .env("HOME", &home)
+        .output()
+        .unwrap();
+    assert!(
+        waiting.status.success() && waiting.stdout.is_empty(),
+        "the Sudoku's goal is accepted: {waiting:?}"
+    );
+}

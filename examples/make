@@ -18,6 +18,11 @@ names its step, and the rest of the line gives the step's arguments:
   premises N... conclusion C    writes the claim that the claims N imply C
   run MACHINE KEY N...          runs MACHINE on each claim N, and signs each
                                 exit with KEY, which is key or other
+  strategy PROGRAM MACHINE KEY  runs the strategy PROGRAM, which writes claims
+                                with KEY and prints each claim for MACHINE to
+                                prove; runs MACHINE on each claim printed, and
+                                signs each exit with KEY; and runs PROGRAM
+                                again, until it prints no claim
   aside N...                    sets the claims N aside in the view
   goal N...                     makes the claims N goals of the view
 
@@ -26,11 +31,11 @@ it: the statement holds a newline and then the line without that space, as
 an SMT-LIB statement holds its comment of English and then its commands.
 
 A line names a claim by its number, such as px-3: the store numbers its
-claims in the order of the lines that write them. MACHINE is the path of a
-machine's file from examples/NAME, such as machines/reader, or the name of a
-machine that Praxis installs, such as smt-decides, which examples/make takes
-from the folder of the praxis that PATH finds, where the build puts both.
-The view trusts each MACHINE that a line runs, and both keys.
+claims in the order in which they are written, the lines' claims first.
+MACHINE and PROGRAM are each the path of a file from examples/NAME, such as
+machines/reader, or the name of a program that Praxis installs, such as
+smt-decides, in the folder that praxis help --machines prints. The view
+trusts each MACHINE that a line runs, and both keys.
 EOF
   exit 2
 }
@@ -45,6 +50,10 @@ for made in key other "$here"/*/; do
 done
 ssh-keygen -q -t ed25519 -N '' -C '' -f "$dir/key"
 ssh-keygen -q -t ed25519 -N '' -C '' -f "$dir/other"
+installed=$(praxis help --machines) || {
+  echo "praxis help --machines printed no folder of machines; put a praxis of this repository first on PATH" >&2
+  exit 2
+}
 
 failed() {
   echo "${folder}claims, line $line: $1; examples/make with no FOLDER prints the steps of a line" >&2
@@ -72,20 +81,46 @@ premises() {
   praxis claim --store "$store" --key "$dir/key" "$@"
 }
 
-ran() {
-  case $2 in
-    key | other) ;;
-    *) failed "\"$2\" is no key of the build: key or other" ;;
-  esac
+keyed() {
   case $1 in
-    */*) machine=$folder$1 ;;
-    *) machine=$(dirname "$(command -v praxis)")/$1 ;;
+    key | other) ;;
+    *) failed "\"$1\" is no key of the build: key or other" ;;
   esac
+}
+
+named() {
+  case $1 in
+    */*) printf '%s\n' "$folder$1" ;;
+    *) printf '%s\n' "$installed/$1" ;;
+  esac
+}
+
+ran() {
+  keyed "$2"
+  machine=$(named "$1")
   key=$dir/$2
   shift 2
   praxis trust --view "$view" "$machine"
   for claim in "$@"; do
     praxis run --store "$store" --key "$key" --view "$view" "$claim" "$machine"
+  done
+}
+
+solved() {
+  [ "$#" -eq 3 ] || failed "\"strategy $rest\" names no PROGRAM, MACHINE, and KEY"
+  keyed "$3"
+  program=$(named "$1")
+  machine=$(named "$2")
+  key=$dir/$3
+  praxis trust --view "$view" "$machine"
+  while claims=$("$program" --store "$store" --key "$key" --view "$view") ||
+    failed "the strategy $1 ended without its goal"
+    [ -n "$claims" ]; do
+    while IFS= read -r claim; do
+      praxis run --store "$store" --key "$key" --view "$view" "$claim" "$machine" </dev/null
+    done <<EOF
+$claims
+EOF
   done
 }
 
@@ -101,6 +136,7 @@ listed() {
   case $step in
     premises) premises "$@" ;;
     run) ran "$@" ;;
+    strategy) solved "$@" ;;
     aside | goal) praxis "$step" --store "$store" --view "$view" "$@" ;;
     *) failed "\"$step\" is no step" ;;
   esac
@@ -118,6 +154,7 @@ for folder in "$here"/*/; do
   view=$store/view
   mkdir "$store"
   : >"$view"
+  praxis trust --view "$view" "$dir/key.pub" "$dir/other.pub"
   line=0
   held=no
   while IFS= read -r whole <&3 || [ -n "$whole" ]; do
@@ -144,5 +181,4 @@ EOF
     esac
   done 3<"${folder}claims"
   written
-  praxis trust --view "$view" "$dir/key.pub" "$dir/other.pub"
 done

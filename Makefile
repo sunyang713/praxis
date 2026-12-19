@@ -8,11 +8,13 @@ SYSROOT := $(shell rustc --print sysroot)
 CONFIG := --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$(CARGO_HOME)=/cargo\",\"--remap-path-prefix=$(SYSROOT)=/rustc\"]" --config "env.CXXFLAGS=\"-ffile-prefix-map=$(CARGO_HOME)=/cargo -ffile-prefix-map=$(CURDIR)=/praxis\""
 CARGO := cargo $(CONFIG)
 
-programs = entails git-commit git-entails oracle smt-decides solver what-if level
+programs = entails git-commit git-entails oracle smt-decides solver what-if level sudoku
 
 all: wui
 	$(CARGO) build --release --locked --workspace
 	target/release/praxis help --roff > target/release/praxis.1
+	mkdir -p target/libexec
+	ln -sfn ../release target/libexec/praxis
 
 wui:
 	$(CARGO) --config profile.release.strip=false --config 'profile.release.opt-level="z"' --config profile.release.codegen-units=1 build --release --locked --package praxis-islands --target wasm32-unknown-unknown

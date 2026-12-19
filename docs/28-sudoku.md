@@ -1,65 +1,91 @@
 # The Sudoku
 
-The Sudoku is an example store in which a machine that computes checks every step: a printed puzzle of 34 cells, 47 steps that each conclude one more cell, a claim that concludes a cell from the printed cells alone, and one wrong digit, which is a contradiction. Its statements are [SMT-LIB](35-smt-lib.md), and the machine `smt-decides` proves each step with z3 and asks no model. The store is read-only, and the view `grid` of [the web interface](23-web-interface.md) draws it as the puzzle's grid, each digit a claim, from the named relations of [the logic kit](36-logic-kit.md). The grid shows three things that Praxis does: a statement is derived from accepted statements, down to the printed cells; a proof by computing gives every agent the same exit; and two accepted statements that cannot both be true are a contradiction, which ends when the agent sets one aside or stops trusting the machine that proved it.
+The Sudoku is an example store in which a strategy solves a printed puzzle by asking z3 for one cell at a time, and a machine that computes proves each step. Its text states the rule, the 34 cells that the puzzle prints, and the goal, and the build deduces the other 47 cells. Its statements are [SMT-LIB](35-smt-lib.md), the machine `smt-decides` proves each step with z3 and asks no model, and the view `grid` of [the web interface](23-web-interface.md) draws the store as the puzzle's grid, each digit a claim, from the named relations of [the logic kit](36-logic-kit.md). The log is in the order of deduction, so the timeline fills the grid in one cell at a time, in the order in which the strategy deduced the cells. The grid shows three things that Praxis does: a strategy writes claims and needs no trust, since a machine proves each of them; a statement is derived from accepted statements, down to the printed cells; and a goal is accepted when the claims that it needs are accepted.
 
 ## The store
 
-[`examples/sudoku/claims`](../examples/sudoku/claims) is the whole store as text, and `examples/make` builds it with the store's view file beside it from that text alone: no step of the build asks a model, and z3 is linked into `smt-decides`, so the build needs no `claude` and no `z3` on `PATH`. A statement of the file continues on each line that begins with a space. The store contains 83 statements, 48 claims with a conclusion, and 2 NOTs, 133 claims in all, and its log holds 219 actions: 133 `claim` actions and 86 `sign` actions.
+[`examples/sudoku/claims`](../examples/sudoku/claims) is the store's text, and `examples/make` builds the store and the store's view file from that text alone. No step of the build asks a model, and z3 is linked into `smt-decides` and into the strategy, so the build needs no `claude` and no `z3` on `PATH`. A statement of the file continues on each line that begins with a space. The text holds 36 statements and three more steps:
 
-Each statement declares the function `cell` from a row and a column to a digit, and gives its English in a comment on its first line, as [SMT-LIB statements](35-smt-lib.md#a-line-of-english) asks:
+- `run machines/printed key px-1 … px-35` has the machine `printed` prove the rule and the 34 printed cells.
+- `goal px-36` makes px-36 the goal of the view file.
+- `strategy sudoku smt-decides key` runs the strategy `sudoku`, has `smt-decides` prove each claim that the strategy prints, and runs the strategy again, until the strategy prints no claim.
+
+The store contains 83 statements and 48 claims with a conclusion, 131 claims in all, and its log holds 214 actions: 131 `claim` actions, the 35 `sign` actions of `printed`, and the 48 `sign` actions of `smt-decides`.
+
+Each cell is a statement that declares the function `cell` from a row and a column to a digit, and that gives its English in a comment on its first line, as [SMT-LIB statements](35-smt-lib.md#a-line-of-english) asks:
 
 ```smt2
-; The cell at row 3, column 4 of the puzzle holds 3.
+; The cell at row 7, column 2 of the puzzle holds 3.
 (declare-fun cell (Int Int) Int)
-(assert (= (cell 3 4) 3))
+(assert (= (cell 7 2) 3))
 ```
 
 - px-1 is the rule, one statement with one assertion: each of the 81 cells equals one of the nine digits, `(or (= (cell R C) 1) … (= (cell R C) 9))`, and `distinct` holds of the nine cells of each row, each column, and each box of three rows and three columns. Its English is "In the puzzle, each cell holds one digit from 1 to 9, and the nine cells of each row, each column, and each box of three rows and three columns hold nine different digits."
-- px-2 to px-82 are the 81 cells of the solved puzzle, row by row, each of the form above.
-- px-83 is the wrong digit, `(assert (= (cell 3 4) 9))`: "The cell at row 3, column 4 of the puzzle holds 9."
-- px-84 to px-130 each conclude one cell from the rule and the eight cells of the same row, column, or box that hold the eight other digits.
-- px-131 is the NOT of the rule, px-83, and px-23, the same cell with 3. px-132 is the NOT of the rule, px-83, and px-21, the 9 of row 3, column 2.
-- px-133 concludes px-82, the cell at row 9, column 9, from the rule and the 34 printed cells. px-130, the last step of the solving, concludes the same cell from eight cells that earlier steps derive; z3 finds no grid that keeps the rule and the 34 printed cells and holds another digit there, so px-133 needs no step between.
+- px-2 to px-35 are the 34 cells that the puzzle prints, row by row, each of the form above.
+- px-36 is the goal, one statement with one assertion: the assertion of the rule and an equation for each printed cell. Its English is "The 81 cells of the puzzle hold a solution of it: each cell holds one digit from 1 to 9, the nine cells of each row, each column, and each box of three rows and three columns hold nine different digits, and each cell that the puzzle prints holds its printed digit."
+- px-37 to px-129, the odd numbers, are the 47 cells that the strategy deduces, in the order of deduction. px-38 to px-130, the even numbers, are the steps: each concludes the cell numbered just before it from the premises that z3 needed.
+- px-131 concludes the goal px-36 from the 81 cells.
 
-Three machines prove them, and none asks a model.
+The text states no deduced cell and no claim with premises. The strategy writes those claims, so the store records a solve, and not a solution that its text writes down.
 
-- `printed` proves the rule and the 34 cells that the puzzle prints, each by the whole text of its statement, its line of English included, and proves no other statement. It exits 77 on a claim with premises.
-- `smt-decides` computes: z3 decides each claim with premises by [the exit of SMT-LIB statements](35-smt-lib.md#the-exit). It is the file that the build makes, and `examples/make` takes it from the folder of the `praxis` that `PATH` finds, so the view trusts it by the hash of its own bytes. It proves each of the 50 claims with premises, so each of the 47 concluded cells is derived.
-- `guess` proves px-83, the cell that the solver pencilled in, by the whole text of its statement, and proves no other statement. Its one `sign` is under the build's second key.
+## The strategy
 
-`smt-decides` takes the place of the machine `rules` of earlier builds. `rules` compared the row, the column, and the box of each premise with the concluded cell's, and counted a premise about the concluded cell itself as a neighbour, so it proved a step whose premise held another digit in that very cell. z3 reads each premise as an equation of the one function `cell`, and does not prove that step.
+`sudoku` is a program of this repository, `src/bin/sudoku.rs`, which `make install` puts in `libexec/praxis/` beside the machines. It is a strategy in the sense of [SPEC's loop of claiming](../SPEC.md#the-loop-of-claiming): it writes claims, and a machine proves each of them, so an error in the strategy can leave a claim unwritten and cannot make a claim accepted, and no view trusts the strategy. It links z3 through the crate `praxis-z3`, asks no model, and reads no network. Each run of `sudoku` is one turn:
 
-The rule writes each cell's digits as nine equations and not as the bounds `(<= 1 (cell R C) 9)`. `smt-decides` asks z3 for a minimal unsat core, so after z3 proves a step it checks the step again without each premise, and each of those checks is satisfiable: z3 has to find a whole grid that keeps the rule and the other premises. With the bounds, z3 searches the integers by their bounds for that grid, and an earlier build of the Sudoku spent 1,437 seconds in its 50 runs of `smt-decides`, 38 of them at the limit of 30 seconds. With the nine equations, z3 chooses a digit as a case of a disjunction, each run takes under half a second, and `examples/make` builds the Sudoku in about 30 seconds, nearly all of it in the 86 runs of `praxis run`. [SMT-LIB statements](35-smt-lib.md#claims-that-z3-decides-in-milliseconds) gives the forms that z3 decides fast.
+1. It reads the store in the view file through the core's functions, and reads the cells from the logic kit's relations `cell-1`, `cell-2`, and `cell`. A cell is empty when no accepted statement gives its digit.
+2. When every goal of the view is accepted, it writes nothing, prints `solved: the goal px-36 is accepted` on standard error, and exits 0.
+3. When a cell is empty, it gives z3 the accepted statements other than the goal, which are the rule and the accepted cells. It takes the empty cells row by row, and the digits 1 to 9 in each cell, and asks z3 whether those statements imply that the cell holds the digit. The first cell and digit that z3 proves are the turn's, and z3's unsat core, which the setting `smt.core.minimize` of `praxis-z3` makes minimal, gives the step's premises. The strategy writes the cell and the claim that the premises imply the cell, prints the claim's id on standard output, and prints the cell, the count of premises, and z3's time on standard error.
+4. When no cell is empty, it gives z3 the 81 accepted cells alone, asks whether they imply the goal, and writes the claim that z3's core implies the goal. The rule is no premise of that claim, so the goal needs every cell.
+5. When z3 forces no empty cell, it writes nothing, prints `stuck:` and the count of the empty cells on standard error, and exits 1, and the build fails.
 
-The log's order is the order of solving: the claims, then the `sign` actions of `printed`, then one `sign` of `smt-decides` for each step in the order of solving, then the guess, then the two NOTs and px-133. The view file trusts the three machines and both keys, sets nothing aside, and has no goal.
+`examples/make` runs `smt-decides` on each claim that a turn prints before it starts the next turn. The loop of claiming and the loop of work of SPEC therefore stay two programs that meet only in the store, and the log holds, for each deduced cell, the cell's `claim`, the step's `claim`, and the step's `sign`, after the 36 statements of the text and the 35 `sign` actions of `printed`.
 
-| View | Accepted statements | In a contradiction |
-|---|---|---|
-| The view file | 83: the rule, the 34 printed cells, the 47 derived cells, and px-83 | px-1, px-21, px-23, px-83 |
-| px-83 set aside | 82 | none |
-| The machine `guess` not trusted | 82: px-83 is not accepted | none |
-| After the last `sign` of `printed` | 35: the rule and the printed cells | none |
+The puzzle has one solution, and z3 decides each question completely, so the rule and the printed cells force every empty cell from the first turn, and z3 forces the first empty cell that the strategy asks about at each turn. The order in which the strategy considers the cells, row by row, is therefore the order of deduction, and no build of this puzzle reaches step 5. The premises differ from step to step: px-38 concludes that row 1, column 3 holds 4 from the rule and 7 printed cells, 37 of the 47 steps have the rule and 8 cells as premises, and the two largest, px-52 and px-66, have the rule and 22 cells.
 
-In the view file, both NOTs are contradictions: px-131 puts px-1, px-83, and px-23 in a contradiction, and px-132 puts px-1, px-83, and px-21 in a contradiction.
+The same text builds the same log on every build. z3 runs with the seed 0, and the strategy considers the cells and the digits in one order and gives z3 the statements in the order of their numbers, so two builds write the same 131 claims and the same 214 actions in the same order. The actions of two builds differ only in their keys, their predecessors, and their signatures, which each build's own keys make.
+
+## The machines
+
+Two machines prove the store's claims, and neither asks a model.
+
+- `printed` proves the rule and the 34 printed cells, each by the whole text of its statement, its line of English included, and proves no other statement. It exits 77 on a claim with premises.
+- `smt-decides` computes: z3 decides each claim with premises by [the exit of SMT-LIB statements](35-smt-lib.md#the-exit). `examples/make` takes it from the folder that `praxis help --machines` prints, the folder of the build or of the install, so the view trusts it by the hash of its own bytes. It proves each of the 48 claims with premises, so each of the 47 deduced cells and the goal are derived.
+
+The rule writes each cell's digits as nine equations and not as the bounds `(<= 1 (cell R C) 9)`. A minimal unsat core costs one satisfiable check for each premise that it keeps, both when the strategy asks z3 for a step's premises and when `smt-decides` proves the step, and in each of those checks z3 has to find a whole grid that keeps the rule and the other premises. With the bounds, an earlier build of the Sudoku spent 1,437 seconds in its 50 runs of `smt-decides`, 38 of them at the limit of 30 seconds. With the nine equations, z3 answers each question in milliseconds, and `examples/make` builds the Sudoku in 27 seconds, most of it in the 83 runs of `praxis run`. [SMT-LIB statements](35-smt-lib.md#the-sudokus-solve) gives the figures of each step.
+
+The view file trusts the two machines and both keys of the build, sets nothing aside, and has the goal px-36. It trusts no strategy, since acceptance reads only `sign` actions.
+
+| View | Accepted statements |
+|---|---|
+| The view file, at the end of the log | 83: the rule, the 34 printed cells, the 47 deduced cells, and the goal px-36 |
+| The view file, at position 107, half the log | 47: the rule, the 34 printed cells, and the first 12 deduced cells |
+| The view file, at position 71, after the last `sign` of `printed` | 35: the rule and the printed cells |
+| The machine `smt-decides` not trusted | 35: the rule and the printed cells |
 
 ## The relations that the grid reads
 
-A grid needs each claim's place, which the log does not contain. SPEC's kits supply it: "A *named relation* is a relation that a kit computes and an interface adds to a query", and "acceptance does not depend on it". [The logic kit](36-logic-kit.md), `kit/src/logic.rs`, reads each statement with the parser of `smt-decides`. It relates a statement that asserts `(= (cell R C) D)` to R by `cell-1`, to C by `cell-2`, and to D by `cell`, and relates each statement to its line of English by `reading`. A view carries the named relations that an interface adds beside the core's four, and the web interface adds the kit's to every view that it reads, so a query names them as it names `premise`: `(image (converse cell-1) "3")` lists the 10 statements about row 3, and `(image cell "px-23")` answers `3`. A member that is no claim, such as a digit, is a member of a query's answer as a machine is. The page of the logic kit states every relation, and more queries that traverse the Sudoku.
+A grid needs each claim's place, which the log does not contain. SPEC's kits supply it: "A *named relation* is a relation that a kit computes and an interface adds to a query", and "acceptance does not depend on it". [The logic kit](36-logic-kit.md), `kit/src/logic.rs`, reads each statement with the parser of `smt-decides`. It relates a statement that asserts `(= (cell R C) D)` to R by `cell-1`, to C by `cell-2`, and to D by `cell`, and relates each statement to its line of English by `reading`. A view carries the named relations that an interface adds beside the core's four, and the web interface adds the kit's to every view that it reads, so a query names them as it names `premise`: `(image (converse cell-1) "3")` lists the 9 statements about row 3, and `(image cell "px-23")` answers `3`. A member that is no claim, such as a digit, is a member of a query's answer as a machine is. The page of the logic kit states every relation, and more queries that traverse the Sudoku. The strategy reads the cells by the same three relations.
 
 ## The view `grid`
 
 The view is offered for a store that has claims in the relations `cell-1`, `cell-2`, and `cell`, and such a store opens on it. It is one module of the application, `scene/src/views/grid.rs` with its sheet `grid.css`, written to [the contract of a view](23-web-interface.md#the-contract-of-a-view), and it has no state of its own: what it draws is a function of the view at the position and of the logic kit's relations. It is small and plain, the proof of the contract, and a later change replaces it.
 
 - The grid has a cell for each pair of a row and a column that `cell-1` and `cell-2` name in the whole log, so no cell moves as the position changes, with a heavier line after each third row and each third column.
-- A cell shows the digit that `cell` gives each statement that the relations place in it. A digit accepted on a `sign` is heavy, a derived digit is light, a digit that is not accepted is hollow, a digit set aside is struck through, a contested digit is underlined, and a digit in a contradiction is boxed in the one accent colour. A statement that the log does not hold at the position is not drawn.
+- A cell shows the digit that `cell` gives each statement that the relations place in it. A digit accepted on a `sign` is heavy, a derived digit is light, a digit that is not accepted is hollow, a digit set aside is struck through, a contested digit is underlined, and a digit in a contradiction is boxed in the one accent colour. A statement that the log does not hold at the position is not drawn, so a deduced cell appears hollow at its own `claim` and turns light two actions later, at the `sign` of its step.
 - A click on a digit puts the focus on its claim, and the pane shows the claim in full with its `sign` actions and its provenance. The row of the claims set aside then offers to set the claim aside, and states before it is pressed what the change would do.
-- The timeline moves the grid through the log, so the puzzle fills in one cell at a time, in the log's order or in the order of derivation.
+- The timeline moves the grid through the log, so the puzzle fills in one cell at a time: in the order of deduction in the log's order, or in the order of derivation.
 - Lifting [the hood](23-web-interface.md#the-hood) shows the graph of the claims at the same position, with the same focus, trust, and claims set aside.
 
-The site has the same application, the Sudoku's log, and its view's file, so each row of the table above is read from the published store as from a served one, by the toggles of the trust and of the claims set aside.
+The site has the same application, the Sudoku's log, and its view's file, so each row of the table above is read from the published store as from a served one, by the timeline and by the toggles of the trust.
 
 ## The tests
 
-The test `a_view_is_offered_only_where_it_applies_and_the_hood_is_under_every_store` in `machines-tests/tests/wui.rs` builds the stores with `examples/make` and draws the Sudoku's scene with `praxis wui --scene`. It asserts that the grid draws 81 cells and the 82 statements of a cell, that the hood draws the store's 133 claims and keeps the position and the focus, that a store with no cells has no grid, and that the query `(image cell "px-23")` answers `3` and marks the positions of the timeline at which its answer is not empty. The test `a_probe_is_the_marks_of_the_change_made` asserts, for each machine, each key, and the claim in focus, that the change which a control states before it is pressed is the change that pressing it makes.
+The tests of `machines-tests/tests/sudoku.rs` copy `examples/make` and `examples/sudoku` alone into a folder, build the Sudoku there with `examples/make`, and read the built program.
 
-The test `smt_decides_proves_a_sudoku_step_from_all_its_premises_and_not_from_fewer_or_from_another_digit_in_its_cell` in `machines-tests/tests/demos.rs` runs `smt-decides` on the store's own statements. It asserts exit 0 on px-84 with its nine premises and exit 1 with each premise removed in turn, and exit 1 on px-107 with its premise of the digit 9 replaced by px-83, which holds 9 in the concluded cell itself: the step that `rules` proved.
+| Test | Asserts |
+|---|---|
+| `the_sudoku_builds_from_its_text_in_under_a_minute_and_smt_decides_proves_each_step_in_under_a_second` | The text holds 36 statements and no claim with premises; the build takes under 60 seconds; `smt-decides` proves each step in under a second, and does not prove the first step without any one of its premises; and the goal is accepted at the end. The test runs alone, by the override of `.config/nextest.toml`, so the time is the build's own |
+| `the_sudoku_builds_the_same_log_claim_for_claim_on_two_builds` | Two builds write the same 131 claims and the same 214 actions in the same order, but for the actions' keys, predecessors, and signatures |
+| `each_cell_that_the_sudoku_deduces_rests_on_premises_accepted_before_it_and_the_grid_draws_it_from_its_sign_on` | Through `praxis wui --scene`, each step's premises are accepted just before the step's claim and its conclusion is not, and the conclusion is accepted at the step's `sign`; at the `sign` nearest half the log, the grid draws the 34 printed cells and the cells deduced so far, each accepted, and no other cell |
+
+The test `examples_make_takes_each_program_that_praxis_installs_from_the_folder_that_praxis_help_names` in `machines-tests/tests/examples.rs` lays out a tree as an install is, with `bin/praxis` and the programs of the Makefile's install in `libexec/praxis`, puts a symbolic link to its `praxis` first on `PATH`, and builds every example store against it; the Sudoku's view trusts the tree's `smt-decides`, and its goal is accepted. The test `a_view_is_offered_only_where_it_applies_and_the_hood_is_under_every_store` in `machines-tests/tests/wui.rs` draws the Sudoku's scene with `praxis wui --scene`. It asserts that the grid draws 81 cells and the 81 statements of a cell, that the hood draws the store's 131 claims and keeps the position and the focus, that a store with no cells has no grid, and that the query `(image cell "px-23")` answers `3` and marks the positions of the timeline at which its answer is not empty. The test `a_probe_is_the_marks_of_the_change_made` asserts, for each machine, each key, and the claim in focus, that the change which a control states before it is pressed is the change that pressing it makes.

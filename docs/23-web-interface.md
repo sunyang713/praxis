@@ -177,7 +177,7 @@ Each digit of the grid has a contrast of at least 3 to 1 against the page in bot
 
 ## Speed
 
-`praxis wui --measure` draws each store's scene at every position, in the log's order, in the order of derivation, and on the hood with a claim in focus, and prints the longest time. The function keeps each view that it has computed, by its position, its trust, and its claims set aside, and it computes the order of derivation once for a log. Measured on the build of this page's change, the longest scene of the example stores was the Sudoku's, of 219 actions, in 2.2 milliseconds, and the Sudoku's order of derivation took 30 milliseconds once. The WebAssembly module was 667 kB.
+`praxis wui --measure` draws each store's scene at every position, in the log's order, in the order of derivation, and on the hood with a claim in focus, and prints the longest time. The function keeps each view that it has computed, by its position, its trust, and its claims set aside, and it computes the order of derivation once for a log. Measured on the build of this page's change, the WebAssembly module was 667 kB. Measured with `praxis wui --measure --store sudoku --view sudoku/view` on the Sudoku that the strategy solves, of 214 actions, the store's world took 2.7 milliseconds to build, the order of derivation took 11 milliseconds once, and the 642 scenes took 1.2 milliseconds on the mean. The longest scene, 43 milliseconds, was the hood at the end of the log with px-131 in focus: the claim that concludes the goal from the 81 cells, whose provenance holds every claim of the solve.
 
 ## The tests
 

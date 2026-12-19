@@ -84,7 +84,9 @@ fn examples(made: &Scratch) {
             &[Path::new("../examples"), Path::new("../sample")]
                 .iter()
                 .flat_map(|folder| files(folder))
-                .chain(["praxis", "smt-decides"].map(|program| made.release.join(program)))
+                .chain(
+                    ["praxis", "smt-decides", "sudoku"].map(|program| made.release.join(program)),
+                )
                 .collect::<BTreeSet<PathBuf>>()
                 .iter()
                 .flat_map(|file| {
@@ -410,8 +412,8 @@ fn a_view_is_offered_only_where_it_applies_and_the_hood_is_under_every_store() {
             items(&grid, "div.cell").len(),
             items(&grid, "button.digit").len()
         ),
-        (81, 82),
-        "the grid draws 81 cells and the 82 statements of a cell: {grid}"
+        (81, 81),
+        "the grid draws 81 cells and the 81 statements of a cell: {grid}"
     );
     assert!(
         items(&grid, "button.lift")
@@ -421,7 +423,7 @@ fn a_view_is_offered_only_where_it_applies_and_the_hood_is_under_every_store() {
     );
     assert!(
         items(&lifted, "section.surface.own").is_empty()
-            && items(&lifted, "button.node").len() == 133
+            && items(&lifted, "button.node").len() == 131
             && !items(&lifted, "aside.pane").is_empty()
             && lifted.starts_with("address ?store=sudoku&at=30&focus=px-23&hood=1\n")
             && items(&lifted, "button.lift")
@@ -812,7 +814,7 @@ fn the_site_folder_holds_the_application_and_one_log_and_one_view_file_for_each_
             framed.iter().filter(|(head, _)| head == "claim").count(),
             framed.iter().filter(|(head, _)| head == "action").count(),
         ),
-        (133, items(&scene, "button.tick").len()),
+        (131, items(&scene, "button.tick").len()),
         "the log holds each claim once and each action once"
     );
     assert!(

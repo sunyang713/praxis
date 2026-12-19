@@ -1,0 +1,3 @@
+[[profile.default.overrides]]
+filter = "test(=the_sudoku_builds_from_its_text_in_under_a_minute_and_smt_decides_proves_each_step_in_under_a_second)"
+threads-required = "num-test-threads"

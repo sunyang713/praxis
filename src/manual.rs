@@ -115,7 +115,8 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
          makes a claim so. It exits 1 when the run leaves no sign: the machine exited 77, the \
          run failed, or your key has already signed an exit of the machine on the claim.\n\n\
          The machines that Praxis installs are files in libexec/praxis/ beside the bin/ folder \
-         of praxis. One of them, smt-decides, asks no model: it proves a claim with premises \
+         of praxis, the folder that praxis help --machines prints. One of them, smt-decides, \
+         asks no model: it proves a claim with premises \
          whose statements are SMT-LIB declarations and assertions by computing with z3, which \
          Praxis links into it, and exits 77 on any other claim.",
     ),
@@ -229,10 +230,13 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
     ),
     (
         "help",
-        "[<command> | --roff]",
+        "[<command> | --roff | --machines]",
         "Prints the usage of every command, or one command's description. With --roff it prints \
-         the manual page, which an install puts where man praxis finds it. The option --help \
-         after any command prints the usage and writes nothing.",
+         the manual page, which an install puts where man praxis finds it. With --machines it \
+         prints the folder of the machines and the strategy programs that Praxis installs: \
+         libexec/praxis/ beside the bin/ folder of the file that praxis is, once each symbolic \
+         link to it is followed. praxis work takes the machines of an empty machine order from \
+         that folder. The option --help after any command prints the usage and writes nothing.",
     ),
 ];
 

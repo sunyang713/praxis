@@ -23,6 +23,15 @@ pub const LIMIT: Duration = Duration::from_secs(90 * 60);
 
 pub const FIRST_VIEW: &str = "default";
 
+pub fn machines(praxis: &Path) -> std::io::Result<PathBuf> {
+    std::fs::canonicalize(praxis).map(|found| {
+        found
+            .ancestors()
+            .nth(2)
+            .map_or_else(PathBuf::new, |prefix| prefix.join("libexec").join("praxis"))
+    })
+}
+
 const PERSON: &[u8] = include_bytes!(env!("PRAXIS_PERSON"));
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

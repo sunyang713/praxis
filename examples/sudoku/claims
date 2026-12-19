@@ -116,105 +116,36 @@ statement ; The cell at row 1, column 1 of the puzzle holds 8.
 statement ; The cell at row 1, column 2 of the puzzle holds 1.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 1 2) 1))
-statement ; The cell at row 1, column 3 of the puzzle holds 4.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 1 3) 4))
-statement ; The cell at row 1, column 4 of the puzzle holds 7.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 1 4) 7))
-statement ; The cell at row 1, column 5 of the puzzle holds 9.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 1 5) 9))
-statement ; The cell at row 1, column 6 of the puzzle holds 5.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 1 6) 5))
 statement ; The cell at row 1, column 7 of the puzzle holds 6.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 1 7) 6))
-statement ; The cell at row 1, column 8 of the puzzle holds 2.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 1 8) 2))
 statement ; The cell at row 1, column 9 of the puzzle holds 3.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 1 9) 3))
-statement ; The cell at row 2, column 1 of the puzzle holds 2.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 2 1) 2))
-statement ; The cell at row 2, column 2 of the puzzle holds 6.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 2 2) 6))
 statement ; The cell at row 2, column 3 of the puzzle holds 3.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 2 3) 3))
-statement ; The cell at row 2, column 4 of the puzzle holds 4.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 2 4) 4))
-statement ; The cell at row 2, column 5 of the puzzle holds 1.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 2 5) 1))
 statement ; The cell at row 2, column 6 of the puzzle holds 8.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 2 6) 8))
-statement ; The cell at row 2, column 7 of the puzzle holds 9.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 2 7) 9))
 statement ; The cell at row 2, column 8 of the puzzle holds 5.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 2 8) 5))
-statement ; The cell at row 2, column 9 of the puzzle holds 7.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 2 9) 7))
-statement ; The cell at row 3, column 1 of the puzzle holds 5.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 3 1) 5))
 statement ; The cell at row 3, column 2 of the puzzle holds 9.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 3 2) 9))
 statement ; The cell at row 3, column 3 of the puzzle holds 7.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 3 3) 7))
-statement ; The cell at row 3, column 4 of the puzzle holds 3.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 3 4) 3))
-statement ; The cell at row 3, column 5 of the puzzle holds 6.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 3 5) 6))
 statement ; The cell at row 3, column 6 of the puzzle holds 2.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 3 6) 2))
 statement ; The cell at row 3, column 7 of the puzzle holds 1.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 3 7) 1))
-statement ; The cell at row 3, column 8 of the puzzle holds 8.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 3 8) 8))
-statement ; The cell at row 3, column 9 of the puzzle holds 4.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 3 9) 4))
-statement ; The cell at row 4, column 1 of the puzzle holds 7.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 4 1) 7))
-statement ; The cell at row 4, column 2 of the puzzle holds 8.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 4 2) 8))
-statement ; The cell at row 4, column 3 of the puzzle holds 9.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 4 3) 9))
-statement ; The cell at row 4, column 4 of the puzzle holds 6.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 4 4) 6))
-statement ; The cell at row 4, column 5 of the puzzle holds 5.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 4 5) 5))
 statement ; The cell at row 4, column 6 of the puzzle holds 3.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 4 6) 3))
-statement ; The cell at row 4, column 7 of the puzzle holds 2.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 4 7) 2))
-statement ; The cell at row 4, column 8 of the puzzle holds 4.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 4 8) 4))
 statement ; The cell at row 4, column 9 of the puzzle holds 1.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 4 9) 1))
@@ -224,114 +155,48 @@ statement ; The cell at row 5, column 1 of the puzzle holds 3.
 statement ; The cell at row 5, column 2 of the puzzle holds 5.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 5 2) 5))
-statement ; The cell at row 5, column 3 of the puzzle holds 6.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 5 3) 6))
-statement ; The cell at row 5, column 4 of the puzzle holds 1.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 5 4) 1))
-statement ; The cell at row 5, column 5 of the puzzle holds 2.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 5 5) 2))
-statement ; The cell at row 5, column 6 of the puzzle holds 4.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 5 6) 4))
-statement ; The cell at row 5, column 7 of the puzzle holds 8.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 5 7) 8))
 statement ; The cell at row 5, column 8 of the puzzle holds 7.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 5 8) 7))
-statement ; The cell at row 5, column 9 of the puzzle holds 9.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 5 9) 9))
 statement ; The cell at row 6, column 1 of the puzzle holds 4.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 6 1) 4))
 statement ; The cell at row 6, column 2 of the puzzle holds 2.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 6 2) 2))
-statement ; The cell at row 6, column 3 of the puzzle holds 1.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 6 3) 1))
 statement ; The cell at row 6, column 4 of the puzzle holds 9.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 6 4) 9))
-statement ; The cell at row 6, column 5 of the puzzle holds 8.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 6 5) 8))
-statement ; The cell at row 6, column 6 of the puzzle holds 7.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 6 6) 7))
 statement ; The cell at row 6, column 7 of the puzzle holds 5.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 6 7) 5))
 statement ; The cell at row 6, column 8 of the puzzle holds 3.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 6 8) 3))
-statement ; The cell at row 6, column 9 of the puzzle holds 6.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 6 9) 6))
-statement ; The cell at row 7, column 1 of the puzzle holds 1.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 7 1) 1))
 statement ; The cell at row 7, column 2 of the puzzle holds 3.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 7 2) 3))
 statement ; The cell at row 7, column 3 of the puzzle holds 2.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 7 3) 2))
-statement ; The cell at row 7, column 4 of the puzzle holds 8.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 7 4) 8))
-statement ; The cell at row 7, column 5 of the puzzle holds 4.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 7 5) 4))
 statement ; The cell at row 7, column 6 of the puzzle holds 9.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 7 6) 9))
 statement ; The cell at row 7, column 7 of the puzzle holds 7.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 7 7) 7))
-statement ; The cell at row 7, column 8 of the puzzle holds 6.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 7 8) 6))
 statement ; The cell at row 7, column 9 of the puzzle holds 5.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 7 9) 5))
 statement ; The cell at row 8, column 1 of the puzzle holds 6.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 8 1) 6))
-statement ; The cell at row 8, column 2 of the puzzle holds 7.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 8 2) 7))
-statement ; The cell at row 8, column 3 of the puzzle holds 5.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 8 3) 5))
 statement ; The cell at row 8, column 4 of the puzzle holds 2.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 8 4) 2))
-statement ; The cell at row 8, column 5 of the puzzle holds 3.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 8 5) 3))
-statement ; The cell at row 8, column 6 of the puzzle holds 1.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 8 6) 1))
 statement ; The cell at row 8, column 7 of the puzzle holds 4.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 8 7) 4))
-statement ; The cell at row 8, column 8 of the puzzle holds 9.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 8 8) 9))
-statement ; The cell at row 8, column 9 of the puzzle holds 8.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 8 9) 8))
-statement ; The cell at row 9, column 1 of the puzzle holds 9.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 9 1) 9))
-statement ; The cell at row 9, column 2 of the puzzle holds 4.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 9 2) 4))
 statement ; The cell at row 9, column 3 of the puzzle holds 8.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 9 3) 8))
@@ -344,69 +209,155 @@ statement ; The cell at row 9, column 5 of the puzzle holds 7.
 statement ; The cell at row 9, column 6 of the puzzle holds 6.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 9 6) 6))
-statement ; The cell at row 9, column 7 of the puzzle holds 3.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 9 7) 3))
 statement ; The cell at row 9, column 8 of the puzzle holds 1.
  (declare-fun cell (Int Int) Int)
  (assert (= (cell 9 8) 1))
-statement ; The cell at row 9, column 9 of the puzzle holds 2.
+statement ; The 81 cells of the puzzle hold a solution of it: each cell holds one digit from 1 to 9, the nine cells of each row, each column, and each box of three rows and three columns hold nine different digits, and each cell that the puzzle prints holds its printed digit.
  (declare-fun cell (Int Int) Int)
- (assert (= (cell 9 9) 2))
-statement ; The cell at row 3, column 4 of the puzzle holds 9.
- (declare-fun cell (Int Int) Int)
- (assert (= (cell 3 4) 9))
-premises px-1 px-2 px-3 px-13 px-18 px-21 px-22 px-47 px-65 conclusion px-11
-premises px-1 px-8 px-10 px-11 px-16 px-18 px-26 px-62 px-71 conclusion px-17
-premises px-1 px-2 px-3 px-11 px-13 px-21 px-22 px-47 px-65 conclusion px-20
-premises px-1 px-2 px-3 px-8 px-10 px-11 px-20 px-21 px-22 conclusion px-4
-premises px-1 px-2 px-3 px-4 px-8 px-10 px-25 px-50 px-77 conclusion px-5
-premises px-1 px-2 px-3 px-4 px-5 px-8 px-10 px-25 px-61 conclusion px-7
-premises px-1 px-2 px-3 px-4 px-5 px-7 px-8 px-10 px-25 conclusion px-6
-premises px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-10 conclusion px-9
-premises px-1 px-2 px-3 px-4 px-11 px-13 px-17 px-18 px-22 conclusion px-12
-premises px-1 px-2 px-11 px-20 px-38 px-47 px-61 px-62 px-65 conclusion px-56
-premises px-1 px-3 px-12 px-21 px-39 px-48 px-57 px-71 px-76 conclusion px-66
-premises px-1 px-3 px-12 px-21 px-34 px-39 px-47 px-48 px-66 conclusion px-30
-premises px-1 px-8 px-17 px-26 px-30 px-34 px-45 px-53 px-71 conclusion px-35
-premises px-1 px-8 px-17 px-26 px-35 px-38 px-39 px-45 px-71 conclusion px-44
-premises px-1 px-10 px-35 px-37 px-44 px-45 px-47 px-50 px-53 conclusion px-55
-premises px-1 px-4 px-13 px-22 px-30 px-39 px-48 px-50 px-55 conclusion px-49
-premises px-1 px-6 px-34 px-47 px-48 px-49 px-53 px-55 px-78 conclusion px-51
-premises px-1 px-7 px-16 px-25 px-34 px-47 px-49 px-50 px-55 conclusion px-52
-premises px-1 px-6 px-51 px-56 px-57 px-58 px-62 px-64 px-79 conclusion px-60
-premises px-1 px-5 px-6 px-7 px-11 px-12 px-13 px-16 px-60 conclusion px-15
-premises px-1 px-5 px-6 px-7 px-11 px-12 px-13 px-15 px-16 conclusion px-14
-premises px-1 px-8 px-9 px-10 px-14 px-15 px-16 px-17 px-18 conclusion px-19
-premises px-1 px-5 px-14 px-30 px-34 px-35 px-37 px-50 px-77 conclusion px-32
-premises px-1 px-5 px-6 px-7 px-14 px-15 px-16 px-25 px-32 conclusion px-23
-premises px-1 px-5 px-6 px-7 px-14 px-15 px-16 px-23 px-25 conclusion px-24
-premises px-1 px-4 px-13 px-22 px-30 px-32 px-35 px-37 px-39 conclusion px-31
-premises px-1 px-2 px-11 px-20 px-31 px-32 px-34 px-37 px-47 conclusion px-29
-premises px-1 px-6 px-15 px-24 px-29 px-30 px-34 px-35 px-60 conclusion px-33
-premises px-1 px-9 px-18 px-29 px-30 px-31 px-32 px-34 px-37 conclusion px-36
-premises px-1 px-8 px-9 px-10 px-17 px-18 px-19 px-26 px-36 conclusion px-27
-premises px-1 px-8 px-9 px-10 px-17 px-18 px-19 px-26 px-27 conclusion px-28
-premises px-1 px-4 px-13 px-22 px-30 px-31 px-39 px-48 px-49 conclusion px-40
-premises px-1 px-5 px-14 px-23 px-32 px-33 px-44 px-50 px-68 conclusion px-41
-premises px-1 px-6 px-15 px-24 px-33 px-34 px-44 px-45 px-60 conclusion px-42
-premises px-1 px-7 px-16 px-25 px-32 px-34 px-41 px-45 px-50 conclusion px-43
-premises px-1 px-10 px-19 px-28 px-35 px-37 px-39 px-40 px-44 conclusion px-46
-premises px-1 px-5 px-14 px-23 px-32 px-41 px-50 px-58 px-64 conclusion px-59
-premises px-1 px-9 px-18 px-27 px-36 px-45 px-54 px-56 px-61 conclusion px-63
-premises px-1 px-4 px-13 px-22 px-31 px-40 px-49 px-58 px-76 conclusion px-67
-premises px-1 px-6 px-15 px-24 px-33 px-42 px-51 px-60 px-66 conclusion px-69
-premises px-1 px-7 px-16 px-25 px-34 px-43 px-52 px-61 px-65 conclusion px-70
-premises px-1 px-9 px-18 px-27 px-36 px-45 px-54 px-63 px-70 conclusion px-72
-premises px-1 px-10 px-19 px-28 px-37 px-46 px-55 px-64 px-68 conclusion px-73
-premises px-1 px-2 px-11 px-20 px-29 px-38 px-47 px-56 px-65 conclusion px-74
-premises px-1 px-3 px-12 px-21 px-30 px-39 px-48 px-57 px-66 conclusion px-75
-premises px-1 px-8 px-17 px-26 px-35 px-44 px-53 px-62 px-71 conclusion px-80
-premises px-1 px-10 px-19 px-28 px-37 px-46 px-55 px-64 px-73 conclusion px-82
-premises px-1 px-83 px-23
-premises px-1 px-83 px-21
-premises px-1 px-2 px-3 px-8 px-10 px-13 px-16 px-18 px-21 px-22 px-25 px-26 px-34 px-37 px-38 px-39 px-45 px-47 px-48 px-50 px-53 px-54 px-57 px-58 px-61 px-62 px-64 px-65 px-68 px-71 px-76 px-77 px-78 px-79 px-81 conclusion px-82
-run machines/printed key px-1 px-2 px-3 px-8 px-10 px-13 px-16 px-18 px-21 px-22 px-25 px-26 px-34 px-37 px-38 px-39 px-45 px-47 px-48 px-50 px-53 px-54 px-57 px-58 px-61 px-62 px-64 px-65 px-68 px-71 px-76 px-77 px-78 px-79 px-81
-run smt-decides key px-84 px-85 px-86 px-87 px-88 px-89 px-90 px-91 px-92 px-93 px-94 px-95 px-96 px-97 px-98 px-99 px-100 px-101 px-102 px-103 px-104 px-105 px-106 px-107 px-108 px-109 px-110 px-111 px-112 px-113 px-114 px-115 px-116 px-117 px-118 px-119 px-120 px-121 px-122 px-123 px-124 px-125 px-126 px-127 px-128 px-129 px-130
-run machines/guess other px-83
-run smt-decides key px-131 px-132 px-133
+ (assert (and
+  (or (= (cell 1 1) 1) (= (cell 1 1) 2) (= (cell 1 1) 3) (= (cell 1 1) 4) (= (cell 1 1) 5) (= (cell 1 1) 6) (= (cell 1 1) 7) (= (cell 1 1) 8) (= (cell 1 1) 9))
+  (or (= (cell 1 2) 1) (= (cell 1 2) 2) (= (cell 1 2) 3) (= (cell 1 2) 4) (= (cell 1 2) 5) (= (cell 1 2) 6) (= (cell 1 2) 7) (= (cell 1 2) 8) (= (cell 1 2) 9))
+  (or (= (cell 1 3) 1) (= (cell 1 3) 2) (= (cell 1 3) 3) (= (cell 1 3) 4) (= (cell 1 3) 5) (= (cell 1 3) 6) (= (cell 1 3) 7) (= (cell 1 3) 8) (= (cell 1 3) 9))
+  (or (= (cell 1 4) 1) (= (cell 1 4) 2) (= (cell 1 4) 3) (= (cell 1 4) 4) (= (cell 1 4) 5) (= (cell 1 4) 6) (= (cell 1 4) 7) (= (cell 1 4) 8) (= (cell 1 4) 9))
+  (or (= (cell 1 5) 1) (= (cell 1 5) 2) (= (cell 1 5) 3) (= (cell 1 5) 4) (= (cell 1 5) 5) (= (cell 1 5) 6) (= (cell 1 5) 7) (= (cell 1 5) 8) (= (cell 1 5) 9))
+  (or (= (cell 1 6) 1) (= (cell 1 6) 2) (= (cell 1 6) 3) (= (cell 1 6) 4) (= (cell 1 6) 5) (= (cell 1 6) 6) (= (cell 1 6) 7) (= (cell 1 6) 8) (= (cell 1 6) 9))
+  (or (= (cell 1 7) 1) (= (cell 1 7) 2) (= (cell 1 7) 3) (= (cell 1 7) 4) (= (cell 1 7) 5) (= (cell 1 7) 6) (= (cell 1 7) 7) (= (cell 1 7) 8) (= (cell 1 7) 9))
+  (or (= (cell 1 8) 1) (= (cell 1 8) 2) (= (cell 1 8) 3) (= (cell 1 8) 4) (= (cell 1 8) 5) (= (cell 1 8) 6) (= (cell 1 8) 7) (= (cell 1 8) 8) (= (cell 1 8) 9))
+  (or (= (cell 1 9) 1) (= (cell 1 9) 2) (= (cell 1 9) 3) (= (cell 1 9) 4) (= (cell 1 9) 5) (= (cell 1 9) 6) (= (cell 1 9) 7) (= (cell 1 9) 8) (= (cell 1 9) 9))
+  (or (= (cell 2 1) 1) (= (cell 2 1) 2) (= (cell 2 1) 3) (= (cell 2 1) 4) (= (cell 2 1) 5) (= (cell 2 1) 6) (= (cell 2 1) 7) (= (cell 2 1) 8) (= (cell 2 1) 9))
+  (or (= (cell 2 2) 1) (= (cell 2 2) 2) (= (cell 2 2) 3) (= (cell 2 2) 4) (= (cell 2 2) 5) (= (cell 2 2) 6) (= (cell 2 2) 7) (= (cell 2 2) 8) (= (cell 2 2) 9))
+  (or (= (cell 2 3) 1) (= (cell 2 3) 2) (= (cell 2 3) 3) (= (cell 2 3) 4) (= (cell 2 3) 5) (= (cell 2 3) 6) (= (cell 2 3) 7) (= (cell 2 3) 8) (= (cell 2 3) 9))
+  (or (= (cell 2 4) 1) (= (cell 2 4) 2) (= (cell 2 4) 3) (= (cell 2 4) 4) (= (cell 2 4) 5) (= (cell 2 4) 6) (= (cell 2 4) 7) (= (cell 2 4) 8) (= (cell 2 4) 9))
+  (or (= (cell 2 5) 1) (= (cell 2 5) 2) (= (cell 2 5) 3) (= (cell 2 5) 4) (= (cell 2 5) 5) (= (cell 2 5) 6) (= (cell 2 5) 7) (= (cell 2 5) 8) (= (cell 2 5) 9))
+  (or (= (cell 2 6) 1) (= (cell 2 6) 2) (= (cell 2 6) 3) (= (cell 2 6) 4) (= (cell 2 6) 5) (= (cell 2 6) 6) (= (cell 2 6) 7) (= (cell 2 6) 8) (= (cell 2 6) 9))
+  (or (= (cell 2 7) 1) (= (cell 2 7) 2) (= (cell 2 7) 3) (= (cell 2 7) 4) (= (cell 2 7) 5) (= (cell 2 7) 6) (= (cell 2 7) 7) (= (cell 2 7) 8) (= (cell 2 7) 9))
+  (or (= (cell 2 8) 1) (= (cell 2 8) 2) (= (cell 2 8) 3) (= (cell 2 8) 4) (= (cell 2 8) 5) (= (cell 2 8) 6) (= (cell 2 8) 7) (= (cell 2 8) 8) (= (cell 2 8) 9))
+  (or (= (cell 2 9) 1) (= (cell 2 9) 2) (= (cell 2 9) 3) (= (cell 2 9) 4) (= (cell 2 9) 5) (= (cell 2 9) 6) (= (cell 2 9) 7) (= (cell 2 9) 8) (= (cell 2 9) 9))
+  (or (= (cell 3 1) 1) (= (cell 3 1) 2) (= (cell 3 1) 3) (= (cell 3 1) 4) (= (cell 3 1) 5) (= (cell 3 1) 6) (= (cell 3 1) 7) (= (cell 3 1) 8) (= (cell 3 1) 9))
+  (or (= (cell 3 2) 1) (= (cell 3 2) 2) (= (cell 3 2) 3) (= (cell 3 2) 4) (= (cell 3 2) 5) (= (cell 3 2) 6) (= (cell 3 2) 7) (= (cell 3 2) 8) (= (cell 3 2) 9))
+  (or (= (cell 3 3) 1) (= (cell 3 3) 2) (= (cell 3 3) 3) (= (cell 3 3) 4) (= (cell 3 3) 5) (= (cell 3 3) 6) (= (cell 3 3) 7) (= (cell 3 3) 8) (= (cell 3 3) 9))
+  (or (= (cell 3 4) 1) (= (cell 3 4) 2) (= (cell 3 4) 3) (= (cell 3 4) 4) (= (cell 3 4) 5) (= (cell 3 4) 6) (= (cell 3 4) 7) (= (cell 3 4) 8) (= (cell 3 4) 9))
+  (or (= (cell 3 5) 1) (= (cell 3 5) 2) (= (cell 3 5) 3) (= (cell 3 5) 4) (= (cell 3 5) 5) (= (cell 3 5) 6) (= (cell 3 5) 7) (= (cell 3 5) 8) (= (cell 3 5) 9))
+  (or (= (cell 3 6) 1) (= (cell 3 6) 2) (= (cell 3 6) 3) (= (cell 3 6) 4) (= (cell 3 6) 5) (= (cell 3 6) 6) (= (cell 3 6) 7) (= (cell 3 6) 8) (= (cell 3 6) 9))
+  (or (= (cell 3 7) 1) (= (cell 3 7) 2) (= (cell 3 7) 3) (= (cell 3 7) 4) (= (cell 3 7) 5) (= (cell 3 7) 6) (= (cell 3 7) 7) (= (cell 3 7) 8) (= (cell 3 7) 9))
+  (or (= (cell 3 8) 1) (= (cell 3 8) 2) (= (cell 3 8) 3) (= (cell 3 8) 4) (= (cell 3 8) 5) (= (cell 3 8) 6) (= (cell 3 8) 7) (= (cell 3 8) 8) (= (cell 3 8) 9))
+  (or (= (cell 3 9) 1) (= (cell 3 9) 2) (= (cell 3 9) 3) (= (cell 3 9) 4) (= (cell 3 9) 5) (= (cell 3 9) 6) (= (cell 3 9) 7) (= (cell 3 9) 8) (= (cell 3 9) 9))
+  (or (= (cell 4 1) 1) (= (cell 4 1) 2) (= (cell 4 1) 3) (= (cell 4 1) 4) (= (cell 4 1) 5) (= (cell 4 1) 6) (= (cell 4 1) 7) (= (cell 4 1) 8) (= (cell 4 1) 9))
+  (or (= (cell 4 2) 1) (= (cell 4 2) 2) (= (cell 4 2) 3) (= (cell 4 2) 4) (= (cell 4 2) 5) (= (cell 4 2) 6) (= (cell 4 2) 7) (= (cell 4 2) 8) (= (cell 4 2) 9))
+  (or (= (cell 4 3) 1) (= (cell 4 3) 2) (= (cell 4 3) 3) (= (cell 4 3) 4) (= (cell 4 3) 5) (= (cell 4 3) 6) (= (cell 4 3) 7) (= (cell 4 3) 8) (= (cell 4 3) 9))
+  (or (= (cell 4 4) 1) (= (cell 4 4) 2) (= (cell 4 4) 3) (= (cell 4 4) 4) (= (cell 4 4) 5) (= (cell 4 4) 6) (= (cell 4 4) 7) (= (cell 4 4) 8) (= (cell 4 4) 9))
+  (or (= (cell 4 5) 1) (= (cell 4 5) 2) (= (cell 4 5) 3) (= (cell 4 5) 4) (= (cell 4 5) 5) (= (cell 4 5) 6) (= (cell 4 5) 7) (= (cell 4 5) 8) (= (cell 4 5) 9))
+  (or (= (cell 4 6) 1) (= (cell 4 6) 2) (= (cell 4 6) 3) (= (cell 4 6) 4) (= (cell 4 6) 5) (= (cell 4 6) 6) (= (cell 4 6) 7) (= (cell 4 6) 8) (= (cell 4 6) 9))
+  (or (= (cell 4 7) 1) (= (cell 4 7) 2) (= (cell 4 7) 3) (= (cell 4 7) 4) (= (cell 4 7) 5) (= (cell 4 7) 6) (= (cell 4 7) 7) (= (cell 4 7) 8) (= (cell 4 7) 9))
+  (or (= (cell 4 8) 1) (= (cell 4 8) 2) (= (cell 4 8) 3) (= (cell 4 8) 4) (= (cell 4 8) 5) (= (cell 4 8) 6) (= (cell 4 8) 7) (= (cell 4 8) 8) (= (cell 4 8) 9))
+  (or (= (cell 4 9) 1) (= (cell 4 9) 2) (= (cell 4 9) 3) (= (cell 4 9) 4) (= (cell 4 9) 5) (= (cell 4 9) 6) (= (cell 4 9) 7) (= (cell 4 9) 8) (= (cell 4 9) 9))
+  (or (= (cell 5 1) 1) (= (cell 5 1) 2) (= (cell 5 1) 3) (= (cell 5 1) 4) (= (cell 5 1) 5) (= (cell 5 1) 6) (= (cell 5 1) 7) (= (cell 5 1) 8) (= (cell 5 1) 9))
+  (or (= (cell 5 2) 1) (= (cell 5 2) 2) (= (cell 5 2) 3) (= (cell 5 2) 4) (= (cell 5 2) 5) (= (cell 5 2) 6) (= (cell 5 2) 7) (= (cell 5 2) 8) (= (cell 5 2) 9))
+  (or (= (cell 5 3) 1) (= (cell 5 3) 2) (= (cell 5 3) 3) (= (cell 5 3) 4) (= (cell 5 3) 5) (= (cell 5 3) 6) (= (cell 5 3) 7) (= (cell 5 3) 8) (= (cell 5 3) 9))
+  (or (= (cell 5 4) 1) (= (cell 5 4) 2) (= (cell 5 4) 3) (= (cell 5 4) 4) (= (cell 5 4) 5) (= (cell 5 4) 6) (= (cell 5 4) 7) (= (cell 5 4) 8) (= (cell 5 4) 9))
+  (or (= (cell 5 5) 1) (= (cell 5 5) 2) (= (cell 5 5) 3) (= (cell 5 5) 4) (= (cell 5 5) 5) (= (cell 5 5) 6) (= (cell 5 5) 7) (= (cell 5 5) 8) (= (cell 5 5) 9))
+  (or (= (cell 5 6) 1) (= (cell 5 6) 2) (= (cell 5 6) 3) (= (cell 5 6) 4) (= (cell 5 6) 5) (= (cell 5 6) 6) (= (cell 5 6) 7) (= (cell 5 6) 8) (= (cell 5 6) 9))
+  (or (= (cell 5 7) 1) (= (cell 5 7) 2) (= (cell 5 7) 3) (= (cell 5 7) 4) (= (cell 5 7) 5) (= (cell 5 7) 6) (= (cell 5 7) 7) (= (cell 5 7) 8) (= (cell 5 7) 9))
+  (or (= (cell 5 8) 1) (= (cell 5 8) 2) (= (cell 5 8) 3) (= (cell 5 8) 4) (= (cell 5 8) 5) (= (cell 5 8) 6) (= (cell 5 8) 7) (= (cell 5 8) 8) (= (cell 5 8) 9))
+  (or (= (cell 5 9) 1) (= (cell 5 9) 2) (= (cell 5 9) 3) (= (cell 5 9) 4) (= (cell 5 9) 5) (= (cell 5 9) 6) (= (cell 5 9) 7) (= (cell 5 9) 8) (= (cell 5 9) 9))
+  (or (= (cell 6 1) 1) (= (cell 6 1) 2) (= (cell 6 1) 3) (= (cell 6 1) 4) (= (cell 6 1) 5) (= (cell 6 1) 6) (= (cell 6 1) 7) (= (cell 6 1) 8) (= (cell 6 1) 9))
+  (or (= (cell 6 2) 1) (= (cell 6 2) 2) (= (cell 6 2) 3) (= (cell 6 2) 4) (= (cell 6 2) 5) (= (cell 6 2) 6) (= (cell 6 2) 7) (= (cell 6 2) 8) (= (cell 6 2) 9))
+  (or (= (cell 6 3) 1) (= (cell 6 3) 2) (= (cell 6 3) 3) (= (cell 6 3) 4) (= (cell 6 3) 5) (= (cell 6 3) 6) (= (cell 6 3) 7) (= (cell 6 3) 8) (= (cell 6 3) 9))
+  (or (= (cell 6 4) 1) (= (cell 6 4) 2) (= (cell 6 4) 3) (= (cell 6 4) 4) (= (cell 6 4) 5) (= (cell 6 4) 6) (= (cell 6 4) 7) (= (cell 6 4) 8) (= (cell 6 4) 9))
+  (or (= (cell 6 5) 1) (= (cell 6 5) 2) (= (cell 6 5) 3) (= (cell 6 5) 4) (= (cell 6 5) 5) (= (cell 6 5) 6) (= (cell 6 5) 7) (= (cell 6 5) 8) (= (cell 6 5) 9))
+  (or (= (cell 6 6) 1) (= (cell 6 6) 2) (= (cell 6 6) 3) (= (cell 6 6) 4) (= (cell 6 6) 5) (= (cell 6 6) 6) (= (cell 6 6) 7) (= (cell 6 6) 8) (= (cell 6 6) 9))
+  (or (= (cell 6 7) 1) (= (cell 6 7) 2) (= (cell 6 7) 3) (= (cell 6 7) 4) (= (cell 6 7) 5) (= (cell 6 7) 6) (= (cell 6 7) 7) (= (cell 6 7) 8) (= (cell 6 7) 9))
+  (or (= (cell 6 8) 1) (= (cell 6 8) 2) (= (cell 6 8) 3) (= (cell 6 8) 4) (= (cell 6 8) 5) (= (cell 6 8) 6) (= (cell 6 8) 7) (= (cell 6 8) 8) (= (cell 6 8) 9))
+  (or (= (cell 6 9) 1) (= (cell 6 9) 2) (= (cell 6 9) 3) (= (cell 6 9) 4) (= (cell 6 9) 5) (= (cell 6 9) 6) (= (cell 6 9) 7) (= (cell 6 9) 8) (= (cell 6 9) 9))
+  (or (= (cell 7 1) 1) (= (cell 7 1) 2) (= (cell 7 1) 3) (= (cell 7 1) 4) (= (cell 7 1) 5) (= (cell 7 1) 6) (= (cell 7 1) 7) (= (cell 7 1) 8) (= (cell 7 1) 9))
+  (or (= (cell 7 2) 1) (= (cell 7 2) 2) (= (cell 7 2) 3) (= (cell 7 2) 4) (= (cell 7 2) 5) (= (cell 7 2) 6) (= (cell 7 2) 7) (= (cell 7 2) 8) (= (cell 7 2) 9))
+  (or (= (cell 7 3) 1) (= (cell 7 3) 2) (= (cell 7 3) 3) (= (cell 7 3) 4) (= (cell 7 3) 5) (= (cell 7 3) 6) (= (cell 7 3) 7) (= (cell 7 3) 8) (= (cell 7 3) 9))
+  (or (= (cell 7 4) 1) (= (cell 7 4) 2) (= (cell 7 4) 3) (= (cell 7 4) 4) (= (cell 7 4) 5) (= (cell 7 4) 6) (= (cell 7 4) 7) (= (cell 7 4) 8) (= (cell 7 4) 9))
+  (or (= (cell 7 5) 1) (= (cell 7 5) 2) (= (cell 7 5) 3) (= (cell 7 5) 4) (= (cell 7 5) 5) (= (cell 7 5) 6) (= (cell 7 5) 7) (= (cell 7 5) 8) (= (cell 7 5) 9))
+  (or (= (cell 7 6) 1) (= (cell 7 6) 2) (= (cell 7 6) 3) (= (cell 7 6) 4) (= (cell 7 6) 5) (= (cell 7 6) 6) (= (cell 7 6) 7) (= (cell 7 6) 8) (= (cell 7 6) 9))
+  (or (= (cell 7 7) 1) (= (cell 7 7) 2) (= (cell 7 7) 3) (= (cell 7 7) 4) (= (cell 7 7) 5) (= (cell 7 7) 6) (= (cell 7 7) 7) (= (cell 7 7) 8) (= (cell 7 7) 9))
+  (or (= (cell 7 8) 1) (= (cell 7 8) 2) (= (cell 7 8) 3) (= (cell 7 8) 4) (= (cell 7 8) 5) (= (cell 7 8) 6) (= (cell 7 8) 7) (= (cell 7 8) 8) (= (cell 7 8) 9))
+  (or (= (cell 7 9) 1) (= (cell 7 9) 2) (= (cell 7 9) 3) (= (cell 7 9) 4) (= (cell 7 9) 5) (= (cell 7 9) 6) (= (cell 7 9) 7) (= (cell 7 9) 8) (= (cell 7 9) 9))
+  (or (= (cell 8 1) 1) (= (cell 8 1) 2) (= (cell 8 1) 3) (= (cell 8 1) 4) (= (cell 8 1) 5) (= (cell 8 1) 6) (= (cell 8 1) 7) (= (cell 8 1) 8) (= (cell 8 1) 9))
+  (or (= (cell 8 2) 1) (= (cell 8 2) 2) (= (cell 8 2) 3) (= (cell 8 2) 4) (= (cell 8 2) 5) (= (cell 8 2) 6) (= (cell 8 2) 7) (= (cell 8 2) 8) (= (cell 8 2) 9))
+  (or (= (cell 8 3) 1) (= (cell 8 3) 2) (= (cell 8 3) 3) (= (cell 8 3) 4) (= (cell 8 3) 5) (= (cell 8 3) 6) (= (cell 8 3) 7) (= (cell 8 3) 8) (= (cell 8 3) 9))
+  (or (= (cell 8 4) 1) (= (cell 8 4) 2) (= (cell 8 4) 3) (= (cell 8 4) 4) (= (cell 8 4) 5) (= (cell 8 4) 6) (= (cell 8 4) 7) (= (cell 8 4) 8) (= (cell 8 4) 9))
+  (or (= (cell 8 5) 1) (= (cell 8 5) 2) (= (cell 8 5) 3) (= (cell 8 5) 4) (= (cell 8 5) 5) (= (cell 8 5) 6) (= (cell 8 5) 7) (= (cell 8 5) 8) (= (cell 8 5) 9))
+  (or (= (cell 8 6) 1) (= (cell 8 6) 2) (= (cell 8 6) 3) (= (cell 8 6) 4) (= (cell 8 6) 5) (= (cell 8 6) 6) (= (cell 8 6) 7) (= (cell 8 6) 8) (= (cell 8 6) 9))
+  (or (= (cell 8 7) 1) (= (cell 8 7) 2) (= (cell 8 7) 3) (= (cell 8 7) 4) (= (cell 8 7) 5) (= (cell 8 7) 6) (= (cell 8 7) 7) (= (cell 8 7) 8) (= (cell 8 7) 9))
+  (or (= (cell 8 8) 1) (= (cell 8 8) 2) (= (cell 8 8) 3) (= (cell 8 8) 4) (= (cell 8 8) 5) (= (cell 8 8) 6) (= (cell 8 8) 7) (= (cell 8 8) 8) (= (cell 8 8) 9))
+  (or (= (cell 8 9) 1) (= (cell 8 9) 2) (= (cell 8 9) 3) (= (cell 8 9) 4) (= (cell 8 9) 5) (= (cell 8 9) 6) (= (cell 8 9) 7) (= (cell 8 9) 8) (= (cell 8 9) 9))
+  (or (= (cell 9 1) 1) (= (cell 9 1) 2) (= (cell 9 1) 3) (= (cell 9 1) 4) (= (cell 9 1) 5) (= (cell 9 1) 6) (= (cell 9 1) 7) (= (cell 9 1) 8) (= (cell 9 1) 9))
+  (or (= (cell 9 2) 1) (= (cell 9 2) 2) (= (cell 9 2) 3) (= (cell 9 2) 4) (= (cell 9 2) 5) (= (cell 9 2) 6) (= (cell 9 2) 7) (= (cell 9 2) 8) (= (cell 9 2) 9))
+  (or (= (cell 9 3) 1) (= (cell 9 3) 2) (= (cell 9 3) 3) (= (cell 9 3) 4) (= (cell 9 3) 5) (= (cell 9 3) 6) (= (cell 9 3) 7) (= (cell 9 3) 8) (= (cell 9 3) 9))
+  (or (= (cell 9 4) 1) (= (cell 9 4) 2) (= (cell 9 4) 3) (= (cell 9 4) 4) (= (cell 9 4) 5) (= (cell 9 4) 6) (= (cell 9 4) 7) (= (cell 9 4) 8) (= (cell 9 4) 9))
+  (or (= (cell 9 5) 1) (= (cell 9 5) 2) (= (cell 9 5) 3) (= (cell 9 5) 4) (= (cell 9 5) 5) (= (cell 9 5) 6) (= (cell 9 5) 7) (= (cell 9 5) 8) (= (cell 9 5) 9))
+  (or (= (cell 9 6) 1) (= (cell 9 6) 2) (= (cell 9 6) 3) (= (cell 9 6) 4) (= (cell 9 6) 5) (= (cell 9 6) 6) (= (cell 9 6) 7) (= (cell 9 6) 8) (= (cell 9 6) 9))
+  (or (= (cell 9 7) 1) (= (cell 9 7) 2) (= (cell 9 7) 3) (= (cell 9 7) 4) (= (cell 9 7) 5) (= (cell 9 7) 6) (= (cell 9 7) 7) (= (cell 9 7) 8) (= (cell 9 7) 9))
+  (or (= (cell 9 8) 1) (= (cell 9 8) 2) (= (cell 9 8) 3) (= (cell 9 8) 4) (= (cell 9 8) 5) (= (cell 9 8) 6) (= (cell 9 8) 7) (= (cell 9 8) 8) (= (cell 9 8) 9))
+  (or (= (cell 9 9) 1) (= (cell 9 9) 2) (= (cell 9 9) 3) (= (cell 9 9) 4) (= (cell 9 9) 5) (= (cell 9 9) 6) (= (cell 9 9) 7) (= (cell 9 9) 8) (= (cell 9 9) 9))
+  (distinct (cell 1 1) (cell 1 2) (cell 1 3) (cell 1 4) (cell 1 5) (cell 1 6) (cell 1 7) (cell 1 8) (cell 1 9))
+  (distinct (cell 2 1) (cell 2 2) (cell 2 3) (cell 2 4) (cell 2 5) (cell 2 6) (cell 2 7) (cell 2 8) (cell 2 9))
+  (distinct (cell 3 1) (cell 3 2) (cell 3 3) (cell 3 4) (cell 3 5) (cell 3 6) (cell 3 7) (cell 3 8) (cell 3 9))
+  (distinct (cell 4 1) (cell 4 2) (cell 4 3) (cell 4 4) (cell 4 5) (cell 4 6) (cell 4 7) (cell 4 8) (cell 4 9))
+  (distinct (cell 5 1) (cell 5 2) (cell 5 3) (cell 5 4) (cell 5 5) (cell 5 6) (cell 5 7) (cell 5 8) (cell 5 9))
+  (distinct (cell 6 1) (cell 6 2) (cell 6 3) (cell 6 4) (cell 6 5) (cell 6 6) (cell 6 7) (cell 6 8) (cell 6 9))
+  (distinct (cell 7 1) (cell 7 2) (cell 7 3) (cell 7 4) (cell 7 5) (cell 7 6) (cell 7 7) (cell 7 8) (cell 7 9))
+  (distinct (cell 8 1) (cell 8 2) (cell 8 3) (cell 8 4) (cell 8 5) (cell 8 6) (cell 8 7) (cell 8 8) (cell 8 9))
+  (distinct (cell 9 1) (cell 9 2) (cell 9 3) (cell 9 4) (cell 9 5) (cell 9 6) (cell 9 7) (cell 9 8) (cell 9 9))
+  (distinct (cell 1 1) (cell 2 1) (cell 3 1) (cell 4 1) (cell 5 1) (cell 6 1) (cell 7 1) (cell 8 1) (cell 9 1))
+  (distinct (cell 1 2) (cell 2 2) (cell 3 2) (cell 4 2) (cell 5 2) (cell 6 2) (cell 7 2) (cell 8 2) (cell 9 2))
+  (distinct (cell 1 3) (cell 2 3) (cell 3 3) (cell 4 3) (cell 5 3) (cell 6 3) (cell 7 3) (cell 8 3) (cell 9 3))
+  (distinct (cell 1 4) (cell 2 4) (cell 3 4) (cell 4 4) (cell 5 4) (cell 6 4) (cell 7 4) (cell 8 4) (cell 9 4))
+  (distinct (cell 1 5) (cell 2 5) (cell 3 5) (cell 4 5) (cell 5 5) (cell 6 5) (cell 7 5) (cell 8 5) (cell 9 5))
+  (distinct (cell 1 6) (cell 2 6) (cell 3 6) (cell 4 6) (cell 5 6) (cell 6 6) (cell 7 6) (cell 8 6) (cell 9 6))
+  (distinct (cell 1 7) (cell 2 7) (cell 3 7) (cell 4 7) (cell 5 7) (cell 6 7) (cell 7 7) (cell 8 7) (cell 9 7))
+  (distinct (cell 1 8) (cell 2 8) (cell 3 8) (cell 4 8) (cell 5 8) (cell 6 8) (cell 7 8) (cell 8 8) (cell 9 8))
+  (distinct (cell 1 9) (cell 2 9) (cell 3 9) (cell 4 9) (cell 5 9) (cell 6 9) (cell 7 9) (cell 8 9) (cell 9 9))
+  (distinct (cell 1 1) (cell 1 2) (cell 1 3) (cell 2 1) (cell 2 2) (cell 2 3) (cell 3 1) (cell 3 2) (cell 3 3))
+  (distinct (cell 1 4) (cell 1 5) (cell 1 6) (cell 2 4) (cell 2 5) (cell 2 6) (cell 3 4) (cell 3 5) (cell 3 6))
+  (distinct (cell 1 7) (cell 1 8) (cell 1 9) (cell 2 7) (cell 2 8) (cell 2 9) (cell 3 7) (cell 3 8) (cell 3 9))
+  (distinct (cell 4 1) (cell 4 2) (cell 4 3) (cell 5 1) (cell 5 2) (cell 5 3) (cell 6 1) (cell 6 2) (cell 6 3))
+  (distinct (cell 4 4) (cell 4 5) (cell 4 6) (cell 5 4) (cell 5 5) (cell 5 6) (cell 6 4) (cell 6 5) (cell 6 6))
+  (distinct (cell 4 7) (cell 4 8) (cell 4 9) (cell 5 7) (cell 5 8) (cell 5 9) (cell 6 7) (cell 6 8) (cell 6 9))
+  (distinct (cell 7 1) (cell 7 2) (cell 7 3) (cell 8 1) (cell 8 2) (cell 8 3) (cell 9 1) (cell 9 2) (cell 9 3))
+  (distinct (cell 7 4) (cell 7 5) (cell 7 6) (cell 8 4) (cell 8 5) (cell 8 6) (cell 9 4) (cell 9 5) (cell 9 6))
+  (distinct (cell 7 7) (cell 7 8) (cell 7 9) (cell 8 7) (cell 8 8) (cell 8 9) (cell 9 7) (cell 9 8) (cell 9 9))
+  (= (cell 1 1) 8)
+  (= (cell 1 2) 1)
+  (= (cell 1 7) 6)
+  (= (cell 1 9) 3)
+  (= (cell 2 3) 3)
+  (= (cell 2 6) 8)
+  (= (cell 2 8) 5)
+  (= (cell 3 2) 9)
+  (= (cell 3 3) 7)
+  (= (cell 3 6) 2)
+  (= (cell 3 7) 1)
+  (= (cell 4 6) 3)
+  (= (cell 4 9) 1)
+  (= (cell 5 1) 3)
+  (= (cell 5 2) 5)
+  (= (cell 5 8) 7)
+  (= (cell 6 1) 4)
+  (= (cell 6 2) 2)
+  (= (cell 6 4) 9)
+  (= (cell 6 7) 5)
+  (= (cell 6 8) 3)
+  (= (cell 7 2) 3)
+  (= (cell 7 3) 2)
+  (= (cell 7 6) 9)
+  (= (cell 7 7) 7)
+  (= (cell 7 9) 5)
+  (= (cell 8 1) 6)
+  (= (cell 8 4) 2)
+  (= (cell 8 7) 4)
+  (= (cell 9 3) 8)
+  (= (cell 9 4) 5)
+  (= (cell 9 5) 7)
+  (= (cell 9 6) 6)
+  (= (cell 9 8) 1)
+ ))
+run machines/printed key px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32 px-33 px-34 px-35
+goal px-36
+strategy sudoku smt-decides key

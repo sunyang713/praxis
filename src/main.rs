@@ -25,8 +25,14 @@ fn main() -> ExitCode {
     match args.split_first() {
         Some((command, rest)) if ["help", "--help", "-h"].contains(&command.as_str()) => {
             let described = match rest {
-                [] => Some(manual::usage()),
-                [roff] if roff == "--roff" => Some(manual::page()),
+                [] => Some(Ok(manual::usage())),
+                [roff] if roff == "--roff" => Some(Ok(manual::page())),
+                [machines] if machines == "--machines" => Some(
+                    std::env::current_exe()
+                        .and_then(|exe| praxis::machines(&exe))
+                        .map(|folder| format!("{}\n", folder.display()))
+                        .map_err(|e| format!("praxis help --machines: {e}")),
+                ),
                 [name] => manual::COMMANDS
                     .iter()
                     .find(|(command, ..)| command == name)
@@ -39,13 +45,18 @@ fn main() -> ExitCode {
                                 .map(|(option, text)| format!("\n{option}\n{text}\n"))
                                 .collect::<String>()
                         )
-                    }),
+                    })
+                    .map(Ok),
                 _ => None,
             };
             match described {
-                Some(text) => {
+                Some(Ok(text)) => {
                     print!("{text}");
                     ExitCode::SUCCESS
+                }
+                Some(Err(e)) => {
+                    eprintln!("{e}");
+                    ExitCode::FAILURE
                 }
                 None => {
                     eprint!("{}", manual::usage());
