@@ -5,9 +5,10 @@ datarootdir = $(prefix)/share
 INSTALL = install -S
 CARGO_HOME ?= $(HOME)/.cargo
 SYSROOT := $(shell rustc --print sysroot)
-CARGO := cargo --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$(CARGO_HOME)=/cargo\",\"--remap-path-prefix=$(SYSROOT)=/rustc\"]"
+CONFIG := --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$(CARGO_HOME)=/cargo\",\"--remap-path-prefix=$(SYSROOT)=/rustc\"]" --config "env.CXXFLAGS=\"-ffile-prefix-map=$(CARGO_HOME)=/cargo -ffile-prefix-map=$(CURDIR)=/praxis\""
+CARGO := cargo $(CONFIG)
 
-programs = entails git-commit git-entails oracle solver what-if level
+programs = entails git-commit git-entails oracle smt-decides solver what-if level
 
 all: wui
 	$(CARGO) build --release --locked --workspace
@@ -18,7 +19,7 @@ wui:
 	$(CARGO) run --release --locked --package praxis-bind -- target/wasm32-unknown-unknown/release/praxis_islands.wasm target/wui
 
 check: all
-	$(CARGO) nextest run --release --workspace
+	cargo nextest run $(CONFIG) --release --workspace
 	$(CARGO) deny --workspace check licenses
 
 SOURCE = https://github.com/sunyang713/praxis/blob/master

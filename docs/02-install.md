@@ -14,7 +14,7 @@ brew install --HEAD sunyang713/praxis/praxis
 
 With `--HEAD`, Homebrew builds the repository's latest commit. Keep `--HEAD`: the formula's release, `0.0.0`, is an earlier commit, which installs no skills.
 
-The formula depends on `rustup`, to build, and on `z3`, which the machine `solver` runs. It runs `rustup toolchain install`, which installs the toolchain that [`rust-toolchain.toml`](../rust-toolchain.toml) names, stable Rust and its target `wasm32-unknown-unknown`, and then `make install`. So each install downloads that toolchain and builds Praxis, which takes minutes.
+The formula depends on `rustup` and `cmake`, to build. It runs `rustup toolchain install`, which installs the toolchain that [`rust-toolchain.toml`](../rust-toolchain.toml) names, stable Rust and its target `wasm32-unknown-unknown`, and then `make install`, which compiles the solver z3 from the source that the crate `z3-src` carries and links it into the machines `solver` and `smt-decides`. So each install downloads that toolchain and builds Praxis and z3, which takes minutes, and no machine of the install runs a `z3` that `PATH` names.
 
 ## From a clone
 
@@ -29,7 +29,7 @@ make install prefix="$HOME/.local"
 | Path | Contains |
 |---|---|
 | `$PREFIX/bin/praxis` | The `praxis` command, which serves the command line, the terminal interface, and the MCP server |
-| `$PREFIX/libexec/praxis/` | The machines `entails`, `git-commit`, `git-entails`, `oracle`, `solver`, and `what-if`: programs that each run on a claim and prove the claim (exit 0), do not prove it (exit 1), or exit 77 on a claim that is not of a form that they check; and the strategy program [`level`](21-command-line.md#the-strategy-program) |
+| `$PREFIX/libexec/praxis/` | The machines `entails`, `git-commit`, `git-entails`, `oracle`, `smt-decides`, `solver`, and `what-if`: programs that each run on a claim and prove the claim (exit 0), do not prove it (exit 1), or exit 77 on a claim that is not of a form that they check; and the strategy program [`level`](21-command-line.md#the-strategy-program) |
 | `$PREFIX/share/man/man1/praxis.1` | The manual page, which `man praxis` shows |
 | `$PREFIX/share/praxis/git/reference-transaction` | [Git's hook](11-git.md#setting-up-a-repository), which you copy into a repository's `hooks/` folder |
 | `$PREFIX/share/praxis/skills/` | The five [skills](10-agents.md#the-skills), `praxis-ingest`, `praxis-read`, `praxis-what-if`, `praxis-work`, and `praxis-write`, as the installed commit has them |
@@ -44,19 +44,17 @@ flowchart LR
   git[/"git"/]
   subgraph prefix["$PREFIX"]
     praxis[/"bin/praxis: the command line, the terminal interface, and the MCP server"/]
-    machines[/"libexec/praxis/: the machines entails, git-commit, git-entails, oracle, solver, and what-if"/]
+    machines[/"libexec/praxis/: the machines entails, git-commit, git-entails, oracle, smt-decides, solver, and what-if, with z3 linked into smt-decides and solver"/]
     manual[/"share/man/man1/praxis.1: the manual page"/]
     hook[/"share/praxis/git/reference-transaction: git's hook"/]
   end
   claude[/"claude"/]
-  z3[/"z3"/]
   you -->|runs| praxis
   session -->|runs| praxis
   praxis -->|praxis work and praxis run run| machines
   git -->|runs a copy in a repository's hooks/| hook
   hook -->|runs praxis claim| praxis
   machines -->|entails, git-entails, oracle, and solver run| claude
-  machines -->|solver runs| z3
 ```
 
 The diagram shows the files that an install writes under `$PREFIX` and what runs each of them, drawn by hand: you and a model's session run the command, `praxis work` and `praxis run` run the machines, and git runs its copy of the hook, which writes each new commit at a branch's tip as a claim through the command. Each circle is an agent, each parallelogram is a file, a folder, or a program outside the graph, named in its label, and each labeled arrow names what runs what.
@@ -74,10 +72,10 @@ A file whose bytes the upgrade changed is a new machine, with a new hash. Each `
 | Requirement | Needed for |
 |---|---|
 | Stable Rust and its target `wasm32-unknown-unknown`, as [`rust-toolchain.toml`](../rust-toolchain.toml) names them | Building from a clone |
+| CMake on `PATH` | Building from a clone: the build compiles z3, which Praxis links into `solver` and `smt-decides` |
 | `cargo-nextest` and `cargo-deny` | `make check`, which runs the tests and the license check; `make install` builds and copies with no test |
 | An SSH key: the first of `id_mldsa44_ed25519`, `id_ed25519`, `id_ecdsa`, and `id_rsa` in `~/.ssh`, each with its `.pub` file, or the key that `--key FILE` names | Signing each action that you write |
 | The key added to ssh-agent with `ssh-add` | Signing with a key that has a passphrase |
 | OpenSSH 10.6 or later first on `PATH` | Signing with an `ssh-mldsa44-ed25519` key |
 | Claude Code's `claude` on `PATH` | The machines `entails`, `git-entails`, `oracle`, and `solver`, which ask a model |
-| `z3` on `PATH` | The machine `solver` |
 | `git` on `PATH` | The machine `git-entails` |

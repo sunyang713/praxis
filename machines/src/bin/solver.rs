@@ -1,7 +1,7 @@
 use serde::Deserialize;
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::Path;
-use std::process::{Command, ExitCode, Stdio};
+use std::process::ExitCode;
 
 #[derive(Deserialize)]
 struct Translation {
@@ -99,19 +99,9 @@ fn main() -> ExitCode {
                                 })
                                 .collect::<String>()
                         );
-                        let mut z3 = Command::new("z3")
-                            .args(["-in", "-T:30"])
-                            .stdin(Stdio::piped())
-                            .stdout(Stdio::piped())
-                            .stderr(Stdio::piped())
-                            .spawn()
-                            .map_err(praxis_machines::failed("z3"))?;
-                        z3.stdin
-                            .take()
-                            .ok_or_else(|| std::io::Error::other("z3 spawned without a stdin pipe"))?
-                            .write_all(script.as_bytes())?;
-                        let ended = z3.wait_with_output()?;
-                        let said = String::from_utf8_lossy(&ended.stdout).into_owned();
+                        let said = praxis_z3::Z3::new()
+                            .and_then(|z3| z3.eval(&script))
+                            .map_err(std::io::Error::other)?;
                         let lines: Vec<&str> = said.lines().map(str::trim).collect();
                         let at = lines
                             .iter()
@@ -160,13 +150,14 @@ fn main() -> ExitCode {
                         Ok((
                             code,
                             format!(
-                                "{word}\n{}{spent}\nz3, {}:\n{script}z3 said:\n{said}{}",
+                                "{word}\n{}{spent}\n{}, seed {}, limit {} s:\n{script}z3 said:\n{said}",
                                 match core.is_empty() {
                                     true => String::new(),
                                     false => format!("cannot all be true together:\n{core}"),
                                 },
-                                ended.status,
-                                String::from_utf8_lossy(&ended.stderr)
+                                praxis_z3::version(),
+                                praxis_z3::SEED,
+                                praxis_z3::SECONDS
                             ),
                         ))
                     }

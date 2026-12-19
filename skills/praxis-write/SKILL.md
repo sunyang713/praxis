@@ -69,6 +69,7 @@ The loop of work runs the machines of the named view's machine order on each cla
 |---|---|---|
 | `entails` | `libexec/praxis/entails` | a claim with premises, and a NOT, by asking a model about the statements alone |
 | `solver` | `libexec/praxis/solver` | a claim with premises, and a NOT, by asking a model to translate the statements into logic for the solver `z3` |
+| `smt-decides` | `libexec/praxis/smt-decides` | a claim with premises, and a NOT, whose statements are SMT-LIB declarations and assertions, by computing with z3 and asking no model; each statement declares every symbol that it uses, and a `;` comment on its first line gives a reader its English |
 | `git-entails` | `libexec/praxis/git-entails` | a claim with premises exactly one of which is a commit and whose other statements name the repository's folder, by asking a model that reads the files of that commit |
 | the commit's machine | a file the person made from `libexec/praxis/git-commit` and a key's id | a commit, from the commit's signature; the person runs it when setting the repository up |
 | `oracle` | `libexec/praxis/oracle` | any claim, by asking a model about the statements alone; it proves a claim only when the model is sure |

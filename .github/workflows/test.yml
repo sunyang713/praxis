@@ -23,8 +23,25 @@ jobs:
         run: |
           brew install openssh cargo-nextest cargo-deny
           echo "$(brew --prefix openssh)/bin" >> "$GITHUB_PATH"
+      - name: Install CMake, which builds z3, where the runner lacks it
+        run: |
+          command -v cmake || brew install cmake
       - name: Show the toolchain
+        id: toolchain
         run: |
           ssh -V
+          cmake --version
+          echo "rustc=$(rustc --version)" >> "$GITHUB_OUTPUT"
+      - name: Restore the cargo build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/release
+            target/wasm32-unknown-unknown
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.rustc }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |
+            cargo-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.rustc }}-
       - name: Build and check
         run: make check

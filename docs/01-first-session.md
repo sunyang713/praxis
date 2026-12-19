@@ -15,7 +15,7 @@ claude plugin marketplace add sunyang713/praxis
 claude plugin install praxis@praxis
 ```
 
-`skills` asks which skills to install and for which coding agents: choose the five skills and Claude Code. Homebrew builds Praxis from source and installs `z3`, the solver that one of Praxis's starter machines runs. A machine is a program that runs on a claim and proves the claim or does not, and the starter machines ask Claude Haiku, at low effort, through Claude Code's `claude` command. Run `claude` once, and if `claude` asks you to log in, log in. [Installing](02-install.md) lists every requirement, and [Claude Code and Codex](10-agents.md#the-skills) describes the skills.
+`skills` asks which skills to install and for which coding agents: choose the five skills and Claude Code. Homebrew builds Praxis from source, and with it the solver z3, which Praxis links into two of its machines. A machine is a program that runs on a claim and proves the claim or does not, and the starter machines ask Claude Haiku, at low effort, through Claude Code's `claude` command. Run `claude` once, and if `claude` asks you to log in, log in. [Installing](02-install.md) lists every requirement, and [Claude Code and Codex](10-agents.md#the-skills) describes the skills.
 
 ## A key
 

@@ -43,6 +43,7 @@ A strategy is a program that decides which claims to write. The claims that it w
 - 21 [The command line](21-command-line.md): every command and option.
 - 22 [The terminal interface](22-terminal-interface.md): `praxis tui`, its panes, and every key.
 - 23 [The web interface](23-web-interface.md): `praxis wui` and its pages.
+- 35 [SMT-LIB statements](35-smt-lib.md): the text that the machine `smt-decides` reads, the declarations that statements share, and how z3 decides a claim.
 - [SPEC.md](../SPEC.md): the design in full.
 - [core/vectors/](../core/vectors): claims and signed actions, each in a file named by its id, with the key that signed them.
 

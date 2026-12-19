@@ -134,7 +134,11 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
          machine is your own, which shows you the claim at the terminal and takes yes or no. \
          praxis run is the way to run a machine that is in no machine order, such as one that \
          makes a claim so. It exits 1 when the run leaves no sign: the machine exited 77, the \
-         run failed, or your key has already signed an exit of the machine on the claim.",
+         run failed, or your key has already signed an exit of the machine on the claim.\n\n\
+         The machines that Praxis installs are files in libexec/praxis/ beside the bin/ folder \
+         of praxis. One of them, smt-decides, asks no model: it proves a claim with premises \
+         whose statements are SMT-LIB declarations and assertions by computing with z3, which \
+         Praxis links into it, and exits 77 on any other claim.",
     ),
     (
         "goal",

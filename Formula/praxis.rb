@@ -6,8 +6,8 @@ class Praxis < Formula
   license "AGPL-3.0-only"
   head "https://github.com/sunyang713/praxis.git", branch: "master"
 
+  depends_on "cmake" => :build
   depends_on "rustup" => :build
-  depends_on "z3"
 
   def install
     ENV.prepend_path "PATH", Formula["rustup"].bin
@@ -18,5 +18,6 @@ class Praxis < Formula
   test do
     assert_match "usage: praxis tui", shell_output("#{bin}/praxis 2>&1", 1)
     assert_path_exists libexec/"praxis/git-entails"
+    assert_path_exists libexec/"praxis/smt-decides"
   end
 end

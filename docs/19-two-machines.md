@@ -20,9 +20,11 @@ The hexagon is the NOT, and each line is a `sign` that counts, labeled proved or
 | Machine | Proves a NOT by | Fails by |
 |---|---|---|
 | `entails` | Asking a model whether the premises can all be true together | How the model reads the words, which can differ from one run to the next |
-| `solver` | Asking a model to translate each statement into SMT-LIB, then asking `z3` whether the translation can be satisfied | A translation that loses or adds a meaning |
+| `solver` | Asking a model to translate each statement into SMT-LIB, then asking z3, which Praxis links into the machine, whether the translation can be satisfied | A translation that loses or adds a meaning |
 
 `solver`'s trace lists `z3`'s unsat core, the premises that cannot all be true together. Zhou et al. found that, where a model translates statements for a solver, "contradictory hypotheses are usually due to language model translation mistakes" [1]. For that reason, `solver` exits 2, which leaves nothing to sign, when `z3` reports an error before its result and when the translation contains a different number of assertions than the claim has statements. When `z3` answers `unknown` or reaches its limit of 30 seconds, `solver` reaches no certain answer and exits 1, and the trace's first line names `z3`'s answer.
+
+A third machine, `smt-decides`, asks no model. It reads statements that are already SMT-LIB and gives z3 those statements as written, so its proof rests on no translation, and a claim in English gets exit 77 from it. [SMT-LIB statements](35-smt-lib.md) gives the text that it reads.
 
 ## Reading where they disagree
 

@@ -83,7 +83,7 @@ case $(printf '%s' "$answer" | jq -r '.structured_output.proved') in
 esac
 ```
 
-The installed `entails`, `solver`, and `oracle` also ask a model, and are written in Rust. [Machines](05-machines.md) lists them.
+The installed `entails`, `solver`, and `oracle` also ask a model, and are written in Rust. The installed `smt-decides` computes in place of asking: it links z3 and reads statements written in SMT-LIB, as [SMT-LIB statements](35-smt-lib.md) describes. [Machines](05-machines.md) lists them all.
 
 ## Trusting and running it
 

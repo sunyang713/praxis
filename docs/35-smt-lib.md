@@ -1,0 +1,105 @@
+# SMT-LIB statements
+
+`smt-decides` is a machine that computes. It reads statements written in SMT-LIB, the language in which solvers for satisfiability modulo theories take their input [1], and decides a claim with premises with z3 [2], the solver that Praxis links into the machine's file. [SPEC's table of the means of proof](../SPEC.md#means-of-proof) names this means "Computing" and describes it in one sentence: "A solver decides whether formulas imply a formula." The machine `solver` reaches z3 through a model's translation of English, and `smt-decides` gives z3 the statements as written, so its proof depends on no model. The two machines are two files with two hashes, so a named view trusts the machine that computes without trusting the machine that asks a model.
+
+## The exit
+
+| Claim | z3 checks | Exit 0 | Exit 1 |
+|---|---|---|---|
+| Premises and a conclusion | The premises together with the negation of the conclusion | z3 answers unsat: in no case are the premises true and the conclusion false | z3 answers sat or unknown, or reaches its limit of 30 seconds |
+| A NOT: premises and no conclusion | The premises together | z3 answers unsat: in no case are the premises all true | z3 answers sat or unknown, or reaches its limit of 30 seconds |
+
+`smt-decides` exits 77, which leaves nothing to sign, on a claim with no premises and on a claim with a statement outside the text that the next section gives. It decides on 77 from the claim's statements alone, before z3 checks the claim. It exits 2, a failed run, when z3 fails to run, such as when z3 makes no solver.
+
+z3 runs with the random seed 0 and a limit of 30 seconds. `smt-decides` reads no argument, no environment variable, and no network, and asks no model: SPEC makes every setting of a machine part of its bytes, and the seed and the limit are constants in the machine's file. A claim therefore gets one exit on every computer on which z3 answers within the limit. A claim that z3 decides in 29 seconds on one computer can reach the limit on a slower computer, and gets exit 1 there.
+
+The run's trace, on standard error, ends with z3's version, the seed, and the limit. When the machine proves a claim, the trace lists the statements of z3's unsat core: the premises, and the conclusion denied, that cannot all be true together.
+
+## The text of a statement
+
+A statement is UTF-8 text with no NUL character, written in the lexicon of SMT-LIB 2.6 [1]: parentheses, numerals, decimals, hexadecimals such as `#xff`, binaries such as `#b101`, string literals, symbols, quoted symbols such as `|a b|`, keywords, white space, and comments from `;` to the end of a line. The text is a sequence of commands, and a statement holds four commands:
+
+| Command | Effect |
+|---|---|
+| `(declare-sort <symbol> <numeral>)` | Declares a sort with that number of parameters |
+| `(declare-const <symbol> <sort>)` | Declares a constant of the sort |
+| `(declare-fun <symbol> (<sort> ...) <sort>)` | Declares a function from the listed sorts to the last sort |
+| `(assert <term>)` | States the term, which is of sort `Bool` |
+
+A statement holds at least one `assert`, and a statement with several states them all together. SPEC asks that a statement state one proposition, so write one `assert` in each statement. Any other command, such as `set-option`, `set-logic`, `check-sat`, `define-fun`, `declare-datatypes`, `push`, or `pop`, puts the statement outside the text and gives exit 77: `smt-decides` runs the check itself, and a setting in a statement would change how the machine decides.
+
+Each statement is also SMT-LIB that z3 reads on its own without an error. It declares each sort and each function that it uses, as SPEC's condition that a statement be self-contained asks, and each of its terms is well sorted. A term uses any theory that z3 reads, such as the integers, the reals, arrays, and bit-vectors, and any function of those theories, such as `distinct` of the core theory.
+
+## Declarations that statements share
+
+Each statement declares the symbols that it uses, so two statements about one thing both declare it. `smt-decides` reads the statements of a claim as one problem, by four rules:
+
+- A symbol that two statements declare with the same declaration is one symbol. The same declaration is the same command once read: white space and comments do not count, `x` and `|x|` are one symbol, and `(declare-fun x () Int)` is the declaration `(declare-const x Int)`.
+- A symbol that two statements of one claim declare differently, such as `(declare-const x Int)` in one and `(declare-const x Bool)` in another, gives exit 77.
+- A statement declares each of its symbols once.
+- Sorts and functions have separate names, as in SMT-LIB, so a sort and a constant can share a name.
+
+## A line of English
+
+A person reads these stores, so give each statement its English in a comment on its first line:
+
+```smt2
+; Row 1, column 3 holds 3.
+(declare-const r1c3 Int)
+(assert (= r1c3 3))
+```
+
+z3 and `smt-decides` skip the comment. The machine decides the assertion and reads no word of the comment, so the comment states the assertion's proposition only as faithfully as its writer wrote it. A statement's bytes include its comment, so two statements that differ in their comments alone are two claims of the store, with two ids.
+
+## Examples
+
+The claim {"The deploy has 2 approvals", "A deploy with 2 approvals or more ships"} ⇒ "The deploy ships" has these three statements:
+
+```smt2
+; The deploy has 2 approvals.
+(declare-const approvals Int)
+(assert (= approvals 2))
+```
+
+```smt2
+; A deploy with 2 approvals or more ships.
+(declare-const approvals Int)
+(declare-const ships Bool)
+(assert (=> (>= approvals 2) ships))
+```
+
+```smt2
+; The deploy ships.
+(declare-const ships Bool)
+(assert ships)
+```
+
+z3 finds no case in which the two premises hold and the deploy does not ship, so `smt-decides` exits 0. With "The deploy has 1 approval" as the first premise, z3 finds such a case, and `smt-decides` exits 1.
+
+A NOT from a 4-by-4 Sudoku has a statement of the rules, which declares the 16 cells, asserts that each holds a digit from 1 to 4, and asserts `distinct` of each row, column, and box, and the statements "Row 3, column 3 holds 4" and "Row 1, column 3 holds 4". Column 3 repeats the digit 4, so z3 answers unsat, `smt-decides` exits 0, and the trace lists the rules and the two cells as the unsat core.
+
+## Running it
+
+To run `smt-decides` on a claim, trust it in your named view and name it to `praxis run`:
+
+```sh
+praxis trust $PREFIX/libexec/praxis/smt-decides
+praxis run px-3 $PREFIX/libexec/praxis/smt-decides
+```
+
+`praxis run` prints `proved`, `not proved`, or `no sign`, and the trace goes to its standard error. To have `praxis work` run it before the machines that ask a model, put it first in the machine order, which lists the most exact machine first:
+
+```sh
+praxis order $PREFIX/libexec/praxis/smt-decides $PREFIX/libexec/praxis/solver $PREFIX/libexec/praxis/git-entails $PREFIX/libexec/praxis/entails
+```
+
+A claim in English gets exit 77 from `smt-decides`, so the loop of work runs the next machine of the order on it.
+
+## Reading a statement's symbols
+
+The function `smt::statement` of the crate `praxis-machines` reads a statement by the rules of this page and gives its declarations and its assertions. Its method `declared` gives the symbols that the statement declares, and its method `used` gives each declared symbol that an assertion uses outside the scope of a variable of the same name that `forall`, `exists`, or `let` binds. The function `smt::disagreement` gives the first two statements of a list that declare one symbol differently. A kit computes a named relation from a statement to its symbols with them.
+
+---
+
+[1] [Barrett, Fontaine, and Tinelli, "The SMT-LIB Standard: Version 2.6"](https://smt-lib.org/language.shtml)
+[2] [de Moura and Bjørner, "Z3: An Efficient SMT Solver"](https://doi.org/10.1007/978-3-540-78800-3_24)

@@ -230,14 +230,11 @@ fn translated(declarations: &str, assertions: &[&str]) -> String {
     )
 }
 
-fn solving(dir: &Path, said: &str) {
+fn unrun(dir: &Path) -> PathBuf {
     let z3 = dir.join("z3");
-    std::fs::write(
-        &z3,
-        format!("#!/bin/sh\ncat >\"$(dirname \"$0\")/script\"\nprintf '{said}'\n"),
-    )
-    .unwrap();
+    std::fs::write(&z3, "#!/bin/sh\n/usr/bin/touch \"$0.ran\"\n").unwrap();
     std::fs::set_permissions(&z3, std::fs::Permissions::from_mode(0o700)).unwrap();
+    dir.join("z3.ran")
 }
 
 #[test]
@@ -247,7 +244,7 @@ fn solver_asks_for_a_translation_and_proves_a_not_whose_assertions_the_solver_ca
         "solver-not",
         &translated("(declare-const x Int)", &["(= x 2)", "(= x 3)"]),
     );
-    solving(&dir, "unsat\\n(s1 s2)\\n");
+    let ran = unrun(&dir);
     let (code, trace) = run(
         SOLVER,
         searched(&dir, &path),
@@ -255,20 +252,17 @@ fn solver_asks_for_a_translation_and_proves_a_not_whose_assertions_the_solver_ca
     );
     assert!(
         code == Some(0)
-            && trace.starts_with(
-                "proved\ncannot all be true together:\npremise 1: x is 2\npremise 2: x is 3\n\
-                 claude-haiku-5-5 at low effort: 900 ms, turns 2\n"
+            && trace.starts_with("proved\ncannot all be true together:\n")
+            && trace.contains("\npremise 1: x is 2\n")
+            && trace.contains("\npremise 2: x is 3\n")
+            && trace.contains("\nclaude-haiku-5-5 at low effort: 900 ms, turns 2\n")
+            && trace.contains(
+                "(declare-const x Int)\n(assert (! (= x 2) :named s1))\n\
+                 (assert (! (= x 3) :named s2))\n(check-sat)\n"
             ),
         "{code:?} {trace}"
     );
-    let script = std::fs::read_to_string(dir.join("script")).unwrap();
-    assert!(
-        script.contains(
-            "(declare-const x Int)\n(assert (! (= x 2) :named s1))\n\
-             (assert (! (= x 3) :named s2))\n(check-sat)\n"
-        ),
-        "{script}"
-    );
+    assert!(!ran.exists(), "solver ran the z3 that PATH names");
     let asked = std::fs::read_to_string(dir.join("asked")).unwrap();
     assert!(asked.ends_with("\n\n1. x is 2\n2. x is 3\n"), "{asked}");
 }
@@ -280,7 +274,7 @@ fn solver_denies_the_conclusion_and_does_not_prove_a_claim_the_solver_can_satisf
         "solver-gives",
         &translated("(declare-const y Int)", &["(> y 1)", "(< y 9)", "(= y 4)"]),
     );
-    solving(&dir, "sat\\n(error \"unsat core is not available\")\\n");
+    let ran = unrun(&dir);
     let (code, trace) = run(
         SOLVER,
         searched(&dir, &path),
@@ -292,14 +286,12 @@ fn solver_denies_the_conclusion_and_does_not_prove_a_claim_the_solver_can_satisf
         .concat(),
     );
     assert!(
-        code == Some(1) && trace.starts_with("not proved\nclaude-haiku-5-5"),
+        code == Some(1)
+            && trace.starts_with("not proved\nclaude-haiku-5-5")
+            && trace.contains("(assert (! (not (= y 4)) :named s3))\n"),
         "{code:?} {trace}"
     );
-    let script = std::fs::read_to_string(dir.join("script")).unwrap();
-    assert!(
-        script.contains("(assert (! (not (= y 4)) :named s3))\n"),
-        "{script}"
-    );
+    assert!(!ran.exists(), "solver ran the z3 that PATH names");
 }
 
 #[test]
@@ -310,15 +302,19 @@ fn solver_gives_nothing_to_sign_on_an_error_before_the_result_a_short_translatio
         "solver-erred",
         &translated("(declare-const x Int)", &["(= x 2", "(= x 3)"]),
     );
-    solving(
-        &erred,
-        "(error \"line 4 column 20: invalid assert command\")\\nunsat\\n(s2)\\n",
+    let (code, trace) = run(SOLVER, searched(&erred, &path), not);
+    assert!(
+        code == Some(2) && trace.contains("(error "),
+        "{code:?} {trace}"
     );
-    assert_eq!(run(SOLVER, searched(&erred, &path), not).0, Some(2));
     let short = model("solver-short", &translated("", &["(= 1 2)"]));
-    solving(&short, "unsat\\n(s1)\\n");
-    assert_eq!(run(SOLVER, searched(&short, &path), not).0, Some(2));
-    assert!(!short.join("script").exists(), "z3 is not asked");
+    let (code, trace) = run(SOLVER, searched(&short, &path), not);
+    assert!(
+        code == Some(2)
+            && trace.contains("the translation gives 1 assertions for 2 statements")
+            && !trace.contains("z3 said"),
+        "z3 is not asked: {code:?} {trace}"
+    );
     assert_eq!(
         run(SOLVER, searched(&short, &path), "statement 9\n2 + 2 = 4"),
         (Some(77), "solver proves a claim with premises\n".to_owned())
