@@ -1,0 +1,23 @@
+#!/usr/bin/env sh
+echo "The airline's quick-access recorder, read out on the day of the loss with the airline's own scale for each channel, which proves each statement of that read-out, by its whole text, and no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+reported() {
+  text=$(cat)
+  [ "$claim" != "statement ${#text}
+$text" ] || exit 0
+}
+reported <<'EOF'
+; The left engine gave 91 percent torque before the loss.
+(declare-fun observed (String) Int)
+(assert (= (observed "torque of the left engine before the loss, percent") 91))
+EOF
+reported <<'EOF'
+; The left engine's fuel flow was 880 kg/h at the loss.
+(declare-fun observed (String) Int)
+(assert (= (observed "fuel flow at the loss, kg/h") 880))
+EOF
+exit 1

@@ -79,6 +79,8 @@ Each demo is a read-only example store. The web interface opens a store on a vie
 
 - 39 [The spreadsheet](39-spreadsheet.md): a bakery's budget for a year as a set of claims, in which a strategy computes each cell from its formula month by month, z3 proves each step and each check, two figures for March fork the budget and break the bank's condition, and a correction to December's wages recomputes what rests on it, drawn as cash that flows through the months; <a href="../stores/?store=spreadsheet">the published store</a> and <a href="../stores/?store=spreadsheet-2">the second budget</a>.
 
+- 40 [Competing hypotheses](40-hypotheses.md): an investigation of an engine's loss of power in which evidence, arriving over time from sources of differing reliability, refutes four of five hypotheses, each refutation proved by z3, drawn as a clock face on which the evidence cuts the hypotheses; <a href="../stores/?store=hypotheses">the published store</a> and <a href="../stores/?store=hypotheses-2">the second</a>.
+
 ## Words
 
 Each word has one meaning on every page, the meaning that [SPEC's terms](../SPEC.md#terms) define.

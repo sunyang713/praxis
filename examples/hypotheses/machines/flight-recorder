@@ -1,0 +1,43 @@
+#!/usr/bin/env sh
+echo "The flight data recorder, read out at the investigation's laboratory with the scale that the recorder's maker gives for each channel, which proves each statement of that read-out, by its whole text, and no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+reported() {
+  text=$(cat)
+  [ "$claim" != "statement ${#text}
+$text" ] || exit 0
+}
+reported <<'EOF'
+; The aircraft was at 7800 feet at the loss.
+(declare-fun observed (String) Int)
+(assert (= (observed "altitude at the loss, feet") 7800))
+EOF
+reported <<'EOF'
+; The fuel flow fell 4 seconds before the fan slowed.
+(declare-fun observed (String) Int)
+(assert (= (observed "seconds by which the fuel flow fell before the fan slowed") 4))
+EOF
+reported <<'EOF'
+; The left engine's fuel flow was 190 kg/h at the loss.
+(declare-fun observed (String) Int)
+(assert (= (observed "fuel flow at the loss, kg/h") 190))
+EOF
+reported <<'EOF'
+; The fuel flow did not swing in the minute before the loss.
+(declare-fun observed (String) Int)
+(assert (= (observed "swings of the fuel flow in the minute before the loss") 0))
+EOF
+reported <<'EOF'
+; The outside air temperature was 11 degrees C at the loss.
+(declare-fun observed (String) Int)
+(assert (= (observed "outside air temperature at the loss, degrees C") 11))
+EOF
+reported <<'EOF'
+; The ice detector gave no alert.
+(declare-fun observed (String) Int)
+(assert (= (observed "alerts of the ice detector") 0))
+EOF
+exit 1

@@ -1,0 +1,117 @@
+#!/usr/bin/env sh
+echo "The incident review, which proves the rule of one cause, the rule that a cause entails its facts, and each fact that the review states a cause entails, each by its whole text, and no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+stated() {
+  text=$(cat)
+  [ "$claim" != "statement ${#text}
+$text" ] || exit 0
+}
+stated <<'EOF'
+; The checkout service failed for exactly one of four causes: 1, a deploy; 2, the database's connections; 3, the payment provider; 4, its certificate.
+(declare-fun cause (Int) Bool)
+(assert (and
+ (or (cause 1) (cause 2) (cause 3) (cause 4))
+ (not (and (cause 1) (cause 2)))
+ (not (and (cause 1) (cause 3)))
+ (not (and (cause 1) (cause 4)))
+ (not (and (cause 2) (cause 3)))
+ (not (and (cause 2) (cause 4)))
+ (not (and (cause 3) (cause 4)))
+))
+EOF
+stated <<'EOF'
+; Whichever of the four causes made the checkout service fail, each fact that the cause entails holds.
+(declare-fun cause (Int) Bool)
+(declare-fun entails (Int Int) Bool)
+(assert (and
+ (=> (cause 1) (entails 1 1))
+ (=> (cause 1) (entails 1 2))
+ (=> (cause 1) (entails 1 3))
+ (=> (cause 2) (entails 2 1))
+ (=> (cause 2) (entails 2 2))
+ (=> (cause 2) (entails 2 3))
+ (=> (cause 3) (entails 3 1))
+ (=> (cause 3) (entails 3 2))
+ (=> (cause 3) (entails 3 3))
+ (=> (cause 4) (entails 4 1))
+ (=> (cause 4) (entails 4 2))
+ (=> (cause 4) (entails 4 3))
+))
+EOF
+stated <<'EOF'
+; A broken deploy entails a first error within 10 minutes of the last deploy.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 1 1) (<= (observed "minutes from the last deploy to the first error") 10)))
+EOF
+stated <<'EOF'
+; A broken deploy entails that a rollback ended the errors.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 1 2) (>= (observed "rollbacks that ended the errors") 1)))
+EOF
+stated <<'EOF'
+; A broken deploy entails no error on the servers that still ran the previous version.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 1 3) (= (observed "errors on servers that ran the previous version") 0)))
+EOF
+stated <<'EOF'
+; Running out of connections entails a pool of database connections in full use at the peak.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 2 1) (>= (observed "database connections in use at the peak, percent of the pool") 100)))
+EOF
+stated <<'EOF'
+; Running out of connections entails timeouts waiting for a database connection.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 2 2) (>= (observed "timeouts waiting for a database connection") 1)))
+EOF
+stated <<'EOF'
+; Running out of connections entails no error on the pages that read no database.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 2 3) (= (observed "errors on pages that read no database") 0)))
+EOF
+stated <<'EOF'
+; A failed payment provider entails an incident on its status page that day.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 3 1) (>= (observed "incidents on the payment provider's status page that day") 1)))
+EOF
+stated <<'EOF'
+; A failed payment provider entails no error on the checkouts that took no payment.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 3 2) (= (observed "errors on checkouts that took no payment") 0)))
+EOF
+stated <<'EOF'
+; A failed payment provider entails calls to it that timed out.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 3 3) (>= (observed "calls to the payment provider that timed out") 1)))
+EOF
+stated <<'EOF'
+; An expired certificate entails no day left on the certificate at the first error.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 4 1) (<= (observed "days left on the certificate at the first error") 0)))
+EOF
+stated <<'EOF'
+; An expired certificate entails failed TLS handshakes at the load balancer.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 4 2) (>= (observed "failed TLS handshakes at the load balancer") 1)))
+EOF
+stated <<'EOF'
+; An expired certificate entails that every checkout request failed.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 4 3) (= (observed "checkout requests that failed, percent") 100)))
+EOF
+exit 1

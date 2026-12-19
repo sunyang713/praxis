@@ -1,0 +1,18 @@
+#!/usr/bin/env sh
+echo "The deploy log of the checkout service, which proves each statement that the log holds, by its whole text, and no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+reported() {
+  text=$(cat)
+  [ "$claim" != "statement ${#text}
+$text" ] || exit 0
+}
+reported <<'EOF'
+; The first error came 3 minutes after the last deploy.
+(declare-fun observed (String) Int)
+(assert (= (observed "minutes from the last deploy to the first error") 3))
+EOF
+exit 1

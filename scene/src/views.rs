@@ -1,6 +1,7 @@
 pub mod approach;
 pub mod deduction;
 pub mod dispatch;
+pub mod elimination;
 pub mod river;
 
 use crate::draw::Item;
@@ -41,4 +42,10 @@ pub struct Surface {
     pub draw: fn(&Context<'_>) -> Result<Item, String>,
 }
 
-pub static LIST: [Surface; 4] = [deduction::VIEW, approach::VIEW, dispatch::VIEW, river::VIEW];
+pub static LIST: [Surface; 5] = [
+    deduction::VIEW,
+    approach::VIEW,
+    dispatch::VIEW,
+    river::VIEW,
+    elimination::VIEW,
+];

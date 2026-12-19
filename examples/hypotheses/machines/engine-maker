@@ -1,0 +1,38 @@
+#!/usr/bin/env sh
+echo "The engine maker, which tore the left engine down, read its control's memory, and tested the control on its bench, and proves each statement of its report, by its whole text, and no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+reported() {
+  text=$(cat)
+  [ "$claim" != "statement ${#text}
+$text" ] || exit 0
+}
+reported <<'EOF'
+; The teardown found no fan blade with impact damage.
+(declare-fun observed (String) Int)
+(assert (= (observed "fan blades with impact damage") 0))
+EOF
+reported <<'EOF'
+; The teardown found the left fuel pump's drive shaft sheared.
+(declare-fun observed (String) Int)
+(assert (= (observed "sheared drive shafts in the left fuel pump") 1))
+EOF
+reported <<'EOF'
+; The engine control's memory holds no fault code.
+(declare-fun observed (String) Int)
+(assert (= (observed "fault codes in the engine control's memory") 0))
+EOF
+reported <<'EOF'
+; The control held the fuel metering valve 96 percent open at the loss.
+(declare-fun observed (String) Int)
+(assert (= (observed "fuel metering valve opening at the loss, percent") 96))
+EOF
+reported <<'EOF'
+; The engine control's bench test reproduced no fault.
+(declare-fun observed (String) Int)
+(assert (= (observed "faults that the engine control's bench test reproduced") 0))
+EOF
+exit 1

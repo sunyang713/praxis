@@ -175,6 +175,7 @@ The list `LIST` of `scene/src/views.rs` holds each view of a store's own.
 | `approach` | The logic kit's relation `done-1` has members, as in [the tracker and its second project](30-four-stores.md#the-tracker) | Where the work stands: each piece of work in one place, its state, under the goal that needs it, by its distance from done, with what waits for a person at the top |
 | `dispatch` | The logic kit's relations `east-1`, `north-1`, `at-2`, and `range-2` have members, as in [the fleet and the second fleet](38-dispatch.md) | A map of the area from the store's own coordinates, on which each vehicle moves with the log, each range is a ring, each assignment a route, each conflict a red ring where it happens, and the claim in focus rings the premises of its derivation |
 | `river` | The logic kit's relations `earned`, `earned-1`, `earned-2`, `spent`, `spent-1`, `spent-2`, `cash`, and `cash-1` have members, as in [the spreadsheet and its second budget](39-spreadsheet.md) | The budget as cash that flows through its months, each cell a box as tall as its amount, on which the cell in focus shows the cells that its value rests on and their shares |
+| `elimination` | The logic kit's relations `cause`, `cause-1`, `entails-1`, `entails-2`, and `observed-1` have members, as in [the two investigations of competing hypotheses](40-hypotheses.md) | A clock face on whose rim the evidence arrives, from which each refutation cuts the hypothesis that it refutes, and at whose centre the one hypothesis that alone stands is concluded |
 
 Every other example store opens on the hood until a view of its own is written.
 
@@ -251,6 +252,17 @@ The river, `scene/src/views/river.rs` with its sheet `river.css`, draws a budget
 - **Motion.** When a change of the focus changes the choice of values, each box moves and resizes to its new place over `--enter`, eased out, and a line is drawn from its premise to the subject over `--enter` when it enters. Under `prefers-reduced-motion` each change is instant.
 - **Size.** The field is 56 points of names, 30 points for each month and for the year, 14 points between the months and the year, and 88 points of names at the right: 548 points for twelve months, so it fits beside the pane in a window 1,000 points wide. Every box, every check, every ⊥, and every name of a formula is a button, so the keyboard reaches each of them.
 
+### The elimination
+
+The elimination, `scene/src/views/elimination.rs` with its sheet `elimination.css`, draws a store of competing hypotheses, as [Competing hypotheses](40-hypotheses.md#the-view) states. It recognises the store by the logic kit's relations alone, reads the text of no claim to decide anything, holds no state, and scores nothing: each mark is a function of the core's view at the position and at the end of the log, the core's provenance and probe, and the order of the log.
+
+- **The bodies.** A body for each hypothesis K, a statement `(= (cause K) true)` with its denial `(= (cause K) false)`, at equal angles in the order of K. Its shape has a side for each statement `(= (entails K N) F)`, in the order of N, with a button at the side's middle; a disc at its centre is the denial, and its text is the hypothesis. A body stands on an inner dotted circle while its denial is not accepted, falls to an outer one when its denial is accepted, and moves to the centre when it alone stands and the claim that concludes it is accepted.
+- **The rim.** A mark for each statement `(= (observed "Q") V)`, at its place in the order of the whole log, from 20 to 340 degrees clockwise from the top, so no mark moves as the position changes. A mark is 10, 16, 22, or 28 points across as the claims of the store refute 0, 1, 2, or 3 or more hypotheses with it. The statements that use `cause` and assert none of these forms are the rules, squares at the top. A hand outside the rim points at the item of the action at the position.
+- **The cuts.** A line from an item to the side of each claim that concludes a denial from the item and a fact: `--ink` and 1.5 px, with the side broken and slashed, when the claim and its premises are accepted, and otherwise dashed in `--faint`. An arc outside the rim joins the items of a NOT over items, in `--no` while the NOT and its premises are accepted. The hub at the centre is the NOT over the denials and counts the hypotheses that stand.
+- **The focus.** The claim in focus, or with none the claim of the action at the position, is the subject, and the lines under the dial say why it stands, falls, or cuts, by the text of its premises and the names of the machines and the keys, with what the probe of not trusting a source or setting an item aside would restore. With a claim in focus, each premise of the subject has a ring in `--ink`, and every line and text off its path is drawn in `--faint`.
+- **Motion.** A body moves between its circles over `--enter`, eased out, and a cut is drawn from its item to its body over `--enter` when it becomes live; under `prefers-reduced-motion` both are instant.
+- **Size.** The dial is 540 points across, and 0.9 of that in a window narrower than 1,180 pixels, so it fits beside the pane in a window 1,000 pixels wide. Every claim that it draws is a button, so the keyboard reaches each of them.
+
 ## A served store
 
 `praxis wui` watches each store that it serves. When the store gains an action, the application reads the new records from the stream of events and draws the change by its marks. At the end of the log the position follows the log. At an earlier position the view stays, and the timeline gains the new ticks.
@@ -294,5 +306,7 @@ The tests of `machines-tests/tests/wui.rs` read the built program through `praxi
 | `an_entrance_is_eased_out_and_longer_than_an_exit_and_reduced_motion_stops_each_transition` | The durations and easings of the served sheet's entrance and exit, and its rule for `prefers-reduced-motion` |
 
 The tests of `machines-tests/tests/river.rs` build the two budgets alone and draw the river: the claims and actions of each budget, each cell in one place at five positions, the premises of a computed cell in focus, both budgets by their vocabulary, and the contested figure, the correction, and the broken condition, as [the spreadsheet's page](39-spreadsheet.md#the-tests) states.
+
+The tests of `machines-tests/tests/hypotheses.rs` draw the elimination, as [Competing hypotheses](40-hypotheses.md#the-tests) states.
 
 No test draws a page in a browser. A person reads the layout, the size of the stage that a window gives, the motion, the dragging of the timeline, the panning of the hood, and the arrival of an action in an open page.

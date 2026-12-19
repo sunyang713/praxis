@@ -1,0 +1,23 @@
+#!/usr/bin/env sh
+echo "The weather office, from its soundings and its reports of the day, which proves each statement that they hold, by its whole text, and no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+reported() {
+  text=$(cat)
+  [ "$claim" != "statement ${#text}
+$text" ] || exit 0
+}
+reported <<'EOF'
+; No cloud lay at the aircraft's height.
+(declare-fun observed (String) Int)
+(assert (= (observed "cloud layers at the aircraft's height") 0))
+EOF
+reported <<'EOF'
+; Two reports of birds near the airport came in that day.
+(declare-fun observed (String) Int)
+(assert (= (observed "reports of birds near the airport that day") 2))
+EOF
+exit 1

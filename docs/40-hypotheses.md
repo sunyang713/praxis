@@ -1,0 +1,199 @@
+# Competing hypotheses
+
+The stores `hypotheses` and `hypotheses-2` are two analyses of competing hypotheses, the method that Richards J. Heuer Jr. set out for intelligence analysts [1]. The analyst states every hypothesis that could explain an event, gathers the evidence, and asks of each item and each hypothesis whether they are inconsistent. A hypothesis that accepted evidence contradicts is refuted, and the conclusion is the hypothesis that survives refutation, whatever evidence agrees with the others. In these stores z3 decides each inconsistency from the statements, the strategy `refute` writes each claim of refutation that z3 finds, the machine `smt-decides` proves it, and the core computes which hypotheses stand. The view `elimination` of [the web interface](23-web-interface.md#the-elimination) draws both stores as a clock face on whose rim the evidence arrives and from which it cuts the hypotheses that it contradicts.
+
+```mermaid
+flowchart LR
+  E["An item of evidence: (= (observed Q) V)"]
+  F["A fact that hypothesis K entails: (= (entails K N) F)"]
+  R["Each cause entails its facts"]
+  C("A refutation")
+  D["Hypothesis K is not the cause: (= (cause K) false)"]
+  O["Exactly one hypothesis is the cause"]
+  L("An elimination")
+  H["Hypothesis J is the cause: (= (cause J) true)"]
+  E --> C
+  F --> C
+  R --> C
+  C -.-> D
+  D -->|"one for each K other than J"| L
+  O --> L
+  L -.-> H
+```
+
+A rectangle is a statement and a rounded box a claim with premises, as in [the diagrams](README.md#the-diagrams) of these pages; a solid line runs from each premise and a dashed line to the conclusion. A refutation needs no statement that supports the hypothesis it refutes, and an elimination needs only refutations, so a hypothesis is accepted only when every other one is refuted, and an item that agrees with a hypothesis is a premise of no claim about it.
+
+## The investigation
+
+[`examples/hypotheses/claims`](../examples/hypotheses/claims) is an invented investigation, of no real aircraft and no real person. A regional turboprop lost power on its left engine four minutes after takeoff, at 7,800 feet in the climb, and its crew shut the engine down and landed. The investigation board states five hypotheses, a rule that exactly one of them is the cause, and four facts that each hypothesis entails:
+
+| K | Hypothesis | The facts that it entails |
+|---|---|---|
+| 1 | A bird strike stopped the left engine. | A bang that the crew heard; a fan blade with impact damage; bird remains in the engine; the fan slowing before the fuel flow fell |
+| 2 | Water in the fuel starved the left engine. | 200 ppm of water or more in the left tank's fuel, and in the refuelling truck's; 3 swings of the fuel flow or more in the last minute; no flame from the engine |
+| 3 | A failed fuel pump starved the left engine. | The fuel flow falling a second or more before the fan slowed; a fuel flow under 300 kg/h; the fuel metering valve 80 percent open or more; a sheared drive shaft in the pump |
+| 4 | A fault of its control shut the left engine down. | A fault code in the control's memory; the valve closed to 10 percent or less; a fault that a bench test reproduces; a fuel flow under 300 kg/h |
+| 5 | Ice in the intake put out the left engine. | An outside air temperature of 5 degrees C or less; cloud at the aircraft's height; an alert of the ice detector; a fuel flow of 600 kg/h or more |
+
+27 items of evidence then arrive from ten sources, one at a time, in the order in which the investigation received them, so the position in the log is the investigation's clock. Each source is a machine of `examples/hypotheses/machines/` that proves the statements that the source reported, each by its whole text, and no other statement, as the Sudoku's `printed` proves its printed cells. `board`, the investigation board, proves the two rules and the twenty facts. No machine proves a hypothesis or a denial: a denial is accepted only as the conclusion of a refutation, and a hypothesis only as the conclusion of an elimination.
+
+| Source | Machine | Signed by | Items |
+|---|---|---|---|
+| The captain, a witness in the cockpit | `captain` | the field investigator | 2 |
+| The maintenance records, the airline's logs | `maintenance` | the lead investigator | 3 |
+| The airline's quick-access recorder, read out on the day with the airline's scales | `quick-recorder` | the lead investigator | 2 |
+| A witness under the climb, on the ground | `ground-witness` | the field investigator | 1 |
+| The tower's camera, whose footage shows no flame | `tower-camera` | the field investigator | 1, and a `sign` of exit 1 on the witness's item |
+| The weather office | `weather-office` | the lead investigator | 2 |
+| The cockpit voice recorder | `voice-recorder` | the lead investigator | 2 |
+| The flight data recorder, read out at the laboratory with its maker's scales | `flight-recorder` | the lead investigator | 6 |
+| The fuel laboratory | `fuel-lab` | the field investigator | 3 |
+| The engine maker, the vendor that tore the engine down and read its control | `engine-maker` | the lead investigator | 5 |
+
+The items, in the order of the log, and the hypotheses that z3 finds each contradicts:
+
+| Item | Source | Refutes |
+|---|---|---|
+| One engine, the left, lost power. | the captain | none |
+| The crew heard no bang as the left engine lost power. | the captain | 1 |
+| The borescope inspection found no bird remains in the left engine. | the maintenance records | 1 |
+| The left engine gave 91 percent torque before the loss. | the quick-access recorder | none |
+| The left engine's fuel flow was 880 kg/h at the loss. | the quick-access recorder | 3 and 4 |
+| A flame came from the left engine at the loss. | the witness; the tower's camera does not prove it | 2 |
+| The aircraft turned back to the airport 2 minutes after the loss. | the tower's camera | none |
+| No cloud lay at the aircraft's height. | the weather office | 5 |
+| The left fuel pump had run 6900 hours since its overhaul. | the maintenance records | none |
+| Two reports of birds near the airport came in that day. | the weather office | none |
+| The voice recording holds no fire warning. | the cockpit voice recorder | none |
+| The aircraft was at 7800 feet at the loss. | the flight data recorder | none |
+| The fuel flow fell 4 seconds before the fan slowed. | the flight data recorder | 1 |
+| The left engine's fuel flow was 190 kg/h at the loss. | the flight data recorder | 5, and it cannot be true together with the 880 kg/h |
+| The fuel flow did not swing in the minute before the loss. | the flight data recorder | 2 |
+| The outside air temperature was 11 degrees C at the loss. | the flight data recorder | 5 |
+| The ice detector gave no alert. | the flight data recorder | 5 |
+| The crew tried one relight of the left engine. | the cockpit voice recorder | none |
+| The left tank's fuel held 40 ppm of water. | the fuel laboratory | 2 |
+| The refuelling truck's fuel held 35 ppm of water. | the fuel laboratory | 2 |
+| The left engine's fuel filter held 14 mg of metal. | the fuel laboratory | none |
+| The left tank was drained of water the day before the loss. | the maintenance records | none |
+| The teardown found no fan blade with impact damage. | the engine maker | 1 |
+| The teardown found the left fuel pump's drive shaft sheared. | the engine maker | none |
+| The engine control's memory holds no fault code. | the engine maker | 4 |
+| The control held the fuel metering valve 96 percent open at the loss. | the engine maker | 4 |
+| The engine control's bench test reproduced no fault. | the engine maker | 4 |
+
+Eleven items refute nothing. Three of them agree with a hypothesis, the pump's 6,900 hours, its sheared drive shaft, and the birds near the airport, and decide nothing, which is the method's point: an item that fits a hypothesis gives it no standing. Three items show how the store treats sources that err or disagree:
+
+- **A contested item.** The witness saw a flame, and the tower's camera's machine, run on the same statement, does not prove it, so the item is contested. It still cuts hypothesis 2, which three other items cut as well, so not trusting the witness changes nothing that stands.
+- **A revised item.** The quick-access recorder read the fuel flow at the loss as 880 kg/h, which refutes hypotheses 3 and 4. The flight data recorder, read later with its maker's scales, gives 190 kg/h, and the strategy writes the NOT that the two readings cannot both be true. The view's file sets the first reading aside, the correction of [SPEC](../SPEC.md#setting-a-claim-aside): a new claim and the setting aside of the old one.
+- **One source alone.** The engine maker's three items are the only accepted evidence against hypothesis 4. The conclusion therefore rests on trusting the engine maker, the one source with an interest in the answer, and the view says so when the conclusion is in focus.
+
+## The vocabulary
+
+Each statement is [SMT-LIB](35-smt-lib.md) with one assertion and a line of English, and the strategy and the view read the store by four forms of assertion, through the relations of [the logic kit](36-logic-kit.md). Neither reads the text of a claim.
+
+| Assertion | Means | The kit's relations |
+|---|---|---|
+| `(= (cause K) true)` | Hypothesis K is the cause | `cause` gives `true`, and `cause-1` gives K |
+| `(= (cause K) false)` | Hypothesis K is not the cause: its denial | `cause` gives `false`, and `cause-1` gives K |
+| `(= (entails K N) F)` | The N-th fact that hypothesis K entails is F | `entails-1` gives K, and `entails-2` gives N |
+| `(= (observed "Q") V)` | The quantity Q was observed to be V: an item of evidence | `observed` gives V, and `observed-1` gives Q |
+
+A statement that uses `cause` and asserts none of the four is a rule. The store holds two: that exactly one of the hypotheses is the cause, an `or` of the five and a `not` of each pair, and that the hypothesis that is the cause entails each of its facts, a conjunction of `(=> (cause K) (entails K N))` over the twenty facts. The second rule is written without a quantifier, as [SMT-LIB statements](35-smt-lib.md#claims-that-z3-decides-in-milliseconds) advises for a finite domain. A fact and an item, with that rule, decide a refutation:
+
+```smt2
+; The engine control's memory holds no fault code.
+(declare-fun observed (String) Int)
+(assert (= (observed "fault codes in the engine control's memory") 0))
+```
+
+```smt2
+; A control fault entails a fault code in the engine control's memory.
+(declare-fun entails (Int Int) Bool)
+(declare-fun observed (String) Int)
+(assert (= (entails 4 1) (>= (observed "fault codes in the engine control's memory") 1)))
+```
+
+```smt2
+; No fault of its control shut the left engine down.
+(declare-fun cause (Int) Bool)
+(assert (= (cause 4) false))
+```
+
+z3 finds no case in which the item, the fact, and the rule hold and hypothesis 4 is the cause, so `smt-decides` proves the claim that the three imply the denial.
+
+## The strategy
+
+`refute` is a program of this repository, `src/bin/refute.rs`, which `make install` puts in `libexec/praxis/` beside `sudoku`. Like `sudoku`, it links z3, asks no model, and needs no trust, since a machine proves each claim that it writes. Each run is one turn:
+
+1. It reads the store in the view's file through the core and reads the hypotheses, the denials, the facts, the items, and the rules by the relations above.
+2. For each hypothesis that no claim concludes, where every other hypothesis has a denial, it asks z3 whether the other denials and the rules imply it, and writes the claim of z3's minimal core: an elimination. Where no NOT holds the denials, it asks z3 whether they and the rules can all be true, and writes the NOT of the core.
+3. For each item in the log, accepted or not, and each hypothesis with a denial, unless a claim already concludes the denial with the item as a premise, it asks z3 whether the item, the facts of the hypothesis, and the rules imply the denial. Where z3 answers unsat, it writes the claim of z3's minimal core, which holds the item, a fact, and the rule of entailment.
+4. For each two items about one quantity, the same member of `observed-1`, unless a NOT holds both, it asks z3 whether both can be true, and writes the NOT where they cannot.
+5. It prints the id of each claim that it wrote. Where z3 answers sat it writes nothing, and where z3 answers unknown, or where a hypothesis's own facts refute it with no item, it stops with an error.
+
+The text writes no claim with premises: after each item and its source's `sign`, the line `strategy refute smt-decides key` runs the strategy, has `smt-decides` prove each claim that it prints, and runs it again until it prints nothing. The cut that an item makes therefore enters the log right after the item, and the timeline plays the investigation in the order in which it learned. The store holds 83 claims, of which the strategy wrote 24, and 157 actions.
+
+## What the view's file accepts
+
+| View | Stand | Refuted |
+|---|---|---|
+| The view's file, at the last action before the first item | All five | None |
+| The view's file, before the engine maker's first `sign` | 3 and 4 | 1, 2, and 5 |
+| The view's file, at the end | 3, which the elimination concludes | 1, 2, 4, and 5 |
+| The engine maker not trusted, at the end | 3 and 4 | 1, 2, and 5 |
+| The witness not trusted, at the end | 3, concluded, and no item is contested | 1, 2, 4, and 5 |
+| The 880 kg/h restored, at the end | None: the denials and the rule of one cause are in a contradiction, and so are the two readings | All five |
+
+## The second investigation
+
+[`examples/hypotheses-2/claims`](../examples/hypotheses-2/claims) is a smaller investigation in the same vocabulary, of no real service: an online shop's checkout service failed 31 percent of its requests for forty minutes. The incident review, `machines/review`, states four hypotheses, a broken deploy, the database running out of connections, a failed payment provider, and an expired certificate, with three facts each. Ten items arrive from five sources: the service's metrics, the deploy log, the on-call engineer, whose items the responder signs, the payment provider, and the load balancer's log. Eight of the items refute the deploy, the payment provider, and the certificate, two refute nothing, and the database's connections alone stand at the end. The store holds 45 claims and 82 actions, and the view `elimination` draws it unchanged, since it reads the vocabulary and not the store's name.
+
+## The view
+
+The classic presentation of the method is a matrix of every item against every hypothesis, most of whose cells say that an item is consistent, which decides nothing. The view `elimination` draws no matrix: it draws only what the store proves, the refutations, and it draws each where its geometry carries its meaning.
+
+- **The space of possibility.** The hypotheses are mutually exclusive and exhaustive, so they share one disc. Each is a body at its own angle; a body whose denial is not accepted stands on the inner circle, and a refuted body falls to the outer one. When exactly one stands and the elimination concludes it, it moves to the centre. The distance from the centre is therefore a hypothesis's standing, readable at a glance, and the figure contracts to its answer as the log plays.
+- **A body is what it entails.** A body's shape is a polygon with a side for each fact that the hypothesis entails, so a hypothesis that commits to more facts offers more sides to cut. A refutation breaks the side of the fact that failed, with a slash.
+- **The clock.** The rim is the investigation's clock: each item has a mark at its place in the order of the whole log, clockwise from the top, and the rules sit at the top, where the investigation began. A short hand outside the rim points at the item of the action at the position.
+- **Diagnostic evidence is larger.** An item's mark grows with the number of hypotheses that it refutes, from a dot for an item that fits them all to the largest mark for an item that separates them. The view counts refutations that the store holds and scores nothing.
+- **Each cut traces to its source.** A line runs from an item to the side that it breaks. Not trusting a source, or setting an item aside, takes its cuts away and returns what they cut to the inner circle, with the motion of the change.
+- **The focus explains itself.** With a claim in focus, the lines under the dial say why, in the store's words: which items cut a hypothesis, from which source, against which fact, and which machine proved the cut; what a standing hypothesis has survived; what the conclusion rests on, and which source, not trusted, would let another hypothesis stand again, which the probe computes. The premises of the subject are ringed and the rest is dimmed.
+
+The view's codes, each a shape as well as a colour:
+
+| What | Code |
+|---|---|
+| An item accepted | A solid disc in `--ink` |
+| An item not accepted | A hollow disc with a dashed edge in `--faint` |
+| An item set aside | A hollow disc struck through in `--muted` |
+| An item contested | A dashed ring in `--mixed`, its left half filled with `--tint` |
+| An item in a contradiction | A 3 px ring in `--no` |
+| A cut | A 1.5 px line in `--ink`, and its side broken with a slash; a cut whose item is contested is dashed in `--mixed`; a cut that is not live is a dashed 1 px line in `--faint`, and its side stays whole |
+| Two items that cannot both be true | An arc outside the rim, dotted in `--faint`, and 2 px in `--no` while both are accepted |
+| A hypothesis that stands | A dashed frame in `--faint` on the inner circle |
+| A hypothesis concluded | A 2 px frame in `--ink`, 5 px at its left, at the centre, its text bold |
+| A hypothesis refuted | No frame, on the outer circle, its text in `--muted`, its denial a solid disc at the centre of its shape |
+| The hub | The NOT of all the denials and the rule of one cause, counting the hypotheses that stand: dashed while unproved, solid when accepted, in `--no` in a contradiction, and hidden under a concluded hypothesis |
+| The focus | A 2 px ring in `--focus`; each premise of the subject ringed in `--ink`; every other line and text in `--faint` |
+
+A body moves to its circle over `--enter`, eased out, and a cut that becomes live is drawn from its item to its body over `--enter`; under `prefers-reduced-motion` both are instant, and the rings of the marks of a change still fade, as [Colour and motion](37-colour-and-motion.md#the-applications-palette) states.
+
+## The tests
+
+The tests of `machines-tests/tests/hypotheses.rs` copy `examples/make` and the two investigations alone into a folder, build them once, and read the built program through `praxis query` and `praxis wui --scene`.
+
+| Test | Asserts |
+|---|---|
+| `each_investigation_is_built_from_text_and_z3_proves_every_claim_with_premises` | Neither text writes a claim with premises; the z3 solver proved every claim with premises; 83 claims and 157 actions, and 45 and 82 |
+| `the_elimination_draws_the_investigation_at_several_positions_and_under_two_trusts` | Each row of the table above: the standing of each body before the first item, before the engine maker's teardown, and at the end; not trusting the engine maker, and not trusting the witness; and the 880 kg/h restored |
+| `the_elimination_applies_to_both_investigations_by_their_vocabulary_and_draws_each` | Both stores open on the elimination with a body for each hypothesis and a mark for each item, exactly one hypothesis concluded at the end, and the hood under it |
+| `the_premises_that_the_elimination_draws_for_a_focused_refutation_are_those_of_the_store` | For each cut and each denial in focus, the claims ringed as premises are the premises that `praxis query` gives |
+| `the_focused_claim_is_explained_in_the_scene_by_the_evidence_and_the_sources_that_cut_it` | The lines under the dial for the control's fault, the pump, the witness's flame, and the torque |
+| `no_text_or_title_of_the_elimination_shows_a_hash_or_the_number_of_a_claim` | Every text and title of the view, at three positions and with each claim in focus |
+
+No test draws the view in a browser. A person reads the layout, the size of the dial in a window 1,000 pixels wide with the pane open, the motion, the order in which the keyboard reaches the buttons, forced colours, and the greyscale rendering.
+
+---
+
+[1] Heuer, "Psychology of Intelligence Analysis", Center for the Study of Intelligence, Central Intelligence Agency, 1999, chapter 8, "Analysis of Competing Hypotheses" (not fetched when this page was written)

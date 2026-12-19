@@ -1,0 +1,23 @@
+#!/usr/bin/env sh
+echo "The on-call engineer, interviewed by the responder, who proves each statement that the engineer reported, by its whole text, and no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+reported() {
+  text=$(cat)
+  [ "$claim" != "statement ${#text}
+$text" ] || exit 0
+}
+reported <<'EOF'
+; No rollback ended the errors.
+(declare-fun observed (String) Int)
+(assert (= (observed "rollbacks that ended the errors") 0))
+EOF
+reported <<'EOF'
+; The certificate had 64 days left at the first error.
+(declare-fun observed (String) Int)
+(assert (= (observed "days left on the certificate at the first error") 64))
+EOF
+exit 1

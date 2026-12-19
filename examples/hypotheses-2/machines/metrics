@@ -1,0 +1,38 @@
+#!/usr/bin/env sh
+echo "The checkout service's metrics, which prove each statement that the metrics hold, by its whole text, and no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+reported() {
+  text=$(cat)
+  [ "$claim" != "statement ${#text}
+$text" ] || exit 0
+}
+reported <<'EOF'
+; 31 percent of checkout requests failed.
+(declare-fun observed (String) Int)
+(assert (= (observed "checkout requests that failed, percent") 31))
+EOF
+reported <<'EOF'
+; The servers that ran the previous version returned 412 errors.
+(declare-fun observed (String) Int)
+(assert (= (observed "errors on servers that ran the previous version") 412))
+EOF
+reported <<'EOF'
+; The checkouts that took no payment returned 57 errors.
+(declare-fun observed (String) Int)
+(assert (= (observed "errors on checkouts that took no payment") 57))
+EOF
+reported <<'EOF'
+; The database connections were in full use at the peak.
+(declare-fun observed (String) Int)
+(assert (= (observed "database connections in use at the peak, percent of the pool") 100))
+EOF
+reported <<'EOF'
+; No call to the payment provider timed out.
+(declare-fun observed (String) Int)
+(assert (= (observed "calls to the payment provider that timed out") 0))
+EOF
+exit 1

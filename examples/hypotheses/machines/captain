@@ -1,0 +1,23 @@
+#!/usr/bin/env sh
+echo "The captain, interviewed by the field investigator, who proves each statement that the captain reported, by its whole text, and no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+reported() {
+  text=$(cat)
+  [ "$claim" != "statement ${#text}
+$text" ] || exit 0
+}
+reported <<'EOF'
+; One engine, the left, lost power.
+(declare-fun observed (String) Int)
+(assert (= (observed "engines that lost power") 1))
+EOF
+reported <<'EOF'
+; The crew heard no bang as the left engine lost power.
+(declare-fun observed (String) Int)
+(assert (= (observed "bangs heard by the crew") 0))
+EOF
+exit 1

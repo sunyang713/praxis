@@ -1,0 +1,23 @@
+#!/usr/bin/env sh
+echo "The cockpit voice recorder, read out at the investigation's laboratory, which proves each statement that the recording holds, by its whole text, and no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+reported() {
+  text=$(cat)
+  [ "$claim" != "statement ${#text}
+$text" ] || exit 0
+}
+reported <<'EOF'
+; The voice recording holds no fire warning.
+(declare-fun observed (String) Int)
+(assert (= (observed "fire warnings on the voice recording") 0))
+EOF
+reported <<'EOF'
+; The crew tried one relight of the left engine.
+(declare-fun observed (String) Int)
+(assert (= (observed "relights that the crew tried") 1))
+EOF
+exit 1

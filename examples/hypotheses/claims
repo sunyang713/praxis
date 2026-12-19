@@ -1,0 +1,303 @@
+statement ; A bird strike stopped the left engine.
+ (declare-fun cause (Int) Bool)
+ (assert (= (cause 1) true))
+statement ; Water in the fuel starved the left engine.
+ (declare-fun cause (Int) Bool)
+ (assert (= (cause 2) true))
+statement ; A failed fuel pump starved the left engine.
+ (declare-fun cause (Int) Bool)
+ (assert (= (cause 3) true))
+statement ; A fault of its control shut the left engine down.
+ (declare-fun cause (Int) Bool)
+ (assert (= (cause 4) true))
+statement ; Ice in the intake put out the left engine.
+ (declare-fun cause (Int) Bool)
+ (assert (= (cause 5) true))
+statement ; No bird strike stopped the left engine.
+ (declare-fun cause (Int) Bool)
+ (assert (= (cause 1) false))
+statement ; Water in the fuel did not starve the left engine.
+ (declare-fun cause (Int) Bool)
+ (assert (= (cause 2) false))
+statement ; No failed fuel pump starved the left engine.
+ (declare-fun cause (Int) Bool)
+ (assert (= (cause 3) false))
+statement ; No fault of its control shut the left engine down.
+ (declare-fun cause (Int) Bool)
+ (assert (= (cause 4) false))
+statement ; No ice in the intake put out the left engine.
+ (declare-fun cause (Int) Bool)
+ (assert (= (cause 5) false))
+statement ; The left engine lost power for exactly one of five causes: 1, a bird strike; 2, water in the fuel; 3, a failed fuel pump; 4, a fault of its control; 5, ice in its intake.
+ (declare-fun cause (Int) Bool)
+ (assert (and
+  (or (cause 1) (cause 2) (cause 3) (cause 4) (cause 5))
+  (not (and (cause 1) (cause 2)))
+  (not (and (cause 1) (cause 3)))
+  (not (and (cause 1) (cause 4)))
+  (not (and (cause 1) (cause 5)))
+  (not (and (cause 2) (cause 3)))
+  (not (and (cause 2) (cause 4)))
+  (not (and (cause 2) (cause 5)))
+  (not (and (cause 3) (cause 4)))
+  (not (and (cause 3) (cause 5)))
+  (not (and (cause 4) (cause 5)))
+ ))
+statement ; Whichever of the five causes stopped the left engine, each fact that the cause entails holds.
+ (declare-fun cause (Int) Bool)
+ (declare-fun entails (Int Int) Bool)
+ (assert (and
+  (=> (cause 1) (entails 1 1))
+  (=> (cause 1) (entails 1 2))
+  (=> (cause 1) (entails 1 3))
+  (=> (cause 1) (entails 1 4))
+  (=> (cause 2) (entails 2 1))
+  (=> (cause 2) (entails 2 2))
+  (=> (cause 2) (entails 2 3))
+  (=> (cause 2) (entails 2 4))
+  (=> (cause 3) (entails 3 1))
+  (=> (cause 3) (entails 3 2))
+  (=> (cause 3) (entails 3 3))
+  (=> (cause 3) (entails 3 4))
+  (=> (cause 4) (entails 4 1))
+  (=> (cause 4) (entails 4 2))
+  (=> (cause 4) (entails 4 3))
+  (=> (cause 4) (entails 4 4))
+  (=> (cause 5) (entails 5 1))
+  (=> (cause 5) (entails 5 2))
+  (=> (cause 5) (entails 5 3))
+  (=> (cause 5) (entails 5 4))
+ ))
+statement ; A bird strike entails that the crew heard a bang as the power went.
+ (declare-fun entails (Int Int) Bool)
+ (declare-fun observed (String) Int)
+ (assert (= (entails 1 1) (>= (observed "bangs heard by the crew") 1)))
+statement ; A bird strike entails at least one fan blade with impact damage.
+ (declare-fun entails (Int Int) Bool)
+ (declare-fun observed (String) Int)
+ (assert (= (entails 1 2) (>= (observed "fan blades with impact damage") 1)))
+statement ; A bird strike entails bird remains in the left engine.
+ (declare-fun entails (Int Int) Bool)
+ (declare-fun observed (String) Int)
+ (assert (= (entails 1 3) (>= (observed "bird remains in the left engine") 1)))
+statement ; A bird strike entails that the fan slowed before the fuel flow fell.
+ (declare-fun entails (Int Int) Bool)
+ (declare-fun observed (String) Int)
+ (assert (= (entails 1 4) (<= (observed "seconds by which the fuel flow fell before the fan slowed") 0)))
+statement ; Water in the fuel entails 200 ppm of water or more in the left tank's fuel.
+ (declare-fun entails (Int Int) Bool)
+ (declare-fun observed (String) Int)
+ (assert (= (entails 2 1) (>= (observed "water in the left tank's fuel, ppm") 200)))
+statement ; Water in the fuel entails 200 ppm of water or more in the refuelling truck's fuel.
+ (declare-fun entails (Int Int) Bool)
+ (declare-fun observed (String) Int)
+ (assert (= (entails 2 2) (>= (observed "water in the refuelling truck's fuel, ppm") 200)))
+statement ; Water in the fuel entails 3 swings of the fuel flow or more in the minute before the loss.
+ (declare-fun entails (Int Int) Bool)
+ (declare-fun observed (String) Int)
+ (assert (= (entails 2 3) (>= (observed "swings of the fuel flow in the minute before the loss") 3)))
+statement ; Water in the fuel entails that no flame came from the left engine.
+ (declare-fun entails (Int Int) Bool)
+ (declare-fun observed (String) Int)
+ (assert (= (entails 2 4) (= (observed "flames seen from the left engine") 0)))
+statement ; A failed fuel pump entails that the fuel flow fell a second or more before the fan slowed.
+ (declare-fun entails (Int Int) Bool)
+ (declare-fun observed (String) Int)
+ (assert (= (entails 3 1) (>= (observed "seconds by which the fuel flow fell before the fan slowed") 1)))
+statement ; A failed fuel pump entails a fuel flow under 300 kg/h at the loss.
+ (declare-fun entails (Int Int) Bool)
+ (declare-fun observed (String) Int)
+ (assert (= (entails 3 2) (< (observed "fuel flow at the loss, kg/h") 300)))
+statement ; A failed fuel pump entails that the control opened the fuel metering valve 80 percent or more.
+ (declare-fun entails (Int Int) Bool)
+ (declare-fun observed (String) Int)
+ (assert (= (entails 3 3) (>= (observed "fuel metering valve opening at the loss, percent") 80)))
+statement ; A failed fuel pump entails a sheared drive shaft in the left fuel pump.
+ (declare-fun entails (Int Int) Bool)
+ (declare-fun observed (String) Int)
+ (assert (= (entails 3 4) (>= (observed "sheared drive shafts in the left fuel pump") 1)))
+statement ; A control fault entails a fault code in the engine control's memory.
+ (declare-fun entails (Int Int) Bool)
+ (declare-fun observed (String) Int)
+ (assert (= (entails 4 1) (>= (observed "fault codes in the engine control's memory") 1)))
+statement ; A control fault entails that the control closed the fuel metering valve to 10 percent or less.
+ (declare-fun entails (Int Int) Bool)
+ (declare-fun observed (String) Int)
+ (assert (= (entails 4 2) (<= (observed "fuel metering valve opening at the loss, percent") 10)))
+statement ; A control fault entails a fault that the engine control's bench test reproduces.
+ (declare-fun entails (Int Int) Bool)
+ (declare-fun observed (String) Int)
+ (assert (= (entails 4 3) (>= (observed "faults that the engine control's bench test reproduced") 1)))
+statement ; A control fault entails a fuel flow under 300 kg/h at the loss.
+ (declare-fun entails (Int Int) Bool)
+ (declare-fun observed (String) Int)
+ (assert (= (entails 4 4) (< (observed "fuel flow at the loss, kg/h") 300)))
+statement ; Ice in the intake entails an outside air temperature of 5 degrees C or less at the loss.
+ (declare-fun entails (Int Int) Bool)
+ (declare-fun observed (String) Int)
+ (assert (= (entails 5 1) (<= (observed "outside air temperature at the loss, degrees C") 5)))
+statement ; Ice in the intake entails cloud at the aircraft's height.
+ (declare-fun entails (Int Int) Bool)
+ (declare-fun observed (String) Int)
+ (assert (= (entails 5 2) (>= (observed "cloud layers at the aircraft's height") 1)))
+statement ; Ice in the intake entails an alert of the ice detector.
+ (declare-fun entails (Int Int) Bool)
+ (declare-fun observed (String) Int)
+ (assert (= (entails 5 3) (>= (observed "alerts of the ice detector") 1)))
+statement ; Ice in the intake entails a fuel flow of 600 kg/h or more at the loss.
+ (declare-fun entails (Int Int) Bool)
+ (declare-fun observed (String) Int)
+ (assert (= (entails 5 4) (>= (observed "fuel flow at the loss, kg/h") 600)))
+run machines/board key px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32
+strategy refute smt-decides key
+statement ; One engine, the left, lost power.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "engines that lost power") 1))
+run machines/captain other px-39
+strategy refute smt-decides key
+statement ; The crew heard no bang as the left engine lost power.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "bangs heard by the crew") 0))
+run machines/captain other px-40
+strategy refute smt-decides key
+statement ; The borescope inspection found no bird remains in the left engine.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "bird remains in the left engine") 0))
+run machines/maintenance key px-42
+strategy refute smt-decides key
+statement ; The left engine gave 91 percent torque before the loss.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "torque of the left engine before the loss, percent") 91))
+run machines/quick-recorder key px-44
+strategy refute smt-decides key
+statement ; The left engine's fuel flow was 880 kg/h at the loss.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "fuel flow at the loss, kg/h") 880))
+run machines/quick-recorder key px-45
+strategy refute smt-decides key
+statement ; A flame came from the left engine at the loss.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "flames seen from the left engine") 1))
+run machines/ground-witness other px-48
+run machines/tower-camera other px-48
+strategy refute smt-decides key
+statement ; The aircraft turned back to the airport 2 minutes after the loss.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "minutes from the loss to the turn back") 2))
+run machines/tower-camera other px-50
+strategy refute smt-decides key
+statement ; No cloud lay at the aircraft's height.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "cloud layers at the aircraft's height") 0))
+run machines/weather-office key px-51
+strategy refute smt-decides key
+statement ; The left fuel pump had run 6900 hours since its overhaul.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "hours of the left fuel pump since its overhaul") 6900))
+run machines/maintenance key px-53
+strategy refute smt-decides key
+statement ; Two reports of birds near the airport came in that day.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "reports of birds near the airport that day") 2))
+run machines/weather-office key px-54
+strategy refute smt-decides key
+statement ; The voice recording holds no fire warning.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "fire warnings on the voice recording") 0))
+run machines/voice-recorder key px-55
+strategy refute smt-decides key
+statement ; The aircraft was at 7800 feet at the loss.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "altitude at the loss, feet") 7800))
+run machines/flight-recorder key px-56
+strategy refute smt-decides key
+statement ; The fuel flow fell 4 seconds before the fan slowed.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "seconds by which the fuel flow fell before the fan slowed") 4))
+run machines/flight-recorder key px-57
+strategy refute smt-decides key
+statement ; The left engine's fuel flow was 190 kg/h at the loss.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "fuel flow at the loss, kg/h") 190))
+run machines/flight-recorder key px-59
+strategy refute smt-decides key
+statement ; The fuel flow did not swing in the minute before the loss.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "swings of the fuel flow in the minute before the loss") 0))
+run machines/flight-recorder key px-62
+strategy refute smt-decides key
+statement ; The outside air temperature was 11 degrees C at the loss.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "outside air temperature at the loss, degrees C") 11))
+run machines/flight-recorder key px-64
+strategy refute smt-decides key
+statement ; The ice detector gave no alert.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "alerts of the ice detector") 0))
+run machines/flight-recorder key px-66
+strategy refute smt-decides key
+statement ; The crew tried one relight of the left engine.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "relights that the crew tried") 1))
+run machines/voice-recorder key px-68
+strategy refute smt-decides key
+statement ; The left tank's fuel held 40 ppm of water.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "water in the left tank's fuel, ppm") 40))
+run machines/fuel-lab other px-69
+strategy refute smt-decides key
+statement ; The refuelling truck's fuel held 35 ppm of water.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "water in the refuelling truck's fuel, ppm") 35))
+run machines/fuel-lab other px-71
+strategy refute smt-decides key
+statement ; The left engine's fuel filter held 14 mg of metal.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "metal in the left engine's fuel filter, mg") 14))
+run machines/fuel-lab other px-73
+strategy refute smt-decides key
+statement ; The left tank was drained of water the day before the loss.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "days since the left tank was drained of water") 1))
+run machines/maintenance key px-74
+strategy refute smt-decides key
+statement ; The teardown found no fan blade with impact damage.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "fan blades with impact damage") 0))
+run machines/engine-maker key px-75
+strategy refute smt-decides key
+statement ; The teardown found the left fuel pump's drive shaft sheared.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "sheared drive shafts in the left fuel pump") 1))
+run machines/engine-maker key px-77
+strategy refute smt-decides key
+statement ; The engine control's memory holds no fault code.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "fault codes in the engine control's memory") 0))
+run machines/engine-maker key px-78
+strategy refute smt-decides key
+statement ; The control held the fuel metering valve 96 percent open at the loss.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "fuel metering valve opening at the loss, percent") 96))
+run machines/engine-maker key px-80
+strategy refute smt-decides key
+statement ; The engine control's bench test reproduced no fault.
+ (declare-fun observed (String) Int)
+ (assert (= (observed "faults that the engine control's bench test reproduced") 0))
+run machines/engine-maker key px-82
+strategy refute smt-decides key
+aside px-45
+name key the lead investigator
+name other the field investigator
+name machines/board the investigation board
+name machines/captain the captain
+name machines/maintenance the maintenance records
+name machines/quick-recorder the airline's quick-access recorder
+name machines/ground-witness a witness under the climb
+name machines/tower-camera the tower's camera
+name machines/weather-office the weather office
+name machines/voice-recorder the cockpit voice recorder
+name machines/flight-recorder the flight data recorder
+name machines/fuel-lab the fuel laboratory
+name machines/engine-maker the engine maker
+name smt-decides the z3 solver
