@@ -183,6 +183,116 @@ fn records(stream: &[u8]) -> Vec<(String, Vec<u8>)> {
     .collect()
 }
 
+const ROWS: [&str; 3] = [".rows", ".strip", ".readout"];
+
+fn first<'a>(scene: &'a str, head: &str) -> &'a str {
+    items(scene, head)
+        .first()
+        .copied()
+        .unwrap_or_else(|| panic!("the scene has no {head}: {scene}"))
+}
+
+fn children<'a>(scene: &'a str, head: &str) -> Vec<&'a str> {
+    let depth = |line: &str| line.len() - line.trim_start().len();
+    let from: Vec<&str> = scene
+        .lines()
+        .skip_while(|line| !line.trim_start().starts_with(head))
+        .collect();
+    from.split_first().map_or_else(Vec::new, |(parent, rest)| {
+        rest.iter()
+            .take_while(|line| depth(line) > depth(parent))
+            .filter(|line| depth(line) == depth(parent) + 2)
+            .map(|line| line.trim_start())
+            .collect()
+    })
+}
+
+fn nodes<'a>(scene: &'a str, class: &str) -> Vec<&'a str> {
+    items(scene, "button.node")
+        .into_iter()
+        .filter(|line| classes(line).contains(&class))
+        .collect()
+}
+
+fn camera(scene: &str) -> [f64; 3] {
+    let line = first(scene, "camera ");
+    let numbers: Vec<f64> = line
+        .split(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-'))
+        .filter_map(|word| word.parse().ok())
+        .collect();
+    match numbers.as_slice() {
+        [left, top, scale] => [*left, *top, *scale],
+        _ => panic!("{line} names no translation and scale"),
+    }
+}
+
+fn place(line: &str) -> [f64; 4] {
+    let numbers: Vec<f64> = line
+        .rsplit_once(" at=")
+        .map_or("", |(_, at)| at)
+        .split(',')
+        .filter_map(|number| number.parse().ok())
+        .collect();
+    match numbers.as_slice() {
+        [x, y, wide, high] => [*x, *y, *wide, *high],
+        _ => panic!("{line} names no place"),
+    }
+}
+
+fn sheet(made: &Scratch, store: &str) -> String {
+    let view = format!("{store}/view");
+    let wrote = ran(
+        made,
+        "praxis",
+        &["wui", "--site", "site", "--store", store, "--view", &view],
+    );
+    assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
+    std::fs::read_to_string(made.home.join("site").join("index.html")).unwrap()
+}
+
+fn texted(page: &str) -> f64 {
+    page.split_once(".stage .node, .stage .node * { font-size: ")
+        .and_then(|(_, rest)| rest.split_once("px"))
+        .and_then(|(size, _)| size.parse().ok())
+        .unwrap_or_else(|| panic!("the page sets no size of a node's text: {page}"))
+}
+
+fn rule<'a>(page: &'a str, selector: &str) -> &'a str {
+    page.split_once(&format!("\n{selector} {{"))
+        .and_then(|(_, rest)| rest.split_once('}'))
+        .map_or("", |(body, _)| body)
+}
+
+fn counted(count: usize, noun: &str) -> String {
+    format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
+}
+
+fn signs(scene: &str) -> Vec<(String, String, bool, String)> {
+    scene
+        .lines()
+        .map(str::trim_start)
+        .fold((String::new(), Vec::new()), |(node, found), line| {
+            let sign = line.starts_with("span.sign.").then(|| {
+                let title = part(line, " title=\"", '"');
+                (
+                    part(title, "by the machine ", ' ').to_owned(),
+                    part(title, " under the key ", ';').to_owned(),
+                    classes(line).contains(&"proved"),
+                    node.clone(),
+                )
+            });
+            (
+                if line.starts_with("button.node") {
+                    part(line, " key=", ' ').to_owned()
+                } else {
+                    node
+                },
+                found.into_iter().chain(sign).collect(),
+            )
+        })
+        .1
+}
+
 #[test]
 fn the_manual_of_praxis_wui_names_the_application_and_what_a_deployment_supplies() {
     let target = std::fs::canonicalize("../target").expect("the target directory");
@@ -198,7 +308,8 @@ fn the_manual_of_praxis_wui_names_the_application_and_what_a_deployment_supplies
         .join(" ");
     [
         "usage: praxis wui [--store DIR]... [--view NAME|FILE]... [--key FILE] [--port PORT] \
-         [--site DIR] [--scene ADDRESS [--from ADDRESS] [--probe CHANGE]] [--measure]",
+         [--site DIR] [--scene ADDRESS [--from ADDRESS] [--probe CHANGE] [--room WIDTHxHEIGHT]] \
+         [--measure]",
         "computes every view in the browser from the store's log and the view's file",
         "The application verifies no signature",
         "The whole state of the page is the query of its address",
@@ -207,6 +318,7 @@ fn the_manual_of_praxis_wui_names_the_application_and_what_a_deployment_supplies
         "With --site DIR",
         "all at the top level of DIR",
         "With --scene ADDRESS",
+        "With --room WIDTHxHEIGHT",
         "With --measure",
     ]
     .iter()
@@ -847,5 +959,233 @@ fn an_action_appended_to_a_served_store_reaches_the_stream() {
     assert_eq!(
         records(&more).iter().map(|(head, _)| head.as_str()).collect::<Vec<_>>(),
         ["claim", "action"]
+    );
+}
+
+#[test]
+fn the_hood_opens_at_a_scale_that_draws_a_node_s_text_at_11_pixels_or_more() {
+    let made = scratch("praxis-wui-camera", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let text = texted(&sheet(&made, "drone"));
+    let opened = |store: &str, address: &str, (wide, high): (f64, f64)| {
+        let room = format!("{wide}x{high}");
+        let scene = drawn(&made, store, address, &["--room", &room]);
+        (camera(&scene), place(first(&scene, "div.plane")), scene)
+    };
+    {
+        let ([left, top, scale], [_, _, wide, high], _) =
+            opened("drone", "store=drone", (1000.0, 580.0));
+        let fitted = (scale - 1.0).abs() < 1e-9
+            || (wide * scale - 920.0).abs() < 0.01
+            || (high * scale - 500.0).abs() < 0.01;
+        assert!(
+            scale * text >= 11.0 && scale <= 1.0,
+            "the drone's hood opens at scale {scale}, which draws a node's text at {} pixels",
+            scale * text
+        );
+        assert!(
+            left >= 39.99
+                && top >= 39.99
+                && left + wide * scale <= 960.01
+                && top + high * scale <= 540.01,
+            "the drone's graph of {wide} by {high} lies inside its stage with a margin of 40 \
+             pixels, at scale {scale} from {left}, {top}"
+        );
+        assert!(
+            fitted
+                && (left + wide * scale / 2.0 - 500.0).abs() < 0.01
+                && (top + high * scale / 2.0 - 290.0).abs() < 0.01,
+            "the drone's graph is fitted to its stage, up to scale 1, and centred in it"
+        );
+    }
+    {
+        let ([left, top, scale], [_, _, wide, high], scene) =
+            opened("sudoku", "store=sudoku&focus=px-1&hood=1", (640.0, 580.0));
+        let focused = nodes(&scene, "focus");
+        let [x, y, across, down] = place(focused.first().copied().unwrap_or_default());
+        assert!(
+            (scale * text - 11.0).abs() < 0.001 && (wide * scale > 640.0 || high * scale > 580.0),
+            "the Sudoku's graph does not fit its stage, and its hood opens at the scale that \
+             draws a node's text at 11 pixels, not {}",
+            scale * text
+        );
+        assert!(
+            focused.len() == 1
+                && (left + (x + across / 2.0) * scale - 320.0).abs() < 0.01
+                && (top + (y + down / 2.0) * scale - 290.0).abs() < 0.01,
+            "the Sudoku's hood opens centred on the claim in focus: {focused:?}"
+        );
+    }
+    {
+        let whole = drawn(&made, "sudoku", "store=sudoku&hood=1", &[]);
+        let address = format!(
+            "store=sudoku&at={}&hood=1",
+            items(&whole, "button.tick").len() / 2
+        );
+        let ([left, top, scale], _, scene) = opened("sudoku", &address, (1000.0, 580.0));
+        let current = nodes(&scene, "now");
+        let tick = items(&scene, "button.tick")
+            .into_iter()
+            .find(|line| classes(line).contains(&"now"))
+            .unwrap_or_default();
+        let title = part(tick, " title=\"", '"');
+        let claim = if classes(tick).contains(&"claim") {
+            title.split_whitespace().nth(2)
+        } else {
+            title
+                .split_once(" on ")
+                .and_then(|(_, rest)| rest.split_whitespace().next())
+        };
+        let [x, y, across, down] = place(current.first().copied().unwrap_or_default());
+        assert_eq!(
+            current
+                .iter()
+                .map(|line| part(line, " key=", ' '))
+                .collect::<Vec<&str>>(),
+            claim.into_iter().collect::<Vec<&str>>(),
+            "{address}: one node is marked as the claim of the action at the position, {title}"
+        );
+        assert!(
+            (scale * text - 11.0).abs() < 0.001
+                && (left + (x + across / 2.0) * scale - 500.0).abs() < 0.01
+                && (top + (y + down / 2.0) * scale - 290.0).abs() < 0.01,
+            "{address}: with no claim in focus, the hood opens centred on that claim"
+        );
+    }
+}
+
+#[test]
+fn the_rows_above_the_surface_hold_one_line_each_and_keep_a_place_for_the_readout() {
+    let made = scratch("praxis-wui-rows", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let page = sheet(&made, "drone");
+    let growing: Vec<&str> = page
+        .lines()
+        .filter(|line| ROWS.iter().any(|name| line.contains(name)))
+        .filter(|line| line.contains("wrap: wrap") || line.contains("min-height"))
+        .collect();
+    assert!(
+        rule(&page, ".rows").contains("grid-auto-rows: var(--u)")
+            && rule(&page, ".rows > *").contains("height: var(--u)")
+            && rule(&page, ".rows > *").contains("white-space: nowrap")
+            && growing.is_empty(),
+        "each row above the surface is one line of a fixed height, and no rule lets a row \
+         wrap or grow: {growing:?}"
+    );
+    [
+        ("drone", "store=drone"),
+        ("drone", "store=drone&focus=px-2"),
+        ("drone", "store=drone&q=motors"),
+        ("sudoku", "store=sudoku&focus=px-1"),
+    ]
+    .iter()
+    .for_each(|(store, address)| {
+        let scene = drawn(&made, store, address, &[]);
+        let rows = children(&scene, "div.rows");
+        assert_eq!(
+            rows.iter()
+                .map(|line| line.split_whitespace().next().unwrap_or_default())
+                .collect::<Vec<&str>>()
+                .join(" "),
+            "div.strip.trust div.strip.aside div.strip.goal p.readout",
+            "{address}: the rows are the trust, the claims set aside, the goals, and the line \
+             of a probe"
+        );
+        assert_eq!(
+            rows.last().copied(),
+            Some("p.readout key=readout"),
+            "{address}: the scene keeps the line of a probe empty, for the renderer to fill"
+        );
+    });
+}
+
+#[test]
+fn each_toggle_of_the_trust_names_what_its_machine_or_key_did_and_no_hash() {
+    let made = scratch("praxis-wui-trust", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let scene = drawn(&made, "drone", "store=drone", &[]);
+    let signed = signs(&scene);
+    let (machines, keys): (Vec<&str>, Vec<&str>) = children(&scene, "div.strip.trust")
+        .into_iter()
+        .filter(|line| line.starts_with("button.switch"))
+        .partition(|line| line.contains(" probe=\"trust machine:"));
+    machines.iter().enumerate().for_each(|(index, line)| {
+        let id = part(line, " probe=\"trust machine:", '"');
+        let claims = |proved: bool| -> BTreeSet<&str> {
+            signed
+                .iter()
+                .filter(|(machine, _, held, _)| machine == id && (*held || !proved))
+                .map(|(.., claim)| claim.as_str())
+                .collect()
+        };
+        let (ran, held) = (claims(false).len(), claims(true).len());
+        let deed = match (ran, held) {
+            (0, _) => "ran on no claim".to_owned(),
+            _ if ran == held => format!("proved {}", counted(held, "claim")),
+            _ => format!("proved {held} of {}", counted(ran, "claim")),
+        };
+        let glyph = if classes(line).contains(&"on") {
+            "■"
+        } else {
+            "□"
+        };
+        assert_eq!(
+            part(line, " text=\"", '"'),
+            format!("{glyph} m{} {deed}", index + 1),
+            "the toggle of the machine {id} names what it did in the drone's log"
+        );
+        assert!(
+            part(line, " title=\"", '"').contains(id),
+            "{line}: the title holds the whole hash"
+        );
+    });
+    let counts: Vec<usize> = keys
+        .iter()
+        .enumerate()
+        .map(|(index, line)| {
+            let id = part(line, " probe=\"trust key:", '"');
+            let text = part(line, " text=\"", '"');
+            let count = text
+                .split_whitespace()
+                .nth(3)
+                .and_then(|count| count.parse().ok())
+                .unwrap_or(0);
+            let glyph = if classes(line).contains(&"on") {
+                "■"
+            } else {
+                "□"
+            };
+            let deed = match count {
+                0 => "signed no action".to_owned(),
+                _ => format!("signed {}", counted(count, "action")),
+            };
+            assert!(
+                text == format!("{glyph} k{} {deed}", index + 1)
+                    && count >= signed.iter().filter(|(_, key, ..)| key == id).count()
+                    && part(line, " title=\"", '"').contains(id),
+                "{line}: the toggle of the key {id} names the count of the actions that it \
+                 signed, and its title holds the whole id"
+            );
+            count
+        })
+        .collect();
+    let hashed: Vec<&str> = machines
+        .iter()
+        .chain(&keys)
+        .copied()
+        .filter(|line| {
+            part(line, " text=\"", '"')
+                .split_whitespace()
+                .any(|word| word.len() >= 8 && word.chars().all(|c| c.is_ascii_hexdigit()))
+        })
+        .collect();
+    assert!(
+        !signed.is_empty() && !machines.is_empty() && !keys.is_empty() && hashed.is_empty(),
+        "the trust names each machine and each key, and these toggles show a hash: {hashed:?}"
+    );
+    assert_eq!(
+        counts.iter().sum::<usize>(),
+        items(&scene, "button.tick").len(),
+        "the keys of the drone signed each of its actions once"
     );
 }

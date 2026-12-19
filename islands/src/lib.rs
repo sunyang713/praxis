@@ -1,8 +1,6 @@
-mod camera;
-
-use camera::Camera;
+use praxis_scene::camera::{self, Camera};
 use praxis_scene::{
-    Item, Scene, State, World, acted, encode, item, probe, real, scene, summary, world,
+    Item, Scene, State, World, acted, encode, item, opening, probe, real, scene, summary, world,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
@@ -267,16 +265,6 @@ fn current(app: &App) -> Option<Rc<World>> {
         .map(|held| Rc::clone(&held.world))
 }
 
-fn placed(items: &[Item], key: &str) -> Option<[f64; 4]> {
-    items.iter().find_map(|item| {
-        if item.key == key {
-            item.place
-        } else {
-            placed(&item.children, key)
-        }
-    })
-}
-
 fn frame(app: &App) -> Done {
     let Some(plane) = app
         .document
@@ -292,24 +280,17 @@ fn frame(app: &App) -> Done {
         f64::from(stage.client_width()),
         f64::from(stage.client_height()),
     );
-    let extent = placed(&app.last.borrow(), "plane")
-        .map_or((0.0, 0.0), |[_, _, wide, high]| (wide, high));
-    let camera = app
+    let aimed = app
         .camera
         .get()
-        .unwrap_or_else(|| camera::whole(extent, room));
-    app.camera.set(Some(camera));
-    plane.dyn_ref::<HtmlElement>().map_or(Ok(()), |plane| {
-        plane.style().set_property(
-            "transform",
-            &format!(
-                "translate({}px,{}px) scale({})",
-                room.0 / 2.0 - camera.x * camera.s,
-                room.1 / 2.0 - camera.y * camera.s,
-                camera.s
-            ),
-        )
-    })
+        .or_else(|| opening(&app.last.borrow(), room));
+    app.camera.set(aimed);
+    match (aimed, plane.dyn_ref::<HtmlElement>()) {
+        (Some(aim), Some(plane)) => plane
+            .style()
+            .set_property("transform", &camera::transform(aim)),
+        _ => Ok(()),
+    }
 }
 
 fn lit(app: &App) -> Done {
@@ -712,8 +693,8 @@ fn pressed(app: &Rc<App>, event: &PointerEvent) -> Done {
     ) {
         (Some(ticks), ..) => {
             app.scrubbing.set(true);
-            ticks.set_pointer_capture(event.pointer_id())?;
             sought(app, &ticks, event)
+                .and_then(|()| ticks.set_pointer_capture(event.pointer_id()))
         }
         (None, None, Some(stage)) => {
             app.drag.set(app.camera.get().map(|camera| {
@@ -764,8 +745,8 @@ fn wheeled(app: &Rc<App>, event: &WheelEvent) -> Done {
             event.prevent_default();
             let around = stage.get_bounding_client_rect();
             let pointer = (
-                f64::from(event.client_x()) - around.left() - around.width() / 2.0,
-                f64::from(event.client_y()) - around.top() - around.height() / 2.0,
+                f64::from(event.client_x()) - around.left(),
+                f64::from(event.client_y()) - around.top(),
             );
             app.camera
                 .set(Some(if event.ctrl_key() || event.meta_key() {

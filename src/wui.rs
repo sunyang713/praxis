@@ -1,5 +1,7 @@
 use praxis_core::{discover, entries, framed, hex, open};
-use praxis_scene::{Order, State, decode, encode, printed, probe, scene, sheets, summary, world};
+use praxis_scene::{
+    Order, State, camera, decode, encode, opening, printed, probe, scene, sheets, summary, world,
+};
 use std::collections::BTreeSet;
 use std::env;
 use std::error::Error;
@@ -20,7 +22,7 @@ const TEXT: &str = "text/plain; charset=utf-8";
 
 const USAGE: &str = "usage: praxis wui [--store DIR]... [--view NAME|FILE]... [--key FILE] \
                      [--port PORT] [--site DIR] [--scene ADDRESS [--from ADDRESS] \
-                     [--probe CHANGE]] [--measure]";
+                     [--probe CHANGE] [--room WIDTHxHEIGHT]] [--measure]";
 
 const APPLICATION: [&str; 4] = [
     "index.html",
@@ -39,6 +41,7 @@ struct Options {
     scene: Option<String>,
     from: Option<String>,
     probe: Option<String>,
+    room: Option<String>,
     measure: Option<()>,
 }
 
@@ -128,6 +131,10 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
                 }),
                 "--probe" => Some(Options {
                     probe: named,
+                    ..parsed
+                }),
+                "--room" => Some(Options {
+                    room: named,
                     ..parsed
                 }),
                 _ => None,
@@ -721,17 +728,37 @@ fn shown(site: &Site, options: &Options, address: &str) -> Result<String, Box<dy
                 .chain([format!("summary {}\n", summary(&marks))])
                 .collect())
         }
-        None => Ok(printed(
-            &scene(
+        None => {
+            let drawn = scene(
                 &made,
                 &names(site),
                 &state,
                 options.from.as_deref().map(State::parse).as_ref(),
-            )?,
-            &name,
-            &stated,
-        )),
+            )?;
+            let aimed = options
+                .room
+                .as_deref()
+                .map(stage)
+                .transpose()?
+                .and_then(|room| opening(std::slice::from_ref(&drawn.root), room));
+            let told = aimed.map_or_else(String::new, |aim| {
+                format!("camera {}\n", camera::transform(aim))
+            });
+            Ok(format!("{}{told}", printed(&drawn, &name, &stated)))
+        }
     }
+}
+
+fn stage(text: &str) -> Result<(f64, f64), String> {
+    text.split_once('x')
+        .and_then(|(wide, high)| wide.parse::<f64>().ok().zip(high.parse::<f64>().ok()))
+        .filter(|(wide, high)| wide.is_finite() && high.is_finite() && *wide > 0.0 && *high > 0.0)
+        .ok_or_else(|| {
+            format!(
+                "--room {text} is no size of a stage; name its width and height in CSS pixels, \
+                 such as --room 1000x580"
+            )
+        })
 }
 
 fn measured(site: &Site, clock: &dyn Fn() -> Instant) -> Result<Vec<String>, Box<dyn Error>> {

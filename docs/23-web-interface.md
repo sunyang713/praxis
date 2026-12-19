@@ -53,17 +53,19 @@ Every control is in every scene, for every store and every view, and each change
 
 - **The store** is a dropdown, the page's one.
 - **The search box** takes a query of [SPEC's grammar](../SPEC.md#grammar), the name of a set, or text, which it reads as `(match "text")`. The answer is listed under the box, and the timeline marks each position at which the answer is not empty. A query names the core's relations, the sets `goals`, `accepted`, `contested`, `contradiction`, `needed`, `work-left`, and `aside`, and the relations of [the logic kit](36-logic-kit.md).
-- **The trust** is a row of toggles, one for each machine and each key that the log or the view's file names, each by a short name, such as m1 or k2, and the first 8 digits of its hash.
+- **The trust** is a row of toggles, one for each machine and each key that the log or the view's file names. The log and the view's file hold a machine's hash and a key's id and no words for either, so each toggle names its machine or key by a short name, such as m1 or k2, and by what it did in this store: the count of the claims that a machine proved of those that it ran on, or the count of the actions that a key signed. The whole hash is in the toggle's title, and no part of it is in the toggle's text.
 - **The claims set aside** and **the goals** are two rows, each claim with its number, its reading, and the toggle that restores or removes it. With a claim in focus, each row offers to add that claim.
 - **The focus** is a click on anything that shows a claim. The pane at the right shows the claim in focus in full: its state, its encoding, each `sign` on it with its machine and its key, its premises and its conclusion, the claims that its provenance rests on, and its precedents and dependents.
 - **The timeline** is across the bottom, with one tick for each action: a square for a `claim`, a disc for a `sign` of exit 0, and a cross for a `sign` of exit 1. Pressing on it and moving the pointer redraws the page at each position, before the pointer is released. Beside it are a step back, play, a step forward, and the choice of the order, and the keys ← and → step.
 - **The hood** is a toggle beside the store.
 
-A toggle of the trust, of a claim set aside, or of a goal shows what it would do before it is pressed: with the pointer over it, the page states the count of the claims that the change would stop accepting, put in a contradiction, or accept.
+A toggle of the trust, of a claim set aside, or of a goal shows what it would do before it is pressed: with the pointer over it, the page states, on a line of its own under the rows, the count of the claims that the change would stop accepting, put in a contradiction, or accept.
+
+The rows of the trust, of the claims set aside, and of the goals, and the line of a probe under them, are one line each, and each keeps its place whether it is empty or full. A row whose toggles are wider than the window shrinks them and then scrolls along its line. No control that appears, no toggle whose state changes, and no line of a probe that appears or clears changes the box of the surface under the rows.
 
 ## The scene
 
-The application is a pure function and a renderer. The function, `scene` of `scene/src/shell.rs`, takes the state, the log, and the view's file and returns a scene, and `acted` returns the state that an event leads to. The renderer, `islands/src/lib.rs`, draws a scene and reports events, and holds no view's logic. `praxis wui --scene ADDRESS` prints the scene that the function returns, so every test of the interface reads the built program and none needs a browser.
+The application is a pure function and a renderer. The function, `scene` of `scene/src/shell.rs`, takes the state, the log, and the view's file and returns a scene, and `acted` returns the state that an event leads to. The renderer, `islands/src/lib.rs`, draws a scene and reports events, and holds no view's logic: the hood's opening camera is `opening` of `scene/src/hood.rs`, a function of the scene and the size of the stage. `praxis wui --scene ADDRESS` prints the scene that the function returns, and with `--room WIDTHxHEIGHT` also the camera at which the hood opens on a stage of that many CSS pixels, so every test of the interface reads the built program and none needs a browser.
 
 A scene is data: its address, its title, its marks, and a tree of items.
 
@@ -155,11 +157,15 @@ A view obeys five rules.
 
 Every store has the hood, and a store with no view of its own opens on it. The hood is the Horn graph in SPEC's words. Each claim has a place that its depth and the log's order set: a statement is a box, a claim with a conclusion is a rounded box, and a NOT is a box with a double line, with a line from each premise to its claim and a dashed line from a claim to its conclusion. A claim's mark and its outline state whether it is accepted, derived, not accepted, contested, set aside, or in a contradiction. Each `sign` on a claim is under the claim's reading, with its machine, its key, and a mark of its exit, and a `sign` that does not count is struck through. With a claim in focus, the claims and the lines of its provenance are shaded and the rest are dim, and its precedents and dependents one level away stay lit, so each click traces one level. The stage pans by dragging and zooms by the wheel with the control key.
 
+The hood opens at a camera that draws no text of a claim's box under 11 CSS pixels. The sheet of the crate `scene` sets every text of a box at 14 CSS pixels, from the constant that the camera reads, so the hood opens at a scale of 11/14 or more. A graph that fits its stage at that scale or larger, with a margin of 40 CSS pixels, is fitted to the stage and centred, up to scale 1. A graph that does not fit opens at scale 11/14, centred on the claim in focus, or, with no claim in focus, on the claim of the action at the current position, which a bar under its box marks. The person pans and zooms from there, and a double-click on the stage returns to the opening camera. The camera holds the point of the graph at the stage's top-left corner, so a pane that opens at the stage's right, or a window that changes size, moves nothing that the stage draws.
+
 Lifting the hood changes `hood` alone: the position, the focus, the trust, and the claims set aside are the same on both surfaces.
 
 ## The grid
 
 [The Sudoku](28-sudoku.md) has the one view of a store's own, `grid`, which applies where the logic kit's relations `cell`, `cell-1`, and `cell-2` have members. It is small and plain, the proof of the contract. Later changes replace it and give each other example store a view, and until then those stores open on the hood.
+
+Each digit of the grid has a contrast of at least 3 to 1 against the page in both colour schemes, the least that WCAG 2.2's success criterion 1.4.11 asks of a graphical object. A digit that is not accepted is an outline in ink, and its strike, where it is set aside, and its wavy line, where it is contested, are in ink too.
 
 ## A served store
 
@@ -185,5 +191,8 @@ The tests of `machines-tests/tests/wui.rs` read the built program through `praxi
 | `the_site_folder_holds_the_application_and_one_log_and_one_view_file_for_each_store` | The files of a written site, and the records of a log |
 | `an_action_appended_to_a_served_store_reaches_the_stream` | The served files, and the event of an action added |
 | `the_logic_kit_relates_each_smt_lib_statement_by_the_rules_of_its_page` | The relations of the logic kit, through queries |
+| `the_hood_opens_at_a_scale_that_draws_a_node_s_text_at_11_pixels_or_more` | The size of a box's text in the served sheet, and the opening camera on a stage of 1,000 by 580: the drone's graph fitted and centred, and the Sudoku's at scale 11/14, centred on the claim in focus, or on the claim of the action at the position |
+| `the_rows_above_the_surface_hold_one_line_each_and_keep_a_place_for_the_readout` | The four rows in each scene, the line of a probe empty for the renderer, and the rules of the served sheet that give each row one line of a fixed height |
+| `each_toggle_of_the_trust_names_what_its_machine_or_key_did_and_no_hash` | Each toggle of the drone's trust, against the sign actions of its hood and the count of its actions, with no hash in a toggle's text and the whole hash in its title |
 
-No test draws a page in a browser. A person reads the layout, the motion, the dragging of the timeline, the panning of the hood, and the arrival of an action in an open page.
+No test draws a page in a browser. A person reads the layout, the size of the stage that a window gives, the motion, the dragging of the timeline, the panning of the hood, and the arrival of an action in an open page.

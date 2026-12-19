@@ -1,3 +1,4 @@
+pub mod camera;
 mod draw;
 mod hood;
 mod shell;
@@ -6,6 +7,7 @@ mod views;
 mod world;
 
 pub use draw::{Item, Scene, item, printed, real};
+pub use hood::opening;
 pub use shell::{acted, probe, scene, sheets, summary};
 pub use state::{Order, State, decode, encode};
 pub use views::{Applies, Context, LIST, Relations, Surface};

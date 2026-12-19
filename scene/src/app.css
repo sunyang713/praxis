@@ -16,11 +16,12 @@ button:hover, select:hover, input:hover { box-shadow: inset 0 0 0 1px var(--ink)
 .claim { display: grid; grid-template-columns: 2ch auto minmax(0, 1fr); gap: 1ch; width: 100%; background: none; box-shadow: none; }
 .claim:hover { box-shadow: inset 2px 0 var(--ink); }
 .said { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.rows { display: grid; gap: 2px; padding: calc(var(--u) / 2) var(--u); box-shadow: inset 0 -1px var(--rule); }
-.strip { display: flex; flex-wrap: wrap; gap: 2px 1ch; align-items: center; min-height: var(--u); }
+.rows { display: grid; grid-auto-rows: var(--u); gap: 2px; padding: calc(var(--u) / 2) var(--u); box-shadow: inset 0 -1px var(--rule); }
+.rows > * { height: var(--u); min-width: 0; overflow: auto hidden; scrollbar-width: none; white-space: nowrap; }
+.strip { display: flex; gap: 1ch; align-items: center; }
 .strip .name { flex: none; width: 9ch; }
-.strip .switch { max-width: 56ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.readout { min-height: var(--u); }
+.strip .switch { flex: 0 1 auto; min-width: 5ch; max-width: 56ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.readout { overflow: hidden; text-overflow: ellipsis; }
 .middle { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; min-height: 0; }
 .surface { position: relative; min-width: 0; min-height: 0; overflow: auto; }
 .middle > .leaving { position: absolute; inset: 0; }
@@ -51,7 +52,7 @@ button:hover, select:hover, input:hover { box-shadow: inset 0 0 0 1px var(--ink)
 .wire.live { opacity: .7; }
 .wire.unborn { opacity: 0; }
 .node { position: absolute; display: grid; grid-template-columns: 2ch auto minmax(0, 1fr); grid-template-rows: 1fr 1fr; gap: 0 .75ch; align-items: center; padding: 0 .75ch; box-shadow: inset 0 0 0 1px var(--ink); }
-.node .signs { grid-column: 1 / -1; display: flex; gap: 1ch; overflow: hidden; white-space: nowrap; font: 11px/16px var(--mono); opacity: .75; }
+.node .signs { grid-column: 1 / -1; display: flex; gap: 1ch; overflow: hidden; white-space: nowrap; font-family: var(--mono); opacity: .75; }
 .node.rule { border-radius: 22px; }
 .node.not { box-shadow: inset 0 0 0 1px var(--ink), inset 0 0 0 3px var(--surface), inset 0 0 0 4px var(--ink); }
 .node.open { box-shadow: none; outline: 1px dashed var(--faint); outline-offset: -1px; }
@@ -60,6 +61,7 @@ button:hover, select:hover, input:hover { box-shadow: inset 0 0 0 1px var(--ink)
 .node.aside { outline: 1px dashed var(--ink); outline-offset: 3px; opacity: .55; }
 .node.unborn { opacity: 0; pointer-events: none; }
 .node.focus { box-shadow: inset 0 0 0 3px var(--ink); }
+.node.now::after { content: ""; position: absolute; left: 0; right: 0; top: calc(100% + 3px); height: 2px; background: var(--ink); }
 .stage.focused .node:not(.path):not(.near):not(.focus):not(.unborn) { opacity: .22; }
 .stage.focused .wire:not(.path) { opacity: .06; }
 .stage.focused .wire.path { opacity: .9; stroke-width: 2; }

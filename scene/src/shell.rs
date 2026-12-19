@@ -3,17 +3,23 @@ use crate::hood;
 use crate::state::{Order, State};
 use crate::views::{Applies, Context, LIST, Surface};
 use crate::world::{Basis, Mark, Marks, Read, World, glyph};
-use praxis_log::{Action, Exit, Type, provenance};
+use praxis_log::{Action, Exit, Type, View, provenance};
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
 const CLOCK: u32 = 300;
 
 pub fn sheets() -> String {
-    [include_str!("app.css")]
-        .into_iter()
-        .chain(LIST.iter().map(|surface| surface.sheet))
-        .collect()
+    [
+        include_str!("app.css").to_owned(),
+        format!(
+            ".stage .node, .stage .node * {{ font-size: {}px !important; }}\n",
+            hood::TEXT
+        ),
+    ]
+    .into_iter()
+    .chain(LIST.iter().map(|surface| surface.sheet.to_owned()))
+    .collect()
 }
 
 #[derive(Clone, Copy)]
@@ -171,6 +177,63 @@ pub fn summary(marks: &Marks) -> String {
     } else {
         told.join(", ")
     }
+}
+
+fn counted(count: usize, noun: &str) -> String {
+    format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
+}
+
+fn proved(whole: &View, machine: &str) -> (String, String) {
+    let runs: Vec<(&String, bool)> = whole
+        .actions
+        .iter()
+        .filter_map(|action| match &action.r#type {
+            Type::Sign {
+                claim,
+                machine: by,
+                exit,
+            } if by == machine => Some((claim, matches!(exit, Exit::Proved))),
+            Type::Sign { .. } | Type::Claim { .. } => None,
+        })
+        .collect();
+    let ran: BTreeSet<&String> = runs.iter().map(|(claim, _)| *claim).collect();
+    let held: BTreeSet<&String> = runs
+        .iter()
+        .filter(|(_, held)| *held)
+        .map(|(claim, _)| *claim)
+        .collect();
+    let label = match (ran.len(), held.len()) {
+        (0, _) => "ran on no claim".to_owned(),
+        (ran, held) if ran == held => format!("proved {}", counted(held, "claim")),
+        (ran, held) => format!("proved {held} of {}", counted(ran, "claim")),
+    };
+    let sentence = format!(
+        "it ran on {} and proved {}",
+        counted(ran.len(), "claim"),
+        held.len()
+    );
+    (label, sentence)
+}
+
+fn signed(whole: &View, key: &str) -> (String, String) {
+    let (claims, signs) = whole
+        .actions
+        .iter()
+        .filter(|action| action.key == key)
+        .fold((0, 0), |(claims, signs), action| match &action.r#type {
+            Type::Claim { .. } => (claims + 1, signs),
+            Type::Sign { .. } => (claims, signs + 1),
+        });
+    let label = match claims + signs {
+        0 => "signed no action".to_owned(),
+        all => format!("signed {}", counted(all, "action")),
+    };
+    let sentence = format!(
+        "it signed {} and {}",
+        counted(claims, "claim action"),
+        counted(signs, "sign action")
+    );
+    (label, sentence)
 }
 
 fn row(world: &World, read: &Read, id: &str, to: &dyn Fn(&str) -> String) -> Item {
@@ -463,17 +526,23 @@ pub fn scene(
             .map(|action| &action.key)
             .chain(&world.choices.keys),
     );
-    let switch = |kind: &str, short: &str, index: usize, id: &String, on: bool| -> Item {
+    let switch = |kind: &str,
+                  short: &str,
+                  index: usize,
+                  id: &String,
+                  on: bool,
+                  (label, sentence): (String, String)|
+     -> Item {
         let act = format!("trust {kind}:{id}");
         item("button", if on { "switch on" } else { "switch" })
             .key(id)
             .text(&format!(
-                "{} {short}{} {id:.8}",
+                "{} {short}{} {label}",
                 if on { "■" } else { "□" },
                 index + 1
             ))
             .title(&format!(
-                "the {kind} {id}: press to {} it",
+                "the {kind} {id}: {sentence} in this store; press to {} it",
                 if on { "stop trusting" } else { "trust" }
             ))
             .to(&to(&act))
@@ -482,13 +551,25 @@ pub fn scene(
     let trust = item("div", "strip trust").with(
         std::iter::once(item("span", "name").text("trust"))
             .chain(machines.iter().enumerate().map(|(index, id)| {
-                switch("machine", "m", index, id, basis.machines.contains(*id))
+                switch(
+                    "machine",
+                    "m",
+                    index,
+                    id,
+                    basis.machines.contains(*id),
+                    proved(&world.whole, id),
+                )
             }))
-            .chain(
-                keys.iter()
-                    .enumerate()
-                    .map(|(index, id)| switch("key", "k", index, id, basis.keys.contains(*id))),
-            ),
+            .chain(keys.iter().enumerate().map(|(index, id)| {
+                switch(
+                    "key",
+                    "k",
+                    index,
+                    id,
+                    basis.keys.contains(*id),
+                    signed(&world.whole, id),
+                )
+            })),
     );
     let focus = world.id(&state.focus);
     let focused = world.whole.claims.contains_key(&focus);

@@ -30,7 +30,7 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
     (
         "wui",
         "[--store DIR]... [--view NAME|FILE]... [--key FILE] [--port PORT] [--site DIR] \
-         [--scene ADDRESS [--from ADDRESS] [--probe CHANGE]] [--measure]",
+         [--scene ADDRESS [--from ADDRESS] [--probe CHANGE] [--room WIDTHxHEIGHT]] [--measure]",
         "Serves a store to a web browser on this computer, and prints the address to open. With \
          --store more than once, it serves every store at the one port that --port names. The \
          page is one application, which computes every view in the browser from the store's log \
@@ -48,7 +48,8 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
          focus. q holds a query. hood=1 lifts the hood. A change of the trust, of the claims set \
          aside, or of the goals in the address is a what-if, and writes no file. The controls \
          are the same for every store and every view: a dropdown of the stores, a search box \
-         that takes text or a query, a row of the machines and the keys with the trust of each, \
+         that takes text or a query, a row of the machines and the keys, each named by what it \
+         did in the store, with the trust of each, \
          a row of the claims set aside, a row of the goals, and at the bottom a timeline with \
          one tick for each action, a square for a claim, a disc for a sign of exit 0, and a \
          cross for a sign of exit 1. Dragging along the timeline redraws the page at each \
@@ -71,6 +72,8 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
          text the scene that the application draws at that address, with --from ADDRESS also \
          the marks of the change from that address, and with --probe CHANGE, such as --probe \
          'aside px-3' or --probe 'trust machine:HASH', the marks that the change would cause. \
+         With --room WIDTHxHEIGHT beside --scene, such as --room 1000x580, it also prints the \
+         camera at which the hood opens on a stage of that many CSS pixels. \
          With --measure, it prints for each store the longest time that a scene takes at any \
          position.\n\n  \
          praxis wui\n\n\

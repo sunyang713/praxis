@@ -6,7 +6,7 @@
 .digit { height: auto; padding: 0 3px; background: none; box-shadow: none; font-size: 20px; line-height: 28px; font-weight: 700; }
 .digit:hover { box-shadow: inset 0 -2px var(--ink); }
 .digit.derived { font-weight: 400; }
-.digit.open { font-weight: 400; color: transparent; -webkit-text-stroke: 1px var(--faint); }
+.digit.open { font-weight: 400; color: transparent; -webkit-text-stroke: 1px var(--ink); text-decoration-color: var(--ink); }
 .digit.aside { text-decoration: line-through; opacity: .5; }
 .digit.contested { text-decoration: underline wavy; }
 .digit.contradiction { color: var(--no); box-shadow: inset 0 0 0 2px var(--no); }

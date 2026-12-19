@@ -1,3 +1,4 @@
+use crate::camera::Camera;
 use crate::draw::{Item, item, real};
 use crate::views::Context;
 use crate::world::glyph;
@@ -11,6 +12,50 @@ const HIGH: f64 = 44.0;
 const ACROSS: f64 = 320.0;
 
 const DOWN: f64 = 56.0;
+
+pub const TEXT: f64 = 14.0;
+
+const LEAST: f64 = 11.0;
+
+const PAD: f64 = 40.0;
+
+fn found<'a>(items: &'a [Item], test: &dyn Fn(&Item) -> bool) -> Option<&'a Item> {
+    items.iter().find_map(|item| {
+        if test(item) {
+            Some(item)
+        } else {
+            found(&item.children, test)
+        }
+    })
+}
+
+pub fn opening(items: &[Item], room: (f64, f64)) -> Option<Camera> {
+    let [_, _, width, height] = found(items, &|item| item.key == "plane")?.place?;
+    let middle = |[x, y, wide, high]: [f64; 4]| [x + wide / 2.0, y + high / 2.0];
+    let node = |word: &str| {
+        found(items, &|item| {
+            let classes: Vec<&str> = item.class.split_whitespace().collect();
+            classes.contains(&"node") && classes.contains(&word)
+        })
+        .and_then(|item| item.place)
+    };
+    let aim = node("focus")
+        .or_else(|| node("now"))
+        .unwrap_or([0.0, 0.0, width, height]);
+    let fit = ((room.0 - 2.0 * PAD) / width.max(1.0))
+        .min((room.1 - 2.0 * PAD) / height.max(1.0));
+    let legible = LEAST / TEXT;
+    let (s, [x, y]) = if fit >= legible {
+        (fit.min(1.0), middle([0.0, 0.0, width, height]))
+    } else {
+        (legible, middle(aim))
+    };
+    Some(Camera {
+        x: x - room.0 / 2.0 / s,
+        y: y - room.1 / 2.0 / s,
+        s,
+    })
+}
 
 pub fn draw(context: &Context<'_>) -> Result<Item, String> {
     let (whole, read) = (context.whole, context.read);
@@ -47,9 +92,19 @@ pub fn draw(context: &Context<'_>) -> Result<Item, String> {
     let extent = [
         0.0,
         0.0,
-        real(columns.keys().next_back().map_or(0, |depth| depth + 1)) * ACROSS,
-        real(columns.values().map(Vec::len).max().unwrap_or(0)) * DOWN,
+        columns
+            .keys()
+            .next_back()
+            .map_or(0.0, |depth| real(*depth) * ACROSS + WIDE),
+        columns
+            .values()
+            .map(Vec::len)
+            .max()
+            .map_or(0.0, |rows| real(rows.saturating_sub(1)) * DOWN + HIGH),
     ];
+    let now = read.view.actions.last().map(|action| match &action.r#type {
+        Type::Claim { claim } | Type::Sign { claim, .. } => claim,
+    });
     let focus = (context.id)(&context.state.focus);
     let held = provenance(&read.view, &read.accepted, &focus);
     let path: BTreeSet<&String> = held
@@ -153,6 +208,7 @@ pub fn draw(context: &Context<'_>) -> Result<Item, String> {
             .chain(
                 [
                     (**id == focus).then_some("focus"),
+                    (now == Some(*id)).then_some("now"),
                     path.contains(*id).then_some("path"),
                     near.contains(*id).then_some("near"),
                 ]
