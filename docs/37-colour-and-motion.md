@@ -79,43 +79,138 @@ Each rule is one instruction, then its reason and source. A rule marked "(second
 7. Run the checks: the WCAG 2 ratio and the APCA Lc of every token against background and surface; the closest pair of state colours under simulated protanopia, deuteranopia and tritanopia; and a greyscale rendering of a screen that shows every state [5][6][11].
 8. Repeat steps 1 to 7 for the second theme from the same token names, recomputing lightness rather than inverting [18].
 
-### Worked example
+### The application's palette
 
-These values are an example, not a mandate. The figures come from `coloraide` 8.17.3, a Python library for colour: WCAG 2.1 contrast ratios, and Oklab ΔE, the distance between two colours in Oklab, after the library's default `protan`, `deutan` and `tritan` filters. The example reports no APCA figures; a worker runs those with an APCA calculator.
+`src/wui/tokens.css` states the application's palette, and the docs site reads the same file. Each colour token is `oklch(L C H)`. The light theme states every token, and the dark theme and the variants for `prefers-contrast: more` restate lightness and chroma under the same names and keep each hue, as rule 18 requires. Each token has one role, and the role sets the least figure that the token reaches against every ground:
 
-| State | Dark theme | Hex | Ratio on bg | Light theme | Hex | Ratio on bg | Shape code |
-|---|---|---|---|---|---|---|---|
-| Background | `oklch(0.17 0 0)` | `#0f0f0f` | — | `oklch(0.985 0 0)` | `#fafafa` | — | — |
-| Surface | `oklch(0.21 0 0)` | `#181818` | 1.08 | `oklch(0.955 0 0)` | `#f0f0f0` | 1.09 | — |
-| Accepted | `oklch(0.93 0 0)` | `#e8e8e8` | 15.56 | `oklch(0.24 0 0)` | `#1f1f1f` | 15.76 | Solid fill, crisp outline |
-| Derived | `oklch(0.93 0 0)` | `#e8e8e8` | 15.56 | `oklch(0.24 0 0)` | `#1f1f1f` | 15.76 | Hollow, crisp outline, inference glyph |
-| Not yet accepted | `oklch(0.72 0 0)` | `#a4a4a4` | 7.71 | `oklch(0.50 0 0)` | `#636363` | 5.75 | Hollow, dashed outline |
-| Set aside | `oklch(0.53 0 0)` | `#6c6c6c` | 3.62 | `oklch(0.63 0 0)` | `#898989` | 3.35 | Hollow, dashed outline, struck through |
-| Contested | `oklch(0.84 0.15 80)` | `#fdbe45` | 11.54 | `oklch(0.62 0.13 70)` | `#b77610` | 3.58 | Half fill, dashed outline |
-| Contradiction | `oklch(0.64 0.20 28)` | `#ed4b40` | 5.18 | `oklch(0.53 0.19 28)` | `#c22823` | 5.57 | Solid fill, heavy outline, × badge, edge to the other claim |
-| Focus | `oklch(0.72 0.13 250)` | `#60aaf3` | 7.75 | `oklch(0.52 0.16 255)` | `#1467c2` | 5.34 | 2 px ring outside the mark; the mark keeps its own state code |
+| Role | Tokens | What the role draws | Least ratio and Lc | With more contrast |
+|---|---|---|---|---|
+| Ground | `--paper`, `--surface` | The page, and the fill of a box, a control and the pane | — | — |
+| Tint | `--tint` | The half fill of a contested claim | — | — |
+| Text | `--ink`, `--muted` | Text, and the outline of an accepted or derived claim; `--muted` draws secondary text and a set-aside claim's text | 4.5 and Lc 75 | 7 and Lc 75 |
+| Faint | `--faint` | The outline of a claim not yet accepted or set aside, a line whose rule does not support its conclusion, an action after the position, and a claim dimmed by the focus | 3 and Lc 15 | 4.5 and Lc 15 |
+| Code | `--no` | A contradiction alone: its outline, its glyph ⊥ and its digit | 4.5 and Lc 15 | 7 and Lc 15 |
+| Mark | `--mixed`, `--focus` | A contested claim's dashed outline, and the ring of the focus and of the pointer | 3 and Lc 15 | 4.5 and Lc 15 |
+| Hairline | `--rule` | The edges of the controls and the separators, which tell no state | — | — |
 
-The check results for the example are these:
+`--yes` and `--you` are the docs site's, and no sheet of the application uses them.
 
-- The light theme's set-aside grey reaches 3.07:1 on the surface and its contested amber 3.28:1, so both pass the 3:1 non-text minimum but neither passes 4.5:1 for text. Text in those states takes the accepted foreground colour, with the colour on the mark alone.
-- The closest pair of state colours under each simulation is the pair that most needs its shape code. In the dark theme it is contradiction and set aside under protanopia (ΔE 0.064); in the light theme, contested and contradiction under deuteranopia (ΔE 0.088), with a luminance ratio of 1.55 between them.
-- Focus and not-yet-accepted have nearly equal luminance in both themes (ratio 1.01 dark, 1.08 light), so focus is drawn as a ring and never as a fill.
+Each figure comes from rule 1 or rule 2. Text reaches 4.5:1 and Lc 75 because the person reads it as body text. `--no` reaches 4.5:1 because it draws a glyph and a digit, which WCAG 2.2 counts as text, and Lc 15, the APCA figure for a discernible non-text element, because a glyph is no column of body text. `--faint` reaches 3:1, the least for a mark by rule 1 and the floor that FAA-HF-STD-010A §5.5 sets for any text, symbol or icon [1]. A claim dimmed by the focus is drawn in `--faint`, so dimming lowers the contrast of its text to 3:1 and no further: the section on low-contrast greys admits a low-contrast grey for what the person can ignore, and 3:1 is the least that rule 1 gives anything drawn. With more contrast, each ratio rises one step, 3 to 4.5 and 4.5 to 7, the figure that FAA-HF-STD-010A reports several standards set [1].
+
+The program `colour`, `colour/src/main.rs`, computes every figure of this section. It reads the tokens' sheet and the sheets that draw with the tokens, pairs each token that a sheet draws a text or a mark with against each token that a sheet fills a ground with, in each of the four themes, and fails when:
+
+- a pair misses the least figure of its role (rules 1 and 2);
+- a sheet states a colour that is no token, holds a token in a custom property of its own, draws with a token in a way that its role does not allow, or sets an opacity other than 0 or 1, which would draw a colour that no token states;
+- a token lies outside sRGB, changes its hue between themes, or is chromatic in one theme and neutral in another, or a ground has chroma (rules 3, 4 and 18);
+- a hue is not lighter and less saturated in a dark theme than in the light theme of the same contrast (rule 20);
+- two of the tokens that tell a state differ by less than 0.02 in Oklab under normal vision, the difference that CSS Color 4 takes as just noticeable [8];
+- the sheets use more than seven hues (rule 7), or a hue has a CIE 1976 v′ under 0.2 in a dark theme (rule 9);
+- a rule that draws a state with a `box-shadow` or a gradient draws it with nothing that forced colours keep: an outline, a border, a text decoration, a weight, or text (rule 21);
+- a duration lies outside 100 to 300 ms, or an animation repeats (rules 27 and 28).
+
+`colour` takes the WCAG 2 ratio from `Wcag21RelativeContrast` of palette 0.7.7, a Rust library for colour [30], and computes each figure from the colour rounded to 8 bits in each sRGB channel, the colour that an sRGB display shows. The APCA Lc follows the constants of APCA-W3 0.0.98G-4g, and a negative Lc is light text on a dark ground [29]. Each simulation of colour-vision deficiency applies the matrix of Machado, Oliveira and Fernandes for severity 1 to linear sRGB [28], greyscale draws each colour as the grey of its relative luminance, and the distance between two colours is their Euclidean distance in Oklab. The test `the_sheets_meet_the_figures_of_their_rules_and_docs_37_records_them` runs `colour` on `src/wui/tokens.css`, `scene/src/app.css` and each sheet of `scene/src/views/`, and fails when `colour` fails or when this page does not hold the tables that `colour` prints. From the repository's root, after `make`, the command
+
+```sh
+target/release/colour src/wui/tokens.css scene/src/app.css scene/src/views/grid.css
+```
+
+prints the four tables below: each token in each theme, with the sRGB colour that it draws; the WCAG 2 ratio and the APCA Lc of each pair, with the least figure of the role of the pair's first token; the closest pair of the tokens that tell a state under each vision, with their distance in Oklab; and each hue, with its v′ in the two dark themes.
+
+| Token | Role | Light | Dark | Light, more contrast | Dark, more contrast |
+|---|---|---|---|---|---|
+| `--paper` | ground | `oklch(0.965 0 0)` `#f3f3f3` | `oklch(0.205 0 0)` `#171717` | `oklch(0.965 0 0)` `#f3f3f3` | `oklch(0.205 0 0)` `#171717` |
+| `--surface` | ground | `oklch(1 0 0)` `#ffffff` | `oklch(0.24 0 0)` `#1f1f1f` | `oklch(1 0 0)` `#ffffff` | `oklch(0.24 0 0)` `#1f1f1f` |
+| `--tint` | tint | `oklch(0.955 0.035 75)` `#feedd7` | `oklch(0.26 0.03 75)` `#2d2213` | `oklch(0.955 0.035 75)` `#feedd7` | `oklch(0.26 0.03 75)` `#2d2213` |
+| `--ink` | text | `oklch(0.22 0 0)` `#1b1b1b` | `oklch(0.94 0 0)` `#ebebeb` | `oklch(0.22 0 0)` `#1b1b1b` | `oklch(0.94 0 0)` `#ebebeb` |
+| `--muted` | text | `oklch(0.4 0 0)` `#484848` | `oklch(0.88 0 0)` `#d7d7d7` | `oklch(0.4 0 0)` `#484848` | `oklch(0.88 0 0)` `#d7d7d7` |
+| `--faint` | faint | `oklch(0.62 0 0)` `#868686` | `oklch(0.57 0 0)` `#777777` | `oklch(0.53 0 0)` `#6c6c6c` | `oklch(0.66 0 0)` `#929292` |
+| `--rule` | hairline | `oklch(0.87 0 0)` `#d4d4d4` | `oklch(0.34 0 0)` `#383838` | `oklch(0.62 0 0)` `#868686` | `oklch(0.55 0 0)` `#717171` |
+| `--no` | code | `oklch(0.5 0.18 28)` `#b3241f` | `oklch(0.68 0.16 28)` `#ea6b5e` | `oklch(0.36 0.13 28)` `#721310` | `oklch(0.79 0.11 28)` `#f99f93` |
+| `--mixed` | mark | `oklch(0.57 0.11 75)` `#9d6d1c` | `oklch(0.78 0.1 75)` `#ddae6c` | `oklch(0.48 0.09 75)` `#7b5518` | `oklch(0.7 0.09 75)` `#bf965d` |
+| `--focus` | mark | `oklch(0.45 0.14 255)` `#0c54a0` | `oklch(0.72 0.11 255)` `#74a7e8` | `oklch(0.45 0.14 255)` `#0c54a0` | `oklch(0.72 0.11 255)` `#74a7e8` |
+| `--yes` | docs site | `oklch(0.53 0.1 150)` `#3c7c4c` | `oklch(0.72 0.09 150)` `#7bb587` | `oklch(0.53 0.1 150)` `#3c7c4c` | `oklch(0.72 0.09 150)` `#7bb587` |
+| `--you` | docs site | `oklch(0.52 0.12 255)` `#346aac` | `oklch(0.71 0.09 255)` `#7ba4d9` | `oklch(0.52 0.12 255)` `#346aac` | `oklch(0.71 0.09 255)` `#7ba4d9` |
+
+| Token on ground | Light | Dark | Light, more contrast | Dark, more contrast | Least, by rules 1 and 2 |
+|---|---|---|---|---|---|
+| `--ink` on `--paper` | 15.52, Lc 97.0 | 15.04, Lc -93.8 | 15.52, Lc 97.0 | 15.04, Lc -93.8 | 4.5 and Lc 75; 7 with more contrast |
+| `--ink` on `--surface` | 17.22, Lc 104.1 | 13.83, Lc -92.9 | 17.22, Lc 104.1 | 13.83, Lc -92.9 | 4.5 and Lc 75; 7 with more contrast |
+| `--ink` on `--tint` | 15.02, Lc 94.8 | 13.05, Lc -92.1 | 15.02, Lc 94.8 | 13.05, Lc -92.1 | 4.5 and Lc 75; 7 with more contrast |
+| `--muted` on `--paper` | 8.24, Lc 83.9 | 12.46, Lc -81.3 | 8.24, Lc 83.9 | 12.46, Lc -81.3 | 4.5 and Lc 75; 7 with more contrast |
+| `--muted` on `--surface` | 9.15, Lc 91.1 | 11.45, Lc -80.3 | 9.15, Lc 91.1 | 11.45, Lc -80.3 | 4.5 and Lc 75; 7 with more contrast |
+| `--muted` on `--tint` | 7.97, Lc 81.8 | 10.81, Lc -79.6 | 7.97, Lc 81.8 | 10.81, Lc -79.6 | 4.5 and Lc 75; 7 with more contrast |
+| `--faint` on `--paper` | 3.28, Lc 56.9 | 4.00, Lc -29.5 | 4.73, Lc 69.0 | 5.76, Lc -42.6 | 3 and Lc 15; 4.5 with more contrast |
+| `--faint` on `--surface` | 3.64, Lc 64.0 | 3.68, Lc -28.6 | 5.25, Lc 76.1 | 5.30, Lc -41.6 | 3 and Lc 15; 4.5 with more contrast |
+| `--faint` on `--tint` | 3.17, Lc 54.7 | 3.47, Lc -27.8 | 4.58, Lc 66.8 | 5.00, Lc -40.9 | 3 and Lc 15; 4.5 with more contrast |
+| `--rule` on `--paper` | 1.34, Lc 15.6 | 1.53, Lc 0.0 | 3.28, Lc 56.9 | 3.67, Lc -26.8 | none: it tells no state |
+| `--rule` on `--surface` | 1.48, Lc 22.8 | 1.41, Lc 0.0 | 3.64, Lc 64.0 | 3.38, Lc -25.9 | none: it tells no state |
+| `--rule` on `--tint` | 1.29, Lc 13.4 | 1.33, Lc 0.0 | 3.17, Lc 54.7 | 3.19, Lc -25.1 | none: it tells no state |
+| `--no` on `--paper` | 5.93, Lc 73.8 | 5.77, Lc -43.3 | 10.42, Lc 88.0 | 8.89, Lc -62.4 | 4.5 and Lc 15; 7 with more contrast |
+| `--no` on `--surface` | 6.58, Lc 81.0 | 5.31, Lc -42.4 | 11.56, Lc 95.2 | 8.17, Lc -61.4 | 4.5 and Lc 15; 7 with more contrast |
+| `--no` on `--tint` | 5.74, Lc 71.6 | 5.01, Lc -41.6 | 10.08, Lc 85.9 | 7.71, Lc -60.6 | 4.5 and Lc 15; 7 with more contrast |
+| `--mixed` on `--paper` | 4.08, Lc 64.1 | 8.83, Lc -62.0 | 6.00, Lc 75.5 | 6.60, Lc -48.3 | 3 and Lc 15; 4.5 with more contrast |
+| `--mixed` on `--surface` | 4.53, Lc 71.2 | 8.12, Lc -61.0 | 6.66, Lc 82.7 | 6.07, Lc -47.4 | 3 and Lc 15; 4.5 with more contrast |
+| `--mixed` on `--tint` | 3.95, Lc 61.9 | 7.66, Lc -60.2 | 5.80, Lc 73.4 | 5.73, Lc -46.6 | 3 and Lc 15; 4.5 with more contrast |
+| `--focus` on `--paper` | 6.78, Lc 78.4 | 7.20, Lc -52.2 | 6.78, Lc 78.4 | 7.20, Lc -52.2 | 3 and Lc 15; 4.5 with more contrast |
+| `--focus` on `--surface` | 7.52, Lc 85.6 | 6.62, Lc -51.2 | 7.52, Lc 85.6 | 6.62, Lc -51.2 | 3 and Lc 15; 4.5 with more contrast |
+| `--focus` on `--tint` | 6.56, Lc 76.2 | 6.25, Lc -50.4 | 6.56, Lc 76.2 | 6.25, Lc -50.4 | 3 and Lc 15; 4.5 with more contrast |
+
+| Vision | Light | Dark | Light, more contrast | Dark, more contrast |
+|---|---|---|---|---|
+| Normal vision | `--faint` and `--mixed`, 0.120 | `--ink` and `--muted`, 0.061 | `--faint` and `--mixed`, 0.104 | `--ink` and `--muted`, 0.061 |
+| Protanopia | `--muted` and `--no`, 0.064 | `--ink` and `--muted`, 0.061 | `--ink` and `--no`, 0.083 | `--ink` and `--muted`, 0.061 |
+| Deuteranopia | `--no` and `--mixed`, 0.066 | `--ink` and `--muted`, 0.061 | `--muted` and `--no`, 0.077 | `--ink` and `--muted`, 0.061 |
+| Tritanopia | `--muted` and `--focus`, 0.105 | `--ink` and `--muted`, 0.061 | `--faint` and `--mixed`, 0.094 | `--ink` and `--muted`, 0.061 |
+| Greyscale | `--no` and `--focus`, 0.031 | `--mixed` and `--focus`, 0.057 | `--mixed` and `--focus`, 0.028 | `--mixed` and `--focus`, 0.023 |
+
+| Hue | OKLCH hue | v′, dark | v′, dark with more contrast |
+|---|---|---|---|
+| `--no` | 28° | 0.503 | 0.490 |
+| `--mixed` | 75° | 0.519 | 0.518 |
+| `--focus` | 255° | 0.399 | 0.399 |
+
+`colour` pairs every token that draws a text or a mark with every ground, so the second table holds pairs that no sheet draws, such as `--focus` on `--tint`. The closest pair under each vision is the pair that most needs its shape code.
 
 The states share hues as follows:
 
-- **Neutral, no hue:** accepted, derived, not yet accepted and set aside. Lightness separates the accepted pair from not yet accepted and from set aside, and only shape (solid against hollow, with the inference glyph) separates accepted from derived. The lightness order follows the order of acceptance, so lightness here encodes an order, as rule 24 requires.
-- **Amber:** contested alone.
-- **Red:** contradiction alone.
-- **Blue:** focus alone.
+- **Neutral, no hue:** accepted, derived, not yet accepted and set aside. The outline is `--ink` for an accepted or derived claim and `--faint` for a claim not yet accepted or set aside, and a set-aside claim's text is `--muted`, so lightness follows the order of acceptance, as rule 24 requires. Only shape separates accepted from derived.
+- **Amber, `--mixed` and `--tint`:** contested alone.
+- **Vermilion, `--no`:** a contradiction alone.
+- **Blue, `--focus`:** the focus, and the pointer over a claim of the hood, alone.
 
-Changes over time add no hue:
+Each state has a code in shape, the same on the hood and the grid where the grid draws the state:
 
-| Change | Motion | Static end state | Reduced motion |
-|---|---|---|---|
-| Entered | Fade in and scale from 0.96, about 200 ms, ease-out | The state's mark, with a `+` badge in a change view | Instant, with the badge |
-| Left | Fade out, about 150 ms, ease-in | Removed, or a ghost outline with a `−` badge in a change view | Instant, with the badge |
-| Became accepted | Dashed outline closes and fill grows, about 250 ms | Accepted mark | Cross-fade |
-| Stopped being accepted | Fill drains and outline breaks, about 250 ms | Not-yet-accepted mark | Cross-fade |
+| State | The hood | The grid |
+|---|---|---|
+| Accepted | A 1 px outline in `--ink`, and the glyph ✓ | A bold digit |
+| Derived | The outline of an accepted claim with its left side 4 px wide, and the glyph ✓ | A digit of regular weight |
+| Not yet accepted | A 1 px dashed outline in `--faint`, and the glyph ○ | A digit of regular weight drawn as an outline in `--ink` |
+| Set aside | A 1 px dashed outline in `--faint` 3 px outside the box, the text in `--muted`, and the glyph ⊖ | A digit drawn as an outline in `--muted` and struck through |
+| Contested | A 2 px dashed outline in `--mixed`, the left half of the box filled with `--tint`, and the glyph ± | A 2 px dashed box in `--mixed`, with its left half filled with `--tint` |
+| Contradiction | A 2 px outline in `--no`, and the glyph ⊥ in `--no` | A digit in `--no` inside a 2 px box in `--no` |
+| Focus | A 2 px ring in `--focus` 6 px outside the box; the box keeps every code of its state | No mark; the pane shows the claim |
+
+A NOT draws a second line 3 px inside its outline, in the outline's style and colour. With a claim in focus, each claim that is neither on its provenance nor one level away draws its text, its glyph and a neutral outline in `--faint`, and keeps its line styles, an outline in `--no` or `--mixed`, the glyph ⊥ and the tint. A line of the hood is `--ink` and 1.5 px wide when its rule supports its conclusion and `--faint` and 1 px wide when it does not; with a claim in focus, each line of the provenance is `--ink` and 2 px wide, and the rest are `--faint`. Each outline of a state is a border of the box's `::before`, and each ring is an outline, so forced colours keep both.
+
+Three codes tell what failed, and none is a hue:
+
+- A `sign` of exit 1: the glyph ✗ before its text, on the hood and in the pane, and a cross × on the timeline, where a `sign` of exit 0 is a disc and a `claim` a square. A tick is `--ink` up to the position and `--faint` after it.
+- A query's error: the glyph ✗ before its text.
+- `stopped-accepted`: a dashed ring in `--ink`, as the next table states.
+
+Changes over time add no hue. An item that enters fades in, and an item that leaves fades out. Each mark of a change is a 3 px ring 2 px outside each item that shows the key, drawn once at full colour and faded out, with no movement and no repeat. The custom properties `--enter` and `--leave` of `scene/src/app.css` set the durations.
+
+| Change | Mark | Motion | Static end state | Reduced motion |
+|---|---|---|---|---|
+| Entered | `entered` | A fade in over 250 ms, eased out | The state's mark | Instant |
+| Left | `left` | A fade out over 150 ms, eased in, then removal | Removed | Instant |
+| Became accepted | `became-accepted` | A ring in `--ink`, faded out over 250 ms, eased out | The accepted mark | The same fade |
+| Stopped being accepted | `stopped-accepted` | A dashed ring in `--ink`, faded out over 250 ms | The mark of the new state | The same fade |
+| Became contested | `became-contested` | A dashed ring in `--mixed`, faded out over 250 ms | The contested mark | The same fade |
+| Entered a contradiction | `entered-contradiction` | A ring in `--no`, faded out over 250 ms | The contradiction's mark | The same fade |
+| Left a contradiction | `left-contradiction` | A ring in `--ink`, faded out over 250 ms | The mark of the new state | The same fade |
+
+A change of an outline's or a text's colour, such as an outline that turns from `--faint` to `--ink`, takes 250 ms, eased out. Under `prefers-reduced-motion: reduce`, the renderer adds and removes each item at once and the sheet stops every transition, so each change of state is instant; each ring of a mark still fades, a cross-fade that moves nothing, as rule 29 allows. No motion repeats, an unacknowledged contradiction's included.
 
 ## Where the two traditions disagree
 
@@ -129,47 +224,17 @@ The two traditions are mission-critical guidance, such as FAA-HF-STD-010A, NASA-
 
 ## The web interface today
 
-[The web interface](23-web-interface.md) draws every state in ink but one: a claim in a contradiction is drawn in `--no`, the one hue that the application's sheets use. The application's page includes the tokens of `src/wui/tokens.css` and two sheets: `scene/src/app.css`, which draws the hood, the controls and the timeline, and `scene/src/views/grid.css`, which draws the grid. The tokens `--yes`, `--mixed` and `--you` are defined in both themes, and no sheet of the application uses them; the docs site's sheet `src/wui/style.css` and its charts use them.
+[The web interface](23-web-interface.md) draws every colour with a token of [the application's palette](#the-applications-palette). Its page includes `src/wui/tokens.css` and two sheets: `scene/src/app.css`, which draws the shell, the hood, the controls and the timeline, and `scene/src/views/grid.css`, which draws the grid. Every pair of a token and a ground in those sheets meets the figure of its role in each of the four themes, by the tables above, and the states, the marks and the motion are those of the section above. Under `forced-colors: active` the operating system's colours replace the tokens and the system removes each `box-shadow` and gradient [27]; each state keeps its outline or border, its line style and width and its glyph, the grid keeps its weights, strikes and boxes, and the grid's hollow digit stays hollow in the system's colours.
 
-| State | Token, light and dark | The hood | The grid |
-|---|---|---|---|
-| Background | `--paper`, `#F4F3EF` and `#16181D` | The page under the stage | The page under the board |
-| Surface | `--surface`, `#FFFFFF` and `#1E2127` | The fill of each claim's box | No fill |
-| Accepted | `--ink`, `#1A1C20` and `#ECEBE7` | A 1 px outline in ink, and the glyph ✓ | A bold digit |
-| Derived | `--ink` | The outline of an accepted claim, a 4 px bar in ink inside its left edge, and the glyph ✓ | A digit of regular weight |
-| Not yet accepted | `--faint`, `--ink` at 30% and at 32% | A 1 px dashed outline in `--faint`, and the glyph ○ | A digit drawn as an outline in ink |
-| Set aside | `--ink`, with the box at opacity .55 | A 1 px dashed outline in ink 3 px outside the box, and the glyph ⊖ | A digit struck through, at opacity .5 |
-| Contested | `--ink` | The outline of an accepted claim, and the glyph ± | A wavy underline |
-| Contradiction | `--no`, `#B8423A` and `#E07A6F` | A 2 px outline in `--no`, and the glyph ⊥ in `--no` | A digit in `--no`, inside a 2 px box in `--no` |
-| Focus | `--ink` | A 3 px outline in ink inside the box, and each claim neither on its provenance nor one level away at opacity .22 | No mark; the pane shows the claim |
+The application differs from the rules in the following facts.
 
-Each mark of a change that docs/23 defines has the motion in the next table. Every transition of `app.css` lasts the clock of 300 ms with CSS's default easing, `ease`. Under `prefers-reduced-motion: reduce`, `app.css` removes every transition and animation and the renderer sets the clock to 0, so every change is instant, as rule 29 allows.
-
-| Change | Mark | Motion |
-|---|---|---|
-| Entered | `entered` | A fade in from opacity 0 over 300 ms, with no scale and no badge |
-| Left | `left` | A fade out to opacity 0 over 300 ms, then removal, with no badge |
-| Became accepted | `became-accepted` | The outline changes, and a 3 px ring in ink outside the box pulses twice, 300 ms each |
-| Stopped being accepted | `stopped-accepted` | The outline changes, and a 3 px ring in `--no` pulses twice |
-| Became contested | `became-contested` | A 3 px ring in ink pulses twice |
-| Entered a contradiction | `entered-contradiction` | A 3 px ring in `--no` pulses twice |
-| Left a contradiction | `left-contradiction` | A 3 px ring in ink pulses twice |
-
-The application differs from the rules in the following facts. Each ratio is a WCAG 2 ratio computed for this page from the hex values of `tokens.css`, with each opacity composited in sRGB over the colour beneath it: a box's fill, `--surface`, over the page, `--paper`.
-
-- Rule 1: the dashed outline of a claim not yet accepted, in `--faint`, has about 1.9:1 against the box's fill and the page in the light theme and 2.6:1 in the dark theme, under the 3:1 for a mark.
-- Rule 1: the text of a set-aside claim on the hood, at opacity .55, has about 3.9:1 against its box in the light theme, under 4.5:1 for text; in the dark theme it has 5.0:1.
-- Rule 1: with a claim in focus, the text of each claim at opacity .22 has about 1.6:1 against its box in the light theme and 1.9:1 in the dark theme.
-- Rule 1: a line of the hood whose rule does not support its conclusion is ink at opacity .18, about 1.4:1 against the page in the light theme and 1.7:1 in the dark theme.
-- Rules 2, 15 and 17: no test and no page of the repository records an APCA figure, a greyscale rendering, or a simulation of colour-vision deficiency. Docs/23 records one WCAG 2 figure, at least 3:1 for each digit of the grid.
-- Rule 3: the backgrounds are tinted. The red, green and blue of `--paper` differ by up to 5 of 255 in the light theme and 7 in the dark theme, and those of the dark `--surface` by 9; the light `--surface` is white.
-- Rules 4 and 18: `tokens.css` states each token as a hex value in each theme, and no OKLCH value or computation of lightness relates the two themes.
-- Rule 5: `--no` has four meanings: a claim in a contradiction; a `sign` of exit 1, as the text of the sign on the hood and in the pane and as the cross of its tick on the timeline; an error of a query; and the ring of `stopped-accepted`. Docs/23 names `--no` "the one accent … for what failed or is in a contradiction".
-- Rules 6 and 12: a contested claim has no hue, and on the hood it keeps the crisp outline of an accepted claim, with the glyph ± as its only code. The grid gives it a wavy underline.
-- Rule 14: focus has no accent hue: the hood draws it as a 3 px outline in ink. The rule `.node.focus` follows `.node.derived`, `.node.not` and `.node.contradiction` in `app.css` at the same specificity, so a claim in focus loses the bar of a derived claim, the double line of a NOT and the outline in `--no` of a claim in a contradiction, and keeps its glyph.
-- Rule 21: the application has no high-contrast variant, and no sheet has a `forced-colors` or a `prefers-contrast` query. The hood draws each outline of a box as a `box-shadow` and the cross of a tick as a gradient, and forced-colours mode sets `box-shadow` and a gradient's `background-image` to none [27].
-- Rule 27: an entrance and an exit both last 300 ms with the easing `ease`, so the entrance is not longer than the exit and is not eased out.
-- Rules 27 and 28: each of the five marks that pulse pulses twice, 600 ms in all, over 300 ms and over the 500 ms that Nielsen Norman Group advises against; and the repeat is used for each of those changes, not only for a contradiction.
+- Rule 9: a claim in a contradiction that has the focus draws its outline in `--no` inside a ring in `--focus`, so red and blue lie side by side, on a dark ground in the dark themes.
+- Rule 12: the grid draws a digit not yet accepted as a crisp outline, not a dashed one; its hollow is its code.
+- Rules 15 and 17: `colour` simulates and greys the tokens, not a screen. No greyscale rendering and no simulation of a screen of the application was made, and no browser drew the application for this page.
+- Rule 19: the application takes its theme from `prefers-color-scheme`, which the operating system sets, and not from the ambient light.
+- Rule 21: under forced colours, the half fill of a contested claim, the dimming by the focus, the edges of the controls, the underline of a toggle that is on, and the underline of a digit under the pointer are not drawn; a contested claim is then told from a claim not yet accepted by its 2 px outline and its glyph ±. `colour` checks the sheets rule by rule, and no browser in forced colours drew them.
+- Rule 23: in the dark themes, the ring of the focus is a 2 px line in a light blue, the colour that rule 23 advises against for a thin coded line; a dark blue on the dark ground would miss the 3:1 of rule 1. The ring is a code by its place too, outside the box.
+- Rule 5, on the docs site: the docs site's sheet, `src/wui/style.css`, reads the same tokens and draws a rejected `sign` and a lost claim in `--no` as well as a contradiction, an accepted claim in `--yes`, and the text of its side links in `--faint`. `colour` does not check that sheet, and [the diagrams](README.md#the-diagrams) of these pages draw an accepted claim in green.
 
 ---
 
@@ -202,3 +267,6 @@ The application differs from the rules in the following facts. Each ratio is a W
 [25] [Material Design 2, "Dark theme"](https://m2.material.io/design/color/dark-theme) (page did not render; content from search results)
 [26] [Bartram, Ware and Calvert, "Moving Icons, Detection and Distraction" (INTERACT 2001)](https://scholars.unh.edu/ccom/214)
 [27] [W3C, CSS Color Adjustment Module Level 1, "Properties Affected by Forced Colors Mode"](https://www.w3.org/TR/css-color-adjust-1/#forced-colors-properties) (not fetched when the section on the web interface was written)
+[28] [Machado, Oliveira and Fernandes, "A Physiologically-based Model for Simulation of Color Vision Deficiency", IEEE Transactions on Visualization and Computer Graphics 15(6) (2009)](https://doi.org/10.1109/TVCG.2009.113) (not fetched when the section on the application's palette was written; `colour` holds its matrices for severity 1)
+[29] [Somers, APCA-W3, version 0.0.98G-4g](https://github.com/Myndex/apca-w3) (not fetched when the section on the application's palette was written; `colour` holds its constants)
+[30] [palette 0.7.7, a Rust library for colour](https://docs.rs/palette/0.7.7/palette/) (read from its source)

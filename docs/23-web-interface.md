@@ -95,7 +95,7 @@ On every change of state, of the position, the trust, the claims set aside, or t
 | `became-contested` | Is contested after, and was not before |
 | `entered`, `left` | Is in the log at one of the two positions and not at the other |
 
-Where two marks hold of one key, the key has the one higher in the table. The marks are data in the scene, with a clock of 300 milliseconds, so a view that paints its own drawing reads them as it reads its items. The sheet turns them into transitions, and under `prefers-reduced-motion` into none.
+Where two marks hold of one key, the key has the one higher in the table. The marks are data in the scene, with a clock of 300 milliseconds, so a view that paints its own drawing reads them as it reads its items. The sheet draws each mark as a ring that appears once outside each element that shows the key and fades out, and under `prefers-reduced-motion` the ring still fades, moving nothing, while every other change is instant; [Colour and motion](37-colour-and-motion.md#the-applications-palette) states each ring and each duration.
 
 ### The probe
 
@@ -132,7 +132,7 @@ pub struct Context<'a> {
 | Part | Meaning |
 |---|---|
 | `name` | The view's name, which `view` names in the address |
-| `sheet` | The view's sheet. It arranges the classes of the view's own items and uses the tokens of `src/wui/tokens.css`: greyscale, and the one accent `--no` for what failed or is in a contradiction |
+| `sheet` | The view's sheet. It arranges the classes of the view's own items and draws each colour with a token of `src/wui/tokens.css`: the neutrals for the normal states, `--no` for a contradiction alone, `--mixed` and `--tint` for a contested claim, and `--focus` for the focus, as [Colour and motion](37-colour-and-motion.md#the-applications-palette) assigns them |
 | `applies` | A predicate over the store's named relations at the end of its log, so the view is offered only where the store has what it draws |
 | `draw` | The view's part of the scene, as one item |
 | `state` | The state of the address |
@@ -153,11 +153,11 @@ A view obeys five rules.
 - It gives every item that shows a claim the claim's id as its key and the event `focus` as its `to`.
 - It uses no emoji, no radio button, and no bar of links, and it is usable in a window 1,000 points wide.
 
-A view's colour and motion are checked against [Colour and motion for claim-store interfaces](37-colour-and-motion.md), whose last section lists where the application differs from those rules today.
+A view's colour and motion follow [Colour and motion for claim-store interfaces](37-colour-and-motion.md). The program `colour` computes the figures of each token that a view's sheet draws with and fails when one misses its rule, and that page's last section lists where the application differs from the rules today.
 
 ## The hood
 
-Every store has the hood, and a store with no view of its own opens on it. The hood is the Horn graph in SPEC's words. Each claim has a place that its depth and the log's order set: a statement is a box, a claim with a conclusion is a rounded box, and a NOT is a box with a double line, with a line from each premise to its claim and a dashed line from a claim to its conclusion. A claim's mark and its outline state whether it is accepted, derived, not accepted, contested, set aside, or in a contradiction. Each `sign` on a claim is under the claim's reading, with its machine, its key, and a mark of its exit, and a `sign` that does not count is struck through. With a claim in focus, the claims and the lines of its provenance are shaded and the rest are dim, and its precedents and dependents one level away stay lit, so each click traces one level. The stage pans by dragging and zooms by the wheel with the control key.
+Every store has the hood, and a store with no view of its own opens on it. The hood is the Horn graph in SPEC's words. Each claim has a place that its depth and the log's order set: a statement is a box, a claim with a conclusion is a rounded box, and a NOT is a box with a double line, with a line from each premise to its claim and a dashed line from a claim to its conclusion. A claim's mark and its outline state whether it is accepted, derived, not accepted, contested, set aside, or in a contradiction. Each `sign` on a claim is under the claim's reading, with its machine, its key, and a mark of its exit, and a `sign` that does not count is struck through. With a claim in focus, a ring in `--focus` surrounds its box; the claims and the lines of its provenance, and its precedents and dependents one level away, keep their colours, and the rest are dimmed to `--faint`, so each click traces one level. The stage pans by dragging and zooms by the wheel with the control key.
 
 The hood opens at a camera that draws no text of a claim's box under 11 CSS pixels. The sheet of the crate `scene` sets every text of a box at 14 CSS pixels, from the constant that the camera reads, so the hood opens at a scale of 11/14 or more. A graph that fits its stage at that scale or larger, with a margin of 40 CSS pixels, is fitted to the stage and centred, up to scale 1. A graph that does not fit opens at scale 11/14, centred on the claim in focus, or, with no claim in focus, on the claim of the action at the current position, which a bar under its box marks. The person pans and zooms from there, and a double-click on the stage returns to the opening camera. The camera holds the point of the graph at the stage's top-left corner, so a pane that opens at the stage's right, or a window that changes size, moves nothing that the stage draws.
 
@@ -167,7 +167,7 @@ Lifting the hood changes `hood` alone: the position, the focus, the trust, and t
 
 [The Sudoku](28-sudoku.md) has the one view of a store's own, `grid`, which applies where the logic kit's relations `cell`, `cell-1`, and `cell-2` have members. It is small and plain, the proof of the contract. Later changes replace it and give each other example store a view, and until then those stores open on the hood.
 
-Each digit of the grid has a contrast of at least 3 to 1 against the page in both colour schemes, the least that WCAG 2.2's success criterion 1.4.11 asks of a graphical object. A digit that is not accepted is an outline in ink, and its strike, where it is set aside, and its wavy line, where it is contested, are in ink too.
+Each digit is drawn with tokens whose figures [Colour and motion](37-colour-and-motion.md#the-applications-palette) records. A digit that is not accepted is an outline in `--ink`; a digit set aside is struck through, its outline and strike in `--muted`; a contested digit is half filled with `--tint` inside a dashed box in `--mixed`; and a digit in a contradiction is in `--no` inside a solid box in `--no`.
 
 ## A served store
 
@@ -181,7 +181,7 @@ Each digit of the grid has a contrast of at least 3 to 1 against the page in bot
 
 ## The tests
 
-The tests of `machines-tests/tests/wui.rs` read the built program through `praxis wui --scene` and the served files.
+The tests of `machines-tests/tests/wui.rs` read the built program through `praxis wui --scene` and the served files, and run the program `colour` on the sheets.
 
 | Test | Asserts |
 |---|---|
@@ -196,5 +196,7 @@ The tests of `machines-tests/tests/wui.rs` read the built program through `praxi
 | `the_hood_opens_at_a_scale_that_draws_a_node_s_text_at_11_pixels_or_more` | The size of a box's text in the served sheet, and the opening camera on a stage of 1,000 by 580: the drone's graph fitted and centred, and the Sudoku's at scale 11/14, centred on the claim in focus, or on the claim of the action at the position |
 | `the_rows_above_the_surface_hold_one_line_each_and_keep_a_place_for_the_readout` | The four rows in each scene, the line of a probe empty for the renderer, and the rules of the served sheet that give each row one line of a fixed height |
 | `each_toggle_of_the_trust_names_what_its_machine_or_key_did_and_no_hash` | Each toggle of the drone's trust, against the sign actions of its hood and the count of its actions, with no hash in a toggle's text and the whole hash in its title |
+| `the_sheets_meet_the_figures_of_their_rules_and_docs_37_records_them` | The program `colour` on `src/wui/tokens.css` and every sheet of the application, and the tables of [Colour and motion](37-colour-and-motion.md#the-applications-palette) against its output |
+| `an_entrance_is_eased_out_and_longer_than_an_exit_and_reduced_motion_stops_each_transition` | The durations and easings of the served sheet's entrance and exit, and its rule for `prefers-reduced-motion` |
 
 No test draws a page in a browser. A person reads the layout, the size of the stage that a window gives, the motion, the dragging of the timeline, the panning of the hood, and the arrival of an action in an open page.

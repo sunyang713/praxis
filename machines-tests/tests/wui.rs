@@ -1191,3 +1191,70 @@ fn each_toggle_of_the_trust_names_what_its_machine_or_key_did_and_no_hash() {
         "the keys of the drone signed each of its actions once"
     );
 }
+
+#[test]
+fn the_sheets_meet_the_figures_of_their_rules_and_docs_37_records_them() {
+    let release = std::fs::canonicalize("../target")
+        .expect("the target directory")
+        .join("release");
+    let views: BTreeSet<String> = std::fs::read_dir("../scene/src/views")
+        .unwrap()
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "css"))
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect();
+    let printed = Command::new(release.join("colour"))
+        .args(["../src/wui/tokens.css", "../scene/src/app.css"])
+        .args(&views)
+        .output()
+        .unwrap();
+    let figures = String::from_utf8(printed.stdout).unwrap();
+    assert!(
+        printed.status.success(),
+        "colour: {}\n{figures}",
+        String::from_utf8_lossy(&printed.stderr)
+    );
+    let page = std::fs::read_to_string("../docs/37-colour-and-motion.md").unwrap();
+    let absent: Vec<&str> = figures
+        .lines()
+        .filter(|line| !page.contains(line))
+        .collect();
+    assert!(
+        page.contains(&figures),
+        "docs/37-colour-and-motion.md does not hold the tables that colour prints, in their \
+         order; the lines that it lacks are:\n{}",
+        absent.join("\n")
+    );
+}
+
+#[test]
+fn an_entrance_is_eased_out_and_longer_than_an_exit_and_reduced_motion_stops_each_transition() {
+    let made = scratch("praxis-wui-motion", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let page = sheet(&made, "drone");
+    let time = |name: &str| -> f64 {
+        page.split_once(&format!("{name}: "))
+            .and_then(|(_, rest)| rest.split_once("ms"))
+            .and_then(|(number, _)| number.parse().ok())
+            .unwrap_or_else(|| panic!("the page sets no {name} in milliseconds"))
+    };
+    let (enter, leave) = (time("--enter"), time("--leave"));
+    assert!(
+        leave < enter && [enter, leave].iter().all(|ms| (100.0..=300.0).contains(ms)),
+        "an entrance of {enter} ms outlasts an exit of {leave} ms, each from 100 to 300 ms"
+    );
+    assert!(
+        rule(&page, "[data-slot]").contains("opacity var(--enter) ease-out")
+            && rule(&page, ".leaving").contains("transition-duration: var(--leave)")
+            && rule(&page, ".leaving").contains("transition-timing-function: ease-in"),
+        "an entrance fades in over --enter, eased out, and an exit over --leave, eased in"
+    );
+    assert!(
+        page.contains(
+            "@media (prefers-reduced-motion: reduce) {\n  *, *::before, *::after { transition: \
+             none !important; }\n}"
+        ),
+        "under prefers-reduced-motion every transition stops"
+    );
+}

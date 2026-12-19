@@ -2283,6 +2283,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "praxis-colour"
+version = "0.0.0"
+dependencies = [
+ "palette",
+]
+
+[[package]]
 name = "praxis-core"
 version = "0.0.0"
 dependencies = [

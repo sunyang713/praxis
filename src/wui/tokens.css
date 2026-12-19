@@ -1,16 +1,27 @@
+/* Each colour token is oklch(L C H), stated here for the light theme. The dark theme and the
+   variants for prefers-contrast: more restate lightness and chroma under the same names and keep
+   each hue. docs/37-colour-and-motion.md gives the role of each token and the figures of each pair. */
 :root {
   --u: 20px;
-  --paper: #F4F3EF; --surface: #FFFFFF; --ink: #1A1C20;
-  --rule: rgba(26, 28, 32, .16); --faint: rgba(26, 28, 32, .30);
-  --yes: #3D7A52; --mixed: #A8741A; --no: #B8423A; --you: #3A6FB0;
+  --paper: oklch(0.965 0 0); --surface: oklch(1 0 0); --tint: oklch(0.955 0.035 75);
+  --ink: oklch(0.22 0 0); --muted: oklch(0.4 0 0); --faint: oklch(0.62 0 0); --rule: oklch(0.87 0 0);
+  --no: oklch(0.5 0.18 28); --mixed: oklch(0.57 0.11 75); --focus: oklch(0.45 0.14 255);
+  --yes: oklch(0.53 0.1 150); --you: oklch(0.52 0.12 255);
   --sans: ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --paper: #16181D; --surface: #1E2127; --ink: #ECEBE7;
-    --rule: rgba(236, 235, 231, .16); --faint: rgba(236, 235, 231, .32);
-    --yes: #74B08A; --mixed: #D4A24C; --no: #E07A6F; --you: #7AA3D6; }
+  :root { --paper: oklch(0.205 0 0); --surface: oklch(0.24 0 0); --tint: oklch(0.26 0.03 75);
+    --ink: oklch(0.94 0 0); --muted: oklch(0.88 0 0); --faint: oklch(0.57 0 0); --rule: oklch(0.34 0 0);
+    --no: oklch(0.68 0.16 28); --mixed: oklch(0.78 0.1 75); --focus: oklch(0.72 0.11 255);
+    --yes: oklch(0.72 0.09 150); --you: oklch(0.71 0.09 255); }
+}
+@media (prefers-contrast: more) {
+  :root { --faint: oklch(0.53 0 0); --rule: oklch(0.62 0 0); --no: oklch(0.36 0.13 28); --mixed: oklch(0.48 0.09 75); }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root { --faint: oklch(0.66 0 0); --rule: oklch(0.55 0 0); --no: oklch(0.79 0.11 28); --mixed: oklch(0.7 0.09 75); }
 }
 * { box-sizing: border-box; margin: 0; padding: 0; border: 0; }
 body { background: var(--paper); color: var(--ink); font: 400 14px/20px var(--sans); font-variant-numeric: tabular-nums; }

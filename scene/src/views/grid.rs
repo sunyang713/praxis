@@ -102,7 +102,8 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         item("p", "legend").text(
             "Each digit is one statement of a cell. A heavy digit is accepted on a sign action, \
              a light digit is derived, a hollow digit is not accepted, a struck digit is set \
-             aside, and a boxed digit is in a contradiction.",
+             aside, a half-filled digit in a dashed box is contested, and a boxed digit is in a \
+             contradiction.",
         ),
     ]))
 }

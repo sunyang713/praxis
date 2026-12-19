@@ -1,0 +1,12 @@
+[package]
+name = "praxis-colour"
+edition = "2024"
+license = "AGPL-3.0-only"
+
+[[bin]]
+name = "colour"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+palette = { version = "0.7.7", default-features = false, features = ["std"] }
