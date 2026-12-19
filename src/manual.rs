@@ -61,7 +61,7 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
          at which it became accepted. Every store has the hood: the graph of \
          its claims, their premises and conclusions, and their sign actions, in the words of \
          SPEC. A store whose statements a view reads opens on that view, as the Sudoku opens on \
-         its grid, and lifting the hood keeps the position, the focus, the trust, and the claims \
+         its deduction, and lifting the hood keeps the position, the focus, the trust, and the claims \
          set aside. With --view, the page reads with that view: a NAME is a named view, and a \
          FILE, written with a /, is a file of the lines machine HASH, key ID, aside ID, goal ID, \
          and order HASH, where a machine's or a key's line may end in its name. One --view applies \

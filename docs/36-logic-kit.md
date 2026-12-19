@@ -42,7 +42,7 @@ A relation's name is a name by [SPEC's grammar](../SPEC.md#grammar), `[a-z] [a-z
 
 ## Where a query names them
 
-The web interface adds the logic kit's relations to every view that it reads, so a query in the search box names them for every store, and the answer shows a member that is no claim, such as a symbol or a digit, as a value. A relation of a symbol is named in a view where a statement of the view asserts an equation of the symbol, and a query that names another is an error, "no relation is named f-1". [The grid](23-web-interface.md#the-grid) is offered for a store in which `cell`, `cell-1`, and `cell-2` have members. `praxis query` on the command line reads the core's names and the sets of a named view, and no relation of a kit.
+The web interface adds the logic kit's relations to every view that it reads, so a query in the search box names them for every store, and the answer shows a member that is no claim, such as a symbol or a digit, as a value. A relation of a symbol is named in a view where a statement of the view asserts an equation of the symbol, and a query that names another is an error, "no relation is named f-1". [The deduction](23-web-interface.md#the-deduction) is offered for a store in which `cell`, `cell-1`, and `cell-2` have members. `praxis query` on the command line reads the core's names and the sets of a named view, and no relation of a kit.
 
 ## Traversing the Sudoku
 

@@ -395,7 +395,7 @@ fn the_sudoku_builds_the_same_log_claim_for_claim_on_two_builds() {
 }
 
 #[test]
-fn each_cell_that_the_sudoku_deduces_rests_on_premises_accepted_before_it_and_the_grid_draws_it_from_its_sign_on()
+fn each_cell_that_the_sudoku_deduces_rests_on_premises_accepted_before_it_and_the_board_draws_it_from_its_sign_on()
  {
     let path = std::env::var_os("PATH").unwrap();
     let clock: &dyn Fn() -> Instant = &Instant::now;
@@ -470,8 +470,8 @@ fn each_cell_that_the_sudoku_deduces_rests_on_premises_accepted_before_it_and_th
         .filter(|claim| celled(claim) && !concluded.contains(claim))
         .map(|claim| labels[claim.as_str()].clone())
         .collect();
-    let grid = scene(&built, &format!("store=sudoku&at={middle}"));
-    let digits: Vec<(&str, Vec<&str>)> = items(&grid, "button.digit")
+    let board = scene(&built, &format!("store=sudoku&at={middle}"));
+    let digits: Vec<(&str, Vec<&str>)> = items(&board, "button.digit")
         .into_iter()
         .map(|line| (part(line, " key=", ' '), classes(line)))
         .collect();
@@ -487,8 +487,8 @@ fn each_cell_that_the_sudoku_deduces_rests_on_premises_accepted_before_it_and_th
     assert_eq!(
         (digits.len(), printed.len(), shown),
         (81, 34, &printed | &deduced),
-        "at position {middle} the grid draws the 34 printed cells and the {} cells deduced so \
-         far, and no other cell: {grid}",
+        "at position {middle} the board draws the 34 printed cells and the {} cells deduced so \
+         far, and no other cell: {board}",
         deduced.len()
     );
     assert!(
@@ -496,6 +496,6 @@ fn each_cell_that_the_sudoku_deduces_rests_on_premises_accepted_before_it_and_th
             .iter()
             .filter(|(_, classes)| !classes.contains(&"unborn"))
             .all(|(_, classes)| classes.contains(&"accepted")),
-        "each cell that the grid draws at position {middle} is accepted: {grid}"
+        "each cell that the board draws at position {middle} is accepted: {board}"
     );
 }

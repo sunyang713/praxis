@@ -1,0 +1,62 @@
+.puzzle { display: grid; justify-items: center; align-content: start; gap: calc(var(--u) / 2); padding: var(--u); }
+.puzzle .field { position: relative; }
+.puzzle button, .puzzle button:hover { padding: 0; box-shadow: none; text-align: center; }
+.puzzle button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.puzzle .goal { position: absolute; background: none; border: 2px solid var(--ink); transition: border-color var(--enter) ease-out; }
+.puzzle .goal.open { border: 1px dashed var(--faint); }
+.puzzle .goal.aside { border: 1px dotted var(--faint); }
+.puzzle .goal.contested { border: 2px dashed var(--mixed); }
+.puzzle .goal.contradiction { border: 2px solid var(--no); }
+.puzzle .goal.focus { outline: 2px solid var(--focus); outline-offset: 3px; }
+.puzzle .goal.now::before { content: ""; position: absolute; left: -2px; top: -8px; width: calc(2 * var(--u)); border-top: 2px solid var(--ink); }
+.puzzle .goal.fall::after { content: ""; position: absolute; right: 0; bottom: 0; border-style: solid; border-width: 0 0 12px 12px; border-color: transparent transparent var(--ink) transparent; }
+.puzzle .board { position: absolute; z-index: 0; background: var(--surface); }
+.puzzle .rule { position: absolute; background: none; cursor: default; }
+.puzzle .seam { position: absolute; z-index: 4; cursor: pointer; }
+.puzzle .seam::before { content: ""; position: absolute; border: 0 solid var(--ink); transition: border-color var(--enter) ease-out; }
+.puzzle .seam.down::before { left: 3px; top: 0; bottom: 0; border-left-width: 2px; }
+.puzzle .seam.across::before { top: 3px; left: 0; right: 0; border-top-width: 2px; }
+.puzzle .rule.premise .seam.down::before, .puzzle .rule.now .seam.down::before { left: 2.5px; border-left-width: 3px; }
+.puzzle .rule.premise .seam.across::before, .puzzle .rule.now .seam.across::before { top: 2.5px; border-top-width: 3px; }
+.puzzle .rule.open .seam::before { border-style: dashed; border-color: var(--faint); }
+.puzzle .rule.aside .seam::before { border-style: dotted; border-color: var(--faint); }
+.puzzle .rule.contested .seam::before { border-style: dashed; border-color: var(--mixed); }
+.puzzle .rule.contradiction .seam::before { border-color: var(--no); }
+.puzzle .rule.focus .seam::before { border-color: var(--focus); }
+.puzzle .cell { position: absolute; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.puzzle .cell.focus { outline: 2px solid var(--focus); outline-offset: -2px; }
+.puzzle .cell::after { content: ""; position: absolute; left: 32%; right: 32%; top: 2px; border-top: 2px solid var(--ink); opacity: 0; transition: opacity var(--enter) ease-out; }
+.puzzle .cell.now::after { opacity: 1; }
+.puzzle .cell.fall::before { content: ""; position: absolute; right: 0; bottom: 0; border-style: solid; border-width: 0 0 10px 10px; border-color: transparent transparent var(--ink) transparent; }
+.puzzle .digit { position: absolute; z-index: 3; display: grid; place-items: center; background: var(--surface); font-size: 24px; line-height: 1; font-weight: 700; cursor: pointer; transition: left var(--enter) ease-out, top var(--enter) ease-out, width var(--enter) ease-out, height var(--enter) ease-out, font-size var(--enter) ease-out, color var(--enter) ease-out, opacity var(--enter) ease-out, visibility var(--enter); }
+.puzzle .digit:hover { box-shadow: inset 0 -2px var(--ink); }
+.puzzle .digit.derived { font-weight: 400; }
+.puzzle .digit.open { font-weight: 400; color: transparent; -webkit-text-stroke: 1px var(--ink); }
+.puzzle .digit.aside { font-weight: 400; color: transparent; -webkit-text-stroke: 1px var(--muted); text-decoration: line-through 2px var(--muted); }
+.puzzle .digit.contested { outline: 2px dashed var(--mixed); outline-offset: -2px; background-image: linear-gradient(90deg, var(--tint) 50%, transparent 50%); }
+.puzzle .digit.contradiction { color: var(--no); -webkit-text-stroke: 0; outline: 2px solid var(--no); outline-offset: -2px; background-image: none; }
+.puzzle .digit.unborn { opacity: 0; visibility: hidden; pointer-events: none; }
+.puzzle .digit.keyed { font-size: 15px; }
+.puzzle .digit.premise::before { content: ""; position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border: 1.5px solid var(--ink); border-radius: 50%; pointer-events: none; }
+.puzzle .digit.premise.far::before { border-style: dashed; }
+.puzzle .pip { position: absolute; z-index: 3; border: 2.5px solid var(--muted); border-radius: 50%; pointer-events: none; }
+.puzzle .out { position: absolute; z-index: 3; display: grid; place-items: center; background: var(--surface); color: var(--muted); font-size: 11px; line-height: 1; text-decoration: line-through 1.5px var(--ink); }
+.puzzle .out.far { text-decoration-style: dotted; }
+.puzzle .gauge { position: absolute; z-index: 3; border-left: 2px solid var(--muted); pointer-events: none; }
+.puzzle .rays { position: absolute; z-index: 2; overflow: visible; pointer-events: none; }
+.puzzle .ray { fill: none; stroke: var(--faint); stroke-width: 1; stroke-linecap: round; stroke-dasharray: 600; animation: drawn var(--enter) ease-out; transition: stroke var(--enter) ease-out, stroke-width var(--enter) ease-out, opacity var(--enter) ease-out; }
+.puzzle .ray.live { stroke: var(--ink); stroke-width: 1.5; }
+.puzzle .leaving { transition-duration: var(--leave); transition-timing-function: ease-in; }
+.puzzle .caption { max-width: 64ch; min-height: calc(3 * var(--u)); text-align: center; }
+.puzzle .legend { max-width: 64ch; color: var(--muted); }
+@keyframes drawn { from { stroke-dashoffset: 600; } to { stroke-dashoffset: 0; } }
+@media (max-width: 720px) {
+  .puzzle { padding: calc(var(--u) / 2); }
+  .puzzle .field { zoom: 0.8; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .puzzle .ray { animation: none; }
+}
+@media (forced-colors: active) {
+  .puzzle .digit.open, .puzzle .digit.aside { forced-color-adjust: none; color: Canvas; -webkit-text-stroke-color: CanvasText; }
+}

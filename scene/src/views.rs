@@ -1,4 +1,4 @@
-pub mod grid;
+pub mod deduction;
 
 use crate::draw::Item;
 use crate::state::State;
@@ -38,4 +38,4 @@ pub struct Surface {
     pub draw: fn(&Context<'_>) -> Result<Item, String>,
 }
 
-pub static LIST: [Surface; 1] = [grid::VIEW];
+pub static LIST: [Surface; 1] = [deduction::VIEW];

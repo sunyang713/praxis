@@ -57,11 +57,11 @@ A strategy is a program that decides which claims to write. The claims that it w
 
 ## Demos
 
-Each demo is a read-only example store. The web interface opens a store on a view of its own where one applies to it, as the Sudoku opens on its grid, and every store has the hood under it: the graph of its claims in SPEC's words.
+Each demo is a read-only example store. The web interface opens a store on a view of its own where one applies to it, as the Sudoku opens on its deduction, and every store has the hood under it: the graph of its claims in SPEC's words.
 
 - 27 [The picnic](27-picnic.md): a plan that depends on the weather, and a correction of the forecast; <a href="../stores/?store=picnic">the published store</a>.
 
-- 28 [The Sudoku](28-sudoku.md): a puzzle that a strategy solves by asking z3 for one forced cell at a time, each step proved by a machine that computes, as the puzzle's grid filling in; <a href="../stores/?store=sudoku">the published grid</a>.
+- 28 [The Sudoku](28-sudoku.md): two puzzles that a strategy solves by asking z3 for one forced cell at a time, each step proved by a machine that computes, drawn as the board filling in with each cell opened on the cells that force it; <a href="../stores/?store=sudoku">the published puzzle</a> and <a href="../stores/?store=sudoku-2">the second</a>.
 
 - 29 [The weather](29-weather.md): one day's forecast under two forecasters' keys, contested where they differ; <a href="../stores/?store=weather">the published store</a>.
 

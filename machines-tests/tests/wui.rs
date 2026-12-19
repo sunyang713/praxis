@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::time::Duration;
 
-const STORES: [&str; 11] = [
+const STORES: [&str; 12] = [
     "constitution",
     "decision",
     "dinner",
@@ -17,9 +17,12 @@ const STORES: [&str; 11] = [
     "picnic",
     "schools",
     "sudoku",
+    "sudoku-2",
     "tracker",
     "weather",
 ];
+
+const PUZZLES: [&str; 2] = ["sudoku", "sudoku-2"];
 
 struct Scratch {
     home: PathBuf,
@@ -397,7 +400,7 @@ fn the_scene_of_each_example_store_draws_at_three_positions_in_both_orders() {
                 let address = format!("store={store}&at={at}{order}");
                 let scene = drawn(&made, store, &address, &[]);
                 let ticks = items(&scene, "button.tick");
-                let own = !items(&scene, "section.surface.own.grid").is_empty();
+                let own = !items(&scene, "section.surface.own.deduction").is_empty();
                 let hood = !items(&scene, "section.surface.hood").is_empty();
                 assert_eq!(
                     scene.lines().next(),
@@ -429,7 +432,7 @@ fn the_scene_of_each_example_store_draws_at_three_positions_in_both_orders() {
                 );
                 assert_eq!(
                     (own, hood),
-                    (*store == "sudoku", *store != "sudoku"),
+                    (PUZZLES.contains(store), !PUZZLES.contains(store)),
                     "{address}: a store opens on its own view where one applies, and on the \
                      hood otherwise"
                 );
@@ -453,7 +456,7 @@ fn a_view_is_offered_only_where_it_applies_and_the_hood_is_under_every_store() {
     examples(&made);
     let grid = drawn(&made, "sudoku", "store=sudoku", &[]);
     let lifted = drawn(&made, "sudoku", "store=sudoku&at=30&focus=px-23&hood=1", &[]);
-    let picnic = drawn(&made, "picnic", "store=picnic&view=grid", &[]);
+    let picnic = drawn(&made, "picnic", "store=picnic&view=deduction", &[]);
     let asked = drawn(
         &made,
         "sudoku",
@@ -466,7 +469,7 @@ fn a_view_is_offered_only_where_it_applies_and_the_hood_is_under_every_store() {
             items(&grid, "button.digit").len()
         ),
         (81, 81),
-        "the grid draws 81 cells and the 81 statements of a cell: {grid}"
+        "the deduction draws 81 cells and the 81 statements of a cell: {grid}"
     );
     assert!(
         items(&grid, "button.lift")
@@ -492,7 +495,8 @@ fn a_view_is_offered_only_where_it_applies_and_the_hood_is_under_every_store() {
             && items(&picnic, "button.lift")
                 .iter()
                 .all(|lift| !lift.contains(" to=")),
-        "a store with no cells has no grid, opens on the hood, and offers no other view: {picnic}"
+        "a store with no cells has no deduction, opens on the hood, and offers no other view: \
+         {picnic}"
     );
     assert!(
         items(&asked, "span.value")
@@ -1399,9 +1403,12 @@ fn no_text_of_a_scene_outside_the_hood_shows_a_hash() {
             .iter()
             .map(|line| part(line, " key=", ' ').to_owned())
             .filter(|claim| {
-                store != "sudoku"
-                    || ["px-1", "px-2", "px-36", "px-37", "px-38", "px-131"]
-                        .contains(&claim.as_str())
+                let kept: &[&str] = match store {
+                    "sudoku" => &["px-1", "px-2", "px-36", "px-37", "px-38", "px-131"],
+                    "sudoku-2" => &["px-1", "px-2", "px-28", "px-29", "px-30", "px-139"],
+                    _ => &[],
+                };
+                kept.is_empty() || kept.contains(&claim.as_str())
             })
             .collect();
         assert!(!claims.is_empty(), "{store} draws no claim: {hood}");
@@ -1560,5 +1567,321 @@ fn an_entrance_is_eased_out_and_longer_than_an_exit_and_reduced_motion_stops_eac
              none !important; }\n}"
         ),
         "under prefers-reduced-motion every transition stops"
+    );
+}
+
+fn logged(made: &Scratch, store: &str) -> Vec<(String, bool)> {
+    items(
+        &drawn(made, store, &format!("store={store}&hood=1"), &[]),
+        "button.tick",
+    )
+    .iter()
+    .map(|tick| {
+        (
+            part(part(tick, " title=\"", '"'), ": ", ' ').to_owned(),
+            !classes(tick).contains(&"claim"),
+        )
+    })
+    .collect()
+}
+
+fn answered(made: &Scratch, store: &str, query: &str) -> Vec<String> {
+    let address = format!(
+        "store={store}&q={}",
+        query.replace(' ', "%20").replace('"', "%22")
+    );
+    items(&drawn(made, store, &address, &[]), "button.claim")
+        .iter()
+        .map(|line| part(line, " key=", ' ').to_owned())
+        .collect()
+}
+
+fn board(scene: &str) -> Vec<&str> {
+    subtree(scene, "section.surface.own.deduction")
+        .into_iter()
+        .map(str::trim_start)
+        .collect()
+}
+
+fn marked<'a>(lines: &[&'a str], head: &str, class: &str) -> Vec<&'a str> {
+    lines
+        .iter()
+        .copied()
+        .filter(|line| line.starts_with(head) && classes(line).contains(&class))
+        .collect()
+}
+
+fn housed<'a>(lines: &[&'a str]) -> BTreeMap<&'a str, Vec<&'a str>> {
+    lines
+        .iter()
+        .copied()
+        .fold(
+            (BTreeMap::new(), Vec::new()),
+            |(housed, cell): (BTreeMap<&'a str, Vec<&'a str>>, Vec<&'a str>), line| {
+                match (line.starts_with("div.cell"), line.starts_with("button.digit")) {
+                    (true, _) => (housed, classes(line)),
+                    (false, true) => (
+                        housed
+                            .into_iter()
+                            .chain([(part(line, " key=", ' '), cell.clone())])
+                            .collect(),
+                        cell,
+                    ),
+                    (false, false) => (housed, cell),
+                }
+            },
+        )
+        .0
+}
+
+fn dotted<'a>(lines: &[&'a str]) -> BTreeSet<&'a str> {
+    lines
+        .iter()
+        .copied()
+        .fold(
+            (BTreeSet::new(), ""),
+            |(cells, cell): (BTreeSet<&'a str>, &'a str), line| {
+                match (line.starts_with("div.cell"), line.starts_with("span.pip")) {
+                    (true, _) => (cells, line),
+                    (false, true) => (cells.into_iter().chain([cell]).collect(), cell),
+                    (false, false) => (cells, cell),
+                }
+            },
+        )
+        .0
+}
+
+fn spoken<'a>(lines: &[&'a str]) -> Vec<&'a str> {
+    lines
+        .iter()
+        .copied()
+        .flat_map(|line| {
+            [" text=\"", " title=\""]
+                .into_iter()
+                .filter(move |head| line.contains(head))
+                .map(move |head| part(line, head, '"'))
+        })
+        .collect()
+}
+
+#[test]
+fn the_deduction_draws_each_beat_of_a_deduction_and_the_board_at_each_end() {
+    let made = scratch("praxis-wui-deduction", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let log = logged(&made, "sudoku");
+    let step = answered(&made, "sudoku", "(image (converse conclusion) \"px-37\")");
+    let at = |claim: &str, signed: bool| -> usize {
+        log.iter()
+            .position(|(named, sign)| named == claim && *sign == signed)
+            .map_or_else(|| panic!("no action on {claim} in {log:?}"), |index| index + 1)
+    };
+    let (written, stepped, proved) = (at("px-37", false), at(&step[0], false), at(&step[0], true));
+    let [first, printed, claimed, opened, settled, last] =
+        [1, written - 1, written, stepped, proved, log.len()]
+            .map(|at| drawn(&made, "sudoku", &format!("store=sudoku&at={at}"), &[]));
+    let digits = |scene: &str, class: &str| marked(&board(scene), "button.digit", class).len();
+    let rays = |scene: &str| -> Vec<(String, bool)> {
+        items(scene, "line.ray")
+            .iter()
+            .map(|ray| (part(ray, " key=", ' ').to_owned(), classes(ray).contains(&"live")))
+            .collect()
+    };
+    let owned = |held: &[&str]| -> Vec<String> { held.iter().map(|class| (*class).to_owned()).collect() };
+    let cell = |scene: &str| -> (Vec<String>, Vec<String>) {
+        let lines = board(scene);
+        (
+            lines
+                .iter()
+                .find(|line| line.starts_with("button.digit") && part(line, " key=", ' ') == "px-37")
+                .map_or_else(Vec::new, |line| owned(&classes(line))),
+            housed(&lines)
+                .get("px-37")
+                .map_or_else(Vec::new, |held| owned(held)),
+        )
+    };
+    let has = |held: &[String], class: &str| held.iter().any(|one| one == class);
+    [&first, &printed, &claimed, &opened, &settled, &last]
+        .iter()
+        .for_each(|scene| {
+            let lines = board(scene);
+            let numbered: Vec<&str> = spoken(&lines)
+                .into_iter()
+                .filter(|said| said.contains("px-") || !hashes(said).is_empty())
+                .collect();
+            assert!(
+                lines.iter().filter(|line| line.starts_with("div.cell")).count() == 81
+                    && items(scene, "button.digit").len() == 81
+                    && numbered.is_empty(),
+                "the deduction draws the Sudoku's 81 cells and their 81 statements, and no text \
+                 or title of it names a claim by its number or shows a hash, {numbered:?}: {scene}"
+            );
+        });
+    assert!(
+        digits(&first, "unborn") == 81
+            && dotted(&board(&first)).len() == 81
+            && marked(&board(&first), "button.rule", "open").len() == 1,
+        "at the first action, the rule is written and not yet accepted, no cell is in the log, \
+         and every cell shows the digits that it allows: {first}"
+    );
+    assert!(
+        digits(&printed, "accepted") == 34
+            && dotted(&board(&printed)).len() == 47
+            && rays(&printed).is_empty()
+            && digits(&printed, "keyed") == 0,
+        "after the printed cells, at position {}, the 34 printed digits are accepted and the 47 \
+         other cells show the digits that their rows, columns, and boxes leave: {printed}",
+        written - 1
+    );
+    let (own, around) = cell(&claimed);
+    assert!(
+        has(&own, "open")
+            && !has(&own, "keyed")
+            && has(&around, "subject")
+            && has(&around, "now")
+            && rays(&claimed).is_empty(),
+        "at its claim, position {written}, the deduced cell px-37 is hollow, in its place, and \
+         marked as the cell of the action, and no line is drawn: {claimed}"
+    );
+    let (own, around) = cell(&opened);
+    let near = marked(&board(&opened), "button.digit", "premise")
+        .iter()
+        .filter(|line| !classes(line).contains(&"far"))
+        .count();
+    assert!(
+        has(&own, "keyed")
+            && has(&own, "open")
+            && has(&around, "subject")
+            && items(&opened, "span.out").len() == 8
+            && near > 0
+            && rays(&opened).len() == near
+            && rays(&opened).iter().all(|(_, live)| !live),
+        "at the claim of its step, position {stepped}, px-37 opens into its digits, with a faint \
+         line from each of its {near} premises in its row, column, or box: {opened}"
+    );
+    let (own, _) = cell(&settled);
+    let keys = |scene: &str| -> Vec<String> { rays(scene).into_iter().map(|(key, _)| key).collect() };
+    assert!(
+        has(&own, "keyed")
+            && has(&own, "derived")
+            && keys(&settled) == keys(&opened)
+            && rays(&settled).iter().all(|(_, live)| *live),
+        "at the sign of its step, position {proved}, px-37 is derived and the same lines are \
+         live: {settled}"
+    );
+    assert!(
+        digits(&last, "accepted") == 81
+            && digits(&last, "premise") == 81
+            && dotted(&board(&last)).is_empty()
+            && marked(&board(&last), "button.goal", "accepted").len() == 1
+            && marked(&board(&last), "button.goal", "now").len() == 1
+            && items(&last, "p.caption")
+                .iter()
+                .any(|line| part(line, " text=\"", '"').starts_with("The goal: ")),
+        "at the end, the 81 digits are accepted, each is a premise of the goal's step, and the \
+         goal's frame carries the mark of the action: {last}"
+    );
+}
+
+#[test]
+fn the_premises_that_the_deduction_draws_for_a_cell_in_focus_are_those_of_its_step() {
+    let made = scratch("praxis-wui-premises", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    PUZZLES.iter().for_each(|store| {
+        let deduced = answered(
+            &made,
+            store,
+            "(image conclusion (image (converse premise) \"px-1\"))",
+        );
+        assert!(deduced.len() > 2, "{store} deduces no cell: {deduced:?}");
+        [0, deduced.len() / 2, deduced.len() - 1]
+            .iter()
+            .filter_map(|index| deduced.get(*index))
+            .for_each(|cell| {
+                let premises: BTreeSet<String> = answered(
+                    &made,
+                    store,
+                    &format!("(image premise (image (converse conclusion) \"{cell}\"))"),
+                )
+                .into_iter()
+                .collect();
+                let scene = drawn(&made, store, &format!("store={store}&focus={cell}"), &[]);
+                let lines = board(&scene);
+                let lit: BTreeSet<String> = lines
+                    .iter()
+                    .filter(|line| {
+                        ["button.digit", "button.rule", "button.goal"]
+                            .iter()
+                            .any(|head| line.starts_with(head))
+                            && classes(line).contains(&"premise")
+                    })
+                    .map(|line| part(line, " key=", ' ').to_owned())
+                    .collect();
+                assert!(
+                    premises.len() > 2 && lit == premises,
+                    "{store}: the claims that the board marks as premises of {cell} in focus, \
+                     {lit:?}, are the premises of the step that concludes it, {premises:?}"
+                );
+                let near = marked(&lines, "button.digit", "premise")
+                    .iter()
+                    .filter(|line| !classes(line).contains(&"far"))
+                    .count();
+                let rays = items(&scene, "line.ray");
+                let own = lines.iter().find(|line| {
+                    line.starts_with("button.digit") && part(line, " key=", ' ') == cell.as_str()
+                });
+                assert!(
+                    rays.len() == near
+                        && rays.iter().all(|ray| classes(ray).contains(&"live"))
+                        && items(&scene, "span.out").len() == 8
+                        && own.is_some_and(|line| classes(line).contains(&"keyed"))
+                        && housed(&lines)
+                            .get(cell.as_str())
+                            .is_some_and(|held| held.contains(&"focus")),
+                    "{store}: {cell} in focus opens into its digits, in a cell ringed as the \
+                     focus, with a live line from each of its {near} premises in its row, \
+                     column, or box: {scene}"
+                );
+            });
+    });
+}
+
+#[test]
+fn the_deduction_applies_to_both_puzzles_by_their_vocabulary_and_draws_each() {
+    let made = scratch("praxis-wui-puzzles", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let counts = PUZZLES.map(|store| {
+        let log = logged(&made, store);
+        let signs = log.iter().position(|(_, signed)| *signed).unwrap_or(log.len());
+        let printed = log
+            .iter()
+            .skip(signs)
+            .position(|(_, signed)| !*signed)
+            .map_or(log.len(), |more| signs + more);
+        let [before, after] = [format!("store={store}&at={printed}"), format!("store={store}")]
+            .map(|address| drawn(&made, store, &address, &[]));
+        let accepted = |scene: &str| marked(&board(scene), "button.digit", "accepted").len();
+        let open = dotted(&board(&before)).len();
+        assert!(
+            [&before, &after].iter().all(|scene| {
+                scene.lines().nth(1) == Some(format!("title {store} · deduction").as_str())
+                    && board(scene)
+                        .iter()
+                        .filter(|line| line.starts_with("div.cell"))
+                        .count()
+                        == 81
+                    && items(scene, "button.digit").len() == 81
+            }) && accepted(&after) == 81
+                && accepted(&before) + open == 81,
+            "{store} opens on the deduction, which draws its 81 cells and the digit of each, and \
+             after its printed cells, at position {printed}, every other cell shows the digits \
+             that it allows: {before}"
+        );
+        (accepted(&before), open)
+    });
+    assert_eq!(
+        counts,
+        [(34, 47), (26, 55)],
+        "the two puzzles print 34 and 26 cells, and the deduction draws each by the same \
+         vocabulary"
     );
 }

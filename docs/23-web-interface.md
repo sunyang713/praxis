@@ -165,11 +165,29 @@ The hood opens at a camera that draws no text of a claim's box under 11 CSS pixe
 
 Lifting the hood changes `hood` alone: the position, the focus, the trust, and the claims set aside are the same on both surfaces.
 
-## The grid
+## The views
 
-[The Sudoku](28-sudoku.md) has the one view of a store's own, `grid`, which applies where the logic kit's relations `cell`, `cell-1`, and `cell-2` have members. It is small and plain, the proof of the contract. Later changes replace it and give each other example store a view, and until then those stores open on the hood.
+The list `LIST` of `scene/src/views.rs` holds one view of a store's own.
 
-Each digit is drawn with tokens whose figures [Colour and motion](37-colour-and-motion.md#the-applications-palette) records. A digit that is not accepted is an outline in `--ink`; a digit set aside is struck through, its outline and strike in `--muted`; a contested digit is half filled with `--tint` inside a dashed box in `--mixed`; and a digit in a contradiction is in `--no` inside a solid box in `--no`.
+| View | Offered where | What it draws |
+|---|---|---|
+| `deduction` | The logic kit's relations `cell`, `cell-1`, and `cell-2` have members, as in [the Sudoku and its second puzzle](28-sudoku.md) | The puzzle's board, on which the cell in focus, or the cell of the action at the position, opens on the premises that force it |
+
+Every other example store opens on the hood until a view of its own is written.
+
+### The deduction
+
+The deduction, `scene/src/views/deduction.rs` with its sheet `deduction.css`, draws a store whose statements name cells as the board of a puzzle that is solved by logic. It recognises the store by the logic kit's relations alone, reads the text of no claim, and holds no state: each mark is a function of the core's view at the position and at the end of the log, the core's provenance and probe, the order of the log, and the depths of the Horn graph. It solves nothing: every digit that it draws in a cell is a statement of the store.
+
+- **The board.** A square for each pair of a row and a column that `cell-1` and `cell-2` name in the whole log, in the order of their values, so no cell moves as the position changes. Where the board has n by n cells and n is the square of a whole number k, the cells fall in boxes of k by k.
+- **The digits.** Each statement of a cell is a button with the digit that `cell` gives it, keyed by its claim. A digit accepted on a `sign` is bold, a derived digit is of regular weight, a digit not yet accepted is hollow, a digit set aside is hollow and struck, a contested digit is half filled with `--tint` inside a dashed box in `--mixed`, and a digit in a contradiction is in `--no` inside a box in `--no`. A statement that the log does not hold at the position keeps its place hidden, so a deduced cell appears hollow at its own `claim`.
+- **Depth.** A derived digit has a bar at its cell's left, as tall as the digit's depth in the Horn graph over the depth of the deepest cell, so the board reads as a map of how far each cell lies from the cells that a machine proved.
+- **What a cell still allows.** A cell with no statement in the log at the position shows a dot, in a keypad's place, for each digit that no accepted cell of its row, column, and box holds. The dots are the board's geometry read at the position, and they decide no cell.
+- **The subject.** The claim in focus is the subject; with no claim in focus, the claim of the action at the position is, and a claim with premises stands for its conclusion. Where the subject is a cell and a claim with premises that concludes it is in the log at the position, that step opens the cell: its digit moves to its place in a keypad of the cell's digits, and each other digit is drawn small and struck, solid where a premise in the cell's row, column, or box holds that digit, and dotted where none does, so that the rule rules the digit out through the premises beyond them. Each premise is ringed, with a dashed ring beyond the cell's row, column, and box, and a line runs from each premise in them to the digit that it rules out: `--faint` and 1 px while the step does not support its conclusion, and `--ink` and 1.5 px when it does. Of several such steps, the one that the core's provenance names comes first. A line under the board says the same in words, such as "Row 1, column 3 holds 4. The rule and 7 cells force it: …".
+- **The rule and the goal.** The statement with no cell that the steps of cells take as a premise is the rule, and its button is the box lines; the statement with no cell that a step concludes, or a goal of the view, is the goal, and its button is the frame around the board. Each draws the codes of its state in its lines, and each puts the focus on its claim when pressed.
+- **The focus.** The cell in focus has a 2 px ring in `--focus` inside its edge; the rule in focus draws its lines in `--focus`, and the goal in focus has the ring outside its frame. With an accepted claim in focus, the probe of setting it aside gives a notched corner to each cell that would stop being accepted, and the line under the board counts them, so a printed cell in focus shows the region of the board that rests on it. A 2 px bar in `--ink` marks the cell of the action at the position.
+- **Motion.** Each change of state is a transition of `--enter`, eased out, or an exit of `--leave`, eased in: a line is drawn from its premise to its digit when it enters, a digit moves into or out of its keypad, dots fade as the cells around them are accepted, and the marks of a change ring the digits that it accepts or stops accepting. Under `prefers-reduced-motion` the lines appear whole and every transition is instant.
+- **Size.** The board is 52 points to a cell inside a frame of 10 points, 488 points across for nine cells, and in a window narrower than 720 pixels it is drawn at 0.8 of that size. Every digit, the rule, and the goal are buttons, so the keyboard reaches each of them.
 
 ## A served store
 
@@ -188,7 +206,7 @@ The tests of `machines-tests/tests/wui.rs` read the built program through `praxi
 | Test | Asserts |
 |---|---|
 | `the_scene_of_each_example_store_draws_at_three_positions_in_both_orders` | The scene of each example store at the first, a middle, and the last position, in both orders, with every control |
-| `a_view_is_offered_only_where_it_applies_and_the_hood_is_under_every_store` | The grid for the Sudoku alone, the hood under it with the same position and focus, and a query's answer with its marks on the timeline |
+| `a_view_is_offered_only_where_it_applies_and_the_hood_is_under_every_store` | The deduction for the Sudoku, and no view of its own for a store with no cells, the hood under the Sudoku with the same position and focus, and a query's answer with its marks on the timeline |
 | `the_marks_of_a_change_of_position_are_the_diff_of_the_core` | The marks between two positions, against the lines of `praxis diff` |
 | `a_probe_is_the_marks_of_the_change_made` | Each probe, against the marks of the scene that its control leads to |
 | `an_address_round_trips_through_the_scene` | An address, whatever the order of its parts |
@@ -201,6 +219,9 @@ The tests of `machines-tests/tests/wui.rs` read the built program through `praxi
 | `a_view_file_with_names_reads_as_the_same_view_as_without_them` | For each example store, the view file names each machine and each key, and `praxis query` and the hood's states read the same with the names cut from the file |
 | `the_focus_pane_of_a_derived_claim_says_why_by_the_text_of_its_premises` | The pane of a deduced cell of the Sudoku lists the premises of its step by their text, with the machine and the key of the step by name, and the pane of a printed cell names the machine that proved it and the key that signed |
 | `no_text_of_a_scene_outside_the_hood_shows_a_hash` | Each example store at its end, at its first action, with a claim in focus, and with a claim in focus under the hood: no text outside the hood shows 8 or 64 hexadecimal digits; a scene outside the hood shows no number of a claim in any text or title, and no hash in any title; under the hood each claim of the rows set aside and of the goals keeps its number; and the pane outside the hood shows no number of a claim and no exit |
+| `the_deduction_draws_each_beat_of_a_deduction_and_the_board_at_each_end` | The Sudoku at its first action, after its printed cells, at the `claim` of its first deduced cell, the `claim` of the step, and the `sign` of the step, and at the end: the dots of every open cell, the hollow digit, the opened cell with a line from each premise in its row, column, or box, faint and then live, and at the end the 81 cells as the premises of the goal; no text or title of the board names a claim by its number or shows a hash |
+| `the_premises_that_the_deduction_draws_for_a_cell_in_focus_are_those_of_its_step` | For the first, a middle, and the last deduced cell of each puzzle in focus, the claims that the board marks as premises are the premises of the step that concludes the cell, each premise in its row, column, or box has a line, and the cell opens into its digits |
+| `the_deduction_applies_to_both_puzzles_by_their_vocabulary_and_draws_each` | Both puzzles open on the deduction, with 81 cells and 81 digits; after their printed cells, 34 and 26 digits are accepted, and every other cell shows its dots |
 | `the_sheets_meet_the_figures_of_their_rules_and_docs_37_records_them` | The program `colour` on `src/wui/tokens.css` and every sheet of the application, and the tables of [Colour and motion](37-colour-and-motion.md#the-applications-palette) against its output |
 | `an_entrance_is_eased_out_and_longer_than_an_exit_and_reduced_motion_stops_each_transition` | The durations and easings of the served sheet's entrance and exit, and its rule for `prefers-reduced-motion` |
 

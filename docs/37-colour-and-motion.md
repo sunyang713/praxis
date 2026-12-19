@@ -111,7 +111,7 @@ The program `colour`, `colour/src/main.rs`, computes every figure of this sectio
 `colour` takes the WCAG 2 ratio from `Wcag21RelativeContrast` of palette 0.7.7, a Rust library for colour [30], and computes each figure from the colour rounded to 8 bits in each sRGB channel, the colour that an sRGB display shows. The APCA Lc follows the constants of APCA-W3 0.0.98G-4g, and a negative Lc is light text on a dark ground [29]. Each simulation of colour-vision deficiency applies the matrix of Machado, Oliveira and Fernandes for severity 1 to linear sRGB [28], greyscale draws each colour as the grey of its relative luminance, and the distance between two colours is their Euclidean distance in Oklab. The test `the_sheets_meet_the_figures_of_their_rules_and_docs_37_records_them` runs `colour` on `src/wui/tokens.css`, `scene/src/app.css` and each sheet of `scene/src/views/`, and fails when `colour` fails or when this page does not hold the tables that `colour` prints. From the repository's root, after `make`, the command
 
 ```sh
-target/release/colour src/wui/tokens.css scene/src/app.css scene/src/views/grid.css
+target/release/colour src/wui/tokens.css scene/src/app.css scene/src/views/deduction.css
 ```
 
 prints the four tables below: each token in each theme, with the sRGB colour that it draws; the WCAG 2 ratio and the APCA Lc of each pair, with the least figure of the role of the pair's first token; the closest pair of the tokens that tell a state under each vision, with their distance in Oklab; and each hue, with its v′ in the two dark themes.
@@ -176,21 +176,23 @@ The states share hues as follows:
 - **Neutral, no hue:** accepted, derived, not yet accepted and set aside. The outline is `--ink` for an accepted or derived claim and `--faint` for a claim not yet accepted or set aside, and a set-aside claim's text is `--muted`, so lightness follows the order of acceptance, as rule 24 requires. Only shape separates accepted from derived.
 - **Amber, `--mixed` and `--tint`:** contested alone.
 - **Vermilion, `--no`:** a contradiction alone.
-- **Blue, `--focus`:** the focus, and the pointer over a claim of the hood, alone.
+- **Blue, `--focus`:** the focus, the keyboard's focus on a button of the deduction, and the pointer over a claim of the hood, alone.
 
-Each state has a code in shape, the same on the hood and the grid where the grid draws the state:
+Each state has a code in shape, the same on the hood and the deduction where the deduction draws the state:
 
-| State | The hood | The grid |
+| State | The hood | The deduction |
 |---|---|---|
 | Accepted | A 1 px outline in `--ink`, and the glyph ✓ | A bold digit |
-| Derived | The outline of an accepted claim with its left side 4 px wide, and the glyph ✓ | A digit of regular weight |
+| Derived | The outline of an accepted claim with its left side 4 px wide, and the glyph ✓ | A digit of regular weight, with a 2 px bar in `--muted` at its cell's left as tall as its depth |
 | Not yet accepted | A 1 px dashed outline in `--faint`, and the glyph ○ | A digit of regular weight drawn as an outline in `--ink` |
 | Set aside | A 1 px dashed outline in `--faint` 3 px outside the box, the text in `--muted`, and the glyph ⊖ | A digit drawn as an outline in `--muted` and struck through |
 | Contested | A 2 px dashed outline in `--mixed`, the left half of the box filled with `--tint`, and the glyph ± | A 2 px dashed box in `--mixed`, with its left half filled with `--tint` |
 | Contradiction | A 2 px outline in `--no`, and the glyph ⊥ in `--no` | A digit in `--no` inside a 2 px box in `--no` |
-| Focus | A 2 px ring in `--focus` 6 px outside the box; the box keeps every code of its state | No mark; the pane shows the claim |
+| Focus | A 2 px ring in `--focus` 6 px outside the box; the box keeps every code of its state | A 2 px ring in `--focus` inside the cell's edge, the rule's lines in `--focus`, or a 2 px ring in `--focus` 3 px outside the goal's frame; the digit keeps every code of its state |
 
 A NOT draws a second line 3 px inside its outline, in the outline's style and colour. With a claim in focus, each claim that is neither on its provenance nor one level away draws its text, its glyph and a neutral outline in `--faint`, and keeps its line styles, an outline in `--no` or `--mixed`, the glyph ⊥ and the tint. A line of the hood is `--ink` and 1.5 px wide when its rule supports its conclusion and `--faint` and 1 px wide when it does not; with a claim in focus, each line of the provenance is `--ink` and 2 px wide, and the rest are `--faint`. Each outline of a state is a border of the box's `::before`, and each ring is an outline, so forced colours keep both.
+
+The deduction draws the reasoning of its subject with marks that state no claim's state: a 1.5 px ring in `--ink` around each premise, dashed for a premise beyond the cell's row, column, and box; a line from a premise to the digit that it rules out, `--faint` and 1 px while the step does not support its conclusion and `--ink` and 1.5 px when it does, as a line of the hood; the cell's other digits in `--muted`, struck through in `--ink`, solid where a premise in the cell's row, column, or box holds the digit and dotted where none does; a 5 px dot in `--muted` for each digit that an open cell's row, column, and box leave; a notched corner in `--ink` on each cell that would stop being accepted if the focus were set aside; and a 2 px bar in `--ink` over the cell of the action at the position. The rule's box lines and the goal's frame draw the codes of their states: solid in `--ink` when accepted, dashed in `--faint` when not yet accepted, dotted in `--faint` when set aside, dashed in `--mixed` when contested, and in `--no` in a contradiction.
 
 Three codes tell what failed, and none is a hue:
 
@@ -210,7 +212,7 @@ Changes over time add no hue. An item that enters fades in, and an item that lea
 | Entered a contradiction | `entered-contradiction` | A ring in `--no`, faded out over 250 ms | The contradiction's mark | The same fade |
 | Left a contradiction | `left-contradiction` | A ring in `--ink`, faded out over 250 ms | The mark of the new state | The same fade |
 
-A change of an outline's or a text's colour, such as an outline that turns from `--faint` to `--ink`, takes 250 ms, eased out. Under `prefers-reduced-motion: reduce`, the renderer adds and removes each item at once and the sheet stops every transition, so each change of state is instant; each ring of a mark still fades, a cross-fade that moves nothing, as rule 29 allows. No motion repeats, an unacknowledged contradiction's included.
+A change of an outline's or a text's colour, such as an outline that turns from `--faint` to `--ink`, takes 250 ms, eased out. A line of the deduction is drawn from its premise to its digit over `--enter`, eased out, when it enters, and a digit that opens into its keypad moves and shrinks to its place over `--enter`; under `prefers-reduced-motion: reduce`, the line appears whole and the digit moves at once. Under `prefers-reduced-motion: reduce`, the renderer adds and removes each item at once and the sheet stops every transition, so each change of state is instant; each ring of a mark still fades, a cross-fade that moves nothing, as rule 29 allows. No motion repeats, an unacknowledged contradiction's included.
 
 ## Where the two traditions disagree
 
@@ -224,12 +226,12 @@ The two traditions are mission-critical guidance, such as FAA-HF-STD-010A, NASA-
 
 ## The web interface today
 
-[The web interface](23-web-interface.md) draws every colour with a token of [the application's palette](#the-applications-palette). Its page includes `src/wui/tokens.css` and two sheets: `scene/src/app.css`, which draws the shell, the hood, the controls and the timeline, and `scene/src/views/grid.css`, which draws the grid. Every pair of a token and a ground in those sheets meets the figure of its role in each of the four themes, by the tables above, and the states, the marks and the motion are those of the section above. Under `forced-colors: active` the operating system's colours replace the tokens and the system removes each `box-shadow` and gradient [27]; each state keeps its outline or border, its line style and width and its glyph, the grid keeps its weights, strikes and boxes, and the grid's hollow digit stays hollow in the system's colours.
+[The web interface](23-web-interface.md) draws every colour with a token of [the application's palette](#the-applications-palette). Its page includes `src/wui/tokens.css` and two sheets: `scene/src/app.css`, which draws the shell, the hood, the controls and the timeline, and `scene/src/views/deduction.css`, which draws the deduction. Every pair of a token and a ground in those sheets meets the figure of its role in each of the four themes, by the tables above, and the states, the marks and the motion are those of the section above. Under `forced-colors: active` the operating system's colours replace the tokens and the system removes each `box-shadow` and gradient [27]; each state keeps its outline or border, its line style and width and its glyph, the deduction keeps its weights, strikes, boxes, rings and lines, and its hollow digit stays hollow in the system's colours.
 
 The application differs from the rules in the following facts.
 
 - Rule 9: a claim in a contradiction that has the focus draws its outline in `--no` inside a ring in `--focus`, so red and blue lie side by side, on a dark ground in the dark themes.
-- Rule 12: the grid draws a digit not yet accepted as a crisp outline, not a dashed one; its hollow is its code.
+- Rule 12: the deduction draws a digit not yet accepted as a crisp outline, not a dashed one; its hollow is its code.
 - Rules 15 and 17: `colour` simulates and greys the tokens, not a screen. No greyscale rendering and no simulation of a screen of the application was made, and no browser drew the application for this page.
 - Rule 19: the application takes its theme from `prefers-color-scheme`, which the operating system sets, and not from the ambient light.
 - Rule 21: under forced colours, the half fill of a contested claim, the dimming by the focus, the edges of the controls, the underline of a toggle that is on, and the underline of a digit under the pointer are not drawn; a contested claim is then told from a claim not yet accepted by its 2 px outline and its glyph ±. `colour` checks the sheets rule by rule, and no browser in forced colours drew them.
