@@ -49,7 +49,7 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
          raw words, which sets words=raw in the address, reads it in the words of this manual. \
          The position in the log is a slider from the first action to the last, a step back, a \
          step forward, and play, and the address names it as at=N: every view shows the store \
-         as it was after action N, and play advances N. A click on a claim puts the \
+         as it was after action N, and play, a step, and the slider change the page in place, play at about 8 actions a second. A click on a claim puts the \
          focus on that claim and keeps the view: the pane at the right of the page shows \
          the claim in focus in full, with its state, the claims linked to it, its machines, and \
          its history, and the page's address names the claim as focus=NAME. A choice of another \
@@ -86,7 +86,7 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
          replaces a DIR that an earlier run wrote. A store with a view of its own is written in \
          that view's words, and in the raw words in the folder raw of its folder. The written pages name \
          each store by its folder's name, have no search box and no levels, change no trust, and \
-         step through the log on the graph alone, which is written at each action. With \
+         step through the log on the graph and on the store's first view, which are written at each action. With \
          --view, a page whose address names no named view uses the one named: a NAME is a named \
          view, and a FILE, written with a /, is a file of the lines machine HASH, key ID, \
          aside ID, goal ID, and order HASH. One --view applies to every store, and one --view \

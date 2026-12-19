@@ -77,6 +77,13 @@ pub struct Still {
     pub shelf: String,
     pub shift: String,
     pub first: String,
+    pub positions: Positions,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Positions {
+    Each,
+    End,
 }
 
 #[derive(Clone)]
@@ -168,7 +175,8 @@ pub fn placed(target: &str, first: &str) -> (String, Vec<String>) {
     let term = asked(target, "q")
         .filter(|term| path == "/" && view == "list" && !term.trim().is_empty());
     let at = asked(target, "at").filter(|at| {
-        (own || (path == "/" && view == "graph")) && at.bytes().all(|byte| byte.is_ascii_digit())
+        (own || (path == "/" && (view == "graph" || (view == first && term.is_none()))))
+            && at.bytes().all(|byte| byte.is_ascii_digit())
     });
     let shifted: Vec<(&str, String)> = moved(target, &SHIFTS)
         .into_iter()
@@ -207,15 +215,35 @@ pub fn placed(target: &str, first: &str) -> (String, Vec<String>) {
     (request, folders)
 }
 
+pub fn positions(target: &str, first: &str) -> Positions {
+    let view = asked(target, "view")
+        .filter(|view| !view.is_empty())
+        .unwrap_or_else(|| first.to_owned());
+    if target.split_once('?').map_or(target, |(path, _)| path) == "/"
+        && (view == "graph" || view == first)
+        && moved(target, &SHIFTS).is_empty()
+        && moved(target, &ROOTS).is_empty()
+        && asked(target, "q").is_none_or(|term| term.trim().is_empty())
+    {
+        Positions::Each
+    } else {
+        Positions::End
+    }
+}
+
+pub fn written(target: &str) -> String {
+    use_context::<Up>()
+        .map(|up| up.0)
+        .into_iter()
+        .chain(filed(target).1.iter().map(|folder| format!("{folder}/")))
+        .collect()
+}
+
 pub fn to(target: String) -> String {
     match (use_context::<Still>(), target.starts_with('/')) {
         (Some(still), true) => {
-            let (request, folders) = filed(&target);
-            let path: String = use_context::<Up>()
-                .map(|up| up.0)
-                .into_iter()
-                .chain(folders.iter().map(|folder| format!("{folder}/")))
-                .collect();
+            let (request, _) = filed(&target);
+            let path = written(&target);
             let focus = asked(&target, "focus").map(|focus| super::encode(&focus));
             let room = shift(&request);
             std::iter::once(request)

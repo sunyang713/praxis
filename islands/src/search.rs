@@ -21,12 +21,18 @@ struct Found {
 }
 
 async fn suggested(text: &str, kept: &str) -> Result<Found, JsValue> {
-    let response: Response = JsFuture::from(window().fetch_with_str(&format!(
-        "/?q={}{kept}",
-        String::from(js_sys::encode_uri_component(text)),
-    )))
-    .await?
-    .dyn_into()?;
+    let here = web_sys::Url::new(&window().location().href()?)?;
+    let asked = web_sys::Url::new_with_base(
+        &format!("/?q={}{kept}", String::from(js_sys::encode_uri_component(text))),
+        &here.href(),
+    )?;
+    match here.search_params().get("at") {
+        Some(at) => asked.search_params().set("at", &at),
+        None => asked.search_params().delete("at"),
+    }
+    let response: Response = JsFuture::from(window().fetch_with_str(&asked.href()))
+        .await?
+        .dyn_into()?;
     let html = if response.ok() {
         JsFuture::from(response.text()?).await
     } else {

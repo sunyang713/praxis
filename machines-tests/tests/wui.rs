@@ -792,7 +792,7 @@ fn a_store_without_a_view_of_its_own_has_the_six_views_the_raw_words_and_every_c
     let first = shown("/");
     assert!(
         first.contains("The claims without premises that the named view does not set aside")
-            && first.contains(r#"class="words on""#)
+            && first.contains(r#"class="wording on""#)
             && views
                 .iter()
                 .all(|view| first.contains(&format!(r#"href="/?view={view}&amp;named=default""#))),
@@ -1043,7 +1043,7 @@ fn the_picnic_is_read_by_the_views_that_every_store_has() {
     });
     let first = shown("/");
     assert!(
-        first.contains(r#"class="words on""#)
+        first.contains(r#"class="wording on""#)
             && first.contains(r#"href="/?view=board&amp;named=view""#)
             && !first.contains("checklist"),
         "the picnic opens in the list, in the raw words, with no view of its own: {first}"
@@ -2525,7 +2525,7 @@ fn the_schools_are_read_by_the_views_that_every_store_has_under_each_trust() {
     );
     let first = stored(&made, "schools", "/");
     assert!(
-        first.contains(r#"class="words on""#)
+        first.contains(r#"class="wording on""#)
             && first.contains(r#"class="menu trustbox""#)
             && first.contains(&format!("drop=machine%3A{libertarian}")),
         "the schools open in the list, in the raw words, and the control of the trust drops each machine: {first}"
@@ -2901,6 +2901,7 @@ fn the_timeline_shows_each_composer_of_the_music_by_its_own_marks() {
         .filter(|file| {
             file.ends_with("index.html")
                 && !file.starts_with(theme.join("raw"))
+                && !file.starts_with(theme.join("at"))
                 && read(file).contains(r#"<section class="timeline">"#)
         })
         .filter_map(|file| file.parent().map(Path::to_path_buf))
@@ -2943,7 +2944,7 @@ fn the_timeline_shows_each_composer_of_the_music_by_its_own_marks() {
                 of(&[17]),
             ),
             compared(
-                "the written pages of timeline, each linked from the timeline in the view's file or from the pane of a composer, and the control at each change that returns to its composer's page",
+                "the written pages of timeline at the log's end, each linked from the timeline in the view's file or from the pane of a composer, and the control at each change that returns to its composer's page",
                 (
                     pages.len(),
                     pages == reached,
@@ -3210,6 +3211,7 @@ fn the_board_shows_each_design_of_the_drone_by_its_own_marks() {
         .filter(|file| {
             file.ends_with("index.html")
                 && !file.starts_with(theme.join("raw"))
+                && !file.starts_with(theme.join("at"))
                 && read(file).contains(r#"<section class="design">"#)
         })
         .filter_map(|file| file.parent().map(Path::to_path_buf))
@@ -3272,7 +3274,7 @@ fn the_board_shows_each_design_of_the_drone_by_its_own_marks() {
                 .collect::<Vec<(String, String)>>(),
             ),
             compared(
-                "the written pages of board, each reached by the controls from the board of the view's file, and the folder of the panes of each",
+                "the written pages of board at the log's end, each reached by the controls from the board of the view's file, and the folder of the panes of each",
                 (pages.len(), reached == pages, paned),
                 (32, true, BTreeSet::from([theme.join("pane")])),
             ),
@@ -4032,10 +4034,48 @@ fn praxis_wui_site_writes_for_each_store_only_the_views_that_apply() {
                     && index.contains(r#"class="scrub""#)
                     && index.contains(r#"class="menu trustbox""#)
                     && index.contains(r#"class="menu asides""#)
-                    && index.contains(r#"class="menu goals""#)
-                    && !index.contains("at/1/")
-                    && read(folder.join("graph").join("index.html")).contains("at/1/"),
-                "{store}: a written page has the menu of stores and the shared controls, no radio button, and steps through the log on the graph alone: {index}"
+                    && index.contains(r#"class="menu goals""#),
+                "{store}: a written page has the menu of stores and the shared controls, and no radio button: {index}"
+            );
+            let total = placed_at(&index).map_or(0, |(_, total)| total);
+            let unstepped: Vec<String> = shelves
+                .iter()
+                .flat_map(|shelf| {
+                    steps(shelf, total)
+                        .into_iter()
+                        .chain(steps(&shelf.join("graph"), total))
+                        .chain(
+                            every
+                                .iter()
+                                .filter(|view| {
+                                    **view != "graph" && (first.is_some() || **view != "list")
+                                })
+                                .filter_map(|view| {
+                                    let page = shelf.join(view);
+                                    let written = read(page.join("index.html"));
+                                    let scrub = scrubbed(&written);
+                                    let home = linked(scrub, "href=")
+                                        .and_then(|href| canonical(&page.join(href)))
+                                        .is_some_and(|got| Some(got) == canonical(shelf));
+                                    (!scrub.contains("written at the end")
+                                        || scrub.contains(r#"type="range""#)
+                                        || !home)
+                                        .then(|| {
+                                            format!(
+                                                "{} does not say that it is written at the end and lead to the first view: {scrub}",
+                                                page.display()
+                                            )
+                                        })
+                                })
+                                .collect::<Vec<String>>(),
+                        )
+                        .collect::<Vec<String>>()
+                })
+                .collect();
+            assert!(
+                total > 1 && unstepped.is_empty(),
+                "{store}: the written first view and the written graph step through each of the {total} actions, and every other view is written at the end and leads to the first view:\n{}",
+                unstepped.join("\n")
             );
             match first {
                 Some(view) => assert!(
@@ -4044,11 +4084,11 @@ fn praxis_wui_site_writes_for_each_store_only_the_views_that_apply() {
                         .zip(index.find(">list</a>"))
                         .is_some_and(|(own, list)| own < list)
                         && index.contains(r#"href="raw/""#)
-                        && read(folder.join("raw").join("index.html")).contains(r#"class="words on""#),
+                        && read(folder.join("raw").join("index.html")).contains(r#"class="wording on""#),
                     "{store}: the view {view} is first in the row and is the store's first page, and the link raw words leads to the same view in the raw words: {index}"
                 ),
                 None => assert!(
-                    index.contains(r#"class="words on""#) && index.contains(r#"class="listing""#),
+                    index.contains(r#"class="wording on""#) && index.contains(r#"class="listing""#),
                     "{store}: a store with no view of its own opens in the list, in the raw words: {index}"
                 ),
             }
@@ -4056,22 +4096,390 @@ fn praxis_wui_site_writes_for_each_store_only_the_views_that_apply() {
         })
         .collect();
     let stated: [(&str, usize); 11] = [
-        ("constitution", 413),
-        ("decision", 103),
-        ("dinner", 86),
-        ("drone", 270),
-        ("fleet", 75),
-        ("music", 1_112),
-        ("picnic", 128),
-        ("schools", 101),
-        ("sudoku", 1_481),
-        ("tracker", 98),
-        ("weather", 370),
+        ("constitution", 559),
+        ("decision", 138),
+        ("dinner", 121),
+        ("drone", 346),
+        ("fleet", 100),
+        ("music", 1_266),
+        ("picnic", 173),
+        ("schools", 139),
+        ("sudoku", 1_915),
+        ("tracker", 131),
+        ("weather", 490),
     ];
     assert_eq!(
         counts,
         stated.to_vec(),
         "each store's written pages number what docs/23 states"
+    );
+}
+
+fn placed_at(page: &str) -> Option<(usize, usize)> {
+    page.split_once(r#"<span class="at">"#)
+        .and_then(|(_, rest)| rest.split_once("</span>"))
+        .and_then(|(at, _)| at.split_once(" / "))
+        .and_then(|(at, total)| Some((at.parse().ok()?, total.parse().ok()?)))
+}
+
+fn scrubbed(page: &str) -> &str {
+    page.find(r#"class="scrub""#)
+        .and_then(|at| page.get(..at))
+        .and_then(|before| before.rfind('<'))
+        .and_then(|start| page.get(start..))
+        .and_then(|rest| rest.split_once("</nav>"))
+        .map_or("", |(scrub, _)| scrub)
+}
+
+fn linked<'a>(fragment: &'a str, mark: &str) -> Option<&'a str> {
+    anchors(fragment)
+        .find(|attributes| attributes.contains(mark))
+        .and_then(|attributes| attributes.split_once(r#"href=""#))
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .map(|(href, _)| href)
+}
+
+fn canonical(path: &Path) -> Option<PathBuf> {
+    std::fs::canonicalize(path).ok()
+}
+
+fn steps(folder: &Path, total: usize) -> Vec<String> {
+    let at = |n: usize| folder.join("at").join(n.to_string());
+    std::iter::once((folder.to_path_buf(), total))
+        .chain((1..=total).map(|n| (at(n), n)))
+        .flat_map(|(page, n)| {
+            let written = std::fs::read_to_string(page.join("index.html")).unwrap_or_default();
+            let scrub = scrubbed(&written);
+            let leads = |mark: &str, to: usize| {
+                linked(scrub, mark)
+                    .and_then(|href| canonical(&page.join(href)))
+                    .is_some_and(|got| Some(got) == canonical(&at(to)))
+            };
+            let positions = scrub
+                .split_once(r#"data-at=""#)
+                .and_then(|(_, rest)| rest.split_once('"'))
+                .map_or("", |(positions, _)| positions);
+            [
+                ("names its position", placed_at(&written) == Some((n, total))),
+                (
+                    "names the folder of the positions",
+                    !positions.is_empty()
+                        && canonical(&page.join(positions))
+                            .is_some_and(|got| Some(got) == canonical(&folder.join("at"))),
+                ),
+                (
+                    "leads back to the action before",
+                    n == 1 || leads(r#"data-step="-1""#, n - 1),
+                ),
+                (
+                    "leads on to the action after",
+                    n == total || leads(r#"data-step="1""#, n + 1),
+                ),
+                (
+                    "plays from the action after, or from the first at the last",
+                    leads(r#"class="play""#, if n < total { n + 1 } else { 1 }),
+                ),
+            ]
+            .into_iter()
+            .filter(|(_, held)| !held)
+            .map(|(what, _)| format!("{}: the page does not hold that it {what}", page.display()))
+            .collect::<Vec<String>>()
+        })
+        .collect()
+}
+
+fn classes(fragment: &str) -> BTreeSet<String> {
+    fragment
+        .split(r#"class=""#)
+        .skip(1)
+        .filter_map(|rest| rest.split_once('"'))
+        .flat_map(|(names, _)| {
+            names
+                .split_whitespace()
+                .map(str::to_owned)
+                .collect::<Vec<String>>()
+        })
+        .collect()
+}
+
+fn selected(selector: &str) -> BTreeSet<String> {
+    selector
+        .split('.')
+        .skip(1)
+        .map(|rest| {
+            rest.chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+                .collect::<String>()
+        })
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+fn rules(sheet: &str) -> Vec<(String, String)> {
+    sheet.split_once('{').map_or_else(Vec::new, |(prelude, rest)| {
+        let prelude = prelude
+            .trim_start_matches(|c: char| c == '}' || c.is_whitespace())
+            .trim();
+        match (prelude.starts_with("@media"), rest.split_once('}')) {
+            (true, _) => rules(rest),
+            (false, Some((body, after))) => {
+                std::iter::once((prelude.to_owned(), body.trim().to_owned()))
+                    .chain(rules(after))
+                    .collect()
+            }
+            (false, None) => Vec::new(),
+        }
+    })
+}
+
+fn sheeted(page: &str) -> Vec<(String, String, String)> {
+    page.split("<style")
+        .skip(1)
+        .filter_map(|rest| rest.split_once('>'))
+        .filter_map(|(attributes, rest)| {
+            rest.split_once("</style>")
+                .map(|(sheet, _)| (attributes, rules(sheet)))
+        })
+        .flat_map(|(attributes, rules)| {
+            rules
+                .into_iter()
+                .flat_map(|(prelude, body)| {
+                    prelude
+                        .split(',')
+                        .map(|selector| {
+                            (
+                                attributes.trim().to_owned(),
+                                selector.trim().to_owned(),
+                                body.clone(),
+                            )
+                        })
+                        .collect::<Vec<(String, String, String)>>()
+                })
+                .collect::<Vec<(String, String, String)>>()
+        })
+        .collect()
+}
+
+#[test]
+fn the_top_of_a_page_lays_its_parts_in_two_rows_and_no_sheet_lays_one_over_another() {
+    let made = scratch("praxis-wui-top", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let differ: Vec<String> = ["sudoku", "weather", "constitution", "music", "drone", "dinner"]
+        .iter()
+        .flat_map(|store| {
+            let page = stored(&made, store, "/?focus=px-1");
+            let header = page
+                .split_once("<header>")
+                .and_then(|(_, rest)| rest.split_once("</header>"))
+                .map_or("", |(header, _)| header);
+            let named = classes(header);
+            let around: BTreeSet<String> = page
+                .split_once("<body")
+                .and_then(|(_, rest)| rest.split_once('>'))
+                .map_or_else(BTreeSet::new, |(body, _)| classes(body))
+                .union(&named)
+                .cloned()
+                .collect();
+            let reaches = |selector: &str, within: &BTreeSet<String>| {
+                let wanted = selected(selector);
+                selector.starts_with("header") || (!wanted.is_empty() && wanted.is_subset(within))
+            };
+            let misplaced = |body: &str| {
+                body.split(';')
+                    .filter_map(|declaration| declaration.split_once(':'))
+                    .any(|(property, value)| {
+                        let (property, value) = (property.trim(), value.trim());
+                        (property == "position" && ["absolute", "fixed"].contains(&value))
+                            || (property.starts_with("margin")
+                                && (value.contains("calc(-")
+                                    || value.split_whitespace().any(|word| {
+                                        word.starts_with('-') && !word.starts_with("--")
+                                    })))
+                    })
+            };
+            let sheets = sheeted(&page);
+            let own: Vec<(String, String)> = sheets
+                .iter()
+                .filter(|(attributes, ..)| !attributes.contains(r#"class="theme""#))
+                .map(|(_, selector, body)| (selector.clone(), body.clone()))
+                .collect();
+            let placed = own
+                .iter()
+                .filter(|(selector, body)| {
+                    let wanted = selected(selector);
+                    reaches(selector.as_str(), &named)
+                        && !wanted.contains("drop")
+                        && !wanted.contains("found")
+                        && misplaced(body.as_str())
+                })
+                .map(|(selector, body)| {
+                    format!(
+                        "{store}: {selector} {{ {body} }} places a part of the top of the page by an absolute position or a negative margin"
+                    )
+                })
+                .collect::<Vec<String>>();
+            let reached = sheets
+                .iter()
+                .filter(|(attributes, selector, _)| {
+                    attributes.contains(r#"class="theme""#) && reaches(selector.as_str(), &around)
+                })
+                .map(|(_, selector, _)| {
+                    format!("{store}: the view's sheet reaches the top of the page by {selector}")
+                })
+                .collect::<Vec<String>>();
+            let declared = |selector: &str| -> BTreeSet<String> {
+                own.iter()
+                    .filter(|(named, _)| named == selector)
+                    .flat_map(|(_, body)| {
+                        body.split(';')
+                            .map(|declaration| declaration.trim().to_owned())
+                            .filter(|declaration| !declaration.is_empty())
+                            .collect::<Vec<String>>()
+                    })
+                    .collect()
+            };
+            let sized = [
+                (".scrub input", "flex: 1 1 0"),
+                (".scrub input", "min-width: calc(8 * var(--u))"),
+                (".bar > .scrub", "min-width: min-content"),
+                (".scrub > *", "flex: 0 0 auto"),
+                (".scrub .at", "min-width: 9ch"),
+                (".bar.controls", "flex-wrap: wrap"),
+            ]
+            .into_iter()
+            .filter(|&(selector, declaration)| !declared(selector).contains(declaration))
+            .map(|(selector, declaration)| {
+                format!("{store}: the web UI's sheet does not declare {declaration} for {selector}")
+            })
+            .collect::<Vec<String>>();
+            let rows: Vec<&str> = header.split(r#"<div class="bar"#).skip(1).collect();
+            let ordered = |row: &str, parts: &[&str]| {
+                parts
+                    .iter()
+                    .map(|part| row.find(part))
+                    .collect::<Option<Vec<usize>>>()
+                    .is_some_and(|found| found.windows(2).all(|pair| pair[0] < pair[1]))
+            };
+            let laid = (rows.len() != 2
+                || !rows[1].starts_with(r#" controls">"#)
+                || !ordered(
+                    rows[0],
+                    &[
+                        r#"class="brand""#,
+                        r#"class="menu stores""#,
+                        r#"class="views""#,
+                        r#"class="wording"#,
+                    ],
+                )
+                || !ordered(
+                    rows[1],
+                    &[
+                        r#"class="scrub""#,
+                        r#"class="menu trustbox""#,
+                        r#"class="held""#,
+                        r#"class="search""#,
+                    ],
+                ))
+            .then(|| {
+                format!(
+                    "{store}: the top of the page is not the name, the stores, the views, and the words on one row, and the position, the trust, the claims set aside and the goals, and the search on a second: {header}"
+                )
+            });
+            placed
+                .into_iter()
+                .chain(reached)
+                .chain(sized)
+                .chain(laid)
+                .collect::<Vec<String>>()
+        })
+        .collect();
+    assert!(
+        differ.is_empty(),
+        "the top of a page is two rows of its parts, each part beside the next and none placed over another, the slider at least 160 points wide, and no view's sheet reaches it:\n{}",
+        differ.join("\n")
+    );
+}
+
+#[test]
+fn each_view_of_each_example_store_shows_the_store_after_the_actions_that_its_address_names() {
+    let made = scratch("praxis-wui-positions", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let own = [
+        ("constitution", "text"),
+        ("drone", "design"),
+        ("music", "timeline"),
+        ("sudoku", "grid"),
+        ("weather", "maps"),
+    ];
+    let stores: Vec<String> = std::fs::read_dir("../examples")
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().is_dir())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect::<BTreeSet<String>>()
+        .into_iter()
+        .collect();
+    let differ: Vec<String> = stores
+        .iter()
+        .flat_map(|store| {
+            let total = placed_at(&stored(&made, store, "/")).map_or(0, |(_, total)| total);
+            let views: Vec<&str> = own
+                .iter()
+                .filter(|(named, _)| named == store)
+                .map(|(_, view)| *view)
+                .chain(["list", "sources", "graph", "board", "breakdown", "levels"])
+                .collect();
+            [1, total / 2, total]
+                .into_iter()
+                .filter(|at| *at > 0)
+                .collect::<BTreeSet<usize>>()
+                .into_iter()
+                .flat_map(|at| {
+                    let written = itemized(&stored(&made, store, &format!("/?q=*&at={at}")));
+                    let first = (at == 1 && written != BTreeSet::from([1])).then(|| {
+                        format!(
+                            "{store}: the list of every claim after the first action holds {written:?}, and the first action writes px-1 alone"
+                        )
+                    });
+                    first
+                        .into_iter()
+                        .chain(
+                            views
+                                .iter()
+                                .filter_map(|view| {
+                                    let page =
+                                        stored(&made, store, &format!("/?view={view}&at={at}"));
+                                    let drawn = page
+                                        .split_once(r#"<div class="drawing">"#)
+                                        .and_then(|(_, rest)| rest.split_once(r#"class="inspector""#))
+                                        .map_or("", |(drawn, _)| drawn);
+                                    let beyond: BTreeSet<u32> =
+                                        focused(drawn).difference(&written).copied().collect();
+                                    let shown = match *view {
+                                        "graph" => page.contains(&format!(" {at} of {total}</h3>")),
+                                        _ => beyond.is_empty(),
+                                    };
+                                    (placed_at(&page) != Some((at, total))
+                                        || !page.contains(&format!(r#"max="{total}" value="{at}""#))
+                                        || !shown)
+                                        .then(|| {
+                                            format!(
+                                                "{store}, the view {view} at at={at} of {total}: the position {:?}, and the claims drawn that the first {at} actions do not write {beyond:?}",
+                                                placed_at(&page)
+                                            )
+                                        })
+                                })
+                                .collect::<Vec<String>>(),
+                        )
+                        .collect::<Vec<String>>()
+                })
+                .collect::<Vec<String>>()
+        })
+        .collect();
+    assert!(
+        differ.is_empty(),
+        "each view of each example store, at an address with at=N, shows the store after N actions, with the slider and the text of the position at N:\n{}",
+        differ.join("\n")
     );
 }
 

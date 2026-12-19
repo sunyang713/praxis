@@ -36,8 +36,8 @@ fn clicked(state: State, event: &MouseEvent) -> Done {
         .and_then(|to| to.search_params().get("at"));
     match (
         plain(event),
-        closest(event, ".scrub .play").filter(|_| live),
-        closest(event, ".scrub [data-step]").filter(|_| live),
+        closest(event, ".scrub .play"),
+        closest(event, ".scrub [data-step]"),
         closest(event, ".tile"),
         moment,
     ) {
@@ -78,8 +78,8 @@ fn keyed(state: State, event: &KeyboardEvent) -> Done {
             .collect())
     };
     match (at_body(event), event.key().as_str()) {
-        (Some(_), "ArrowLeft") if served().is_some() => step(state, -1.0),
-        (Some(_), "ArrowRight") if served().is_some() => step(state, 1.0),
+        (Some(_), "ArrowLeft") => step(state, -1.0),
+        (Some(_), "ArrowRight") => step(state, 1.0),
         (Some(_), "j") => {
             walk(&rows()?, crate::dom::Way::Down)?.map_or(Ok(()), |row| light(&data(&row, "key")))
         }
@@ -286,7 +286,7 @@ fn begin(state: State) -> Done {
         report(keyed(state, &event));
     }));
     drop(window_event_listener(ev::input, move |event| {
-        if closest(&event, ".scrub input").is_some() && served().is_some() {
+        if closest(&event, ".scrub input").is_some() {
             report(stop(state).and_then(|()| crate::graph::sync(state)));
         }
     }));

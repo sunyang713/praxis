@@ -1,8 +1,10 @@
 use leptos::prelude::{document, window};
 use wasm_bindgen::{JsCast, JsValue};
-use web_sys::{Animation, Element, Event, HtmlElement, MouseEvent};
+use web_sys::{Animation, Element, Event, HtmlElement, MouseEvent, Node, Url};
 
 pub type Done = Result<(), JsValue>;
+
+pub const PACE: f64 = 125.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rect {
@@ -172,4 +174,50 @@ pub async fn fetched(url: &str) -> Result<(web_sys::Document, Element), JsValue>
 pub fn path() -> Result<String, JsValue> {
     let location = window().location();
     Ok(format!("{}{}", location.pathname()?, location.search()?))
+}
+
+pub fn local(url: &Url) -> String {
+    format!("{}{}{}", url.pathname(), url.search(), url.hash())
+}
+
+pub fn adopted(from: &Element) -> Result<js_sys::Array, JsValue> {
+    let nodes = from.child_nodes();
+    let children: Vec<Node> = (0..nodes.length())
+        .filter_map(|index| nodes.item(index))
+        .collect();
+    children
+        .iter()
+        .map(|child| document().adopt_node(child))
+        .collect()
+}
+
+pub fn pinned(root: &Element, base: &str) -> Done {
+    let origin = Url::new(base)?.origin();
+    all(root, "a[href]")
+        .iter()
+        .filter_map(|link| link.get_attribute("href").map(|href| (link, href)))
+        .filter(|(_, href)| !href.starts_with(['?', '#']))
+        .try_for_each(|(link, href)| {
+            let to = Url::new_with_base(&href, base)?;
+            if to.origin() == origin {
+                link.set_attribute("href", &local(&to))
+            } else {
+                Ok(())
+            }
+        })
+}
+
+pub fn moment(at: &str) -> Result<String, JsValue> {
+    let here = Url::new(&window().location().href()?)?;
+    match one(&body()?, ".scrub[data-at]") {
+        Some(scrub) => {
+            let to = Url::new_with_base(&format!("{}{at}/", data(&scrub, "at")), &here.href())?;
+            to.set_search(&here.search());
+            Ok(format!("{}{}", to.pathname(), to.search()))
+        }
+        None => {
+            here.search_params().set("at", at);
+            Ok(format!("{}{}", here.pathname(), here.search()))
+        }
+    }
 }

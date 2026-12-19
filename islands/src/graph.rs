@@ -1,7 +1,7 @@
 use crate::camera::{self, Camera, Flight, MOVE};
 use crate::dom::{
-    Done, Rect, all, animate, body, classed, data, fetched, find, now, one, rect, report, room,
-    span, styled,
+    Done, PACE, Rect, adopted, all, animate, body, classed, data, fetched, find, moment, now, one,
+    pinned, rect, report, room, span, styled,
 };
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
-use web_sys::{Animation, Element, HtmlElement, HtmlInputElement, Node, Url};
+use web_sys::{Animation, Element, HtmlElement, HtmlInputElement, Url};
 
 const EASE: &str = "cubic-bezier(.62, 0, .22, 1)";
 const FADE: &str = r#"[{"opacity":0},{"opacity":1}]"#;
@@ -18,22 +18,13 @@ const SWAPPED: [&str; 10] = [
     "header .brand",
     "header .stores",
     "header .views",
-    "header .words",
+    "header .wording",
     "header .scrub",
     "header .trustbox",
     "header .held",
     ".tiles",
     ".trail",
     ".inspector",
-];
-const TOUCHED: [&str; 7] = [
-    "header .views",
-    "header .words",
-    "header .trustbox",
-    "header .held",
-    ".tiles",
-    ".inspector",
-    ".scrub .at",
 ];
 
 #[derive(Clone, Copy, Debug)]
@@ -208,16 +199,6 @@ fn swap(page: &Element, next: &Element, selector: &str) -> Done {
     }
 }
 
-fn adopted(from: &Element) -> Result<js_sys::Array, JsValue> {
-    let nodes = from.child_nodes();
-    let children: Vec<Node> = (0..nodes.length())
-        .filter_map(|index| nodes.item(index))
-        .collect();
-    children
-        .iter()
-        .map(|child| document().adopt_node(child))
-        .collect()
-}
 
 fn range() -> Option<HtmlInputElement> {
     body()
@@ -230,11 +211,6 @@ fn number(text: &str) -> f64 {
     text.parse().unwrap_or(0.0)
 }
 
-fn address(at: &str) -> Result<String, JsValue> {
-    let url = Url::new(&window().location().href()?)?;
-    url.search_params().set("at", at);
-    Ok(format!("{}{}", url.pathname(), url.search()))
-}
 
 fn played(state: State) -> Done {
     body()
@@ -470,7 +446,7 @@ pub async fn go(state: State, url: String, entry: Entry) {
     }
 }
 
-async fn retouch(state: State, url: &str, at: String) -> Done {
+async fn retouch(state: State, url: &str, at: String, began: f64) -> Done {
     let (next, fresh_page) = fetched(url).await?;
     let page = body()?;
     let plane = find(&page, ".plane")?;
@@ -498,7 +474,12 @@ async fn retouch(state: State, url: &str, at: String) -> Done {
                 })
         })?;
     spread(state, &plane)?;
-    TOUCHED
+    let here = window().location().href()?;
+    let from = Url::new_with_base(url, &here)?.href();
+    pinned(&page, &here)?;
+    pinned(&fresh_page, &from)?;
+    crate::page::header(&page, &fresh_page, &from)?;
+    [".tiles", ".inspector"]
         .iter()
         .try_for_each(|selector| swap(&page, &fresh_page, selector))?;
     pick(state)?;
@@ -510,7 +491,7 @@ async fn retouch(state: State, url: &str, at: String) -> Done {
     crate::page::fill().await?;
     set_timeout(
         move || report(advance(state)),
-        Duration::from_secs_f64(span(150.0) / 1000.0),
+        Duration::from_secs_f64((PACE - (now() - began)).max(0.0) / 1000.0),
     );
     sync(state)
 }
@@ -519,10 +500,11 @@ pub fn sync(state: State) -> Done {
     let drawn = state.drawn.get_untracked();
     let at = range().map_or_else(|| drawn.clone(), |slider| slider.value());
     if state.drawing.get_untracked() == drawn && at != drawn {
-        let url = address(&at)?;
+        let url = moment(&at)?;
+        let began = now();
         state.drawing.set(at.clone());
         spawn_local(async move {
-            if retouch(state, &url, at).await.is_err() {
+            if retouch(state, &url, at, began).await.is_err() {
                 report(window().location().assign(&url));
             }
         });

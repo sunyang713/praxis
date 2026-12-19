@@ -336,11 +336,9 @@ pub fn listed(served: &Served, params: &[(String, String)]) -> Reply {
     let toggled = toggles(params);
     let keep = kept(&toggled);
     let asked = param("focus").filter(|focus| !focus.is_empty());
-    let still = use_context::<Still>().is_some();
     html(now(served, &named_view, &toggled).and_then(|seen| {
         let total = seen.read.actions.len();
         let at = param("at")
-            .filter(|_| !still)
             .and_then(|at| at.parse::<usize>().ok())
             .map_or(total, |at| at.clamp(1, total.max(1)));
         let moment = then(served, &named_view, &toggled, Some(at))?;

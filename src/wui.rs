@@ -755,6 +755,7 @@ fn crawl(
     todo: &BTreeSet<String>,
 ) -> Result<BTreeSet<String>, Box<dyn Error>> {
     let shelved = shelf(served);
+    let first = served.first.map_or("list", |own| own.theme.name);
     let found = todo
         .iter()
         .map(|request| (part::shift(request), request))
@@ -762,18 +763,15 @@ fn crawl(
         .into_iter()
         .map(|(shift, request)| {
             let (found, heard) = channel();
-            let (_, folders) =
-                part::placed(request, served.first.map_or("list", |own| own.theme.name));
+            let (_, folders) = part::placed(request, first);
             let still = part::Still {
                 found,
                 label: label.to_owned(),
                 stores: Arc::clone(stores),
                 shelf: shelved.clone(),
                 shift,
-                first: served
-                    .first
-                    .map_or("list", |own| own.theme.name)
-                    .to_owned(),
+                first: first.to_owned(),
+                positions: part::positions(request, first),
             };
             match drawn(
                 served,
@@ -1083,7 +1081,13 @@ fn raw(served: &Served, path: &str, params: &[(String, String)]) -> Reply {
                             .unwrap_or_else(|| format!("{}s", served.theme.words.claim)),
                         body: beside(body, &seen.end, &seen.read, ().into_any()),
                         address: &|other| {
-                            format!("/?view=list&q={}&named={}", encode(&asked), encode(other))
+                            format!(
+                                "/?view=list{}&named={}",
+                                search
+                                    .as_deref()
+                                    .map_or_else(String::new, |q| format!("&q={}", encode(q))),
+                                encode(other)
+                            )
                         },
                     },
                 )
@@ -2725,7 +2729,21 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
     };
     let still = use_context::<part::Still>();
     let up = use_context::<part::Up>().map_or_else(String::new, |up| up.0);
-    let within: String = part::filed(&format!("/?view={}", page.view))
+    let (at, total) = (read.actions.len(), seen.end.actions.len());
+    let stepping = still
+        .as_ref()
+        .map_or(part::Positions::Each, |still| still.positions);
+    let position = |name: &str| match &still {
+        Some(still)
+            if stepping == part::Positions::Each
+                && at < total
+                && (name == "graph" || name == still.first) =>
+        {
+            format!("&at={at}")
+        }
+        Some(_) | None => String::new(),
+    };
+    let within: String = part::filed(&format!("/?view={}{}", page.view, position(page.view)))
         .1
         .iter()
         .map(|part| format!("{part}/"))
@@ -2793,7 +2811,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
         .map(|name| {
             item(
                 name.to_owned(),
-                part::to(format!("/?view={name}&named={named_q}{keep}")),
+                part::to(format!("/?view={name}&named={named_q}{keep}{}", position(name))),
                 name == page.view,
             )
         })
@@ -2802,7 +2820,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
     let plain = served.theme.name == RAW.name;
     let words = match (served.first, &still) {
         (None, _) => view! {
-            <span class="words on" title="this store is read in the raw words">
+            <span class="wording on" title="this store is read in the raw words">
                 "raw words"
             </span>
         }
@@ -2822,7 +2840,7 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
             };
             view! {
                 <a
-                    class=if plain { "words on" } else { "words" }
+                    class=if plain { "wording on" } else { "wording" }
                     href=href
                     role="switch"
                     aria-checked=if plain { "true" } else { "false" }
@@ -2834,60 +2852,90 @@ fn shell(served: &Served, seen: &Seen, page: Page<'_>) -> Result<String, Box<dyn
             .into_any()
         }
     };
-    let (at, total) = (read.actions.len(), seen.end.actions.len());
-    let stepping = still.is_none() || page.view == "graph";
-    let moved = |to_at: usize| part::to(format!("{base}{keep}&at={to_at}"));
-    let step = |to_at: Option<usize>, way: &'static str, title: &'static str| -> AnyView {
-        match to_at.filter(|_| stepping) {
-            Some(to_at) => view! {
-                <a href=moved(to_at) data-step=way title=title>
-                    {part::mark("▸")}
-                </a>
+    let scrub = match (&still, stepping) {
+        (Some(still), part::Positions::End) => {
+            let first = &still.first;
+            let moment = if at < total {
+                format!("&at={at}")
+            } else {
+                String::new()
+            };
+            let said = if at < total {
+                format!("{at} / {total}")
+            } else {
+                "written at the end".to_owned()
+            };
+            view! {
+                <nav class="scrub" aria-label="position in the log">
+                    <span class="written">{said}</span>
+                    <a
+                        href=part::to(format!("/?view={first}&named={named_q}{moment}"))
+                        title=format!("the view {first} is written at each action")
+                    >
+                        {format!("{first} at action {at}")}
+                    </a>
+                </nav>
             }
-            .into_any(),
-            None => view! {
-                <span data-step=way title=title>
-                    {part::mark("▸")}
-                </span>
+            .into_any()
+        }
+        (Some(_), part::Positions::Each) | (None, _) => {
+            let moved = |to_at: usize| part::to(format!("{base}{keep}&at={to_at}"));
+            let step = |to_at: Option<usize>, way: &'static str, title: &'static str| -> AnyView {
+                match to_at {
+                    Some(to_at) => view! {
+                        <a href=moved(to_at) data-step=way title=title>
+                            {part::mark("▸")}
+                        </a>
+                    }
+                    .into_any(),
+                    None => view! {
+                        <span data-step=way title=title>
+                            {part::mark("▸")}
+                        </span>
+                    }
+                    .into_any(),
+                }
+            };
+            let play = if total > 1 {
+                view! {
+                    <a
+                        class="play"
+                        href=moved(if at < total { at + 1 } else { 1 })
+                        title="play the actions in order"
+                    >
+                        <span class="off">{part::mark("▶")}"play"</span>
+                        <span class="on">{part::mark("❚❚")}"pause"</span>
+                    </a>
+                }
+                .into_any()
+            } else {
+                view! {
+                    <span class="play">
+                        <span class="off">{part::mark("▶")}"play"</span>
+                    </span>
+                }
+                .into_any()
+            };
+            let positions = still
+                .as_ref()
+                .map(|_| format!("{}at/", part::written(&format!("{base}{keep}"))));
+            view! {
+                <nav class="scrub" aria-label="position in the log" data-at=positions>
+                    {step((at > 1).then(|| at - 1), "-1", "the action before")}
+                    {play}
+                    {step((at < total).then(|| at + 1), "1", "the action after")}
+                    <input
+                        type="range"
+                        min="1"
+                        max=total
+                        value=at
+                        aria-label="the number of actions shown"
+                    />
+                    <span class="at">{format!("{at} / {total}")}</span>
+                </nav>
             }
-            .into_any(),
+            .into_any()
         }
-    };
-    let play = if stepping && total > 1 {
-        view! {
-            <a
-                class="play"
-                href=moved(if at < total { at + 1 } else { 1 })
-                title="play the actions in order"
-            >
-                <span class="off">{part::mark("▶")}"play"</span>
-                <span class="on">{part::mark("❚❚")}"pause"</span>
-            </a>
-        }
-        .into_any()
-    } else {
-        view! {
-            <span class="play">
-                <span class="off">{part::mark("▶")}"play"</span>
-            </span>
-        }
-        .into_any()
-    };
-    let scrub = view! {
-        <nav class="scrub" aria-label="position in the log">
-            {step((at > 1).then(|| at - 1), "-1", "the action before")}
-            {play}
-            {step((at < total).then(|| at + 1), "1", "the action after")}
-            <input
-                type="range"
-                min="1"
-                max=total
-                value=at
-                disabled=still.is_some()
-                aria-label="the number of actions shown"
-            />
-            <span class="at">{format!("{at} / {total}")}</span>
-        </nav>
     };
     let trust = panel(
         served,

@@ -4,7 +4,8 @@ i { display: inline-block; text-align: center; }
 i:empty { display: none; }
 .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 .play i { margin-right: .4ch; }
-.play[data-on="1"] .off, .play:not([data-on="1"]) .on { display: none; }
+.scrub .play { display: grid; }
+.scrub .play > span { grid-row: 1; grid-column: 1; }
 input, button { height: var(--u); }
 .badge, .chip, .state, .tile .label, .lane h2 span, .job .machine { display: inline-flex; align-items: baseline; white-space: nowrap; }
 .states, .whole, .told { display: flex; align-items: baseline; }
@@ -14,9 +15,11 @@ input, button { height: var(--u); }
 header { position: sticky; top: 0; z-index: 3; display: flex; flex-direction: column; }
 .bar > * { flex: 0 0 auto; white-space: nowrap; }
 .bar > .views { flex: 0 1 auto; min-width: 0; gap: 0 1.5ch; overflow-x: auto; }
-.bar > .scrub { flex: 1 1 0; min-width: 16ch; gap: 0 1ch; }
+.bar > .wording { margin-left: auto; }
+.bar.controls { flex-wrap: wrap; }
+.bar > .scrub { flex: 1 1 0; min-width: min-content; gap: 0 1ch; }
+.scrub > * { flex: 0 0 auto; }
 .bar > .held { gap: 0 1.5ch; }
-.bar > .words { margin-left: auto; }
 .menu { position: relative; }
 .menu > summary { cursor: pointer; }
 .menu > .drop { position: absolute; left: 0; z-index: 10; display: grid; min-width: calc(14 * var(--u)); max-width: calc(24 * var(--u)); max-height: calc(24 * var(--u)); overflow: auto; white-space: pre-wrap; }
@@ -30,8 +33,8 @@ header { position: sticky; top: 0; z-index: 3; display: flex; flex-direction: co
 .choice .options::-webkit-scrollbar { display: none; }
 .choice a { display: inline-flex; flex: 0 0 auto; align-items: baseline; }
 .choice a.on { position: sticky; left: 0; right: 0; z-index: 1; }
-.found { position: absolute; z-index: 10; left: 0; display: grid; min-width: calc(10 * var(--u)); }
-.bar > .search { position: relative; flex: 0 1 calc(12 * var(--u)); min-width: 12ch; }
+.found { position: absolute; z-index: 10; left: auto; display: grid; min-width: calc(16 * var(--u)); }
+.bar > .search { position: relative; flex: 0 0 calc(8 * var(--u)); }
 .search input { width: 100%; }
 .found { right: 0; }
 .found:empty { display: none; }
@@ -77,7 +80,7 @@ body:has(main > .inspector) main { flex: 1 1 0; min-height: 0; display: grid; gr
 .drawing:has(.canvas) { display: flex; flex-direction: column; overflow: hidden; }
 .drawing:has(.canvas) .canvas { flex: 1 1 0; min-height: 0; }
 .trail { flex-wrap: wrap; gap: 0 .5ch; }
-.scrub input { flex: 1 1 auto; min-width: 0; }
+.scrub input { flex: 1 1 0; min-width: calc(8 * var(--u)); }
 .scrub a { cursor: pointer; }
 .scrub .at { min-width: 9ch; text-align: right; }
 .inspector { overflow: auto; }

@@ -78,8 +78,9 @@ body:has(main > .inspector) main { padding: 0; }
 .scrub a { padding: 0 1ch; box-shadow: inset 0 0 0 1px var(--rule); }
 .scrub a:hover { box-shadow: inset 0 0 0 1px var(--ink); text-decoration: none; }
 .scrub span[data-step], .scrub span.play { padding: 0 1ch; color: var(--faint); }
+.play[data-on="1"] .off, .play:not([data-on="1"]) .on { visibility: hidden; }
 .views { scrollbar-width: none; }
-.views a.on, .drop a.on, .words.on, .pill.on { font-weight: 600; --regular: hidden; --bold: visible; box-shadow: inset 0 -2px var(--ink); }
+.views a.on, .drop a.on, .wording.on, .pill.on { font-weight: 600; --regular: hidden; --bold: visible; box-shadow: inset 0 -2px var(--ink); }
 .menu > summary { font-weight: 400; --regular: visible; --bold: hidden; }
 .menu > .drop { top: 100%; padding: var(--u); background: var(--surface); box-shadow: inset 0 0 0 1px var(--rule); }
 .changed { color: var(--mixed); }
