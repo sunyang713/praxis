@@ -1,19 +1,15 @@
 use std::fmt;
 use std::path::PathBuf;
 
-mod context;
-mod entry;
-mod query;
 mod store;
-mod view;
 mod write;
 
-pub use context::context;
-pub use entry::{Action, Claim, Exit, Type};
-pub use query::{Name, Order, Relation, Set, Term, Unknown, query};
-pub use store::cas::{hash, hex};
-pub use store::{Store, action, discover, last, open};
-pub use view::{Cause, Provenance, Reason, View, Worse, accepted, diff, provenance, view};
+pub use praxis_log::{
+    Action, Cause, Claim, Exit, Log, Name, Order, Provenance, Reason, Relation, Set, Term, Type,
+    Unknown, VOCABULARY, View, Worse, accepted, context, diff, framed, hash, hex, provenance,
+    query, seen, worse,
+};
+pub use store::{Store, action, discover, entries, last, open, view};
 pub use write::{Key, claim, sign};
 
 #[derive(Debug)]
@@ -57,6 +53,15 @@ impl From<rusqlite::Error> for Error {
 impl From<std::io::Error> for Error {
     fn from(e: std::io::Error) -> Self {
         Self::Io(e)
+    }
+}
+
+impl From<praxis_log::Error> for Error {
+    fn from(e: praxis_log::Error) -> Self {
+        match e {
+            praxis_log::Error::Malformed(id) => Self::Malformed(id),
+            praxis_log::Error::NoAction(id) => Self::NoAction(id),
+        }
     }
 }
 

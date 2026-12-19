@@ -1,15 +1,9 @@
 use super::Conn;
-use crate::entry::{Action, Claim};
 use crate::{Error, Result};
+pub(crate) use praxis_log::Log;
+use praxis_log::{Action, Claim};
 use rusqlite::params;
-use std::collections::{BTreeMap, BTreeSet};
-
-#[derive(Clone, Debug, Default)]
-pub(crate) struct Log {
-    pub(crate) actions: Vec<Action>,
-    pub(crate) claims: BTreeMap<String, Claim>,
-    pub(crate) numbers: BTreeMap<String, usize>,
-}
+use std::collections::BTreeSet;
 
 pub(crate) fn read(conn: Conn<'_>) -> Result<Log> {
     let actions = conn
@@ -19,7 +13,7 @@ pub(crate) fn read(conn: Conn<'_>) -> Result<Log> {
         .collect::<rusqlite::Result<Vec<(String, String)>>>()?
         .into_iter()
         .map(|(id, form)| {
-            form.parse::<Action>().and_then(|action| {
+            form.parse::<Action>().map_err(Error::from).and_then(|action| {
                 if action.id == id {
                     Ok(action)
                 } else {
@@ -86,17 +80,7 @@ pub(crate) fn append(conn: Conn<'_>, actions: &[Action], entries: &[Claim]) -> R
         .map_err(Error::from)
 }
 
-pub(crate) fn last(actions: &[Action]) -> BTreeSet<String> {
-    let named: BTreeSet<&String> = actions
-        .iter()
-        .flat_map(|action| &action.predecessors)
-        .collect();
-    actions
-        .iter()
-        .filter(|action| !named.contains(&action.id))
-        .map(|action| action.id.clone())
-        .collect()
-}
+pub(crate) use praxis_log::last;
 
 pub(crate) fn unique<'a>(
     ids: impl IntoIterator<Item = &'a String>,

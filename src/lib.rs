@@ -1,8 +1,3 @@
-pub mod composers;
-pub mod designs;
-pub mod forecasts;
-pub mod logic;
-pub mod parts;
 pub mod cli;
 pub mod manual;
 pub mod mcp;
@@ -11,6 +6,7 @@ pub mod tui;
 pub mod work;
 pub mod wui;
 
+pub use praxis_core::VOCABULARY;
 use praxis_core::{Exit, Key, Name, Store, Term, Type, View, context, last, query, sign};
 use ssh_key::{HashAlg, PublicKey};
 use std::collections::BTreeSet;
@@ -28,27 +24,6 @@ pub const LIMIT: Duration = Duration::from_secs(90 * 60);
 pub const FIRST_VIEW: &str = "default";
 
 const PERSON: &[u8] = include_bytes!(env!("PRAXIS_PERSON"));
-
-pub const VOCABULARY: [(&str, &str); 5] = [
-    ("accepted", "(accepted *)"),
-    (
-        "contested",
-        "(intersect (image (converse accept) (image accept *)) \
-         (image (converse reject) (image reject *)))",
-    ),
-    (
-        "contradiction",
-        "(image premise (minus (intersect (minus (image (converse premise) *) \
-         (image (converse conclusion) *)) accepted) \
-         (image (converse premise) (minus * accepted))))",
-    ),
-    (
-        "needed",
-        "(union goals (image (closure (union (converse conclusion) premise)) \
-         (minus goals (image (converse premise) *))))",
-    ),
-    ("work-left", "(minus needed (union accepted aside))"),
-];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Trusted {
@@ -332,29 +307,6 @@ pub fn read(
             })
         },
     )
-}
-
-pub fn related<'a>(
-    read: View,
-    computed: impl IntoIterator<Item = (&'a str, BTreeSet<(String, String)>)>,
-) -> View {
-    let relations = computed
-        .into_iter()
-        .fold(read.relations.clone(), |relations, (name, pairs)| {
-            let joined: BTreeSet<(String, String)> = relations
-                .get(name)
-                .into_iter()
-                .flatten()
-                .cloned()
-                .chain(pairs)
-                .collect();
-            relations
-                .into_iter()
-                .filter(|(known, _)| known != name)
-                .chain([(name.to_owned(), joined)])
-                .collect()
-        });
-    View { relations, ..read }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

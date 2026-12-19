@@ -1,6 +1,6 @@
 # The picnic
 
-The picnic is the smallest example store: a plan for one Saturday whose statements depend on the weather, and one correction of the forecast. The store is read-only, and [the web interface](23-web-interface.md) reads it by the views that every store has: no kit reads its statements, so it has no view of its own. The shared control of the claims set aside changes the view and never the store: it sets a claim aside or restores it, in the page's address alone, as `aside=` or `restore=`. The store shows three things that Praxis does: a statement is derived from accepted statements, a correction is a new claim and the setting aside of the old one, and two accepted statements that cannot both be true are a contradiction.
+The picnic is the smallest example store: a plan for one Saturday whose statements depend on the weather, and one correction of the forecast. The store is read-only, and [the web interface](23-web-interface.md) opens it on the hood, because no view reads its statements. The row of the claims set aside changes the view and never the store: it sets a claim aside or restores it, in the page's address alone, as `aside=` or `restore=`. The store shows three things that Praxis does: a statement is derived from accepted statements, a correction is a new claim and the setting aside of the old one, and two accepted statements that cannot both be true are a contradiction.
 
 ## The store
 
@@ -20,23 +20,16 @@ The view file trusts the four machines and the build's keys, sets px-2 aside, an
 | px-2 restored and px-9 set aside | 13: every statement but the rain and its chain | px-9, px-11, px-13, px-15 | none |
 | px-2 and px-9 set aside | 8 | px-2, px-9, both chains, and the goal, px-16 | none |
 
-## The views
+## In the web interface
 
-No kit reads the picnic's statements, so the store has no view of its own: the web interface offers it the six views that every store has, in the raw words, and opens it in the list. Earlier builds drew the picnic under a theme `checklist`, which drew no kit's relation and was removed.
+No view reads the picnic's statements, so the store opens on [the hood](23-web-interface.md#the-hood): the graph of its claims, their premises and conclusions, and their `sign` actions, in SPEC's words.
 
-- The list, with the query `(intersect accepted (minus * (image (converse premise) *)))`, lists the accepted statements of each row of the table above, and with `contradiction` in place of `accepted`, the statements in a contradiction.
-- The shared control of the claims set aside lists px-2 with the link "restore", and with a claim in focus it offers "set aside" for that claim. Each link changes `aside=` or `restore=` in the page's address, and the controls then show "view changed".
-- The board sorts each claim that is not accepted into the lanes Not needed, Work left, Not proved, and Set aside, and the graph draws each statement as the board's card and each claim with premises as a small mark.
-- The right pane shows the claim in focus in full.
+- The row of the claims set aside lists px-2 with the toggle that restores it, and with a claim in focus it offers to set that claim aside. Each toggle changes `aside` or `restore` in the page's address alone, and before it is pressed the page states the count of the claims that the change would accept, stop accepting, or put in a contradiction.
+- A query in the search box, such as `contradiction` or `accepted`, lists the statements in that state at the position of the timeline, and the timeline marks each position at which the answer is not empty.
+- The pane shows the claim in focus in full, with its `sign` actions and its provenance.
 
-## Claims set aside and goals in a page's address
+The address holds the claims set aside and the goals in the same form as the trust: `aside` sets claims aside and `restore` restores them, the words of `praxis aside` and of the MCP server's tool `trust`, and `goal` adds goals and `ungoal` removes them, as `praxis goal` and `praxis goal --remove` do. The named view's file is never written. The site has the same application, the picnic's log, and its view's file, so each row of the table above is read from the published store as from a served one.
 
-A page's address names a change to the claims that the view sets aside and to its goals, in the same form as the change of trust: a parameter that adds members to the named view's set and a parameter that removes members from it, each a list of claims by number. `aside=` sets claims aside and `restore=` restores them, the words of `praxis aside` and of the MCP server's tool `trust`; `goal=` adds goals and `ungoal=` removes them, as `praxis goal` and `praxis goal --remove` do. The parameters hold in every view, a choice of another view keeps them as it keeps `add=` and `drop=`, and the named view's file is never written. The shared controls show "view changed".
+## The tests
 
-## The published pages
-
-`praxis wui --site` writes the picnic in the view's file alone, as 128 pages: the list, the sources, the board, the breakdown, the graph at each action of the log, and a pane for each claim. A static site has no server to compute a view, and a written page draws the shared controls without the links that would change the view, so the rows of the table above other than the first are read from a served store. The docs' index links to the published store.
-
-## The test
-
-The test `the_picnic_is_read_by_the_views_that_every_store_has` in `machines-tests/tests/wui.rs` builds the stores with `examples/make` and reads the list with `praxis wui --page` at the address of each row of the table above. It asserts the accepted statements and the statements in a contradiction of each row, that the picnic opens in the list in the raw words, that a page whose address restores px-2 shows "view changed", and that the store has no view `checklist`. The test `praxis_wui_site_writes_for_each_store_only_the_views_that_apply` asserts the count of pages of each store.
+The test `the_scene_of_each_example_store_draws_at_three_positions_in_both_orders` in `machines-tests/tests/wui.rs` builds the stores with `examples/make` and draws the picnic's scene with `praxis wui --scene` at the first, a middle, and the last position, in the log's order and in the order of derivation. The test `the_marks_of_a_change_of_position_are_the_diff_of_the_core` asserts that the marks of the picnic's claims between two positions are the lines of `praxis diff`.

@@ -1,0 +1,10 @@
+[package]
+name = "praxis-log"
+edition = "2024"
+license = "AGPL-3.0-only"
+
+[lib]
+test = false
+
+[dependencies]
+sha2 = "0.11"

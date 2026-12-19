@@ -1,6 +1,6 @@
 # The schools
 
-The schools is an example store in which three schools of philosophy answer one question, whether a human act is free: 9 statements, 4 steps of argument, and 4 NOTs. The store is read-only, and [the web interface](23-web-interface.md) reads it by the views that every store has, with the shared control of the trust to drop and to add each school's machine. The schools show one thing that Praxis does: a view is a function of the machines that its reader trusts, so each school alone is a consistent view of the same log, and a reader who trusts two schools reads a contradiction.
+The schools is an example store in which three schools of philosophy answer one question, whether a human act is free: 9 statements, 4 steps of argument, and 4 NOTs. The store is read-only, and [the web interface](23-web-interface.md) opens it on the hood, with the row of the trust to drop and to add each school's machine. The schools show one thing that Praxis does: a view is a function of the machines that its reader trusts, so each school alone is a consistent view of the same log, and a reader who trusts two schools reads a contradiction.
 
 ## The store
 
@@ -43,18 +43,16 @@ The machine `logician` proves any claim with premises and exits 77 on a statemen
 
 A claim is contested when a trusted machine proved it and another trusted machine did not, and a contested claim stays accepted.
 
-## The views
+## In the web interface
 
-No kit reads the schools' statements, so the store has no view of its own: the web interface offers it the six views that every store has, in the raw words, and opens it in the list. Earlier builds drew the schools under a theme `schools`, which drew no kit's relation and was removed.
+No view reads the schools' statements, so the store opens on [the hood](23-web-interface.md#the-hood).
 
-- The shared control of the trust lists each machine and each key that the log names, each a link that drops it from the page's trust or adds it, by the address parameters `drop=` and `add=`. Dropping two schools' machines leaves the third school alone, and a machine that is no school keeps its trust, as does a key.
-- The list, with the query `(intersect accepted (minus * (image (converse premise) *)))`, lists the accepted statements under the page's trust, and with `contradiction` or `contested` in place of `accepted`, the statements in a contradiction and the contested statements.
-- The right pane of a statement names the machines that proved it and that did not, the claims that derive it, and the NOTs that put it in a contradiction.
+- The row of the trust lists each machine and each key that the log names, each a toggle that drops it from the page's trust or adds it, by the parts `drop` and `add` of the address. Dropping two schools' machines leaves the third school alone, and a machine that is no school keeps its trust, as does a key. Before a toggle is pressed, the page states the count of the claims that the change would stop accepting and of those that it would put in a contradiction.
+- The queries `accepted`, `contradiction`, and `contested` in the search box list the statements in each state under the page's trust.
+- The pane of a statement in focus names each `sign` on it with its machine and its exit, the claims that it rests on, and the claims that it is a premise of.
 
-## The published pages
+The site has the same application, so each row of the third table above is read from the published store as from a served one.
 
-`praxis wui --site` writes the schools in the view's file alone, as 101 pages: the list, the sources, the board, the breakdown, the graph at each action of the log, and a pane for each claim. A written page changes no trust, so each row of the third table above but the last is read from a served store. The docs' index links to the published store.
+## The tests
 
-## The test
-
-The test `the_schools_are_read_by_the_views_that_every_store_has_under_each_trust` in `machines-tests/tests/wui.rs` builds the stores with `examples/make` and reads the list with `praxis wui --page` under each trust of the third table above, by `drop=` of the other schools' machines. It asserts the accepted statements, the statements in a contradiction, and the contested statements of each row, that the schools open in the list in the raw words, and that the store has no view `schools`. A second test, `the_machine_libertarian_proves_px_9_and_not_px_1`, runs the machine `libertarian` on px-9 and asserts exit 0, and on px-1 and asserts exit 1.
+The test `the_scene_of_each_example_store_draws_at_three_positions_in_both_orders` in `machines-tests/tests/wui.rs` builds the stores with `examples/make` and draws the schools' scene with `praxis wui --scene`. The test `the_machine_libertarian_proves_px_9_and_not_px_1` in `machines-tests/tests/demos.rs` runs the machine `libertarian` on px-9 and asserts exit 0, and on px-1 and asserts exit 1.

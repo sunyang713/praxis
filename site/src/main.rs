@@ -9,7 +9,10 @@ use std::error::Error;
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
-const CSS: &str = include_str!("../../src/wui/style.css");
+const CSS: &str = concat!(
+    include_str!("../../src/wui/tokens.css"),
+    include_str!("../../src/wui/style.css")
+);
 const ARRANGEMENT: &str = include_str!("../../src/wui/arrangement.css");
 const DOCS: &str = include_str!("docs.css");
 const MARK: &str = include_str!("../../brand/mark.svg");

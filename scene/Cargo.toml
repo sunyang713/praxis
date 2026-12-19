@@ -1,0 +1,11 @@
+[package]
+name = "praxis-scene"
+edition = "2024"
+license = "AGPL-3.0-only"
+
+[lib]
+test = false
+
+[dependencies]
+praxis-kit = { path = "../kit" }
+praxis-log = { path = "../log" }

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["bind", "core", "islands", "machines", "machines-tests", "site", "z3"]
+members = ["bind", "core", "islands", "kit", "log", "machines", "machines-tests", "scene", "site", "z3"]
 
 [profile.release]
 strip = true
@@ -27,12 +27,9 @@ name = "level"
 test = false
 
 [dependencies]
-hydration_context = "0.3"
-leptos ={ version = "0.8", features = ["ssr", "islands"] }
 libc = "0.2"
 praxis-core = { path = "core" }
-praxis-islands = { path = "islands", features = ["ssr"] }
-praxis-machines = { path = "machines" }
+praxis-scene = { path = "scene" }
 ratatui = { version = "0.30", features = ["unstable-rendered-line-info"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

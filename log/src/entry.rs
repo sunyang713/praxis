@@ -1,4 +1,4 @@
-use crate::store::cas::hash;
+use crate::cas::hash;
 use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -9,7 +9,7 @@ pub struct Claim {
 }
 
 impl Claim {
-    pub(crate) fn form(&self) -> Vec<u8> {
+    pub fn form(&self) -> Vec<u8> {
         if self.premises.is_empty() {
             self.statement.clone()
         } else {
@@ -31,7 +31,7 @@ impl Claim {
     }
 }
 
-pub(crate) fn encoded(form: &[u8]) -> Option<(BTreeSet<String>, Option<String>)> {
+pub fn encoded(form: &[u8]) -> Option<(BTreeSet<String>, Option<String>)> {
     let records = std::str::from_utf8(form)
         .ok()?
         .strip_suffix('\n')?
@@ -109,7 +109,7 @@ impl Type {
     }
 }
 
-pub(crate) fn lines(predecessors: &BTreeSet<String>, r#type: &Type, key: &str) -> String {
+pub fn lines(predecessors: &BTreeSet<String>, r#type: &Type, key: &str) -> String {
     predecessors
         .iter()
         .map(|action| ("predecessor", action.clone()))
@@ -141,7 +141,7 @@ pub struct Action {
 }
 
 impl Action {
-    pub(crate) fn new(
+    pub fn new(
         predecessors: BTreeSet<String>,
         r#type: Type,
         key: String,
@@ -156,7 +156,7 @@ impl Action {
         }
     }
 
-    pub(crate) fn form(
+    pub fn form(
         predecessors: &BTreeSet<String>,
         r#type: &Type,
         key: &str,

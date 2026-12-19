@@ -1,0 +1,14 @@
+.sudoku { padding: var(--u); display: grid; gap: var(--u); justify-items: center; }
+.board { position: relative; box-shadow: 0 0 0 2px var(--ink); }
+.cell { position: absolute; display: flex; gap: 2px; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1px var(--rule); }
+.cell.east { border-right: 2px solid var(--ink); }
+.cell.south { border-bottom: 2px solid var(--ink); }
+.digit { height: auto; padding: 0 3px; background: none; box-shadow: none; font-size: 20px; line-height: 28px; font-weight: 700; }
+.digit:hover { box-shadow: inset 0 -2px var(--ink); }
+.digit.derived { font-weight: 400; }
+.digit.open { font-weight: 400; color: transparent; -webkit-text-stroke: 1px var(--faint); }
+.digit.aside { text-decoration: line-through; opacity: .5; }
+.digit.contested { text-decoration: underline wavy; }
+.digit.contradiction { color: var(--no); box-shadow: inset 0 0 0 2px var(--no); }
+.digit.unborn { opacity: 0; pointer-events: none; }
+.sudoku .legend { max-width: 60ch; opacity: .7; }

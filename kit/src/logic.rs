@@ -1,5 +1,5 @@
-use praxis_core::{Name, View};
-use praxis_machines::smt::{self, Declaration, Expr, Statement};
+use crate::smt::{self, Declaration, Expr, Statement};
+use praxis_log::{Claim, Name, View};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const DECLARES: &str = "declares";
@@ -110,9 +110,15 @@ fn named(symbol: &str, at: usize) -> Option<String> {
     })
 }
 
+pub type Parsed = (String, Option<String>, Statement);
+
 pub fn relations(read: View) -> View {
-    let statements: Vec<(String, Option<String>, Statement)> = read
-        .claims
+    let all = statements(&read.claims);
+    within(&all, read)
+}
+
+pub fn statements(claims: &BTreeMap<String, Claim>) -> Vec<Parsed> {
+    claims
         .iter()
         .filter(|(_, entry)| entry.premises.is_empty())
         .filter_map(|(id, entry)| {
@@ -124,6 +130,13 @@ pub fn relations(read: View) -> View {
                 )
             })
         })
+        .collect()
+}
+
+pub fn within(all: &[Parsed], read: View) -> View {
+    let statements: Vec<&Parsed> = all
+        .iter()
+        .filter(|(id, ..)| read.claims.contains_key(id))
         .collect();
     let symbols = |of: fn(&Statement) -> BTreeSet<&str>| -> BTreeSet<(String, String)> {
         statements

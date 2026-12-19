@@ -29,77 +29,53 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
     ),
     (
         "wui",
-        "[--store DIR]... [--view NAME|FILE]... [--key FILE] [--port PORT] [--page TARGET] [--site DIR]",
+        "[--store DIR]... [--view NAME|FILE]... [--key FILE] [--port PORT] [--site DIR] \
+         [--scene ADDRESS [--from ADDRESS] [--probe CHANGE]] [--measure]",
         "Serves a store to a web browser on this computer, and prints the address to open. With \
          --store more than once, it serves every store at the one port that --port names. The \
-         top of each page has a menu of the stores, a row of the store's views, and one set of \
-         controls that every view draws: the position in the log, the trust, the claims set \
-         aside, the goals, the focus, and the search. A view is one page over a store. Every \
-         store has the views list, sources, graph, board, breakdown, and levels. A store whose \
-         statements a kit reads has one view more, first in its row and shown when the address \
-         names no view: grid where the statements name cells, maps where they name forecasts, \
-         text where they name parts and years, timeline where they name composers, and design \
-         where they name the parts of a design. A page's address names each choice as an \
-         argument, such as ?store=NAME&view=NAME&named=NAME, and a page whose address names none \
-         shows the first store, in its first view, in the named view default. A store's \
-         NAME is its folder's name, and two stores whose folders have one name are each named by \
-         the shortest end of the path that tells them apart, such as work/notes. The named \
-         view decides what is accepted, and the control of the trust lists the named views. A \
-         store with a view of its own is read in that view's words in every view, and the link \
-         raw words, which sets words=raw in the address, reads it in the words of this manual. \
-         The position in the log is a slider from the first action to the last, a step back, a \
-         step forward, and play, and the address names it as at=N: every view shows the store \
-         as it was after action N, and play, a step, and the slider change the page in place, play at about 8 actions a second. A click on a claim puts the \
-         focus on that claim and keeps the view: the pane at the right of the page shows \
-         the claim in focus in full, with its state, the claims linked to it, its machines, and \
-         its history, and the page's address names the claim as focus=NAME. A choice of another \
-         view or named view keeps the focus, and a choice of another store drops \
-         it. A page's address also changes the named view on that page alone: aside=px-2,px-9 \
-         sets claims aside, restore= restores them, goal= adds goals, and ungoal= removes them, \
-         and the controls then show view changed. The list lists the claims \
-         without premises that the named view does not \
-         set aside, counts the claims in each state, such as accepted and contested, and has a \
-         search box that takes text or a query. Every claim has one place on the graph, set by its \
-         premises and conclusions alone, so its place is the same in every named view and \
-         whichever claim is in focus. The graph draws \
-         each claim without premises as the card that the board draws and each claim with \
-         premises as a small mark, and names the action of the position, the key that signed \
-         it, and the claims it changed. A click on a claim there marks the claim with a line 2 \
-         pixels wide and moves the graph to the claim at the zoom that you set, and no claim \
-         moves. Clicking a count there highlights its claims on the graph. \
-         Claims with premises among the same claims, such as a claim each way between two claims \
-         and a NOT of both, are drawn as one mark until the pointer is over it. A source's page shows a source of prose beside its propositions, each with its \
-         state, whether a machine proved that the source states it, and the NOTs it is a premise \
-         of. The board shows the named view's goals, the count of the claims that the \
-         goals need, the count of the work left, and the machine order, and sorts each claim \
-         that is not accepted into one of the lanes not needed, work left, not proved, and set \
-         aside. The breakdown lists each claim above the \
-         premises of the claims that conclude it. The levels' page offers levels 1, 2, and 3 \
-         and any level typed in, each with the count of the sets of exactly that many \
-         claims with no premises that lack one of their claims, and shows the command of the \
-         program level that writes the missing claims of the levels chosen; the page itself \
-         writes nothing. With --page TARGET, such as --page '/?view=levels&named=default&level=2', it \
-         serves no address: it prints the page at TARGET, and exits 1 when there is no such \
-         page, no such store, or no such view of that store. With --site DIR, it serves no address: it writes \
-         the pages of every store named to DIR as files that any web server \
-         serves, one folder for each store, and in it only the views that apply to the store, and \
-         replaces a DIR that an earlier run wrote. A store with a view of its own is written in \
-         that view's words, and in the raw words in the folder raw of its folder. The written pages name \
-         each store by its folder's name, have no search box and no levels, change no trust, and \
-         step through the log on the graph and on the store's first view, which are written at each action. With \
-         --view, a page whose address names no named view uses the one named: a NAME is a named \
-         view, and a FILE, written with a /, is a file of the lines machine HASH, key ID, \
-         aside ID, goal ID, and order HASH. One --view applies to every store, and one --view \
-         for each --store gives each store its own view, the first --view to the first --store. \
-         --site takes each view as a FILE alone, so the command names what the written pages \
-         trust.\n\n  \
+         page is one application, which computes every view in the browser from the store's log \
+         and the view's file, with the functions of the core compiled to WebAssembly. The \
+         command serves the application's files, the list of the stores, each store's log as one \
+         stream of its claims and actions, each store's view file, and a stream of the entries \
+         added after, which the page applies as they arrive. The application verifies no \
+         signature: the store that served the log checked each one when it took the action in. \
+         The whole state of the page is the query of its address, such as \
+         ?store=NAME&at=24&focus=px-7&hood=1. store names the store by its folder's name. view \
+         names the store's own view. at names the position in the log, and without it the page \
+         shows the end of the log and follows it. order is log or derivation. add and drop \
+         change the machines and the keys trusted, as machine:HASH and key:ID. aside and restore \
+         change the claims set aside. goal and ungoal change the goals. focus names the claim in \
+         focus. q holds a query. hood=1 lifts the hood. A change of the trust, of the claims set \
+         aside, or of the goals in the address is a what-if, and writes no file. The controls \
+         are the same for every store and every view: a dropdown of the stores, a search box \
+         that takes text or a query, a row of the machines and the keys with the trust of each, \
+         a row of the claims set aside, a row of the goals, and at the bottom a timeline with \
+         one tick for each action, a square for a claim, a disc for a sign of exit 0, and a \
+         cross for a sign of exit 1. Dragging along the timeline redraws the page at each \
+         position, and play, a step, and the arrow keys move along it. A query in the search \
+         box marks each position at which its answer is not empty, and lists its answer. A \
+         click on a claim puts the focus on it, and the pane at the right shows the claim in \
+         full with its sign actions and its provenance. Every store has the hood: the graph of \
+         its claims, their premises and conclusions, and their sign actions, in the words of \
+         SPEC. A store whose statements a view reads opens on that view, as the Sudoku opens on \
+         its grid, and lifting the hood keeps the position, the focus, the trust, and the claims \
+         set aside. With --view, the page reads with that view: a NAME is a named view, and a \
+         FILE, written with a /, is a file of the lines machine HASH, key ID, aside ID, goal ID, \
+         and order HASH. One --view applies to every store, and one --view for each --store \
+         gives each store its own view, the first --view to the first --store. With --site DIR, \
+         it serves no address: it writes to DIR the application, the list of the stores, and \
+         for each store one file of its log and one file of its view, NAME.log and NAME.view, \
+         all at the top level of DIR, as files that any web server serves, and replaces a DIR \
+         that an earlier run wrote. --site takes each view as a FILE alone, so the command \
+         names what the site trusts. With --scene ADDRESS, it serves no address: it prints as \
+         text the scene that the application draws at that address, with --from ADDRESS also \
+         the marks of the change from that address, and with --probe CHANGE, such as --probe \
+         'aside px-3' or --probe 'trust machine:HASH', the marks that the change would cause. \
+         With --measure, it prints for each store the longest time that a scene takes at any \
+         position.\n\n  \
          praxis wui\n\n\
-         Each count and each list of linked claims is a query, and the page shows the query \
-         beside it. The control of the trust lists the machines and the keys that the store's actions name: \
-         unchecking one that the named view trusts, or checking one that it does not, shows the \
-         claims that the change makes worse and better, each with its cause. The command writes \
-         nothing to the store and changes no named view, and the page reloads when the store \
-         changes. It answers only a request to 127.0.0.1 or localhost.",
+         The command writes nothing to the store and changes no named view. It answers only a \
+         request to 127.0.0.1 or localhost.",
     ),
     (
         "claim",

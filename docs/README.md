@@ -42,7 +42,7 @@ A strategy is a program that decides which claims to write. The claims that it w
 
 - 21 [The command line](21-command-line.md): every command and option.
 - 22 [The terminal interface](22-terminal-interface.md): `praxis tui`, its panes, and every key.
-- 23 [The web interface](23-web-interface.md): `praxis wui` and its pages.
+- 23 [The web interface](23-web-interface.md): `praxis wui`, its one application, and the contract of a view.
 - 35 [SMT-LIB statements](35-smt-lib.md): the text that the machine `smt-decides` reads, the declarations that statements share, and how z3 decides a claim.
 - 36 [The logic kit](36-logic-kit.md): the named relations from a statement in SMT-LIB to its symbols, its values, and its line of English, and queries that traverse the Sudoku by them.
 - [SPEC.md](../SPEC.md): the design in full.
@@ -56,23 +56,23 @@ A strategy is a program that decides which claims to write. The claims that it w
 
 ## Demos
 
-Each demo is a read-only example store. A store whose statements a kit reads has a view of the web interface made for it, and every store has the six views list, sources, graph, board, breakdown, and levels.
+Each demo is a read-only example store. The web interface opens a store on a view of its own where one applies to it, as the Sudoku opens on its grid, and every store has the hood under it: the graph of its claims in SPEC's words.
 
-- 27 [The picnic](27-picnic.md): a plan that depends on the weather, and a correction of the forecast; <a href="../stores/picnic/">the published store</a>.
+- 27 [The picnic](27-picnic.md): a plan that depends on the weather, and a correction of the forecast; <a href="../stores/?store=picnic">the published store</a>.
 
-- 28 [The Sudoku](28-sudoku.md): a puzzle whose steps a machine checks by computing, and a wrong digit that is a contradiction, as the puzzle's grid; <a href="../stores/sudoku/">the published grid</a>.
+- 28 [The Sudoku](28-sudoku.md): a puzzle whose steps a machine checks by computing, and a wrong digit that is a contradiction, as the puzzle's grid; <a href="../stores/?store=sudoku">the published grid</a>.
 
-- 29 [The weather](29-weather.md): one day's forecast under two forecasters' keys, contested where they differ, as two maps side by side; <a href="../stores/weather/">the published maps</a>.
+- 29 [The weather](29-weather.md): one day's forecast under two forecasters' keys, contested where they differ; <a href="../stores/?store=weather">the published store</a>.
 
-- 30 [The four first stores](30-four-stores.md): <a href="../stores/dinner/">the dinner</a>, <a href="../stores/tracker/">the tracker</a>, <a href="../stores/fleet/">the fleet</a>, and <a href="../stores/decision/">the decision</a>, each in the views that every store has.
+- 30 [The four first stores](30-four-stores.md): <a href="../stores/?store=dinner">the dinner</a>, <a href="../stores/?store=tracker">the tracker</a>, <a href="../stores/?store=fleet">the fleet</a>, and <a href="../stores/?store=decision">the decision</a>, each on the hood.
 
-- 31 [The Constitution](31-constitution.md): parts of the United States Constitution and the amendments that superseded them, as the text with a slider over the log; <a href="../stores/constitution/">the published text</a>.
+- 31 [The Constitution](31-constitution.md): parts of the United States Constitution and the amendments that superseded them; <a href="../stores/?store=constitution">the published store</a>.
 
-- 32 [The schools](32-schools.md): three schools of philosophy on whether a human act is free; <a href="../stores/schools/">the published store</a>.
+- 32 [The schools](32-schools.md): three schools of philosophy on whether a human act is free; <a href="../stores/?store=schools">the published store</a>.
 
-- 33 [Music history](33-music.md): who learned from whom, from Bach to Schoenberg, as a timeline rooted at any composer; <a href="../stores/music/">the published timeline</a>.
+- 33 [Music history](33-music.md): who learned from whom, from Bach to Schoenberg; <a href="../stores/?store=music">the published store</a>.
 
-- 34 [The drone](34-drone.md): the parts of a camera drone under a mass limit and a cost limit, as a what-if board; <a href="../stores/drone/">the published board</a>.
+- 34 [The drone](34-drone.md): the parts of a camera drone under a mass limit and a cost limit; <a href="../stores/?store=drone">the published store</a>.
 
 ## Words
 

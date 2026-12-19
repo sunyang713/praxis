@@ -1,6 +1,5 @@
 use crate::entry::{Action, Claim, Type};
-use crate::store::{Store, log};
-use crate::{Error, Result};
+use crate::{Error, Log, Result};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -109,13 +108,12 @@ pub fn accepted(view: &View, among: &BTreeSet<String>) -> BTreeSet<String> {
 }
 
 pub fn view(
-    store: &Store,
+    log: &Log,
     at: &BTreeSet<String>,
     machines: &BTreeSet<String>,
     keys: &BTreeSet<String>,
     aside: &BTreeSet<String>,
 ) -> Result<View> {
-    let log = store.read(log::read)?;
     let named: BTreeMap<&String, &Action> = log
         .actions
         .iter()
@@ -147,6 +145,16 @@ pub fn view(
         .into_values()
         .cloned()
         .collect();
+    Ok(seen(log, actions, machines, keys, aside))
+}
+
+pub fn seen(
+    log: &Log,
+    actions: Vec<Action>,
+    machines: &BTreeSet<String>,
+    keys: &BTreeSet<String>,
+    aside: &BTreeSet<String>,
+) -> View {
     let claims: BTreeMap<String, Claim> = actions
         .iter()
         .filter_map(|action| match &action.r#type {
@@ -189,7 +197,7 @@ pub fn view(
         .into_iter()
         .rev()
         .collect();
-    Ok(View {
+    View {
         machines: machines.clone(),
         keys: keys.clone(),
         aside: aside
@@ -198,8 +206,9 @@ pub fn view(
             .collect(),
         numbers: log
             .numbers
-            .into_iter()
-            .filter(|(claim, _)| claims.contains_key(claim))
+            .iter()
+            .filter(|(claim, _)| claims.contains_key(*claim))
+            .map(|(claim, number)| (claim.clone(), *number))
             .collect(),
         order: firsts
             .into_iter()
@@ -231,7 +240,7 @@ pub fn view(
         relations: BTreeMap::new(),
         claims,
         actions,
-    })
+    }
 }
 
 fn contradictions(
@@ -459,10 +468,13 @@ fn cause(
         .collect()
 }
 
-pub fn diff(first: &View, second: &View) -> Vec<Worse> {
-    let before = accepted(first, &first.claims.keys().cloned().collect());
-    let after = accepted(second, &second.claims.keys().cloned().collect());
-    let stood: BTreeSet<&String> = contradictions(&first.claims, &before)
+pub fn worse(
+    first: &View,
+    before: &BTreeSet<String>,
+    second: &View,
+    after: &BTreeSet<String>,
+) -> Vec<(String, Reason)> {
+    let stood: BTreeSet<&String> = contradictions(&first.claims, before)
         .iter()
         .filter_map(|not| first.claims.get(not))
         .flat_map(|entry| &entry.premises)
@@ -470,42 +482,60 @@ pub fn diff(first: &View, second: &View) -> Vec<Worse> {
     before
         .iter()
         .filter(|claim| !after.contains(*claim))
-        .map(|claim| {
-            let provenance = provenance(first, &before, claim);
-            Worse {
-                claim: claim.clone(),
-                reason: Reason::NoLongerAccepted,
-                cause: cause(claim, &provenance, first, second),
-                provenance,
-            }
-        })
+        .map(|claim| (claim.clone(), Reason::NoLongerAccepted))
         .chain(
-            contradictions(&second.claims, &after)
+            contradictions(&second.claims, after)
                 .into_iter()
                 .filter_map(|not| second.claims.get(&not).map(|entry| (not, entry)))
                 .flat_map(|(not, entry)| {
-                    let provenance = provenance(second, &after, &not);
-                    let cause = cause(&not, &provenance, second, first);
                     entry
                         .premises
                         .iter()
                         .filter(|premise| !stood.contains(premise))
-                        .map(|premise| Worse {
-                            claim: premise.clone(),
-                            reason: Reason::Contradiction {
-                                not: not.clone(),
-                                with: entry
-                                    .premises
-                                    .iter()
-                                    .filter(|other| *other != premise)
-                                    .cloned()
-                                    .collect(),
-                            },
-                            cause: cause.clone(),
-                            provenance: provenance.clone(),
+                        .map(|premise| {
+                            (
+                                premise.clone(),
+                                Reason::Contradiction {
+                                    not: not.clone(),
+                                    with: entry
+                                        .premises
+                                        .iter()
+                                        .filter(|other| *other != premise)
+                                        .cloned()
+                                        .collect(),
+                                },
+                            )
                         })
                         .collect::<Vec<_>>()
                 }),
         )
+        .collect()
+}
+
+pub fn diff(first: &View, second: &View) -> Vec<Worse> {
+    let before = accepted(first, &first.claims.keys().cloned().collect());
+    let after = accepted(second, &second.claims.keys().cloned().collect());
+    worse(first, &before, second, &after)
+        .into_iter()
+        .map(|(claim, reason)| {
+            let (provenance, cause) = match &reason {
+                Reason::NoLongerAccepted => {
+                    let provenance = provenance(first, &before, &claim);
+                    let cause = cause(&claim, &provenance, first, second);
+                    (provenance, cause)
+                }
+                Reason::Contradiction { not, .. } => {
+                    let provenance = provenance(second, &after, not);
+                    let cause = cause(not, &provenance, second, first);
+                    (provenance, cause)
+                }
+            };
+            Worse {
+                claim,
+                reason,
+                provenance,
+                cause,
+            }
+        })
         .collect()
 }

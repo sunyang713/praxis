@@ -162,7 +162,7 @@ A later version of a file is another claim, since a claim's id is the SHA-256 of
 | The work left | `praxis query --view what-if work-left` |
 | What a machine ran on and did not prove | `praxis query --view what-if '(intersect (minus * accepted) (image (converse reject) (image reject *)))'` |
 
-Start `praxis wui` in the background, as your shell allows. Its first line names the address of the page, and the document's page is that address with `source/<the document's number>?view=what-if` appended. The page shows the document beside its propositions, each with whether a machine proved that the document states it, and the NOTs that it is under.
+Start `praxis wui` in the background, as your shell allows. Its first line names the address of the page, and the document is in focus at that address with `&focus=<the document's number>&hood=1` appended. The page shows the document's claim in the graph of the store, the propositions that rest on it with the state of each, and the NOTs that name a proposition as a premise.
 
 Report to the person in this order, one short line for each item:
 

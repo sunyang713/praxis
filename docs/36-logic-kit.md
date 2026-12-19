@@ -42,11 +42,11 @@ A relation's name is a name by [SPEC's grammar](../SPEC.md#grammar), `[a-z] [a-z
 
 ## Where a query names them
 
-The web interface adds the logic kit's relations to every view that it reads, beside the relations of the kits of the other example stores, so a query in the list's box names them in every view of every store, and the list shows a member that is no claim, such as a symbol or a digit, as a value. A relation of a symbol is named in a view where a statement of the view asserts an equation of the symbol, and a query that names another is an error, "no relation is named f-1". The web interface names `cell`, `cell-1`, and `cell-2`, the relations that [the grid](23-web-interface.md#the-grid) draws, in every view, with no member in a store whose statements assert no equation of `cell`, so the grid's sets are queries of every store. `praxis query` on the command line reads the core's names and the sets of a named view, and no relation of a kit.
+The web interface adds the logic kit's relations to every view that it reads, so a query in the search box names them for every store, and the answer shows a member that is no claim, such as a symbol or a digit, as a value. A relation of a symbol is named in a view where a statement of the view asserts an equation of the symbol, and a query that names another is an error, "no relation is named f-1". [The grid](23-web-interface.md#the-grid) is offered for a store in which `cell`, `cell-1`, and `cell-2` have members. `praxis query` on the command line reads the core's names and the sets of a named view, and no relation of a kit.
 
 ## Traversing the Sudoku
 
-[The Sudoku](28-sudoku.md) writes each cell as a statement `(assert (= (cell R C) D))`, so `cell-1` is a cell's row, `cell-2` its column, and `cell` its digit. Each query of the table gives its answer in the list of the Sudoku's view file.
+[The Sudoku](28-sudoku.md) writes each cell as a statement `(assert (= (cell R C) D))`, so `cell-1` is a cell's row, `cell-2` its column, and `cell` its digit. Each query of the table gives its answer in the search box, at the end of the Sudoku's log in its view file.
 
 | Query | Answer |
 |---|---|
@@ -59,6 +59,6 @@ The web interface adds the logic kit's relations to every view that it reads, be
 
 ## The tests
 
-The test `the_grid_shows_each_view_of_the_sudoku_by_its_own_marks` in `machines-tests/tests/wui.rs` asserts each row of the table above from the list's own page. The test `the_logic_kit_relates_each_smt_lib_statement_by_the_rules_of_its_page` writes a store of nine statements and asserts each rule of this page through `praxis wui --page`, and so asserts `declared` and `used` of the parser through the built program: the symbols that a statement declares and uses, among them a sort and a quoted symbol; a variable that `forall` or `let` binds; a reading that begins with two semicolons; an equation of a constant and of a function; a symbol that is no name; a name that two relations would take; a name that the kit gives; and a statement in English.
+The test `a_view_is_offered_only_where_it_applies_and_the_hood_is_under_every_store` in `machines-tests/tests/wui.rs` asserts the row of `(image cell "px-23")` from the scene's own text. The test `the_logic_kit_relates_each_smt_lib_statement_by_the_rules_of_its_page` writes a store of nine statements and asserts each rule of this page through `praxis wui --scene`, and so asserts `declared` and `used` of the parser through the built program: the symbols that a statement declares and uses, among them a sort and a quoted symbol; a variable that `forall` or `let` binds; a reading that begins with two semicolons; an equation of a constant and of a function; a symbol that is no name; a name that two relations would take; a name that the kit gives; and a statement in English.
 
 [1] [Barrett, Fontaine, and Tinelli, "The SMT-LIB Standard: Version 2.6"](https://smt-lib.org/language.shtml)

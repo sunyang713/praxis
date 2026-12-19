@@ -68,4 +68,4 @@ In a Claude Code session with Praxis's skills and plugin, type a request to inge
 Use praxis to ingest notes.md and show me its contradictions.
 ```
 
-The session ends with a short report: each contradiction with its claims by number and words and the machines that proved it, each contested NOT with each machine's reason, and the address of the document's page in `praxis wui`, which shows the document beside its propositions, whether a machine proved that the document states each one, and the accepted NOTs that name each proposition as a premise. [The web interface](23-web-interface.md#sources) describes the page.
+The session ends with a short report: each contradiction with its claims by number and words and the machines that proved it, each contested NOT with each machine's reason, and the address of the store in `praxis wui` with the document in focus, which shows the document's claim in the graph of the store, the propositions that rest on it with the state of each, and the NOTs that name a proposition as a premise. [The web interface](23-web-interface.md#the-hood) describes the graph.

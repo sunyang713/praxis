@@ -1,6 +1,6 @@
 # The drone
 
-The drone is an example store of an engineering problem with hard constraints: 6 parts for the 3 slots of a camera drone, 2 limits, 2 goals, 3 steps, and 7 NOTs. The store is read-only, and the view `design` of [the web interface](23-web-interface.md) draws it as a what-if board: a column for each slot, the limits, and the goals. The board shows what setting a claim aside does in Praxis: a design is the view that sets aside every part but one in each slot, a hard constraint is a NOT that a machine computed, and a reader who wants both goals reads which limit the design contradicts.
+The drone is an example store of an engineering problem with hard constraints: 6 parts for the 3 slots of a camera drone, 2 limits, 2 goals, 3 steps, and 7 NOTs. The store is read-only, and [the web interface](23-web-interface.md) opens it on the hood, where the row of the claims set aside is the what-if. The store shows what setting a claim aside does in Praxis: a design is the view that sets aside every part but one in each slot, a hard constraint is a NOT that a machine computed, and a reader who wants both goals reads which limit the design contradicts.
 
 ## The store
 
@@ -43,32 +43,14 @@ The view file trusts the four machines and both keys, has the goals px-9 and px-
 
 One design reaches both goals, and it contradicts both limits. With px-8 also set aside, the design of px-2, px-4, and px-6 has px-2, px-4, px-6, and px-7 in a contradiction; with px-7 and px-8 both set aside, it has no contradiction and both goals accepted.
 
-## The named relations of a part
+## In the web interface
 
-The kit for parts of a design computes four named relations from a statement's bytes. For a statement of the form "The SLOT is the OPTION: MASS g, COST dollars.", or the same with "are" for "is", the relations `slot`, `option`, `mass`, and `cost` relate the statement to SLOT, to OPTION, and to the two numbers. The web interface adds the relations to every view that it reads, so `(image (converse slot) "battery")` lists px-3 and px-4. Acceptance does not read them.
+Earlier builds drew the drone as a board of its slots, from a kit that matched the English of its statements. That kit and its view are removed. A later change restates the store and gives it a view by [the contract of a view](23-web-interface.md#the-contract-of-a-view), and until then the store opens on [the hood](23-web-interface.md#the-hood).
 
-## The view `design`
+- The row of the claims set aside lists each part and each limit that the view sets aside, with the toggle that restores it, and offers to set the claim in focus aside. A design is reached by restoring one part of a slot and setting the slot's other part aside, in the parts `restore` and `aside` of the address.
+- Before a toggle is pressed, the page states the count of the claims that the change would stop accepting and of those that it would put in a contradiction, so the reader sees which limit a design contradicts before choosing it.
+- The row of the goals lists the view's goals, and the hood shows each goal as accepted or not, with the step that derives it shaded when the goal is in focus.
 
-The view is offered for a store that has claims in the four relations, first in the store's row of views and open when the address names no view, and it has no state of its own: the board adds no number and decides nothing, and every mark on it is the state of a claim in the view. It obeys the rules that every view obeys: the type, the spacing, the lines, and the colours are the web interface's own, and the view's sheet only arranges. The sheet wraps the columns to the width of the page, so the board fits a window 1,000 points wide without a horizontal scroll.
+## The tests
 
-The view, `/?view=design`, is the board.
-
-- The page draws a column for each slot that the relation `slot` names, in the log's order, and in it a card for each part: the number, the option, the mass, and the price. An accepted part is drawn in full, a part set aside is faint, with the dashed outline of a claim set aside, and a part in a contradiction has the mark and the colour of a contradiction.
-- Each card of a part set aside has the control "choose", which restores the part and sets aside every other part of its slot, by the address parameters `restore=` and `aside=` that every page has. The card of a part that shares its slot with another part not set aside has the control too, so the board reaches each design from a view that sets aside no part of a slot.
-- Under the columns the page lists each other claim without premises that shares a NOT with a part, as a limit, with its state and the control "set aside", or "restore" when the view sets the limit aside. A limit in a contradiction names the parts that it is in the contradiction with, in a line "in a contradiction with …".
-- Under the limits the page lists each goal of the view with its state, and under an accepted goal the step that derives it and the step's premises, in a line "derived by … from …".
-- Under the goals the page lists each claim without premises that is no part, no limit, and no goal, under "Claims without premises outside the board", with its state. The drone has none.
-- The heading counts, such as "3 of 3 slots filled, 1 of 2 goals reached, 4 statements in a contradiction", or "no statement in a contradiction". A slot is filled when one of its parts is accepted, and a goal is reached when it is accepted. The view's file draws "3 of 3 slots filled, 1 of 2 goals reached, no statement in a contradiction".
-- On a page whose address sets claims aside or restores them, one control, "back to the claims that the named view … sets aside", returns to the view file's claims set aside. In its place, the board of the view's file names the named view whose claims set aside it reads.
-- A click on a card puts the focus on its claim, and the right pane shows the claim in full, as in every view.
-- Each page ends with the list of the board's words against SPEC's, unless the reader chose the raw words.
-
-The drone's other views are the six that every store has, in SPEC's words: the list, the sources, the graph, the board of the work, the breakdown, and the levels.
-
-## The published pages
-
-`praxis wui --site` writes the board of each store for each choice of one part in every slot, with each subset of the limits set aside, so every control of the board is a link between written pages: 32 pages of board at the log's end for the drone, 8 designs with 4 settings of the 2 limits. The board of the view's file is also written at each action of the log, in the folder `at/N/`, so its control of the position steps through the log: 38 pages more for the drone's 38 actions. The board at a change is in the folder of the change, such as `aside/px-1/restore/px-2/` for the design of px-2, px-3, and px-5. A slot in which the view's file does not set aside every part but one counts the view file's own setting among its choices. A store with more than 64 such boards has the board of the view's file and one page for each single control, and a control on such a page that would make a second change is drawn without a link. A pane for each claim is written in the view's file alone, so the right pane beside a board at a change shows a claim as the view's file reads it, and the page says so. `make site` writes the drone as 346 pages: the board and the five other written views in the store's folder, and the same in the raw words in its folder `raw/`. No other example store names a part of a design, so none has the view. The docs' index links to the published board.
-
-## The test
-
-The test `the_board_shows_each_design_of_the_drone_by_its_own_marks` in `machines-tests/tests/wui.rs` builds the stores with `examples/make` and reads the board's pages with `praxis wui --page`. It reaches each row of the table of designs by the controls "choose" from the board of the view's file, and asserts the row from the page's own marks: the parts drawn in full, the state of each goal, and the statements with the mark of a contradiction. It asserts the heading of the view's file and of the design of px-1, px-4, and px-6; the two settings of the limits that the paragraph under the table states, by the controls of the limits; the states of px-11, px-12, and px-13 in their panes; and that the query `(image (converse slot) "battery")` lists px-3 and px-4. It writes every example store as `make site` does, and asserts that the written site contains the 32 pages of board at the log's end, each reached by the controls from the board of the view's file and each beside the panes of the view's file. The test `praxis_wui_site_writes_for_each_store_only_the_views_that_apply` asserts the count of pages of each store. A second test, `the_machine_rules_of_the_drone_proves_px_19_and_not_a_not_of_px_8_px_1_px_3_and_px_6`, runs the machine `rules` on px-19 and asserts exit 0, and on a NOT of px-8, px-1, px-3, and px-6 and asserts exit 1.
+The test `the_scene_of_each_example_store_draws_at_three_positions_in_both_orders` in `machines-tests/tests/wui.rs` builds the stores with `examples/make` and draws the drone's scene with `praxis wui --scene`. The test `the_machine_rules_of_the_drone_proves_px_19_and_not_a_not_of_px_8_px_1_px_3_and_px_6` in `machines-tests/tests/demos.rs` runs the machine `rules` on px-19 and asserts exit 0, and on a NOT of px-8, px-1, px-3, and px-6 and asserts exit 1.

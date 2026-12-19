@@ -1,6 +1,6 @@
-use crate::entry::{self, Action, Claim, Type};
+use crate::store::Store;
 use crate::store::log::{self, Log};
-use crate::store::{Store, cas};
+use praxis_log::{self as entry, Action, Claim, Type};
 use crate::{Error, Refusal, Result};
 use ssh_key::encoding::Encode;
 use ssh_key::{HashAlg, PublicKey, SshSig};
@@ -23,7 +23,7 @@ fn sealed(by: &Key<'_>, predecessors: BTreeSet<String>, r#type: Type) -> Result<
     let signature =
         SshSig::from_pem((by.signature)(lines.as_bytes())?).map_err(|e| refused(e.to_string()))?;
     let public = signature.public_key();
-    (cas::hex(public.fingerprint(HashAlg::Sha256).as_bytes()) == by.id)
+    (entry::hex(public.fingerprint(HashAlg::Sha256).as_bytes()) == by.id)
         .then_some(())
         .ok_or_else(|| refused("the signature is another key's".to_owned()))
         .and_then(|()| {
@@ -36,7 +36,7 @@ fn sealed(by: &Key<'_>, predecessors: BTreeSet<String>, r#type: Type) -> Result<
         predecessors,
         r#type,
         by.id.to_owned(),
-        cas::hex(&bytes),
+        entry::hex(&bytes),
     ))
 }
 

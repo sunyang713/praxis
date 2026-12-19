@@ -1,4 +1,3 @@
-pub(crate) mod cas;
 pub(crate) mod log;
 
 use crate::{Error, Result};
@@ -55,6 +54,22 @@ pub fn action(store: &Store, prefix: &str) -> Result<String> {
         log::unique(log.actions.iter().map(|action| &action.id), prefix)
             .ok_or_else(|| Error::NoAction(prefix.to_owned()))
     })
+}
+
+pub fn entries(store: &Store) -> Result<praxis_log::Log> {
+    store.read(log::read)
+}
+
+pub fn view(
+    store: &Store,
+    at: &BTreeSet<String>,
+    machines: &BTreeSet<String>,
+    keys: &BTreeSet<String>,
+    aside: &BTreeSet<String>,
+) -> Result<praxis_log::View> {
+    store
+        .read(log::read)
+        .and_then(|log| Ok(praxis_log::view(&log, at, machines, keys, aside)?))
 }
 
 impl Store {
