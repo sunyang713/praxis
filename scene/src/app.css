@@ -24,15 +24,15 @@ button:hover, select:hover, input:hover { box-shadow: inset 0 0 0 1px var(--ink)
 .strip .name { flex: none; width: 9ch; }
 .strip .switch { flex: 0 1 auto; min-width: 5ch; max-width: 56ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .readout { overflow: hidden; text-overflow: ellipsis; }
-.middle { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; min-height: 0; }
+.middle { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); min-height: 0; }
 .surface { position: relative; min-width: 0; min-height: 0; overflow: auto; }
 .middle > .leaving { position: absolute; inset: 0; }
-.pane { width: 46ch; min-height: 0; overflow: auto; padding: var(--u); background: var(--surface); box-shadow: inset 1px 0 var(--rule); display: grid; gap: 4px; align-content: start; }
+.pane { width: 46ch; min-height: 0; overflow: auto; padding: var(--u); background: var(--surface); box-shadow: inset 1px 0 var(--rule); display: grid; grid-auto-rows: max-content; gap: 4px; align-content: start; }
 .pane pre { font-family: var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: calc(12 * var(--u)); overflow: auto; padding: calc(var(--u) / 2); box-shadow: inset 0 0 0 1px var(--rule); }
 .pane h3 { font-weight: 400; margin-top: calc(var(--u) / 2); }
 .pane .reading { font-weight: 600; }
 .pane .claim { grid-template-columns: 2ch minmax(0, 1fr) auto; height: auto; min-height: var(--u); align-items: baseline; }
-.pane .claim .said { white-space: normal; }
+.pane .claim .said { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 .pane .moment { height: auto; white-space: normal; }
 .pane .under { display: grid; gap: 4px; margin-top: var(--u); }
 .sign.foreign { text-decoration: line-through; }

@@ -55,7 +55,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
         )
         .key(id)
         .text(digits.get(id).map_or("", |value| value.as_str()))
-        .title(&format!("{label} {}", (context.reading)(id)))
+        .title(&(context.reading)(id))
         .to(&(context.to)(&format!("focus {label}")))
     };
     let cells: Vec<Item> = down

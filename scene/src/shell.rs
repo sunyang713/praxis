@@ -891,6 +891,13 @@ pub fn scene(
     );
     let focus = world.id(&state.focus);
     let focused = world.whole.claims.contains_key(&focus);
+    let called = |id: &str| -> String {
+        if lifted {
+            format!("{} {}", world.label(id), world.reading(id))
+        } else {
+            world.said(id)
+        }
+    };
     let held = |name: &str, verb: &str, members: &BTreeSet<String>, mark: &str, offer: &str| {
         let rows = world
             .whole
@@ -901,11 +908,7 @@ pub fn scene(
                 let act = format!("{verb} {}", world.label(id));
                 item("button", "switch on")
                     .key(id)
-                    .text(&format!(
-                        "{mark} {} {}",
-                        world.label(id),
-                        world.reading(id)
-                    ))
+                    .text(&format!("{mark} {}", called(id)))
                     .title("press to undo this")
                     .to(&to(&act))
                     .probe(&act)
@@ -914,11 +917,7 @@ pub fn scene(
             let act = format!("{verb} {}", world.label(&focus));
             item("button", "switch")
                 .key(&format!("{verb} the focus"))
-                .text(&format!(
-                    "{offer} {} {}",
-                    world.label(&focus),
-                    world.reading(&focus)
-                ))
+                .text(&format!("{offer} {}", called(&focus)))
                 .to(&to(&act))
                 .probe(&act)
         });

@@ -338,6 +338,16 @@ fn hashes(text: &str) -> Vec<&str> {
         .collect()
 }
 
+fn numbers(text: &str) -> Vec<&str> {
+    text.split(|c: char| !c.is_ascii_alphanumeric() && c != '-')
+        .filter(|word| {
+            word.strip_prefix("px-").is_some_and(|number| {
+                !number.is_empty() && number.chars().all(|c| c.is_ascii_digit())
+            })
+        })
+        .collect()
+}
+
 #[test]
 fn the_manual_of_praxis_wui_names_the_application_and_what_a_deployment_supplies() {
     let target = std::fs::canonicalize("../target").expect("the target directory");
@@ -1402,25 +1412,67 @@ fn no_text_of_a_scene_outside_the_hood_shows_a_hash() {
                     .iter()
                     .map(|claim| format!("store={store}&focus={claim}")),
             )
+            .chain(
+                claims
+                    .first()
+                    .map(|claim| format!("store={store}&focus={claim}&hood=1")),
+            )
             .for_each(|address| {
                 let scene = drawn(&made, store, &address, &[]);
                 let lifted = !items(&scene, "section.surface.hood").is_empty();
                 let lines: Vec<&str> = scene.lines().collect();
                 let shown = outside(&lines, &["section.surface.hood", "div.under"]);
-                let texts = shown
+                let said = |head: &str| -> Vec<&str> {
+                    shown
+                        .iter()
+                        .copied()
+                        .filter(|line| line.contains(head))
+                        .map(|line| part(line, head, '"'))
+                        .collect()
+                };
+                let texts = said(" text=\"");
+                let titles = if lifted {
+                    Vec::new()
+                } else {
+                    said(" title=\"")
+                };
+                let found: Vec<&str> = texts
                     .iter()
+                    .chain(&titles)
                     .copied()
-                    .filter(|line| line.contains(" text=\""))
-                    .map(|line| part(line, " text=\"", '"'));
-                let titles = shown
-                    .iter()
-                    .copied()
-                    .filter(|line| !lifted && line.contains(" title=\""))
-                    .map(|line| part(line, " title=\"", '"'));
-                let found: Vec<&str> = texts.chain(titles).flat_map(hashes).collect();
+                    .flat_map(hashes)
+                    .collect();
                 assert!(
                     found.is_empty(),
                     "{address}: outside the hood, these show a hash: {found:?}"
+                );
+                let counted: Vec<&str> = texts
+                    .iter()
+                    .chain(&titles)
+                    .copied()
+                    .filter(|text| !lifted && !numbers(text).is_empty())
+                    .collect();
+                assert!(
+                    counted.is_empty(),
+                    "{address}: outside the hood, no text and no title names a claim by its \
+                     number: {counted:?}"
+                );
+                let toggles: Vec<&str> = ["div.strip.aside", "div.strip.goal"]
+                    .iter()
+                    .flat_map(|strip| children(&scene, strip))
+                    .filter(|line| line.starts_with("button.switch"))
+                    .collect();
+                let unnumbered: Vec<&str> = toggles
+                    .iter()
+                    .copied()
+                    .filter(|line| numbers(part(line, " text=\"", '"')).is_empty())
+                    .collect();
+                assert!(
+                    !lifted
+                        || (unnumbered.is_empty()
+                            && (!address.contains("focus=") || !toggles.is_empty())),
+                    "{address}: under the hood, each claim of the rows set aside and of the goals \
+                     keeps its number: {unnumbered:?} of {toggles:?}"
                 );
                 let pane = outside(&subtree(&scene, "aside.pane"), &["div.under"]);
                 let worded: Vec<&str> = pane
