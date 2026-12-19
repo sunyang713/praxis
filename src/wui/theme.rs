@@ -1,4 +1,4 @@
-use super::{Reply, Served, focus};
+use super::focus;
 use leptos::prelude::AnyView;
 use praxis_core::{Action, View};
 
@@ -102,5 +102,4 @@ pub struct Theme {
     pub card: fn(&View, &str, Option<&str>) -> AnyView,
     pub pane: fn(&View, &View, focus::Scene<'_>, &str) -> AnyView,
     pub glossary: fn() -> AnyView,
-    pub page: fn(&Served, &str) -> Reply,
 }

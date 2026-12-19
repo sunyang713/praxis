@@ -378,7 +378,7 @@ fn drawn(
                 let mine = (me == Some(machine.as_str())).then_some(" your machine");
                 view! {
                     <li>
-                        <a href=to(format!("/?q={q}&view={back}{keep}"))>
+                        <a href=to(format!("/?view=list&q={q}&named={back}{keep}"))>
                             <code>{crate::abbrev(machine)}</code>
                             {mine}
                         </a>
@@ -445,7 +445,12 @@ fn drawn(
                         <b>{around.shown.len() + around.folded.len()}</b>
                         <a
                             class="term"
-                            href=to(format!("/?q={}&view={back}{keep}", encode(&around.term)))
+                            href=to(
+                                format!(
+                                    "/?view=list&q={}&named={back}{keep}",
+                                    encode(&around.term),
+                                ),
+                            )
                             title=visible(&around.term)
                         >
                             "as a query"
@@ -468,7 +473,7 @@ fn drawn(
             <p>
                 <a
                     class="toggle"
-                    href=to(format!("/source/{}?view={back}{keep}", encode(&label)))
+                    href=to(format!("/source/{}?named={back}{keep}", encode(&label)))
                 >
                     {format!("Read {label} as a source, beside its propositions")}
                 </a>
@@ -513,7 +518,7 @@ fn drawn(
                     class=format!("act{class}")
                     href=to(
                         format!(
-                            "/log?view={back}{keep}&at={number}&focus={}",
+                            "/?view=graph&named={back}{keep}&at={number}&focus={}",
                             encode(&label),
                         ),
                     )

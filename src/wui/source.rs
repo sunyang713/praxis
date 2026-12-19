@@ -132,7 +132,7 @@ pub fn listing(read: &View, named_view: &str, keep: &str, words: &Vocabulary) ->
                 .trim_start()
                 .to_owned();
             let href = format!(
-                "/source/{}?view={}{keep}",
+                "/source/{}?named={}{keep}",
                 encode(&label),
                 encode(named_view)
             );
@@ -176,7 +176,7 @@ pub fn page(
     let named_q = encode(named_view);
     let linked = |to: &str| super::focus::claim(to, &crate::label(read, to));
     let label = crate::label(read, &id);
-    let map = format!("/log?view={named_q}{keep}&focus={}", encode(&label));
+    let map = format!("/?view=graph&named={named_q}{keep}&focus={}", encode(&label));
     let given = gives(read, &id);
     let propositions: Vec<&String> = given.iter().map(|(_, proposition)| *proposition).collect();
     let cards: Vec<AnyView> = given
@@ -305,9 +305,11 @@ pub fn page(
         format!("{label} as a source"),
         view! {
             <nav class="trail">
-                <a href=super::part::to(format!("/?view={named_q}{keep}"))>"the store"</a>
+                <a href=super::part::to(format!("/?named={named_q}{keep}"))>"the store"</a>
                 " › "
-                <a href=super::part::to(format!("/source?view={named_q}{keep}"))>"sources"</a>
+                <a href=super::part::to(format!("/?view=sources&named={named_q}{keep}"))>
+                    "sources"
+                </a>
                 " › "
                 <b>{label.clone()}</b>
             </nav>

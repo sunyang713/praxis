@@ -103,7 +103,7 @@ pub fn page(
     let counted = |name: &str| {
         let these = members(name);
         let href = format!(
-            "/?q={}&view={named_q}{keep}",
+            "/?view=list&q={}&named={named_q}{keep}",
             encode(&format!("(intersect * {name})"))
         );
         view! {
@@ -162,10 +162,6 @@ pub fn page(
                 .collect();
             let term = SETS
                 .iter()
-                .chain(&super::tracker::SETS)
-                .chain(&super::argument::SETS)
-                .chain(&super::changes::SETS)
-                .chain(&super::checklist::SETS)
                 .chain(&super::grid::SETS)
                 .chain(&super::maps::SETS)
                 .chain(&super::text::SETS)

@@ -109,8 +109,9 @@ pub fn page(
             <section class="levels">
                 <h1>"Levels"</h1>
                 <p class="note">{words.level}</p>
-                <form action="/levels" method="get">
-                    <input type="hidden" name="view" value=named_view.to_owned()/>
+                <form action="/" method="get">
+                    <input type="hidden" name="view" value="levels"/>
+                    <input type="hidden" name="named" value=named_view.to_owned()/>
                     {super::part::hidden()}
                     {rows}
                     <label class="level">

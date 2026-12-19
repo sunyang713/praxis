@@ -4,6 +4,7 @@ use crate::dom::{
 use leptos::ev;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use std::time::Duration;
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{
@@ -25,6 +26,9 @@ pub async fn fill() -> Done {
     let shown = match (data(&pane, "asked") == wanted, wanted.is_empty()) {
         (true, _) => pane,
         (false, true) => {
+            all(&page, "header .onfocus")
+                .iter()
+                .for_each(Element::remove);
             pane.set_inner_html("");
             pane.set_class_name("focus");
             pane.set_attribute("data-asked", "")?;
@@ -44,8 +48,10 @@ pub async fn fill() -> Done {
             let (_, reply) = fetched(&from.href()).await?;
             let fresh =
                 one(&reply, ".focus").ok_or_else(|| JsValue::from_str("the reply has no pane"))?;
-            all(&fresh, "a[href]:not([data-claim])")
-                .iter()
+            let kept = one(&reply, ".held");
+            std::iter::once(&fresh)
+                .chain(&kept)
+                .flat_map(|part| all(part, "a[href]:not([data-claim])"))
                 .try_for_each(|link| {
                     Url::new_with_base(
                         &link.get_attribute("href").unwrap_or_default(),
@@ -53,6 +59,9 @@ pub async fn fill() -> Done {
                     )
                     .and_then(|to| link.set_attribute("href", &local(&to)))
                 })?;
+            if let (Some(old), Some(new)) = (one(&page, "header .held"), kept) {
+                old.replace_with_with_node_1(&document().adopt_node(&new)?)?;
+            }
             let fresh: Element = document().adopt_node(&fresh)?.dyn_into()?;
             pane.replace_with_with_node_1(&fresh)?;
             fresh
@@ -115,8 +124,78 @@ pub fn onto(focus: &str) -> Done {
     Ok(())
 }
 
+fn fetching(page: &Element) -> Option<Element> {
+    one(page, ".canvas").filter(|_| page.has_attribute("data-events"))
+}
+
+fn playing() -> Option<String> {
+    window()
+        .location()
+        .hash()
+        .ok()
+        .filter(|hash| hash == "#play")
+}
+
+fn marked(on: &str) -> Done {
+    one(&body()?, ".scrub .play").map_or(Ok(()), |play| play.set_attribute("data-on", on))
+}
+
+fn paused() -> Done {
+    let here = Url::new(&window().location().href()?)?;
+    here.set_hash("");
+    window()
+        .history()?
+        .replace_state_with_url(&JsValue::NULL, "", Some(&local(&here)))?;
+    marked("")
+}
+
+fn forth(page: &Element) -> Option<String> {
+    one(page, ".scrub a[data-step=\"1\"]").and_then(|link| link.get_attribute("href"))
+}
+
+fn rolled() -> Done {
+    let page = body()?;
+    match (
+        fetching(&page).is_some() || playing().is_none(),
+        forth(&page),
+    ) {
+        (true, _) => Ok(()),
+        (false, None) => paused(),
+        (false, Some(_)) => {
+            marked("1")?;
+            set_timeout(
+                || {
+                    report(body().and_then(|page| {
+                        forth(&page)
+                            .filter(|_| playing().is_some())
+                            .map_or(Ok(()), |href| {
+                                window().location().replace(&format!("{href}#play"))
+                            })
+                    }));
+                },
+                Duration::from_millis(700),
+            );
+            Ok(())
+        }
+    }
+}
+
 fn clicked(event: &MouseEvent) -> Done {
     let page = body()?;
+    if let Some(play) = plain(event)
+        .and(closest(event, ".scrub a.play"))
+        .filter(|_| fetching(&page).is_none())
+    {
+        event.prevent_default();
+        return if playing().is_some() {
+            paused()
+        } else {
+            window().location().assign(&format!(
+                "{}#play",
+                play.get_attribute("href").unwrap_or_default()
+            ))
+        };
+    }
     let here = window().location().href()?;
     let focus = plain(event)
         .and(closest(event, "a[data-claim], [data-onto]"))
@@ -216,6 +295,7 @@ fn begin() -> Done {
         live.forget();
     }
     spawn_local(async { report(fill().await) });
+    report(rolled());
     drop(window_event_listener(ev::click, |event| {
         report(clicked(&event));
     }));
@@ -233,6 +313,22 @@ fn begin() -> Done {
             .and_then(|input| input.form())
         {
             report(form.request_submit());
+        }
+        if let Some(slider) = closest(&event, ".scrub input")
+            .and_then(|input| input.dyn_into::<HtmlInputElement>().ok())
+            .filter(|_| body().is_ok_and(|page| fetching(&page).is_none()))
+        {
+            report(
+                window()
+                    .location()
+                    .href()
+                    .and_then(|href| Url::new(&href))
+                    .and_then(|here| {
+                        here.search_params().set("at", &slider.value());
+                        here.set_hash("");
+                        window().location().assign(&local(&here))
+                    }),
+            );
         }
     }));
     Ok::<(), JsValue>(())

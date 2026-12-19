@@ -62,8 +62,22 @@ fn page(scratch: &Scratch, target: &str) -> String {
     String::from_utf8(printed.stdout).unwrap()
 }
 
+fn stored(scratch: &Scratch, store: &str, target: &str) -> String {
+    let view = format!("{store}/view");
+    let printed = ran(
+        scratch,
+        "praxis",
+        &["wui", "--store", store, "--view", &view, "--page", target],
+    );
+    assert!(
+        printed.status.success(),
+        "--store {store} --page {target}: {printed:?}"
+    );
+    String::from_utf8(printed.stdout).unwrap()
+}
+
 fn counted(page: &str, k: usize) -> String {
-    let opening = format!("value=\"{k}\"");
+    let opening = format!("name=\"level\" value=\"{k}\"");
     page.split_once(&opening)
         .and_then(|(_, rest)| rest.split_once("</label>"))
         .map(|(row, _)| {
@@ -91,13 +105,13 @@ fn the_manual_of_praxis_wui_names_the_levels_page_and_the_named_view_in_the_addr
         "usage: praxis wui [--store DIR]... [--view NAME|FILE]... [--key FILE] [--port PORT] \
          [--page TARGET] [--site DIR]",
         "With --site DIR",
-        "in every theme",
-        "The themes are raw, which is the pages above, and tracker.",
-        "the lanes Blocked, To do, In progress, Failed, and Done",
+        "only the views that apply to the store",
         "it serves every store at the one port that --port names",
-        "a click on one choice changes it and keeps the other three",
-        "the list, the sources, the graph, the board, the breakdown, and the levels",
-        "such as ?store=NAME&theme=NAME&view=NAME",
+        "one set of controls that every view draws",
+        "the views list, sources, graph, board, breakdown, and levels",
+        "grid where the statements name cells",
+        "such as ?store=NAME&view=NAME&named=NAME",
+        "the address names it as at=N",
         "The levels' page offers levels 1, 2, and 3 and any level typed in",
         "the page itself writes nothing",
         "With --page TARGET",
@@ -105,6 +119,10 @@ fn the_manual_of_praxis_wui_names_the_levels_page_and_the_named_view_in_the_addr
     .iter()
     .for_each(|words| assert!(text.contains(words), "{words:?} is not in: {text}"));
     assert!(!text.contains("tag"), "the manual says tag: {text}");
+    assert!(
+        !text.contains("theme") && !text.contains("rendering"),
+        "the manual names a theme or a rendering, and the web UI has views alone: {text}"
+    );
 }
 
 #[test]
@@ -120,14 +138,14 @@ fn the_levels_page_counts_the_sets_that_level_check_lists() {
     .for_each(|statement| {
         assert!(ran(&made, "praxis", &["claim", statement]).status.success());
     });
-    let address = "/levels?view=default&level=1&level=2&level=3";
+    let address = "/?view=levels&named=default&level=1&level=2&level=3";
     let before = page(&made, address);
     let checked =
         String::from_utf8(ran(&made, "level", &["--check", "1", "2", "3"]).stdout).unwrap();
     assert!(ran(&made, "level", &["2"]).status.success());
     let after = page(&made, address);
-    let first = page(&made, "/levels");
-    let typed = page(&made, "/levels?view=default&level=4");
+    let first = page(&made, "/?view=levels");
+    let typed = page(&made, "/?view=levels&named=default&level=4");
     let lines = |k: usize| {
         checked
             .lines()
@@ -170,9 +188,10 @@ fn the_levels_page_counts_the_sets_that_level_check_lists() {
         "with no level chosen, the page chooses level 2"
     );
     assert!(
-        first.contains(r#"<nav role="radiogroup" aria-label="rendering" class="tabs choice">"#)
-            && first.contains(r#"href="/levels?view=default""#),
-        "the row of tabs leads to the levels"
+        first.contains(r#"aria-label="views""#)
+            && first.contains(r#"href="/?view=levels&amp;named=default""#)
+            && !first.contains(r#"role="radio"#),
+        "the row of views leads to the levels, and is no row of radio buttons: {first}"
     );
     assert_eq!(
         counted(&typed, 4),
@@ -225,17 +244,18 @@ fn praxis_wui_site_writes_a_file_for_each_page_that_a_page_links_to() {
     );
     assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
     assert!(
-        String::from_utf8(wrote.stdout)
-            .unwrap()
-            .contains("praxis wui: praxis-wui-site in the theme tracker: "),
-        "the command prints the count of pages of each store in each theme"
+        String::from_utf8(wrote.stdout).unwrap().lines().any(|line| {
+            line.starts_with("praxis wui: praxis-wui-site: ")
+                && line.ends_with(" pages in the views list, sources, graph, board, breakdown")
+        }),
+        "the command prints the count of pages of each store and the views that it wrote"
     );
     let site = made.home.join("site");
     let store = site.join("praxis-wui-site");
     let read =
         |file: PathBuf| std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{file:?}: {e}"));
     let claims = read(store.join("index.html"));
-    let graph = read(store.join("log").join("index.html"));
+    let graph = read(store.join("graph").join("index.html"));
     let pane = read(store.join("pane").join("px-1").join("index.html"));
     assert!(
         read(site.join("index.html")).contains(r#"href="praxis-wui-site/""#),
@@ -248,8 +268,10 @@ fn praxis_wui_site_writes_a_file_for_each_page_that_a_page_links_to() {
         "each page loads the islands from the site's folder, by a path from the page"
     );
     assert!(
-        claims.contains(r##"<use href="#mark-radio-button"></use></svg></i>praxis-wui-site</a>"##),
-        "a page names its store by the folder's name: {claims}"
+        claims.contains(">praxis-wui-site</summary>")
+            && !claims.contains(r#"role="radio"#)
+            && !claims.contains(r##"href="#mark-radio-button""##),
+        "a page names its store by the folder's name, in a menu and with no radio button: {claims}"
     );
     assert!(
         claims.contains(r#"href="?focus=px-1""#)
@@ -266,7 +288,7 @@ fn praxis_wui_site_writes_a_file_for_each_page_that_a_page_links_to() {
     );
     [
         (&claims, store.clone()),
-        (&graph, store.join("log")),
+        (&graph, store.join("graph")),
         (&pane, store.join("pane").join("px-1")),
     ]
     .iter()
@@ -590,7 +612,7 @@ fn declared(body: &str) -> Result<(), String> {
                 .ok_or_else(|| format!("{declaration}: write property: value"))?;
             if !ARRANGES.contains(&property) {
                 return Err(format!(
-                    "{property}: a theme's sheet arranges; the web UI's own sheet declares {property}"
+                    "{property}: a view's sheet arranges; the web UI's own sheet declares {property}"
                 ));
             }
             let across = !VERTICAL.contains(&property)
@@ -683,7 +705,7 @@ fn a_cycle_is_drawn_down_the_rows_with_its_turned_line_bent_around_the_cards() {
         let ran = ran(&made, "praxis", args);
         assert!(ran.status.success(), "praxis {args:?}: {ran:?}");
     });
-    let graph = page(&made, "/log");
+    let graph = page(&made, "/?view=graph");
     let top = |n: usize| -> i64 {
         graph
             .split_once(&format!("<div data-onto=\"px-{n}\""))
@@ -727,7 +749,7 @@ fn the_breakdown_shows_a_ticket_in_full_once_and_links_to_it_after() {
         let ran = ran(&made, "praxis", args);
         assert!(ran.status.success(), "praxis {args:?}: {ran:?}");
     });
-    [themed(&made, "/breakdown"), page(&made, "/breakdown")]
+    [page(&made, "/?view=breakdown")]
         .iter()
         .for_each(|breakdown| {
             assert!(
@@ -744,7 +766,7 @@ fn the_breakdown_shows_a_ticket_in_full_once_and_links_to_it_after() {
 }
 
 #[test]
-fn the_argument_and_changes_themes_read_a_store_in_their_own_words() {
+fn a_store_without_a_view_of_its_own_has_the_six_views_the_raw_words_and_every_control() {
     let made = scratch("praxis-wui-readers", &std::env::var_os("PATH").unwrap());
     assert!(ran(&made, "praxis", &["init"]).status.success());
     [
@@ -766,69 +788,117 @@ fn the_argument_and_changes_themes_read_a_store_in_their_own_words() {
         );
         String::from_utf8(printed.stdout).unwrap()
     };
-    let point = shown("/pane/px-2?theme=argument");
+    let views = ["list", "sources", "graph", "board", "breakdown", "levels"];
+    let first = shown("/");
     assert!(
-        point.contains("A reason in") && point.contains(">px-3<") && point.contains("Reviewers"),
-        "a point's pane names the arguments in which it is a reason: {point}"
+        first.contains("The claims without premises that the named view does not set aside")
+            && first.contains(r#"class="words on""#)
+            && views
+                .iter()
+                .all(|view| first.contains(&format!(r#"href="/?view={view}&amp;named=default""#))),
+        "a store that no kit reads opens in the list, in the raw words, and links to its six views: {first}"
     );
-    let argument = shown("/pane/px-3?theme=argument");
+    views.iter().for_each(|view| {
+        let drawn = shown(&format!("/?view={view}&at=1"));
+        assert!(
+            [
+                r#"class="menu stores""#,
+                r#"class="scrub""#,
+                r#"type="range""#,
+                "1 / 4",
+                r#"data-step="1""#,
+                r#"class="play""#,
+                r#"class="menu trustbox""#,
+                r#"class="menu asides""#,
+                r#"class="menu goals""#,
+                r#"class="search""#,
+            ]
+            .iter()
+            .all(|control| drawn.contains(control))
+                && !drawn.contains(r#"role="radio"#)
+                && (*view == "graph" || !drawn.contains("The bridge holds 12 tons")),
+            "the view {view} draws the store menu and every shared control, no radio button, and the store as it was after its first action"
+        );
+    });
+    let stepped = shown("/?view=board&at=2");
     assert!(
-        argument.contains(" follows from ") && argument.contains("Its reasons"),
-        "an argument's pane says that its point follows from its reasons: {argument}"
+        stepped.contains(r#"href="/?view=board&amp;named=default&amp;at=1""#)
+            && stepped.contains(r#"href="/?view=board&amp;named=default&amp;at=3""#)
+            && stepped.contains(r#"href="/?view=list&amp;named=default&amp;at=2""#)
+            && stepped.contains("The beams of the bridge are rated for 12 tons")
+            && !stepped.contains("The bridge holds 12 tons"),
+        "the step back and the step forward change at= alone, another view keeps the position, and the board shows the store after two actions: {stepped}"
     );
-    let board = shown("/work?theme=argument");
+    let pane = shown("/pane/px-2");
     assert!(
-        ["Asserted", "Argued", "Overruled", "Established", "Inconsistent"]
+        pane.contains("Claims with the premise px-2") && pane.contains("<h3>Machines</h3>"),
+        "a claim's pane is in the raw words: {pane}"
+    );
+    let board = shown("/?view=board");
+    assert!(
+        ["Not needed", "Work left", "Not proved", "Set aside"]
             .iter()
             .all(|lane| board.contains(lane)),
-        "the argument's board has a lane for each standing of a point: {board}"
+        "the board has the four lanes of the work: {board}"
     );
     assert!(
-        shown("/?theme=changes").contains("The items that are not dropped")
-            && shown("/breakdown?theme=argument").contains("each point above the reasons"),
-        "each rendering says the theme's words"
+        shown("/?view=breakdown")
+            .contains("each claim above the premises of each claim with premises that concludes it"),
+        "the breakdown says the raw words"
+    );
+    [
+        (
+            "/?view=grid",
+            "no view grid of this store; its views are list, sources, graph, board, breakdown, levels",
+        ),
+        ("/work", "no page /work; name a view in the address"),
+        ("/log", "no page /log; name a view in the address"),
+    ]
+    .iter()
+    .for_each(|(target, words)| {
+        let refused = ran(&made, "praxis", &["wui", "--page", target]);
+        assert_eq!(refused.status.code(), Some(1), "{refused:?}");
+        assert!(
+            String::from_utf8(refused.stderr).unwrap().contains(words),
+            "--page {target} names what the store lacks: {words}"
+        );
+    });
+    let focused = shown("/?view=board&focus=px-4");
+    assert!(
+        focused.contains("set aside px-4")
+            && focused.contains("aside=px-4")
+            && focused.contains("add px-4")
+            && focused.contains("goal=px-4")
+            && focused.contains("focus px-4"),
+        "with a claim in focus, the shared controls set it aside, make it a goal, and name the focus: {focused}"
+    );
+    let changed = shown("/?view=board&aside=px-4&goal=px-1");
+    assert!(
+        changed.contains("view changed")
+            && changed.contains(">restore</a>")
+            && changed.contains(">remove</a>")
+            && lane(&changed, "aside").contains("focus=px-4\" data-claim"),
+        "the address sets a claim aside and adds a goal on that page alone, and the controls restore the one and remove the other: {changed}"
     );
     let aside = ran(&made, "praxis", &["aside", "px-4"]);
     assert!(aside.status.success(), "praxis aside px-4: {aside:?}");
-    let dropped = shown("/pane/px-4?theme=changes");
+    let set = shown("/pane/px-4");
     assert!(
-        dropped.contains("Dropped") && dropped.contains("class=\"focus aside\""),
-        "the pane marks an item that the named view sets aside as dropped: {dropped}"
+        set.contains("class=\"focus aside\""),
+        "the pane marks a claim that the named view sets aside: {set}"
     );
-    let board = shown("/work?theme=changes");
+    let board = shown("/?view=board");
     assert!(
-        lane(&board, "dropped").contains("focus=px-4\" data-claim")
-            && !lane(&board, "pending").contains("focus=px-4\" data-claim"),
-        "the board puts an item set aside in the lane Dropped alone: {board}"
+        lane(&board, "aside").contains("focus=px-4\" data-claim")
+            && !lane(&board, "not-needed").contains("focus=px-4\" data-claim"),
+        "the board puts a claim set aside in the lane Set aside alone: {board}"
     );
-    let listed = shown("/?theme=changes");
+    let listed = shown("/");
     assert!(
-        !listed.contains("The bridge holds 12 tons")
-            && shown("/?theme=changes&q=dropped").contains("The bridge holds 12 tons"),
-        "the list leaves out an item set aside, and the set dropped lists it: {listed}"
+        !listed.contains(r#"<span class="text">The bridge holds 12 tons"#)
+            && shown("/?q=aside").contains(r#"<span class="text">The bridge holds 12 tons"#),
+        "the list leaves out a claim set aside, and the set aside lists it"
     );
-    let point = shown("/pane/px-4?theme=argument");
-    assert!(
-        point.contains("Struck") && point.contains("class=\"focus aside\""),
-        "the argument marks a point set aside as struck: {point}"
-    );
-}
-
-fn in_tracker(target: &str) -> String {
-    format!(
-        "{target}{}theme=tracker",
-        if target.contains('?') { "&" } else { "?" }
-    )
-}
-
-fn themed(scratch: &Scratch, target: &str) -> String {
-    let asked = in_tracker(target);
-    let printed = ran(scratch, "praxis", &["wui", "--page", &asked]);
-    assert!(
-        printed.status.success(),
-        "praxis wui --page {asked}: {printed:?}"
-    );
-    String::from_utf8(printed.stdout).unwrap()
 }
 
 fn lane<'a>(board: &'a str, set: &str) -> &'a str {
@@ -840,101 +910,50 @@ fn lane<'a>(board: &'a str, set: &str) -> &'a str {
 }
 
 #[test]
-fn a_themes_sheet_arranges_and_declares_no_type_colour_or_line() {
+fn a_views_sheet_arranges_and_declares_no_type_colour_or_line() {
     let made = scratch("praxis-wui-sheet", &std::env::var_os("PATH").unwrap());
-    assert!(ran(&made, "praxis", &["init"]).status.success());
+    examples(&made);
     let sheet = |page: String| {
         page.split_once("class=\"theme\">")
             .and_then(|(_, rest)| rest.split_once("</style>"))
             .map(|(sheet, _)| sheet.to_owned())
-            .unwrap_or_else(|| panic!("no theme's sheet in {page}"))
+            .unwrap_or_else(|| panic!("no view's sheet in {page}"))
     };
-    let tracker = sheet(themed(&made, "/"));
-    assert_eq!(
-        arranged(&tracker),
-        Ok(""),
-        "the tracker's sheet is in the language of arrangement"
-    );
+    [
+        ("sudoku", "grid", ".puzzle"),
+        ("weather", "maps", ".maps"),
+        ("constitution", "text", ".law"),
+        ("music", "timeline", ".timeline"),
+        ("drone", "design", ".design"),
+    ]
+    .iter()
+    .for_each(|(store, view, part)| {
+        let own = sheet(stored(&made, store, "/"));
+        assert_eq!(
+            arranged(&own),
+            Ok(""),
+            "the sheet of the view {view} is in the language of arrangement"
+        );
+        assert!(
+            own.contains(part) && !own.contains(".branch"),
+            "the sheet of the view {view} arranges the view's own parts, and no view that every store has: {own}"
+        );
+        assert_eq!(
+            sheet(stored(&made, store, "/?view=board&words=raw")),
+            own,
+            "every view of the store {store} carries the sheet of its view {view}, in either words"
+        );
+    });
     assert!(
-        tracker.contains(".glossary") && !tracker.contains(".branch"),
-        "the tracker's sheet arranges the tracker's own parts, and no rendering that every theme draws: {tracker}"
-    );
-    let checklist = sheet(page(&made, "/?theme=checklist"));
-    assert_eq!(
-        arranged(&checklist),
-        Ok(""),
-        "the checklist's sheet is in the language of arrangement"
-    );
-    assert!(
-        checklist.contains(".checklist") && !checklist.contains(".branch"),
-        "the checklist's sheet arranges the checklist's own parts, and no rendering that every theme draws: {checklist}"
-    );
-    let grid = sheet(page(&made, "/?theme=grid"));
-    assert_eq!(
-        arranged(&grid),
-        Ok(""),
-        "the grid's sheet is in the language of arrangement"
-    );
-    assert!(
-        grid.contains(".puzzle") && !grid.contains(".branch"),
-        "the grid's sheet arranges the grid's own parts, and no rendering that every theme draws: {grid}"
-    );
-    let maps = sheet(page(&made, "/?theme=maps"));
-    assert_eq!(
-        arranged(&maps),
-        Ok(""),
-        "the maps' sheet is in the language of arrangement"
-    );
-    assert!(
-        maps.contains(".maps") && !maps.contains(".branch"),
-        "the maps' sheet arranges the maps' own parts, and no rendering that every theme draws: {maps}"
-    );
-    let text = sheet(page(&made, "/?theme=text"));
-    assert_eq!(
-        arranged(&text),
-        Ok(""),
-        "the text's sheet is in the language of arrangement"
-    );
-    assert!(
-        text.contains(".law") && !text.contains(".branch"),
-        "the text's sheet arranges the text's own parts, and no rendering that every theme draws: {text}"
-    );
-    let schools = sheet(page(&made, "/?theme=schools"));
-    assert_eq!(
-        arranged(&schools),
-        Ok(""),
-        "the schools' sheet is in the language of arrangement"
-    );
-    assert!(
-        schools.contains(".argued") && !schools.contains(".branch"),
-        "the schools' sheet arranges the argument's own parts, and no rendering that every theme draws: {schools}"
-    );
-    let timeline = sheet(page(&made, "/?theme=timeline"));
-    assert_eq!(
-        arranged(&timeline),
-        Ok(""),
-        "the timeline's sheet is in the language of arrangement"
-    );
-    assert!(
-        timeline.contains(".timeline") && !timeline.contains(".branch"),
-        "the timeline's sheet arranges the timeline's own parts, and no rendering that every theme draws: {timeline}"
-    );
-    let design = sheet(page(&made, "/?theme=design"));
-    assert_eq!(
-        arranged(&design),
-        Ok(""),
-        "the board's sheet is in the language of arrangement"
-    );
-    assert!(
-        design.contains(".design") && design.contains("flex-wrap: wrap") && !design.contains(".branch"),
-        "the board's sheet arranges the board's own parts, wraps its columns, and arranges no rendering that every theme draws: {design}"
+        sheet(stored(&made, "drone", "/")).contains("flex-wrap: wrap"),
+        "the sheet of the view design wraps its columns"
     );
     assert_eq!(
-        sheet(page(&made, "/")),
+        sheet(stored(&made, "dinner", "/")),
         "",
-        "with no theme, the page has the web UI's own sheet alone"
+        "a store with no view of its own has the web UI's own sheet alone"
     );
-    let raw = page(&made, "/");
+    let raw = stored(&made, "dinner", "/");
     let arrangement = raw
         .split_once("class=\"arrangement\">")
         .and_then(|(_, rest)| rest.split_once("</style>"))
@@ -983,245 +1002,77 @@ fn a_themes_sheet_arranges_and_declares_no_type_colour_or_line() {
     });
 }
 
-#[derive(Debug, PartialEq, Eq)]
-struct Marks {
-    checked: BTreeSet<u32>,
-    unchecked: BTreeSet<u32>,
-    struck: BTreeSet<u32>,
-    clashing: BTreeSet<u32>,
-}
-
-fn items(page: &str) -> Vec<(u32, &str)> {
-    page.split_once(r#"class="nots entries""#)
-        .and_then(|(_, rest)| rest.split_once("</ul>"))
-        .map(|(list, _)| list)
-        .unwrap_or_else(|| panic!("no list of items in {page}"))
-        .split("<li ")
-        .skip(1)
-        .map(|item| {
-            let number = item
-                .split_once(">px-")
-                .and_then(|(_, rest)| rest.split_once('<'))
-                .and_then(|(number, _)| number.parse().ok())
-                .unwrap_or_else(|| panic!("no number in the item {item}"));
-            (number, item)
-        })
-        .collect()
-}
-
-fn numbered(page: &str, mark: &str) -> BTreeSet<u32> {
-    items(page)
-        .into_iter()
-        .filter(|(_, item)| item.contains(mark))
-        .map(|(number, _)| number)
-        .collect()
-}
-
-fn marks(page: &str) -> Marks {
-    Marks {
-        checked: numbered(page, r#"class="member on""#),
-        unchecked: numbered(page, r#"class="member off open""#),
-        struck: numbered(page, "<s>"),
-        clashing: numbered(page, "badge contradiction"),
-    }
-}
-
-fn control(page: &str, number: u32) -> String {
-    items(page)
-        .into_iter()
-        .find(|(found, _)| *found == number)
-        .and_then(|(_, item)| {
-            item.split("<a ")
-                .find(|tag| {
-                    tag.split_once('>').is_some_and(|(attributes, _)| {
-                        attributes.contains(r#"class="pill flip""#)
-                    })
-                })
-                .and_then(|tag| tag.split_once(r#"href=""#))
-                .and_then(|(_, rest)| rest.split_once('"'))
-                .map(|(href, _)| href.replace("&amp;", "&"))
-        })
-        .unwrap_or_else(|| panic!("no control on px-{number} in {page}"))
-}
-
 #[test]
-fn the_checklist_shows_each_view_of_the_picnic_by_its_own_marks() {
+fn the_picnic_is_read_by_the_views_that_every_store_has() {
     let made = scratch("praxis-wui-picnic", &std::env::var_os("PATH").unwrap());
     examples(&made);
-    let shown = |target: &str| {
-        let printed = ran(
-            &made,
-            "praxis",
-            &[
-                "wui",
-                "--store",
-                "picnic",
-                "--view",
-                "picnic/view",
-                "--page",
-                target,
-            ],
-        );
-        assert!(printed.status.success(), "--page {target}: {printed:?}");
-        String::from_utf8(printed.stdout).unwrap()
-    };
+    let shown = |target: &str| stored(&made, "picnic", target);
     let of = |numbers: &[u32]| numbers.iter().copied().collect::<BTreeSet<u32>>();
     let but = |numbers: &[u32]| {
         (1..=17)
             .filter(|number| !numbers.contains(number))
             .collect::<BTreeSet<u32>>()
     };
+    let accepted = "(intersect%20accepted%20(minus%20*%20(image%20(converse%20premise)%20*)))";
+    let wrong = "(intersect%20contradiction%20(minus%20*%20(image%20(converse%20premise)%20*)))";
     let rows = [
-        (
-            "the view's file, which sets px-2 aside",
-            Marks {
-                checked: but(&[2, 4, 6, 8]),
-                unchecked: of(&[2, 4, 6, 8]),
-                struck: of(&[2]),
-                clashing: of(&[]),
-            },
-        ),
-        (
-            "px-2 restored",
-            Marks {
-                checked: but(&[]),
-                unchecked: of(&[]),
-                struck: of(&[]),
-                clashing: of(&[2, 9]),
-            },
-        ),
+        ("the view's file, which sets px-2 aside", "", but(&[2, 4, 6, 8]), of(&[])),
+        ("px-2 restored", "&restore=px-2", but(&[]), of(&[2, 9])),
         (
             "px-2 restored and px-9 set aside",
-            Marks {
-                checked: but(&[9, 11, 13, 15]),
-                unchecked: of(&[9, 11, 13, 15]),
-                struck: of(&[9]),
-                clashing: of(&[]),
-            },
+            "&restore=px-2&aside=px-9",
+            but(&[9, 11, 13, 15]),
+            of(&[]),
         ),
         (
             "px-2 and px-9 set aside",
-            Marks {
-                checked: of(&[1, 3, 5, 7, 10, 12, 14, 17]),
-                unchecked: but(&[1, 3, 5, 7, 10, 12, 14, 17]),
-                struck: of(&[2, 9]),
-                clashing: of(&[]),
-            },
+            "&aside=px-9",
+            of(&[1, 3, 5, 7, 10, 12, 14, 17]),
+            of(&[]),
         ),
     ];
-    let first = shown("/?theme=checklist");
-    let second = shown(&control(&first, 2));
-    let third = shown(&control(&second, 9));
-    let fourth = shown(&control(&first, 9));
-    [&first, &second, &third, &fourth]
-        .iter()
-        .zip(&rows)
-        .for_each(|(page, (row, expected))| {
-            assert_eq!(
-                &marks(page),
-                expected,
-                "the checklist of {row} marks the row of the table: {page}"
-            );
-        });
-    assert!(
-        control(&first, 2).contains("restore=px-2") && second.contains("view changed"),
-        "the control of px-2 restores it in the address alone, and the row of named views shows the change: {second}"
-    );
-    assert!(
-        first.contains("13 of 17 items checked")
-            && !first.contains(r#"class="tally""#)
-            && second.contains("17 of 17 items checked")
-            && second.contains("4 newly checked")
-            && second.contains("2 newly in a clash")
-            && second.contains(r#"class="pill reset""#),
-        "the heading counts the checked items, and a changed page lists what the change made better and worse: {second}"
-    );
-    assert!(
-        items(&second).iter().any(|(number, item)| *number == 4
-            && item.contains("follows from")
-            && item.contains(">px-2</a>")),
-        "a derived item names the items that it is derived from: {second}"
-    );
-    let stores = ["decision", "dinner", "fleet", "picnic", "tracker"];
-    let views: Vec<String> = stores.iter().map(|store| format!("{store}/view")).collect();
-    let args: Vec<&str> = ["wui", "--site", "site"]
-        .into_iter()
-        .chain(
-            stores
-                .iter()
-                .zip(&views)
-                .flat_map(|(store, view)| ["--store", *store, "--view", view.as_str()]),
-        )
-        .collect();
-    let wrote = ran(&made, "praxis", &args);
-    assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
-    let printed = String::from_utf8(wrote.stdout).unwrap();
-    let read = |folder: &Path| {
-        std::fs::read_to_string(folder.join("index.html"))
-            .unwrap_or_else(|e| panic!("{}: {e}", folder.display()))
-    };
-    let root = made.home.join("site").join("picnic").join("checklist");
-    let first = read(&root);
-    let second_at = root.join(control(&first, 2));
-    let second = read(&second_at);
-    let third_at = second_at.join(control(&second, 9));
-    let third = read(&third_at);
-    let fourth_at = root.join(control(&first, 9));
-    let fourth = read(&fourth_at);
-    [&first, &second, &third, &fourth]
-        .iter()
-        .zip(&rows)
-        .for_each(|(page, (row, expected))| {
-            assert_eq!(
-                &marks(page),
-                expected,
-                "the written checklist of {row} marks the row of the table: {page}"
-            );
-        });
-    assert!(
-        numbered(&first, r#"class="pill flip""#).len() == 17
-            && numbered(&second, r#"class="pill flip""#).len() == 17
-            && numbered(&third, r#"class="pill flip""#) == of(&[2, 9]),
-        "a written page draws a control on each item within two changes of the view's file, and none that makes a third change: {third}"
-    );
-    [2, 9].iter().for_each(|number| {
-        let to = third_at.join(control(&third, *number));
-        assert!(
-            to.join("index.html").is_file(),
-            "the control of px-{number} on a written page leads to a written page: {}",
-            to.display()
+    rows.iter().for_each(|(row, change, checked, clashing)| {
+        assert_eq!(
+            (
+                itemized(&shown(&format!("/?q={accepted}{change}"))),
+                itemized(&shown(&format!("/?q={wrong}{change}"))),
+            ),
+            (checked.clone(), clashing.clone()),
+            "the list of {row} holds the accepted statements and those in a contradiction that docs/27 states"
         );
     });
-    let pane = |folder: &Path, page: &str| {
-        page.split_once(r#"data-pane=""#)
-            .and_then(|(_, rest)| rest.split_once('"'))
-            .map(|(base, _)| read(&folder.join(base).join("px-2")))
-            .unwrap_or_else(|| panic!("no folder of panes in {page}"))
-    };
+    let first = shown("/");
     assert!(
-        pane(&root, &first).contains("Crossed out") && pane(&second_at, &second).contains("Clashing"),
-        "each written page has the panes of its own view"
+        first.contains(r#"class="words on""#)
+            && first.contains(r#"href="/?view=board&amp;named=view""#)
+            && !first.contains("checklist"),
+        "the picnic opens in the list, in the raw words, with no view of its own: {first}"
     );
-    let count = |store: &str, theme: &str| -> usize {
-        let start = format!("praxis wui: {store} in the theme {theme}: ");
-        printed
-            .lines()
-            .find_map(|line| line.strip_prefix(start.as_str()))
-            .and_then(|rest| rest.strip_suffix(" pages"))
-            .and_then(|count| count.parse().ok())
-            .unwrap_or_else(|| panic!("no count of {store} in the theme {theme}: {printed}"))
-    };
-    stores.iter().for_each(|store| {
-        let folder = made.home.join("site").join(store).join("checklist");
-        let n = items(&read(&folder)).len();
-        let panes = std::fs::read_dir(folder.join("pane")).map_or(0, Iterator::count);
-        let addresses = 1 + n + n * (n - 1) / 2;
-        let written = count(store, "checklist");
-        assert!(
-            written > addresses && written <= addresses * (panes + 1) + count(store, "raw"),
-            "{store}: the site holds the checklist at {addresses} addresses, in {written} pages: {printed}"
-        );
-    });
+    let restored = shown("/?restore=px-2");
+    assert!(
+        restored.contains("view changed"),
+        "a page whose address restores px-2 says that the view changed: {restored}"
+    );
+    let refused = ran(
+        &made,
+        "praxis",
+        &[
+            "wui",
+            "--store",
+            "picnic",
+            "--view",
+            "picnic/view",
+            "--page",
+            "/?view=checklist",
+        ],
+    );
+    assert_eq!(refused.status.code(), Some(1), "{refused:?}");
+    assert!(
+        String::from_utf8(refused.stderr)
+            .unwrap()
+            .contains("no view checklist of this store"),
+        "the picnic has no view checklist"
+    );
 }
 
 fn sudoku(scratch: &Scratch, target: &str) -> String {
@@ -1511,12 +1362,12 @@ fn the_grid_shows_each_view_of_the_sudoku_by_its_own_marks() {
             },
         ),
     ];
-    let aside = steered(&sudoku(&made, "/pane/px-83?theme=grid"));
+    let aside = steered(&sudoku(&made, "/pane/px-83"));
     let pages = [
-        sudoku(&made, "/?theme=grid"),
+        sudoku(&made, "/"),
         sudoku(&made, &aside),
-        sudoku(&made, &format!("/?theme=grid&drop=machine:{hash}")),
-        sudoku(&made, &format!("/?theme=grid&at={printed_at}")),
+        sudoku(&made, &format!("/?drop=machine:{hash}")),
+        sudoku(&made, &format!("/?at={printed_at}")),
     ];
     pages
         .iter()
@@ -1554,7 +1405,7 @@ fn the_grid_shows_each_view_of_the_sudoku_by_its_own_marks() {
         .filter(|number| *number != 23)
         .filter_map(place)
         .collect();
-    let focused = sudoku(&made, "/?theme=grid&focus=px-23");
+    let focused = sudoku(&made, "/?focus=px-23");
     assert!(
         reasons.len() == 8
             && cells(&focused)
@@ -1567,14 +1418,14 @@ fn the_grid_shows_each_view_of_the_sudoku_by_its_own_marks() {
     );
     let row = sudoku(
         &made,
-        "/?theme=grid&q=%28image%20%28converse%20row%29%20%223%22%29",
+        "/?view=list&q=%28image%20%28converse%20row%29%20%223%22%29",
     );
     assert!(
         row.contains("<h1>10 facts</h1>")
             && row.matches("The cell at row 3, column").count() == 10,
         "the query (image (converse row) \"3\") lists the ten claims of row 3: {row}"
     );
-    let number = sudoku(&made, "/?theme=grid&q=%28image%20row%20%22px-23%22%29");
+    let number = sudoku(&made, "/?view=list&q=%28image%20row%20%22px-23%22%29");
     assert!(
         number.contains("<h1>0 facts and 1 value</h1>")
             && number.contains(r#"<span class="px">3</span>"#),
@@ -1600,7 +1451,6 @@ fn the_grid_shows_each_view_of_the_sudoku_by_its_own_marks() {
         .collect();
     let wrote = ran(&made, "praxis", &args);
     assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
-    let printed = String::from_utf8(wrote.stdout).unwrap();
     let read = |file: &Path| {
         std::fs::read_to_string(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
     };
@@ -1612,7 +1462,7 @@ fn the_grid_shows_each_view_of_the_sudoku_by_its_own_marks() {
                 .unwrap_or_default(),
         )
     };
-    let root = made.home.join("site").join("sudoku").join("grid");
+    let root = made.home.join("site").join("sudoku");
     let room = led(&root.join("pane").join("px-83"));
     [(&root, &rows[0]), (&room, &rows[1])]
         .iter()
@@ -1640,37 +1490,6 @@ fn the_grid_shows_each_view_of_the_sudoku_by_its_own_marks() {
         !read(&second).contains(r#"class="pill flip""#),
         "a written pane draws no control that would make a second change"
     );
-    let count = |store: &str, theme: &str| -> usize {
-        let start = format!("praxis wui: {store} in the theme {theme}: ");
-        printed
-            .lines()
-            .find_map(|line| line.strip_prefix(start.as_str()))
-            .and_then(|rest| rest.strip_suffix(" pages"))
-            .and_then(|count| count.parse().ok())
-            .unwrap_or_else(|| panic!("no count of {store} in the theme {theme}: {printed}"))
-    };
-    stores.iter().for_each(|store| {
-        let panes: Vec<PathBuf> =
-            std::fs::read_dir(made.home.join("site").join(store).join("grid").join("pane"))
-                .map_or_else(
-                    |_| Vec::new(),
-                    |entries| {
-                        entries
-                            .filter_map(Result::ok)
-                            .map(|entry| entry.path())
-                            .collect()
-                    },
-                );
-        let addresses = 1 + panes
-            .iter()
-            .filter(|pane| read(&pane.join("index.html")).contains(r#"class="pill flip""#))
-            .count();
-        assert!(
-            count(store, "grid") <= addresses * (panes.len() + 1) + count(store, "raw")
-                && count(store, "checklist") <= 5_000 + count(store, "raw"),
-            "{store}: the site holds the grid at {addresses} addresses, and the checklist in at most 5,000 pages of its own: {printed}"
-        );
-    });
 }
 
 #[test]
@@ -1966,11 +1785,11 @@ fn the_maps_show_each_view_of_the_weather_by_their_own_marks() {
             },
         ),
     ];
-    let aside = steered(&weather(&made, "/pane/px-13?theme=maps"));
+    let aside = steered(&weather(&made, "/pane/px-13"));
     let pages = [
-        weather(&made, "/?theme=maps"),
-        weather(&made, &format!("/?theme=maps&drop=key:{second}")),
-        weather(&made, &format!("/?theme=maps&drop=key:{first}")),
+        weather(&made, "/"),
+        weather(&made, &format!("/?drop=key:{second}")),
+        weather(&made, &format!("/?drop=key:{first}")),
         weather(&made, &aside),
     ];
     pages
@@ -2086,7 +1905,7 @@ fn the_maps_show_each_view_of_the_weather_by_their_own_marks() {
     );
     let rain = weather(
         &made,
-        "/?theme=maps&q=%28image%20%28converse%20sky%29%20%22rain%22%29",
+        "/?view=list&q=%28image%20%28converse%20sky%29%20%22rain%22%29",
     );
     assert!(
         rain.contains("<h1>4 forecasts</h1>")
@@ -2119,7 +1938,6 @@ fn the_maps_show_each_view_of_the_weather_by_their_own_marks() {
         .collect();
     let wrote = ran(&made, "praxis", &args);
     assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
-    let printed = String::from_utf8(wrote.stdout).unwrap();
     let read = |file: &Path| {
         std::fs::read_to_string(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
     };
@@ -2131,7 +1949,7 @@ fn the_maps_show_each_view_of_the_weather_by_their_own_marks() {
                 .unwrap_or_default(),
         )
     };
-    let root = made.home.join("site").join("weather").join("maps");
+    let root = made.home.join("site").join("weather");
     let room = led(&root.join("pane").join("px-13"));
     [(&root, &rows[0]), (&room, &rows[3])]
         .iter()
@@ -2152,65 +1970,6 @@ fn the_maps_show_each_view_of_the_weather_by_their_own_marks() {
     assert!(
         !read(&room.join("pane").join("px-14").join("index.html")).contains(r#"class="pill flip""#),
         "a written pane draws no control that would make a second change"
-    );
-    let count = |store: &str, theme: &str| -> usize {
-        let start = format!("praxis wui: {store} in the theme {theme}: ");
-        printed
-            .lines()
-            .find_map(|line| line.strip_prefix(start.as_str()))
-            .and_then(|rest| rest.strip_suffix(" pages"))
-            .and_then(|count| count.parse().ok())
-            .unwrap_or_else(|| panic!("no count of {store} in the theme {theme}: {printed}"))
-    };
-    stores.iter().for_each(|store| {
-        let panes: Vec<PathBuf> =
-            std::fs::read_dir(made.home.join("site").join(store).join("maps").join("pane"))
-                .map_or_else(
-                    |_| Vec::new(),
-                    |entries| {
-                        entries
-                            .filter_map(Result::ok)
-                            .map(|entry| entry.path())
-                            .collect()
-                    },
-                );
-        let addresses = 1 + panes
-            .iter()
-            .filter(|pane| read(&pane.join("index.html")).contains(r#"class="pill flip""#))
-            .count();
-        assert!(
-            count(store, "maps") <= addresses * (panes.len() + 1) + count(store, "raw"),
-            "{store}: the site holds the maps at {addresses} addresses: {printed}"
-        );
-    });
-    let stated: [(&str, &str, usize); 19] = [
-        ("decision", "checklist", 1_978),
-        ("decision", "grid", 152),
-        ("decision", "maps", 151),
-        ("dinner", "checklist", 1_185),
-        ("dinner", "grid", 132),
-        ("dinner", "maps", 92),
-        ("fleet", "checklist", 726),
-        ("fleet", "grid", 82),
-        ("fleet", "maps", 81),
-        ("picnic", "checklist", 4_214),
-        ("picnic", "grid", 111),
-        ("picnic", "maps", 108),
-        ("sudoku", "checklist", 361),
-        ("sudoku", "grid", 894),
-        ("sudoku", "maps", 893),
-        ("tracker", "checklist", 3_058),
-        ("tracker", "grid", 199),
-        ("tracker", "maps", 124),
-        ("weather", "maps", 260),
-    ];
-    assert_eq!(
-        stated
-            .iter()
-            .map(|(store, theme, _)| (*store, *theme, count(store, theme)))
-            .collect::<Vec<(&str, &str, usize)>>(),
-        stated.to_vec(),
-        "each written site holds the count of pages that the documents state"
     );
 }
 
@@ -2382,7 +2141,7 @@ fn choices(page: &str, row: &str) -> Vec<(String, String, bool)> {
                     .split_once(r#"href=""#)
                     .and_then(|(_, rest)| rest.split_once('"'))
                     .map_or_else(String::new, |(href, _)| href.replace("&amp;", "&")),
-                attributes.contains(r#"aria-checked="true""#),
+                attributes.contains(r#"aria-current="true""#),
             )
         })
         .collect()
@@ -2406,7 +2165,7 @@ fn the_text_shows_each_year_of_the_constitution_by_its_own_marks() {
         ("1933", 44, 10, 16, 12),
         ("1971", 46, 11, 17, 12),
     ];
-    let first = constitution(&made, "/?theme=text");
+    let first = constitution(&made, "/");
     let stops = choices(&first, "stops");
     assert_eq!(
         stops
@@ -2505,10 +2264,10 @@ fn the_text_shows_each_year_of_the_constitution_by_its_own_marks() {
     assert!(
         stripped(enacted).contains("The text after the store's first 32 of 46 entries.")
             && stripped(enacted)
-                .contains("Trust: the records and the clerks of the named view “view”"),
-        "the text of 1913 counts its entries in the plural of entry, and its trust line names the view in quotes: {enacted}"
+                .contains("Trust: the records and the clerks of the named view view"),
+        "the text of 1913 counts its entries in the plural of entry, and its control of the trust says the text's words: {enacted}"
     );
-    let restored = steered(&constitution(&made, "/pane/px-3?theme=text"));
+    let restored = steered(&constitution(&made, "/pane/px-3"));
     let back = constitution(&made, &restored);
     assert!(
         restored.contains("restore=px-3")
@@ -2523,7 +2282,7 @@ fn the_text_shows_each_year_of_the_constitution_by_its_own_marks() {
     );
     let listed = constitution(
         &made,
-        "/?theme=text&q=%28image%20%28converse%20year%29%20%221933%22%29",
+        "/?view=list&q=%28image%20%28converse%20year%29%20%221933%22%29",
     );
     assert!(
         listed.contains("<h1>2 parts</h1>")
@@ -2556,7 +2315,6 @@ fn the_text_shows_each_year_of_the_constitution_by_its_own_marks() {
         .collect();
     let wrote = ran(&made, "praxis", &args);
     assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
-    let printed = String::from_utf8(wrote.stdout).unwrap();
     let read = |file: &Path| {
         std::fs::read_to_string(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
     };
@@ -2570,7 +2328,7 @@ fn the_text_shows_each_year_of_the_constitution_by_its_own_marks() {
             })
             .collect()
     };
-    let root = std::fs::canonicalize(made.home.join("site").join("constitution").join("text"))
+    let root = std::fs::canonicalize(made.home.join("site").join("constitution"))
         .unwrap();
     let years = linked(&root, "stops");
     let bare = linked(&root, "superseded")
@@ -2589,57 +2347,6 @@ fn the_text_shows_each_year_of_the_constitution_by_its_own_marks() {
                 .iter()
                 .all(|folder| linked(folder, "stops") == bare_years),
         "a written site holds the 20 pages of text, each linked from the slider of the others: {years:?} {bare_years:?}"
-    );
-    let count = |store: &str, theme: &str| -> usize {
-        let start = format!("praxis wui: {store} in the theme {theme}: ");
-        printed
-            .lines()
-            .find_map(|line| line.strip_prefix(start.as_str()))
-            .and_then(|rest| rest.strip_suffix(" pages"))
-            .and_then(|count| count.parse().ok())
-            .unwrap_or_else(|| panic!("no count of {store} in the theme {theme}: {printed}"))
-    };
-    stores.iter().for_each(|store| {
-        let folder = made.home.join("site").join(store).join("text");
-        let panes: Vec<PathBuf> = std::fs::read_dir(folder.join("pane")).map_or_else(
-            |_| Vec::new(),
-            |entries| {
-                entries
-                    .filter_map(Result::ok)
-                    .map(|entry| entry.path())
-                    .collect()
-            },
-        );
-        let addresses = 1 + panes
-            .iter()
-            .filter(|pane| read(&pane.join("index.html")).contains(r#"class="pill flip""#))
-            .count();
-        let stops = choices(&read(&folder.join("index.html")), "stops").len();
-        assert!(
-            count(store, "text") <= (2 * stops + addresses) * (panes.len() + 1) + count(store, "raw"),
-            "{store}: the site holds the text at {stops} stops and {addresses} addresses: {printed}"
-        );
-    });
-    let stated: [(&str, &str, usize); 11] = [
-        ("constitution", "checklist", 3_753),
-        ("constitution", "grid", 226),
-        ("constitution", "maps", 105),
-        ("constitution", "text", 267),
-        ("decision", "text", 151),
-        ("dinner", "text", 131),
-        ("fleet", "text", 96),
-        ("picnic", "text", 110),
-        ("sudoku", "text", 893),
-        ("tracker", "text", 220),
-        ("weather", "text", 260),
-    ];
-    assert_eq!(
-        stated
-            .iter()
-            .map(|(store, theme, _)| (*store, *theme, count(store, theme)))
-            .collect::<Vec<(&str, &str, usize)>>(),
-        stated.to_vec(),
-        "each written site holds the count of pages that the documents state"
     );
 }
 
@@ -2699,93 +2406,8 @@ fn the_machine_supersedes_proves_a_not_of_a_part_and_its_amendment_and_no_other(
     );
 }
 
-fn schooled(scratch: &Scratch, target: &str) -> String {
-    let printed = ran(
-        scratch,
-        "praxis",
-        &[
-            "wui",
-            "--store",
-            "schools",
-            "--view",
-            "schools/view",
-            "--page",
-            target,
-        ],
-    );
-    assert!(printed.status.success(), "--page {target}: {printed:?}");
-    String::from_utf8(printed.stdout).unwrap()
-}
-
-struct School {
-    machine: String,
-    trusted: bool,
-    controls: Vec<(String, String)>,
-}
-
-fn row(page: &str) -> Vec<School> {
-    page.split_once(r#"class="schools""#)
-        .and_then(|(_, rest)| rest.split_once("</ul>"))
-        .map(|(row, _)| row)
-        .unwrap_or_else(|| panic!("no row of schools in {page}"))
-        .split("<li ")
-        .skip(1)
-        .map(|member| {
-            let (tag, body) = member
-                .split_once('>')
-                .unwrap_or_else(|| panic!("no school in {member}"));
-            School {
-                machine: tag
-                    .split_once(r#"data-machine=""#)
-                    .and_then(|(_, rest)| rest.split_once('"'))
-                    .map_or_else(String::new, |(machine, _)| machine.to_owned()),
-                trusted: tag.contains(r#"class="member on""#),
-                controls: body
-                    .split("<a ")
-                    .skip(1)
-                    .map(|link| {
-                        let (attributes, rest) = link
-                            .split_once('>')
-                            .unwrap_or_else(|| panic!("no link in {link}"));
-                        (
-                            stripped(rest.split_once("</a>").map_or(rest, |(words, _)| words)),
-                            attributes
-                                .split_once(r#"href=""#)
-                                .and_then(|(_, rest)| rest.split_once('"'))
-                                .map_or_else(String::new, |(href, _)| href.replace("&amp;", "&")),
-                        )
-                    })
-                    .collect(),
-            }
-        })
-        .collect()
-}
-
-fn statements(page: &str) -> Vec<(u32, String)> {
-    page.split_once(r#"class="nots statements""#)
-        .and_then(|(_, rest)| rest.split_once("</ol>"))
-        .map(|(list, _)| list)
-        .unwrap_or_else(|| panic!("no statements in {page}"))
-        .split("<li ")
-        .skip(1)
-        .map(|item| {
-            (
-                item.split_once("focus=px-")
-                    .map(|(_, rest)| {
-                        rest.chars()
-                            .take_while(char::is_ascii_digit)
-                            .collect::<String>()
-                    })
-                    .and_then(|number| number.parse().ok())
-                    .unwrap_or_else(|| panic!("no claim of the statement {item}")),
-                item.to_owned(),
-            )
-        })
-        .collect()
-}
-
 #[test]
-fn the_schools_show_each_trust_of_the_argument_by_their_own_marks() {
+fn the_schools_are_read_by_the_views_that_every_store_has_under_each_trust() {
     let made = scratch("praxis-wui-schools", &std::env::var_os("PATH").unwrap());
     examples(&made);
     let of = |numbers: &[u32]| numbers.iter().copied().collect::<BTreeSet<u32>>();
@@ -2799,275 +2421,129 @@ fn the_schools_show_each_trust_of_the_argument_by_their_own_marks() {
     let determinist = hashed("hard-determinist");
     let libertarian = hashed("libertarian");
     let compatibilist = hashed("compatibilist");
-    let held = |schools: &[&String]| -> BTreeSet<String> {
-        schools.iter().copied().cloned().collect()
-    };
-    let first = schooled(&made, "/?theme=schools");
-    let members = row(&first);
-    let control = |school: &String, words: &str| -> String {
-        members
-            .iter()
-            .find(|member| member.machine == *school)
-            .and_then(|member| member.controls.iter().find(|(said, _)| said == words))
-            .map(|(_, href)| href.clone())
-            .unwrap_or_else(|| {
-                panic!("no control {words} of the school {school} in the row: {first}")
-            })
-    };
     let all: BTreeSet<u32> = (1..=9).collect();
     let seven = of(&[1, 2, 3, 4, 5, 8, 9]);
+    let statements = "(minus%20*%20(image%20(converse%20premise)%20*))";
     let table = [
         (
             "hard-determinist",
-            control(&determinist, "only"),
-            held(&[&determinist]),
+            vec![&libertarian, &compatibilist],
             of(&[1, 2, 4, 7, 8]),
             of(&[]),
             of(&[]),
         ),
         (
             "libertarian",
-            control(&libertarian, "only"),
-            held(&[&libertarian]),
+            vec![&determinist, &compatibilist],
             of(&[2, 3, 5, 7, 9]),
             of(&[]),
             of(&[]),
         ),
         (
             "compatibilist",
-            control(&compatibilist, "only"),
-            held(&[&compatibilist]),
+            vec![&determinist, &libertarian],
             of(&[1, 3, 6, 7, 9]),
             of(&[]),
             of(&[]),
         ),
         (
             "hard-determinist, libertarian",
-            control(&compatibilist, "drop"),
-            held(&[&determinist, &libertarian]),
+            vec![&compatibilist],
             &all - &of(&[6]),
             seven.clone(),
             of(&[1, 9]),
         ),
         (
             "hard-determinist, compatibilist",
-            control(&libertarian, "drop"),
-            held(&[&determinist, &compatibilist]),
+            vec![&libertarian],
             all.clone(),
             seven.clone(),
             of(&[2, 9]),
         ),
         (
             "libertarian, compatibilist",
-            control(&determinist, "drop"),
-            held(&[&libertarian, &compatibilist]),
+            vec![&determinist],
             all.clone(),
             seven.clone(),
             of(&[1, 2]),
         ),
         (
             "all three, the view file",
-            "/?theme=schools".to_owned(),
-            held(&[&determinist, &libertarian, &compatibilist]),
+            Vec::new(),
             all.clone(),
             seven.clone(),
             of(&[1, 2, 9]),
         ),
     ];
-    let marked = |page: &str, mark: &str| -> BTreeSet<u32> {
-        statements(page)
-            .into_iter()
-            .filter(|(_, item)| item.contains(&format!(r#"class="badge {mark}""#)))
-            .map(|(number, _)| number)
-            .collect()
-    };
-    let rows: Vec<(String, String, String)> = table
+    let differ: Vec<String> = table
         .iter()
-        .flat_map(|(named, target, trusted, accepted, wrong, contested)| {
-            let page = schooled(&made, target);
-            let heading = format!(
-                "{} of 3 schools trusted, {} of 9 statements accepted, {} in a contradiction",
-                trusted.len(),
-                accepted.len(),
-                if wrong.is_empty() {
-                    "none".to_owned()
-                } else {
-                    wrong.len().to_string()
-                }
-            );
+        .flat_map(|(named, dropped, accepted, wrong, contested)| {
+            let drop = if dropped.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    "&drop={}",
+                    dropped
+                        .iter()
+                        .map(|machine| format!("machine:{machine}"))
+                        .collect::<Vec<String>>()
+                        .join(",")
+                )
+            };
+            let listed = |set: &str| {
+                itemized(&stored(
+                    &made,
+                    "schools",
+                    &format!("/?q=(intersect%20{set}%20{statements}){drop}"),
+                ))
+            };
             [
                 compared(
-                    &format!("the schools that the row marks trusted with {named}"),
-                    row(&page)
-                        .into_iter()
-                        .filter(|school| school.trusted)
-                        .map(|school| school.machine)
-                        .collect::<BTreeSet<String>>(),
-                    trusted.clone(),
-                ),
-                compared(&format!("the heading with {named}"), headed(&page), heading),
-                compared(
                     &format!("the accepted statements with {named}"),
-                    marked(&page, "accepted"),
+                    listed("accepted"),
                     accepted.clone(),
                 ),
                 compared(
                     &format!("the statements in a contradiction with {named}"),
-                    marked(&page, "contradiction"),
+                    listed("contradiction"),
                     wrong.clone(),
                 ),
                 compared(
                     &format!("the contested statements with {named}"),
-                    marked(&page, "contested"),
+                    listed("contested"),
                     contested.clone(),
                 ),
             ]
         })
-        .collect();
-    let reasons: Vec<String> = statements(&schooled(&made, &table[0].1))
-        .into_iter()
-        .filter(|(number, _)| *number == 4)
-        .flat_map(|(_, item)| {
-            item.split(r#"<p class="why">"#)
-                .skip(1)
-                .filter_map(|rest| rest.split_once("</p>").map(|(why, _)| stripped(why)))
-                .collect::<Vec<String>>()
-        })
-        .collect();
-    let stores: Vec<String> = std::fs::read_dir("../examples")
-        .unwrap()
-        .filter_map(Result::ok)
-        .filter(|entry| entry.path().is_dir())
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .collect::<BTreeSet<String>>()
-        .into_iter()
-        .collect();
-    let views: Vec<String> = stores.iter().map(|store| format!("{store}/view")).collect();
-    let args: Vec<&str> = ["wui", "--site", "site"]
-        .into_iter()
-        .chain(
-            stores
-                .iter()
-                .zip(&views)
-                .flat_map(|(store, view)| ["--store", store.as_str(), "--view", view.as_str()]),
-        )
-        .collect();
-    let wrote = ran(&made, "praxis", &args);
-    assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
-    let printed = String::from_utf8(wrote.stdout).unwrap();
-    let read = |file: &Path| {
-        std::fs::read_to_string(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
-    };
-    let site = made.home.join("site");
-    let root = std::fs::canonicalize(site.join("schools").join("schools")).unwrap();
-    let linked = |folder: &Path| -> BTreeSet<PathBuf> {
-        row(&read(&folder.join("index.html")))
-            .into_iter()
-            .flat_map(|school| school.controls)
-            .map(|(_, href)| {
-                std::fs::canonicalize(folder.join(&href))
-                    .unwrap_or_else(|e| panic!("{href} from {}: {e}", folder.display()))
-            })
-            .collect()
-    };
-    let reached: BTreeSet<PathBuf> = std::iter::successors(
-        Some(BTreeSet::from([root.clone()])),
-        |seen: &BTreeSet<PathBuf>| {
-            let next: BTreeSet<PathBuf> = seen
-                .iter()
-                .flat_map(|folder| linked(folder))
-                .chain(seen.iter().cloned())
-                .collect();
-            (next.len() > seen.len()).then_some(next)
-        },
-    )
-    .last()
-    .unwrap_or_default();
-    let trusting: BTreeSet<BTreeSet<String>> = reached
-        .iter()
-        .map(|folder| {
-            row(&read(&folder.join("index.html")))
-                .into_iter()
-                .filter(|school| school.trusted)
-                .map(|school| school.machine)
-                .collect()
-        })
-        .collect();
-    let expected: BTreeSet<BTreeSet<String>> = [
-        held(&[&determinist, &libertarian, &compatibilist]),
-        held(&[&libertarian, &compatibilist]),
-        held(&[&determinist, &compatibilist]),
-        held(&[&determinist, &libertarian]),
-        held(&[&determinist]),
-        held(&[&libertarian]),
-        held(&[&compatibilist]),
-    ]
-    .into_iter()
-    .collect();
-    let count = |store: &str, theme: &str| -> usize {
-        let start = format!("praxis wui: {store} in the theme {theme}: ");
-        printed
-            .lines()
-            .find_map(|line| line.strip_prefix(start.as_str()))
-            .and_then(|rest| rest.strip_suffix(" pages"))
-            .and_then(|count| count.parse().ok())
-            .unwrap_or_else(|| panic!("no count of {store} in the theme {theme}: {printed}"))
-    };
-    let bounded: Vec<(String, String, String)> = stores
-        .iter()
-        .map(|store| {
-            let schools = row(&read(&site.join(store).join("schools").join("index.html"))).len();
-            compared(
-                &format!(
-                    "{store}: at most its pages of the theme raw and two for each of its {schools} schools"
-                ),
-                count(store, "schools") <= count(store, "raw") + 2 * schools,
-                true,
-            )
-        })
-        .collect();
-    let stated: [(&str, usize); 9] = [
-        ("constitution", 103),
-        ("decision", 105),
-        ("dinner", 87),
-        ("fleet", 76),
-        ("picnic", 134),
-        ("schools", 107),
-        ("sudoku", 587),
-        ("tracker", 104),
-        ("weather", 110),
-    ];
-    let differ: Vec<String> = rows
-        .into_iter()
-        .chain([
-            compared(
-                "the lines beside px-4 with hard-determinist alone",
-                reasons,
-                vec!["derived by px-10 from px-1 and px-2".to_owned()],
-            ),
-            compared(
-                "the written pages of argument, and the schools that the row of each marks trusted",
-                (reached.len(), reached.contains(&root), trusting),
-                (7, true, expected),
-            ),
-            compared(
-                "the pages of the theme schools of each store",
-                stated
-                    .iter()
-                    .map(|(store, _)| (*store, count(store, "schools")))
-                    .collect::<Vec<(&str, usize)>>(),
-                stated.to_vec(),
-            ),
-        ])
-        .chain(bounded)
         .filter(|(_, got, wanted)| got != wanted)
-        .map(|(what, got, wanted)| format!("{what}: the pages show {got}, and docs/32 states {wanted}"))
+        .map(|(what, got, wanted)| format!("{what}: the list shows {got}, and docs/32 states {wanted}"))
         .collect();
     assert!(
         differ.is_empty(),
         "the pages differ from docs/32-schools.md:\n{}",
         differ.join("\n")
     );
+    let first = stored(&made, "schools", "/");
+    assert!(
+        first.contains(r#"class="words on""#)
+            && first.contains(r#"class="menu trustbox""#)
+            && first.contains(&format!("drop=machine%3A{libertarian}")),
+        "the schools open in the list, in the raw words, and the control of the trust drops each machine: {first}"
+    );
+    let refused = ran(
+        &made,
+        "praxis",
+        &[
+            "wui",
+            "--store",
+            "schools",
+            "--view",
+            "schools/view",
+            "--page",
+            "/?view=schools",
+        ],
+    );
+    assert_eq!(refused.status.code(), Some(1), "{refused:?}");
 }
 
 #[test]
@@ -3251,7 +2727,7 @@ fn the_timeline_shows_each_composer_of_the_music_by_its_own_marks() {
             .and_then(|(_, rest)| rest.split_once('"'))
             .map(|(href, _)| href.replace("&amp;", "&"))
     };
-    let first = music(&made, "/?theme=timeline");
+    let first = music(&made, "/");
     let drawn = lifelines(&first);
     let works: Vec<&(u32, BTreeSet<String>)> =
         drawn.iter().flat_map(|line| line.works.iter()).collect();
@@ -3286,7 +2762,7 @@ fn the_timeline_shows_each_composer_of_the_music_by_its_own_marks() {
         ),
     ];
     let control = |number: u32| -> String {
-        let pane = music(&made, &format!("/pane/px-{number}?theme=timeline"));
+        let pane = music(&made, &format!("/pane/px-{number}"));
         flip(&pane).unwrap_or_else(|| panic!("no control in the pane of px-{number}: {pane}"))
     };
     let set: Vec<(String, String, String)> = [
@@ -3382,7 +2858,7 @@ fn the_timeline_shows_each_composer_of_the_music_by_its_own_marks() {
     .collect();
     let listed = music(
         &made,
-        "/?theme=timeline&q=%28image%20%28converse%20by%29%20%22Joseph%20Haydn%22%29",
+        "/?view=list&q=%28image%20%28converse%20by%29%20%22Joseph%20Haydn%22%29",
     );
     let found: BTreeSet<u32> = listed
         .split(r#"<span class="px">px-"#)
@@ -3410,12 +2886,11 @@ fn the_timeline_shows_each_composer_of_the_music_by_its_own_marks() {
         .collect();
     let wrote = ran(&made, "praxis", &args);
     assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
-    let printed = String::from_utf8(wrote.stdout).unwrap();
     let read = |file: &Path| {
         std::fs::read_to_string(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
     };
     let site = made.home.join("site");
-    let theme = std::fs::canonicalize(site.join("music").join("timeline")).unwrap();
+    let theme = std::fs::canonicalize(site.join("music")).unwrap();
     let folder_of = |from: &Path, href: &str| -> PathBuf {
         let path = href.split_once('?').map_or(href, |(path, _)| path);
         std::fs::canonicalize(from.join(path))
@@ -3424,7 +2899,9 @@ fn the_timeline_shows_each_composer_of_the_music_by_its_own_marks() {
     let pages: BTreeSet<PathBuf> = files(&theme)
         .into_iter()
         .filter(|file| {
-            file.ends_with("index.html") && read(file).contains(r#"<section class="timeline">"#)
+            file.ends_with("index.html")
+                && !file.starts_with(theme.join("raw"))
+                && read(file).contains(r#"<section class="timeline">"#)
         })
         .filter_map(|file| file.parent().map(Path::to_path_buf))
         .collect();
@@ -3455,44 +2932,6 @@ fn the_timeline_shows_each_composer_of_the_music_by_its_own_marks() {
         .chain(rooted_pages.iter().cloned())
         .chain(changed_pages.iter().cloned())
         .collect();
-    let count = |store: &str, named: &str| -> usize {
-        let start = format!("praxis wui: {store} in the theme {named}: ");
-        printed
-            .lines()
-            .find_map(|line| line.strip_prefix(start.as_str()))
-            .and_then(|rest| rest.strip_suffix(" pages"))
-            .and_then(|count| count.parse().ok())
-            .unwrap_or_else(|| panic!("no count of {store} in the theme {named}: {printed}"))
-    };
-    let bounded: Vec<(String, String, String)> = stores
-        .iter()
-        .map(|store| {
-            let folder = site.join(store).join("timeline");
-            let composers = read(&folder.join("index.html"))
-                .matches(r#"class="who""#)
-                .count();
-            let panes = std::fs::read_dir(folder.join("pane")).map_or(0, Iterator::count);
-            compared(
-                &format!(
-                    "{store}: at most its pages of the theme raw, and for each of its {composers} composers two pages of timeline and a pane of each of its {panes} claims with a pane"
-                ),
-                count(store, "timeline") <= count(store, "raw") + composers * (2 + panes),
-                true,
-            )
-        })
-        .collect();
-    let stated: [(&str, usize); 10] = [
-        ("constitution", 102),
-        ("decision", 103),
-        ("dinner", 86),
-        ("fleet", 75),
-        ("music", 885),
-        ("picnic", 128),
-        ("schools", 101),
-        ("sudoku", 585),
-        ("tracker", 98),
-        ("weather", 108),
-    ];
     let differ: Vec<String> = file
         .into_iter()
         .chain(set)
@@ -3514,16 +2953,7 @@ fn the_timeline_shows_each_composer_of_the_music_by_its_own_marks() {
                 ),
                 (31, true, 15, 15, true),
             ),
-            compared(
-                "the pages of the theme timeline of each store",
-                stated
-                    .iter()
-                    .map(|(store, _)| (*store, count(store, "timeline")))
-                    .collect::<Vec<(&str, usize)>>(),
-                stated.to_vec(),
-            ),
         ])
-        .chain(bounded)
         .filter(|(_, got, wanted)| got != wanted)
         .map(|(what, got, wanted)| {
             format!("{what}: the pages show {got}, and docs/33 states {wanted}")
@@ -3659,7 +3089,7 @@ fn the_board_shows_each_design_of_the_drone_by_its_own_marks() {
             classed(&every, "contradiction"),
         )
     };
-    let first = drone(&made, "/?theme=design");
+    let first = drone(&made, "/");
     let control = |page: &str, list: &str, number: u32| -> String {
         carried(page, list)
             .into_iter()
@@ -3734,11 +3164,11 @@ fn the_board_shows_each_design_of_the_drone_by_its_own_marks() {
     ];
     let steps: Vec<(String, String)> = [11, 12, 13]
         .iter()
-        .map(|number| state(&drone(&made, &format!("/pane/px-{number}?theme=design"))))
+        .map(|number| state(&drone(&made, &format!("/pane/px-{number}"))))
         .collect();
     let listed = drone(
         &made,
-        "/?theme=design&q=%28image%20%28converse%20slot%29%20%22battery%22%29",
+        "/?view=list&q=%28image%20%28converse%20slot%29%20%22battery%22%29",
     );
     let found: BTreeSet<u32> = listed
         .split(r#"<span class="px">px-"#)
@@ -3766,12 +3196,10 @@ fn the_board_shows_each_design_of_the_drone_by_its_own_marks() {
         .collect();
     let wrote = ran(&made, "praxis", &args);
     assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
-    let printed = String::from_utf8(wrote.stdout).unwrap();
     let read = |file: &Path| {
         std::fs::read_to_string(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
     };
-    let theme =
-        std::fs::canonicalize(made.home.join("site").join("drone").join("design")).unwrap();
+    let theme = std::fs::canonicalize(made.home.join("site").join("drone")).unwrap();
     let folder_of = |from: &Path, href: &str| -> PathBuf {
         let path = href.split_once('?').map_or(href, |(path, _)| path);
         std::fs::canonicalize(from.join(path))
@@ -3780,7 +3208,9 @@ fn the_board_shows_each_design_of_the_drone_by_its_own_marks() {
     let pages: BTreeSet<PathBuf> = files(&theme)
         .into_iter()
         .filter(|file| {
-            file.ends_with("index.html") && read(file).contains(r#"<section class="design">"#)
+            file.ends_with("index.html")
+                && !file.starts_with(theme.join("raw"))
+                && read(file).contains(r#"<section class="design">"#)
         })
         .filter_map(|file| file.parent().map(Path::to_path_buf))
         .collect();
@@ -3823,48 +3253,6 @@ fn the_board_shows_each_design_of_the_drone_by_its_own_marks() {
             folder_of(folder, &pane)
         })
         .collect();
-    let count = |store: &str, named: &str| -> usize {
-        let start = format!("praxis wui: {store} in the theme {named}: ");
-        printed
-            .lines()
-            .find_map(|line| line.strip_prefix(start.as_str()))
-            .and_then(|rest| rest.strip_suffix(" pages"))
-            .and_then(|count| count.parse().ok())
-            .unwrap_or_else(|| panic!("no count of {store} in the theme {named}: {printed}"))
-    };
-    let boards = |store: &str| -> usize {
-        files(&made.home.join("site").join(store).join("design"))
-            .into_iter()
-            .filter(|file| {
-                file.ends_with("index.html") && read(file).contains(r#"<section class="design">"#)
-            })
-            .count()
-    };
-    let bounded: Vec<(String, String, String)> = stores
-        .iter()
-        .map(|store| {
-            compared(
-                &format!(
-                    "{store}: at most its pages of the theme raw and one page for each written board but the board of the view's file"
-                ),
-                count(store, "design") < count(store, "raw") + boards(store),
-                true,
-            )
-        })
-        .collect();
-    let stated: [(&str, usize); 11] = [
-        ("constitution", 102),
-        ("decision", 103),
-        ("dinner", 86),
-        ("drone", 134),
-        ("fleet", 75),
-        ("music", 210),
-        ("picnic", 128),
-        ("schools", 101),
-        ("sudoku", 585),
-        ("tracker", 98),
-        ("weather", 108),
-    ];
     let differ: Vec<String> = headings
         .into_iter()
         .chain(designs)
@@ -3888,16 +3276,7 @@ fn the_board_shows_each_design_of_the_drone_by_its_own_marks() {
                 (pages.len(), reached == pages, paned),
                 (32, true, BTreeSet::from([theme.join("pane")])),
             ),
-            compared(
-                "the pages of the theme design of each store",
-                stated
-                    .iter()
-                    .map(|(store, _)| (*store, count(store, "design")))
-                    .collect::<Vec<(&str, usize)>>(),
-                stated.to_vec(),
-            ),
         ])
-        .chain(bounded)
         .filter(|(_, got, wanted)| got != wanted)
         .map(|(what, got, wanted)| {
             format!("{what}: the pages show {got}, and docs/34 states {wanted}")
@@ -3959,7 +3338,7 @@ fn the_machine_rules_of_the_drone_proves_px_19_and_not_a_not_of_px_8_px_1_px_3_a
 }
 
 #[test]
-fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
+fn the_board_sorts_each_claim_that_is_not_accepted_into_one_lane() {
     let made = scratch("praxis-wui-tracker", &std::env::var_os("PATH").unwrap());
     assert!(ran(&made, "praxis", &["init"]).status.success());
     let yes = made.home.join("yes");
@@ -3986,171 +3365,53 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
         let ran = ran(&made, "praxis", args);
         assert!(ran.status.success(), "praxis {args:?}: {ran:?}");
     });
-    let board = themed(&made, "/work");
+    let board = page(&made, "/?view=board");
     let ticket = |n: usize| format!("focus=px-{n}\" data-claim");
-    [("done", 2), ("blocked", 1), ("to-do", 3)]
-        .iter()
-        .for_each(|(set, n)| {
-            assert!(
-                lane(&board, set).contains(&ticket(*n)),
-                "px-{n} is in the lane {set}: {board}"
-            );
-            assert_eq!(
-                board
-                    .matches(&format!("{} class=\"px\"", ticket(*n)))
-                    .count(),
-                1,
-                "px-{n} is in one lane: {board}"
-            );
-        });
     assert!(
-        lane(&board, "blocked").contains("blocked by ")
-            && lane(&board, "blocked").contains(&ticket(3))
-            && !lane(&board, "blocked").contains(&ticket(2)),
-        "a blocked ticket names the tickets that block it, and none that is done: {board}"
-    );
-    assert!(
-        !board.contains("px-4") && !board.contains(" style="),
-        "the board draws no claim with premises, and no element carries a style: {board}"
-    );
-    assert!(
-        board.contains("<dt>ticket</dt>")
-            && board.contains("<dt>Done</dt>")
-            && board.contains("(intersect tickets accepted)")
-            && board.contains("<dt>depends on</dt>")
-            && board.contains("<b>premise</b>"),
-        "the page shows the word of Praxis or the set that each of the tracker's words stands for: {board}"
+        lane(&board, "not-needed").contains(&ticket(1))
+            && lane(&board, "not-needed").contains(&ticket(3))
+            && !board.contains(&ticket(2)),
+        "a claim that no goal needs is in the lane Not needed, and an accepted claim is in no lane: {board}"
     );
     assert!(
         board.contains(">board</a>")
             && board.contains(">breakdown</a>")
             && board.contains(">sources</a>"),
-        "the renderings are one set, whatever the theme: {board}"
+        "the row of views names the views: {board}"
     );
-    let listed = themed(&made, "/");
+    let launch = page(&made, "/pane/px-1");
     assert!(
-        [1, 2, 3].iter().all(|n| listed.contains(&ticket(*n))) && !listed.contains("px-4"),
-        "the list lists each ticket and no claim with premises: {listed}"
+        launch.contains("Claims that conclude px-1") && !launch.contains("<header"),
+        "a claim in full lists the claims that conclude it, and is a part of a page: {launch}"
     );
-    let launch = themed(&made, "/pane/px-1");
-    assert!(
-        launch.contains("Depends on")
-            && launch.contains(&ticket(2))
-            && launch.contains(&ticket(3))
-            && launch.contains("Blocked")
-            && !launch.contains("<header"),
-        "a ticket in full lists the tickets that it depends on, and is a part of a page: {launch}"
-    );
-    let domain = themed(&made, "/pane/px-2");
-    assert!(
-        domain.contains("Needed for")
-            && domain.contains(&ticket(1))
-            && domain.contains("signed off by ")
-            && !domain.contains("does not count"),
-        "a ticket in full lists what it is needed for and who signed it off: {domain}"
-    );
-    let focused = themed(&made, "/breakdown?focus=px-2");
+    let focused = page(&made, "/?view=breakdown&focus=px-2");
     assert!(
         focused.contains(r#"data-asked="px-2""#)
-            && focused.contains("Needed for")
-            && focused.contains(r#"href="/log?view=default&amp;theme=tracker&amp;focus=px-2""#),
-        "a page whose address names a focus shows that ticket in full beside its drawing, and a choice of another rendering keeps the focus: {focused}"
+            && focused.contains(r#"href="/?view=graph&amp;named=default&amp;focus=px-2""#),
+        "a page whose address names a focus shows that claim in full beside its drawing, and a choice of another view keeps the focus: {focused}"
     );
-    let gone = ran(
-        &made,
-        "praxis",
-        &["wui", "--page", &in_tracker("/ticket/px-1")],
+    let graph = page(&made, "/?view=graph");
+    assert!(
+        graph.contains("data-onto=\"px-1\"")
+            && graph.matches(" class=\"job\">").count() == 3
+            && graph.contains("class=\"spot rule ")
+            && graph.contains("class=\"scrub\"")
+            && graph.contains("<h3>Action 5 of 5</h3>")
+            && graph.contains("signed by the key ")
+            && graph.contains("Trust: the machines and the keys of the named view"),
+        "the graph draws each claim without premises as the card that the board draws, a claim with premises as a small mark, the action of its position, and the shared controls: {graph}"
     );
-    assert_eq!(
-        gone.status.code(),
-        Some(1),
-        "a ticket has no page of its own: {gone:?}"
+    let listed = page(&made, "/");
+    assert!(
+        listed.contains(">board</a>") && listed.contains(">breakdown</a>") && listed.contains("3 claims"),
+        "the list is of claims: {listed}"
     );
-    let breakdown = themed(&made, "/breakdown");
+    let breakdown = page(&made, "/?view=breakdown");
     assert!(
         breakdown
             .split_once(&ticket(1))
             .is_some_and(|(_, under)| under.contains(&ticket(2)) && under.contains(&ticket(3))),
-        "the breakdown lists a ticket above the tickets that it depends on: {breakdown}"
-    );
-    let graph = themed(&made, "/log");
-    let top = |n: usize| -> i64 {
-        graph
-            .split_once(&format!("<div data-onto=\"px-{n}\""))
-            .and_then(|(_, rest)| rest.split_once(";top:"))
-            .and_then(|(_, rest)| rest.split_once("px"))
-            .and_then(|(y, _)| y.parse().ok())
-            .unwrap_or_else(|| panic!("no card of px-{n} on the graph: {graph}"))
-    };
-    assert!(
-        top(1) > top(2) && top(1) > top(3),
-        "px-1 is under the tickets that it depends on: {graph}"
-    );
-    let cards = |page: &str| -> Vec<String> {
-        page.split(" class=\"job\">")
-            .skip(1)
-            .filter_map(|rest| rest.split_once("</article>"))
-            .map(|(card, _)| card.to_owned())
-            .collect::<std::collections::BTreeSet<String>>()
-            .into_iter()
-            .collect()
-    };
-    assert_eq!(
-        cards(&graph),
-        cards(&board),
-        "the graph draws each ticket as the card that the board draws"
-    );
-    assert!(
-        graph.matches(" data-b=\"").count() == 2
-            && graph.contains("class=\"scrub\"")
-            && !graph.contains("class=\"spot rule"),
-        "the graph draws a line from each ticket to the ticket that depends on it, no mark for a claim with premises, and the slider: {graph}"
-    );
-    assert!(
-        graph.contains("the ticket in focus")
-            && graph.contains(" depends on ")
-            && !graph.contains("<code>claim</code>")
-            && !graph.contains("class=\"k rule"),
-        "the graph's panel and key say the tracker's words: {graph}"
-    );
-    assert!(
-        graph.contains("<h3>Action 5 of 5</h3>")
-            && graph.contains("signed by the key ")
-            && graph.contains("Trust: the assignees and the keys of the named view")
-            && themed(&made, "/levels").contains(" sets lack a claim with premises"),
-        "the panels and the levels say the tracker's words, and SPEC's words where docs/23 lists none for the tracker: {graph}"
-    );
-    assert!(
-        themed(&made, "/").contains("<summary>The tickets that are not closed</summary>"),
-        "the tracker's list names its tickets plainly"
-    );
-    let list = themed(&made, "/?q=(intersect%20tickets%20done)");
-    assert!(
-        list.contains("<h1>1 ticket</h1>")
-            && list.contains("class=\"chip done on\"")
-            && list.contains("The tickets that the query selects")
-            && list.contains("class=\"item accepted\""),
-        "the tracker's list is the one list, with a query, the tracker's sets as chips, and its words: {list}"
-    );
-    let raw_graph = page(&made, "/log");
-    assert!(
-        raw_graph.contains("data-onto=\"px-1\"")
-            && raw_graph.matches(" class=\"job\">").count() == 3
-            && raw_graph.contains("class=\"spot rule "),
-        "with no theme, the graph draws each claim without premises as the card that the work board draws, and a claim with premises as a small mark: {raw_graph}"
-    );
-    let raw = page(&made, "/");
-    assert!(
-        raw.contains(">board</a>") && raw.contains(">breakdown</a>") && raw.contains("3 claims"),
-        "with no theme, the renderings are the same and the list is of claims: {raw}"
-    );
-    let raw_breakdown = page(&made, "/breakdown");
-    assert!(
-        raw_breakdown
-            .split_once(&ticket(1))
-            .is_some_and(|(_, under)| under.contains(&ticket(2)) && under.contains(&ticket(3)))
-            && !raw_breakdown.contains("Blocked"),
-        "with no theme, the breakdown lists a claim above the premises of the claim that concludes it, in the web UI's own words: {raw_breakdown}"
+        "the breakdown lists a claim above the premises of the claim that concludes it: {breakdown}"
     );
     let unflagged = ran(
         &made,
@@ -4162,48 +3423,30 @@ fn the_tracker_theme_sorts_each_ticket_into_one_lane() {
         Some(1),
         "praxis wui takes no --theme: {unflagged:?}"
     );
-    ["raw", "tracker"].iter().for_each(|theme| {
-        ["/", "/source", "/log", "/work", "/breakdown", "/levels"]
-            .iter()
-            .for_each(|rendering| {
-                let drawn = ran(
-                    &made,
-                    "praxis",
-                    &["wui", "--page", &format!("{rendering}?theme={theme}")],
-                );
-                assert!(
-                    drawn.status.success(),
-                    "the theme {theme} draws the rendering {rendering}: {drawn:?}"
-                );
-            });
-    });
+    ["list", "sources", "graph", "board", "breakdown", "levels"]
+        .iter()
+        .for_each(|view| {
+            let drawn = ran(
+                &made,
+                "praxis",
+                &["wui", "--page", &format!("/?view={view}")],
+            );
+            assert!(drawn.status.success(), "the view {view} is drawn: {drawn:?}");
+        });
     let goal = ran(&made, "praxis", &["goal", "px-3"]);
     assert!(goal.status.success(), "praxis goal px-3: {goal:?}");
-    let planned = themed(&made, "/work");
+    let planned = page(&made, "/?view=board");
     assert!(
-        lane(&planned, "in-progress").contains(&ticket(3))
-            && planned.contains("<dt>Milestones</dt>")
-            && planned.contains("<dt>Backlog</dt>")
-            && planned.contains("<dt>closed</dt>"),
-        "a ticket that a milestone needs is in progress, and the board names the milestones, the backlog, and the tracker's word for a claim set aside: {planned}"
-    );
-    let raw_board = page(&made, "/work");
-    assert!(
-        lane(&raw_board, "to-run").contains(&ticket(3))
-            && raw_board.contains("<dt>Goals</dt>")
-            && raw_board.contains("<dt>Machine order</dt>"),
-        "with no theme, a claim that a goal needs is work left, and the board names the goals and the machine order: {raw_board}"
+        lane(&planned, "to-run").contains(&ticket(3))
+            && planned.contains("<dt>Goals</dt>")
+            && planned.contains("<dt>Machine order</dt>"),
+        "a claim that a goal needs is work left, and the board names the goals and the machine order: {planned}"
     );
     let aside = ran(&made, "praxis", &["aside", "px-3"]);
     assert!(aside.status.success(), "praxis aside px-3: {aside:?}");
-    let closed = themed(&made, "/pane/px-3");
     assert!(
-        closed.contains("Closed") && closed.contains("class=\"focus aside\""),
-        "a ticket that the named view sets aside is closed: {closed}"
-    );
-    assert!(
-        lane(&page(&made, "/work"), "aside").contains(&ticket(3)),
-        "with no theme, a claim set aside is in the lane Set aside"
+        lane(&page(&made, "/?view=board"), "aside").contains(&ticket(3)),
+        "a claim set aside is in the lane Set aside"
     );
 }
 
@@ -4297,7 +3540,7 @@ fn compared<T: std::fmt::Debug>(what: &str, got: T, stated: T) -> (String, Strin
 }
 
 #[test]
-fn the_four_first_themes_show_each_store_as_its_page_states() {
+fn the_four_first_stores_show_in_the_views_of_every_store_what_their_page_states() {
     let made = scratch("praxis-wui-four", &std::env::var_os("PATH").unwrap());
     examples(&made);
     let other: String =
@@ -4311,37 +3554,23 @@ fn the_four_first_themes_show_each_store_as_its_page_states() {
     let of = |numbers: &[u32]| numbers.iter().copied().collect::<BTreeSet<u32>>();
     let named = |pairs: [(&str, &str); 4]| pairs.map(|(tone, words)| (tone.to_owned(), words.to_owned()));
     let owned = |cells: [&str; 3]| cells.map(str::to_owned);
-    let read = |store: &str, theme: &str, target: &str| -> String {
-        let view = format!("{store}/view");
-        let asked = format!(
-            "{target}{}theme={theme}",
-            if target.contains('?') { "&" } else { "?" }
-        );
-        let printed = ran(
-            &made,
-            "praxis",
-            &["wui", "--store", store, "--view", &view, "--page", &asked],
-        );
-        assert!(printed.status.success(), "--page {asked}: {printed:?}");
-        String::from_utf8(printed.stdout).unwrap()
-    };
-    let dinner = |target: &str| read("dinner", "raw", target);
-    let tracker = |target: &str| read("tracker", "tracker", target);
-    let fleet = |target: &str| read("fleet", "changes", target);
-    let decision = |target: &str| read("decision", "argument", target);
-    let table: [(&str, &str, usize, usize); 4] = [
-        ("dinner", "raw", 16, 11),
-        ("tracker", "tracker", 21, 10),
-        ("fleet", "changes", 14, 9),
-        ("decision", "argument", 20, 20),
+    let dinner = |target: &str| stored(&made, "dinner", target);
+    let tracker = |target: &str| stored(&made, "tracker", target);
+    let fleet = |target: &str| stored(&made, "fleet", target);
+    let decision = |target: &str| stored(&made, "decision", target);
+    let table: [(&str, usize, usize); 4] = [
+        ("dinner", 16, 11),
+        ("tracker", 21, 10),
+        ("fleet", 14, 9),
+        ("decision", 20, 20),
     ];
     let counts: Vec<(String, String, String)> = table
         .iter()
-        .flat_map(|(store, theme, claims, accepted)| {
+        .flat_map(|(store, claims, accepted)| {
             [("*", *claims), ("accepted", *accepted)].map(|(query, count)| {
-                let page = read(store, theme, &format!("/?q={query}"));
+                let page = stored(&made, store, &format!("/?q={query}"));
                 compared(
-                    &format!("{store} in the theme {theme}, the list of the query {query}"),
+                    &format!("{store}, the list of the query {query}"),
                     (itemized(&page).len(), headed(&page)),
                     (count, format!("{count} claims")),
                 )
@@ -4349,13 +3578,11 @@ fn the_four_first_themes_show_each_store_as_its_page_states() {
         })
         .collect();
 
-    let meal = dinner("/work");
+    let meal = dinner("/?view=board");
     let not = dinner("/pane/px-12");
-    let tickets = tracker("/work");
-    let graph = tracker("/log");
-    let gates = fleet("/work");
-    let points = decision("/work");
-    let trusting = decision(&format!("/work?drop=key:{other}"));
+    let tickets = tracker("/?view=board");
+    let gates = fleet("/?view=board");
+    let points = decision("/?view=board");
     let checks = [
         compared(
             "the dinner's list, in the log's order, with each claim's state",
@@ -4441,20 +3668,9 @@ fn the_four_first_themes_show_each_store_as_its_page_states() {
             vec![1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 15, 17, 18, 19, 20],
         ),
         compared(
-            "the tracker's milestones, in scope, and backlog",
-            ["Milestones", "In scope", "Backlog"].map(|row| planned(&tickets, row)),
+            "the tracker's goals, needed, and work left",
+            ["Goals", "Needed", "Work left"].map(|row| planned(&tickets, row)),
             owned(["px-1", "16 claims", "9 claims"]),
-        ),
-        compared(
-            "the tracker's lanes Blocked, To do, In progress, Failed, and Done",
-            ["blocked", "to-do", "in-progress", "failed", "done"].map(|set| carded(lane(&tickets, set))),
-            [
-                of(&[1, 7, 11]),
-                of(&[]),
-                of(&[6, 15]),
-                of(&[9]),
-                of(&[2, 4, 5, 8, 10, 17, 18, 19, 20]),
-            ],
         ),
         compared(
             "the tracker's claims set aside, work left, and in a contradiction",
@@ -4473,49 +3689,20 @@ fn the_four_first_themes_show_each_store_as_its_page_states() {
             "the states of px-3, px-14, px-9, and px-6 in their panes",
             [3, 14, 9, 6].map(|number| state(&tracker(&format!("/pane/px-{number}")))),
             named([
-                ("aside", "Closed"),
-                ("aside", "Closed"),
-                ("not-proved", "Failed"),
-                ("", "In progress"),
+                ("aside", "set aside"),
+                ("aside", "set aside"),
+                ("rejected", "not proved"),
+                ("ready", "work left"),
             ]),
         ),
         compared(
-            "the tickets that px-1 depends on",
-            between(&tracker("/pane/px-1"), "<h3>Depends on</h3>", "<h3>Needed for</h3>"),
-            Some(of(&[2, 7, 11, 15])),
-        ),
-        compared(
-            "no assignee on px-6 and px-15, and px-9 sent back",
-            (
-                [6, 15].map(|number| {
-                    tracker(&format!("/pane/px-{number}"))
-                        .split_once("<h3>Assignees</h3>")
-                        .and_then(|(_, rest)| rest.split_once("<h3>"))
-                        .is_some_and(|(assignees, _)| assignees.contains("None."))
-                }),
-                tracker("/pane/px-9").contains("sent back"),
-            ),
-            ([true; 2], true),
-        ),
-        compared(
-            "the conflicts of px-17",
-            between(&tracker("/pane/px-17"), "<h3>Conflicts</h3>", "<details"),
-            Some(of(&[18, 19, 20])),
-        ),
-        compared(
-            "the second post in progress with the second key not trusted",
-            carded(lane(&tracker(&format!("/work?drop=key:{other}")), "in-progress")).contains(&5),
+            "the second post work left with the second key not trusted",
+            carded(lane(
+                &tracker(&format!("/?view=board&drop=key:{other}")),
+                "to-run",
+            ))
+            .contains(&5),
             true,
-        ),
-        compared(
-            "the tracker's words for an action, a key, and a claim with premises: Action, Event, account, check",
-            [
-                graph.contains("<h3>Action "),
-                graph.contains("<h3>Event "),
-                tickets.contains("<dt>account</dt>"),
-                tickets.contains("<dt>check</dt>"),
-            ],
-            [true, false, false, false],
         ),
         compared(
             "the fleet's list, in the log's order",
@@ -4526,20 +3713,9 @@ fn the_four_first_themes_show_each_store_as_its_page_states() {
             vec![2, 3, 6, 7, 8, 10, 12],
         ),
         compared(
-            "the fleet's targets, in scope, and to check",
-            ["Targets", "In scope", "To check"].map(|row| planned(&gates, row)),
+            "the fleet's goals, needed, and work left",
+            ["Goals", "Needed", "Work left"].map(|row| planned(&gates, row)),
             owned(["px-8", "14 claims", "3 claims"]),
-        ),
-        compared(
-            "the fleet's lanes Pending, Failed, Verified, In a conflict, and Dropped",
-            ["pending", "failing", "verified", "conflicting", "dropped"].map(|set| carded(lane(&gates, set))),
-            [
-                of(&[8]),
-                of(&[]),
-                of(&[2, 3, 6, 7, 10, 12]),
-                of(&[]),
-                of(&[1, 4]),
-            ],
         ),
         compared(
             "the fleet's claims set aside, work left, and in a contradiction",
@@ -4554,41 +3730,29 @@ fn the_four_first_themes_show_each_store_as_its_page_states() {
             "the states of px-1, px-4, px-11, and px-13 in their panes",
             [1, 4, 11, 13].map(|number| state(&fleet(&format!("/pane/px-{number}")))),
             named([
-                ("aside", "Dropped"),
-                ("aside", "Dropped"),
-                ("not-proved", "Failed"),
-                ("not-proved", "Failed"),
+                ("aside", "set aside"),
+                ("aside", "set aside"),
+                ("rejected", "not proved"),
+                ("rejected", "not proved"),
             ]),
         ),
         compared(
-            "the goal px-8 verified with px-1 and px-4 restored",
-            carded(lane(&fleet("/work?restore=px-1,px-4"), "verified")).contains(&8),
+            "the goal px-8 accepted with px-1 and px-4 restored",
+            itemized(&fleet("/?q=accepted&restore=px-1,px-4")).contains(&8),
             true,
         ),
         compared(
-            "the decision's theses, at issue, and unresolved",
-            ["Theses", "At issue", "Unresolved"].map(|row| planned(&points, row)),
-            owned(["px-10", "14 claims", "0 points"]),
+            "the decision's goals, needed, and work left",
+            ["Goals", "Needed", "Work left"].map(|row| planned(&points, row)),
+            owned(["px-10", "14 claims", "0 claims"]),
         ),
         compared(
-            "the decision's lanes Asserted, Argued, Overruled, Established, and Inconsistent",
-            ["asserted", "argued", "overruled", "established", "inconsistent"]
-                .map(|set| carded(lane(&points, set))),
-            [
-                of(&[]),
-                of(&[]),
-                of(&[]),
-                of(&[2, 4, 5, 6, 7, 8, 9, 10, 16]),
-                of(&[1, 3, 15, 18]),
-            ],
-        ),
-        compared(
-            "the reasons of px-17, px-20, and px-14",
+            "the premises of px-17, px-20, and px-14",
             [17, 20, 14].map(|number| {
                 between(
                     &decision(&format!("/pane/px-{number}")),
-                    "<h3>Its reasons</h3>",
-                    "</div>",
+                    "Its premises",
+                    "</section>",
                 )
             }),
             [Some(of(&[1, 15])), Some(of(&[3, 18])), Some(of(&[3, 6, 9]))],
@@ -4602,21 +3766,9 @@ fn the_four_first_themes_show_each_store_as_its_page_states() {
             [of(&[]), of(&[1, 3, 15, 18])],
         ),
         compared(
-            "the decision's lanes with the second key not trusted: Asserted, Argued, Established, Inconsistent, and the contradictions",
-            [
-                carded(lane(&trusting, "asserted")),
-                carded(lane(&trusting, "argued")),
-                carded(lane(&trusting, "established")),
-                carded(lane(&trusting, "inconsistent")),
-                itemized(&decision(&format!("/?q=contradiction&drop=key:{other}"))),
-            ],
-            [
-                of(&[15, 16]),
-                of(&[18]),
-                of(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
-                of(&[]),
-                of(&[]),
-            ],
+            "the decision's contradictions with the second key not trusted",
+            itemized(&decision(&format!("/?q=contradiction&drop=key:{other}"))),
+            of(&[]),
         ),
     ];
     let differ: Vec<String> = counts
@@ -4633,7 +3785,7 @@ fn the_four_first_themes_show_each_store_as_its_page_states() {
 }
 
 #[test]
-fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
+fn a_page_of_praxis_wui_takes_its_store_and_its_view_as_arguments() {
     let made = scratch("praxis-wui-choices", &std::env::var_os("PATH").unwrap());
     examples(&made);
     let asked = |target: &str| {
@@ -4662,58 +3814,40 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
     };
     let first = page("/");
     assert!(
-        first.contains(r#"href="/log?view=view""#)
-            && first.contains(r##"<use href="#mark-radio-button"></use></svg></i>fleet</a>"##)
-            && first.contains(r##"<use href="#mark-radio-button"></use></svg></i>raw</a>"##),
-        "a page whose address names no store and no theme shows the first store in the raw theme, and its links name neither: {first}"
+        first.contains(r#"href="/?view=graph&amp;named=view""#)
+            && first.contains(">fleet</summary>")
+            && first.contains(r#"class="menu stores""#),
+        "a page whose address names no store and no view shows the first store in its first view, and its links name no store: {first}"
     );
     assert!(
-        first.contains(r#"href="/?view=view&amp;store=tracker""#)
-            && first.contains(r#"href="/?view=view&amp;theme=tracker""#)
-            && !first.contains("store=fleet"),
-        "a choice of another store keeps the theme, a choice of another theme keeps the store, and an address names a store or a theme only where it is no default: {first}"
-    );
-    assert!(
-        first.contains(r#"aria-label="store" class="choice stores""#)
-            && first.contains(r#"aria-label="theme" class="choice themes""#),
-        "the rows of stores and of themes have the classes by which a canvas swaps them after a move in place: {first}"
+        first.contains(r#"href="/?named=view&amp;store=tracker""#)
+            && !first.contains("store=fleet")
+            && !first.contains(r#"role="radio"#),
+        "the menu of stores leads to each store, an address names a store only where it is not the first, and no row is of radio buttons: {first}"
     );
     let toggled = page("/?drop=0000");
     assert!(
-        toggled.contains(r#"href="/?view=view&amp;drop=0000&amp;theme=tracker""#),
-        "a choice of another theme keeps the trust that the page changed: {toggled}"
+        toggled.contains("trust changed")
+            && toggled.contains(r#"href="/?view=board&amp;named=view&amp;drop=0000""#),
+        "a choice of another view keeps the trust that the page changed: {toggled}"
     );
     let tracker = page("/?store=tracker");
     assert!(
-        tracker.contains(r#"href="/breakdown?view=view&amp;store=tracker""#)
-            && tracker.contains(r##"<use href="#mark-radio-button"></use></svg></i>raw</a>"##),
-        "a store opens in the raw theme, and each link keeps the store: {tracker}"
+        tracker.contains(r#"href="/?view=breakdown&amp;named=view&amp;store=tracker""#)
+            && tracker.contains(">tracker</summary>"),
+        "each link of a store that is not the first keeps the store: {tracker}"
     );
-    let raw = page("/?store=tracker&theme=raw");
-    assert!(
-        raw.contains(r#"href="/log?view=view&amp;store=tracker""#),
-        "a choice of rendering names no theme when the theme is raw: {raw}"
-    );
-    let themed = page("/breakdown?theme=tracker");
-    assert!(
-        themed.contains(r#"href="/log?view=view&amp;theme=tracker""#)
-            && themed
-                .contains(r#"href="/breakdown?view=view&amp;store=tracker&amp;theme=tracker""#)
-            && themed.contains(r#"href="/breakdown?view=view""#),
-        "a choice of another store or of another theme keeps the rendering: {themed}"
-    );
-    let focused = page("/work?focus=px-8");
+    let focused = page("/?view=board&focus=px-8");
     assert!(
         focused.contains(r#"data-asked="px-8""#)
             && focused.contains(r#"data-pane="/pane/""#)
-            && focused.contains(r#"href="?focus=px-9""#),
+            && focused.contains(r#"href="?view=board&amp;focus=px-9""#),
         "a page whose address names a focus shows that claim in full beside its drawing, and a claim's link puts the focus on the claim and keeps the page: {focused}"
     );
     assert!(
-        focused.contains(r#"href="/log?view=view&amp;focus=px-8""#)
-            && focused.contains(r#"href="/work?view=view&amp;focus=px-8&amp;theme=tracker""#)
-            && focused.contains(r#"href="/work?view=view&amp;store=tracker""#),
-        "a choice of another rendering or theme keeps the focus, and a choice of another store drops it: {focused}"
+        focused.contains(r#"href="/?view=graph&amp;named=view&amp;focus=px-8""#)
+            && focused.contains(r#"href="/?named=view&amp;store=tracker""#),
+        "a choice of another view keeps the focus, and a choice of another store drops it: {focused}"
     );
     let pane = page("/pane/px-8");
     assert!(
@@ -4736,8 +3870,8 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
             "no store dinner; the stores are fleet, tracker",
         ),
         (
-            "/?theme=kanban",
-            "no theme kanban; name one of: raw, tracker, argument, changes, checklist, grid, maps, text, schools, timeline, design",
+            "/?view=kanban",
+            "no view kanban of this store; its views are list, sources, graph, board, breakdown, levels",
         ),
     ]
     .iter()
@@ -4777,11 +3911,9 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
     assert!(alike.status.success(), "{alike:?}");
     let alike = String::from_utf8(alike.stdout).unwrap();
     assert!(
-        alike.contains(r##"<use href="#mark-radio-button"></use></svg></i>copy/fleet</a>"##)
-            && alike.contains(
-                r##"<use href="#mark-circle"></use></svg></i>praxis-wui-choices/fleet</a>"##
-            )
-            && alike.contains(r#"href="/log?view=view&amp;store=copy%2Ffleet""#),
+        alike.contains(">copy/fleet</summary>")
+            && alike.contains(">praxis-wui-choices/fleet</a>")
+            && alike.contains(r#"href="/?view=graph&amp;named=view&amp;store=copy%2Ffleet""#),
         "two stores whose folders have one name are each named by the shortest end of the path that tells them apart: {alike}"
     );
     let twice = two("./fleet", "/");
@@ -4804,96 +3936,142 @@ fn a_page_of_praxis_wui_takes_its_store_and_its_theme_as_arguments() {
 }
 
 #[test]
-fn praxis_wui_site_writes_each_store_in_the_theme_named_for_it() {
-    let made = scratch(
-        "praxis-wui-tracker-site",
-        &std::env::var_os("PATH").unwrap(),
-    );
+fn praxis_wui_site_writes_for_each_store_only_the_views_that_apply() {
+    let made = scratch("praxis-wui-views-site", &std::env::var_os("PATH").unwrap());
     examples(&made);
-    let wrote = ran(
-        &made,
-        "praxis",
-        &[
-            "wui",
-            "--site",
-            "site",
-            "--store",
-            "tracker",
-            "--view",
-            "tracker/view",
-            "--store",
-            "fleet",
-            "--view",
-            "fleet/view",
-        ],
-    );
+    let stores: Vec<String> = std::fs::read_dir("../examples")
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().is_dir())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect::<BTreeSet<String>>()
+        .into_iter()
+        .collect();
+    let views: Vec<String> = stores.iter().map(|store| format!("{store}/view")).collect();
+    let args: Vec<&str> = ["wui", "--site", "site"]
+        .into_iter()
+        .chain(
+            stores
+                .iter()
+                .zip(&views)
+                .flat_map(|(store, view)| ["--store", store.as_str(), "--view", view.as_str()]),
+        )
+        .collect();
+    let wrote = ran(&made, "praxis", &args);
     assert!(wrote.status.success(), "praxis wui --site: {wrote:?}");
-    let pages = made.home.join("site").join("tracker").join("tracker");
+    let printed = String::from_utf8(wrote.stdout).unwrap();
+    let site = made.home.join("site");
     let read =
         |file: PathBuf| std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{file:?}: {e}"));
-    let board = read(pages.join("index.html"));
-    assert!(
-        board.contains("The team blog is launched.") && board.contains("href=\"?focus=px-1\""),
-        "the list lists the example's tickets, each with a link that puts the focus on it: {board}"
-    );
-    assert!(
-        !board.contains("class=\"search\"") && !board.contains("Only your tickets"),
-        "a written page has no search box and marks nothing as yours: {board}"
-    );
-    assert!(
-        board
-            .split_once(r#"aria-label="store" class="choice stores">"#)
-            .and_then(|(_, rest)| rest.split_once("</nav>"))
-            .is_some_and(|(row, _)| row.contains(r#"href="../../fleet/tracker/""#)
-                && row.contains(r#"<a href="../../">all stores</a>"#)),
-        "the row of stores keeps the theme, and contains the link to all stores, so a canvas swaps them together after a move in place: {board}"
-    );
-    assert!(
-        board
-            .split_once(r#"aria-label="theme" class="choice themes">"#)
-            .and_then(|(_, rest)| rest.split_once("</nav>"))
-            .is_some_and(
-                |(row, _)| row.contains(r#"href="../" "#) && row.contains(r#"href="../tracker/" "#)
-            ),
-        "a written page has the row of themes, each the same store and rendering: {board}"
-    );
-    [
-        pages.join("breakdown").join("index.html"),
-        pages.join("log").join("index.html"),
-        pages.join("work").join("index.html"),
-        pages.join("source").join("index.html"),
-        pages.join("pane").join("px-1").join("index.html"),
-    ]
-    .iter()
-    .for_each(|file| assert!(file.is_file(), "{file:?} is written"));
-    assert!(
-        read(pages.join("work").join("index.html")).contains("Blocked"),
-        "the tracker's board is in the tracker's words"
-    );
-    let fleet = made.home.join("site").join("fleet");
-    let graph = read(fleet.join("log").join("index.html"));
-    assert!(
-        fleet.join("work").join("index.html").is_file()
-            && fleet
-                .join("tracker")
-                .join("work")
-                .join("index.html")
-                .is_file()
-            && made
-                .home
-                .join("site")
-                .join("tracker")
-                .join("work")
-                .join("index.html")
-                .is_file(),
-        "every store is written in every theme"
-    );
-    assert!(
-        graph.contains("href=\"../../tracker/log/\"")
-            && graph.contains("href=\"../tracker/log/\"")
-            && read(pages.join("breakdown").join("index.html"))
-                .contains("href=\"../../../fleet/tracker/breakdown/\""),
-        "the rows of stores and of themes keep the rendering: {graph}"
+    let own = [
+        ("constitution", "text"),
+        ("drone", "design"),
+        ("music", "timeline"),
+        ("sudoku", "grid"),
+        ("weather", "maps"),
+    ];
+    let every = ["list", "sources", "graph", "board", "breakdown"];
+    let gone = [
+        "grid",
+        "maps",
+        "text",
+        "timeline",
+        "design",
+        "tracker",
+        "argument",
+        "changes",
+        "checklist",
+        "schools",
+        "levels",
+        "log",
+        "work",
+    ];
+    let counts: Vec<(&str, usize)> = stores
+        .iter()
+        .map(|store| {
+            let first = own
+                .iter()
+                .find(|(named, _)| named == store)
+                .map(|(_, view)| *view);
+            let offered: Vec<&str> = first.into_iter().chain(every).collect();
+            let start = format!("praxis wui: {store}: ");
+            let end = format!(" pages in the views {}", offered.join(", "));
+            let count: usize = printed
+                .lines()
+                .find_map(|line| line.strip_prefix(start.as_str()))
+                .and_then(|rest| rest.strip_suffix(end.as_str()))
+                .and_then(|count| count.parse().ok())
+                .unwrap_or_else(|| panic!("no line of {store} with the views {offered:?}: {printed}"));
+            let folder = site.join(store);
+            let written = files(&folder)
+                .into_iter()
+                .filter(|file| file.ends_with("index.html"))
+                .count();
+            let index = read(folder.join("index.html"));
+            let shelves: Vec<PathBuf> = std::iter::once(folder.clone())
+                .chain(first.map(|_| folder.join("raw")))
+                .collect();
+            assert!(
+                written == count && count <= 2_500,
+                "{store}: the command counts the {written} pages that it wrote, {count}, and a store holds at most 2,500"
+            );
+            assert!(
+                shelves.iter().all(|shelf| {
+                    every
+                        .iter()
+                        .filter(|view| first.is_some() || **view != "list")
+                        .all(|view| shelf.join(view).join("index.html").is_file())
+                        && gone.iter().all(|view| !shelf.join(view).exists())
+                }) && folder.join("raw").exists() == first.is_some()
+                    && folder.join("list").exists() == first.is_some(),
+                "{store}: the site holds each view that applies, in the raw words too where the store has a view of its own, and no folder of another view"
+            );
+            assert!(
+                !index.contains(r#"role="radio"#)
+                    && index.contains(r#"class="menu stores""#)
+                    && index.contains(r#"class="scrub""#)
+                    && index.contains(r#"class="menu trustbox""#)
+                    && index.contains(r#"class="menu asides""#)
+                    && index.contains(r#"class="menu goals""#)
+                    && !index.contains("at/1/")
+                    && read(folder.join("graph").join("index.html")).contains("at/1/"),
+                "{store}: a written page has the menu of stores and the shared controls, no radio button, and steps through the log on the graph alone: {index}"
+            );
+            match first {
+                Some(view) => assert!(
+                    index
+                        .find(&format!(">{view}</a>"))
+                        .zip(index.find(">list</a>"))
+                        .is_some_and(|(own, list)| own < list)
+                        && index.contains(r#"href="raw/""#)
+                        && read(folder.join("raw").join("index.html")).contains(r#"class="words on""#),
+                    "{store}: the view {view} is first in the row and is the store's first page, and the link raw words leads to the same view in the raw words: {index}"
+                ),
+                None => assert!(
+                    index.contains(r#"class="words on""#) && index.contains(r#"class="listing""#),
+                    "{store}: a store with no view of its own opens in the list, in the raw words: {index}"
+                ),
+            }
+            (store.as_str(), count)
+        })
+        .collect();
+    let stated: [(&str, usize); 11] = [
+        ("constitution", 413),
+        ("decision", 103),
+        ("dinner", 86),
+        ("drone", 270),
+        ("fleet", 75),
+        ("music", 1_112),
+        ("picnic", 128),
+        ("schools", 101),
+        ("sudoku", 1_481),
+        ("tracker", 98),
+        ("weather", 370),
+    ];
+    assert_eq!(
+        counts,
+        stated.to_vec(),
+        "each store's written pages number what docs/23 states"
     );
 }
 
@@ -4969,7 +4147,7 @@ fn praxis_wui_shows_each_store_in_the_view_that_pairs_with_its_store() {
     );
     let first = page("/");
     assert!(
-        first.contains(r#"href="/?view=trial&amp;store=two""#),
+        first.contains(r#"href="/?named=trial&amp;store=two""#),
         "the row of stores shows each store in its own view: {first}"
     );
     let miscounted = ran(

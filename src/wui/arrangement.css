@@ -1,5 +1,4 @@
 leptos-island, leptos-children { display: contents; }
-body:not([data-events]) .scrub { display: none; }
 ul { padding-left: var(--u); }
 i { display: inline-block; text-align: center; }
 i:empty { display: none; }
@@ -11,11 +10,18 @@ input, button { height: var(--u); }
 .states, .whole, .told { display: flex; align-items: baseline; }
 .head { display: flex; flex-wrap: wrap; gap: 0 var(--u); align-items: baseline; }
 .text { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-header, .tiles, .trail, .scrub { display: flex; gap: var(--u); align-items: center; }
-header { position: sticky; top: 0; z-index: 3; flex-wrap: wrap; gap: var(--u) calc(2 * var(--u)); }
-header > * { flex: 0 0 auto; }
-header > .choice { flex: 0 1 auto; min-width: 12ch; }
-header > .named-views { flex: 1 1 0; min-width: 28ch; }
+.bar, .tiles, .trail, .scrub, .held, .views { display: flex; gap: var(--u); align-items: center; }
+header { position: sticky; top: 0; z-index: 3; display: flex; flex-direction: column; }
+.bar > * { flex: 0 0 auto; white-space: nowrap; }
+.bar > .views { flex: 0 1 auto; min-width: 0; gap: 0 1.5ch; overflow-x: auto; }
+.bar > .scrub { flex: 1 1 0; min-width: 16ch; gap: 0 1ch; }
+.bar > .held { gap: 0 1.5ch; }
+.bar > .words { margin-left: auto; }
+.menu { position: relative; }
+.menu > summary { cursor: pointer; }
+.menu > .drop { position: absolute; left: 0; z-index: 10; display: grid; min-width: calc(14 * var(--u)); max-width: calc(24 * var(--u)); max-height: calc(24 * var(--u)); overflow: auto; white-space: pre-wrap; }
+.menu > .drop li { display: flex; flex-wrap: wrap; gap: 0 1ch; align-items: baseline; }
+.changed { margin-left: 1ch; }
 .brand { display: flex; }
 .mark svg { display: block; width: var(--u); height: var(--u); }
 .mark.dark { display: none; }
@@ -25,7 +31,7 @@ header > .named-views { flex: 1 1 0; min-width: 28ch; }
 .choice a { display: inline-flex; flex: 0 0 auto; align-items: baseline; }
 .choice a.on { position: sticky; left: 0; right: 0; z-index: 1; }
 .found { position: absolute; z-index: 10; left: 0; display: grid; min-width: calc(10 * var(--u)); }
-header > .search { position: relative; flex: 0 1 calc(14 * var(--u)); min-width: 16ch; margin-left: auto; }
+.bar > .search { position: relative; flex: 0 1 calc(12 * var(--u)); min-width: 12ch; }
 .search input { width: 100%; }
 .found { right: 0; }
 .found:empty { display: none; }
@@ -52,10 +58,10 @@ body:not(.log) .tiles, .tiles:not(:has(.tile)) { display: none; }
 .items.newest { flex-direction: column-reverse; }
 .item { display: grid; grid-template-columns: minmax(calc(8 * var(--u)), calc(12 * var(--u))) minmax(0, 1fr); gap: var(--u); }
 .item .text { -webkit-line-clamp: 1; }
-.hint, .note, .toggle, .trustbox, .because, .rested, .key { margin-top: var(--u); }
+.hint, .note, .toggle, .because, .rested, .key { margin-top: var(--u); }
 .toggle { display: inline-block; }
 .trustbox summary { cursor: pointer; }
-.trustbox[open] summary, .trust .summary, .pills { margin-bottom: var(--u); }
+.trust .summary, .pills { margin-bottom: var(--u); }
 .pills { display: flex; flex-wrap: wrap; gap: 0 var(--u); }
 .members { display: grid; gap: var(--u); }
 .member { display: grid; grid-template-columns: var(--u) minmax(0, 1fr); }
@@ -72,8 +78,8 @@ body:has(main > .inspector) main { flex: 1 1 0; min-height: 0; display: grid; gr
 .drawing:has(.canvas) .canvas { flex: 1 1 0; min-height: 0; }
 .trail { flex-wrap: wrap; gap: 0 .5ch; }
 .scrub input { flex: 1 1 auto; min-width: 0; }
-.scrub button { cursor: pointer; }
-.scrub .at { min-width: calc(5 * var(--u)); text-align: right; }
+.scrub a { cursor: pointer; }
+.scrub .at { min-width: 9ch; text-align: right; }
 .inspector { overflow: auto; }
 .inspector .title { position: sticky; top: calc(-1 * var(--u)); z-index: 2; display: flex; flex-wrap: wrap; gap: 0 var(--u); }
 .inspector > .focus:not(:empty) + .nofocus { display: none; }
@@ -156,7 +162,6 @@ main.failed pre { white-space: pre-wrap; }
   body:has(main > .inspector) main { grid-template-columns: 1fr; grid-template-rows: auto auto; }
   .drawing:has(.canvas) .canvas { flex: 0 0 auto; height: calc(20 * var(--u)); }
   header { position: static; }
-  header > .choice, header > .named-views { min-width: auto; }
 }
 @media (max-width: 900px) {
   .item, .beside { grid-template-columns: 1fr; }

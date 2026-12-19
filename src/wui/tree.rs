@@ -65,7 +65,7 @@ fn heads(read: &View) -> Vec<&String> {
         .chain(
             read.order
                 .iter()
-                .filter(|id| set(read, "tickets").contains(*id) && !covered.contains(*id)),
+                .filter(|id| set(read, "stated").contains(*id) && !covered.contains(*id)),
         )
         .collect()
 }

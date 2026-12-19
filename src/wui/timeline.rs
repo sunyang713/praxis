@@ -3,8 +3,7 @@ use super::part::{Still, badge, joined, said, to, visible};
 use super::reading;
 use super::theme::Theme;
 use super::{
-    Page, RAW, Reply, Served, WORDS, Word, changes, encode, html, kept, now, panel, parsed, raw,
-    reader, shell, shown, toggles,
+    Page, RAW, Reply, Served, WORDS, Word, encode, html, kept, reader, shell, shown, then, toggles,
 };
 use leptos::prelude::*;
 use praxis_core::{Term, View, query};
@@ -81,7 +80,6 @@ pub const THEME: Theme = Theme {
     card: RAW.card,
     pane,
     glossary,
-    page,
 };
 
 fn glossary() -> AnyView {
@@ -185,7 +183,7 @@ fn control(end: &View, read: &View, scene: Scene<'_>, asked: &str) -> Option<Any
                 class="pill flip"
                 href=to(
                     format!(
-                        "/?view={}{}{rooted}&focus={}",
+                        "/?named={}{}{rooted}&focus={}",
                         encode(scene.named_view),
                         kept(&next),
                         encode(&label),
@@ -197,17 +195,6 @@ fn control(end: &View, read: &View, scene: Scene<'_>, asked: &str) -> Option<Any
         }
         .into_any()
     })
-}
-
-fn page(served: &Served, target: &str) -> Reply {
-    let (path, params) = parsed(target);
-    let searched = params
-        .iter()
-        .any(|(name, value)| name == "q" && !value.trim().is_empty());
-    match (path, searched) {
-        ("/", false) => listed(served, &params),
-        _ => raw(served, target),
-    }
 }
 
 struct Sheet<'a> {
@@ -224,7 +211,7 @@ struct Sheet<'a> {
     written: Site,
 }
 
-fn listed(served: &Served, params: &[(String, String)]) -> Reply {
+pub fn listed(served: &Served, params: &[(String, String)]) -> Reply {
     let param = |name: &str| {
         params
             .iter()
@@ -232,22 +219,15 @@ fn listed(served: &Served, params: &[(String, String)]) -> Reply {
             .map(|(_, value)| value.clone())
             .filter(|value| !value.is_empty())
     };
-    let named_view = param("view")
+    let named_view = param("named")
         .filter(|named| !named.contains('/'))
         .unwrap_or_else(|| shown(&served.view));
     let toggled = toggles(params);
     let keep = kept(&toggled);
     let asked = param("focus");
     let still = use_context::<Still>().is_some();
-    html(now(served, &named_view, &toggled).and_then(|seen| {
-        let trust = panel(
-            served,
-            &seen,
-            &named_view,
-            &toggled,
-            &changes(&seen),
-            &|other| format!("/?view={}{}", encode(&named_view), kept(other)),
-        );
+    let at = param("at").and_then(|at| at.parse::<usize>().ok());
+    html(then(served, &named_view, &toggled, at).and_then(|seen| {
         let read: &View = &seen.read;
         let lived = lives(read);
         let changed: Vec<&String> = toggled.aside.iter().chain(&toggled.restore).collect();
@@ -303,6 +283,7 @@ fn listed(served: &Served, params: &[(String, String)]) -> Reply {
             &seen,
             Page {
                 class: "list",
+                view: THEME.name,
                 named_view: &named_view,
                 search: "",
                 keep: &keep,
@@ -313,18 +294,17 @@ fn listed(served: &Served, params: &[(String, String)]) -> Reply {
                 ),
                 body: focus::beside(
                     view! {
-                        {trust}
                         {drawing}
-                        {glossary()}
+                        {(served.theme.glossary)()}
                     }
                     .into_any(),
                     asked
                         .as_deref()
-                        .map(|asked| (THEME.pane)(read, read, scene, asked)),
-                    THEME.hint,
+                        .map(|asked| (served.theme.pane)(&seen.end, read, scene, asked)),
+                    served.theme.hint,
                     ().into_any(),
                 ),
-                address: &|other| format!("/?view={}", encode(other)),
+                address: &|other| format!("/?named={}", encode(other)),
             },
         )
     }))
@@ -377,7 +357,7 @@ fn timeline(sheet: &Sheet<'_>) -> AnyView {
             (true, false) => view! {
                 <a
                     class=class
-                    href=to(format!("/?view={encoded}{keep}&focus={asked}"))
+                    href=to(format!("/?named={encoded}{keep}&focus={asked}"))
                     data-root
                 >
                     {named}
@@ -387,7 +367,7 @@ fn timeline(sheet: &Sheet<'_>) -> AnyView {
             (true, true) => view! {
                 <a
                     class=class
-                    href=to(format!("/?view={encoded}&root={asked}&focus={asked}"))
+                    href=to(format!("/?named={encoded}&root={asked}&focus={asked}"))
                     data-root
                 >
                     {named}

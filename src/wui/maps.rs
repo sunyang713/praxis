@@ -3,8 +3,7 @@ use super::part::{Still, mark, said, visible};
 use super::reading::{self, Reading, Verbs};
 use super::theme::{Key, Lane, Rules, Theme, Tile, Vocabulary, capital};
 use super::{
-    Page, Reply, Served, Toggled, changes, encode, html, keyed, kept, now, panel, parsed, raw,
-    reader, shell, shown, toggles,
+    Page, Reply, Served, Toggled, encode, html, keyed, kept, reader, shell, shown, then, toggles,
 };
 use leptos::prelude::*;
 use praxis_core::{Action, View};
@@ -299,7 +298,6 @@ pub const THEME: Theme = Theme {
     card: |read, id, _| reading::card(&READING, read, id),
     pane,
     glossary: || reading::glossary(&READING),
-    page,
 };
 
 fn pane(end: &View, read: &View, scene: Scene<'_>, asked: &str) -> AnyView {
@@ -314,45 +312,27 @@ fn pane(end: &View, read: &View, scene: Scene<'_>, asked: &str) -> AnyView {
     )
 }
 
-fn page(served: &Served, target: &str) -> Reply {
-    let (path, params) = parsed(target);
-    let searched = params
-        .iter()
-        .any(|(name, value)| name == "q" && !value.trim().is_empty());
-    match (path, searched) {
-        ("/", false) => listed(served, &params),
-        _ => raw(served, target),
-    }
-}
-
-fn listed(served: &Served, params: &[(String, String)]) -> Reply {
+pub fn listed(served: &Served, params: &[(String, String)]) -> Reply {
     let param = |name: &str| {
         params
             .iter()
             .find(|(named, _)| named == name)
             .map(|(_, value)| value.clone())
     };
-    let named_view = param("view")
+    let named_view = param("named")
         .filter(|named| !named.contains('/'))
         .unwrap_or_else(|| shown(&served.view));
     let toggled = toggles(params);
     let keep = kept(&toggled);
     let asked = param("focus").filter(|focus| !focus.is_empty());
-    html(now(served, &named_view, &toggled).and_then(|seen| {
+    let at = param("at").and_then(|at| at.parse::<usize>().ok());
+    html(then(served, &named_view, &toggled, at).and_then(|seen| {
         let read: &View = &seen.read;
         let charts: Vec<(String, Arc<View>)> = read
             .keys
             .iter()
             .map(|key| Ok((key.clone(), keyed(served, &seen, &toggled, key)?)))
             .collect::<Result<_, Box<dyn Error>>>()?;
-        let trust = panel(
-            served,
-            &seen,
-            &named_view,
-            &toggled,
-            &changes(&seen),
-            &|other| format!("/?view={}{}", encode(&named_view), kept(other)),
-        );
         let scene = Scene {
             named_view: &named_view,
             keep: &keep,
@@ -371,6 +351,7 @@ fn listed(served: &Served, params: &[(String, String)]) -> Reply {
             &seen,
             Page {
                 class: "list",
+                view: THEME.name,
                 named_view: &named_view,
                 search: "",
                 keep: &keep,
@@ -378,18 +359,17 @@ fn listed(served: &Served, params: &[(String, String)]) -> Reply {
                 title: "the maps".to_owned(),
                 body: focus::beside(
                     view! {
-                        {trust}
                         {drawing}
-                        {(THEME.glossary)()}
+                        {(served.theme.glossary)()}
                     }
                     .into_any(),
                     asked
                         .as_deref()
-                        .map(|asked| (THEME.pane)(read, read, scene, asked)),
-                    THEME.hint,
+                        .map(|asked| (served.theme.pane)(&seen.end, read, scene, asked)),
+                    served.theme.hint,
                     ().into_any(),
                 ),
-                address: &|other| format!("/?view={}", encode(other)),
+                address: &|other| format!("/?named={}", encode(other)),
             },
         )
     }))

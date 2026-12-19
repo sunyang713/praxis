@@ -3,8 +3,8 @@ use super::part::{Still, badge, joined, said, to, visible};
 use super::reading;
 use super::theme::Theme;
 use super::{
-    Page, RAW, Reply, Served, Toggled, WORDS, Word, changes, encode, html, kept, now, panel, parsed,
-    raw, reader, shell, shown, toggles,
+    Page, RAW, Reply, Served, Toggled, WORDS, Word, encode, html, kept, now, reader, shell, shown,
+    then, toggles,
 };
 use leptos::prelude::*;
 use praxis_core::View;
@@ -78,7 +78,6 @@ pub const THEME: Theme = Theme {
     card: RAW.card,
     pane: RAW.pane,
     glossary,
-    page,
 };
 
 fn glossary() -> AnyView {
@@ -157,17 +156,6 @@ fn and(items: Vec<AnyView>) -> Vec<AnyView> {
         .collect()
 }
 
-fn page(served: &Served, target: &str) -> Reply {
-    let (path, params) = parsed(target);
-    let searched = params
-        .iter()
-        .any(|(name, value)| name == "q" && !value.trim().is_empty());
-    match (path, searched) {
-        ("/", false) => listed(served, &params),
-        _ => raw(served, target),
-    }
-}
-
 struct Sheet<'a> {
     read: &'a View,
     named_aside: &'a BTreeSet<String>,
@@ -178,7 +166,7 @@ struct Sheet<'a> {
     still: bool,
 }
 
-fn listed(served: &Served, params: &[(String, String)]) -> Reply {
+pub fn listed(served: &Served, params: &[(String, String)]) -> Reply {
     let param = |name: &str| {
         params
             .iter()
@@ -186,7 +174,7 @@ fn listed(served: &Served, params: &[(String, String)]) -> Reply {
             .map(|(_, value)| value.clone())
             .filter(|value| !value.is_empty())
     };
-    let named_view = param("view")
+    let named_view = param("named")
         .filter(|named| !named.contains('/'))
         .unwrap_or_else(|| shown(&served.view));
     let toggled = toggles(params);
@@ -199,7 +187,8 @@ fn listed(served: &Served, params: &[(String, String)]) -> Reply {
             ..still.clone()
         });
     });
-    html(now(served, &named_view, &toggled).and_then(|seen| {
+    let at = param("at").and_then(|at| at.parse::<usize>().ok());
+    html(then(served, &named_view, &toggled, at).and_then(|seen| {
         let unchanged = Toggled {
             aside: BTreeSet::new(),
             restore: BTreeSet::new(),
@@ -210,14 +199,6 @@ fn listed(served: &Served, params: &[(String, String)]) -> Reply {
         } else {
             Some(now(served, &named_view, &unchanged)?)
         };
-        let trust = panel(
-            served,
-            &seen,
-            &named_view,
-            &toggled,
-            &changes(&seen),
-            &|other| format!("/?view={}{}", encode(&named_view), kept(other)),
-        );
         let read: &View = &seen.read;
         let focused = asked
             .as_deref()
@@ -244,6 +225,7 @@ fn listed(served: &Served, params: &[(String, String)]) -> Reply {
             &seen,
             Page {
                 class: "list",
+                view: THEME.name,
                 named_view: &named_view,
                 search: "",
                 keep: &keep,
@@ -251,18 +233,17 @@ fn listed(served: &Served, params: &[(String, String)]) -> Reply {
                 title: "the board".to_owned(),
                 body: focus::beside(
                     view! {
-                        {trust}
                         {drawing}
-                        {glossary()}
+                        {(served.theme.glossary)()}
                     }
                     .into_any(),
                     asked
                         .as_deref()
-                        .map(|asked| (THEME.pane)(read, read, scene, asked)),
-                    THEME.hint,
+                        .map(|asked| (served.theme.pane)(&seen.end, read, scene, asked)),
+                    served.theme.hint,
                     ().into_any(),
                 ),
-                address: &|other| format!("/?view={}", encode(other)),
+                address: &|other| format!("/?named={}", encode(other)),
             },
         )
     }))
@@ -354,7 +335,7 @@ fn board(sheet: &Sheet<'_>) -> AnyView {
         let home = next.aside.is_empty() && next.restore.is_empty();
         if !still || whole || !changed || home {
             view! {
-                <a class="pill flip" href=to(format!("/?view={named_q}{}", kept(next)))>
+                <a class="pill flip" href=to(format!("/?named={named_q}{}", kept(next)))>
                     {words}
                 </a>
             }
@@ -583,7 +564,7 @@ fn board(sheet: &Sheet<'_>) -> AnyView {
     let back = if changed {
         view! {
             <p class="pills">
-                <a class="pill reset" href=to(format!("/?view={named_q}{}", kept(unchanged)))>
+                <a class="pill reset" href=to(format!("/?named={named_q}{}", kept(unchanged)))>
                     {format!("back to the claims that the named view {quoted} sets aside")}
                 </a>
             </p>

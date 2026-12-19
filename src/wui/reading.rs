@@ -185,17 +185,6 @@ pub fn glossary(reading: &Reading) -> AnyView {
     .into_any()
 }
 
-pub fn pane(
-    reading: &Reading,
-    told: Told,
-    end: &View,
-    read: &View,
-    scene: Scene<'_>,
-    asked: &str,
-) -> AnyView {
-    controlled(reading, told, end, read, scene, asked, None)
-}
-
 pub fn controlled(
     reading: &Reading,
     told: Told,
@@ -272,7 +261,7 @@ pub fn control(
     ((erased || wrong) && (!still || next.aside.len() + next.restore.len() <= MOST)).then(|| {
         let words = if erased { back } else { away };
         let href = to(format!(
-            "/?view={}{}{held}&focus={}",
+            "/?named={}{}{held}&focus={}",
             encode(scene.named_view),
             kept(&next),
             encode(&label)

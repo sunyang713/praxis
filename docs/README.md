@@ -54,23 +54,23 @@ A strategy is a program that decides which claims to write. The claims that it w
 
 ## Demos
 
-Each demo is a read-only example store with a theme of the web interface made for it.
+Each demo is a read-only example store. A store whose statements a kit reads has a view of the web interface made for it, and every store has the six views list, sources, graph, board, breakdown, and levels.
 
-- 27 [The picnic](27-picnic.md): a plan that depends on the weather, and a correction of the forecast, as a checklist; <a href="../stores/picnic/checklist/">the published checklist</a>.
+- 27 [The picnic](27-picnic.md): a plan that depends on the weather, and a correction of the forecast; <a href="../stores/picnic/">the published store</a>.
 
-- 28 [The Sudoku](28-sudoku.md): a puzzle whose steps a machine checks by computing, and a wrong digit that is a contradiction, as the puzzle's grid; <a href="../stores/sudoku/grid/">the published grid</a>.
+- 28 [The Sudoku](28-sudoku.md): a puzzle whose steps a machine checks by computing, and a wrong digit that is a contradiction, as the puzzle's grid; <a href="../stores/sudoku/">the published grid</a>.
 
-- 29 [The weather](29-weather.md): one day's forecast under two forecasters' keys, contested where they differ, as two maps side by side; <a href="../stores/weather/maps/">the published maps</a>.
+- 29 [The weather](29-weather.md): one day's forecast under two forecasters' keys, contested where they differ, as two maps side by side; <a href="../stores/weather/">the published maps</a>.
 
-- 30 [The four first stores](30-four-stores.md): <a href="../stores/dinner/">the dinner</a>, <a href="../stores/tracker/tracker/">the tracker</a>, <a href="../stores/fleet/changes/">the fleet</a>, and <a href="../stores/decision/argument/">the decision</a>, each in one of the four first themes.
+- 30 [The four first stores](30-four-stores.md): <a href="../stores/dinner/">the dinner</a>, <a href="../stores/tracker/">the tracker</a>, <a href="../stores/fleet/">the fleet</a>, and <a href="../stores/decision/">the decision</a>, each in the views that every store has.
 
-- 31 [The Constitution](31-constitution.md): parts of the United States Constitution and the amendments that superseded them, as the text with a slider over the log; <a href="../stores/constitution/text/">the published text</a>.
+- 31 [The Constitution](31-constitution.md): parts of the United States Constitution and the amendments that superseded them, as the text with a slider over the log; <a href="../stores/constitution/">the published text</a>.
 
-- 32 [The schools](32-schools.md): three schools of philosophy on whether a human act is free, as the argument under the machines that the reader trusts; <a href="../stores/schools/schools/">the published argument</a>.
+- 32 [The schools](32-schools.md): three schools of philosophy on whether a human act is free; <a href="../stores/schools/">the published store</a>.
 
-- 33 [Music history](33-music.md): who learned from whom, from Bach to Schoenberg, as a timeline rooted at any composer; <a href="../stores/music/timeline/">the published timeline</a>.
+- 33 [Music history](33-music.md): who learned from whom, from Bach to Schoenberg, as a timeline rooted at any composer; <a href="../stores/music/">the published timeline</a>.
 
-- 34 [The drone](34-drone.md): the parts of a camera drone under a mass limit and a cost limit, as a what-if board; <a href="../stores/drone/design/">the published board</a>.
+- 34 [The drone](34-drone.md): the parts of a camera drone under a mass limit and a cost limit, as a what-if board; <a href="../stores/drone/">the published board</a>.
 
 ## Words
 

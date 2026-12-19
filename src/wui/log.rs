@@ -142,7 +142,6 @@ pub fn told(
 
 pub fn page(
     moment: &Moment<'_>,
-    trust: AnyView,
     card: &dyn Fn(&str) -> AnyView,
     theme: &super::theme::Theme,
 ) -> (String, AnyView, AnyView) {
@@ -294,7 +293,9 @@ pub fn page(
             view! {
                 <a
                     class=format!("act{current}")
-                    href=super::part::to(format!("/log?view={back}&at={number}{keep}"))
+                    href=super::part::to(
+                        format!("/?view=graph&named={back}&at={number}{keep}"),
+                    )
                 >
                     <span class="n">{number}</span>
                     {super::part::mark(icon)}
@@ -306,32 +307,7 @@ pub fn page(
         .collect();
     (
         format!("the graph after {at} of {total} actions"),
-        view! {
-            {plane}
-            <div class="strip">
-                <div class="scrub">
-                    <button type="button" data-step="-1" title="the action before">
-                        {super::part::mark("▸")}
-                    </button>
-                    <button type="button" class="play">
-                        <span class="off">{super::part::mark("▶")}"play"</span>
-                        <span class="on">{super::part::mark("❚❚")}"pause"</span>
-                    </button>
-                    <button type="button" data-step="1" title="the action after">
-                        {super::part::mark("▸")}
-                    </button>
-                    <input
-                        type="range"
-                        min="1"
-                        max=total
-                        value=at
-                        aria-label="the number of actions shown"
-                    />
-                    <span class="at">{format!("{at} / {total}")}</span>
-                </div>
-            </div>
-        }
-        .into_any(),
+        plane,
         view! {
             <section class="action">
                 {detail}
@@ -345,7 +321,6 @@ pub fn page(
                 </h3>
                 <div class="acts">{rows}</div>
             </section>
-            {trust}
             {key(&theme.key)}
         }
         .into_any(),

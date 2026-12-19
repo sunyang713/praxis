@@ -1,15 +1,14 @@
 use super::focus::{self, Scene};
-use super::part::{Still, badge, joined, mark, said, to, visible};
+use super::part::{Still, badge, joined, said, to, visible};
 use super::reading::{self, Reading, Verbs};
 use super::theme::{Key, Lane, Rules, Theme, Tile, Vocabulary, capital, plural};
 use super::{
-    Page, Reply, Seen, Served, Toggled, Word, changes, earlier, encode, html, kept, now, panel,
-    parsed, raw, reader, shell, shown, toggles,
+    Page, Reply, Served, Toggled, Word, encode, html, kept, now, reader, shell, shown, then,
+    toggles,
 };
 use leptos::prelude::*;
 use praxis_core::{Action, Type, View};
 use std::collections::BTreeSet;
-use std::sync::Arc;
 
 pub const SETS: [(&str, &str); 5] = [
     ("parts", "(minus * (image (converse premise) *))"),
@@ -291,7 +290,6 @@ pub const THEME: Theme = Theme {
     card: |read, id, _| reading::card(&READING, read, id),
     pane,
     glossary: || reading::glossary(&READING),
-    page,
 };
 
 fn pane(end: &View, read: &View, scene: Scene<'_>, asked: &str) -> AnyView {
@@ -304,17 +302,6 @@ fn pane(end: &View, read: &View, scene: Scene<'_>, asked: &str) -> AnyView {
         asked,
         reading::control(end, read, scene, asked, ["supersede", "restore"]),
     )
-}
-
-fn page(served: &Served, target: &str) -> Reply {
-    let (path, params) = parsed(target);
-    let searched = params
-        .iter()
-        .any(|(name, value)| name == "q" && !value.trim().is_empty());
-    match (path, searched) {
-        ("/", false) => listed(served, &params),
-        _ => raw(served, target),
-    }
 }
 
 fn stops(end: &View) -> Vec<(Option<String>, usize)> {
@@ -368,14 +355,14 @@ struct Sheet<'a> {
     stops: &'a [(Option<String>, usize)],
 }
 
-fn listed(served: &Served, params: &[(String, String)]) -> Reply {
+pub fn listed(served: &Served, params: &[(String, String)]) -> Reply {
     let param = |name: &str| {
         params
             .iter()
             .find(|(named, _)| named == name)
             .map(|(_, value)| value.clone())
     };
-    let named_view = param("view")
+    let named_view = param("named")
         .filter(|named| !named.contains('/'))
         .unwrap_or_else(|| shown(&served.view));
     let toggled = toggles(params);
@@ -386,16 +373,7 @@ fn listed(served: &Served, params: &[(String, String)]) -> Reply {
         let at = param("at")
             .and_then(|at| at.parse::<usize>().ok())
             .map_or(total, |at| at.clamp(1, total.max(1)));
-        let moment = Seen {
-            read: if at == total {
-                Arc::clone(&seen.read)
-            } else {
-                earlier(served, &seen, &toggled, at)?
-            },
-            base: None,
-            trusted: seen.trusted.clone(),
-            last: seen.last.clone(),
-        };
+        let moment = then(served, &named_view, &toggled, Some(at))?;
         let own = Toggled {
             aside: BTreeSet::new(),
             restore: BTreeSet::new(),
@@ -406,19 +384,6 @@ fn listed(served: &Served, params: &[(String, String)]) -> Reply {
         } else {
             now(served, &named_view, &own)?.read.aside.clone()
         };
-        let held = if at == total {
-            String::new()
-        } else {
-            format!("&at={at}")
-        };
-        let trust = panel(
-            served,
-            &seen,
-            &named_view,
-            &toggled,
-            &changes(&seen),
-            &|other| format!("/?view={}{held}{}", encode(&named_view), kept(other)),
-        );
         let scene = Scene {
             named_view: &named_view,
             keep: &keep,
@@ -455,6 +420,7 @@ fn listed(served: &Served, params: &[(String, String)]) -> Reply {
             &moment,
             Page {
                 class: "list",
+                view: THEME.name,
                 named_view: &named_view,
                 search: "",
                 keep: &keep,
@@ -462,18 +428,17 @@ fn listed(served: &Served, params: &[(String, String)]) -> Reply {
                 title,
                 body: focus::beside(
                     view! {
-                        {trust}
                         {drawing}
-                        {(THEME.glossary)()}
+                        {(served.theme.glossary)()}
                     }
                     .into_any(),
-                    asked
-                        .as_deref()
-                        .map(|asked| (THEME.pane)(&seen.read, &moment.read, scene, asked)),
-                    THEME.hint,
+                    asked.as_deref().map(|asked| {
+                        (served.theme.pane)(&seen.read, &moment.read, scene, asked)
+                    }),
+                    served.theme.hint,
                     ().into_any(),
                 ),
-                address: &|other| format!("/?view={}{held}", encode(other)),
+                address: &|other| format!("/?named={}", encode(other)),
             },
         )
     }))
@@ -622,14 +587,8 @@ fn text(sheet: &Sheet<'_>) -> AnyView {
         })
         .collect();
     let option = |words: String, href: String, on: bool| -> AnyView {
-        let (class, icon, checked) = if on {
-            ("on", "◉", "true")
-        } else {
-            ("", "○", "false")
-        };
         view! {
-            <a class=class href=href role="radio" aria-checked=checked>
-                {mark(icon)}
+            <a class=if on { "on" } else { "" } href=href aria-current=on.then_some("true")>
                 {words}
             </a>
         }
@@ -657,13 +616,13 @@ fn text(sheet: &Sheet<'_>) -> AnyView {
         (true, false) => &own,
     };
     let address = |next: &Toggled, stop: usize| {
-        let held = if stop == total {
+        let held = if stop == total && still {
             String::new()
         } else {
             format!("&at={stop}")
         };
         to(format!(
-            "/?view={}{held}{}",
+            "/?named={}{held}{}",
             encode(named_view),
             kept(next)
         ))
@@ -737,11 +696,11 @@ fn text(sheet: &Sheet<'_>) -> AnyView {
                 </h1>
             </div>
             <div class="controls">
-                <nav class="choice stops" role="radiogroup" aria-label="year">
+                <nav class="choice stops" aria-label="year">
                     <span>"year"</span>
                     <span class="options">{years}</span>
                 </nav>
-                <nav class="choice superseded" role="radiogroup" aria-label=aside>
+                <nav class="choice superseded" aria-label=aside>
                     <span>{aside}</span>
                     <span class="options">{choices}</span>
                 </nav>

@@ -39,7 +39,7 @@ a:hover, .order:hover { text-decoration: underline; text-decoration-color: var(-
 .badge, .chip, .state, .tile .label, .lane h2 span, .job .machine { gap: .4ch; vertical-align: top; }
 .states, .whole, .told { gap: .4ch; }
 .badge i, .chip i, .state i, .tile i, .lane h2 i, .states i, .whole i, .told i, .job .machine i, .trust h4 i, .nots li { color: var(--tone, var(--ink)); }
-header, .tiles, .trail, .scrub { padding: var(--u); box-shadow: inset 0 -1px var(--rule); }
+header, .tiles, .trail { padding: var(--u); box-shadow: inset 0 -1px var(--rule); }
 header { background: var(--paper); }
 .brand { gap: .5ch; font-weight: 600; --regular: hidden; --bold: visible; }
 .choice .options { scrollbar-width: none; }
@@ -74,10 +74,15 @@ body:has(main > .inspector) main { padding: 0; }
 .drawing:has(.canvas) > .trail, .drawing:has(.canvas) > .words { margin: 0; padding: var(--u); }
 .trail { padding: 0 0 var(--u); box-shadow: none; }
 .trail .toggle { margin: 0 0 0 auto; }
-.scrub { box-shadow: inset 0 1px var(--rule); }
 .scrub input { accent-color: var(--ink); background: none; }
-.scrub button { padding: 0 1ch; box-shadow: inset 0 0 0 1px var(--rule); }
-.scrub button:hover { box-shadow: inset 0 0 0 1px var(--ink); }
+.scrub a { padding: 0 1ch; box-shadow: inset 0 0 0 1px var(--rule); }
+.scrub a:hover { box-shadow: inset 0 0 0 1px var(--ink); text-decoration: none; }
+.scrub span[data-step], .scrub span.play { padding: 0 1ch; color: var(--faint); }
+.views { scrollbar-width: none; }
+.views a.on, .drop a.on, .words.on, .pill.on { font-weight: 600; --regular: hidden; --bold: visible; box-shadow: inset 0 -2px var(--ink); }
+.menu > summary { font-weight: 400; --regular: visible; --bold: hidden; }
+.menu > .drop { top: 100%; padding: var(--u); background: var(--surface); box-shadow: inset 0 0 0 1px var(--rule); }
+.changed { color: var(--mixed); }
 .inspector { padding: var(--u); background: var(--surface); box-shadow: inset 1px 0 var(--rule); }
 .inspector .title { margin: calc(-1 * var(--u)) calc(-1 * var(--u)) var(--u); padding: var(--u); background: var(--surface); box-shadow: inset 0 -1px var(--rule); }
 .inspector > .action { box-shadow: inset 0 1px var(--rule); }

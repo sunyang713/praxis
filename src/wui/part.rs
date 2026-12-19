@@ -76,6 +76,7 @@ pub struct Still {
     pub stores: std::sync::Arc<Vec<(String, String)>>,
     pub shelf: String,
     pub shift: String,
+    pub first: String,
 }
 
 #[derive(Clone)]
@@ -128,8 +129,6 @@ pub fn asked(target: &str, name: &str) -> Option<String> {
 
 const SHIFTS: [&str; 4] = ["aside", "restore", "goal", "ungoal"];
 
-const TRUSTS: [&str; 2] = ["drop", "add"];
-
 const ROOTS: [&str; 1] = ["root"];
 
 fn moved(target: &str, names: &[&'static str]) -> Vec<(&'static str, String)> {
@@ -156,28 +155,34 @@ pub fn shift(target: &str) -> String {
 }
 
 pub fn filed(target: &str) -> (String, Vec<String>) {
+    let first = use_context::<Still>().map_or_else(|| "list".to_owned(), |still| still.first);
+    placed(target, &first)
+}
+
+pub fn placed(target: &str, first: &str) -> (String, Vec<String>) {
     let path = target.split_once('?').map_or(target, |(path, _)| path);
-    let term = asked(target, "q").filter(|term| path == "/" && !term.trim().is_empty());
+    let view = asked(target, "view")
+        .filter(|view| !view.is_empty())
+        .unwrap_or_else(|| first.to_owned());
+    let own = path == "/" && super::GENERIC.iter().all(|(name, _)| *name != view);
+    let term = asked(target, "q")
+        .filter(|term| path == "/" && view == "list" && !term.trim().is_empty());
     let at = asked(target, "at").filter(|at| {
-        ["/", "/log"].contains(&path) && at.bytes().all(|byte| byte.is_ascii_digit())
+        (own || (path == "/" && view == "graph")) && at.bytes().all(|byte| byte.is_ascii_digit())
     });
     let shifted: Vec<(&str, String)> = moved(target, &SHIFTS)
         .into_iter()
-        .filter(|_| term.is_none() && (path == "/" || path.starts_with("/pane/")))
-        .collect();
-    let trusted: Vec<(&str, String)> = moved(target, &TRUSTS)
-        .into_iter()
-        .filter(|_| term.is_none() && path == "/")
+        .filter(|_| own || path.starts_with("/pane/"))
         .collect();
     let rooted: Vec<(&str, String)> = moved(target, &ROOTS)
         .into_iter()
-        .filter(|_| term.is_none() && path == "/")
+        .filter(|_| own)
         .collect();
     let kept: Vec<String> = shifted
         .iter()
-        .chain(&trusted)
         .chain(&rooted)
         .map(|(name, value)| format!("{name}={}", super::encode(value)))
+        .chain((path == "/").then(|| format!("view={}", super::encode(&view))))
         .chain(term.iter().map(|term| format!("q={}", super::encode(term))))
         .chain(at.iter().map(|at| format!("at={at}")))
         .collect();
@@ -188,15 +193,9 @@ pub fn filed(target: &str) -> (String, Vec<String>) {
     };
     let folders = shifted
         .iter()
+        .chain(&rooted)
         .flat_map(|(name, value)| [(*name).to_owned(), safe(value)])
-        .chain(trusted.iter().flat_map(|(name, value)| {
-            [(*name).to_owned(), praxis_core::hash(value.as_bytes())]
-        }))
-        .chain(
-            rooted
-                .iter()
-                .flat_map(|(name, value)| [(*name).to_owned(), safe(value)]),
-        )
+        .chain((path == "/" && view != first).then(|| safe(&view)))
         .chain(
             path.split('/')
                 .filter(|folder| !folder.is_empty())
@@ -249,6 +248,17 @@ pub fn to(target: String) -> String {
             }
         }
     }
+}
+
+pub fn unfocused(target: String) -> String {
+    let args: String = use_context::<Chosen>()
+        .map(|chosen| chosen.0)
+        .unwrap_or_default()
+        .iter()
+        .filter(|(name, _)| *name != "focus" && asked(&target, name).is_none())
+        .map(|(name, value)| format!("&{name}={}", super::encode(value)))
+        .collect();
+    format!("{target}{args}")
 }
 
 pub fn joined(items: Vec<AnyView>, mark: &'static str) -> Vec<AnyView> {

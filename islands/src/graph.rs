@@ -14,18 +14,27 @@ use web_sys::{Animation, Element, HtmlElement, HtmlInputElement, Node, Url};
 const EASE: &str = "cubic-bezier(.62, 0, .22, 1)";
 const FADE: &str = r#"[{"opacity":0},{"opacity":1}]"#;
 const LEAVE: f64 = 350.0;
-const SWAPPED: [&str; 9] = [
+const SWAPPED: [&str; 10] = [
     "header .brand",
     "header .stores",
-    "header .themes",
-    "header .tabs",
-    "header .named-views",
+    "header .views",
+    "header .words",
+    "header .scrub",
+    "header .trustbox",
+    "header .held",
     ".tiles",
     ".trail",
     ".inspector",
-    ".strip",
 ];
-const TOUCHED: [&str; 4] = ["header .named-views", ".tiles", ".inspector", ".scrub .at"];
+const TOUCHED: [&str; 7] = [
+    "header .views",
+    "header .words",
+    "header .trustbox",
+    "header .held",
+    ".tiles",
+    ".inspector",
+    ".scrub .at",
+];
 
 #[derive(Clone, Copy, Debug)]
 pub enum Entry {

@@ -1,15 +1,15 @@
 # The four first stores
 
-The dinner, the tracker, the fleet, and the decision are the four example stores that Praxis had before the demos, and each is shown by one of the four first themes of [the web interface](23-web-interface.md): `raw`, `tracker`, `changes`, and `argument`. Each store is read-only, `examples/make` builds it from its file `claims` with the store's view file beside it, and each theme serves every store. This page states what each store contains and what its theme shows of it, and it is the specification that the themes and their test are held to. SPEC is the design: a theme's page states of a claim only what the view determines, in the theme's words for SPEC's words, and each control is a viewing control over the store.
+The dinner, the tracker, the fleet, and the decision are the four example stores that Praxis had before the demos. No kit reads their statements, so [the web interface](23-web-interface.md) reads each by the six views that every store has, in the raw words; earlier builds read three of them under the themes `tracker`, `changes`, and `argument`, which drew no kit's relation and were removed. Each store is read-only, and `examples/make` builds it from its file `claims` with the store's view file beside it. This page states what each store contains, and it is the specification that the test of the four stores is held to. SPEC is the design: a page states of a claim only what the view determines, and each control is a viewing control over the store.
 
 ## The stores
 
-| Store | Theme | What it shows | Claims | Accepted in the view file |
-|---|---|---|---|---|
-| [dinner](../examples/dinner/claims) | `raw` | Contradictions found in a plan, and a correction that ends one | 16 | 11 |
-| [tracker](../examples/tracker/claims) | `tracker` | A goal, the work left under it, and a correction of a requirement | 21 | 10 |
-| [fleet](../examples/fleet/claims) | `changes` | A correction of a premise, and what is no longer derived after it | 14 | 9 |
-| [decision](../examples/decision/claims) | `argument` | A decision derived from its reasons, and a second key's objection that contradicts one | 20 | 20 |
+| Store | What it shows | Claims | Accepted in the view file |
+|---|---|---|---|
+| [dinner](../examples/dinner/claims) | Contradictions found in a plan, and a correction that ends one | 16 | 11 |
+| [tracker](../examples/tracker/claims) | A goal, the work left under it, and a correction of a requirement | 21 | 10 |
+| [fleet](../examples/fleet/claims) | A correction of a premise, and what is no longer derived after it | 14 | 9 |
+| [decision](../examples/decision/claims) | A decision derived from its reasons, and a second key's objection that contradicts one | 20 | 20 |
 
 ### The dinner
 
@@ -27,14 +27,14 @@ An operator computes a fleet's capacity. The view file sets aside px-1, "The fle
 
 A team decides to move its build cache to SQLite. The goal px-10 is derived from three reasons, each derived in turn. Under the build's second key, a second person's machine, `omar`, proves that twelve runners write to the cache at once, px-15, and that SQLite does not fit that pattern, px-16, and the machine `reader` proves px-19, that the two imply px-18, "SQLite does not fit the build cache's access pattern." The view file trusts both keys, so every claim is accepted, and px-17 and px-20 are contradictions: of px-1 with px-15, and of px-3 with px-18. With the second key not trusted, the decision is derived with no contradiction.
 
-## What a theme shows
+## What the views show
 
-Each theme's list, its pane of a claim, its graph, its board, and its other renderings state the view's facts in the theme's words. For each store in its theme, the page in the view's file shows the counts of the table above, the claims set aside as set aside, each goal as a goal with the work left under it, each contradiction with its premises, and each `sign` with its machine and its exit. A page states nothing that the view does not determine: no state of a claim beyond accepted, not accepted, contested, set aside, and in a contradiction, and no order of claims but the log's and the relations'.
+The list, the pane of a claim, the graph, the board, and the breakdown state the view's facts in SPEC's words. For each store, the page in the view's file shows the counts of the table above, the claims set aside as set aside, each goal as a goal with the work left under it, each contradiction with its premises, and each `sign` with its machine and its exit. A page states nothing that the view does not determine: no state of a claim beyond accepted, not accepted, contested, set aside, and in a contradiction, and no order of claims but the log's and the relations'.
 
 ## The published pages
 
-`praxis wui --site` writes each store in each theme, and the docs' index links to each of the four stores in its theme.
+`praxis wui --site` writes each store in the views that apply to it, which for these four are the list, the sources, the graph, the board, and the breakdown, and the docs' index links to each of the four stores.
 
 ## The test
 
-The test `the_four_first_themes_show_each_store_as_its_page_states` in `machines-tests/tests/wui.rs` builds the stores with `examples/make` and reads each store's pages in its theme with `praxis wui --page`. It asserts, from each page's own marks, the counts of the table above, as the lists of the queries `*` and `accepted` count them, and each sentence of the store's section: the claims set aside, the goals and the board's counts of the claims that they need and of the work left, the lanes of the board, the contradictions and their premises, the claims that a machine does not prove, and, for the tracker and the decision, the page with the second key not trusted, in which the tracker's second post is work left and the decision shows no contradiction and the goal accepted. It asserts that the dinner's list shows each claim in the log's order, in a state that the view determines, and it reports every difference that it finds at once.
+The test `the_four_first_stores_show_in_the_views_of_every_store_what_their_page_states` in `machines-tests/tests/wui.rs` builds the stores with `examples/make` and reads each store's pages with `praxis wui --page`. It asserts, from each page's own marks, the counts of the table above, as the lists of the queries `*` and `accepted` count them, and each sentence of the store's section: the claims set aside, the goals and the board's counts of the claims that they need and of the work left, the lanes of the dinner's board, the contradictions and their premises, the claims that a machine does not prove, and, for the tracker and the decision, the page with the second key not trusted, in which the tracker's second post is work left and the decision shows no contradiction. It asserts that the dinner's list shows each claim in the log's order, in a state that the view determines, and it reports every difference that it finds at once.

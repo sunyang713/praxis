@@ -1,15 +1,13 @@
 use super::focus::{self, Scene};
-use super::part::{Still, badge, mark, said, visible};
+use super::part::{Still, badge, mark, said};
 use super::reading::{self, Reading, Verbs};
 use super::theme::{Key, Lane, Rules, Theme, Tile, Vocabulary, capital};
 use super::{
-    Page, Reply, Seen, Served, Toggled, changes, earlier, encode, html, kept, now, panel,
-    parameters, parsed, raw, reader, shell, shown, toggles,
+    Page, Reply, Served, Toggled, encode, html, kept, now, reader, shell, shown, then, toggles,
 };
 use leptos::prelude::*;
 use praxis_core::{Action, View};
 use std::collections::BTreeSet;
-use std::sync::Arc;
 
 pub const SETS: [(&str, &str); 7] = [
     ("facts", "(minus * (image (converse premise) *))"),
@@ -303,7 +301,6 @@ pub const THEME: Theme = Theme {
     card: |read, id, _| reading::card(&READING, read, id),
     pane,
     glossary: || reading::glossary(&READING),
-    page,
 };
 
 fn pane(end: &View, read: &View, scene: Scene<'_>, asked: &str) -> AnyView {
@@ -322,30 +319,18 @@ struct Sheet<'a> {
     end: &'a View,
     read: &'a View,
     asked: Option<&'a str>,
-    named_view: &'a str,
     toggled: &'a Toggled,
     at: usize,
 }
 
-fn page(served: &Served, target: &str) -> Reply {
-    let (path, params) = parsed(target);
-    let searched = params
-        .iter()
-        .any(|(name, value)| name == "q" && !value.trim().is_empty());
-    match (path, searched) {
-        ("/", false) => listed(served, &params),
-        _ => raw(served, target),
-    }
-}
-
-fn listed(served: &Served, params: &[(String, String)]) -> Reply {
+pub fn listed(served: &Served, params: &[(String, String)]) -> Reply {
     let param = |name: &str| {
         params
             .iter()
             .find(|(named, _)| named == name)
             .map(|(_, value)| value.clone())
     };
-    let named_view = param("view")
+    let named_view = param("named")
         .filter(|named| !named.contains('/'))
         .unwrap_or_else(|| shown(&served.view));
     let toggled = toggles(params);
@@ -358,29 +343,7 @@ fn listed(served: &Served, params: &[(String, String)]) -> Reply {
             .filter(|_| !still)
             .and_then(|at| at.parse::<usize>().ok())
             .map_or(total, |at| at.clamp(1, total.max(1)));
-        let moment = Seen {
-            read: if at == total {
-                Arc::clone(&seen.read)
-            } else {
-                earlier(served, &seen, &toggled, at)?
-            },
-            base: None,
-            trusted: seen.trusted.clone(),
-            last: seen.last.clone(),
-        };
-        let held = if at == total {
-            String::new()
-        } else {
-            format!("&at={at}")
-        };
-        let trust = panel(
-            served,
-            &seen,
-            &named_view,
-            &toggled,
-            &changes(&seen),
-            &|other| format!("/?view={}{held}{}", encode(&named_view), kept(other)),
-        );
+        let moment = then(served, &named_view, &toggled, Some(at))?;
         let scene = Scene {
             named_view: &named_view,
             keep: &keep,
@@ -391,7 +354,6 @@ fn listed(served: &Served, params: &[(String, String)]) -> Reply {
             end: &seen.read,
             read: &moment.read,
             asked: asked.as_deref(),
-            named_view: &named_view,
             toggled: &toggled,
             at,
         });
@@ -408,6 +370,7 @@ fn listed(served: &Served, params: &[(String, String)]) -> Reply {
             &moment,
             Page {
                 class: "list",
+                view: THEME.name,
                 named_view: &named_view,
                 search: "",
                 keep: &keep,
@@ -415,18 +378,17 @@ fn listed(served: &Served, params: &[(String, String)]) -> Reply {
                 title,
                 body: focus::beside(
                     view! {
-                        {trust}
                         {drawing}
-                        {(THEME.glossary)()}
+                        {(served.theme.glossary)()}
                     }
                     .into_any(),
-                    asked
-                        .as_deref()
-                        .map(|asked| (THEME.pane)(&seen.read, &moment.read, scene, asked)),
-                    THEME.hint,
+                    asked.as_deref().map(|asked| {
+                        (served.theme.pane)(&seen.read, &moment.read, scene, asked)
+                    }),
+                    served.theme.hint,
                     ().into_any(),
                 ),
-                address: &|other| format!("/?view={}{held}", encode(other)),
+                address: &|other| format!("/?named={}", encode(other)),
             },
         )
     }))
@@ -437,7 +399,6 @@ fn grid(sheet: &Sheet<'_>) -> AnyView {
         end,
         read,
         asked,
-        named_view,
         toggled,
         at,
     } = *sheet;
@@ -630,44 +591,6 @@ fn grid(sheet: &Sheet<'_>) -> AnyView {
             .into_any()
         })
         .collect();
-    let slider = (!still && total > 0).then(|| {
-        let hidden: Vec<AnyView> = parameters(toggled)
-            .into_iter()
-            .filter(|(_, set)| !set.is_empty())
-            .map(|(name, set)| {
-                let value = visible(&set.iter().cloned().collect::<Vec<_>>().join(","));
-                view! { <input type="hidden" name=name value=value/> }.into_any()
-            })
-            .collect();
-        let step = |to_at: usize, way: &'static str, title: &'static str| {
-            view! {
-                <button type="submit" name="at" value=to_at data-step=way title=title>
-                    {mark("▸")}
-                </button>
-            }
-            .into_any()
-        };
-        view! {
-            <form class="scrub" action="/" method="get">
-                {(at > 1).then(|| step(at - 1, "-1", "the move before"))}
-                {(at < total).then(|| step(at + 1, "1", "the move after"))}
-                <input
-                    type="range"
-                    name="at"
-                    min="1"
-                    max=total
-                    value=at
-                    aria-label=format!("the number of {}s shown", READING.words.action)
-                />
-                <span class="at">{format!("{at} / {total}")}</span>
-                <button type="submit">"show"</button>
-                <input type="hidden" name="view" value=visible(named_view)/>
-                {super::part::hidden()}
-                {hidden}
-            </form>
-        }
-        .into_any()
-    });
     let then = (at < total).then(|| {
         view! {
             <p class="note">
@@ -699,7 +622,6 @@ fn grid(sheet: &Sheet<'_>) -> AnyView {
             {then}
             {alone}
             <div class="frame">{bands}</div>
-            {slider}
             <h2>{format!("{}s that no cell holds", capital(READING.words.claim))}</h2>
             <ul class="nots unplaced">{off}</ul>
         </section>

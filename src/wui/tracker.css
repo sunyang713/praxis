@@ -1,6 +1,0 @@
-.flags, .people li { display: flex; flex-wrap: wrap; gap: 0 1ch; }
-.people { list-style: none; padding-left: 0; }
-.stated { margin-top: var(--u); white-space: pre-wrap; }
-.words { margin-top: calc(2 * var(--u)); }
-.words summary { cursor: pointer; }
-.glossary { display: grid; grid-template-columns: 16ch minmax(0, 1fr); gap: 0 var(--u); margin-top: var(--u); }

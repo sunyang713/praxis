@@ -7,7 +7,7 @@
 .puzzle .rest { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
 .puzzle .cell .badge { position: absolute; top: 0; right: 0; }
 .puzzle .digits { position: relative; z-index: 1; display: flex; gap: 0 .5ch; }
-.puzzle .scrub, .puzzle h2, .unplaced { margin-top: var(--u); }
+.puzzle h2, .unplaced { margin-top: var(--u); }
 .unplaced { display: grid; gap: calc(0.5 * var(--u)) 0; }
 .unplaced li { display: flex; flex-wrap: wrap; gap: 0 1ch; align-items: baseline; }
 .flags, .people li { display: flex; flex-wrap: wrap; gap: 0 1ch; }

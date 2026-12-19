@@ -15,23 +15,40 @@ use web_sys::{Event, KeyboardEvent, MouseEvent, PointerEvent, Url, WheelEvent};
 
 const ROWS: &str = ".inspector .row, .inspector .tree .twig[data-key]";
 
+fn served() -> Option<web_sys::Element> {
+    crate::dom::body()
+        .ok()
+        .filter(|page| page.has_attribute("data-events"))
+}
+
 fn clicked(state: State, event: &MouseEvent) -> Done {
     let here = Url::new(&window().location().href()?)?;
-    let moment = closest(event, "a[href]:not([data-claim])")
+    let live = served().is_some();
+    let moment = closest(event, ".inspector a[href]:not([data-claim])")
+        .filter(|_| live)
         .and_then(|link| link.get_attribute("href"))
         .map(|href| Url::new_with_base(&href, &here.href()))
         .transpose()?
-        .filter(|to| to.pathname() == here.pathname())
+        .filter(|to| {
+            to.pathname() == here.pathname()
+                && to.search_params().get("view") == here.search_params().get("view")
+        })
         .and_then(|to| to.search_params().get("at"));
     match (
         plain(event),
-        closest(event, ".scrub .play"),
-        closest(event, ".scrub [data-step]"),
+        closest(event, ".scrub .play").filter(|_| live),
+        closest(event, ".scrub [data-step]").filter(|_| live),
         closest(event, ".tile"),
         moment,
     ) {
-        (_, Some(_), ..) => toggle(state),
-        (_, None, Some(stepper), ..) => step(state, data(&stepper, "step").parse().unwrap_or(0.0)),
+        (_, Some(_), ..) => {
+            event.prevent_default();
+            toggle(state)
+        }
+        (_, None, Some(stepper), ..) => {
+            event.prevent_default();
+            step(state, data(&stepper, "step").parse().unwrap_or(0.0))
+        }
         (Some(_), None, None, Some(tile), _) => {
             let set = tile.class_list().item(1).unwrap_or_default();
             event.prevent_default();
@@ -61,8 +78,8 @@ fn keyed(state: State, event: &KeyboardEvent) -> Done {
             .collect())
     };
     match (at_body(event), event.key().as_str()) {
-        (Some(_), "ArrowLeft") => step(state, -1.0),
-        (Some(_), "ArrowRight") => step(state, 1.0),
+        (Some(_), "ArrowLeft") if served().is_some() => step(state, -1.0),
+        (Some(_), "ArrowRight") if served().is_some() => step(state, 1.0),
         (Some(_), "j") => {
             walk(&rows()?, crate::dom::Way::Down)?.map_or(Ok(()), |row| light(&data(&row, "key")))
         }
@@ -269,7 +286,7 @@ fn begin(state: State) -> Done {
         report(keyed(state, &event));
     }));
     drop(window_event_listener(ev::input, move |event| {
-        if closest(&event, ".scrub input").is_some() {
+        if closest(&event, ".scrub input").is_some() && served().is_some() {
             report(stop(state).and_then(|()| crate::graph::sync(state)));
         }
     }));
