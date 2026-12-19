@@ -1,0 +1,42 @@
+#!/usr/bin/env sh
+echo "The ledger of the Fenmore depot, which proves its four vans, the capacity of each, and when the next maintenance of each falls due, by the whole text of the statement, and proves no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+roster='; The vans Kestrel, Heron, Wren, and Plover are four different vans.
+(declare-sort Vehicle 0)
+(declare-const kestrel Vehicle)
+(declare-const heron Vehicle)
+(declare-const wren Vehicle)
+(declare-const plover Vehicle)
+(assert (distinct kestrel heron wren plover))'
+[ "$claim" != "statement ${#roster}
+$roster" ] || exit 0
+while read -r kind van name value words; do
+  case $kind in
+    capacity) text="; The van $name carries at most $words kg.
+(declare-sort Vehicle 0)
+(declare-const $van Vehicle)
+(declare-fun capacity (Vehicle) Int)
+(assert (= (capacity $van) $value))" ;;
+    *) text="; The next maintenance of the van $name falls due at $words on 6 April 2027.
+(declare-sort Vehicle 0)
+(declare-const $van Vehicle)
+(declare-fun due (Vehicle) Int)
+(assert (= (due $van) $value))" ;;
+  esac
+  [ "$claim" != "statement ${#text}
+$text" ] || exit 0
+done <<'EOF'
+capacity kestrel Kestrel 800 800
+capacity heron Heron 600 600
+capacity wren Wren 1200 1,200
+capacity plover Plover 500 500
+due kestrel Kestrel 1020 17:00
+due heron Heron 540 09:00
+due wren Wren 1080 18:00
+due plover Plover 960 16:00
+EOF
+exit 1

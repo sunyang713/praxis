@@ -1,0 +1,41 @@
+#!/usr/bin/env sh
+echo "The courier orders of 9 June 2027 over the Saltmarsh estuary, which prove each delivery, its load and its window, and the plan of the day, by the whole text of the statement, and prove no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+plan='; The dispatch plan of 9 June 2027 over the Saltmarsh estuary is feasible when the deliveries to the lighthouse, the ferry, and the farm are each covered.
+(declare-sort Place 0)
+(declare-const lighthouse Place)
+(declare-const ferry Place)
+(declare-const farm Place)
+(declare-fun covered (Place) Bool)
+(declare-const feasible Bool)
+(assert (=> (and (covered lighthouse) (covered ferry) (covered farm)) feasible))'
+[ "$claim" != "statement ${#plan}
+$plan" ] || exit 0
+while read -r kind site value words; do
+  case $kind in
+    load) text="; The delivery to the $site on 9 June 2027 weighs $words kg.
+(declare-sort Place 0)
+(declare-const $site Place)
+(declare-fun load (Place) Int)
+(assert (= (load $site) $value))" ;;
+    *) text="; The $site takes its delivery of 9 June 2027 until $words.
+(declare-sort Place 0)
+(declare-const $site Place)
+(declare-fun closes (Place) Int)
+(assert (= (closes $site) $value))" ;;
+  esac
+  [ "$claim" != "statement ${#text}
+$text" ] || exit 0
+done <<'EOF'
+load lighthouse 2 2
+closes lighthouse 660 11:00
+load ferry 4 4
+closes ferry 625 10:25
+load farm 1 1
+closes farm 690 11:30
+EOF
+exit 1

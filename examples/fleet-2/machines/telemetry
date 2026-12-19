@@ -1,0 +1,50 @@
+#!/usr/bin/env sh
+echo "The telemetry of the drones, which proves each position, range, and load aboard that the drones reported on 9 June 2027, by the whole text of the statement, and proves no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+while read -r kind drone name minute clock value; do
+  case $kind in
+    at) text="; At $clock on 9 June 2027, the drone $name is at the $value.
+(declare-sort Vehicle 0)
+(declare-sort Place 0)
+(declare-const $drone Vehicle)
+(declare-const $value Place)
+(declare-fun at (Vehicle Int) Place)
+(assert (= (at $drone $minute) $value))" ;;
+    range) text="; At $clock on 9 June 2027, the drone $name has $value km of range left.
+(declare-sort Vehicle 0)
+(declare-const $drone Vehicle)
+(declare-fun range (Vehicle Int) Int)
+(assert (= (range $drone $minute) $value))" ;;
+    *) text="; At $clock on 9 June 2027, the drone $name has $value kg aboard.
+(declare-sort Vehicle 0)
+(declare-const $drone Vehicle)
+(declare-fun aboard (Vehicle Int) Int)
+(assert (= (aboard $drone $minute) $value))" ;;
+  esac
+  [ "$claim" != "statement ${#text}
+$text" ] || exit 0
+done <<'EOF'
+at tern Tern 600 10:00 base
+range tern Tern 600 10:00 20
+aboard tern Tern 600 10:00 0
+at gull Gull 600 10:00 base
+range gull Gull 600 10:00 16
+aboard gull Gull 600 10:00 0
+at skua Skua 600 10:00 base
+range skua Skua 600 10:00 12
+aboard skua Skua 600 10:00 0
+at tern Tern 620 10:20 lighthouse
+range tern Tern 620 10:20 5
+aboard tern Tern 620 10:20 0
+at gull Gull 620 10:20 base
+range gull Gull 620 10:20 16
+aboard gull Gull 620 10:20 0
+at skua Skua 620 10:20 farm
+range skua Skua 620 10:20 3
+aboard skua Skua 620 10:20 0
+EOF
+exit 1

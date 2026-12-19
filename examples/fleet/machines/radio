@@ -1,0 +1,17 @@
+#!/usr/bin/env sh
+echo "The radio log of the drivers, which proves each position that a driver called in on 6 April 2027, by the whole text of the statement, and proves no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+called='; At 07:30 on 6 April 2027, the van Wren is at the bakery.
+(declare-sort Vehicle 0)
+(declare-sort Place 0)
+(declare-const wren Vehicle)
+(declare-const bakery Place)
+(declare-fun at (Vehicle Int) Place)
+(assert (= (at wren 450) bakery))'
+[ "$claim" != "statement ${#called}
+$called" ] || exit 0
+exit 1

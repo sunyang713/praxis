@@ -1,0 +1,23 @@
+#!/usr/bin/env sh
+echo "The dispatcher of the Saltmarsh drones, which makes each assignment of 9 June 2027 so by sending the drone, and proves no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+while read -r drone name site minute clock; do
+  text="; At $clock on 9 June 2027, the dispatcher sends the drone $name with the delivery to the $site.
+(declare-sort Vehicle 0)
+(declare-sort Place 0)
+(declare-const $drone Vehicle)
+(declare-const $site Place)
+(declare-fun assigned (Vehicle Place Int) Bool)
+(assert (= (assigned $drone $site $minute) true))"
+  [ "$claim" != "statement ${#text}
+$text" ] || exit 0
+done <<'EOF'
+tern Tern lighthouse 600 10:00
+skua Skua farm 600 10:00
+gull Gull ferry 620 10:20
+EOF
+exit 1

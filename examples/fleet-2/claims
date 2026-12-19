@@ -1,0 +1,343 @@
+statement ; On the chart of the Saltmarsh estuary, the base is 8 km east of the south-west corner.
+ (declare-sort Place 0)
+ (declare-const base Place)
+ (declare-fun east (Place) Int)
+ (assert (= (east base) 8))
+statement ; On the chart of the Saltmarsh estuary, the base is 6 km north of the south-west corner.
+ (declare-sort Place 0)
+ (declare-const base Place)
+ (declare-fun north (Place) Int)
+ (assert (= (north base) 6))
+statement ; On the chart of the Saltmarsh estuary, the lighthouse is 21 km east of the south-west corner.
+ (declare-sort Place 0)
+ (declare-const lighthouse Place)
+ (declare-fun east (Place) Int)
+ (assert (= (east lighthouse) 21))
+statement ; On the chart of the Saltmarsh estuary, the lighthouse is 13 km north of the south-west corner.
+ (declare-sort Place 0)
+ (declare-const lighthouse Place)
+ (declare-fun north (Place) Int)
+ (assert (= (north lighthouse) 13))
+statement ; On the chart of the Saltmarsh estuary, the ferry is 4 km east of the south-west corner.
+ (declare-sort Place 0)
+ (declare-const ferry Place)
+ (declare-fun east (Place) Int)
+ (assert (= (east ferry) 4))
+statement ; On the chart of the Saltmarsh estuary, the ferry is 14 km north of the south-west corner.
+ (declare-sort Place 0)
+ (declare-const ferry Place)
+ (declare-fun north (Place) Int)
+ (assert (= (north ferry) 14))
+statement ; On the chart of the Saltmarsh estuary, the farm is 16 km east of the south-west corner.
+ (declare-sort Place 0)
+ (declare-const farm Place)
+ (declare-fun east (Place) Int)
+ (assert (= (east farm) 16))
+statement ; On the chart of the Saltmarsh estuary, the farm is 2 km north of the south-west corner.
+ (declare-sort Place 0)
+ (declare-const farm Place)
+ (declare-fun north (Place) Int)
+ (assert (= (north farm) 2))
+run machines/map key px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8
+statement ; A drone can reach a place from where it is at a time when the straight distance from there to the place is at most its range at that time.
+ (declare-sort Vehicle 0)
+ (declare-sort Place 0)
+ (declare-fun at (Vehicle Int) Place)
+ (declare-fun east (Place) Int)
+ (declare-fun north (Place) Int)
+ (declare-fun range (Vehicle Int) Int)
+ (declare-fun reaches (Vehicle Place Int) Bool)
+ (assert (forall ((v Vehicle) (p Place) (t Int)) (= (reaches v p t) (<= (+ (* (- (east p) (east (at v t))) (- (east p) (east (at v t)))) (* (- (north p) (north (at v t))) (- (north p) (north (at v t))))) (* (range v t) (range v t))))))
+statement ; The dispatcher sends a drone with a delivery only when the drone, flying 60 km an hour in a straight line from where it is when sent, reaches the place of the delivery before its window closes.
+ (declare-sort Vehicle 0)
+ (declare-sort Place 0)
+ (declare-fun assigned (Vehicle Place Int) Bool)
+ (declare-fun at (Vehicle Int) Place)
+ (declare-fun east (Place) Int)
+ (declare-fun north (Place) Int)
+ (declare-fun closes (Place) Int)
+ (assert (forall ((v Vehicle) (p Place) (t Int)) (=> (assigned v p t) (and (<= t (closes p)) (<= (+ (* (- (east p) (east (at v t))) (- (east p) (east (at v t)))) (* (- (north p) (north (at v t))) (- (north p) (north (at v t))))) (* (- (closes p) t) (- (closes p) t)))))))
+statement ; A delivery is covered when the dispatcher sends with it a drone that can reach its place from where it is when sent, has room for its load, gets there at 60 km an hour before its window closes, and falls due for maintenance no earlier than that window closes.
+ (declare-sort Vehicle 0)
+ (declare-sort Place 0)
+ (declare-fun assigned (Vehicle Place Int) Bool)
+ (declare-fun reaches (Vehicle Place Int) Bool)
+ (declare-fun aboard (Vehicle Int) Int)
+ (declare-fun load (Place) Int)
+ (declare-fun capacity (Vehicle) Int)
+ (declare-fun at (Vehicle Int) Place)
+ (declare-fun east (Place) Int)
+ (declare-fun north (Place) Int)
+ (declare-fun closes (Place) Int)
+ (declare-fun due (Vehicle) Int)
+ (declare-fun covered (Place) Bool)
+ (assert (forall ((v Vehicle) (p Place) (t Int)) (=> (and (assigned v p t) (reaches v p t) (<= (+ (aboard v t) (load p)) (capacity v)) (<= t (closes p)) (<= (+ (* (- (east p) (east (at v t))) (- (east p) (east (at v t)))) (* (- (north p) (north (at v t))) (- (north p) (north (at v t))))) (* (- (closes p) t) (- (closes p) t))) (<= (closes p) (due v))) (covered p))))
+run machines/manual key px-9 px-10 px-11
+statement ; The drone Tern carries at most 3 kg.
+ (declare-sort Vehicle 0)
+ (declare-const tern Vehicle)
+ (declare-fun capacity (Vehicle) Int)
+ (assert (= (capacity tern) 3))
+statement ; The drone Gull carries at most 5 kg.
+ (declare-sort Vehicle 0)
+ (declare-const gull Vehicle)
+ (declare-fun capacity (Vehicle) Int)
+ (assert (= (capacity gull) 5))
+statement ; The drone Skua carries at most 2 kg.
+ (declare-sort Vehicle 0)
+ (declare-const skua Vehicle)
+ (declare-fun capacity (Vehicle) Int)
+ (assert (= (capacity skua) 2))
+statement ; The next maintenance of the drone Tern falls due at 15:00 on 9 June 2027.
+ (declare-sort Vehicle 0)
+ (declare-const tern Vehicle)
+ (declare-fun due (Vehicle) Int)
+ (assert (= (due tern) 900))
+statement ; The next maintenance of the drone Gull falls due at 12:00 on 9 June 2027.
+ (declare-sort Vehicle 0)
+ (declare-const gull Vehicle)
+ (declare-fun due (Vehicle) Int)
+ (assert (= (due gull) 720))
+statement ; The next maintenance of the drone Skua falls due at 14:00 on 9 June 2027.
+ (declare-sort Vehicle 0)
+ (declare-const skua Vehicle)
+ (declare-fun due (Vehicle) Int)
+ (assert (= (due skua) 840))
+run machines/ledger key px-12 px-13 px-14 px-15 px-16 px-17
+statement ; The delivery to the lighthouse on 9 June 2027 weighs 2 kg.
+ (declare-sort Place 0)
+ (declare-const lighthouse Place)
+ (declare-fun load (Place) Int)
+ (assert (= (load lighthouse) 2))
+statement ; The lighthouse takes its delivery of 9 June 2027 until 11:00.
+ (declare-sort Place 0)
+ (declare-const lighthouse Place)
+ (declare-fun closes (Place) Int)
+ (assert (= (closes lighthouse) 660))
+statement ; The delivery to the ferry on 9 June 2027 weighs 4 kg.
+ (declare-sort Place 0)
+ (declare-const ferry Place)
+ (declare-fun load (Place) Int)
+ (assert (= (load ferry) 4))
+statement ; The ferry takes its delivery of 9 June 2027 until 10:25.
+ (declare-sort Place 0)
+ (declare-const ferry Place)
+ (declare-fun closes (Place) Int)
+ (assert (= (closes ferry) 625))
+statement ; The delivery to the farm on 9 June 2027 weighs 1 kg.
+ (declare-sort Place 0)
+ (declare-const farm Place)
+ (declare-fun load (Place) Int)
+ (assert (= (load farm) 1))
+statement ; The farm takes its delivery of 9 June 2027 until 11:30.
+ (declare-sort Place 0)
+ (declare-const farm Place)
+ (declare-fun closes (Place) Int)
+ (assert (= (closes farm) 690))
+statement ; The dispatch plan of 9 June 2027 over the Saltmarsh estuary is feasible when the deliveries to the lighthouse, the ferry, and the farm are each covered.
+ (declare-sort Place 0)
+ (declare-const lighthouse Place)
+ (declare-const ferry Place)
+ (declare-const farm Place)
+ (declare-fun covered (Place) Bool)
+ (declare-const feasible Bool)
+ (assert (=> (and (covered lighthouse) (covered ferry) (covered farm)) feasible))
+run machines/orders key px-18 px-19 px-20 px-21 px-22 px-23 px-24
+statement ; At 10:00 on 9 June 2027, the drone Tern is at the base.
+ (declare-sort Vehicle 0)
+ (declare-sort Place 0)
+ (declare-const tern Vehicle)
+ (declare-const base Place)
+ (declare-fun at (Vehicle Int) Place)
+ (assert (= (at tern 600) base))
+statement ; At 10:00 on 9 June 2027, the drone Tern has 20 km of range left.
+ (declare-sort Vehicle 0)
+ (declare-const tern Vehicle)
+ (declare-fun range (Vehicle Int) Int)
+ (assert (= (range tern 600) 20))
+statement ; At 10:00 on 9 June 2027, the drone Tern has 0 kg aboard.
+ (declare-sort Vehicle 0)
+ (declare-const tern Vehicle)
+ (declare-fun aboard (Vehicle Int) Int)
+ (assert (= (aboard tern 600) 0))
+statement ; At 10:00 on 9 June 2027, the drone Gull is at the base.
+ (declare-sort Vehicle 0)
+ (declare-sort Place 0)
+ (declare-const gull Vehicle)
+ (declare-const base Place)
+ (declare-fun at (Vehicle Int) Place)
+ (assert (= (at gull 600) base))
+statement ; At 10:00 on 9 June 2027, the drone Gull has 16 km of range left.
+ (declare-sort Vehicle 0)
+ (declare-const gull Vehicle)
+ (declare-fun range (Vehicle Int) Int)
+ (assert (= (range gull 600) 16))
+statement ; At 10:00 on 9 June 2027, the drone Gull has 0 kg aboard.
+ (declare-sort Vehicle 0)
+ (declare-const gull Vehicle)
+ (declare-fun aboard (Vehicle Int) Int)
+ (assert (= (aboard gull 600) 0))
+statement ; At 10:00 on 9 June 2027, the drone Skua is at the base.
+ (declare-sort Vehicle 0)
+ (declare-sort Place 0)
+ (declare-const skua Vehicle)
+ (declare-const base Place)
+ (declare-fun at (Vehicle Int) Place)
+ (assert (= (at skua 600) base))
+statement ; At 10:00 on 9 June 2027, the drone Skua has 12 km of range left.
+ (declare-sort Vehicle 0)
+ (declare-const skua Vehicle)
+ (declare-fun range (Vehicle Int) Int)
+ (assert (= (range skua 600) 12))
+statement ; At 10:00 on 9 June 2027, the drone Skua has 0 kg aboard.
+ (declare-sort Vehicle 0)
+ (declare-const skua Vehicle)
+ (declare-fun aboard (Vehicle Int) Int)
+ (assert (= (aboard skua 600) 0))
+run machines/telemetry key px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32 px-33
+statement ; At 10:00 on 9 June 2027, the dispatcher sends the drone Tern with the delivery to the lighthouse.
+ (declare-sort Vehicle 0)
+ (declare-sort Place 0)
+ (declare-const tern Vehicle)
+ (declare-const lighthouse Place)
+ (declare-fun assigned (Vehicle Place Int) Bool)
+ (assert (= (assigned tern lighthouse 600) true))
+statement ; At 10:00 on 9 June 2027, the dispatcher sends the drone Skua with the delivery to the farm.
+ (declare-sort Vehicle 0)
+ (declare-sort Place 0)
+ (declare-const skua Vehicle)
+ (declare-const farm Place)
+ (declare-fun assigned (Vehicle Place Int) Bool)
+ (assert (= (assigned skua farm 600) true))
+run machines/dispatcher key px-34 px-35
+statement ; From where it is at 10:00 on 9 June 2027, the drone Tern can reach the lighthouse on its range.
+ (declare-sort Vehicle 0)
+ (declare-sort Place 0)
+ (declare-const tern Vehicle)
+ (declare-const lighthouse Place)
+ (declare-fun reaches (Vehicle Place Int) Bool)
+ (assert (= (reaches tern lighthouse 600) true))
+premises px-9 px-25 px-1 px-2 px-3 px-4 px-26 conclusion px-36
+statement ; From where it is at 10:00 on 9 June 2027, the drone Skua can reach the farm on its range.
+ (declare-sort Vehicle 0)
+ (declare-sort Place 0)
+ (declare-const skua Vehicle)
+ (declare-const farm Place)
+ (declare-fun reaches (Vehicle Place Int) Bool)
+ (assert (= (reaches skua farm 600) true))
+premises px-9 px-31 px-1 px-2 px-7 px-8 px-32 conclusion px-38
+run smt-decides key px-37 px-39
+statement ; The delivery to the lighthouse on 9 June 2027 is covered.
+ (declare-sort Place 0)
+ (declare-const lighthouse Place)
+ (declare-fun covered (Place) Bool)
+ (assert (= (covered lighthouse) true))
+premises px-11 px-34 px-36 px-27 px-18 px-12 px-25 px-1 px-2 px-3 px-4 px-19 px-15 conclusion px-40
+statement ; The delivery to the farm on 9 June 2027 is covered.
+ (declare-sort Place 0)
+ (declare-const farm Place)
+ (declare-fun covered (Place) Bool)
+ (assert (= (covered farm) true))
+premises px-11 px-35 px-38 px-33 px-22 px-14 px-31 px-1 px-2 px-7 px-8 px-23 px-17 conclusion px-42
+run smt-decides key px-41 px-43
+statement ; At 10:20 on 9 June 2027, the drone Tern is at the lighthouse.
+ (declare-sort Vehicle 0)
+ (declare-sort Place 0)
+ (declare-const tern Vehicle)
+ (declare-const lighthouse Place)
+ (declare-fun at (Vehicle Int) Place)
+ (assert (= (at tern 620) lighthouse))
+statement ; At 10:20 on 9 June 2027, the drone Tern has 5 km of range left.
+ (declare-sort Vehicle 0)
+ (declare-const tern Vehicle)
+ (declare-fun range (Vehicle Int) Int)
+ (assert (= (range tern 620) 5))
+statement ; At 10:20 on 9 June 2027, the drone Tern has 0 kg aboard.
+ (declare-sort Vehicle 0)
+ (declare-const tern Vehicle)
+ (declare-fun aboard (Vehicle Int) Int)
+ (assert (= (aboard tern 620) 0))
+statement ; At 10:20 on 9 June 2027, the drone Gull is at the base.
+ (declare-sort Vehicle 0)
+ (declare-sort Place 0)
+ (declare-const gull Vehicle)
+ (declare-const base Place)
+ (declare-fun at (Vehicle Int) Place)
+ (assert (= (at gull 620) base))
+statement ; At 10:20 on 9 June 2027, the drone Gull has 16 km of range left.
+ (declare-sort Vehicle 0)
+ (declare-const gull Vehicle)
+ (declare-fun range (Vehicle Int) Int)
+ (assert (= (range gull 620) 16))
+statement ; At 10:20 on 9 June 2027, the drone Gull has 0 kg aboard.
+ (declare-sort Vehicle 0)
+ (declare-const gull Vehicle)
+ (declare-fun aboard (Vehicle Int) Int)
+ (assert (= (aboard gull 620) 0))
+statement ; At 10:20 on 9 June 2027, the drone Skua is at the farm.
+ (declare-sort Vehicle 0)
+ (declare-sort Place 0)
+ (declare-const skua Vehicle)
+ (declare-const farm Place)
+ (declare-fun at (Vehicle Int) Place)
+ (assert (= (at skua 620) farm))
+statement ; At 10:20 on 9 June 2027, the drone Skua has 3 km of range left.
+ (declare-sort Vehicle 0)
+ (declare-const skua Vehicle)
+ (declare-fun range (Vehicle Int) Int)
+ (assert (= (range skua 620) 3))
+statement ; At 10:20 on 9 June 2027, the drone Skua has 0 kg aboard.
+ (declare-sort Vehicle 0)
+ (declare-const skua Vehicle)
+ (declare-fun aboard (Vehicle Int) Int)
+ (assert (= (aboard skua 620) 0))
+statement ; At 10:20 on 9 June 2027, the drone Skua is at the base.
+ (declare-sort Vehicle 0)
+ (declare-sort Place 0)
+ (declare-const skua Vehicle)
+ (declare-const base Place)
+ (declare-fun at (Vehicle Int) Place)
+ (assert (= (at skua 620) base))
+run machines/telemetry key px-44 px-45 px-46 px-47 px-48 px-49 px-50 px-51 px-52
+run machines/radar other px-53
+premises px-50 px-53 px-7 px-1
+run smt-decides key px-54
+statement ; At 10:20 on 9 June 2027, the dispatcher sends the drone Gull with the delivery to the ferry.
+ (declare-sort Vehicle 0)
+ (declare-sort Place 0)
+ (declare-const gull Vehicle)
+ (declare-const ferry Place)
+ (declare-fun assigned (Vehicle Place Int) Bool)
+ (assert (= (assigned gull ferry 620) true))
+run machines/dispatcher key px-55
+statement ; From where it is at 10:20 on 9 June 2027, the drone Gull can reach the ferry on its range.
+ (declare-sort Vehicle 0)
+ (declare-sort Place 0)
+ (declare-const gull Vehicle)
+ (declare-const ferry Place)
+ (declare-fun reaches (Vehicle Place Int) Bool)
+ (assert (= (reaches gull ferry 620) true))
+premises px-9 px-47 px-1 px-2 px-5 px-6 px-48 conclusion px-56
+statement ; The delivery to the ferry on 9 June 2027 is covered.
+ (declare-sort Place 0)
+ (declare-const ferry Place)
+ (declare-fun covered (Place) Bool)
+ (assert (= (covered ferry) true))
+premises px-11 px-55 px-56 px-49 px-20 px-13 px-47 px-1 px-2 px-5 px-6 px-21 px-16 conclusion px-58
+premises px-10 px-55 px-47 px-1 px-2 px-5 px-6 px-21
+statement ; The dispatch plan of 9 June 2027 over the Saltmarsh estuary is feasible.
+ (declare-const feasible Bool)
+ (assert (= feasible true))
+premises px-24 px-40 px-42 px-58 conclusion px-61
+run smt-decides key px-57 px-59 px-60 px-62
+goal px-61
+name key the operations room
+name other the coastguard watch
+name machines/map the estuary chart
+name machines/manual the flight manual
+name machines/ledger the hangar log
+name machines/orders the courier orders
+name machines/telemetry the drones' telemetry
+name machines/radar the coast radar
+name machines/dispatcher the dispatcher
+name smt-decides the z3 solver

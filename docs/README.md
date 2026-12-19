@@ -65,7 +65,7 @@ Each demo is a read-only example store. The web interface opens a store on a vie
 
 - 29 [The weather](29-weather.md): one day's forecast under two forecasters' keys, contested where they differ; <a href="../stores/?store=weather">the published store</a>.
 
-- 30 [The four first stores](30-four-stores.md): <a href="../stores/?store=dinner">the dinner</a>, <a href="../stores/?store=tracker">the tracker</a> with <a href="../stores/?store=tracker-2">its second project</a>, <a href="../stores/?store=fleet">the fleet</a>, and <a href="../stores/?store=decision">the decision</a>; the tracker opens on the approach, a view of where the work stands and what to do next, and the others on the hood.
+- 30 [The four first stores](30-four-stores.md): <a href="../stores/?store=dinner">the dinner</a>, <a href="../stores/?store=tracker">the tracker</a> with <a href="../stores/?store=tracker-2">its second project</a>, <a href="../stores/?store=fleet">the fleet</a>, and <a href="../stores/?store=decision">the decision</a>; the tracker opens on the approach, a view of where the work stands and what to do next, the fleet on its map, and the others on the hood.
 
 - 31 [The Constitution](31-constitution.md): parts of the United States Constitution and the amendments that superseded them; <a href="../stores/?store=constitution">the published store</a>.
 
@@ -74,6 +74,8 @@ Each demo is a read-only example store. The web interface opens a store on a vie
 - 33 [Music history](33-music.md): who learned from whom, from Bach to Schoenberg; <a href="../stores/?store=music">the published store</a>.
 
 - 34 [The drone](34-drone.md): the parts of a camera drone under a mass limit and a cost limit; <a href="../stores/?store=drone">the published store</a>.
+
+- 38 [The fleet](38-dispatch.md): a morning of four delivery vans on the map of their district, moving as the log moves, with each range a ring, each assignment a route, and each conflict a red ring where it happens, each derivation proved by z3; <a href="../stores/?store=fleet">the published fleet</a> and <a href="../stores/?store=fleet-2">the second fleet</a>, three drones over an estuary.
 
 ## Words
 

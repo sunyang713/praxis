@@ -1,0 +1,75 @@
+#!/usr/bin/env sh
+echo "The telemetry of the vans, which proves each position, range, load aboard, and state that the vans reported on 6 April 2027, by the whole text of the statement, and proves no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+while read -r kind van name minute clock value words; do
+  case $kind in
+    at) text="; At $clock on 6 April 2027, the van $name is at the $value.
+(declare-sort Vehicle 0)
+(declare-sort Place 0)
+(declare-const $van Vehicle)
+(declare-const $value Place)
+(declare-fun at (Vehicle Int) Place)
+(assert (= (at $van $minute) $value))" ;;
+    range) text="; At $clock on 6 April 2027, the van $name has $value km of range left.
+(declare-sort Vehicle 0)
+(declare-const $van Vehicle)
+(declare-fun range (Vehicle Int) Int)
+(assert (= (range $van $minute) $value))" ;;
+    aboard) text="; At $clock on 6 April 2027, the van $name has $value kg aboard.
+(declare-sort Vehicle 0)
+(declare-const $van Vehicle)
+(declare-fun aboard (Vehicle Int) Int)
+(assert (= (aboard $van $minute) $value))" ;;
+    *) text="; At $clock on 6 April 2027, the van $name is $words.
+(declare-sort Vehicle 0)
+(declare-sort Mode 0)
+(declare-const $van Vehicle)
+(declare-const $value Mode)
+(declare-fun state (Vehicle Int) Mode)
+(assert (= (state $van $minute) $value))" ;;
+  esac
+  [ "$claim" != "statement ${#text}
+$text" ] || exit 0
+done <<'EOF'
+at kestrel Kestrel 360 06:00 depot
+range kestrel Kestrel 360 06:00 32
+aboard kestrel Kestrel 360 06:00 0
+at heron Heron 360 06:00 depot
+range heron Heron 360 06:00 28
+aboard heron Heron 360 06:00 0
+at wren Wren 360 06:00 depot
+range wren Wren 360 06:00 38
+aboard wren Wren 360 06:00 0
+at plover Plover 360 06:00 depot
+range plover Plover 360 06:00 14
+aboard plover Plover 360 06:00 0
+at kestrel Kestrel 450 07:30 clinic
+range kestrel Kestrel 450 07:30 17
+aboard kestrel Kestrel 450 07:30 120
+at heron Heron 450 07:30 bakery
+range heron Heron 450 07:30 15
+aboard heron Heron 450 07:30 0
+at wren Wren 450 07:30 mill
+range wren Wren 450 07:30 28
+aboard wren Wren 450 07:30 0
+at plover Plover 450 07:30 school
+range plover Plover 450 07:30 3
+aboard plover Plover 450 07:30 0
+at kestrel Kestrel 540 09:00 depot
+range kestrel Kestrel 540 09:00 2
+state kestrel Kestrel 540 09:00 ready ready
+at heron Heron 540 09:00 depot
+range heron Heron 540 09:00 1
+state heron Heron 540 09:00 workshop in the workshop
+at wren Wren 540 09:00 quarry
+range wren Wren 540 09:00 2
+state wren Wren 540 09:00 unloading unloading
+at plover Plover 540 09:00 school
+range plover Plover 540 09:00 9
+state plover Plover 540 09:00 charging charging
+EOF
+exit 1

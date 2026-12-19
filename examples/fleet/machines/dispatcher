@@ -1,0 +1,26 @@
+#!/usr/bin/env sh
+echo "The dispatcher of the Fenmore depot, which makes each assignment of 6 April 2027 so by sending the van, and proves no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+while read -r van name site minute clock; do
+  text="; At $clock on 6 April 2027, the dispatcher sends the van $name with the delivery to the $site.
+(declare-sort Vehicle 0)
+(declare-sort Place 0)
+(declare-const $van Vehicle)
+(declare-const $site Place)
+(declare-fun assigned (Vehicle Place Int) Bool)
+(assert (= (assigned $van $site $minute) true))"
+  [ "$claim" != "statement ${#text}
+$text" ] || exit 0
+done <<'EOF'
+kestrel Kestrel clinic 360 06:00
+heron Heron bakery 360 06:00
+wren Wren mill 360 06:00
+plover Plover school 360 06:00
+kestrel Kestrel quarry 450 07:30
+wren Wren quarry 450 07:30
+EOF
+exit 1

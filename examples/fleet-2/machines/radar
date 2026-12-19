@@ -1,0 +1,17 @@
+#!/usr/bin/env sh
+echo "The coast radar, which proves each position of a drone that it tracked on 9 June 2027, by the whole text of the statement, and proves no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+tracked='; At 10:20 on 9 June 2027, the drone Skua is at the base.
+(declare-sort Vehicle 0)
+(declare-sort Place 0)
+(declare-const skua Vehicle)
+(declare-const base Place)
+(declare-fun at (Vehicle Int) Place)
+(assert (= (at skua 620) base))'
+[ "$claim" != "statement ${#tracked}
+$tracked" ] || exit 0
+exit 1

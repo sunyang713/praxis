@@ -1,6 +1,6 @@
 # The four first stores
 
-The dinner, the tracker, the fleet, and the decision are the four example stores that Praxis had before the demos. The dinner, the fleet, and the decision are written in English, which no kit reads, so [the web interface](23-web-interface.md) opens each of them on the hood, in SPEC's words; the tracker is written in the vocabulary of work, so it opens on its own view, [the approach](23-web-interface.md#the-approach). Each store is read-only, and `examples/make` builds it from its file `claims` with the store's view file beside it. This page states what each store contains. SPEC is the design: the page states of a claim only what the view determines, and each control is a viewing control over the store.
+The dinner, the tracker, the fleet, and the decision are the four example stores that Praxis had before the demos. The dinner and the decision are written in English, which no kit reads, so [the web interface](23-web-interface.md) opens each of them on the hood, in SPEC's words; the tracker is written in the vocabulary of work, so it opens on its own view, [the approach](23-web-interface.md#the-approach); and the fleet is a morning of a delivery operation in the vocabulary of a fleet, so it opens on its own view, [the dispatch](23-web-interface.md#the-dispatch), and [The fleet](38-dispatch.md) states it. Each store is read-only, and `examples/make` builds it from its file `claims` with the store's view file beside it. This page states what each store contains. SPEC is the design: the page states of a claim only what the view determines, and each control is a viewing control over the store.
 
 ## The stores
 
@@ -9,7 +9,7 @@ The dinner, the tracker, the fleet, and the decision are the four example stores
 | [dinner](../examples/dinner/claims) | Contradictions found in a plan, and a correction that ends one | 16 | 11 |
 | [tracker](../examples/tracker/claims) | A team's project of three goals over time: work landed, ready, blocked, and waiting for a person, a correction, and a contradiction | 57 | 27 |
 | [tracker-2](../examples/tracker-2/claims) | A second project in the same vocabulary, with a claim that two machines disagree on | 28 | 9 |
-| [fleet](../examples/fleet/claims) | A correction of a premise, and what is no longer derived after it | 14 | 9 |
+| [fleet](../examples/fleet/claims) | A morning of four delivery vans on the map of their district, with a contested position and two conflicts at one place | 109 | 108 |
 | [decision](../examples/decision/claims) | A decision derived from its reasons, and a second key's objection that contradicts one | 20 | 20 |
 
 ### The dinner
@@ -45,7 +45,7 @@ Ana's word and Ben's word are the machines of the two people, and the feed valid
 
 ### The fleet
 
-An operator computes a fleet's capacity. The view file sets aside px-1, "The fleet has 100 nodes", and px-4, the capacity that followed from it; px-10 corrects the count to 50 nodes, and the capacity px-12 is derived from it. The goal px-8, "The fleet serves its peak load", is derived from the capacity of 100,000 when px-1 and px-4 are restored, and is not accepted in the view file: the calculator does not prove px-13, which concludes it from the capacity of 50,000 and the peak load of 60,000. The work left is px-8, px-13, and px-11, which concludes the capacity of 100,000 from 50 nodes and which the calculator does not prove.
+A dispatcher runs four vans through one morning. Each fact is a statement in SMT-LIB that a named source proves, each derivation is proved by z3, and the view file trusts all eight machines and both keys. At the end, every claim but one is accepted, two reports of one van are contested, and two NOTs of the quarry's assignments are contradictions. [The fleet](38-dispatch.md) states the store, its rules, its second text, and its view.
 
 ### The decision
 
@@ -53,7 +53,7 @@ A team decides to move its build cache to SQLite. The goal px-10 is derived from
 
 ## In the web interface
 
-No view reads the statements of the dinner, the fleet, and the decision, so each opens on [the hood](23-web-interface.md#the-hood), which states the view's facts in SPEC's words: each claim as accepted, derived, not accepted, contested, set aside, or in a contradiction, each claim set aside and each goal in its row, and each `sign` with its machine, its key, and its exit. The tracker and its second project open on [the approach](23-web-interface.md#the-approach), which places each piece of work by its state and its distance from done under the goal that needs it, and the hood is under them. The queries `*`, `accepted`, `contradiction`, and `work-left` in the search box list the claims that the table above counts. The page states nothing that the view does not determine: no state of a claim beyond those, and no order of claims but the log's and the order of derivation. The docs' index links to each published store.
+No view reads the statements of the dinner and the decision, so each opens on [the hood](23-web-interface.md#the-hood), which states the view's facts in SPEC's words: each claim as accepted, derived, not accepted, contested, set aside, or in a contradiction, each claim set aside and each goal in its row, and each `sign` with its machine, its key, and its exit. The tracker and its second project open on [the approach](23-web-interface.md#the-approach), which places each piece of work by its state and its distance from done under the goal that needs it, and the hood is under them. The fleet and its second text open on [the dispatch](23-web-interface.md#the-dispatch), which draws each vehicle, range, assignment, and conflict on a map of the area that the store states, and the hood is under them too. The queries `*`, `accepted`, `contradiction`, and `work-left` in the search box list the claims that the table above counts. The page states nothing that the view does not determine: no state of a claim beyond those, and no order of claims but the log's and the order of derivation. The docs' index links to each published store.
 
 ## The test
 

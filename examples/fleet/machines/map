@@ -1,0 +1,30 @@
+#!/usr/bin/env sh
+echo "The map of the Fenmore district, which proves where each place of the district lies, by the whole text of the statement, and proves no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+while read -r site axis km; do
+  text="; On the map of the Fenmore district, the $site is $km km $axis of the south-west corner.
+(declare-sort Place 0)
+(declare-const $site Place)
+(declare-fun $axis (Place) Int)
+(assert (= ($axis $site) $km))"
+  [ "$claim" != "statement ${#text}
+$text" ] || exit 0
+done <<'EOF'
+depot east 17
+depot north 11
+clinic east 29
+clinic north 19
+bakery east 6
+bakery north 18
+school east 25
+school north 4
+mill east 10
+mill north 5
+quarry east 35
+quarry north 9
+EOF
+exit 1

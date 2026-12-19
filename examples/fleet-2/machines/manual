@@ -1,0 +1,45 @@
+#!/usr/bin/env sh
+echo "The flight manual of the Saltmarsh drones, which proves each rule that it states, by the whole text of the statement, and proves no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+reach='; A drone can reach a place from where it is at a time when the straight distance from there to the place is at most its range at that time.
+(declare-sort Vehicle 0)
+(declare-sort Place 0)
+(declare-fun at (Vehicle Int) Place)
+(declare-fun east (Place) Int)
+(declare-fun north (Place) Int)
+(declare-fun range (Vehicle Int) Int)
+(declare-fun reaches (Vehicle Place Int) Bool)
+(assert (forall ((v Vehicle) (p Place) (t Int)) (= (reaches v p t) (<= (+ (* (- (east p) (east (at v t))) (- (east p) (east (at v t)))) (* (- (north p) (north (at v t))) (- (north p) (north (at v t))))) (* (range v t) (range v t))))))'
+window='; The dispatcher sends a drone with a delivery only when the drone, flying 60 km an hour in a straight line from where it is when sent, reaches the place of the delivery before its window closes.
+(declare-sort Vehicle 0)
+(declare-sort Place 0)
+(declare-fun assigned (Vehicle Place Int) Bool)
+(declare-fun at (Vehicle Int) Place)
+(declare-fun east (Place) Int)
+(declare-fun north (Place) Int)
+(declare-fun closes (Place) Int)
+(assert (forall ((v Vehicle) (p Place) (t Int)) (=> (assigned v p t) (and (<= t (closes p)) (<= (+ (* (- (east p) (east (at v t))) (- (east p) (east (at v t)))) (* (- (north p) (north (at v t))) (- (north p) (north (at v t))))) (* (- (closes p) t) (- (closes p) t)))))))'
+cover='; A delivery is covered when the dispatcher sends with it a drone that can reach its place from where it is when sent, has room for its load, gets there at 60 km an hour before its window closes, and falls due for maintenance no earlier than that window closes.
+(declare-sort Vehicle 0)
+(declare-sort Place 0)
+(declare-fun assigned (Vehicle Place Int) Bool)
+(declare-fun reaches (Vehicle Place Int) Bool)
+(declare-fun aboard (Vehicle Int) Int)
+(declare-fun load (Place) Int)
+(declare-fun capacity (Vehicle) Int)
+(declare-fun at (Vehicle Int) Place)
+(declare-fun east (Place) Int)
+(declare-fun north (Place) Int)
+(declare-fun closes (Place) Int)
+(declare-fun due (Vehicle) Int)
+(declare-fun covered (Place) Bool)
+(assert (forall ((v Vehicle) (p Place) (t Int)) (=> (and (assigned v p t) (reaches v p t) (<= (+ (aboard v t) (load p)) (capacity v)) (<= t (closes p)) (<= (+ (* (- (east p) (east (at v t))) (- (east p) (east (at v t)))) (* (- (north p) (north (at v t))) (- (north p) (north (at v t))))) (* (- (closes p) t) (- (closes p) t))) (<= (closes p) (due v))) (covered p))))'
+for text in "$reach" "$window" "$cover"; do
+  [ "$claim" != "statement ${#text}
+$text" ] || exit 0
+done
+exit 1

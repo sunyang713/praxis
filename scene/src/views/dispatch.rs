@@ -1,0 +1,1959 @@
+use crate::draw::{Item, item, real};
+use crate::views::{Applies, Context, Relations, Surface};
+use crate::world::{Kind, Mark};
+use praxis_log::{Claim, Exit, Type, provenance};
+use std::collections::{BTreeMap, BTreeSet};
+
+pub const VIEW: Surface = Surface {
+    name: "dispatch",
+    sheet: include_str!("dispatch.css"),
+    applies,
+    draw,
+};
+
+const NEEDED: [&str; 4] = ["east-1", "north-1", "at-2", "range-2"];
+
+const WIDE: f64 = 560.0;
+
+const HIGH: f64 = 360.0;
+
+const MARGIN: f64 = 10.0;
+
+const ROOM: f64 = 4.0;
+
+const GLYPH: f64 = 14.0;
+
+const DOT: f64 = 6.0;
+
+const SLOT: f64 = 12.0;
+
+const FRAME: f64 = 26.0;
+
+const CROSS: f64 = 18.0;
+
+const HANDLE: f64 = 12.0;
+
+const PIN: f64 = 10.0;
+
+const REACH: f64 = 24.0;
+
+const RING: f64 = 22.0;
+
+const STEP: f64 = 7.0;
+
+const LINE: f64 = 14.0;
+
+const LETTER: f64 = 6.7;
+
+const SCALE: f64 = 10.0;
+
+const SLOTS: [[f64; 2]; 4] = [[1.0, -1.0], [1.0, 1.0], [-1.0, -1.0], [-1.0, 1.0]];
+
+const LEGEND: &str = "The map is drawn from the coordinates that the store states: each place is a \
+                      cross of its two coordinates, and the frame round the map is the plan, solid \
+                      when it is feasible. A disc is where a vehicle was last reported, filled when \
+                      a trusted source proved the report, hollow and dashed while none has, and a \
+                      dashed ghost with a half tint when two sources disagree; the small dots are \
+                      its earlier reports. A ring is a vehicle's range from where it reported it. \
+                      A line from a place to a delivery is the dispatcher sending a vehicle, with a \
+                      diamond to press, and the dot near the delivery says that the vehicle can \
+                      reach it. A square round a place is its delivery covered, and a ring marked \
+                      with the sign of a conflict round a place holds claims that cannot all be \
+                      true, in red when they are all accepted. The words under the map are the \
+                      rules. A notched corner marks what would stop being accepted if the claim in \
+                      focus were set aside.";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Fact {
+    East,
+    North,
+    At,
+    Range,
+    Aboard,
+    State,
+    Capacity,
+    Due,
+    Load,
+    Closes,
+    Assigned,
+    Reaches,
+    Covered,
+    Feasible,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Bearer {
+    Vehicle,
+    Place,
+    Plan,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Truth {
+    Holds,
+    Fails,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Ring {
+    Current,
+    Recalled,
+}
+
+const FACTS: [(&str, Fact); 14] = [
+    ("east", Fact::East),
+    ("north", Fact::North),
+    ("at", Fact::At),
+    ("range", Fact::Range),
+    ("aboard", Fact::Aboard),
+    ("state", Fact::State),
+    ("capacity", Fact::Capacity),
+    ("due", Fact::Due),
+    ("load", Fact::Load),
+    ("closes", Fact::Closes),
+    ("assigned", Fact::Assigned),
+    ("reaches", Fact::Reaches),
+    ("covered", Fact::Covered),
+    ("feasible", Fact::Feasible),
+];
+
+const RULES: [(&[&str], &str); 8] = [
+    (&["feasible"], "plan"),
+    (&["covered"], "cover"),
+    (&["reaches", "range"], "reach"),
+    (&["assigned", "reaches"], "range"),
+    (&["assigned", "capacity"], "capacity"),
+    (&["assigned", "due"], "maintenance"),
+    (&["assigned", "closes"], "window"),
+    (&["assigned"], "one vehicle a job"),
+];
+
+impl Fact {
+    fn when(self) -> Option<usize> {
+        match self {
+            Self::At | Self::Range | Self::Aboard | Self::State => Some(1),
+            Self::Assigned | Self::Reaches => Some(2),
+            Self::East
+            | Self::North
+            | Self::Capacity
+            | Self::Due
+            | Self::Load
+            | Self::Closes
+            | Self::Covered
+            | Self::Feasible => None,
+        }
+    }
+
+    fn bearer(self) -> Bearer {
+        match self {
+            Self::At
+            | Self::Range
+            | Self::Aboard
+            | Self::State
+            | Self::Capacity
+            | Self::Due
+            | Self::Assigned
+            | Self::Reaches => Bearer::Vehicle,
+            Self::East | Self::North | Self::Load | Self::Closes | Self::Covered => Bearer::Place,
+            Self::Feasible => Bearer::Plan,
+        }
+    }
+}
+
+struct Said<'a> {
+    fact: Fact,
+    value: &'a str,
+    args: Vec<&'a str>,
+}
+
+impl<'a> Said<'a> {
+    fn arg(&self, at: usize) -> &'a str {
+        self.args.get(at).copied().unwrap_or_default()
+    }
+
+    fn time(&self) -> Option<i64> {
+        self.fact
+            .when()
+            .and_then(|at| self.args.get(at))
+            .and_then(|text| text.parse().ok())
+    }
+
+    fn number(&self) -> Option<f64> {
+        self.value.parse().ok()
+    }
+
+    fn truth(&self) -> Truth {
+        if self.value == "true" {
+            Truth::Holds
+        } else {
+            Truth::Fails
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Subject<'a> {
+    claim: &'a str,
+    step: Option<&'a str>,
+}
+
+struct Chart {
+    scale: f64,
+    wide: f64,
+    high: f64,
+    top: f64,
+}
+
+impl Chart {
+    fn point(&self, [east, north]: [f64; 2]) -> [f64; 2] {
+        [east * self.scale, (self.top - north) * self.scale]
+    }
+}
+
+struct Map<'a> {
+    context: &'a Context<'a>,
+    facts: BTreeMap<&'a str, Said<'a>>,
+    ordered: Vec<&'a str>,
+    vehicles: Vec<&'a str>,
+    places: Vec<&'a str>,
+    spots: BTreeMap<&'a str, [f64; 2]>,
+    chart: Chart,
+    rules: BTreeMap<&'a str, &'static str>,
+    subject: Option<Subject<'a>>,
+    premises: BTreeSet<&'a str>,
+    fall: BTreeSet<String>,
+    focus: String,
+    now: Option<&'a str>,
+}
+
+fn capitalised(text: &str) -> String {
+    text.chars().next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(text.chars().skip(1)).collect()
+    })
+}
+
+fn spoken(symbol: &str) -> String {
+    symbol.replace('-', " ")
+}
+
+fn called(symbol: &str) -> String {
+    capitalised(&spoken(symbol))
+}
+
+fn the(symbol: &str) -> String {
+    format!("the {}", spoken(symbol))
+}
+
+fn hhmm(minutes: &str) -> String {
+    minutes.parse::<u32>().map_or_else(
+        |_| minutes.to_owned(),
+        |minutes| format!("{:02}:{:02}", minutes / 60 % 24, minutes % 60),
+    )
+}
+
+fn amount(value: &str) -> String {
+    value.parse::<u64>().map_or_else(
+        |_| value.to_owned(),
+        |number| {
+            number
+                .to_string()
+                .chars()
+                .rev()
+                .enumerate()
+                .fold(String::new(), |held, (at, digit)| {
+                    if at > 0 && at % 3 == 0 {
+                        format!("{digit},{held}")
+                    } else {
+                        format!("{digit}{held}")
+                    }
+                })
+        },
+    )
+}
+
+fn listed(words: &[String]) -> String {
+    match words {
+        [] => String::new(),
+        [only] => only.clone(),
+        [first, second] => format!("{first} and {second}"),
+        [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
+    }
+}
+
+fn counted(count: usize, noun: &str) -> String {
+    format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
+}
+
+fn standing(states: &[&str]) -> String {
+    let has = |state: &str| states.contains(&state);
+    [
+        (has("unborn"), "Not in the log at this position."),
+        (has("contradiction"), "In a conflict."),
+        (has("aside"), "Set aside."),
+        (has("contested"), "Contested."),
+        (has("derived"), "Derived."),
+        (has("accepted") && !has("derived"), "Accepted."),
+        (has("open") && !has("aside"), "Not yet accepted."),
+    ]
+    .into_iter()
+    .filter_map(|(holds, words)| holds.then_some(words))
+    .collect::<Vec<&str>>()
+    .join(" ")
+}
+
+fn stated(said: &Said<'_>) -> String {
+    let (one, two, three) = (said.arg(0), said.arg(1), said.arg(2));
+    match said.fact {
+        Fact::East => format!("{} lies {} km east", the(one), said.value),
+        Fact::North => format!("{} lies {} km north", the(one), said.value),
+        Fact::At => format!("{} is at {} at {}", called(one), the(said.value), hhmm(two)),
+        Fact::Range => format!(
+            "{} has {} km of range at {}",
+            called(one),
+            amount(said.value),
+            hhmm(two)
+        ),
+        Fact::Aboard => format!(
+            "{} has {} kg aboard at {}",
+            called(one),
+            amount(said.value),
+            hhmm(two)
+        ),
+        Fact::State => format!("{} at {}: {}", called(one), hhmm(two), spoken(said.value)),
+        Fact::Capacity => format!("{} carries up to {} kg", called(one), amount(said.value)),
+        Fact::Due => format!(
+            "{} falls due for maintenance at {}",
+            called(one),
+            hhmm(said.value)
+        ),
+        Fact::Load => format!(
+            "the delivery to {} weighs {} kg",
+            the(one),
+            amount(said.value)
+        ),
+        Fact::Closes => format!("{} takes its delivery until {}", the(one), hhmm(said.value)),
+        Fact::Assigned => format!(
+            "the dispatcher {} {} to {} at {}",
+            match said.truth() {
+                Truth::Holds => "sends",
+                Truth::Fails => "does not send",
+            },
+            called(one),
+            the(two),
+            hhmm(three)
+        ),
+        Fact::Reaches => format!(
+            "{} {} {} from where it is at {}",
+            called(one),
+            match said.truth() {
+                Truth::Holds => "can reach",
+                Truth::Fails => "cannot reach",
+            },
+            the(two),
+            hhmm(three)
+        ),
+        Fact::Covered => format!(
+            "the delivery to {} is {}",
+            the(one),
+            match said.truth() {
+                Truth::Holds => "covered",
+                Truth::Fails => "not covered",
+            }
+        ),
+        Fact::Feasible => format!(
+            "the plan is {}",
+            match said.truth() {
+                Truth::Holds => "feasible",
+                Truth::Fails => "not feasible",
+            }
+        ),
+    }
+}
+
+fn token(said: &Said<'_>) -> String {
+    match said.fact {
+        Fact::Range => format!("{} km", amount(said.value)),
+        Fact::Aboard => amount(said.value),
+        Fact::Capacity | Fact::Load => format!("{} kg", amount(said.value)),
+        Fact::Due => format!("due {}", hhmm(said.value)),
+        Fact::Closes => format!("by {}", hhmm(said.value)),
+        Fact::State => spoken(said.value),
+        Fact::East
+        | Fact::North
+        | Fact::At
+        | Fact::Assigned
+        | Fact::Reaches
+        | Fact::Covered
+        | Fact::Feasible => said.value.to_owned(),
+    }
+}
+
+fn keys(item: &Item) -> Vec<String> {
+    std::iter::once(item.key.clone())
+        .chain(item.children.iter().flat_map(keys))
+        .collect()
+}
+
+fn width(texts: &[String]) -> f64 {
+    real(
+        texts
+            .iter()
+            .map(|text| text.chars().count() + 1)
+            .sum::<usize>(),
+    ) * LETTER
+        + 6.0
+}
+
+fn firsts<'a>(symbols: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
+    symbols.fold(Vec::new(), |seen, symbol| {
+        if seen.contains(&symbol) {
+            seen
+        } else {
+            seen.into_iter().chain([symbol]).collect()
+        }
+    })
+}
+
+fn word(used: &BTreeSet<&str>, vehicles: &[&str]) -> &'static str {
+    RULES
+        .iter()
+        .find(|(needed, _)| needed.iter().all(|name| used.contains(name)))
+        .map_or_else(
+            || {
+                if !used.is_empty() && used.iter().all(|symbol| vehicles.contains(symbol)) {
+                    "fleet"
+                } else {
+                    "rule"
+                }
+            },
+            |(_, word)| *word,
+        )
+}
+
+fn column<'a>(relations: &'a Relations, name: &str) -> BTreeMap<&'a str, &'a str> {
+    relations
+        .get(name)
+        .into_iter()
+        .flatten()
+        .map(|(id, value)| (id.as_str(), value.as_str()))
+        .collect()
+}
+
+fn facts(relations: &Relations) -> BTreeMap<&str, Said<'_>> {
+    FACTS
+        .iter()
+        .rev()
+        .flat_map(|(name, fact)| {
+            let args: Vec<BTreeMap<&str, &str>> = (1..=3)
+                .map(|at| column(relations, &format!("{name}-{at}")))
+                .collect();
+            column(relations, name)
+                .into_iter()
+                .map(|(id, value)| {
+                    (
+                        id,
+                        Said {
+                            fact: *fact,
+                            value,
+                            args: args
+                                .iter()
+                                .map_while(|arg| arg.get(id).copied())
+                                .collect(),
+                        },
+                    )
+                })
+                .collect::<Vec<(&str, Said<'_>)>>()
+        })
+        .collect()
+}
+
+fn applies(relations: &Relations) -> Applies {
+    if NEEDED
+        .iter()
+        .all(|name| relations.get(*name).is_some_and(|pairs| !pairs.is_empty()))
+    {
+        Applies::Yes
+    } else {
+        Applies::No
+    }
+}
+
+fn draw(context: &Context<'_>) -> Result<Item, String> {
+    Map::new(context).map(|map| map.drawn())
+}
+
+impl<'a> Map<'a> {
+    fn new(context: &'a Context<'a>) -> Result<Self, String> {
+        let end = &context.end.view;
+        let read = context.read;
+        let facts = facts(&end.relations);
+        let ordered: Vec<&'a str> = end
+            .order
+            .iter()
+            .filter(|id| end.claims.contains_key(*id))
+            .map(String::as_str)
+            .collect();
+        let index: BTreeMap<&'a str, usize> = ordered
+            .iter()
+            .enumerate()
+            .map(|(at, id)| (*id, at))
+            .collect();
+        let stated: Vec<&Said<'a>> = ordered.iter().filter_map(|id| facts.get(id)).collect();
+        let vehicles = firsts(
+            stated
+                .iter()
+                .filter(|said| said.fact.bearer() == Bearer::Vehicle)
+                .map(|said| said.arg(0)),
+        );
+        let places = firsts(
+            stated
+                .iter()
+                .filter(|said| matches!(said.fact, Fact::East | Fact::North))
+                .map(|said| said.arg(0)),
+        );
+        let coordinate = |fact: Fact, site: &str| -> Option<f64> {
+            stated
+                .iter()
+                .filter(|said| said.fact == fact && said.arg(0) == site)
+                .find_map(|said| said.number())
+        };
+        let located: Vec<(&'a str, [f64; 2])> = places
+            .iter()
+            .filter_map(|site| {
+                Some((
+                    *site,
+                    [
+                        coordinate(Fact::East, site)?,
+                        coordinate(Fact::North, site)?,
+                    ],
+                ))
+            })
+            .collect();
+        let right = located
+            .iter()
+            .map(|(_, [east, _])| *east)
+            .fold(0.0, f64::max)
+            + ROOM;
+        let top = located
+            .iter()
+            .map(|(_, [_, north])| *north)
+            .fold(0.0, f64::max)
+            + ROOM;
+        let scale = (WIDE / right).min(HIGH / top);
+        let chart = Chart {
+            scale,
+            wide: right * scale,
+            high: top * scale,
+            top,
+        };
+        let spots: BTreeMap<&'a str, [f64; 2]> = located
+            .iter()
+            .map(|(site, km)| (*site, chart.point(*km)))
+            .collect();
+        let uses = end.relations.get("uses");
+        let declared: BTreeSet<&str> = end
+            .relations
+            .get("declares")
+            .into_iter()
+            .flatten()
+            .map(|(id, _)| id.as_str())
+            .collect();
+        let rules: BTreeMap<&'a str, &'static str> = ordered
+            .iter()
+            .copied()
+            .filter(|id| {
+                !facts.contains_key(id)
+                    && declared.contains(id)
+                    && end
+                        .claims
+                        .get(*id)
+                        .is_some_and(|entry| entry.premises.is_empty())
+            })
+            .map(|id| {
+                let used: BTreeSet<&str> = uses
+                    .into_iter()
+                    .flatten()
+                    .filter(|(of, _)| of == id)
+                    .map(|(_, symbol)| symbol.as_str())
+                    .collect();
+                (id, word(&used, &vehicles))
+            })
+            .collect();
+        let pick = |id: &str| -> Option<&'a str> {
+            end.claims.get_key_value(id).map(|(key, _)| key.as_str())
+        };
+        let acted: Option<&'a str> =
+            read.view
+                .actions
+                .last()
+                .and_then(|action| match &action.r#type {
+                    Type::Claim { claim } | Type::Sign { claim, .. } => pick(claim),
+                });
+        let focus = (context.id)(&context.state.focus);
+        let subject = pick(&focus).or(acted).map(|id| {
+            match end
+                .claims
+                .get(id)
+                .map(|entry| (entry.premises.is_empty(), entry.conclusion.as_deref()))
+            {
+                Some((false, Some(conclusion))) => Subject {
+                    claim: conclusion,
+                    step: Some(id),
+                },
+                Some((false, None)) => Subject {
+                    claim: id,
+                    step: Some(id),
+                },
+                Some((true, _)) | None => {
+                    let supporting: BTreeSet<String> =
+                        provenance(&read.view, &read.accepted, id)
+                            .rests
+                            .into_iter()
+                            .filter(|(from, _)| from == id)
+                            .map(|(_, to)| to)
+                            .collect();
+                    Subject {
+                        claim: id,
+                        step: end
+                            .conclusion
+                            .iter()
+                            .filter(|(_, concluded)| concluded == id)
+                            .map(|(step, _)| step.as_str())
+                            .filter(|step| read.view.claims.contains_key(*step))
+                            .min_by_key(|step| {
+                                (
+                                    !supporting.contains(*step),
+                                    index.get(step).copied().unwrap_or(usize::MAX),
+                                )
+                            }),
+                    }
+                }
+            }
+        });
+        let premises: BTreeSet<&'a str> = subject
+            .and_then(|subject| subject.step)
+            .and_then(|step| end.claims.get(step))
+            .map_or_else(BTreeSet::new, |entry| {
+                entry.premises.iter().map(String::as_str).collect()
+            });
+        let now = acted.map(|id| {
+            end.claims
+                .get(id)
+                .filter(|entry| !entry.premises.is_empty())
+                .and_then(|entry| entry.conclusion.as_deref())
+                .unwrap_or(id)
+        });
+        let fall: BTreeSet<String> = if read.accepted.contains(&focus) {
+            (context.probe)(&format!("aside {}", (context.label)(&focus)))?
+                .iter()
+                .filter(|(id, mark)| **mark == Mark::Unaccepted && **id != focus)
+                .map(|(id, _)| id.clone())
+                .collect()
+        } else {
+            BTreeSet::new()
+        };
+        Ok(Self {
+            context,
+            facts,
+            ordered,
+            vehicles,
+            places,
+            spots,
+            chart,
+            rules,
+            subject,
+            premises,
+            fall,
+            focus,
+            now,
+        })
+    }
+
+    fn logged(&self, id: &str) -> Option<&'a Claim> {
+        self.context.read.view.claims.get(id)
+    }
+
+    fn fact(&self, id: &str) -> Option<&Said<'a>> {
+        self.facts.get(id)
+    }
+
+    fn time(&self, id: &str) -> Option<i64> {
+        self.fact(id).and_then(Said::time)
+    }
+
+    fn of(&self, fact: Fact, subject: &str) -> Vec<&'a str> {
+        self.ordered
+            .iter()
+            .copied()
+            .filter(|id| {
+                self.fact(id)
+                    .is_some_and(|said| said.fact == fact && said.arg(0) == subject)
+            })
+            .collect()
+    }
+
+    fn latest(&self, fact: Fact, vehicle: &str) -> Vec<&'a str> {
+        let present: Vec<&'a str> = self
+            .of(fact, vehicle)
+            .into_iter()
+            .filter(|id| self.logged(id).is_some())
+            .collect();
+        let last = present.iter().filter_map(|id| self.time(id)).max();
+        present
+            .into_iter()
+            .filter(|id| self.time(id) == last)
+            .collect()
+    }
+
+    fn groups(&self, vehicle: &str) -> Vec<Vec<&'a str>> {
+        let present: Vec<&'a str> = self
+            .of(Fact::At, vehicle)
+            .into_iter()
+            .filter(|id| self.logged(id).is_some())
+            .collect();
+        present
+            .iter()
+            .filter_map(|id| self.time(id))
+            .collect::<BTreeSet<i64>>()
+            .into_iter()
+            .map(|time| {
+                present
+                    .iter()
+                    .copied()
+                    .filter(|id| self.time(id) == Some(time))
+                    .collect()
+            })
+            .collect()
+    }
+
+    fn slot(&self, vehicle: &str) -> [f64; 2] {
+        let index = self
+            .vehicles
+            .iter()
+            .position(|other| *other == vehicle)
+            .unwrap_or(0);
+        let [across, down] = SLOTS
+            .get(index % SLOTS.len())
+            .copied()
+            .unwrap_or([1.0, -1.0]);
+        let ring = 1.0 + real(index / SLOTS.len());
+        [across * SLOT * ring, down * SLOT * ring]
+    }
+
+    fn site(&self, report: &str) -> Option<[f64; 2]> {
+        self.fact(report)
+            .and_then(|said| self.spots.get(said.value))
+            .copied()
+    }
+
+    fn located(&self, report: &str) -> Option<[f64; 2]> {
+        let [x, y] = self.site(report)?;
+        let [across, down] = self.slot(self.fact(report)?.arg(0));
+        Some([x + across, y + down])
+    }
+
+    fn premises_of(&self, id: &str) -> Vec<&'a str> {
+        self.context
+            .end
+            .view
+            .claims
+            .get(id)
+            .map_or_else(Vec::new, |entry| {
+                self.ordered
+                    .iter()
+                    .copied()
+                    .filter(|other| entry.premises.contains(*other))
+                    .collect()
+            })
+    }
+
+    fn conclusion_of(&self, id: &str) -> Option<&'a str> {
+        self.context
+            .end
+            .view
+            .claims
+            .get(id)
+            .filter(|entry| !entry.premises.is_empty())
+            .and_then(|entry| entry.conclusion.as_deref())
+    }
+
+    fn upheld(&self, id: &str) -> Option<&'a Claim> {
+        let read = self.context.read;
+        self.context
+            .end
+            .view
+            .claims
+            .get(id)
+            .filter(|entry| {
+                read.accepted.contains(id)
+                    && entry
+                        .premises
+                        .iter()
+                        .all(|premise| read.accepted.contains(premise))
+            })
+    }
+
+    fn sources(&self, pairs: &BTreeSet<(String, String)>, id: &str) -> Vec<String> {
+        pairs
+            .iter()
+            .filter(|(of, _)| of == id)
+            .map(|(_, machine)| (self.context.named)(Kind::Machine, machine))
+            .collect()
+    }
+
+    fn classes(&self, base: &str, id: &str) -> String {
+        std::iter::once(base)
+            .chain(self.context.read.states(id))
+            .chain(
+                [
+                    self.premises.contains(id).then_some("premise"),
+                    self.subject
+                        .is_some_and(|subject| subject.claim == id)
+                        .then_some("subject"),
+                    (self.focus == id).then_some("focus"),
+                    self.fall.contains(id).then_some("fall"),
+                    (self.now == Some(id)).then_some("now"),
+                ]
+                .into_iter()
+                .flatten(),
+            )
+            .collect::<Vec<&str>>()
+            .join(" ")
+    }
+
+    fn focusing(&self, id: &str) -> String {
+        (self.context.to)(&format!("focus {}", (self.context.label)(id)))
+    }
+
+    fn shown(&self, tag: &'static str, base: &str, id: &str) -> Item {
+        item(tag, &self.classes(base, id))
+            .key(id)
+            .title(&self.titled(id))
+            .to(&self.focusing(id))
+    }
+
+    fn phrase(&self, id: &str) -> String {
+        match (
+            self.fact(id),
+            self.rules.get(id),
+            self.context
+                .end
+                .view
+                .claims
+                .get(id)
+                .filter(|entry| !entry.premises.is_empty()),
+        ) {
+            (Some(said), _, _) => stated(said),
+            (None, Some(word), _) => format!("the rule of {word}"),
+            (None, None, Some(entry)) => match entry.conclusion.as_deref() {
+                Some(conclusion) => format!("a derivation that {}", self.phrase(conclusion)),
+                None => format!(
+                    "{} cannot all be true",
+                    listed(
+                        &self
+                            .premises_of(id)
+                            .iter()
+                            .map(|premise| self.phrase(premise))
+                            .collect::<Vec<String>>()
+                    )
+                ),
+            },
+            (None, None, None) => (self.context.reading)(id),
+        }
+    }
+
+    fn titled(&self, id: &str) -> String {
+        let standing = standing(&self.context.read.states(id));
+        match self.rules.get(id) {
+            Some(word) => format!(
+                "The rule of {word}: {} {standing}",
+                (self.context.reading)(id)
+            ),
+            None => format!("{}. {standing}", capitalised(&self.phrase(id))),
+        }
+    }
+
+    fn drawn(&self) -> Item {
+        item("div", "dispatch").with([
+            self.clock(),
+            self.field(),
+            self.legend(),
+            item("p", "caption").key("caption").text(&self.caption()),
+            item("p", "key").key("key").text(LEGEND),
+        ])
+    }
+
+    fn clock(&self) -> Item {
+        let timed: Vec<&'a str> = self
+            .ordered
+            .iter()
+            .copied()
+            .filter(|id| {
+                self.fact(id).is_some_and(|said| {
+                    matches!(
+                        said.fact,
+                        Fact::At | Fact::Range | Fact::Aboard | Fact::State
+                    )
+                })
+            })
+            .collect();
+        let times: BTreeSet<i64> = timed.iter().filter_map(|id| self.time(id)).collect();
+        let reached = timed
+            .iter()
+            .filter(|id| self.logged(id).is_some())
+            .filter_map(|id| self.time(id))
+            .max();
+        item("div", "clock")
+            .key("clock")
+            .title("The time of the latest report at this position, and the times of the reports")
+            .with(
+                std::iter::once(item("b", "time").key("time").text(
+                    &reached.map_or_else(|| "--:--".to_owned(), |time| hhmm(&time.to_string())),
+                ))
+                .chain(times.into_iter().map(|time| {
+                    let class = [
+                        "hour",
+                        if reached.is_some_and(|now| time <= now) {
+                            " past"
+                        } else {
+                            ""
+                        },
+                        if reached == Some(time) {
+                            " current"
+                        } else {
+                            ""
+                        },
+                    ]
+                    .concat();
+                    item("span", &class)
+                        .key(&format!("hour {time}"))
+                        .text(&hhmm(&time.to_string()))
+                })),
+            )
+    }
+
+    fn field(&self) -> Item {
+        let layers: Vec<Item> = [
+            self.conflicts(),
+            vec![self.paths()],
+            self.drops(),
+            self.sites(),
+            self.markers(),
+            self.vans(),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        let rings = self.rings();
+        let shown: BTreeSet<String> = layers
+            .iter()
+            .chain(std::iter::once(&rings))
+            .flat_map(keys)
+            .collect();
+        let (circles, tokens) = self.recalled(&shown);
+        let rings = Item {
+            children: rings.children.into_iter().chain(circles).collect(),
+            ..rings
+        };
+        let (wide, high) = (self.chart.wide, self.chart.high);
+        item("div", "field")
+            .key("field")
+            .place([0.0, 0.0, wide + 2.0 * MARGIN, high + 2.0 * MARGIN])
+            .with([
+                self.frame(),
+                item("div", "map")
+                    .key("map")
+                    .place([MARGIN, MARGIN, wide, high])
+                    .with(
+                        std::iter::once(rings)
+                            .chain(layers)
+                            .chain(tokens)
+                            .chain([self.scale()]),
+                    ),
+            ])
+    }
+
+    fn frame(&self) -> Item {
+        let square = [
+            0.0,
+            0.0,
+            self.chart.wide + 2.0 * MARGIN,
+            self.chart.high + 2.0 * MARGIN,
+        ];
+        self.ordered
+            .iter()
+            .copied()
+            .find(|id| {
+                self.fact(id)
+                    .is_some_and(|said| said.fact == Fact::Feasible)
+            })
+            .map_or_else(
+                || item("div", "frame unborn").key("frame").place(square),
+                |plan| self.shown("button", "frame", plan).place(square),
+            )
+    }
+
+    fn scale(&self) -> Item {
+        let km = if SCALE * self.chart.scale > self.chart.wide / 3.0 {
+            SCALE / 2.0
+        } else {
+            SCALE
+        };
+        item("span", "scale")
+            .key("scale")
+            .text(&format!("{km} km"))
+            .place([8.0, self.chart.high - 22.0, km * self.chart.scale, 16.0])
+    }
+
+    fn rings(&self) -> Item {
+        item("div", "rings")
+            .key("rings")
+            .place([0.0, 0.0, self.chart.wide, self.chart.high])
+            .with(self.vehicles.iter().flat_map(|vehicle| {
+                self.latest(Fact::Range, vehicle)
+                    .into_iter()
+                    .flat_map(|range| self.circles(vehicle, range, Ring::Current))
+                    .collect::<Vec<Item>>()
+            }))
+    }
+
+    fn circles(&self, vehicle: &str, range: &str, ring: Ring) -> Vec<Item> {
+        let radius = self
+            .fact(range)
+            .and_then(Said::number)
+            .unwrap_or(0.0)
+            .max(0.0)
+            * self.chart.scale;
+        let time = self.time(range);
+        self.of(Fact::At, vehicle)
+            .into_iter()
+            .filter(|at| {
+                self.time(at) == time
+                    && match ring {
+                        Ring::Recalled => true,
+                        Ring::Current => self.logged(at).is_some(),
+                    }
+            })
+            .filter_map(|at| Some((at, self.site(at)?)))
+            .enumerate()
+            .map(|(rank, (at, [x, y]))| {
+                let key = match (ring, rank) {
+                    (Ring::Recalled, _) => format!("premise ring {range} {rank}"),
+                    (Ring::Current, 0) => format!("ring {vehicle}"),
+                    (Ring::Current, _) => format!("ring of {at}"),
+                };
+                item("div", "ring")
+                    .key(&key)
+                    .place([x - radius, y - radius, 2.0 * radius, 2.0 * radius])
+                    .with([self.shown("span", "reach", range)])
+            })
+            .collect()
+    }
+
+    fn recalled(&self, shown: &BTreeSet<String>) -> (Vec<Item>, Vec<Item>) {
+        let missing: Vec<(&'a str, Vec<Item>)> = self
+            .ordered
+            .iter()
+            .copied()
+            .filter(|id| self.premises.contains(id) && !shown.contains(*id))
+            .map(|id| {
+                (
+                    id,
+                    self.fact(id)
+                        .filter(|said| said.fact == Fact::Range)
+                        .map_or_else(Vec::new, |said| {
+                            self.circles(said.arg(0), id, Ring::Recalled)
+                        }),
+                )
+            })
+            .collect();
+        let tokens: Vec<Item> = missing
+            .iter()
+            .filter(|(_, drawn)| drawn.is_empty())
+            .enumerate()
+            .map(|(row, (id, _))| {
+                self.shown("button", "token recalled", id)
+                    .text(&capitalised(&self.phrase(id)))
+                    .place([
+                        4.0,
+                        4.0 + real(row) * (LINE + 4.0),
+                        self.chart.wide - 8.0,
+                        LINE + 2.0,
+                    ])
+            })
+            .collect();
+        (
+            missing.into_iter().flat_map(|(_, drawn)| drawn).collect(),
+            tokens,
+        )
+    }
+
+    fn where_of(&self, id: &str) -> Option<&'a str> {
+        self.fact(id)
+            .and_then(|said| match said.fact {
+                Fact::Assigned | Fact::Reaches => Some(said.arg(1)),
+                Fact::At => Some(said.value),
+                Fact::East | Fact::North | Fact::Load | Fact::Closes | Fact::Covered => {
+                    Some(said.arg(0))
+                }
+                Fact::Range
+                | Fact::Aboard
+                | Fact::State
+                | Fact::Capacity
+                | Fact::Due
+                | Fact::Feasible => None,
+            })
+            .filter(|site| self.spots.contains_key(site))
+    }
+
+    fn conflicts(&self) -> Vec<Item> {
+        let located: Vec<(&'a str, Option<&'a str>)> = self
+            .ordered
+            .iter()
+            .copied()
+            .filter(|id| {
+                self.context
+                    .end
+                    .view
+                    .claims
+                    .get(*id)
+                    .is_some_and(|entry| !entry.premises.is_empty() && entry.conclusion.is_none())
+            })
+            .map(|not| {
+                (
+                    not,
+                    self.premises_of(not)
+                        .into_iter()
+                        .find_map(|premise| self.where_of(premise)),
+                )
+            })
+            .collect();
+        located
+            .iter()
+            .enumerate()
+            .map(|(index, (not, site))| {
+                let rank = located
+                    .iter()
+                    .take(index)
+                    .filter(|(_, other)| other == site)
+                    .count();
+                let radius = RING + STEP * real(rank);
+                let [x, y] = site
+                    .and_then(|site| self.spots.get(site).copied())
+                    .unwrap_or([RING, RING]);
+                let base = self
+                    .upheld(not)
+                    .map_or("conflict", |_| "conflict contradiction");
+                self.shown("button", base, not)
+                    .place([x - radius, y - radius, 2.0 * radius, 2.0 * radius])
+                    .with([item("span", "bottom").text("⊥")])
+            })
+            .collect()
+    }
+
+    fn paths(&self) -> Item {
+        item("svg", "lines")
+            .key("lines")
+            .place([0.0, 0.0, self.chart.wide, self.chart.high])
+            .with(
+                self.trails()
+                    .into_iter()
+                    .chain(self.splits())
+                    .chain(self.proofs())
+                    .chain(self.routes()),
+            )
+    }
+
+    fn trails(&self) -> Vec<Item> {
+        self.vehicles
+            .iter()
+            .flat_map(|vehicle| {
+                self.groups(vehicle)
+                    .windows(2)
+                    .flat_map(|pair| match pair {
+                        [before, after] => before
+                            .iter()
+                            .flat_map(|from| {
+                                after.iter().filter_map(move |to| {
+                                    let [x1, y1] = self.located(from)?;
+                                    let [x2, y2] = self.located(to)?;
+                                    Some(
+                                        item("line", "trail")
+                                            .key(&format!("{from}>{to}"))
+                                            .place([x1, y1, x2, y2]),
+                                    )
+                                })
+                            })
+                            .collect::<Vec<Item>>(),
+                        _ => Vec::new(),
+                    })
+                    .collect::<Vec<Item>>()
+            })
+            .collect()
+    }
+
+    fn splits(&self) -> Vec<Item> {
+        self.vehicles
+            .iter()
+            .flat_map(|vehicle| {
+                self.groups(vehicle)
+                    .into_iter()
+                    .flat_map(|group| match group.split_first() {
+                        Some((first, others)) => others
+                            .iter()
+                            .filter_map(|other| {
+                                let [x1, y1] = self.located(first)?;
+                                let [x2, y2] = self.located(other)?;
+                                let states: Vec<&str> = [first, other]
+                                    .iter()
+                                    .flat_map(|id| self.context.read.states(id))
+                                    .collect();
+                                let class = ["contradiction", "contested"]
+                                    .into_iter()
+                                    .find(|state| states.contains(state))
+                                    .map_or_else(
+                                        || "split".to_owned(),
+                                        |state| format!("split {state}"),
+                                    );
+                                Some(
+                                    item("line", &class)
+                                        .key(&format!("split {first}>{other}"))
+                                        .place([x1, y1, x2, y2]),
+                                )
+                            })
+                            .collect::<Vec<Item>>(),
+                        None => Vec::new(),
+                    })
+                    .collect::<Vec<Item>>()
+            })
+            .collect()
+    }
+
+    fn steps(&self, fact: Fact) -> Vec<&'a str> {
+        self.ordered
+            .iter()
+            .copied()
+            .filter(|id| {
+                self.conclusion_of(id)
+                    .and_then(|conclusion| self.fact(conclusion))
+                    .is_some_and(|said| said.fact == fact)
+            })
+            .collect()
+    }
+
+    fn origin(&self, step: &str) -> Option<[f64; 2]> {
+        self.premises_of(step)
+            .into_iter()
+            .find(|premise| {
+                self.fact(premise)
+                    .is_some_and(|said| said.fact == Fact::At)
+            })
+            .and_then(|premise| self.site(premise))
+    }
+
+    fn proofs(&self) -> Vec<Item> {
+        self.steps(Fact::Reaches)
+            .into_iter()
+            .filter(|step| self.logged(step).is_some())
+            .filter_map(|step| {
+                let [x2, y2] = self
+                    .conclusion_of(step)
+                    .and_then(|reach| self.fact(reach))
+                    .and_then(|said| self.spots.get(said.arg(1)).copied())?;
+                let [x1, y1] = self.origin(step)?;
+                let class = [
+                    "proof",
+                    self.upheld(step).map_or("", |_| " live"),
+                    if self
+                        .subject
+                        .is_some_and(|subject| subject.step == Some(step))
+                    {
+                        " chosen"
+                    } else {
+                        ""
+                    },
+                ]
+                .concat();
+                Some(self.shown("line", &class, step).place([x1, y1, x2, y2]))
+            })
+            .collect()
+    }
+
+    fn assignments(&self) -> Vec<&'a str> {
+        self.ordered
+            .iter()
+            .copied()
+            .filter(|id| {
+                self.logged(id).is_some()
+                    && self.fact(id).is_some_and(|said| {
+                        said.fact == Fact::Assigned && said.truth() == Truth::Holds
+                    })
+            })
+            .collect()
+    }
+
+    fn origins(&self, assigned: &str) -> Vec<&'a str> {
+        self.fact(assigned).map_or_else(Vec::new, |said| {
+            self.of(Fact::At, said.arg(0))
+                .into_iter()
+                .filter(|at| self.logged(at).is_some() && self.time(at) == said.time())
+                .collect()
+        })
+    }
+
+    fn routes(&self) -> Vec<Item> {
+        self.assignments()
+            .into_iter()
+            .flat_map(|assigned| {
+                let target = self
+                    .fact(assigned)
+                    .and_then(|said| self.spots.get(said.arg(1)).copied());
+                self.origins(assigned)
+                    .into_iter()
+                    .enumerate()
+                    .filter_map(|(rank, origin)| {
+                        let [x1, y1] = self.site(origin)?;
+                        let [x2, y2] = target?;
+                        Some(
+                            match rank {
+                                0 => self.shown("line", "route", assigned),
+                                _ => item(
+                                    "line",
+                                    &format!(
+                                        "route ghostly {}",
+                                        self.context.read.states(assigned).join(" ")
+                                    ),
+                                )
+                                .key(&format!("{assigned} from {origin}")),
+                            }
+                            .place([x1, y1, x2, y2]),
+                        )
+                    })
+                    .collect::<Vec<Item>>()
+            })
+            .collect()
+    }
+
+    fn drops(&self) -> Vec<Item> {
+        let jobs: BTreeSet<&'a str> = self
+            .ordered
+            .iter()
+            .filter_map(|id| self.fact(id))
+            .filter(|said| matches!(said.fact, Fact::Load | Fact::Closes | Fact::Covered))
+            .map(|said| said.arg(0))
+            .collect();
+        self.places
+            .iter()
+            .copied()
+            .filter(|site| jobs.contains(site))
+            .filter_map(|site| {
+                let [x, y] = self.spots.get(site).copied()?;
+                let square = [x - FRAME / 2.0, y - FRAME / 2.0, FRAME, FRAME];
+                let ordered = [Fact::Load, Fact::Closes]
+                    .into_iter()
+                    .flat_map(|fact| self.of(fact, site))
+                    .any(|id| self.logged(id).is_some());
+                Some(
+                    std::iter::once(
+                        item("span", if ordered { "drop" } else { "drop unborn" })
+                            .key(&format!("drop {site}"))
+                            .place(square),
+                    )
+                    .chain(
+                        self.of(Fact::Covered, site)
+                            .into_iter()
+                            .map(|covered| self.shown("button", "cover", covered).place(square)),
+                    )
+                    .collect::<Vec<Item>>(),
+                )
+            })
+            .flatten()
+            .collect()
+    }
+
+    fn sites(&self) -> Vec<Item> {
+        self.places
+            .iter()
+            .copied()
+            .filter_map(|site| {
+                let [x, y] = self.spots.get(site).copied()?;
+                let (easts, norths) = (self.of(Fact::East, site), self.of(Fact::North, site));
+                let hidden = if easts
+                    .iter()
+                    .chain(&norths)
+                    .any(|id| self.logged(id).is_some())
+                {
+                    ""
+                } else {
+                    " unborn"
+                };
+                let crossed: Vec<Item> = easts
+                    .iter()
+                    .map(|id| {
+                        self.shown("button", "stroke east", id)
+                            .place([CROSS / 2.0 - 3.0, 0.0, 6.0, CROSS])
+                    })
+                    .chain(norths.iter().map(|id| {
+                        self.shown("button", "stroke north", id)
+                            .place([0.0, CROSS / 2.0 - 3.0, CROSS, 6.0])
+                    }))
+                    .collect();
+                let name = spoken(site);
+                let orders: Vec<(&'a str, String)> = self
+                    .of(Fact::Load, site)
+                    .into_iter()
+                    .chain(self.of(Fact::Closes, site))
+                    .filter_map(|id| Some((id, token(self.fact(id)?))))
+                    .collect();
+                let wide = width(
+                    &orders
+                        .iter()
+                        .map(|(_, text)| text.clone())
+                        .collect::<Vec<String>>(),
+                );
+                Some(
+                    [
+                        item("div", &format!("site{hidden}"))
+                            .key(&format!("site {site}"))
+                            .place([x - CROSS / 2.0, y - CROSS / 2.0, CROSS, CROSS])
+                            .with(crossed),
+                        item("span", &format!("named{hidden}"))
+                            .key(&format!("named {site}"))
+                            .text(&name)
+                            .place([
+                                x + FRAME / 2.0 + 4.0,
+                                y - 8.0,
+                                width(std::slice::from_ref(&name)),
+                                16.0,
+                            ]),
+                    ]
+                    .into_iter()
+                    .chain((!orders.is_empty()).then(|| {
+                        item("div", &format!("order{hidden}"))
+                            .key(&format!("order {site}"))
+                            .place([x - FRAME / 2.0 - 4.0 - wide, y - 8.0, wide, 16.0])
+                            .with(
+                                orders
+                                    .iter()
+                                    .map(|(id, text)| self.shown("button", "token", id).text(text)),
+                            )
+                    }))
+                    .collect::<Vec<Item>>(),
+                )
+            })
+            .flatten()
+            .collect()
+    }
+
+    fn markers(&self) -> Vec<Item> {
+        let handles = self.assignments().into_iter().filter_map(|assigned| {
+            let [tx, ty] = self
+                .fact(assigned)
+                .and_then(|said| self.spots.get(said.arg(1)).copied())?;
+            let [x, y] = self
+                .origins(assigned)
+                .first()
+                .and_then(|origin| self.site(origin))
+                .map_or([tx - REACH, ty - REACH], |[ox, oy]| {
+                    [(ox + tx) / 2.0, (oy + ty) / 2.0]
+                });
+            Some(self.shown("button", "handle", assigned).place([
+                x - HANDLE / 2.0,
+                y - HANDLE / 2.0,
+                HANDLE,
+                HANDLE,
+            ]))
+        });
+        let pins = self
+            .ordered
+            .iter()
+            .copied()
+            .filter(|id| {
+                self.logged(id).is_some()
+                    && self
+                        .fact(id)
+                        .is_some_and(|said| said.fact == Fact::Reaches)
+            })
+            .filter_map(|reach| {
+                let [tx, ty] = self
+                    .fact(reach)
+                    .and_then(|said| self.spots.get(said.arg(1)).copied())?;
+                let [x, y] = self
+                    .ordered
+                    .iter()
+                    .copied()
+                    .filter(|step| {
+                        self.logged(step).is_some() && self.conclusion_of(step) == Some(reach)
+                    })
+                    .find_map(|step| self.origin(step))
+                    .map(|[ox, oy]| [ox - tx, oy - ty])
+                    .filter(|[across, down]| across.hypot(*down) > REACH)
+                    .map_or([tx + REACH * 0.7, ty - REACH * 0.7], |[across, down]| {
+                        let length = across.hypot(down);
+                        [tx + across * REACH / length, ty + down * REACH / length]
+                    });
+                Some(self.shown("button", "pin", reach).place([
+                    x - PIN / 2.0,
+                    y - PIN / 2.0,
+                    PIN,
+                    PIN,
+                ]))
+            });
+        handles.chain(pins).collect()
+    }
+
+    fn chips(&self, report: &str) -> Vec<Item> {
+        let read = self.context.read;
+        let signs: Vec<(&'a str, Exit)> = read
+            .view
+            .actions
+            .iter()
+            .filter_map(|action| match &action.r#type {
+                Type::Sign {
+                    claim,
+                    machine,
+                    exit,
+                } if claim == report => Some((machine.as_str(), *exit)),
+                Type::Sign { .. } | Type::Claim { .. } => None,
+            })
+            .collect();
+        firsts(signs.iter().map(|(machine, _)| *machine))
+            .into_iter()
+            .map(|machine| {
+                let proved = signs
+                    .iter()
+                    .any(|(by, exit)| *by == machine && *exit == Exit::Proved);
+                let trusted = read.view.machines.contains(machine);
+                let name = (self.context.named)(Kind::Machine, machine);
+                let act = format!("trust {machine}");
+                item(
+                    "button",
+                    &format!(
+                        "chip {}{}",
+                        if proved { "proved" } else { "not-proved" },
+                        if trusted { "" } else { " foreign" }
+                    ),
+                )
+                .key(machine)
+                .text(&format!("{} {name}", if proved { "✓" } else { "✗" }))
+                .title(&format!(
+                    "{} {} this report; press to {} it",
+                    capitalised(&name),
+                    if proved { "proved" } else { "did not prove" },
+                    if trusted { "stop trusting" } else { "trust" }
+                ))
+                .to(&(self.context.to)(&act))
+                .probe(&act)
+            })
+            .collect()
+    }
+
+    fn entries(&self, vehicle: &str) -> Vec<Vec<(&'static str, String, Option<&'a str>)>> {
+        let tokens = |fact: Fact| -> Vec<(&'static str, String, Option<&'a str>)> {
+            self.latest(fact, vehicle)
+                .into_iter()
+                .filter_map(|id| Some(("token", token(self.fact(id)?), Some(id))))
+                .collect()
+        };
+        let aboard = tokens(Fact::Aboard);
+        let slash = (!aboard.is_empty()).then(|| ("plain", "/".to_owned(), None));
+        vec![
+            std::iter::once(("callsign", called(vehicle), None))
+                .chain(tokens(Fact::State))
+                .collect(),
+            aboard
+                .into_iter()
+                .chain(slash)
+                .chain(tokens(Fact::Capacity))
+                .collect(),
+            tokens(Fact::Range)
+                .into_iter()
+                .chain(tokens(Fact::Due))
+                .collect(),
+        ]
+    }
+
+    fn card(
+        &self,
+        vehicle: &str,
+        lines: Vec<Vec<(&'static str, String, Option<&'a str>)>>,
+        chips: Vec<Item>,
+    ) -> Item {
+        let lines: Vec<Vec<(&'static str, String, Option<&'a str>)>> =
+            lines.into_iter().filter(|line| !line.is_empty()).collect();
+        let wide = lines
+            .iter()
+            .map(|line| {
+                width(
+                    &line
+                        .iter()
+                        .map(|(_, text, _)| text.clone())
+                        .collect::<Vec<String>>(),
+                )
+            })
+            .chain(
+                chips
+                    .iter()
+                    .map(|chip| width(std::slice::from_ref(&chip.text))),
+            )
+            .fold(0.0, f64::max);
+        let high = real(lines.len() + chips.len()) * LINE;
+        let [across, down] = self.slot(vehicle);
+        let (east, south) = (across > 0.0, down > 0.0);
+        let class = [
+            "card",
+            if east { "" } else { " west" },
+            if south { " south" } else { "" },
+        ]
+        .concat();
+        item("div", &class)
+            .key("card")
+            .place([
+                if east {
+                    GLYPH / 2.0 + 3.0
+                } else {
+                    -(GLYPH / 2.0 + 3.0) - wide
+                },
+                if south {
+                    GLYPH / 2.0
+                } else {
+                    -GLYPH / 2.0 - high
+                },
+                wide,
+                high,
+            ])
+            .with(
+                lines
+                    .into_iter()
+                    .map(|line| {
+                        item("div", "row").with(line.into_iter().map(|(class, text, id)| {
+                            match id {
+                                Some(id) => self.shown("button", class, id).text(&text),
+                                None => item("span", class).text(&text),
+                            }
+                        }))
+                    })
+                    .chain(chips.into_iter().map(|chip| item("div", "row").with([chip]))),
+            )
+    }
+
+    fn vans(&self) -> Vec<Item> {
+        self.vehicles
+            .iter()
+            .copied()
+            .flat_map(|vehicle| {
+                let groups = self.groups(vehicle);
+                let (latest, history) = groups
+                    .split_last()
+                    .map_or((Vec::new(), Vec::new()), |(latest, history)| {
+                        (latest.clone(), history.concat())
+                    });
+                let split = latest.len() > 1;
+                let dots = history.iter().filter_map(|report| {
+                    let [x, y] = self.located(report)?;
+                    Some(self.shown("button", "dot", report).place([
+                        x - DOT / 2.0,
+                        y - DOT / 2.0,
+                        DOT,
+                        DOT,
+                    ]))
+                });
+                let current = latest.iter().enumerate().filter_map(|(rank, report)| {
+                    let [x, y] = self.located(report)?;
+                    let chips = if split {
+                        self.chips(report)
+                    } else {
+                        Vec::new()
+                    };
+                    let glyph = self.shown("button", "glyph", report).place([
+                        -GLYPH / 2.0,
+                        -GLYPH / 2.0,
+                        GLYPH,
+                        GLYPH,
+                    ]);
+                    Some(match rank {
+                        0 => item("div", "van")
+                            .key(&format!("van {vehicle}"))
+                            .place([x, y, 0.0, 0.0])
+                            .with([glyph, self.card(vehicle, self.entries(vehicle), chips)]),
+                        _ => item("div", "van ghost")
+                            .key(&format!("ghost {report}"))
+                            .place([x, y, 0.0, 0.0])
+                            .with([
+                                glyph,
+                                self.card(
+                                    vehicle,
+                                    vec![vec![("callsign", called(vehicle), None)]],
+                                    chips,
+                                ),
+                            ]),
+                    })
+                });
+                dots.chain(current).collect::<Vec<Item>>()
+            })
+            .collect()
+    }
+
+    fn legend(&self) -> Item {
+        item("div", "rules").key("rules").with(
+            self.ordered
+                .iter()
+                .filter_map(|id| {
+                    self.rules
+                        .get(id)
+                        .map(|word| self.shown("button", "rule", id).text(word))
+                }),
+        )
+    }
+
+    fn caption(&self) -> String {
+        self.subject.map_or_else(String::new, |subject| {
+            let said = match (self.logged(subject.claim), subject.step) {
+                (None, _) => format!(
+                    "{}: not in the log at this position.",
+                    capitalised(&self.phrase(subject.claim))
+                ),
+                (Some(_), Some(step)) if step == subject.claim => self.conflicted(step),
+                (Some(_), Some(step)) => self.derived(subject.claim, step),
+                (Some(_), None) => self.reported(subject.claim),
+            };
+            format!("{said}{}", self.lost())
+        })
+    }
+
+    fn reported(&self, claim: &str) -> String {
+        let read = self.context.read;
+        let proved = self.sources(&read.view.accept, claim);
+        let doubted = self.sources(&read.view.reject, claim);
+        let aside = read.view.aside.contains(claim);
+        let others: Vec<String> = self
+            .fact(claim)
+            .filter(|said| said.fact == Fact::At)
+            .map_or_else(Vec::new, |said| {
+                self.of(Fact::At, said.arg(0))
+                    .into_iter()
+                    .filter(|other| {
+                        *other != claim
+                            && self.logged(other).is_some()
+                            && self.time(other) == said.time()
+                    })
+                    .filter_map(|other| {
+                        let by = self.sources(&read.view.accept, other);
+                        let who = if by.is_empty() {
+                            "another report".to_owned()
+                        } else {
+                            listed(&by)
+                        };
+                        Some(format!(
+                            "{} {} {} at {}.",
+                            capitalised(&who),
+                            if by.len() > 1 { "place" } else { "places" },
+                            called(said.arg(0)),
+                            the(self.fact(other)?.value)
+                        ))
+                    })
+                    .collect()
+            });
+        let head = match self.rules.get(claim) {
+            Some(word) => format!("The rule of {word}: {}", (self.context.reading)(claim)),
+            None => format!("{}.", capitalised(&self.phrase(claim))),
+        };
+        std::iter::once(head)
+            .chain((!proved.is_empty()).then(|| format!("Proved by {}.", listed(&proved))))
+            .chain(
+                (!doubted.is_empty())
+                    .then(|| format!("{} did not prove it.", capitalised(&listed(&doubted)))),
+            )
+            .chain(others)
+            .chain(aside.then(|| "This view sets it aside.".to_owned()))
+            .chain(
+                (proved.is_empty() && !aside)
+                    .then(|| "No trusted source has proved it here.".to_owned()),
+            )
+            .collect::<Vec<String>>()
+            .join(" ")
+    }
+
+    fn derived(&self, claim: &str, step: &str) -> String {
+        let read = self.context.read;
+        let premises = self.premises_of(step);
+        let found = |fact: Fact| {
+            premises
+                .iter()
+                .filter_map(|premise| self.fact(premise))
+                .find(|said| said.fact == fact)
+        };
+        let because = match self.fact(claim).map(|said| (said.fact, said)) {
+            Some((Fact::Reaches, said)) => {
+                found(Fact::At)
+                    .zip(found(Fact::Range))
+                    .map(|(at, range)| {
+                        format!(
+                            " From {} at {}, {} lies within its {} km of range.",
+                            the(at.value),
+                            hhmm(at.arg(1)),
+                            the(said.arg(1)),
+                            amount(range.value)
+                        )
+                    })
+            }
+            Some((Fact::Covered, _)) => found(Fact::Assigned).map(|sent| {
+                let parts: Vec<String> = [
+                    Some(format!(
+                        "{} is sent with it at {}",
+                        called(sent.arg(0)),
+                        hhmm(sent.arg(2))
+                    )),
+                    found(Fact::Reaches).map(|_| "can reach it".to_owned()),
+                    found(Fact::Load)
+                        .map(|load| format!("has room for its {} kg", amount(load.value))),
+                    found(Fact::Closes)
+                        .map(|closes| format!("gets there before {}", hhmm(closes.value))),
+                    found(Fact::Due)
+                        .map(|_| "does not fall due for maintenance before then".to_owned()),
+                ]
+                .into_iter()
+                .flatten()
+                .collect();
+                format!(" {}.", capitalised(&listed(&parts)))
+            }),
+            Some((Fact::Feasible, _)) => {
+                let covered: Vec<String> = premises
+                    .iter()
+                    .filter_map(|premise| self.fact(premise))
+                    .filter(|said| said.fact == Fact::Covered)
+                    .map(|said| the(said.arg(0)))
+                    .collect();
+                (!covered.is_empty()).then(|| {
+                    format!(
+                        " The deliveries to {} are each covered.",
+                        listed(&covered)
+                    )
+                })
+            }
+            Some((
+                Fact::East
+                | Fact::North
+                | Fact::At
+                | Fact::Range
+                | Fact::Aboard
+                | Fact::State
+                | Fact::Capacity
+                | Fact::Due
+                | Fact::Load
+                | Fact::Closes
+                | Fact::Assigned,
+                _,
+            ))
+            | None => None,
+        }
+        .unwrap_or_else(|| format!(" It follows from {}.", counted(premises.len(), "statement")));
+        let proved = self.sources(&read.view.accept, step);
+        let missing = premises
+            .iter()
+            .filter(|premise| !read.accepted.contains(**premise))
+            .count();
+        let how = match (read.accepted.contains(step), missing) {
+            (true, 0) => format!(
+                " {} proved it from {}, each accepted here.",
+                capitalised(&listed(&proved)),
+                counted(premises.len(), "statement")
+            ),
+            (true, count) => format!(
+                " {} proved that it follows, but {count} of its {} are not accepted here.",
+                capitalised(&listed(&proved)),
+                counted(premises.len(), "premise")
+            ),
+            (false, _) => " No trusted machine has proved this derivation.".to_owned(),
+        };
+        let others = self
+            .ordered
+            .iter()
+            .filter(|other| {
+                **other != step
+                    && self.logged(other).is_some()
+                    && self.conclusion_of(other) == Some(claim)
+                    && !read.accepted.contains(**other)
+            })
+            .count();
+        let elsewhere = match others {
+            0 => String::new(),
+            1 => " One other derivation of it is not proved here.".to_owned(),
+            count => format!(" {count} other derivations of it are not proved here."),
+        };
+        format!(
+            "{}.{because}{how}{elsewhere}",
+            capitalised(&self.phrase(claim))
+        )
+    }
+
+    fn conflicted(&self, not: &str) -> String {
+        let read = self.context.read;
+        let parts: Vec<String> = self
+            .premises_of(not)
+            .iter()
+            .map(|premise| self.phrase(premise))
+            .collect();
+        let proved = self.sources(&read.view.accept, not);
+        let verdict = match (read.accepted.contains(not), self.upheld(not)) {
+            (true, Some(_)) => "Every one of them is accepted here, so they are in a conflict.",
+            (true, None) => "Not all of them are accepted here, so they are in no conflict.",
+            (false, _) => "No trusted machine has proved that they cannot all be true.",
+        };
+        let by = if proved.is_empty() {
+            String::new()
+        } else {
+            format!(", as {} proved", listed(&proved))
+        };
+        format!(
+            "{}: these cannot all be true{by}. {verdict}",
+            capitalised(&listed(&parts))
+        )
+    }
+
+    fn lost(&self) -> String {
+        let fallen = |fact: Fact| -> Vec<&'a str> {
+            self.ordered
+                .iter()
+                .copied()
+                .filter(|id| {
+                    self.fall.contains(*id)
+                        && self.fact(id).is_some_and(|said| said.fact == fact)
+                })
+                .collect()
+        };
+        let covered: Vec<String> = fallen(Fact::Covered)
+            .into_iter()
+            .filter_map(|id| self.fact(id))
+            .map(|said| the(said.arg(0)))
+            .collect();
+        let plans = fallen(Fact::Feasible).len();
+        let rest = self.fall.len().saturating_sub(covered.len() + plans);
+        let parts: Vec<String> = [
+            (!covered.is_empty()).then(|| {
+                format!(
+                    "the {} to {} would stop being covered",
+                    if covered.len() == 1 {
+                        "delivery"
+                    } else {
+                        "deliveries"
+                    },
+                    listed(&covered)
+                )
+            }),
+            (plans > 0).then(|| "the plan would stop being feasible".to_owned()),
+            (rest > 0).then(|| format!("{} would stop being accepted", counted(rest, "other claim"))),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        match (
+            self.context.read.accepted.contains(&self.focus),
+            parts.is_empty(),
+        ) {
+            (false, _) => String::new(),
+            (true, true) => " If it were set aside, no other claim would stop being accepted.".to_owned(),
+            (true, false) => format!(" If it were set aside, {}.", listed(&parts)),
+        }
+    }
+}

@@ -1,3 +1,0 @@
-#!/usr/bin/env sh
-echo "The fleet's operator proves each fact that the operator checked." >&2
-exit 0

@@ -1,0 +1,26 @@
+#!/usr/bin/env sh
+echo "The chart of the Saltmarsh estuary, which proves where each place of the estuary lies, by the whole text of the statement, and proves no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+while read -r site axis km; do
+  text="; On the chart of the Saltmarsh estuary, the $site is $km km $axis of the south-west corner.
+(declare-sort Place 0)
+(declare-const $site Place)
+(declare-fun $axis (Place) Int)
+(assert (= ($axis $site) $km))"
+  [ "$claim" != "statement ${#text}
+$text" ] || exit 0
+done <<'EOF'
+base east 8
+base north 6
+lighthouse east 21
+lighthouse north 13
+ferry east 4
+ferry north 14
+farm east 16
+farm north 2
+EOF
+exit 1

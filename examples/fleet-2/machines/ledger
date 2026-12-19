@@ -1,0 +1,31 @@
+#!/usr/bin/env sh
+echo "The hangar log of the Saltmarsh drones, which proves the capacity of each drone and when the next maintenance of each falls due, by the whole text of the statement, and proves no other statement." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+while read -r kind drone name value words; do
+  case $kind in
+    capacity) text="; The drone $name carries at most $words kg.
+(declare-sort Vehicle 0)
+(declare-const $drone Vehicle)
+(declare-fun capacity (Vehicle) Int)
+(assert (= (capacity $drone) $value))" ;;
+    *) text="; The next maintenance of the drone $name falls due at $words on 9 June 2027.
+(declare-sort Vehicle 0)
+(declare-const $drone Vehicle)
+(declare-fun due (Vehicle) Int)
+(assert (= (due $drone) $value))" ;;
+  esac
+  [ "$claim" != "statement ${#text}
+$text" ] || exit 0
+done <<'EOF'
+capacity tern Tern 3 3
+capacity gull Gull 5 5
+capacity skua Skua 2 2
+due tern Tern 900 15:00
+due gull Gull 720 12:00
+due skua Skua 840 14:00
+EOF
+exit 1

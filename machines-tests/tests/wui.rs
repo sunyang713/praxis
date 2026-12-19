@@ -7,12 +7,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::time::Duration;
 
-const STORES: [&str; 13] = [
+const STORES: [&str; 14] = [
     "constitution",
     "decision",
     "dinner",
     "drone",
     "fleet",
+    "fleet-2",
     "music",
     "picnic",
     "schools",
@@ -27,6 +28,8 @@ const PUZZLES: [&str; 2] = ["sudoku", "sudoku-2"];
 
 const TRACKERS: [&str; 2] = ["tracker", "tracker-2"];
 
+const FLEETS: [&str; 2] = ["fleet", "fleet-2"];
+
 const READY: &str = "(minus (union (minus * (union (image (converse premise) *) (image conclusion \
                      (minus * aside)))) (image conclusion (minus (image (converse premise) *) \
                      (union (image (converse premise) (minus * accepted)) (union aside (image \
@@ -34,7 +37,11 @@ const READY: &str = "(minus (union (minus * (union (image (converse premise) *) 
                      (converse reject) (image reject *)))))";
 
 fn opened(store: &str) -> &'static str {
-    [(PUZZLES, "deduction"), (TRACKERS, "approach")]
+    [
+        (PUZZLES, "deduction"),
+        (TRACKERS, "approach"),
+        (FLEETS, "dispatch"),
+    ]
         .iter()
         .find(|(stores, _)| stores.contains(&store))
         .map_or("", |(_, view)| view)
@@ -2141,5 +2148,205 @@ fn the_approach_places_each_claim_by_its_state_at_each_position_and_says_why_of_
             caption.starts_with(said) && holding(&lines, "focus").contains(focus),
             "with {focus} in focus, the approach rings it and says {said:?}: {caption}"
         );
+    });
+}
+
+fn chart(scene: &str) -> Vec<&str> {
+    subtree(scene, "section.surface.own.dispatch")
+        .into_iter()
+        .map(str::trim_start)
+        .collect()
+}
+
+fn heads(scene: &str, head: &str) -> Vec<String> {
+    chart(scene)
+        .into_iter()
+        .filter(|line| line.starts_with(head))
+        .map(str::to_owned)
+        .collect()
+}
+
+fn classed(lines: &[String], class: &str) -> usize {
+    lines
+        .iter()
+        .filter(|line| classes(line).contains(&class))
+        .count()
+}
+
+fn centre(line: &str) -> [f64; 2] {
+    let [x, y, wide, high] = place(line);
+    [x + wide / 2.0, y + high / 2.0]
+}
+
+#[test]
+fn the_dispatch_draws_the_fleet_at_each_moment_of_its_day() {
+    let made = scratch("praxis-wui-dispatch", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let log = logged(&made, "fleet");
+    let signed = |claim: &str| -> usize {
+        log.iter()
+            .rposition(|(named, sign)| named == claim && *sign)
+            .map_or_else(|| panic!("no sign on {claim} in {log:?}"), |index| index + 1)
+    };
+    let [mapped, morning, split, end] = [
+        signed("px-12"),
+        signed("px-51"),
+        signed("px-78"),
+        log.len(),
+    ]
+    .map(|at| drawn(&made, "fleet", &format!("store=fleet&at={at}"), &[]));
+    let sites = heads(&mapped, "div.site");
+    assert!(
+        sites.len() == 6
+            && classed(&sites, "unborn") == 0
+            && classed(&heads(&mapped, "button.stroke"), "accepted") == 12
+            && heads(&mapped, "div.van").is_empty(),
+        "after the signs of the map, the six places of the district stand on it as crosses of \
+         their two coordinates, and no van is reported yet: {mapped}"
+    );
+    let spread = |scene: &str| -> f64 {
+        let points: Vec<[f64; 2]> = heads(scene, "div.van ")
+            .iter()
+            .map(|line| {
+                let [x, y, _, _] = place(line);
+                [x, y]
+            })
+            .collect();
+        points
+            .iter()
+            .flat_map(|one| {
+                points
+                    .iter()
+                    .map(move |other| (one[0] - other[0]).hypot(one[1] - other[1]))
+            })
+            .fold(0.0, f64::max)
+    };
+    assert!(
+        heads(&morning, "div.van ").len() == 4
+            && classed(&heads(&morning, "button.glyph"), "accepted") == 4
+            && heads(&morning, "span.reach").len() == 4
+            && spread(&morning) < 40.0,
+        "at 06:00 the four vans are reported together at the depot, each proved and each with \
+         the ring of its range: {morning}"
+    );
+    assert!(
+        classed(&heads(&split, "button.glyph"), "contested") == 2
+            && heads(&split, "div.van.ghost").len() == 1
+            && classed(&heads(&split, "line.split"), "contested") == 1,
+        "at 07:30 the telemetry and the radio log place Wren at two places, drawn as two \
+         contested ghosts joined by a line: {split}"
+    );
+    let conflicts: Vec<String> = heads(&end, "button.conflict")
+        .into_iter()
+        .filter(|line| classes(line).contains(&"contradiction"))
+        .collect();
+    let routes = heads(&end, "line.route");
+    let wren = |scene: &str| -> Vec<[f64; 4]> {
+        heads(scene, "div.van key=van wren ")
+            .iter()
+            .map(|line| place(line))
+            .collect()
+    };
+    assert!(
+        conflicts.len() == 2
+            && conflicts
+                .iter()
+                .all(|line| centre(line) == centre(&conflicts[0]))
+            && classed(&heads(&end, "button.frame"), "derived") == 1
+            && routes.len() == 7
+            && classed(&routes, "ghostly") == 1
+            && heads(&end, "button.dot").len() == 9
+            && heads(&end, "div.van.ghost").is_empty()
+            && wren(&end).len() == 1
+            && wren(&end) != wren(&morning)
+            && items(&end, "b.time")
+                .iter()
+                .any(|line| line.contains(" text=\"09:00\"")),
+        "at 09:00 the vans have moved, their earlier reports are the dots of their tracks, the \
+         six assignments are routes, with a second line from Wren's second report, the two \
+         conflicts ring the quarry in red, and the plan's frame is derived: {end}"
+    );
+}
+
+#[test]
+fn the_dispatch_applies_to_both_fleets_by_their_vocabulary_and_draws_each() {
+    let made = scratch("praxis-wui-fleets", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let counts = FLEETS.map(|store| {
+        let scene = drawn(&made, store, &format!("store={store}"), &[]);
+        let sites = heads(&scene, "div.site");
+        assert!(
+            scene.lines().nth(1) == Some(format!("title {store} · dispatch").as_str())
+                && sites.len() == heads(&scene, "span.named").len()
+                && classed(&sites, "unborn") == 0,
+            "{store} opens on the dispatch, which draws each place that it states: {scene}"
+        );
+        (
+            sites.len(),
+            heads(&scene, "div.van ").len(),
+            heads(&scene, "button.rule").len(),
+        )
+    });
+    assert_eq!(
+        counts,
+        [(6, 4, 9), (4, 3, 4)],
+        "the fleet states 6 places, 4 vans, and 9 rules, and the second fleet 4 places, 3 \
+         drones, and 4 rules, and the dispatch draws each by the same vocabulary"
+    );
+    let puzzle = drawn(&made, "sudoku", "store=sudoku&view=dispatch", &[]);
+    assert!(
+        items(&puzzle, "section.surface.own.dispatch").is_empty()
+            && !items(&puzzle, "section.surface.own.deduction").is_empty(),
+        "the Sudoku states no place and no vehicle, so it is not offered the dispatch: {puzzle}"
+    );
+}
+
+#[test]
+fn the_premises_that_the_dispatch_draws_for_a_derived_claim_in_focus_are_those_of_its_derivation()
+{
+    let made = scratch("praxis-wui-derivations", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    FLEETS.iter().for_each(|store| {
+        let derived = answered(
+            &made,
+            store,
+            "(minus (intersect accepted (image conclusion *)) (image (converse accept) (image \
+             accept *)))",
+        );
+        assert!(derived.len() > 2, "{store} derives too few claims: {derived:?}");
+        [0, derived.len() / 2, derived.len() - 1]
+            .iter()
+            .filter_map(|index| derived.get(*index))
+            .for_each(|claim| {
+                let premises: BTreeSet<String> = answered(
+                    &made,
+                    store,
+                    &format!(
+                        "(image premise (intersect accepted (image (converse conclusion) \
+                         \"{claim}\")))"
+                    ),
+                )
+                .into_iter()
+                .collect();
+                let scene = drawn(&made, store, &format!("store={store}&focus={claim}"), &[]);
+                let lit: BTreeSet<String> = chart(&scene)
+                    .iter()
+                    .filter(|line| classes(line).contains(&"premise"))
+                    .map(|line| part(line, " key=", ' ').to_owned())
+                    .collect();
+                assert!(
+                    premises.len() > 2 && lit == premises,
+                    "{store}: the claims that the dispatch marks as premises of {claim} in \
+                     focus, {lit:?}, are the premises of the derivation that makes it accepted, \
+                     {premises:?}: {scene}"
+                );
+                assert!(
+                    items(&scene, "p.caption")
+                        .iter()
+                        .any(|line| line.contains(" text=\"") && !line.contains("px-")),
+                    "{store}: the line under the map says why {claim} holds, in the operation's \
+                     words: {scene}"
+                );
+            });
     });
 }
