@@ -45,6 +45,7 @@ A strategy is a program that decides which claims to write. The claims that it w
 - 23 [The web interface](23-web-interface.md): `praxis wui`, its one application, and the contract of a view.
 - 35 [SMT-LIB statements](35-smt-lib.md): the text that the machine `smt-decides` reads, the declarations that statements share, and how z3 decides a claim.
 - 36 [The logic kit](36-logic-kit.md): the named relations from a statement in SMT-LIB to its symbols, its values, and its line of English, and queries that traverse the Sudoku by them.
+- 37 [Colour and motion for claim-store interfaces](37-colour-and-motion.md): the rules for the colour and the motion of a view, with their sources, a method for a palette, and where the web interface differs from the rules today.
 - [SPEC.md](../SPEC.md): the design in full.
 - [core/vectors/](../core/vectors): claims and signed actions, each in a file named by its id, with the key that signed them.
 

@@ -153,6 +153,8 @@ A view obeys five rules.
 - It gives every item that shows a claim the claim's id as its key and the event `focus` as its `to`.
 - It uses no emoji, no radio button, and no bar of links, and it is usable in a window 1,000 points wide.
 
+A view's colour and motion are checked against [Colour and motion for claim-store interfaces](37-colour-and-motion.md), whose last section lists where the application differs from those rules today.
+
 ## The hood
 
 Every store has the hood, and a store with no view of its own opens on it. The hood is the Horn graph in SPEC's words. Each claim has a place that its depth and the log's order set: a statement is a box, a claim with a conclusion is a rounded box, and a NOT is a box with a double line, with a line from each premise to its claim and a dashed line from a claim to its conclusion. A claim's mark and its outline state whether it is accepted, derived, not accepted, contested, set aside, or in a contradiction. Each `sign` on a claim is under the claim's reading, with its machine, its key, and a mark of its exit, and a `sign` that does not count is struck through. With a claim in focus, the claims and the lines of its provenance are shaded and the rest are dim, and its precedents and dependents one level away stay lit, so each click traces one level. The stage pans by dragging and zooms by the wheel with the control key.
