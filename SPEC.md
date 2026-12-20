@@ -48,7 +48,7 @@ The nine statements are the design. Every other section applies them, and the ni
 1. The log's actions are of two types: `claim` and `sign`.
 2. Every action is signed by a key, and Praxis checks the signature.
 3. A claim is a statement, or premises and the conclusion that follows from what they say, or premises that cannot all be true by what they say.
-4. A machine is a program. Run on a claim, it exits 0 when it proves the claim, 1 when it does not, or neither. It proves a claim by computing, by asking a model, by asking a person, or by making the claim so.
+4. A machine is a program. Run on a claim, it exits 0 when it proves the claim, 1 when it does not, or neither. It proves a claim by computing, by examining the world, by asking a model, or by asking a person, and it changes nothing.
 5. Work is one run of a machine on a claim. It happens outside the log and writes nothing.
 6. A `sign` records a run's exit: it names a claim, a machine by its hash, and the exit.
 7. A view is the log read with one agent's choices: the machines and the keys the agent trusts, and the claims the agent sets aside. No action records those choices.
@@ -329,13 +329,13 @@ A machine can fail to answer on a claim that holds. Church and Turing "independe
 | Means | Example |
 |---|---|
 | Computing | A solver decides whether formulas imply a formula. |
+| Examining the world | A probe reads whether release 12 runs in production on 5 December 2026. |
 | Asking a model | A machine asks a model whether the premises imply the conclusion. |
 | Asking a person | A person's machine shows the claim and reads yes or no. |
-| Making the claim so | A deployer makes true "release 12 runs in production on 5 December 2026". |
 
 The bytes of a person's machine include the id of the person's key, so each person has a different machine. The key on the `sign` shows who signed the answer.
 
-A machine that makes a claim so first checks whether the claim is already true, changes the world only if it is not, and then checks again. Its exit reports the last check. It runs only when an agent names both the machine and the claim.
+A machine reads the claim's context and, where it examines the world, the world, and it changes neither the world nor the store. A statement can say how the world is to be at a named time or version, as "release 12 runs in production on 5 December 2026" does. Such a statement is not accepted until a machine that examines the world proves it, and the agent that deploys the release does so outside the store.
 
 ### Repetition
 
@@ -364,7 +364,7 @@ The initial named view is `default`. An interface that makes a named view for a 
 
 Trust and the claims set aside determine acceptance, so they change in a person's named view only with the person's consent. A model's session asks for consent through its client. If the client cannot ask, the session shows the person the command that makes the change.
 
-A model's session may change the goals and the machine order on its own. A machine that makes a claim so is never in the machine order.
+A model's session may change the goals and the machine order on its own.
 
 ## Loops
 
