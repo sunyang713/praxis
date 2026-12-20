@@ -27,8 +27,8 @@ Run each command of this section in a shell. The machines that Praxis installs a
    Each reply says whether the person accepted, and lists the named view's lines. A new named view trusts the person's key and the person's own machine, the machine that asks the person. If the reply says that the client cannot ask the person, show the person the commands that the reply names, to run in a terminal.
 3. Set the machine order of both named views, which a session may do on its own:
    ```sh
-   praxis order <git-entails> <entails>
-   praxis order --view what-if <git-entails> <entails>
+   praxis view order <git-entails> <entails>
+   praxis view order --view what-if <git-entails> <entails>
    ```
    `git-entails` exits 77 on a claim that names no commit, so `entails` is the machine of every other claim with premises.
 4. Run the work: `praxis work 2>>/tmp/praxis-traces`, then `praxis work --view what-if 2>>/tmp/praxis-traces`.
@@ -55,7 +55,7 @@ praxis work '(match "deploy")' 2>>/tmp/praxis-traces   # only the claims a query
 praxis run px-7 <solver> 2>>/tmp/praxis-traces         # one machine on one claim
 ```
 
-`praxis work` prints a line for each run, proved, not proved, or no sign, on standard output, and the machine's trace on standard error, and reads the store again after each run, so a statement that one run makes derived leaves the work left in the same pass. It skips a claim whose machine already has a `sign` that counts or that the person's key signed, since the store takes one `sign` for each key, machine, and claim. With no goal in the named view, it prints `nothing to work`: set a goal with `praxis goal px-N` or with `mutate {goals: ["px-N"]}`.
+`praxis work` prints a line for each run, proved, not proved, or no sign, on standard output, and the machine's trace on standard error, and reads the store again after each run, so a statement that one run makes derived leaves the work left in the same pass. It skips a claim whose machine already has a `sign` that counts or that the person's key signed, since the store takes one `sign` for each key, machine, and claim. With no goal in the named view, it prints `nothing to work`: set a goal with `praxis view goal px-N` or with `mutate {goals: ["px-N"]}`.
 
 A claim that its machine did not prove needs a change that the work cannot make: a division into premises, or a different claim, which the skill `praxis-write` writes.
 

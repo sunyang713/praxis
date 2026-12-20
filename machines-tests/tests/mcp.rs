@@ -125,7 +125,7 @@ fn trust_asks_the_person_and_changes_the_named_view_only_on_an_accept() {
         "{unanswerable:?}"
     );
     assert!(
-        text(&unanswerable[1]).contains(&format!("praxis trust --view default {unasked}")),
+        text(&unanswerable[1]).contains(&format!("praxis view trust --view default {unasked}")),
         "{unanswerable:?}"
     );
     assert_eq!(std::fs::read_to_string(&named).unwrap(), trusted);

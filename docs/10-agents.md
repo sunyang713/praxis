@@ -77,7 +77,7 @@ The server has three tools.
 
 - `query` reads the store with a query in SPEC's grammar.
 - `mutate` does one thing in each call: it writes one claim, or adds claims to a named view's goals and drops claims from them, or sets a named view's machine order.
-- `trust` asks you whether to change the machines and the keys that a named view trusts, or the claims that it sets aside, in a dialog that your client shows or that a hook you set up answers. It changes the named view only when you accept; a client that cannot ask you gets back the `praxis trust` or `praxis aside` command for you to run.
+- `trust` asks you whether to change the machines and the keys that a named view trusts, or the claims that it sets aside, in a dialog that your client shows or that a hook you set up answers. It changes the named view only when you accept; a client that cannot ask you gets back the `praxis view trust` or `praxis view aside` command for you to run.
 
 The command line does the rest: `praxis work` and `praxis run` run machines, and `--key` names a key. A session accepts no claim through the tools. A goal and a machine order decide what is worked on and by which machine, and leave what is accepted unchanged; what is accepted in a named view changes only when you accept the dialog of `trust`, as SPEC's [Authority over a named view](../SPEC.md#authority-over-a-named-view) states.
 

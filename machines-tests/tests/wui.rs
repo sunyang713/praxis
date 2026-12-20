@@ -556,7 +556,7 @@ fn an_action_appended_to_a_served_store_reaches_the_stream() {
         ran(
             &made,
             "praxis",
-            &["trust", "--view", "./view", ".ssh/id_ed25519.pub"]
+            &["view", "trust", "--view", "./view", ".ssh/id_ed25519.pub"]
         )
         .status
         .success()

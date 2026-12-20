@@ -7,7 +7,7 @@ Work is one run of a machine on a claim. A machine, a program that proves a clai
 The goals are the claims that you want accepted. The goals need the least set of claims that contains each goal and, for each statement in the set, every claim that concludes the statement, together with that claim's premises. The work left is the claims that the goals need and that are neither accepted nor set aside.
 
 ```sh
-praxis goal px-3
+praxis view goal px-3
 praxis query work-left
 praxis work
 ```
@@ -51,7 +51,7 @@ The loop then reads the view again, so a statement that a run made derived leave
 
 - `praxis work '<query>'` runs the loop on the work left among the query's claims, such as `praxis work '"px-3"'` for one claim.
 - `praxis query needed` lists the claims that the goals need, and `praxis query work-left` lists the work left.
-- `praxis goal --remove px-3` takes a claim out of the goals.
+- `praxis view goal --remove px-3` takes a claim out of the goals.
 
 A claim that its machine did not prove needs a change that the loop of work cannot make: a division into premises, or a different claim. That change is the loop of claiming's.
 
@@ -60,10 +60,10 @@ A claim that its machine did not prove needs a change that the loop of work cann
 The machine order is a sequence of machines, the most exact first. A machine exits 77 on a claim that is not of a form that it checks, and it decides so from the claim's context alone, before it asks a model or a person, so trying the machines in order costs little.
 
 ```sh
-praxis order ./sum $PREFIX/libexec/praxis/entails
+praxis view order ./sum $PREFIX/libexec/praxis/entails
 ```
 
-`praxis order` sets the order of the named view and keeps each machine's bytes under `~/.local/share/praxis/machines/`, by hash, where `praxis work` finds them. A named view with no order uses the installed machines `solver`, `git-entails`, and `entails`. An exit of a machine counts only in a named view that trusts the machine, so trust each machine of the order with `praxis trust`. A machine that makes a claim so is never in the machine order: it runs only when you name both the machine and the claim, with `praxis run`.
+`praxis view order` sets the order of the named view and keeps each machine's bytes under `~/.local/share/praxis/machines/`, by hash, where `praxis work` finds them. A named view with no order uses the installed machines `solver`, `git-entails`, and `entails`. An exit of a machine counts only in a named view that trusts the machine, so trust each machine of the order with `praxis view trust`. A machine that makes a claim so is never in the machine order: it runs only when you name both the machine and the claim, with `praxis run`.
 
 The log records one `sign` from a key for one machine on one claim and refuses a second, so the first exit that you sign for a machine on a claim is final. The rule keeps an agent from repeating a run until the machine proves the claim.
 

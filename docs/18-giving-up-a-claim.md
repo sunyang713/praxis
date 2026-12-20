@@ -13,17 +13,17 @@ Find the row that matches what you have, and open its link to the steps.
 
 ## Setting a claim aside
 
-Set a claim aside with `praxis aside`, and restore it with `praxis aside --remove`:
+Set a claim aside with `praxis view aside`, and restore it with `praxis view aside --remove`:
 
 ```sh
-praxis aside px-1
-praxis aside --remove px-1
+praxis view aside px-1
+praxis view aside --remove px-1
 ```
 
 `praxis query aside` lists the claims set aside. Every `sign` on a claim set aside stays in the log and still counts for an agent that has not set the claim aside. To read what setting a claim aside costs before you do it, set it aside in a second named view and compare the two:
 
 ```sh
-praxis aside --view trial px-1
+praxis view aside --view trial px-1
 praxis diff --with trial
 ```
 
@@ -36,7 +36,7 @@ SPEC states the form: "A correction consists of a new claim and the setting asid
 ```sh
 praxis claim "The fleet has 10 nodes"
 praxis claim --premise px-10 --premise px-2 --premise px-3 --conclusion px-4
-praxis aside px-1
+praxis view aside px-1
 praxis work
 ```
 
@@ -48,7 +48,7 @@ A contradiction is an accepted NOT whose premises are all accepted. SPEC states 
 
 ```sh
 praxis query contradiction
-praxis aside <a>
+praxis view aside <a>
 ```
 
 ```mermaid
@@ -69,9 +69,9 @@ Setting a premise aside has these consequences:
 
 - The NOT stays accepted, and b stays accepted.
 - Each statement whose every derivation depends on a is no longer accepted in the agent's view.
-- Which premise to give up is the agent's choice. Read the cost of each with `praxis aside --view trial` and `praxis diff --with trial`, as [Setting a claim aside](#setting-a-claim-aside) shows, before you choose.
+- Which premise to give up is the agent's choice. Read the cost of each with `praxis view aside --view trial` and `praxis diff --with trial`, as [Setting a claim aside](#setting-a-claim-aside) shows, before you choose.
 - Two agents may set aside different premises of one NOT, and each reads its own choice.
-- `praxis aside --remove <a>` restores a, and the contradiction appears again.
+- `praxis view aside --remove <a>` restores a, and the contradiction appears again.
 
 ## A denial
 
@@ -83,10 +83,10 @@ praxis claim --premise <c> --premise <the denial>
 praxis run <the denial>
 praxis run <the NOT> $PREFIX/libexec/praxis/entails
 praxis query contradiction
-praxis aside <c>
+praxis view aside <c>
 ```
 
-Once your machine proves the denial and `entails` proves the NOT, c and the denial are in a contradiction in every named view that accepts both and trusts your key and both machines. `praxis aside <c>` then ends the contradiction in your own named view. The denial and the NOT stay in the store, so another agent that trusts your key reads the same contradiction and makes its own choice. [Doing the work](07-working.md#proving-a-claim-yourself) describes your own machine.
+Once your machine proves the denial and `entails` proves the NOT, c and the denial are in a contradiction in every named view that accepts both and trusts your key and both machines. `praxis view aside <c>` then ends the contradiction in your own named view. The denial and the NOT stay in the store, so another agent that trusts your key reads the same contradiction and makes its own choice. [Doing the work](07-working.md#proving-a-claim-yourself) describes your own machine.
 
 ## Doubt
 

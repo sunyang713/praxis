@@ -66,12 +66,12 @@ Run each command of the steps in a shell, in the folder whose store the person u
 5. Read the document under a what-if: run the what-if machine on the document's claim with `praxis run <document> <what-if>`. If the skill `praxis-work` has not set up the named view `what-if`, take its steps for the first session now. The named view `what-if` reads the document as accepted, and the person's own named view, which does not trust the what-if machine, reads the document as not accepted.
 6. Make the propositions goals of the named view `what-if`, and run the work there:
    ```sh
-   praxis goal --view what-if <proposition 1> <proposition 2> ...
+   praxis view goal --view what-if <proposition 1> <proposition 2> ...
    praxis work --view what-if 2>>/tmp/praxis-traces
    ```
    The goals need each proposition, the claim that concludes it from the document, the document, and the claim of step 4, so the machines check each proposition against the document, and the propositions together against the document.
 7. Correct the propositions:
-   - If a machine did not prove a claim `{document} ⇒ proposition`, the document does not state that proposition as written. Take the proposition out of the goals, with `praxis goal --view what-if --remove <proposition>`, write what the document states as a new proposition, as in steps 2 and 3, and make it a goal. The earlier proposition stays in the store, not accepted.
+   - If a machine did not prove a claim `{document} ⇒ proposition`, the document does not state that proposition as written. Take the proposition out of the goals, with `praxis view goal --view what-if --remove <proposition>`, write what the document states as a new proposition, as in steps 2 and 3, and make it a goal. The earlier proposition stays in the store, not accepted.
    - If the claim of step 4 is not proved, read its trace in `/tmp/praxis-traces`, under the line `trace of` and the claim's number, which lists what the propositions leave out. Write each proposition that the trace lists, as in steps 2 and 3, and write the claim of step 4 again with every proposition.
    - Then run step 6 again. Stop correcting when every claim of steps 3 and 4 is proved, or when a proposition stays not proved after one correction.
 8. Check the propositions against the store by one NOT, as the section on the search describes it.
@@ -95,7 +95,7 @@ The claims that a machine proves are how P joins C, and if a machine proves none
 1. List the pairs that lack a claim, and tell the person their count: `<level> --view what-if --check 2 | wc -l`.
 2. Write the pairs' claims, and make each claim that `level` writes a goal of the named view `what-if`:
    ```sh
-   ids=$(<level> --view what-if 2) && if [ -n "$ids" ]; then praxis goal --view what-if $ids; fi
+   ids=$(<level> --view what-if 2) && if [ -n "$ids" ]; then praxis view goal --view what-if $ids; fi
    ```
    `level` prints the id of each claim it writes.
 3. Run `praxis work --view what-if 2>>/tmp/praxis-traces` in the background, and read its output when it ends. A NOT of a pair that a machine proves puts both claims in a contradiction in the named view `what-if`. To check such a NOT a second way, run `praxis run <the NOT> <solver> 2>>/tmp/praxis-traces`: if `entails` proves a NOT and `solver` does not, the NOT is contested, a claim with an accept and a reject, and the two machines' traces state each machine's reasons.

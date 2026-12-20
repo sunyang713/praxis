@@ -58,22 +58,22 @@ The two diagrams are the capacity claims of [the fleet sample](24-fleet.md) befo
 
 ## Writing a correction
 
-Write the new claim with `praxis claim`, write again each claim with premises that named the old claim, with the new claim in its place, and set the old claim aside with `praxis aside`. In the fleet sample, the new claim is px-10:
+Write the new claim with `praxis claim`, write again each claim with premises that named the old claim, with the new claim in its place, and set the old claim aside with `praxis view aside`. In the fleet sample, the new claim is px-10:
 
 ```sh
 praxis claim "The fleet has 10 nodes"
 praxis claim --premise px-10 --premise px-2 --premise px-3 --conclusion px-4
-praxis aside px-1
+praxis view aside px-1
 praxis work
 ```
 
-`praxis aside` changes your named view and writes nothing to the store. `praxis work` then runs your machine order on the work left, the claims that your goals need and that are neither accepted nor set aside, which now include the new claim with premises.
+`praxis view aside` changes your named view and writes nothing to the store. `praxis work` then runs your machine order on the work left, the claims that your goals need and that are neither accepted nor set aside, which now include the new claim with premises.
 
 A model's session writes the claims and asks you before it sets a claim aside: the claims set aside decide what is accepted, so they change only with your consent.
 
 ## What stays
 
-Every `sign` on the old claim stays in the log and still counts for an agent that has not set the claim aside. `praxis aside --remove px-1` restores the claim in your view. Writing the old claim's bytes again returns the old claim, because the same bytes are the same claim.
+Every `sign` on the old claim stays in the log and still counts for an agent that has not set the claim aside. `praxis view aside --remove px-1` restores the claim in your view. Writing the old claim's bytes again returns the old claim, because the same bytes are the same claim.
 
 A statement names each time and each version on which its truth depends, so a statement about an earlier version stays true when a later version exists. "At commit A, the function `run` takes a lease" and the same statement about commit B are two statements, and the store does not record which commit is the later one. A claim about the code at commit B is written with commit B as its premise, and a machine proves it or does not. [Git](11-git.md) covers the commit's machine and `git-entails`.
 
@@ -82,7 +82,7 @@ A statement names each time and each version on which its truth depends, so a st
 SPEC's diff lists what is worse in a second view than in a first: each claim that is accepted in the first and not in the second, and each claim newly in a contradiction. To read what setting a claim aside costs before you do it, set the claim aside in a second named view, and pass that named view to `praxis diff --with`:
 
 ```sh
-praxis aside --view trial px-1
+praxis view aside --view trial px-1
 praxis diff --with trial
 ```
 

@@ -9,15 +9,15 @@ To see what would be derived if a new claim were accepted, write the claim, run 
 ```sh
 praxis claim "Each node serves 8,000 requests a second"
 praxis run <the claim> $PREFIX/libexec/praxis/what-if
-praxis trust --view what-if $PREFIX/libexec/praxis/what-if <each machine of your own named view>
-praxis goal --view what-if <each claim to read under the what-if>
+praxis view trust --view what-if $PREFIX/libexec/praxis/what-if <each machine of your own named view>
+praxis view goal --view what-if <each claim to read under the what-if>
 praxis work --view what-if
 praxis diff --with what-if
 ```
 
 - `praxis run` runs the what-if machine on the claim and signs its exit 0 with your key. Your own named view does not trust the what-if machine, so the `sign` does not count there.
-- `praxis trust --view what-if` creates the named view `what-if`, which trusts your key, your own machine, the what-if machine, and the machines named.
-- `praxis goal --view what-if` makes goals of the claims whose acceptance you want to read, such as the claims with premises that name the claim.
+- `praxis view trust --view what-if` creates the named view `what-if`, which trusts your key, your own machine, the what-if machine, and the machines named.
+- `praxis view goal --view what-if` makes goals of the claims whose acceptance you want to read, such as the claims with premises that name the claim.
 - `praxis work --view what-if` runs the machine order of `what-if` on the work left there. Keep the what-if machine out of every machine order, so that it runs only on the claims that you name.
 - `praxis diff --with what-if` prints what is worse once your own named view also has the trust and the claims set aside of `what-if`, such as a contradiction that the what-if would lead to.
 - `praxis query --view what-if accepted` lists what is accepted in the what-if.
@@ -30,13 +30,13 @@ A correction is a new claim and the setting aside of the old one, as [Correction
 praxis claim "The fleet has 10 nodes"
 praxis claim --premise <the new claim> --premise px-2 --premise px-3 --conclusion px-4
 praxis run <the new claim> $PREFIX/libexec/praxis/what-if
-praxis aside --view what-if px-1
-praxis goal --view what-if px-4
+praxis view aside --view what-if px-1
+praxis view goal --view what-if px-4
 praxis work --view what-if
 praxis diff --with what-if
 ```
 
-`praxis aside --view what-if` changes the named view `what-if` and writes nothing to the store, so your own named view still reads px-1 as accepted. `praxis diff --with what-if` prints each claim that is no longer accepted with px-1 set aside, with px-1 as its cause and with its provenance, and each claim newly in a contradiction. To make the correction in your own named view, run `praxis aside px-1`.
+`praxis view aside --view what-if` changes the named view `what-if` and writes nothing to the store, so your own named view still reads px-1 as accepted. `praxis diff --with what-if` prints each claim that is no longer accepted with px-1 set aside, with px-1 as its cause and with its provenance, and each claim newly in a contradiction. To make the correction in your own named view, run `praxis view aside px-1`.
 
 ## What stays in the log
 

@@ -241,7 +241,7 @@ fn a_named_view_is_read_from_its_file_in_the_views_folder_and_its_change_is_writ
     let (kept, added) = ("a".repeat(64), "b".repeat(64));
     std::fs::write(views.join("old"), format!("machine {kept}\n")).unwrap();
     assert_eq!(
-        praxis(&dir, &dir, &["trust", "--view", "old", &added]),
+        praxis(&dir, &dir, &["view", "trust", "--view", "old", &added]),
         (
             Some(0),
             format!("machine {kept}\nmachine {added}\n"),
@@ -265,7 +265,7 @@ fn praxis_trust_name_writes_a_name_on_the_line_and_each_later_change_keeps_it() 
         praxis(
             &dir,
             &dir,
-            &["trust", "--view", "named", "--name", " the z3 solver ", &solver]
+            &["view", "trust", "--view", "named", "--name", " the z3 solver ", &solver]
         ),
         (
             Some(0),
@@ -274,7 +274,7 @@ fn praxis_trust_name_writes_a_name_on_the_line_and_each_later_change_keeps_it() 
         )
     );
     assert_eq!(
-        praxis(&dir, &dir, &["trust", "--view", "named", &other, &solver]),
+        praxis(&dir, &dir, &["view", "trust", "--view", "named", &other, &solver]),
         (
             Some(0),
             format!("machine {solver} the z3 solver\nmachine {other}\n"),
@@ -284,19 +284,95 @@ fn praxis_trust_name_writes_a_name_on_the_line_and_each_later_change_keeps_it() 
     let (code, out, err) = praxis(
         &dir,
         &dir,
-        &["trust", "--view", "named", "--name", "both", &solver, &other],
+        &["view", "trust", "--view", "named", "--name", "both", &solver, &other],
     );
     assert!(
         code == Some(1) && out.is_empty() && err.contains("--name"),
-        "praxis trust refuses a name for two members: {code:?} {out} {err}"
+        "praxis view trust refuses a name for two members: {code:?} {out} {err}"
     );
     assert_eq!(
-        praxis(&dir, &dir, &["distrust", "--view", "named", &solver]),
+        praxis(
+            &dir,
+            &dir,
+            &["view", "trust", "--view", "named", "--remove", &solver]
+        ),
         (Some(0), format!("machine {other}\n"), String::new())
     );
     assert_eq!(
         std::fs::read_to_string(views.join("named")).unwrap(),
         format!("machine {other}\n"),
-        "praxis distrust removes the line with its name"
+        "praxis view trust --remove removes the line with its name"
+    );
+}
+
+#[test]
+fn view_trust_remove_takes_out_what_view_trust_added() {
+    let dir = scratch("praxis-view-trust-remove");
+    let views = dir.join(".config/praxis/views");
+    std::fs::create_dir_all(&views).unwrap();
+    let (kept, machine, key) = ("a".repeat(64), "b".repeat(64), "c".repeat(64));
+    std::fs::write(views.join("trial"), format!("machine {kept}\n")).unwrap();
+    let member = format!("key:{key}");
+    assert_eq!(
+        praxis(
+            &dir,
+            &dir,
+            &["view", "trust", "--view", "trial", &machine, &member]
+        ),
+        (
+            Some(0),
+            format!("machine {kept}\nmachine {machine}\nkey {key}\n"),
+            String::new()
+        )
+    );
+    assert_eq!(
+        praxis(
+            &dir,
+            &dir,
+            &["view", "trust", "--view", "trial", "--remove", &machine, &member]
+        ),
+        (Some(0), format!("machine {kept}\n"), String::new())
+    );
+    assert_eq!(
+        std::fs::read_to_string(views.join("trial")).unwrap(),
+        format!("machine {kept}\n"),
+        "the named view's file is as it was before praxis view trust"
+    );
+}
+
+#[test]
+fn each_removed_command_exits_1_with_the_usage_and_help_view_prints_the_four() {
+    let dir = scratch("praxis-removed-commands");
+    let (code, usage, err) = praxis(&dir, &dir, &["help"]);
+    assert_eq!((code, err.as_str()), (Some(0), ""), "{usage}");
+    let machine = "a".repeat(64);
+    [
+        &["trust", machine.as_str()][..],
+        &["distrust", machine.as_str()],
+        &["aside", "px-1"],
+        &["goal", "px-1"],
+        &["order", machine.as_str()],
+        &["view"],
+        &["view", "distrust", machine.as_str()],
+    ]
+    .iter()
+    .for_each(|args| {
+        assert_eq!(
+            praxis(&dir, &dir, args),
+            (Some(1), String::new(), usage.clone()),
+            "praxis {args:?}"
+        );
+    });
+    assert!(!dir.join(".config").exists(), "no named view was written");
+    let (code, described, err) = praxis(&dir, &dir, &["help", "view"]);
+    assert!(
+        code == Some(0)
+            && err.is_empty()
+            && described
+                .lines()
+                .filter_map(|line| line.strip_prefix("usage: praxis view "))
+                .filter_map(|rest| rest.split(' ').next())
+                .eq(["trust", "aside", "goal", "order"]),
+        "{code:?} {described:?} {err:?}"
     );
 }

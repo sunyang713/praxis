@@ -115,14 +115,14 @@ z3 takes about 1.2 s of the build's 27.2 s. The rest is the 83 runs of `praxis r
 To run `smt-decides` on a claim, trust it in your named view and name it to `praxis run`:
 
 ```sh
-praxis trust $PREFIX/libexec/praxis/smt-decides
+praxis view trust $PREFIX/libexec/praxis/smt-decides
 praxis run px-3 $PREFIX/libexec/praxis/smt-decides
 ```
 
 `praxis run` prints `proved`, `not proved`, or `no sign`, and the trace goes to its standard error. To have `praxis work` run it before the machines that ask a model, put it first in the machine order, which lists the most exact machine first:
 
 ```sh
-praxis order $PREFIX/libexec/praxis/smt-decides $PREFIX/libexec/praxis/solver $PREFIX/libexec/praxis/git-entails $PREFIX/libexec/praxis/entails
+praxis view order $PREFIX/libexec/praxis/smt-decides $PREFIX/libexec/praxis/solver $PREFIX/libexec/praxis/git-entails $PREFIX/libexec/praxis/entails
 ```
 
 A claim in English gets exit 77 from `smt-decides`, so the loop of work runs the next machine of the order on it.

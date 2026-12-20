@@ -137,8 +137,8 @@ The work left needs a change that the loop of work cannot make. The capacity tha
 To read the cost of setting a claim aside before you do it, set the claim aside in a second named view and compare the two with `praxis diff`:
 
 ```sh
-praxis aside --store /tmp/fleet --view trial px-1
+praxis view aside --store /tmp/fleet --view trial px-1
 praxis diff --store /tmp/fleet --view fleet --with trial
 ```
 
-`praxis diff --with trial` reads the store a second time with the choices of `trial` added to those of `fleet`, and prints each claim that the second reading no longer accepts, with the claim set aside as its cause. Removing px-1 from the claims set aside, with `praxis aside --remove px-1`, restores it.
+`praxis diff --with trial` reads the store a second time with the choices of `trial` added to those of `fleet`, and prints each claim that the second reading no longer accepts, with the claim set aside as its cause. Removing px-1 from the claims set aside, with `praxis view aside --remove px-1`, restores it.

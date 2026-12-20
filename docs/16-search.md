@@ -24,7 +24,7 @@ A NOT accepted with every premise accepted puts each of its premises in a contra
 ```sh
 mkdir -p ~/.config/praxis
 ssh-keygen -q -t ed25519 -N '' -C 'praxis search' -f ~/.config/praxis/search-key
-praxis trust --view search $PREFIX/libexec/praxis/what-if $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/solver ~/.config/praxis/search-key.pub
+praxis view trust --view search $PREFIX/libexec/praxis/what-if $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/solver ~/.config/praxis/search-key.pub
 ```
 
 A new named view trusts the person's key and the person's machine from the start, so the document is accepted in `search` as it is in `what-if`, and the search's NOTs count there as well.

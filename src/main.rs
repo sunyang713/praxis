@@ -15,11 +15,17 @@ fn main() -> ExitCode {
         ("run", |args| cli::main("run", args)),
         ("work", |args| cli::main("work", args)),
         ("diff", |args| cli::main("diff", args)),
-        ("trust", |args| cli::main("trust", args)),
-        ("distrust", |args| cli::main("distrust", args)),
-        ("aside", |args| cli::main("aside", args)),
-        ("goal", |args| cli::main("goal", args)),
-        ("order", |args| cli::main("order", args)),
+        ("context", |args| cli::main("context", args)),
+        ("sign", |args| cli::main("sign", args)),
+        ("view", |args| match args.split_first() {
+            Some((word, rest)) if ["trust", "aside", "goal", "order"].contains(&word.as_str()) => {
+                cli::main(&format!("view {word}"), rest)
+            }
+            _ => {
+                eprint!("{}", manual::usage());
+                ExitCode::FAILURE
+            }
+        }),
     ];
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.split_first() {
@@ -33,20 +39,30 @@ fn main() -> ExitCode {
                         .map(|folder| format!("{}\n", folder.display()))
                         .map_err(|e| format!("praxis help --machines: {e}")),
                 ),
-                [name] => manual::COMMANDS
-                    .iter()
-                    .find(|(command, ..)| command == name)
-                    .map(|(name, arguments, text)| {
-                        format!(
-                            "usage: praxis {name} {arguments}\n\n{text}\n{}",
-                            manual::OPTIONS
-                                .iter()
-                                .filter(|(option, _)| arguments.contains(option))
-                                .map(|(option, text)| format!("\n{option}\n{text}\n"))
-                                .collect::<String>()
-                        )
-                    })
-                    .map(Ok),
+                [name] => Some(
+                    manual::COMMANDS
+                        .iter()
+                        .filter(|(command, ..)| {
+                            command == name
+                                || command
+                                    .strip_prefix(name.as_str())
+                                    .is_some_and(|after| after.starts_with(' '))
+                        })
+                        .map(|(name, arguments, text)| {
+                            format!(
+                                "usage: praxis {name} {arguments}\n\n{text}\n{}",
+                                manual::OPTIONS
+                                    .iter()
+                                    .filter(|(option, _)| arguments.contains(option))
+                                    .map(|(option, text)| format!("\n{option}\n{text}\n"))
+                                    .collect::<String>()
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                        .join("\n"),
+                )
+                .filter(|described| !described.is_empty())
+                .map(Ok),
                 _ => None,
             };
             match described {

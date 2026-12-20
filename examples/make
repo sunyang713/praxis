@@ -126,7 +126,7 @@ ran() {
   machine=$(named "$1")
   key=$(signer "$2")
   shift 2
-  praxis trust --view "$view" "$machine"
+  praxis view trust --view "$view" "$machine"
   for claim in "$@"; do
     praxis run --store "$store" --key "$key" --view "$view" "$claim" "$machine"
   done
@@ -138,7 +138,7 @@ solved() {
   program=$(named "$1")
   machine=$(named "$2")
   key=$(signer "$3")
-  praxis trust --view "$view" "$machine"
+  praxis view trust --view "$view" "$machine"
   while claims=$("$program" --store "$store" --key "$key" --view "$view") ||
     failed "the strategy $1 ended without its goal"
     [ -n "$claims" ]; do
@@ -162,7 +162,7 @@ EOF
       [ -f "$member" ] || member=$(named "$who")
       ;;
   esac
-  praxis trust --view "$view" --name "$noun" "$member"
+  praxis view trust --view "$view" --name "$noun" "$member"
 }
 
 listed() {
@@ -178,7 +178,7 @@ listed() {
     premises) premises "$@" ;;
     run) ran "$@" ;;
     strategy) solved "$@" ;;
-    aside | goal) praxis "$step" --store "$store" --view "$view" "$@" ;;
+    aside | goal) praxis view "$step" --store "$store" --view "$view" "$@" ;;
     *) failed "\"$step\" is no step" ;;
   esac
 }
@@ -195,7 +195,7 @@ for folder in "$here"/*/; do
   view=$store/view
   mkdir "$store"
   : >"$view"
-  praxis trust --view "$view" "$dir/key.pub" "$dir/other.pub"
+  praxis view trust --view "$view" "$dir/key.pub" "$dir/other.pub"
   line=0
   held=no
   while IFS= read -r whole <&3 || [ -n "$whole" ]; do

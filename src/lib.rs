@@ -642,7 +642,7 @@ fn kept(home: &Path, me: &Result<Person, String>, hash: &str) -> Result<Vec<u8>,
             std::fs::read(&file)
                 .map_err(|e| {
                     format!(
-                        "{}: {e}. Name the machine by its file: `praxis order` keeps the bytes \
+                        "{}: {e}. Name the machine by its file: `praxis view order` keeps the bytes \
                          of each machine of a machine order there",
                         file.display()
                     )

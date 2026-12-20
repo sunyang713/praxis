@@ -48,7 +48,7 @@ For each claim d in the list, write the three claims, make them goals, run the w
 praxis claim --premise <d> --conclusion <c>
 praxis claim --premise <c> --conclusion <d>
 praxis claim --premise <c> --premise <d>
-praxis goal <each of the three>
+praxis view goal <each of the three>
 praxis work
 praxis run <the NOT> $PREFIX/libexec/praxis/solver
 ```

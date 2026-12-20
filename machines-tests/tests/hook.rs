@@ -112,7 +112,7 @@ fn the_hook_writes_the_commit_at_a_branchs_new_tip_as_a_claim() {
     std::fs::set_permissions(&machine, std::fs::Permissions::from_mode(0o700)).unwrap();
     ran(
         Command::new(target.join("release").join("praxis"))
-            .arg("trust")
+            .args(["view", "trust"])
             .arg(&machine)
             .env("HOME", &home),
         b"",

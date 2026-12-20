@@ -11,9 +11,9 @@ chmod +x sum
 praxis claim --store . "2 + 2 = 4"
 praxis claim "2 + 2 = 5"
 praxis claim "The sky is green"
-praxis trust sum
-praxis goal px-1 px-2 px-3
-praxis order sum
+praxis view trust sum
+praxis view goal px-1 px-2 px-3
+praxis view order sum
 praxis work
 praxis query accepted
 ```
@@ -50,9 +50,9 @@ Each `praxis` command writes actions to the store's log, changes your named view
 | `cat > sum` and `chmod +x sum` | The file `sum`, outside any store | A machine: `cat` writes the script, and `chmod +x` makes the script executable |
 | `praxis claim --store . "2 + 2 = 4"` | A `claim` action | The store `.praxis/` in the directory, and the claim px-1, the store's number for the claim; every later command finds this store the way git finds `.git` |
 | `praxis claim`, twice more | Two `claim` actions | px-2 and px-3 |
-| `praxis trust sum` | The named view `default`, outside the store | You trust `sum`, your key, and your own machine, the machine that asks you, in `default` |
-| `praxis goal px-1 px-2 px-3` | The named view `default` | The three claims are your goals, the claims that you want accepted |
-| `praxis order sum` | The named view `default`, and the machine's bytes under `~/.local/share/praxis/machines/` | `sum` is your machine order: the one machine that `praxis work` runs |
+| `praxis view trust sum` | The named view `default`, outside the store | You trust `sum`, your key, and your own machine, the machine that asks you, in `default` |
+| `praxis view goal px-1 px-2 px-3` | The named view `default` | The three claims are your goals, the claims that you want accepted |
+| `praxis view order sum` | The named view `default`, and the machine's bytes under `~/.local/share/praxis/machines/` | `sum` is your machine order: the one machine that `praxis work` runs |
 | `praxis work` | Two `sign` actions, and a lock file for each run in `.praxis/lease/` | `sum` proves px-1, does not prove px-2, and exits 77 on px-3, so nothing is signed for px-3 |
 | `praxis query accepted` | Nothing | `px-1 [accepted] 2 + 2 = 4` |
 

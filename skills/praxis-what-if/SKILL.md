@@ -22,7 +22,7 @@ The person reads your replies and sees each command that you run, so keep both p
 1. If the claim is not in the store, write it: `praxis claim "<statement>"`.
 2. Run the what-if machine on the claim: `praxis run <claim> <what-if>`. The command signs the exit with the person's key, and the `sign` counts only in a named view that trusts the what-if machine.
 3. If the named view `what-if` does not trust the what-if machine and each machine that the person's own named view trusts, ask the person with the Praxis tool `trust`, which changes the named view only when the person accepts: `trust {view: "what-if", trust: ["<what-if>", <each machine of the person's named view>]}`.
-4. Write the claims that state what the claim would imply or conflict with, as the skill `praxis-write` describes them, make them goals of the named view `what-if` with `praxis goal --view what-if <claim>...`, and run the work there: `praxis work --view what-if 2>>/tmp/praxis-traces`.
+4. Write the claims that state what the claim would imply or conflict with, as the skill `praxis-write` describes them, make them goals of the named view `what-if` with `praxis view goal --view what-if <claim>...`, and run the work there: `praxis work --view what-if 2>>/tmp/praxis-traces`.
 5. Read what the what-if makes worse: `praxis diff --with what-if`. Each claim newly in a contradiction is printed with the NOT, its cause, and its provenance down to the claim that the what-if machine proved.
 
 ## A what-if on a correction

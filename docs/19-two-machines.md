@@ -49,7 +49,7 @@ A page that states a rule in one place and the conditions under which it does no
 Compare two machines on the claims that the first ran on: trust both in one named view, run the second machine on each of those claims with `praxis run`, and list the contested claims there:
 
 ```sh
-praxis trust --view compare <first machine> <second machine>
+praxis view trust --view compare <first machine> <second machine>
 praxis run --view compare <claim> <second machine>
 praxis query --view compare contested
 ```

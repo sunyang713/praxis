@@ -16,7 +16,7 @@ A program reads the store, computes the claims that it wants, and writes the cla
 A program that prints the id of each claim it writes lets the agent make those claims goals, so that the loop of work runs on them, as `level` does:
 
 ```sh
-ids=$($PREFIX/libexec/praxis/level 2) && if [ -n "$ids" ]; then praxis goal $ids; fi
+ids=$($PREFIX/libexec/praxis/level 2) && if [ -n "$ids" ]; then praxis view goal $ids; fi
 ```
 
 ## What a skill contains
@@ -33,7 +33,7 @@ description: Pair a decision the person states with the claims in the store. Use
 
 1. Write the decision: `praxis claim "<the decision, standing alone>"`.
 2. Pair it with the store's claims, as the skill `praxis-ingest` pairs a proposition.
-3. Make each claim that step 2 wrote a goal: `praxis goal <claim>...`.
+3. Make each claim that step 2 wrote a goal: `praxis view goal <claim>...`.
 4. Run `praxis work`, and report each NOT that a machine proved, with its claims.
 ```
 

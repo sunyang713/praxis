@@ -89,13 +89,13 @@ The installed `entails`, `solver`, and `oracle` also ask a model, and are writte
 
 ```sh
 chmod +x mine
-praxis trust ./mine
+praxis view trust ./mine
 praxis run px-1 ./mine
-praxis order ./mine
+praxis view order ./mine
 praxis work
 ```
 
-`praxis run` runs the machine on one claim, and `praxis order` makes it the machine order of your named view, which `praxis work` runs on the work left. An edit to the file produces another machine, with another hash, which your named view does not trust and which no machine order names, so trust the edited file and set the order again. [A changed machine](05-machines.md#a-changed-machine) shows which `sign` actions count in each named view after an edit.
+`praxis run` runs the machine on one claim, and `praxis view order` makes it the machine order of your named view, which `praxis work` runs on the work left. An edit to the file produces another machine, with another hash, which your named view does not trust and which no machine order names, so trust the edited file and set the order again. [A changed machine](05-machines.md#a-changed-machine) shows which `sign` actions count in each named view after an edit.
 
 ## What a run covers
 

@@ -87,7 +87,7 @@ The check of a level lists the sets of k claims with no premises that lack one o
 The program `level`, which `make install` puts in `$PREFIX/libexec/praxis/`, takes these steps for each level named, and prints the id of each claim that it writes. With `--check` it writes nothing, prints one line for each set that lacks a claim, and exits 1 when it prints a line. To write levels 1 and 2 in the named view `default`, make the claims written goals, and then check the levels, run:
 
 ```sh
-ids=$($PREFIX/libexec/praxis/level 1 2) && if [ -n "$ids" ]; then praxis goal $ids; fi
+ids=$($PREFIX/libexec/praxis/level 1 2) && if [ -n "$ids" ]; then praxis view goal $ids; fi
 $PREFIX/libexec/praxis/level --check 1 2
 ```
 

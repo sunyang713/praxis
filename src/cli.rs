@@ -1,5 +1,6 @@
 use praxis_core::{
-    Cause, Claim, Reason, Term, View, action, claim, diff, discover, last, open, query,
+    Cause, Claim, Exit, Reason, Term, View, action, claim, context, diff, discover, last, open,
+    query, sign,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
@@ -243,7 +244,45 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                     },
                 ))
             }
-            ("goal" | "aside", names @ [_, ..]) => {
+            ("context", [name]) => {
+                let store = opened()?;
+                let read = crate::read(
+                    &store,
+                    &last(&store)?,
+                    &crate::trusted(&home, view, &me)?,
+                )?;
+                let mut out = io::stdout().lock();
+                out.write_all(
+                    &context(&read, &crate::named(&read, name)?)
+                        .ok_or_else(|| format!("no claim {name}"))?,
+                )
+                .and_then(|()| out.flush())?;
+                Ok((Vec::new(), Clean::Yes))
+            }
+            ("sign", [name, machine, code]) => {
+                let mut store = opened()?;
+                let on = crate::named(
+                    &crate::read(
+                        &store,
+                        &last(&store)?,
+                        &crate::trusted(&home, view, &me)?,
+                    )?,
+                    name,
+                )?;
+                let exit = match code.as_str() {
+                    "0" => Ok(Exit::Proved),
+                    "1" => Ok(Exit::NotProved),
+                    other => Err(format!(
+                        "{other:?} is no exit that a sign records: name 0 for proved or 1 for \
+                         not proved"
+                    )),
+                }?;
+                Ok((
+                    vec![crate::by(&me?, |by| sign(&mut store, &on, machine, exit, by))?],
+                    Clean::Yes,
+                ))
+            }
+            ("view goal" | "view aside", names @ [_, ..]) => {
                 let store = opened()?;
                 let before = crate::trusted(&home, view, &me)?;
                 let read = crate::read(&store, &last(&store)?, &before)?;
@@ -251,7 +290,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                     .iter()
                     .map(|name| crate::named(&read, name))
                     .collect::<Result<_, _>>()?;
-                let named = if verb == "goal" {
+                let named = if verb == "view goal" {
                     crate::Trusted {
                         goals: claims,
                         ..crate::Trusted::default()
@@ -270,7 +309,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 crate::trust(&home, view, &after)?;
                 Ok((crate::lines(&after), Clean::Yes))
             }
-            ("order", machines) => {
+            ("view order", machines) => {
                 let before = crate::trusted(&home, view, &me)?;
                 let order: Vec<String> = machines
                     .iter()
@@ -311,7 +350,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 if order.is_empty() {
                     return Err(format!(
                         "the machine order of the named view {view} is empty, and {} contains \
-                         none of {}: set the order with `praxis order <machine file>...`",
+                         none of {}: set the order with `praxis view order <machine file>...`",
                         installed.display(),
                         crate::ORDER.join(", ")
                     )
@@ -471,15 +510,15 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                     (lines, Clean::No)
                 })
             }
-            ("trust" | "distrust", texts @ [_, ..]) => {
+            ("view trust", texts @ [_, ..]) => {
                 let members = texts
                     .iter()
                     .try_fold(crate::Trusted::default(), |named, text| {
                         crate::member(text, &start).map(|member| crate::joined(&named, &member))
                     })?;
-                let named = match (options.name.as_deref().map(str::trim), verb, texts) {
+                let named = match (options.name.as_deref().map(str::trim), options.remove, texts) {
                     (None, ..) => Ok(members),
-                    (Some(noun), "trust", [_]) if !noun.is_empty() && !noun.contains('\n') => {
+                    (Some(noun), false, [_]) if !noun.is_empty() && !noun.contains('\n') => {
                         Ok(crate::Trusted {
                             names: members
                                 .machines
@@ -491,16 +530,16 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                         })
                     }
                     (Some(_), ..) => Err(
-                        "--name gives one machine or one key that praxis trust adds a name, a \
-                         noun phrase on one line: praxis trust --name NOUN <machine or key>"
+                        "--name gives one machine or one key that praxis view trust adds a name, \
+                         a noun phrase on one line: praxis view trust --name NOUN <machine or key>"
                             .to_owned(),
                     ),
                 }?;
                 let before = crate::trusted(&home, view, &me)?;
-                let after = if verb == "trust" {
-                    crate::joined(&before, &named)
-                } else {
+                let after = if options.remove {
                     crate::parted(&before, &named)
+                } else {
+                    crate::joined(&before, &named)
                 };
                 crate::trust(&home, view, &after)?;
                 Ok((crate::lines(&after), Clean::Yes))

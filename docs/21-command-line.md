@@ -8,9 +8,10 @@ The `praxis` command writes claims to a store's log, runs machines and signs the
 | `praxis claim` | A `claim` | Nothing |
 | `praxis run` | A `sign` for an exit of 0 or 1 of one machine on one claim | A lock file in `.praxis/lease/`, beside the store's log |
 | `praxis work` | A `sign` for each exit of 0 or 1 of the loop of work | A lock file in `.praxis/lease/` for each run |
-| `praxis trust`, `praxis distrust`, `praxis aside`, `praxis goal` | Nothing | The named view's file in `~/.config/praxis/views/` |
-| `praxis order` | Nothing | The named view's file, and each machine's bytes in `~/.local/share/praxis/machines/` |
-| `praxis query`, `praxis diff`, `praxis wui` | Nothing | Nothing |
+| `praxis sign` | A `sign` for the exit of 0 or 1 that it names, of one machine on one claim | Nothing |
+| `praxis view trust`, `praxis view aside`, `praxis view goal` | Nothing | The named view's file in `~/.config/praxis/views/` |
+| `praxis view order` | Nothing | The named view's file, and each machine's bytes in `~/.local/share/praxis/machines/` |
+| `praxis context`, `praxis query`, `praxis diff`, `praxis wui` | Nothing | Nothing |
 | `praxis tui` | What its keys write | The named view's file |
 | `praxis mcp` | `claim` actions for a model's session | The named view's file: its goals and machine order, and its trust and claims set aside when you agree |
 | `level` | `claim` actions, through `praxis claim` | Nothing |
@@ -49,28 +50,38 @@ Writing a claim already in the store writes nothing and prints that claim's id, 
 |---|---|
 | `praxis run [--view NAME] <claim> [<machine file or hash>]` | Runs one machine on one claim, your own machine when none is named, and signs an exit of 0 or 1 with your key |
 | `praxis work [--view NAME] [QUERY]` | Runs the loop of work: for each claim that the goals need and that is neither accepted nor set aside, the machines of the machine order, in order, until one exits with a code other than 77, and signs an exit of 0 or 1 with your key; a query narrows the claims |
+| `praxis context [--view NAME] <claim>` | Prints the claim's context, the bytes that a machine reads on standard input, and nothing else |
+| `praxis sign [--view NAME] <claim> <machine hash> <0\|1>` | Signs with your key a `sign` of that exit of the machine on the claim, prints the action's id, and runs no machine |
 
 Both commands print one line for each run on standard output: `proved`, `not proved`, or `no sign` with the reason. `praxis work` also prints a line for each claim that no machine of the order checks, and `nothing to work` when it ran no machine. Each machine's trace goes to standard error, under a line `trace of` and the run, so `praxis work 2>traces` keeps the traces in a file. A machine that asks a person asks at the terminal that the command runs in.
 
 `praxis run` names a machine by its file, or by the 64 digits of its hash when the machine is your own or is in a machine order. It exits 1 when the run leaves no `sign`: the machine exited 77, the run failed, or your key has already signed an exit of the machine on the claim. Each run locks the file `.praxis/lease/<claim>-<machine>` in the store's folder while the machine runs, so a second run of the same machine on the same claim in that store waits for the first. [Doing the work](07-working.md) describes the loop and the lease.
 
+`praxis run` is the composition of `praxis context`, the machine, and `praxis sign`: the machine reads on standard input the bytes that `praxis context` prints, and `praxis sign` records the machine's exit of 0 or 1. For a machine file `./sum` whose hash is `H`, these two commands write the same `sign` as `praxis run px-1 ./sum`:
+
+```sh
+praxis context px-1 | ./sum
+praxis sign px-1 H $?
+```
+
+`praxis run` also holds the lease while the machine runs, and ends the machine at the time limit. `praxis sign` names the machine by the 64 digits of its hash, such as `shasum -a 256` prints for the machine's file, and the store refuses a second `sign` of one machine on one claim under your key.
+
 ## A named view
 
-Each of these commands takes `--view NAME`, changes that named view's file, and prints the file's lines.
+Each command of the group `praxis view` takes `--view NAME`, changes that named view's file, and prints the file's lines. `praxis view` alone, or with a word other than these four, prints the usage and exits 1, and `praxis help view` describes the four.
 
 | Command | Changes |
 |---|---|
-| `praxis trust [--name NOUN] <machine or key>...` | Adds machines and keys to those that the named view trusts, and with `--name` and one machine or key, names it |
-| `praxis distrust <machine or key>...` | Removes machines and keys from those that the named view trusts |
-| `praxis aside [--remove] <claim>...` | Sets claims aside, or with `--remove` restores them |
-| `praxis goal [--remove] <claim>...` | Adds claims to the goals, or with `--remove` removes them |
-| `praxis order [--remove] [<machine file or hash>...]` | Sets the machine order to the machines named, the most exact first; with `--remove` and no machine, empties it |
+| `praxis view trust [--name NOUN] [--remove] <machine or key>...` | Adds machines and keys to those that the named view trusts, and with `--name` and one machine or key, names it; with `--remove`, removes them |
+| `praxis view aside [--remove] <claim>...` | Sets claims aside, or with `--remove` restores them |
+| `praxis view goal [--remove] <claim>...` | Adds claims to the goals, or with `--remove` removes them |
+| `praxis view order [--remove] [<machine file or hash>...]` | Sets the machine order to the machines named, the most exact first; with `--remove` and no machine, empties it |
 
-For `trust` and `distrust`, name a machine by the machine's file or hash, and a key by the key's file or by `key:` and then the key's id. `praxis trust --name NOUN` with one machine or one key also gives it a name, a noun phrase on one line, such as `praxis trust --name 'the z3 solver' smt-decides`. A later `praxis trust` of the same machine without `--name` keeps the name, and `praxis distrust` removes the line with its name. The `sign` actions of a machine that a named view no longer trusts stay in the store and no longer count in that named view. `aside` and `goal` name a claim by its number in the store or by its id, and take `--store DIR` to find the store whose numbers they read.
+For `praxis view trust`, name a machine by the machine's file or hash, and a key by the key's file or by `key:` and then the key's id. `praxis view trust --name NOUN` with one machine or one key also gives it a name, a noun phrase on one line, such as `praxis view trust --name 'the z3 solver' smt-decides`. A later `praxis view trust` of the same machine without `--name` keeps the name, and `praxis view trust --remove` removes the line with its name. The `sign` actions of a machine that a named view no longer trusts stay in the store and no longer count in that named view. `praxis view aside` and `praxis view goal` name a claim by its number in the store or by its id, and take `--store DIR` to find the store whose numbers they read.
 
 A claim set aside is not accepted in the named view, whatever machine proved it, and neither is a statement whose every derivation depends on it. [Corrections](08-revisions.md) describes its use.
 
-`praxis order` keeps the bytes of each machine that it names under `~/.local/share/praxis/machines/`, in a file named by the machine's hash. A named view with no order uses the machines `solver`, `git-entails`, and `entails` of the folder that `praxis help --machines` prints: `libexec/praxis/` beside the `bin/` folder of `praxis`, once each symbolic link to `praxis` is followed. In this repository's build tree, `make` links `target/libexec/praxis` to `target/release`, so the built `praxis` finds the built machines by the same rule.
+`praxis view order` keeps the bytes of each machine that it names under `~/.local/share/praxis/machines/`, in a file named by the machine's hash. A named view with no order uses the machines `solver`, `git-entails`, and `entails` of the folder that `praxis help --machines` prints: `libexec/praxis/` beside the `bin/` folder of `praxis`, once each symbolic link to `praxis` is followed. In this repository's build tree, `make` links `target/libexec/praxis` to `target/release`, so the built `praxis` finds the built machines by the same rule.
 
 A named view is a file of `~/.config/praxis/views/` in the grammar of the store's own lines, one line for each member:
 
