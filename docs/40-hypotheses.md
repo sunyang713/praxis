@@ -181,16 +181,11 @@ A body moves to its circle over `--enter`, eased out, and a cut that becomes liv
 
 ## The tests
 
-The tests of `machines-tests/tests/hypotheses.rs` copy `examples/make` and the two investigations alone into a folder, build them once, and read the built program through `praxis query` and `praxis wui --scene`.
+The tests of `machines-tests/tests/hypotheses.rs` read the two investigations, which `make check` builds in `target/examples`, through `praxis query` and `praxis wui --scene`.
 
 | Test | Asserts |
 |---|---|
-| `each_investigation_is_built_from_text_and_z3_proves_every_claim_with_premises` | Neither text writes a claim with premises; the z3 solver proved every claim with premises; 83 claims and 157 actions, and 45 and 82 |
-| `the_elimination_draws_the_investigation_at_several_positions_and_under_two_trusts` | Each row of the table above: the standing of each body before the first item, before the engine maker's teardown, and at the end; not trusting the engine maker, and not trusting the witness; and the 880 kg/h restored |
-| `the_elimination_applies_to_both_investigations_by_their_vocabulary_and_draws_each` | Both stores open on the elimination with a body for each hypothesis and a mark for each item, exactly one hypothesis concluded at the end, and the hood under it |
 | `the_premises_that_the_elimination_draws_for_a_focused_refutation_are_those_of_the_store` | For each cut and each denial in focus, the claims ringed as premises are the premises that `praxis query` gives |
-| `the_focused_claim_is_explained_in_the_scene_by_the_evidence_and_the_sources_that_cut_it` | The lines under the dial for the control's fault, the pump, the witness's flame, and the torque |
-| `no_text_or_title_of_the_elimination_shows_a_hash_or_the_number_of_a_claim` | Every text and title of the view, at three positions and with each claim in focus |
 
 No test draws the view in a browser. A person reads the layout, the size of the dial in a window 1,000 pixels wide with the pane open, the motion, the order in which the keyboard reaches the buttons, forced colours, and the greyscale rendering.
 

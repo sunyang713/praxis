@@ -84,4 +84,4 @@ At the end of its log 59 of the 62 claims are accepted, all but px-58, px-59, an
 
 ## The tests
 
-The test `examples_make_writes_each_folder_of_examples_as_a_store_in_its_own_view` in `machines-tests/tests/examples.rs` builds every example store and asserts the fleet's 109 claims, its 8 machines, and its sets accepted, aside, goals, contested, and contradiction, as this page states them. The tests of `machines-tests/tests/wui.rs` that [the web interface](23-web-interface.md#the-tests) lists draw both fleets through `praxis wui --scene`: `the_dispatch_draws_the_fleet_at_each_moment_of_its_day`, `the_dispatch_applies_to_both_fleets_by_their_vocabulary_and_draws_each`, and `the_premises_that_the_dispatch_draws_for_a_derived_claim_in_focus_are_those_of_its_derivation`.
+The test `the_premises_that_the_dispatch_draws_for_a_derived_claim_in_focus_are_those_of_its_derivation` of `machines-tests/tests/wui.rs`, which [the web interface](23-web-interface.md#the-tests) lists, draws both fleets through `praxis wui --scene`.

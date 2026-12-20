@@ -11,17 +11,18 @@ CARGO := cargo $(CONFIG)
 programs = entails git-commit git-entails oracle smt-decides solver what-if level sudoku recalculate refute wardrobe
 
 all: wui
-	$(CARGO) build --release --locked --workspace
+	$(CARGO) build --release --locked --workspace $(if $(sccache),--config 'build.rustc-wrapper="$(sccache)"')
 	target/release/praxis help --roff > target/release/praxis.1
 	mkdir -p target/libexec
 	ln -sfn ../release target/libexec/praxis
 
 wui:
-	$(CARGO) --config profile.release.strip=false --config 'profile.release.opt-level="z"' --config profile.release.codegen-units=1 build --release --locked --package praxis-islands --target wasm32-unknown-unknown
-	$(CARGO) run --release --locked --package praxis-bind -- target/wasm32-unknown-unknown/release/praxis_islands.wasm target/wui
+	$(CARGO) --config profile.release.strip=false --config 'profile.release.opt-level="z"' --config profile.release.codegen-units=1 build --release --locked --package praxis-islands --target wasm32-unknown-unknown $(if $(sccache),--config 'build.rustc-wrapper="$(sccache)"')
+	$(CARGO) run --release --locked --package praxis-bind $(if $(sccache),--config 'build.rustc-wrapper="$(sccache)"') -- target/wasm32-unknown-unknown/release/praxis_islands.wasm target/wui
 
 check: all
-	cargo nextest run $(CONFIG) --release --workspace
+	test -d target/examples && test -z "$$(find examples $(addprefix target/release/,praxis $(programs)) -newer target/examples)" || { rm -rf target/examples && HOME="$(CURDIR)/target/examples" PATH="$(CURDIR)/target/release:$$PATH" examples/make target/examples && touch target/examples || { rm -rf target/examples && false; }; }
+	cargo nextest run $(CONFIG) --release --workspace $(if $(sccache),--config 'build.rustc-wrapper="$(sccache)"')
 	$(CARGO) deny --workspace check licenses
 
 SOURCE = https://github.com/sunyang713/praxis/blob/master

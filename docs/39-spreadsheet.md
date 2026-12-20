@@ -83,14 +83,11 @@ The site has the same application, the store's log, and its view file, so the ri
 
 ## The tests
 
-The tests of `machines-tests/tests/river.rs` copy `examples/make` and the two budgets alone into a folder, build them there with `examples/make`, and read the built program through `praxis wui --scene`.
+The tests of `machines-tests/tests/river.rs` read the two budgets, which `make check` builds in `target/examples`, through `praxis wui --scene`.
 
 | Test | Asserts |
 |---|---|
-| `the_budgets_hold_the_claims_and_the_actions_of_their_text_and_their_recalculation` | The bakery's budget holds 185 claims and 311 actions, and the household's 50 claims and 84 actions |
 | `the_river_draws_each_cell_of_the_budget_in_one_place_at_every_position` | At five positions of the bakery's log, from its first action to its last, the river draws each statement that the relations `earned`, `spent`, `cash`, `rate` and `total` name and no other claim, hides each one not yet in the log, keeps each at one place, and names no claim by its number and shows no hash in any text or title |
-| `the_cells_lit_for_a_formula_cell_in_focus_are_the_premises_of_its_step` | For the first, a middle, and the last cell that each formula of both budgets computes, with the cell in focus: the claims that the river marks as premises are the premises of the step that concludes the cell, the cell has the focus, a line runs from each premise cell to it, the lengths under the river are the cell and its premises, and the line under the river names the formula, with no number of a claim and no hash |
-| `the_river_applies_to_both_budgets_by_their_vocabulary_and_draws_each` | Both budgets open on the river, the one view that their vocabulary offers, with 12 and 6 months and each of their cells |
-| `the_river_draws_the_contested_figure_the_correction_and_the_broken_condition` | At the end of the bakery's log, the two figures for March are contested and the river is drawn on the owner's; December's wages set aside and the correction chosen and accepted; the bank's condition is the floor and in a contradiction, with a red ⊥ and a cell that rests on a contested figure; the balance is the lid and derived; with the bookkeeper's figure in focus, the river is drawn on it and says that it is contested; and with January's sales in focus, the cells that would stop being accepted are filled and counted |
+| `the_cells_lit_for_a_formula_cell_in_focus_are_the_premises_of_its_step` | For the first, a middle, and the last cell that each formula of both budgets computes, with the cell in focus: the claims that the river marks as premises are the premises of the step that concludes the cell, the cell has the focus, a line runs from each premise cell to it, the lengths under the river are the cell and its premises, and the line under the river names no claim by its number and shows no hash |
 
-The tests of `machines-tests/tests/wui.rs` draw both budgets with every other example store: at three positions in both orders, with each claim of a short list in focus and no hash or number of a claim outside the hood, and with names for every machine and key of the view file.
+The tests of `machines-tests/tests/wui.rs` draw both budgets with every other example store: at three positions in both orders, and with the names cut from the view file.

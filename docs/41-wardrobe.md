@@ -95,7 +95,7 @@ The site has the same application, the store's log, and its view file, so the wa
 
 ## The tests
 
-The tests of `machines-tests/tests/wui.rs` build the example stores with `examples/make` and read the built program through `praxis wui --scene`.
+The tests of `machines-tests/tests/wui.rs` read the example stores that `make check` builds in `target/examples` through `praxis wui --scene`.
 
 | Test | Asserts |
 |---|---|
@@ -105,4 +105,4 @@ The tests of `machines-tests/tests/wui.rs` build the example stores with `exampl
 | `the_wardrobe_applies_to_both_wardrobes_by_their_vocabulary_and_draws_each` | Both wardrobes open on the wardrobe, the one view that their vocabulary offers, with 21 derived pieces or more and a piece that a wish chose; the second wardrobe's 21 pieces are all derived; and the Sudoku is not offered the wardrobe |
 | `the_wardrobe_dresses_the_week_that_trust_chooses_and_marks_the_dispute` | Trusting both forecasters, the 14 readings of Wednesday contested, a contradiction, and Wednesday in the green jumper and in the grey tee; without the harbour office, nothing contested or in a contradiction and the grey tee no longer accepted; without the airport station, the grey tee and the green jumper both derived, and the contradiction |
 
-The test `the_forecasters_of_the_wardrobe_each_prove_their_own_readings_and_no_other` of `machines-tests/tests/demos.rs` runs each forecaster through `praxis run` on the airport station's reading of Wednesday at 8:00, on the harbour office's, and on a fact of a garment, and asserts that each proves its own reading, does not prove the other's, and checks no fact of a garment. The other tests of `machines-tests/tests/wui.rs` draw both wardrobes with every other example store: at three positions in both orders, with each claim of a short list in focus and no hash or number of a claim outside the hood, and with names for every machine and key of the view file.
+The other tests of `machines-tests/tests/wui.rs` draw the wardrobe with every other example store: at three positions in both orders, and with the names cut from the view file.

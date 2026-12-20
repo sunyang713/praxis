@@ -54,7 +54,7 @@ flowchart LR
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-The two diagrams are the capacity claims of [the fleet sample](24-fleet.md) before and after "The fleet has 10 nodes" corrects "The fleet has 100 nodes", drawn by a test from the sample's store. px-1 is set aside. px-11 states that the new fleet size, with px-2 and px-3, implies the capacity px-4, and the calculator does not prove px-11. The calculator's proof of px-5 still counts, but px-5's premise px-1 is not accepted, so the fleet's capacity is no longer derived. Green is accepted, gray is not accepted, and gray with a dashed border is set aside.
+The two diagrams are the capacity claims of [the fleet sample](24-fleet.md) before and after "The fleet has 10 nodes" corrects "The fleet has 100 nodes", drawn from the sample's store. px-1 is set aside. px-11 states that the new fleet size, with px-2 and px-3, implies the capacity px-4, and the calculator does not prove px-11. The calculator's proof of px-5 still counts, but px-5's premise px-1 is not accepted, so the fleet's capacity is no longer derived. Green is accepted, gray is not accepted, and gray with a dashed border is set aside.
 
 ## Writing a correction
 

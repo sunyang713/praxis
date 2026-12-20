@@ -66,4 +66,4 @@ Earlier builds drew the music history as a timeline of the composers' lives, fro
 
 ## The tests
 
-The test `the_scene_of_each_example_store_draws_at_three_positions_in_both_orders` in `machines-tests/tests/wui.rs` builds the stores with `examples/make` and draws the music history's scene with `praxis wui --scene`. The test `the_machine_historian_proves_px_20_and_not_px_4_from_px_6` in `machines-tests/tests/demos.rs` runs the machine `historian` on px-20 and asserts exit 0, and on a claim that derives px-4 from px-6 and asserts exit 1.
+The test `the_scene_of_each_example_store_draws_at_three_positions_in_both_orders` in `machines-tests/tests/wui.rs` reads the stores that `make check` builds in `target/examples` and draws the music history's scene with `praxis wui --scene`.

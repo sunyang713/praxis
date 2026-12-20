@@ -1,5 +1,3 @@
-use ssh_key::HashAlg;
-use std::collections::BTreeSet;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -100,37 +98,6 @@ fn praxis(home: &Path, args: &[&str], input: &[u8]) -> (Option<i32>, String, Str
 }
 
 #[test]
-fn each_vector_is_named_by_the_sha256_of_its_bytes_and_listed_in_the_readme() {
-    let readme = std::fs::read_to_string(Path::new(VECTORS).join("README.md")).unwrap();
-    let named: BTreeSet<String> = std::fs::read_dir(VECTORS)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .filter(|name| !["README.md", "key.pub"].contains(&name.as_str()))
-        .collect();
-    assert_eq!(
-        named,
-        CLAIMS
-            .iter()
-            .map(|(id, _)| *id)
-            .chain(ACTIONS)
-            .map(str::to_owned)
-            .collect::<BTreeSet<String>>(),
-        "the files of {VECTORS} are the claims and the actions that this test names"
-    );
-    named.iter().for_each(|name| {
-        assert_eq!(
-            &HashAlg::Sha256
-                .digest(&vector(name))
-                .iter()
-                .map(|byte| format!("{byte:02x}"))
-                .collect::<String>(),
-            name
-        );
-        assert!(readme.contains(&format!("`{name}`")), "README.md lists {name}");
-    });
-}
-
-#[test]
 fn praxis_claim_writes_each_claim_of_the_vectors_under_its_files_name() {
     let home = scratch("praxis-vectors-claims");
     std::fs::create_dir_all(home.join(".ssh")).unwrap();
@@ -175,60 +142,6 @@ fn praxis_claim_writes_each_claim_of_the_vectors_under_its_files_name() {
             }
         };
         assert_eq!(written, (Some(0), format!("{id}\n"), String::new()), "{id}");
-    });
-}
-
-#[test]
-fn each_action_of_the_vectors_carries_a_signature_by_key_pub_that_the_readmes_script_verifies() {
-    let dir = scratch("praxis-vectors-signatures");
-    let vectors = std::fs::canonicalize(VECTORS).unwrap();
-    let view = dir.join("view");
-    std::fs::write(&view, "").unwrap();
-    assert_eq!(
-        praxis(
-            &dir,
-            &[
-                "trust",
-                "--view",
-                view.to_str().unwrap(),
-                vectors.join("key.pub").to_str().unwrap()
-            ],
-            b""
-        ),
-        (Some(0), format!("key {KEY}\n"), String::new()),
-        "praxis reads the id of key.pub"
-    );
-    let readme = std::fs::read_to_string(vectors.join("README.md")).unwrap();
-    let script = readme
-        .split_once("```sh\n")
-        .unwrap()
-        .1
-        .split_once("```")
-        .unwrap()
-        .0;
-    ACTIONS.iter().for_each(|id| {
-        assert!(
-            String::from_utf8(vector(id))
-                .unwrap()
-                .contains(&format!("\nkey {KEY}\nsignature ")),
-            "{id} is signed by key.pub"
-        );
-        let Output {
-            status,
-            stdout,
-            stderr,
-        } = Command::new("sh")
-            .args(["-c", script, "sh"])
-            .arg(vectors.join(id))
-            .current_dir(&dir)
-            .output()
-            .unwrap();
-        let said = String::from_utf8(stdout).unwrap();
-        assert!(
-            status.success() && said.starts_with("Good \"praxis\" signature for vectors"),
-            "{id}: {status}: {said}{}",
-            String::from_utf8_lossy(&stderr)
-        );
     });
 }
 

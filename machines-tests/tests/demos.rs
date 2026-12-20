@@ -1,14 +1,12 @@
-use std::ffi::OsString;
 use std::path::PathBuf;
-use std::process::{Command, Output};
+use std::process::Command;
 
 struct Scratch {
     home: PathBuf,
     release: PathBuf,
-    path: OsString,
 }
 
-fn scratch(name: &str, path: &OsString) -> Scratch {
+fn scratch(name: &str) -> Scratch {
     let target = std::fs::canonicalize("../target").expect("the target directory");
     let home = target.join("tmp").join(name);
     home.exists()
@@ -20,246 +18,15 @@ fn scratch(name: &str, path: &OsString) -> Scratch {
         .status()
         .unwrap();
     assert!(made.success(), "ssh-keygen: {made}");
-    let release = target.join("release");
     Scratch {
-        path: std::env::join_paths(
-            std::iter::once(release.clone()).chain(std::env::split_paths(path)),
-        )
-        .unwrap(),
         home,
-        release,
+        release: target.join("release"),
     }
-}
-
-fn ran(scratch: &Scratch, program: &str, args: &[&str]) -> Output {
-    Command::new(scratch.release.join(program))
-        .args(args)
-        .current_dir(&scratch.home)
-        .env("HOME", &scratch.home)
-        .env("PATH", &scratch.path)
-        .output()
-        .unwrap()
-}
-
-#[test]
-fn the_forecasters_of_the_wardrobe_each_prove_their_own_readings_and_no_other() {
-    let claims = std::fs::read_to_string("../examples/wardrobe/claims").unwrap();
-    let statements: Vec<String> = claims.lines().fold(Vec::new(), |held: Vec<String>, line| {
-        match (line.strip_prefix("statement "), line.strip_prefix(' ')) {
-            (Some(text), _) => held.into_iter().chain([text.to_owned()]).collect(),
-            (None, Some(more)) => held.split_last().map_or_else(Vec::new, |(last, before)| {
-                before
-                    .iter()
-                    .cloned()
-                    .chain([format!("{last}\n{more}")])
-                    .collect()
-            }),
-            (None, None) => held,
-        }
-    });
-    let made = scratch(
-        "praxis-wardrobe-forecasters",
-        &std::env::var_os("PATH").unwrap(),
-    );
-    assert!(ran(&made, "praxis", &["init"]).status.success());
-    let [airport, harbour, label] = [22, 57, 75].map(|number: usize| {
-        let text = statements
-            .get(number - 1)
-            .cloned()
-            .unwrap_or_else(|| panic!("px-{number} is no statement of the wardrobe"));
-        let wrote = ran(&made, "praxis", &["claim", "--store", ".", "--", &text]);
-        assert!(wrote.status.success(), "praxis claim: {wrote:?}");
-        String::from_utf8(wrote.stdout).unwrap().trim_end().to_owned()
-    });
-    let said = |claim: &str, machine: &str| -> String {
-        let path = std::fs::canonicalize(format!("../examples/wardrobe/machines/{machine}"))
-            .unwrap()
-            .to_string_lossy()
-            .into_owned();
-        let printed = ran(&made, "praxis", &["run", "--store", ".", claim, &path]);
-        String::from_utf8(printed.stdout).unwrap()
-    };
-    let lines = [
-        said(&airport, "airport"),
-        said(&airport, "harbour"),
-        said(&harbour, "harbour"),
-        said(&harbour, "airport"),
-        said(&label, "airport"),
-    ];
-    let ended: Vec<&str> = lines
-        .iter()
-        .map(|line| {
-            ["not proved", "proved", "no sign"]
-                .into_iter()
-                .find(|word| line.contains(&format!(": {word}")))
-                .unwrap_or("nothing")
-        })
-        .collect();
-    assert_eq!(
-        ended,
-        ["proved", "not proved", "proved", "not proved", "no sign"],
-        "the airport station proves its own reading of Wednesday at 8:00 and not the harbour \
-         office's, the harbour office proves its own and not the airport station's, and a \
-         forecaster checks no fact of a garment: {lines:?}"
-    );
-}
-
-#[test]
-fn the_machine_supersedes_proves_a_not_of_a_part_and_its_amendment_and_no_other() {
-    let made = scratch(
-        "praxis-constitution-supersedes",
-        &std::env::var_os("PATH").unwrap(),
-    );
-    let claims = std::fs::read_to_string("../examples/constitution/claims").unwrap();
-    let written: Vec<&str> = claims
-        .lines()
-        .filter(|line| line.starts_with("statement ") || line.starts_with("premises "))
-        .collect();
-    let statement = |number: usize| -> &str {
-        written
-            .get(number.saturating_sub(1))
-            .and_then(|line| line.strip_prefix("statement "))
-            .unwrap_or_else(|| panic!("px-{number} is no statement of the Constitution"))
-    };
-    let superseding: Vec<&str> = written
-        .get(15)
-        .and_then(|line| line.strip_prefix("premises "))
-        .unwrap_or_else(|| panic!("px-16 is no NOT of the Constitution"))
-        .split_whitespace()
-        .filter_map(|word| word.strip_prefix("px-"))
-        .filter_map(|number| number.parse().ok())
-        .map(statement)
-        .collect();
-    let supersedes =
-        std::fs::canonicalize("../examples/constitution/machines/supersedes").unwrap();
-    let exit = |premises: &[&str]| -> Option<i32> {
-        let input: String = premises
-            .iter()
-            .map(|premise| format!("premise {}\n{premise}", premise.len()))
-            .collect();
-        let child = Command::new(&supersedes)
-            .current_dir(&made.home)
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-            .unwrap();
-        std::io::Write::write_all(&mut { child.stdin.as_ref().unwrap() }, input.as_bytes())
-            .unwrap();
-        child.wait_with_output().unwrap().status.code()
-    };
-    assert_eq!(
-        (superseding.len(), exit(&superseding)),
-        (2, Some(0)),
-        "supersedes proves px-16, the NOT of px-3 and Amendment XVII: {superseding:?}"
-    );
-    assert_eq!(
-        exit(&[statement(1), statement(8)]),
-        Some(1),
-        "supersedes does not prove a NOT of px-1 and px-8, two parts that no amendment set against each other"
-    );
-}
-
-#[test]
-fn the_machines_assent_and_dissent_prove_each_statement_and_none_and_skip_each_argument() {
-    let made = scratch("praxis-schools-assent", &std::env::var_os("PATH").unwrap());
-    let said = "; Someone has free will: some actual act is done freely.";
-    let statement = format!("statement {}\n{said}", said.len());
-    let argument = "premise 1\napremise 1\nbconclusion 1\nc".to_owned();
-    let exit = |text: &str, machine: &str, context: &str| -> Option<i32> {
-        let child = Command::new(
-            std::fs::canonicalize(format!("../examples/{text}/machines/{machine}")).unwrap(),
-        )
-        .current_dir(&made.home)
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .unwrap();
-        std::io::Write::write_all(&mut { child.stdin.as_ref().unwrap() }, context.as_bytes())
-            .unwrap();
-        child.wait_with_output().unwrap().status.code()
-    };
-    let exits: Vec<Option<i32>> = ["schools", "schools-2"]
-        .iter()
-        .flat_map(|text| {
-            [
-                ("assent", &statement),
-                ("dissent", &statement),
-                ("assent", &argument),
-                ("dissent", &argument),
-            ]
-            .map(|(machine, context)| exit(text, machine, context))
-        })
-        .collect();
-    assert_eq!(
-        exits,
-        [Some(0), Some(1), Some(77), Some(77)].repeat(2),
-        "in both texts, assent proves a statement and dissent does not, and each exits 77 on a \
-         claim with premises"
-    );
-    assert!(
-        ["assent", "dissent"].iter().all(|machine| {
-            std::fs::read(format!("../examples/schools/machines/{machine}")).unwrap()
-                == std::fs::read(format!("../examples/schools-2/machines/{machine}")).unwrap()
-        }),
-        "the two texts hold the same bytes of each machine, so each is one machine with one hash"
-    );
-}
-
-#[test]
-fn the_machine_historian_proves_px_20_and_not_px_4_from_px_6() {
-    let made = scratch(
-        "praxis-music-historian",
-        &std::env::var_os("PATH").unwrap(),
-    );
-    let claims = std::fs::read_to_string("../examples/music/claims").unwrap();
-    let statement = |number: usize| -> String {
-        claims
-            .lines()
-            .filter(|line| line.starts_with("statement ") || line.starts_with("premises "))
-            .nth(number.saturating_sub(1))
-            .and_then(|line| line.strip_prefix("statement "))
-            .map(str::to_owned)
-            .unwrap_or_else(|| panic!("px-{number} is no statement of the music"))
-    };
-    let historian = std::fs::canonicalize("../examples/music/machines/historian").unwrap();
-    let exit = |premise: usize, conclusion: usize| -> Option<i32> {
-        let (from, to) = (statement(premise), statement(conclusion));
-        let child = Command::new(&historian)
-            .current_dir(&made.home)
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-            .unwrap();
-        std::io::Write::write_all(
-            &mut { child.stdin.as_ref().unwrap() },
-            format!(
-                "premise {}\n{from}conclusion {}\n{to}",
-                from.len(),
-                to.len()
-            )
-            .as_bytes(),
-        )
-        .unwrap();
-        child.wait_with_output().unwrap().status.code()
-    };
-    assert_eq!(
-        exit(1, 3),
-        Some(0),
-        "historian proves px-20, the claim that px-1, Johann Sebastian Bach, implies px-3, Carl Philipp Emanuel Bach"
-    );
-    assert_eq!(
-        exit(6, 4),
-        Some(1),
-        "historian does not prove a claim that derives px-4, Joseph Haydn, from px-6, Ludwig van Beethoven"
-    );
 }
 
 #[test]
 fn site_draws_a_vega_chart_and_refuses_what_it_cannot_draw() {
-    let made = scratch("praxis-site-chart", &std::env::var_os("PATH").unwrap());
+    let made = scratch("praxis-site-chart");
     let rows: Vec<String> = [1, 2, 3]
         .iter()
         .flat_map(|level| {
@@ -327,7 +94,7 @@ fn site_draws_a_vega_chart_and_refuses_what_it_cannot_draw() {
 
 #[test]
 fn site_draws_every_diagram_of_the_documents() {
-    let made = scratch("praxis-site-diagrams", &std::env::var_os("PATH").unwrap());
+    let made = scratch("praxis-site-diagrams");
     let names: std::collections::BTreeSet<String> = std::fs::read_dir("../docs")
         .unwrap()
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())

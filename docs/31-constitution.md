@@ -51,4 +51,4 @@ Earlier builds drew the Constitution as its text with a slider over the years, f
 
 ## The tests
 
-The test `the_scene_of_each_example_store_draws_at_three_positions_in_both_orders` in `machines-tests/tests/wui.rs` builds the stores with `examples/make` and draws the Constitution's scene with `praxis wui --scene`. The test `the_machine_supersedes_proves_a_not_of_a_part_and_its_amendment_and_no_other` in `machines-tests/tests/demos.rs` runs the machine `supersedes` on px-16 and asserts exit 0, and on a NOT of px-1 and px-8 and asserts exit 1.
+The test `the_scene_of_each_example_store_draws_at_three_positions_in_both_orders` in `machines-tests/tests/wui.rs` reads the stores that `make check` builds in `target/examples` and draws the Constitution's scene with `praxis wui --scene`.

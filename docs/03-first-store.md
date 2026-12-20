@@ -39,7 +39,7 @@ flowchart LR
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-The diagram is the store after the work, drawn by a test from the store that the commands of this page make, so the diagram changes only when the store does. Green is accepted and gray is not accepted. Each line connects a claim to the machine `sum` and is labeled with the exit that a `sign` records: proved or not proved. No line connects px-3 to `sum`, since `sum` exited 77 on px-3 and an exit of 77 is not recorded. [The diagrams](README.md#the-diagrams) states the legend of every diagram in these pages.
+The diagram is the store after the work, drawn from the store that the commands of this page make. Green is accepted and gray is not accepted. Each line connects a claim to the machine `sum` and is labeled with the exit that a `sign` records: proved or not proved. No line connects px-3 to `sum`, since `sum` exited 77 on px-3 and an exit of 77 is not recorded. [The diagrams](README.md#the-diagrams) states the legend of every diagram in these pages.
 
 ## What each command did
 

@@ -126,7 +126,7 @@ flowchart LR
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-The two diagrams are the store in the named view `fleet` after the first `praxis work` and after the second, drawn by a test from the store that the commands of this page make. Green is accepted, gray is not accepted, and gray with a dashed border is set aside. A rounded box is a claim with premises, a box with doubled sides is a machine, and each line from a claim to a machine is a `sign` that counts, labeled proved or not proved.
+The two diagrams are the store in the named view `fleet` after the first `praxis work` and after the second, drawn from the store that the commands of this page make. Green is accepted, gray is not accepted, and gray with a dashed border is set aside. A rounded box is a claim with premises, a box with doubled sides is a machine, and each line from a claim to a machine is a `sign` that counts, labeled proved or not proved.
 
 ## What the correction costs
 

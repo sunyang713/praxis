@@ -40,4 +40,4 @@ The drone meets its flight goal only on the pack that its motors cannot take. Se
 
 ## The tests
 
-The test `examples_make_writes_each_folder_of_examples_as_a_store_in_its_own_view` in `machines-tests/tests/examples.rs` builds the two drones and asserts their claims, the 6 machines of each view file, and the sets `accepted`, `aside`, `goals`, `contested`, and `contradiction` at the end of each log. The tests of `machines-tests/tests/airframe.rs` draw the airframe, as [the web interface](23-web-interface.md#the-tests) lists them.
+The tests of `machines-tests/tests/airframe.rs` draw the airframe, as [the web interface](23-web-interface.md#the-tests) lists them.

@@ -59,6 +59,6 @@ The web interface adds the logic kit's relations to every view that it reads, so
 
 ## The tests
 
-The test `a_view_is_offered_only_where_it_applies_and_the_hood_is_under_every_store` in `machines-tests/tests/wui.rs` asserts the row of `(image cell "px-23")` from the scene's own text. The test `the_logic_kit_relates_each_smt_lib_statement_by_the_rules_of_its_page` writes a store of nine statements and asserts each rule of this page through `praxis wui --scene`, and so asserts `declared` and `used` of the parser through the built program: the symbols that a statement declares and uses, among them a sort and a quoted symbol; a variable that `forall` or `let` binds; a reading that begins with two semicolons; an equation of a constant and of a function; a symbol that is no name; a name that two relations would take; a name that the kit gives; and a statement in English.
+The test `the_logic_kit_relates_each_smt_lib_statement_by_the_rules_of_its_page` in `machines-tests/tests/wui.rs` writes a store of nine statements and draws a query of each rule of this page through `praxis wui --scene`.
 
 [1] [Barrett, Fontaine, and Tinelli, "The SMT-LIB Standard: Version 2.6"](https://smt-lib.org/language.shtml)

@@ -148,4 +148,4 @@ Each color is a claim's state in the diagram's view.
 - Yellow, labeled "contested", is contested: a trusted machine proved the claim, and a trusted machine did not.
 - Red with a thick border, labeled "in a contradiction", is in a contradiction.
 
-A diagram that shows a view of a store is drawn by [`machines-tests/tests/diagrams.rs`](../machines-tests/tests/diagrams.rs) from a store that the page's own commands make, and the test fails when the page's copy differs from the store's drawing. A diagram of a process or of the parts of Praxis is drawn by hand in the same notation.
+A diagram that shows a view of a store is drawn from a store that the page's own commands make. A diagram of a process or of the parts of Praxis is drawn by hand in the same notation.
