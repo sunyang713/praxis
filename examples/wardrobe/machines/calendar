@@ -1,0 +1,29 @@
+#!/usr/bin/env sh
+echo "The wearer's calendar, which proves each date, appointment, and evening of laundry that it holds, by the assertion of the statement, and no other." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+said=$(printf '%s\n' "$claim" | sed -n 's/^(assert \(.*\))$/\1/p')
+case $said in
+  "(= (date "* | "(= (formal "* | "(= (sport "* | "(= (outdoor "* | "(= laundry "*) ;;
+  *) exit 77 ;;
+esac
+while IFS= read -r entry; do
+  [ "$said" != "$entry" ] || exit 0
+done <<'EOF'
+(= (date 1) 20270315)
+(= (date 2) 20270316)
+(= (date 3) 20270317)
+(= (date 4) 20270318)
+(= (date 5) 20270319)
+(= (date 6) 20270320)
+(= (date 7) 20270321)
+(= (formal 2) 10)
+(= (sport 4) 7)
+(= (formal 6) 19)
+(= (outdoor 7) 11)
+(= laundry 3)
+EOF
+exit 1

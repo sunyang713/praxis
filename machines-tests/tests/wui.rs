@@ -25,7 +25,7 @@ const STORES: [&str; 18] = [
     "sudoku-2",
     "tracker",
     "tracker-2",
-    "weather",
+    "wardrobe",
 ];
 
 const PUZZLES: [&str; 2] = ["sudoku", "sudoku-2"];
@@ -124,7 +124,7 @@ fn examples(made: &Scratch) {
                 .iter()
                 .flat_map(|folder| files(folder))
                 .chain(
-                    ["praxis", "smt-decides", "sudoku", "recalculate"]
+                    ["praxis", "smt-decides", "sudoku", "recalculate", "wardrobe"]
                         .map(|program| made.release.join(program)),
                 )
                 .collect::<BTreeSet<PathBuf>>()
@@ -1546,6 +1546,7 @@ fn no_text_of_a_scene_outside_the_hood_shows_a_hash() {
                     "sudoku-2" => &["px-1", "px-2", "px-28", "px-29", "px-30", "px-139"],
                     "spreadsheet" => &["px-1", "px-4", "px-14", "px-38", "px-54", "px-56", "px-58"],
                     "spreadsheet-2" => &["px-1", "px-2", "px-15", "px-17", "px-18"],
+                    "wardrobe" => &["px-1", "px-22", "px-57", "px-75", "px-147", "px-156", "px-158", "px-159"],
                     _ => &[],
                 };
                 kept.is_empty() || kept.contains(&claim.as_str())

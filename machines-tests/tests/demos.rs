@@ -1,4 +1,3 @@
-use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::{Command, Output};
@@ -43,62 +42,65 @@ fn ran(scratch: &Scratch, program: &str, args: &[&str]) -> Output {
 }
 
 #[test]
-fn the_machine_one_sky_proves_a_not_of_two_skies_of_one_square_and_no_other() {
-    let made = scratch("praxis-weather-one-sky", &std::env::var_os("PATH").unwrap());
-    assert!(ran(&made, "praxis", &["init"]).status.success());
-    let claims = std::fs::read_to_string("../examples/weather/claims").unwrap();
-    let statements: Vec<&str> = claims
-        .lines()
-        .filter_map(|line| line.strip_prefix("statement "))
-        .collect();
-    let first_not: Vec<&str> = claims
-        .lines()
-        .find(|line| line.starts_with("premises "))
-        .unwrap_or_else(|| panic!("no NOT in the weather"))
-        .split_whitespace()
-        .filter_map(|word| word.strip_prefix("px-"))
-        .filter_map(|number| number.parse::<usize>().ok())
-        .filter_map(|number| statements.get(number.checked_sub(1)?).copied())
-        .collect();
-    let apart: Vec<&str> = [0, 15]
-        .iter()
-        .filter_map(|at| statements.get(*at).copied())
-        .collect();
-    let one_sky = std::fs::canonicalize("../examples/weather/machines/one-sky").unwrap();
-    let exit = |premises: &[&str]| -> Option<i32> {
-        let input: String = premises
-            .iter()
-            .map(|premise| {
-                let wrote = ran(&made, "praxis", &["claim", "--store", ".", "--", premise]);
-                assert!(wrote.status.success(), "praxis claim: {wrote:?}");
-                (
-                    String::from_utf8(wrote.stdout).unwrap().trim_end().to_owned(),
-                    *premise,
-                )
-            })
-            .collect::<BTreeSet<(String, &str)>>()
-            .into_iter()
-            .map(|(_, premise)| format!("premise {}\n{premise}", premise.len()))
-            .collect();
-        let child = Command::new(&one_sky)
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-            .unwrap();
-        std::io::Write::write_all(&mut { child.stdin.as_ref().unwrap() }, input.as_bytes())
-            .unwrap();
-        child.wait_with_output().unwrap().status.code()
-    };
-    assert_eq!(
-        (first_not.len(), exit(&first_not)),
-        (2, Some(0)),
-        "one-sky proves px-17, the NOT of two skies over Millbrook: {first_not:?}"
+fn the_forecasters_of_the_wardrobe_each_prove_their_own_readings_and_no_other() {
+    let claims = std::fs::read_to_string("../examples/wardrobe/claims").unwrap();
+    let statements: Vec<String> = claims.lines().fold(Vec::new(), |held: Vec<String>, line| {
+        match (line.strip_prefix("statement "), line.strip_prefix(' ')) {
+            (Some(text), _) => held.into_iter().chain([text.to_owned()]).collect(),
+            (None, Some(more)) => held.split_last().map_or_else(Vec::new, |(last, before)| {
+                before
+                    .iter()
+                    .cloned()
+                    .chain([format!("{last}\n{more}")])
+                    .collect()
+            }),
+            (None, None) => held,
+        }
+    });
+    let made = scratch(
+        "praxis-wardrobe-forecasters",
+        &std::env::var_os("PATH").unwrap(),
     );
+    assert!(ran(&made, "praxis", &["init"]).status.success());
+    let [airport, harbour, label] = [22, 57, 75].map(|number: usize| {
+        let text = statements
+            .get(number - 1)
+            .cloned()
+            .unwrap_or_else(|| panic!("px-{number} is no statement of the wardrobe"));
+        let wrote = ran(&made, "praxis", &["claim", "--store", ".", "--", &text]);
+        assert!(wrote.status.success(), "praxis claim: {wrote:?}");
+        String::from_utf8(wrote.stdout).unwrap().trim_end().to_owned()
+    });
+    let said = |claim: &str, machine: &str| -> String {
+        let path = std::fs::canonicalize(format!("../examples/wardrobe/machines/{machine}"))
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        let printed = ran(&made, "praxis", &["run", "--store", ".", claim, &path]);
+        String::from_utf8(printed.stdout).unwrap()
+    };
+    let lines = [
+        said(&airport, "airport"),
+        said(&airport, "harbour"),
+        said(&harbour, "harbour"),
+        said(&harbour, "airport"),
+        said(&label, "airport"),
+    ];
+    let ended: Vec<&str> = lines
+        .iter()
+        .map(|line| {
+            ["not proved", "proved", "no sign"]
+                .into_iter()
+                .find(|word| line.contains(&format!(": {word}")))
+                .unwrap_or("nothing")
+        })
+        .collect();
     assert_eq!(
-        (apart.len(), exit(&apart)),
-        (2, Some(1)),
-        "one-sky does not prove a NOT of two forecasts of different squares: {apart:?}"
+        ended,
+        ["proved", "not proved", "proved", "not proved", "no sign"],
+        "the airport station proves its own reading of Wednesday at 8:00 and not the harbour \
+         office's, the harbour office proves its own and not the airport station's, and a \
+         forecaster checks no fact of a garment: {lines:?}"
     );
 }
 

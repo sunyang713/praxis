@@ -1,0 +1,66 @@
+#!/usr/bin/env sh
+echo "The harbour office's forecast, issued on Sunday 14 March 2027 for the week of Monday 15 March, which proves each reading that it gives, by the assertion of the statement, and proves no other reading of the temperature, the rain, the wind, or the sun." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+said=$(printf '%s\n' "$claim" | sed -n 's/^(assert \(.*\))$/\1/p')
+case $said in
+  "(= (temp "* | "(= (rain "* | "(= (wind "* | "(= (sun "*) ;;
+  *) exit 77 ;;
+esac
+while IFS= read -r reading; do
+  [ "$said" != "$reading" ] || exit 0
+done <<'EOF'
+(= (temp 1 8) 7)
+(= (temp 1 12) 11)
+(= (temp 1 16) 12)
+(= (temp 1 20) 8)
+(= (rain 1) 2)
+(= (wind 1) 10)
+(= (sun 1) 1)
+(= (temp 2 8) 8)
+(= (temp 2 12) 12)
+(= (temp 2 16) 13)
+(= (temp 2 20) 9)
+(= (rain 2) 0)
+(= (wind 2) 10)
+(= (sun 2) 3)
+(= (temp 3 8) 10)
+(= (temp 3 12) 15)
+(= (temp 3 16) 17)
+(= (temp 3 20) 12)
+(= (rain 3) 0)
+(= (wind 3) 10)
+(= (sun 3) 6)
+(= (temp 4 8) 9)
+(= (temp 4 12) 14)
+(= (temp 4 16) 16)
+(= (temp 4 20) 11)
+(= (rain 4) 0)
+(= (wind 4) 10)
+(= (sun 4) 6)
+(= (temp 5 8) 6)
+(= (temp 5 12) 9)
+(= (temp 5 16) 10)
+(= (temp 5 20) 7)
+(= (rain 5) 3)
+(= (wind 5) 20)
+(= (sun 5) 2)
+(= (temp 6 8) 9)
+(= (temp 6 12) 14)
+(= (temp 6 16) 15)
+(= (temp 6 20) 10)
+(= (rain 6) 0)
+(= (wind 6) 10)
+(= (sun 6) 4)
+(= (temp 7 8) 11)
+(= (temp 7 12) 15)
+(= (temp 7 16) 16)
+(= (temp 7 20) 12)
+(= (rain 7) 0)
+(= (wind 7) 5)
+(= (sun 7) 7)
+EOF
+exit 1

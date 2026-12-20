@@ -1,0 +1,140 @@
+.wardrobe { display: grid; justify-items: center; align-content: start; gap: calc(var(--u) / 2); padding: calc(var(--u) / 2); }
+.wardrobe .week { position: relative; font-size: 11px; line-height: 1; }
+.wardrobe .week * { position: absolute; }
+.wardrobe button, .wardrobe button:hover { height: auto; padding: 0; box-shadow: none; background: none; text-align: center; line-height: 1; }
+.wardrobe button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.wardrobe .week button, .wardrobe .week span { transition: opacity var(--enter) ease-out, visibility var(--enter), border-color var(--enter) ease-out, color var(--enter) ease-out; }
+.wardrobe .unborn { opacity: 0; visibility: hidden; pointer-events: none; }
+.wardrobe .lines, .wardrobe .threads { overflow: visible; pointer-events: none; }
+.wardrobe .threads { z-index: 6; }
+.wardrobe line { fill: none; stroke-linecap: round; }
+.wardrobe .segment { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 3 3; transition: stroke var(--enter) ease-out; }
+.wardrobe .segment.live { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: none; }
+.wardrobe .segment.aside { stroke-dasharray: 1 3; }
+.wardrobe .segment.contested { stroke: var(--mixed); stroke-width: 1.5; stroke-dasharray: 5 3; }
+.wardrobe .segment.contradiction { stroke: var(--no); stroke-width: 2; stroke-dasharray: none; }
+.wardrobe .thread { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 2 3; }
+.wardrobe .thread.live { stroke: var(--ink); stroke-dasharray: none; }
+.wardrobe .date { text-align: left; padding-left: 4px; color: var(--ink); border-bottom: 1px solid var(--rule); }
+.wardrobe .date.open { color: var(--muted); border-bottom-style: dashed; }
+.wardrobe .reading { z-index: 2; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--surface); }
+.wardrobe .reading.open { border: 1px dashed var(--faint); }
+.wardrobe .reading.aside { border: 1px dotted var(--faint); }
+.wardrobe .reading.contested { border: 2px dashed var(--mixed); background-image: linear-gradient(90deg, var(--tint) 50%, transparent 50%); }
+.wardrobe .reading.contradiction { border: 2px solid var(--no); background-image: none; }
+.wardrobe .rain { border-bottom: 1px solid var(--rule); }
+.wardrobe .rain .drop { border-left: 1.5px solid var(--muted); transform: skewX(-12deg); }
+.wardrobe .wind .gust { border-top: 1.5px solid var(--muted); }
+.wardrobe .rain.open .drop, .wardrobe .wind.open .gust { border-style: dashed; border-color: var(--faint); }
+.wardrobe .rain.aside .drop, .wardrobe .wind.aside .gust { border-style: dotted; border-color: var(--faint); }
+.wardrobe .rain.contested, .wardrobe .wind.contested { outline: 2px dashed var(--mixed); outline-offset: 1px; }
+.wardrobe .rain.contradiction, .wardrobe .wind.contradiction { outline: 2px solid var(--no); outline-offset: 1px; }
+.wardrobe .sun { border: 1.5px solid var(--ink); border-radius: 50%; }
+.wardrobe .sun.open { border: 1px dashed var(--faint); }
+.wardrobe .sun.aside { border: 1px dotted var(--faint); }
+.wardrobe .sun.contested { border: 2px dashed var(--mixed); }
+.wardrobe .sun.contradiction { border: 2px solid var(--no); }
+.wardrobe .event { z-index: 3; padding-left: 3px; text-align: left; font-size: 10px; white-space: nowrap; color: var(--ink); border-left: 2px solid var(--ink); }
+.wardrobe .event.late { padding: 0 3px 0 0; text-align: right; border-left: 0; border-right: 2px solid var(--ink); }
+.wardrobe .event.open { color: var(--muted); border-style: dashed; border-color: var(--faint); }
+.wardrobe .event.aside { color: var(--muted); border-style: dotted; border-color: var(--faint); text-decoration: line-through 1px var(--muted); }
+.wardrobe .event.contested { border-style: dashed; border-color: var(--mixed); }
+.wardrobe .event.contradiction { color: var(--no); border-color: var(--no); }
+.wardrobe .laundry { z-index: 1; border-left: 1px dashed var(--muted); }
+.wardrobe .laundry .label { left: 2px; bottom: 0; font-size: 9px; color: var(--muted); writing-mode: vertical-rl; transform: rotate(180deg); }
+.wardrobe .laundry.open { border-left-color: var(--faint); }
+.wardrobe .laundry.contested { border-left: 2px dashed var(--mixed); }
+.wardrobe .laundry.contradiction { border-left: 2px solid var(--no); }
+.wardrobe .wish { z-index: 3; border: 1.5px solid var(--ink); background: var(--surface); transform: rotate(45deg); }
+.wardrobe .wish.open { border: 1px dashed var(--faint); }
+.wardrobe .wish.aside { border: 1px dotted var(--faint); }
+.wardrobe .wish.contested { border: 2px dashed var(--mixed); }
+.wardrobe .wish.contradiction { border: 2px solid var(--no); }
+.wardrobe .not { z-index: 4; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px dashed var(--faint); }
+.wardrobe .not.clash { color: var(--no); border: 2px solid var(--no); }
+.wardrobe .figure .head { border: 1px solid var(--muted); border-radius: 50%; }
+.wardrobe .figure.today .head, .wardrobe .head.big { border: 2px solid var(--ink); border-radius: 50%; }
+.wardrobe .figure .empty { border: 1px dashed var(--rule); }
+.wardrobe .piece { z-index: 2; }
+.wardrobe .piece > span, .wardrobe .token > span { border: 1px solid var(--ink); background: var(--surface); }
+.wardrobe .token > span { border-color: var(--muted); }
+.wardrobe .piece.derived > span { border-left-width: 2px; }
+.wardrobe .piece.open > span { border-style: dashed; border-color: var(--faint); }
+.wardrobe .piece.aside > span { border-style: dotted; border-color: var(--faint); }
+.wardrobe .piece.contested > span { border: 2px dashed var(--mixed); background-image: linear-gradient(90deg, var(--tint) 50%, transparent 50%); }
+.wardrobe .piece.contradiction > span { border: 2px solid var(--no); background-image: none; }
+.wardrobe .torso > .body { left: 24%; right: 24%; top: 6%; bottom: 0; }
+.wardrobe .torso > .collar { z-index: 1; left: 38%; right: 38%; top: 0; height: 20%; border-radius: 0 0 50% 50%; }
+.wardrobe .torso.f0 > .collar, .wardrobe .torso.f1 > .collar { visibility: hidden; }
+.wardrobe .torso.f3 > .collar { border-radius: 0; transform: rotate(45deg) scale(0.7); }
+.wardrobe .torso > .sleeve { top: 8%; width: 22%; height: 34%; }
+.wardrobe .torso > .left { left: 2%; transform: skewY(24deg); }
+.wardrobe .torso > .right { right: 2%; transform: skewY(-24deg); }
+.wardrobe .torso.w2 > .sleeve { width: 16%; height: 82%; }
+.wardrobe .torso.w2 > .left { left: 8%; }
+.wardrobe .torso.w2 > .right { right: 8%; }
+.wardrobe .torso.w3 > .sleeve, .wardrobe .torso.w4 > .sleeve { width: 24%; height: 88%; }
+.wardrobe .legs > .waist { left: 8%; right: 8%; top: 0; height: 14%; }
+.wardrobe .legs > .leg { top: 12%; width: 40%; height: 88%; }
+.wardrobe .legs > .left { left: 8%; }
+.wardrobe .legs > .right { right: 8%; }
+.wardrobe .legs.w0 > .leg { height: 34%; }
+.wardrobe .legs.w1 > .leg { height: 66%; }
+.wardrobe .legs.w3 > .leg, .wardrobe .legs.w4 > .leg { width: 44%; }
+.wardrobe .legs.f2 > .leg::after, .wardrobe .legs.f3 > .leg::after { content: ""; position: absolute; left: 50%; top: 10%; bottom: 10%; border-left: 1px solid var(--rule); }
+.wardrobe .feet > .shoe { bottom: 0; width: 44%; height: 55%; border-radius: 0 50% 0 0; }
+.wardrobe .feet > .left { left: 2%; }
+.wardrobe .feet > .right { right: 2%; }
+.wardrobe .feet.r1 > .shoe { height: 100%; border-radius: 0 30% 0 0; }
+.wardrobe .feet.f0 > .shoe { border-bottom-width: 3px; }
+.wardrobe .feet.f3 > .shoe { height: 45%; border-radius: 0 80% 0 0; }
+.wardrobe .piece > span.knit, .wardrobe .token > span.knit { z-index: 1; height: 0; border: 0; border-top: 1px solid var(--rule); background: none; }
+.wardrobe .torso > .knit { left: 30%; right: 30%; }
+.wardrobe .legs > .knit { left: 16%; right: 16%; }
+.wardrobe .k0 { top: 32%; }
+.wardrobe .k1 { top: 47%; }
+.wardrobe .k2 { top: 62%; }
+.wardrobe .k3 { top: 77%; }
+.wardrobe .piece > span.pin { z-index: 3; top: -5px; right: -5px; width: 7px; height: 7px; border: 1.5px solid var(--ink); background: var(--surface); transform: rotate(45deg); }
+.wardrobe .token { z-index: 2; transition: left var(--enter) ease-out, top var(--enter) ease-out, width var(--enter) ease-out, height var(--enter) ease-out; }
+.wardrobe .token.washing > span { border-style: dotted; }
+.wardrobe .token.resting > span { border-style: dashed; border-color: var(--faint); }
+.wardrobe .token > span.knit { border-style: solid; }
+.wardrobe .cover { left: -3px; top: -3px; right: -3px; bottom: -3px; border: 1px solid var(--ink); }
+.wardrobe .cover.open { border-style: dashed; border-color: var(--faint); }
+.wardrobe .cover.aside { border-style: dotted; border-color: var(--faint); }
+.wardrobe .cover.contested { border: 2px dashed var(--mixed); }
+.wardrobe .cover.contradiction { border: 2px solid var(--no); }
+.wardrobe .tag { border-top: 1px solid var(--rule); }
+.wardrobe .fact { font-size: 9px; color: var(--ink); }
+.wardrobe .fact.layer { text-align: left; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wardrobe .fact.colour { text-align: left; font-style: italic; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.wardrobe .fact .bar { border-left: 2px solid var(--ink); }
+.wardrobe .fact .tick { border-top: 2px solid var(--ink); }
+.wardrobe .fact.water { border: 1.5px solid var(--ink); border-radius: 0 50% 50% 50%; transform: rotate(45deg); }
+.wardrobe .fact.water.lets { border-style: dotted; }
+.wardrobe .fact.clean { border: 1.5px solid var(--ink); border-radius: 50%; }
+.wardrobe .fact.clean.dirty { border-style: dotted; }
+.wardrobe .fact.open { color: var(--muted); outline: 1px dashed var(--faint); }
+.wardrobe .fact.aside { color: var(--muted); outline: 1px dotted var(--faint); text-decoration: line-through 1px var(--muted); }
+.wardrobe .fact.contested { outline: 2px dashed var(--mixed); }
+.wardrobe .fact.contradiction { color: var(--no); outline: 2px solid var(--no); }
+.wardrobe .rule { z-index: 1; padding: 0 4px; font-size: 10px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); background: var(--surface); border: 1px solid var(--ink); }
+.wardrobe .rule.open { color: var(--muted); border-style: dashed; border-color: var(--faint); }
+.wardrobe .rule.aside { color: var(--muted); border-style: dotted; border-color: var(--faint); text-decoration: line-through 1px var(--muted); }
+.wardrobe .rule.contested { border: 2px dashed var(--mixed); background-image: linear-gradient(90deg, var(--tint) 50%, transparent 50%); }
+.wardrobe .rule.contradiction { color: var(--no); border: 2px solid var(--no); background-image: none; }
+.wardrobe .hamper { border: 1px dashed var(--muted); border-top: 0; border-radius: 0 0 10px 10px; font-size: 9px; color: var(--muted); text-align: center; }
+.wardrobe .stage { font-size: 11px; text-align: center; color: var(--ink); }
+.wardrobe .premise::before { content: ""; position: absolute; inset: -4px; border: 1.5px solid var(--ink); pointer-events: none; }
+.wardrobe .reading.premise::before, .wardrobe .sun.premise::before, .wardrobe .fact.clean.premise::before { border-radius: 50%; }
+.wardrobe .subject { outline: 1.5px solid var(--ink); outline-offset: 4px; }
+.wardrobe .now::after { content: ""; position: absolute; left: 0; right: 0; bottom: -5px; border-top: 2px solid var(--ink); }
+.wardrobe .hit { outline: 1px dotted var(--ink); outline-offset: 5px; }
+.wardrobe .goal { outline: 3px double var(--ink); outline-offset: 5px; }
+.wardrobe .focus { outline: 2px solid var(--focus); outline-offset: 4px; }
+.wardrobe .caption { max-width: 72ch; min-height: calc(3 * var(--u)); text-align: center; }
+.wardrobe .legend { max-width: 72ch; color: var(--muted); }
+@media (forced-colors: active) {
+  .wardrobe .premise::before { border-color: CanvasText; }
+}

@@ -44,18 +44,25 @@ pub(crate) fn fixpoint<T: PartialEq + Clone>(start: T, step: impl Fn(&T) -> T) -
 }
 
 pub(crate) fn closure(relation: &BTreeSet<(String, String)>) -> BTreeSet<(String, String)> {
-    fixpoint(relation.clone(), |reached| {
-        relation
-            .iter()
-            .cloned()
-            .chain(reached.iter().flat_map(|(a, b)| {
-                relation
-                    .range((b.clone(), String::new())..)
-                    .take_while(move |(x, _)| x == b)
-                    .map(move |(_, c)| (a.clone(), c.clone()))
-            }))
-            .collect()
-    })
+    std::iter::successors(
+        Some((relation.clone(), relation.clone())),
+        |(reached, fresh)| {
+            let next: BTreeSet<(String, String)> = fresh
+                .iter()
+                .flat_map(|(a, b)| {
+                    relation
+                        .range((b.clone(), String::new())..)
+                        .take_while(move |(x, _)| x == b)
+                        .map(move |(_, c)| (a.clone(), c.clone()))
+                })
+                .filter(|pair| !reached.contains(pair))
+                .collect();
+            (!next.is_empty()).then(|| (reached | &next, next))
+        },
+    )
+    .last()
+    .map(|(reached, _)| reached)
+    .unwrap_or_default()
 }
 
 fn accepted_from(

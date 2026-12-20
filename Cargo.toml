@@ -38,6 +38,10 @@ test = false
 name = "refute"
 test = false
 
+[[bin]]
+name = "wardrobe"
+test = false
+
 [dependencies]
 libc = "0.2"
 praxis-core = { path = "core" }

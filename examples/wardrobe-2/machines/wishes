@@ -1,0 +1,18 @@
+#!/usr/bin/env sh
+echo "The cellist's wishes for the festival week, which prove each wish that the cellist made, by the assertion of the statement, and no other." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+said=$(printf '%s\n' "$claim" | sed -n 's/^(assert \(.*\))$/\1/p')
+case $said in
+  "(= (wants "*) ;;
+  *) exit 77 ;;
+esac
+while IFS= read -r wish; do
+  [ "$said" != "$wish" ] || exit 0
+done <<'EOF'
+(= (wants 6) silk-shirt)
+EOF
+exit 1

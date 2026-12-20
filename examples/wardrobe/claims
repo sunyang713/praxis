@@ -1,0 +1,884 @@
+statement ; Day 1 of the week is Monday 15 March 2027.
+ (declare-fun date (Int) Int)
+ (assert (= (date 1) 20270315))
+statement ; Day 2 of the week is Tuesday 16 March 2027.
+ (declare-fun date (Int) Int)
+ (assert (= (date 2) 20270316))
+statement ; Day 3 of the week is Wednesday 17 March 2027.
+ (declare-fun date (Int) Int)
+ (assert (= (date 3) 20270317))
+statement ; Day 4 of the week is Thursday 18 March 2027.
+ (declare-fun date (Int) Int)
+ (assert (= (date 4) 20270318))
+statement ; Day 5 of the week is Friday 19 March 2027.
+ (declare-fun date (Int) Int)
+ (assert (= (date 5) 20270319))
+statement ; Day 6 of the week is Saturday 20 March 2027.
+ (declare-fun date (Int) Int)
+ (assert (= (date 6) 20270320))
+statement ; Day 7 of the week is Sunday 21 March 2027.
+ (declare-fun date (Int) Int)
+ (assert (= (date 7) 20270321))
+statement ; At 8:00 on Monday 15 March 2027 the temperature is 7 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 1 8) 7))
+statement ; At 12:00 on Monday 15 March 2027 the temperature is 11 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 1 12) 11))
+statement ; At 16:00 on Monday 15 March 2027 the temperature is 12 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 1 16) 12))
+statement ; At 20:00 on Monday 15 March 2027 the temperature is 8 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 1 20) 8))
+statement ; On Monday 15 March 2027, 2 mm of rain falls.
+ (declare-fun rain (Int) Int)
+ (assert (= (rain 1) 2))
+statement ; On Monday 15 March 2027 the wind blows at 10 km/h.
+ (declare-fun wind (Int) Int)
+ (assert (= (wind 1) 10))
+statement ; On Monday 15 March 2027 the sun shines for 1 hour.
+ (declare-fun sun (Int) Int)
+ (assert (= (sun 1) 1))
+statement ; At 8:00 on Tuesday 16 March 2027 the temperature is 8 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 2 8) 8))
+statement ; At 12:00 on Tuesday 16 March 2027 the temperature is 12 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 2 12) 12))
+statement ; At 16:00 on Tuesday 16 March 2027 the temperature is 13 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 2 16) 13))
+statement ; At 20:00 on Tuesday 16 March 2027 the temperature is 9 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 2 20) 9))
+statement ; On Tuesday 16 March 2027 no rain falls.
+ (declare-fun rain (Int) Int)
+ (assert (= (rain 2) 0))
+statement ; On Tuesday 16 March 2027 the wind blows at 10 km/h.
+ (declare-fun wind (Int) Int)
+ (assert (= (wind 2) 10))
+statement ; On Tuesday 16 March 2027 the sun shines for 3 hours.
+ (declare-fun sun (Int) Int)
+ (assert (= (sun 2) 3))
+statement ; At 8:00 on Wednesday 17 March 2027 the temperature is 7 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 3 8) 7))
+statement ; At 12:00 on Wednesday 17 March 2027 the temperature is 9 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 3 12) 9))
+statement ; At 16:00 on Wednesday 17 March 2027 the temperature is 10 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 3 16) 10))
+statement ; At 20:00 on Wednesday 17 March 2027 the temperature is 8 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 3 20) 8))
+statement ; On Wednesday 17 March 2027, 9 mm of rain falls.
+ (declare-fun rain (Int) Int)
+ (assert (= (rain 3) 9))
+statement ; On Wednesday 17 March 2027 the wind blows at 25 km/h.
+ (declare-fun wind (Int) Int)
+ (assert (= (wind 3) 25))
+statement ; On Wednesday 17 March 2027 the sun does not shine.
+ (declare-fun sun (Int) Int)
+ (assert (= (sun 3) 0))
+statement ; At 8:00 on Thursday 18 March 2027 the temperature is 9 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 4 8) 9))
+statement ; At 12:00 on Thursday 18 March 2027 the temperature is 14 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 4 12) 14))
+statement ; At 16:00 on Thursday 18 March 2027 the temperature is 16 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 4 16) 16))
+statement ; At 20:00 on Thursday 18 March 2027 the temperature is 11 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 4 20) 11))
+statement ; On Thursday 18 March 2027 no rain falls.
+ (declare-fun rain (Int) Int)
+ (assert (= (rain 4) 0))
+statement ; On Thursday 18 March 2027 the wind blows at 10 km/h.
+ (declare-fun wind (Int) Int)
+ (assert (= (wind 4) 10))
+statement ; On Thursday 18 March 2027 the sun shines for 6 hours.
+ (declare-fun sun (Int) Int)
+ (assert (= (sun 4) 6))
+statement ; At 8:00 on Friday 19 March 2027 the temperature is 6 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 5 8) 6))
+statement ; At 12:00 on Friday 19 March 2027 the temperature is 9 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 5 12) 9))
+statement ; At 16:00 on Friday 19 March 2027 the temperature is 10 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 5 16) 10))
+statement ; At 20:00 on Friday 19 March 2027 the temperature is 7 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 5 20) 7))
+statement ; On Friday 19 March 2027, 3 mm of rain falls.
+ (declare-fun rain (Int) Int)
+ (assert (= (rain 5) 3))
+statement ; On Friday 19 March 2027 the wind blows at 20 km/h.
+ (declare-fun wind (Int) Int)
+ (assert (= (wind 5) 20))
+statement ; On Friday 19 March 2027 the sun shines for 2 hours.
+ (declare-fun sun (Int) Int)
+ (assert (= (sun 5) 2))
+statement ; At 8:00 on Saturday 20 March 2027 the temperature is 9 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 6 8) 9))
+statement ; At 12:00 on Saturday 20 March 2027 the temperature is 14 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 6 12) 14))
+statement ; At 16:00 on Saturday 20 March 2027 the temperature is 15 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 6 16) 15))
+statement ; At 20:00 on Saturday 20 March 2027 the temperature is 10 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 6 20) 10))
+statement ; On Saturday 20 March 2027 no rain falls.
+ (declare-fun rain (Int) Int)
+ (assert (= (rain 6) 0))
+statement ; On Saturday 20 March 2027 the wind blows at 10 km/h.
+ (declare-fun wind (Int) Int)
+ (assert (= (wind 6) 10))
+statement ; On Saturday 20 March 2027 the sun shines for 4 hours.
+ (declare-fun sun (Int) Int)
+ (assert (= (sun 6) 4))
+statement ; At 8:00 on Sunday 21 March 2027 the temperature is 11 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 7 8) 11))
+statement ; At 12:00 on Sunday 21 March 2027 the temperature is 15 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 7 12) 15))
+statement ; At 16:00 on Sunday 21 March 2027 the temperature is 16 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 7 16) 16))
+statement ; At 20:00 on Sunday 21 March 2027 the temperature is 12 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 7 20) 12))
+statement ; On Sunday 21 March 2027 no rain falls.
+ (declare-fun rain (Int) Int)
+ (assert (= (rain 7) 0))
+statement ; On Sunday 21 March 2027 the wind blows at 5 km/h.
+ (declare-fun wind (Int) Int)
+ (assert (= (wind 7) 5))
+statement ; On Sunday 21 March 2027 the sun shines for 7 hours.
+ (declare-fun sun (Int) Int)
+ (assert (= (sun 7) 7))
+statement ; At 8:00 on Wednesday 17 March 2027 the temperature is 10 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 3 8) 10))
+statement ; At 12:00 on Wednesday 17 March 2027 the temperature is 15 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 3 12) 15))
+statement ; At 16:00 on Wednesday 17 March 2027 the temperature is 17 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 3 16) 17))
+statement ; At 20:00 on Wednesday 17 March 2027 the temperature is 12 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 3 20) 12))
+statement ; On Wednesday 17 March 2027 no rain falls.
+ (declare-fun rain (Int) Int)
+ (assert (= (rain 3) 0))
+statement ; On Wednesday 17 March 2027 the wind blows at 10 km/h.
+ (declare-fun wind (Int) Int)
+ (assert (= (wind 3) 10))
+statement ; On Wednesday 17 March 2027 the sun shines for 6 hours.
+ (declare-fun sun (Int) Int)
+ (assert (= (sun 3) 6))
+statement ; At 8:00 on Sunday 21 March 2027 the temperature is 8 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 7 8) 8))
+statement ; At 12:00 on Sunday 21 March 2027 the temperature is 11 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 7 12) 11))
+statement ; At 16:00 on Sunday 21 March 2027 the temperature is 12 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 7 16) 12))
+statement ; At 20:00 on Sunday 21 March 2027 the temperature is 9 degrees Celsius.
+ (declare-fun temp (Int Int) Int)
+ (assert (= (temp 7 20) 9))
+statement ; On Sunday 21 March 2027 the wind blows at 15 km/h.
+ (declare-fun wind (Int) Int)
+ (assert (= (wind 7) 15))
+statement ; On Sunday 21 March 2027 the sun shines for 2 hours.
+ (declare-fun sun (Int) Int)
+ (assert (= (sun 7) 2))
+statement ; On Tuesday 16 March 2027 at 10:00 the wearer meets the board of the credit union, a formal appointment.
+ (declare-fun formal (Int) Int)
+ (assert (= (formal 2) 10))
+statement ; On Thursday 18 March 2027 at 7:00 the wearer runs 8 km along the canal, which is sport.
+ (declare-fun sport (Int) Int)
+ (assert (= (sport 4) 7))
+statement ; On Saturday 20 March 2027 at 19:00 the wearer dines at a friend's sixtieth birthday, a formal appointment.
+ (declare-fun formal (Int) Int)
+ (assert (= (formal 6) 19))
+statement ; On Sunday 21 March 2027 at 11:00 the wearer walks 15 km over the moor, an appointment outdoors.
+ (declare-fun outdoor (Int) Int)
+ (assert (= (outdoor 7) 11))
+statement ; The wearer does the laundry on the evening of day 3, Wednesday 17 March 2027.
+ (declare-const laundry Int)
+ (assert (= laundry 3))
+statement ; The white shirt is worn on the torso.
+ (declare-sort Garment 0)
+ (declare-sort Layer 0)
+ (declare-const white-shirt Garment)
+ (declare-const torso Layer)
+ (declare-fun layer (Garment) Layer)
+ (assert (= (layer white-shirt) torso))
+statement ; The white shirt has warmth 2.
+ (declare-sort Garment 0)
+ (declare-const white-shirt Garment)
+ (declare-fun warmth (Garment) Int)
+ (assert (= (warmth white-shirt) 2))
+statement ; The white shirt lets water in.
+ (declare-sort Garment 0)
+ (declare-const white-shirt Garment)
+ (declare-fun water (Garment) Int)
+ (assert (= (water white-shirt) 0))
+statement ; The white shirt has formality 3.
+ (declare-sort Garment 0)
+ (declare-const white-shirt Garment)
+ (declare-fun formality (Garment) Int)
+ (assert (= (formality white-shirt) 3))
+statement ; The white shirt is white.
+ (declare-sort Garment 0)
+ (declare-sort Colour 0)
+ (declare-const white-shirt Garment)
+ (declare-const white Colour)
+ (declare-fun colour (Garment) Colour)
+ (assert (= (colour white-shirt) white))
+statement ; On Monday morning the white shirt is clean.
+ (declare-sort Garment 0)
+ (declare-const white-shirt Garment)
+ (declare-fun clean (Garment) Bool)
+ (assert (= (clean white-shirt) true))
+statement ; The blue shirt is worn on the torso.
+ (declare-sort Garment 0)
+ (declare-sort Layer 0)
+ (declare-const blue-shirt Garment)
+ (declare-const torso Layer)
+ (declare-fun layer (Garment) Layer)
+ (assert (= (layer blue-shirt) torso))
+statement ; The blue shirt has warmth 2.
+ (declare-sort Garment 0)
+ (declare-const blue-shirt Garment)
+ (declare-fun warmth (Garment) Int)
+ (assert (= (warmth blue-shirt) 2))
+statement ; The blue shirt lets water in.
+ (declare-sort Garment 0)
+ (declare-const blue-shirt Garment)
+ (declare-fun water (Garment) Int)
+ (assert (= (water blue-shirt) 0))
+statement ; The blue shirt has formality 3.
+ (declare-sort Garment 0)
+ (declare-const blue-shirt Garment)
+ (declare-fun formality (Garment) Int)
+ (assert (= (formality blue-shirt) 3))
+statement ; The blue shirt is blue.
+ (declare-sort Garment 0)
+ (declare-sort Colour 0)
+ (declare-const blue-shirt Garment)
+ (declare-const blue Colour)
+ (declare-fun colour (Garment) Colour)
+ (assert (= (colour blue-shirt) blue))
+statement ; On Monday morning the blue shirt is in the wash.
+ (declare-sort Garment 0)
+ (declare-const blue-shirt Garment)
+ (declare-fun clean (Garment) Bool)
+ (assert (= (clean blue-shirt) false))
+statement ; The navy jumper is worn on the torso.
+ (declare-sort Garment 0)
+ (declare-sort Layer 0)
+ (declare-const navy-jumper Garment)
+ (declare-const torso Layer)
+ (declare-fun layer (Garment) Layer)
+ (assert (= (layer navy-jumper) torso))
+statement ; The navy jumper has warmth 4.
+ (declare-sort Garment 0)
+ (declare-const navy-jumper Garment)
+ (declare-fun warmth (Garment) Int)
+ (assert (= (warmth navy-jumper) 4))
+statement ; The navy jumper lets water in.
+ (declare-sort Garment 0)
+ (declare-const navy-jumper Garment)
+ (declare-fun water (Garment) Int)
+ (assert (= (water navy-jumper) 0))
+statement ; The navy jumper has formality 2.
+ (declare-sort Garment 0)
+ (declare-const navy-jumper Garment)
+ (declare-fun formality (Garment) Int)
+ (assert (= (formality navy-jumper) 2))
+statement ; The navy jumper is navy.
+ (declare-sort Garment 0)
+ (declare-sort Colour 0)
+ (declare-const navy-jumper Garment)
+ (declare-const navy Colour)
+ (declare-fun colour (Garment) Colour)
+ (assert (= (colour navy-jumper) navy))
+statement ; On Monday morning the navy jumper is clean.
+ (declare-sort Garment 0)
+ (declare-const navy-jumper Garment)
+ (declare-fun clean (Garment) Bool)
+ (assert (= (clean navy-jumper) true))
+statement ; The green jumper is worn on the torso.
+ (declare-sort Garment 0)
+ (declare-sort Layer 0)
+ (declare-const green-jumper Garment)
+ (declare-const torso Layer)
+ (declare-fun layer (Garment) Layer)
+ (assert (= (layer green-jumper) torso))
+statement ; The green jumper has warmth 4.
+ (declare-sort Garment 0)
+ (declare-const green-jumper Garment)
+ (declare-fun warmth (Garment) Int)
+ (assert (= (warmth green-jumper) 4))
+statement ; The green jumper lets water in.
+ (declare-sort Garment 0)
+ (declare-const green-jumper Garment)
+ (declare-fun water (Garment) Int)
+ (assert (= (water green-jumper) 0))
+statement ; The green jumper has formality 1.
+ (declare-sort Garment 0)
+ (declare-const green-jumper Garment)
+ (declare-fun formality (Garment) Int)
+ (assert (= (formality green-jumper) 1))
+statement ; The green jumper is green.
+ (declare-sort Garment 0)
+ (declare-sort Colour 0)
+ (declare-const green-jumper Garment)
+ (declare-const green Colour)
+ (declare-fun colour (Garment) Colour)
+ (assert (= (colour green-jumper) green))
+statement ; On Monday morning the green jumper is clean.
+ (declare-sort Garment 0)
+ (declare-const green-jumper Garment)
+ (declare-fun clean (Garment) Bool)
+ (assert (= (clean green-jumper) true))
+statement ; The grey tee is worn on the torso.
+ (declare-sort Garment 0)
+ (declare-sort Layer 0)
+ (declare-const grey-tee Garment)
+ (declare-const torso Layer)
+ (declare-fun layer (Garment) Layer)
+ (assert (= (layer grey-tee) torso))
+statement ; The grey tee has warmth 1.
+ (declare-sort Garment 0)
+ (declare-const grey-tee Garment)
+ (declare-fun warmth (Garment) Int)
+ (assert (= (warmth grey-tee) 1))
+statement ; The grey tee lets water in.
+ (declare-sort Garment 0)
+ (declare-const grey-tee Garment)
+ (declare-fun water (Garment) Int)
+ (assert (= (water grey-tee) 0))
+statement ; The grey tee has formality 0.
+ (declare-sort Garment 0)
+ (declare-const grey-tee Garment)
+ (declare-fun formality (Garment) Int)
+ (assert (= (formality grey-tee) 0))
+statement ; The grey tee is grey.
+ (declare-sort Garment 0)
+ (declare-sort Colour 0)
+ (declare-const grey-tee Garment)
+ (declare-const grey Colour)
+ (declare-fun colour (Garment) Colour)
+ (assert (= (colour grey-tee) grey))
+statement ; On Monday morning the grey tee is clean.
+ (declare-sort Garment 0)
+ (declare-const grey-tee Garment)
+ (declare-fun clean (Garment) Bool)
+ (assert (= (clean grey-tee) true))
+statement ; The grey trousers are worn on the legs.
+ (declare-sort Garment 0)
+ (declare-sort Layer 0)
+ (declare-const grey-trousers Garment)
+ (declare-const legs Layer)
+ (declare-fun layer (Garment) Layer)
+ (assert (= (layer grey-trousers) legs))
+statement ; The grey trousers have warmth 3.
+ (declare-sort Garment 0)
+ (declare-const grey-trousers Garment)
+ (declare-fun warmth (Garment) Int)
+ (assert (= (warmth grey-trousers) 3))
+statement ; The grey trousers let water in.
+ (declare-sort Garment 0)
+ (declare-const grey-trousers Garment)
+ (declare-fun water (Garment) Int)
+ (assert (= (water grey-trousers) 0))
+statement ; The grey trousers have formality 3.
+ (declare-sort Garment 0)
+ (declare-const grey-trousers Garment)
+ (declare-fun formality (Garment) Int)
+ (assert (= (formality grey-trousers) 3))
+statement ; The grey trousers are grey.
+ (declare-sort Garment 0)
+ (declare-sort Colour 0)
+ (declare-const grey-trousers Garment)
+ (declare-const grey Colour)
+ (declare-fun colour (Garment) Colour)
+ (assert (= (colour grey-trousers) grey))
+statement ; On Monday morning the grey trousers are clean.
+ (declare-sort Garment 0)
+ (declare-const grey-trousers Garment)
+ (declare-fun clean (Garment) Bool)
+ (assert (= (clean grey-trousers) true))
+statement ; The black jeans are worn on the legs.
+ (declare-sort Garment 0)
+ (declare-sort Layer 0)
+ (declare-const black-jeans Garment)
+ (declare-const legs Layer)
+ (declare-fun layer (Garment) Layer)
+ (assert (= (layer black-jeans) legs))
+statement ; The black jeans have warmth 2.
+ (declare-sort Garment 0)
+ (declare-const black-jeans Garment)
+ (declare-fun warmth (Garment) Int)
+ (assert (= (warmth black-jeans) 2))
+statement ; The black jeans let water in.
+ (declare-sort Garment 0)
+ (declare-const black-jeans Garment)
+ (declare-fun water (Garment) Int)
+ (assert (= (water black-jeans) 0))
+statement ; The black jeans have formality 1.
+ (declare-sort Garment 0)
+ (declare-const black-jeans Garment)
+ (declare-fun formality (Garment) Int)
+ (assert (= (formality black-jeans) 1))
+statement ; The black jeans are black.
+ (declare-sort Garment 0)
+ (declare-sort Colour 0)
+ (declare-const black-jeans Garment)
+ (declare-const black Colour)
+ (declare-fun colour (Garment) Colour)
+ (assert (= (colour black-jeans) black))
+statement ; On Monday morning the black jeans are clean.
+ (declare-sort Garment 0)
+ (declare-const black-jeans Garment)
+ (declare-fun clean (Garment) Bool)
+ (assert (= (clean black-jeans) true))
+statement ; The blue jeans are worn on the legs.
+ (declare-sort Garment 0)
+ (declare-sort Layer 0)
+ (declare-const blue-jeans Garment)
+ (declare-const legs Layer)
+ (declare-fun layer (Garment) Layer)
+ (assert (= (layer blue-jeans) legs))
+statement ; The blue jeans have warmth 2.
+ (declare-sort Garment 0)
+ (declare-const blue-jeans Garment)
+ (declare-fun warmth (Garment) Int)
+ (assert (= (warmth blue-jeans) 2))
+statement ; The blue jeans let water in.
+ (declare-sort Garment 0)
+ (declare-const blue-jeans Garment)
+ (declare-fun water (Garment) Int)
+ (assert (= (water blue-jeans) 0))
+statement ; The blue jeans have formality 1.
+ (declare-sort Garment 0)
+ (declare-const blue-jeans Garment)
+ (declare-fun formality (Garment) Int)
+ (assert (= (formality blue-jeans) 1))
+statement ; The blue jeans are denim.
+ (declare-sort Garment 0)
+ (declare-sort Colour 0)
+ (declare-const blue-jeans Garment)
+ (declare-const denim Colour)
+ (declare-fun colour (Garment) Colour)
+ (assert (= (colour blue-jeans) denim))
+statement ; On Monday morning the blue jeans are clean.
+ (declare-sort Garment 0)
+ (declare-const blue-jeans Garment)
+ (declare-fun clean (Garment) Bool)
+ (assert (= (clean blue-jeans) true))
+statement ; The khaki chinos are worn on the legs.
+ (declare-sort Garment 0)
+ (declare-sort Layer 0)
+ (declare-const khaki-chinos Garment)
+ (declare-const legs Layer)
+ (declare-fun layer (Garment) Layer)
+ (assert (= (layer khaki-chinos) legs))
+statement ; The khaki chinos have warmth 1.
+ (declare-sort Garment 0)
+ (declare-const khaki-chinos Garment)
+ (declare-fun warmth (Garment) Int)
+ (assert (= (warmth khaki-chinos) 1))
+statement ; The khaki chinos let water in.
+ (declare-sort Garment 0)
+ (declare-const khaki-chinos Garment)
+ (declare-fun water (Garment) Int)
+ (assert (= (water khaki-chinos) 0))
+statement ; The khaki chinos have formality 2.
+ (declare-sort Garment 0)
+ (declare-const khaki-chinos Garment)
+ (declare-fun formality (Garment) Int)
+ (assert (= (formality khaki-chinos) 2))
+statement ; The khaki chinos are khaki.
+ (declare-sort Garment 0)
+ (declare-sort Colour 0)
+ (declare-const khaki-chinos Garment)
+ (declare-const khaki Colour)
+ (declare-fun colour (Garment) Colour)
+ (assert (= (colour khaki-chinos) khaki))
+statement ; On Monday morning the khaki chinos are clean.
+ (declare-sort Garment 0)
+ (declare-const khaki-chinos Garment)
+ (declare-fun clean (Garment) Bool)
+ (assert (= (clean khaki-chinos) true))
+statement ; The brogues are worn on the feet.
+ (declare-sort Garment 0)
+ (declare-sort Layer 0)
+ (declare-const brogues Garment)
+ (declare-const feet Layer)
+ (declare-fun layer (Garment) Layer)
+ (assert (= (layer brogues) feet))
+statement ; The brogues have warmth 0.
+ (declare-sort Garment 0)
+ (declare-const brogues Garment)
+ (declare-fun warmth (Garment) Int)
+ (assert (= (warmth brogues) 0))
+statement ; The brogues let water in.
+ (declare-sort Garment 0)
+ (declare-const brogues Garment)
+ (declare-fun water (Garment) Int)
+ (assert (= (water brogues) 0))
+statement ; The brogues have formality 3.
+ (declare-sort Garment 0)
+ (declare-const brogues Garment)
+ (declare-fun formality (Garment) Int)
+ (assert (= (formality brogues) 3))
+statement ; The brogues are brown.
+ (declare-sort Garment 0)
+ (declare-sort Colour 0)
+ (declare-const brogues Garment)
+ (declare-const brown Colour)
+ (declare-fun colour (Garment) Colour)
+ (assert (= (colour brogues) brown))
+statement ; On Monday morning the brogues are clean.
+ (declare-sort Garment 0)
+ (declare-const brogues Garment)
+ (declare-fun clean (Garment) Bool)
+ (assert (= (clean brogues) true))
+statement ; The boots are worn on the feet.
+ (declare-sort Garment 0)
+ (declare-sort Layer 0)
+ (declare-const boots Garment)
+ (declare-const feet Layer)
+ (declare-fun layer (Garment) Layer)
+ (assert (= (layer boots) feet))
+statement ; The boots have warmth 0.
+ (declare-sort Garment 0)
+ (declare-const boots Garment)
+ (declare-fun warmth (Garment) Int)
+ (assert (= (warmth boots) 0))
+statement ; The boots keep water out.
+ (declare-sort Garment 0)
+ (declare-const boots Garment)
+ (declare-fun water (Garment) Int)
+ (assert (= (water boots) 1))
+statement ; The boots have formality 2.
+ (declare-sort Garment 0)
+ (declare-const boots Garment)
+ (declare-fun formality (Garment) Int)
+ (assert (= (formality boots) 2))
+statement ; The boots are brown.
+ (declare-sort Garment 0)
+ (declare-sort Colour 0)
+ (declare-const boots Garment)
+ (declare-const brown Colour)
+ (declare-fun colour (Garment) Colour)
+ (assert (= (colour boots) brown))
+statement ; On Monday morning the boots are clean.
+ (declare-sort Garment 0)
+ (declare-const boots Garment)
+ (declare-fun clean (Garment) Bool)
+ (assert (= (clean boots) true))
+statement ; The trainers are worn on the feet.
+ (declare-sort Garment 0)
+ (declare-sort Layer 0)
+ (declare-const trainers Garment)
+ (declare-const feet Layer)
+ (declare-fun layer (Garment) Layer)
+ (assert (= (layer trainers) feet))
+statement ; The trainers have warmth 0.
+ (declare-sort Garment 0)
+ (declare-const trainers Garment)
+ (declare-fun warmth (Garment) Int)
+ (assert (= (warmth trainers) 0))
+statement ; The trainers let water in.
+ (declare-sort Garment 0)
+ (declare-const trainers Garment)
+ (declare-fun water (Garment) Int)
+ (assert (= (water trainers) 0))
+statement ; The trainers have formality 0.
+ (declare-sort Garment 0)
+ (declare-const trainers Garment)
+ (declare-fun formality (Garment) Int)
+ (assert (= (formality trainers) 0))
+statement ; The trainers are white.
+ (declare-sort Garment 0)
+ (declare-sort Colour 0)
+ (declare-const trainers Garment)
+ (declare-const white Colour)
+ (declare-fun colour (Garment) Colour)
+ (assert (= (colour trainers) white))
+statement ; On Monday morning the trainers are clean.
+ (declare-sort Garment 0)
+ (declare-const trainers Garment)
+ (declare-fun clean (Garment) Bool)
+ (assert (= (clean trainers) true))
+statement ; The wardrobe: twelve different garments, five tops, four for the legs, and three pairs of shoes, of which the wearer wears one top, one for the legs, and one pair of shoes each day.
+ (declare-sort Garment 0)
+ (declare-const white-shirt Garment)
+ (declare-const blue-shirt Garment)
+ (declare-const navy-jumper Garment)
+ (declare-const green-jumper Garment)
+ (declare-const grey-tee Garment)
+ (declare-const grey-trousers Garment)
+ (declare-const black-jeans Garment)
+ (declare-const blue-jeans Garment)
+ (declare-const khaki-chinos Garment)
+ (declare-const brogues Garment)
+ (declare-const boots Garment)
+ (declare-const trainers Garment)
+ (declare-fun top (Int) Garment)
+ (declare-fun bottom (Int) Garment)
+ (declare-fun shoes (Int) Garment)
+ (assert (and
+  (distinct white-shirt blue-shirt navy-jumper green-jumper grey-tee grey-trousers black-jeans blue-jeans khaki-chinos brogues boots trainers)
+  (or (= (top 1) white-shirt) (= (top 1) blue-shirt) (= (top 1) navy-jumper) (= (top 1) green-jumper) (= (top 1) grey-tee))
+  (or (= (bottom 1) grey-trousers) (= (bottom 1) black-jeans) (= (bottom 1) blue-jeans) (= (bottom 1) khaki-chinos))
+  (or (= (shoes 1) brogues) (= (shoes 1) boots) (= (shoes 1) trainers))
+  (or (= (top 2) white-shirt) (= (top 2) blue-shirt) (= (top 2) navy-jumper) (= (top 2) green-jumper) (= (top 2) grey-tee))
+  (or (= (bottom 2) grey-trousers) (= (bottom 2) black-jeans) (= (bottom 2) blue-jeans) (= (bottom 2) khaki-chinos))
+  (or (= (shoes 2) brogues) (= (shoes 2) boots) (= (shoes 2) trainers))
+  (or (= (top 3) white-shirt) (= (top 3) blue-shirt) (= (top 3) navy-jumper) (= (top 3) green-jumper) (= (top 3) grey-tee))
+  (or (= (bottom 3) grey-trousers) (= (bottom 3) black-jeans) (= (bottom 3) blue-jeans) (= (bottom 3) khaki-chinos))
+  (or (= (shoes 3) brogues) (= (shoes 3) boots) (= (shoes 3) trainers))
+  (or (= (top 4) white-shirt) (= (top 4) blue-shirt) (= (top 4) navy-jumper) (= (top 4) green-jumper) (= (top 4) grey-tee))
+  (or (= (bottom 4) grey-trousers) (= (bottom 4) black-jeans) (= (bottom 4) blue-jeans) (= (bottom 4) khaki-chinos))
+  (or (= (shoes 4) brogues) (= (shoes 4) boots) (= (shoes 4) trainers))
+  (or (= (top 5) white-shirt) (= (top 5) blue-shirt) (= (top 5) navy-jumper) (= (top 5) green-jumper) (= (top 5) grey-tee))
+  (or (= (bottom 5) grey-trousers) (= (bottom 5) black-jeans) (= (bottom 5) blue-jeans) (= (bottom 5) khaki-chinos))
+  (or (= (shoes 5) brogues) (= (shoes 5) boots) (= (shoes 5) trainers))
+  (or (= (top 6) white-shirt) (= (top 6) blue-shirt) (= (top 6) navy-jumper) (= (top 6) green-jumper) (= (top 6) grey-tee))
+  (or (= (bottom 6) grey-trousers) (= (bottom 6) black-jeans) (= (bottom 6) blue-jeans) (= (bottom 6) khaki-chinos))
+  (or (= (shoes 6) brogues) (= (shoes 6) boots) (= (shoes 6) trainers))
+  (or (= (top 7) white-shirt) (= (top 7) blue-shirt) (= (top 7) navy-jumper) (= (top 7) green-jumper) (= (top 7) grey-tee))
+  (or (= (bottom 7) grey-trousers) (= (bottom 7) black-jeans) (= (bottom 7) blue-jeans) (= (bottom 7) khaki-chinos))
+  (or (= (shoes 7) brogues) (= (shoes 7) boots) (= (shoes 7) trainers))
+ ))
+statement ; Warm enough: on each day, the warmth of the top and of what is worn on the legs, with the temperature at 8:00 and at 20:00, comes to at least 12, and to at least 15 when the wind blows at 30 km/h or more.
+ (declare-sort Garment 0)
+ (declare-fun top (Int) Garment)
+ (declare-fun bottom (Int) Garment)
+ (declare-fun warmth (Garment) Int)
+ (declare-fun temp (Int Int) Int)
+ (declare-fun wind (Int) Int)
+ (assert (and
+  (>= (+ (warmth (top 1)) (warmth (bottom 1)) (temp 1 8)) (ite (>= (wind 1) 30) 15 12))
+  (>= (+ (warmth (top 1)) (warmth (bottom 1)) (temp 1 20)) (ite (>= (wind 1) 30) 15 12))
+  (>= (+ (warmth (top 2)) (warmth (bottom 2)) (temp 2 8)) (ite (>= (wind 2) 30) 15 12))
+  (>= (+ (warmth (top 2)) (warmth (bottom 2)) (temp 2 20)) (ite (>= (wind 2) 30) 15 12))
+  (>= (+ (warmth (top 3)) (warmth (bottom 3)) (temp 3 8)) (ite (>= (wind 3) 30) 15 12))
+  (>= (+ (warmth (top 3)) (warmth (bottom 3)) (temp 3 20)) (ite (>= (wind 3) 30) 15 12))
+  (>= (+ (warmth (top 4)) (warmth (bottom 4)) (temp 4 8)) (ite (>= (wind 4) 30) 15 12))
+  (>= (+ (warmth (top 4)) (warmth (bottom 4)) (temp 4 20)) (ite (>= (wind 4) 30) 15 12))
+  (>= (+ (warmth (top 5)) (warmth (bottom 5)) (temp 5 8)) (ite (>= (wind 5) 30) 15 12))
+  (>= (+ (warmth (top 5)) (warmth (bottom 5)) (temp 5 20)) (ite (>= (wind 5) 30) 15 12))
+  (>= (+ (warmth (top 6)) (warmth (bottom 6)) (temp 6 8)) (ite (>= (wind 6) 30) 15 12))
+  (>= (+ (warmth (top 6)) (warmth (bottom 6)) (temp 6 20)) (ite (>= (wind 6) 30) 15 12))
+  (>= (+ (warmth (top 7)) (warmth (bottom 7)) (temp 7 8)) (ite (>= (wind 7) 30) 15 12))
+  (>= (+ (warmth (top 7)) (warmth (bottom 7)) (temp 7 20)) (ite (>= (wind 7) 30) 15 12))
+ ))
+statement ; Not too warm: on each day, the warmth of the top and of what is worn on the legs, with the temperature at 12:00 and at 16:00, comes to at most 22, and to at most 19 when the sun shines 6 hours or more.
+ (declare-sort Garment 0)
+ (declare-fun top (Int) Garment)
+ (declare-fun bottom (Int) Garment)
+ (declare-fun warmth (Garment) Int)
+ (declare-fun temp (Int Int) Int)
+ (declare-fun sun (Int) Int)
+ (assert (and
+  (<= (+ (warmth (top 1)) (warmth (bottom 1)) (temp 1 12)) (ite (>= (sun 1) 6) 19 22))
+  (<= (+ (warmth (top 1)) (warmth (bottom 1)) (temp 1 16)) (ite (>= (sun 1) 6) 19 22))
+  (<= (+ (warmth (top 2)) (warmth (bottom 2)) (temp 2 12)) (ite (>= (sun 2) 6) 19 22))
+  (<= (+ (warmth (top 2)) (warmth (bottom 2)) (temp 2 16)) (ite (>= (sun 2) 6) 19 22))
+  (<= (+ (warmth (top 3)) (warmth (bottom 3)) (temp 3 12)) (ite (>= (sun 3) 6) 19 22))
+  (<= (+ (warmth (top 3)) (warmth (bottom 3)) (temp 3 16)) (ite (>= (sun 3) 6) 19 22))
+  (<= (+ (warmth (top 4)) (warmth (bottom 4)) (temp 4 12)) (ite (>= (sun 4) 6) 19 22))
+  (<= (+ (warmth (top 4)) (warmth (bottom 4)) (temp 4 16)) (ite (>= (sun 4) 6) 19 22))
+  (<= (+ (warmth (top 5)) (warmth (bottom 5)) (temp 5 12)) (ite (>= (sun 5) 6) 19 22))
+  (<= (+ (warmth (top 5)) (warmth (bottom 5)) (temp 5 16)) (ite (>= (sun 5) 6) 19 22))
+  (<= (+ (warmth (top 6)) (warmth (bottom 6)) (temp 6 12)) (ite (>= (sun 6) 6) 19 22))
+  (<= (+ (warmth (top 6)) (warmth (bottom 6)) (temp 6 16)) (ite (>= (sun 6) 6) 19 22))
+  (<= (+ (warmth (top 7)) (warmth (bottom 7)) (temp 7 12)) (ite (>= (sun 7) 6) 19 22))
+  (<= (+ (warmth (top 7)) (warmth (bottom 7)) (temp 7 16)) (ite (>= (sun 7) 6) 19 22))
+ ))
+statement ; Dry feet: on each day with 2 mm of rain or more, or with an appointment outdoors, the shoes keep water out.
+ (declare-sort Garment 0)
+ (declare-fun shoes (Int) Garment)
+ (declare-fun water (Garment) Int)
+ (declare-fun rain (Int) Int)
+ (declare-fun outdoor (Int) Int)
+ (assert (and
+  (=> (or (>= (rain 1) 2) (> (outdoor 1) 0)) (= (water (shoes 1)) 1))
+  (=> (or (>= (rain 2) 2) (> (outdoor 2) 0)) (= (water (shoes 2)) 1))
+  (=> (or (>= (rain 3) 2) (> (outdoor 3) 0)) (= (water (shoes 3)) 1))
+  (=> (or (>= (rain 4) 2) (> (outdoor 4) 0)) (= (water (shoes 4)) 1))
+  (=> (or (>= (rain 5) 2) (> (outdoor 5) 0)) (= (water (shoes 5)) 1))
+  (=> (or (>= (rain 6) 2) (> (outdoor 6) 0)) (= (water (shoes 6)) 1))
+  (=> (or (>= (rain 7) 2) (> (outdoor 7) 0)) (= (water (shoes 7)) 1))
+ ))
+statement ; Dressed for the day: at a formal appointment the top, what is worn on the legs, and the shoes each have formality 3, and for sport the top and the shoes each have formality 0.
+ (declare-sort Garment 0)
+ (declare-fun top (Int) Garment)
+ (declare-fun bottom (Int) Garment)
+ (declare-fun shoes (Int) Garment)
+ (declare-fun formality (Garment) Int)
+ (declare-fun formal (Int) Int)
+ (declare-fun sport (Int) Int)
+ (assert (and
+  (=> (> (formal 1) 0) (and (= (formality (top 1)) 3) (= (formality (bottom 1)) 3) (= (formality (shoes 1)) 3)))
+  (=> (> (sport 1) 0) (and (= (formality (top 1)) 0) (= (formality (shoes 1)) 0)))
+  (=> (> (formal 2) 0) (and (= (formality (top 2)) 3) (= (formality (bottom 2)) 3) (= (formality (shoes 2)) 3)))
+  (=> (> (sport 2) 0) (and (= (formality (top 2)) 0) (= (formality (shoes 2)) 0)))
+  (=> (> (formal 3) 0) (and (= (formality (top 3)) 3) (= (formality (bottom 3)) 3) (= (formality (shoes 3)) 3)))
+  (=> (> (sport 3) 0) (and (= (formality (top 3)) 0) (= (formality (shoes 3)) 0)))
+  (=> (> (formal 4) 0) (and (= (formality (top 4)) 3) (= (formality (bottom 4)) 3) (= (formality (shoes 4)) 3)))
+  (=> (> (sport 4) 0) (and (= (formality (top 4)) 0) (= (formality (shoes 4)) 0)))
+  (=> (> (formal 5) 0) (and (= (formality (top 5)) 3) (= (formality (bottom 5)) 3) (= (formality (shoes 5)) 3)))
+  (=> (> (sport 5) 0) (and (= (formality (top 5)) 0) (= (formality (shoes 5)) 0)))
+  (=> (> (formal 6) 0) (and (= (formality (top 6)) 3) (= (formality (bottom 6)) 3) (= (formality (shoes 6)) 3)))
+  (=> (> (sport 6) 0) (and (= (formality (top 6)) 0) (= (formality (shoes 6)) 0)))
+  (=> (> (formal 7) 0) (and (= (formality (top 7)) 3) (= (formality (bottom 7)) 3) (= (formality (shoes 7)) 3)))
+  (=> (> (sport 7) 0) (and (= (formality (top 7)) 0) (= (formality (shoes 7)) 0)))
+ ))
+statement ; Colours that go: no day joins navy with black, brown with black, green with denim, or blue with green in its top, what is worn on its legs, and its shoes.
+ (declare-sort Garment 0)
+ (declare-sort Colour 0)
+ (declare-fun top (Int) Garment)
+ (declare-fun bottom (Int) Garment)
+ (declare-fun shoes (Int) Garment)
+ (declare-fun colour (Garment) Colour)
+ (declare-const navy Colour)
+ (declare-const black Colour)
+ (declare-const brown Colour)
+ (declare-const green Colour)
+ (declare-const denim Colour)
+ (declare-const blue Colour)
+ (assert (and
+  (not (and (or (= (colour (top 1)) navy) (= (colour (bottom 1)) navy) (= (colour (shoes 1)) navy)) (or (= (colour (top 1)) black) (= (colour (bottom 1)) black) (= (colour (shoes 1)) black))))
+  (not (and (or (= (colour (top 1)) brown) (= (colour (bottom 1)) brown) (= (colour (shoes 1)) brown)) (or (= (colour (top 1)) black) (= (colour (bottom 1)) black) (= (colour (shoes 1)) black))))
+  (not (and (or (= (colour (top 1)) green) (= (colour (bottom 1)) green) (= (colour (shoes 1)) green)) (or (= (colour (top 1)) denim) (= (colour (bottom 1)) denim) (= (colour (shoes 1)) denim))))
+  (not (and (or (= (colour (top 1)) blue) (= (colour (bottom 1)) blue) (= (colour (shoes 1)) blue)) (or (= (colour (top 1)) green) (= (colour (bottom 1)) green) (= (colour (shoes 1)) green))))
+  (not (and (or (= (colour (top 2)) navy) (= (colour (bottom 2)) navy) (= (colour (shoes 2)) navy)) (or (= (colour (top 2)) black) (= (colour (bottom 2)) black) (= (colour (shoes 2)) black))))
+  (not (and (or (= (colour (top 2)) brown) (= (colour (bottom 2)) brown) (= (colour (shoes 2)) brown)) (or (= (colour (top 2)) black) (= (colour (bottom 2)) black) (= (colour (shoes 2)) black))))
+  (not (and (or (= (colour (top 2)) green) (= (colour (bottom 2)) green) (= (colour (shoes 2)) green)) (or (= (colour (top 2)) denim) (= (colour (bottom 2)) denim) (= (colour (shoes 2)) denim))))
+  (not (and (or (= (colour (top 2)) blue) (= (colour (bottom 2)) blue) (= (colour (shoes 2)) blue)) (or (= (colour (top 2)) green) (= (colour (bottom 2)) green) (= (colour (shoes 2)) green))))
+  (not (and (or (= (colour (top 3)) navy) (= (colour (bottom 3)) navy) (= (colour (shoes 3)) navy)) (or (= (colour (top 3)) black) (= (colour (bottom 3)) black) (= (colour (shoes 3)) black))))
+  (not (and (or (= (colour (top 3)) brown) (= (colour (bottom 3)) brown) (= (colour (shoes 3)) brown)) (or (= (colour (top 3)) black) (= (colour (bottom 3)) black) (= (colour (shoes 3)) black))))
+  (not (and (or (= (colour (top 3)) green) (= (colour (bottom 3)) green) (= (colour (shoes 3)) green)) (or (= (colour (top 3)) denim) (= (colour (bottom 3)) denim) (= (colour (shoes 3)) denim))))
+  (not (and (or (= (colour (top 3)) blue) (= (colour (bottom 3)) blue) (= (colour (shoes 3)) blue)) (or (= (colour (top 3)) green) (= (colour (bottom 3)) green) (= (colour (shoes 3)) green))))
+  (not (and (or (= (colour (top 4)) navy) (= (colour (bottom 4)) navy) (= (colour (shoes 4)) navy)) (or (= (colour (top 4)) black) (= (colour (bottom 4)) black) (= (colour (shoes 4)) black))))
+  (not (and (or (= (colour (top 4)) brown) (= (colour (bottom 4)) brown) (= (colour (shoes 4)) brown)) (or (= (colour (top 4)) black) (= (colour (bottom 4)) black) (= (colour (shoes 4)) black))))
+  (not (and (or (= (colour (top 4)) green) (= (colour (bottom 4)) green) (= (colour (shoes 4)) green)) (or (= (colour (top 4)) denim) (= (colour (bottom 4)) denim) (= (colour (shoes 4)) denim))))
+  (not (and (or (= (colour (top 4)) blue) (= (colour (bottom 4)) blue) (= (colour (shoes 4)) blue)) (or (= (colour (top 4)) green) (= (colour (bottom 4)) green) (= (colour (shoes 4)) green))))
+  (not (and (or (= (colour (top 5)) navy) (= (colour (bottom 5)) navy) (= (colour (shoes 5)) navy)) (or (= (colour (top 5)) black) (= (colour (bottom 5)) black) (= (colour (shoes 5)) black))))
+  (not (and (or (= (colour (top 5)) brown) (= (colour (bottom 5)) brown) (= (colour (shoes 5)) brown)) (or (= (colour (top 5)) black) (= (colour (bottom 5)) black) (= (colour (shoes 5)) black))))
+  (not (and (or (= (colour (top 5)) green) (= (colour (bottom 5)) green) (= (colour (shoes 5)) green)) (or (= (colour (top 5)) denim) (= (colour (bottom 5)) denim) (= (colour (shoes 5)) denim))))
+  (not (and (or (= (colour (top 5)) blue) (= (colour (bottom 5)) blue) (= (colour (shoes 5)) blue)) (or (= (colour (top 5)) green) (= (colour (bottom 5)) green) (= (colour (shoes 5)) green))))
+  (not (and (or (= (colour (top 6)) navy) (= (colour (bottom 6)) navy) (= (colour (shoes 6)) navy)) (or (= (colour (top 6)) black) (= (colour (bottom 6)) black) (= (colour (shoes 6)) black))))
+  (not (and (or (= (colour (top 6)) brown) (= (colour (bottom 6)) brown) (= (colour (shoes 6)) brown)) (or (= (colour (top 6)) black) (= (colour (bottom 6)) black) (= (colour (shoes 6)) black))))
+  (not (and (or (= (colour (top 6)) green) (= (colour (bottom 6)) green) (= (colour (shoes 6)) green)) (or (= (colour (top 6)) denim) (= (colour (bottom 6)) denim) (= (colour (shoes 6)) denim))))
+  (not (and (or (= (colour (top 6)) blue) (= (colour (bottom 6)) blue) (= (colour (shoes 6)) blue)) (or (= (colour (top 6)) green) (= (colour (bottom 6)) green) (= (colour (shoes 6)) green))))
+  (not (and (or (= (colour (top 7)) navy) (= (colour (bottom 7)) navy) (= (colour (shoes 7)) navy)) (or (= (colour (top 7)) black) (= (colour (bottom 7)) black) (= (colour (shoes 7)) black))))
+  (not (and (or (= (colour (top 7)) brown) (= (colour (bottom 7)) brown) (= (colour (shoes 7)) brown)) (or (= (colour (top 7)) black) (= (colour (bottom 7)) black) (= (colour (shoes 7)) black))))
+  (not (and (or (= (colour (top 7)) green) (= (colour (bottom 7)) green) (= (colour (shoes 7)) green)) (or (= (colour (top 7)) denim) (= (colour (bottom 7)) denim) (= (colour (shoes 7)) denim))))
+  (not (and (or (= (colour (top 7)) blue) (= (colour (bottom 7)) blue) (= (colour (shoes 7)) blue)) (or (= (colour (top 7)) green) (= (colour (bottom 7)) green) (= (colour (shoes 7)) green))))
+ ))
+statement ; Nothing worn twice before a laundry day: a top, or what is worn on the legs, is worn on no two days unless the evening of the laundry falls between them, and what is not clean on the first morning is worn only after that evening.
+ (declare-sort Garment 0)
+ (declare-fun top (Int) Garment)
+ (declare-fun bottom (Int) Garment)
+ (declare-fun clean (Garment) Bool)
+ (declare-const laundry Int)
+ (assert (and
+  (=> (or (< laundry 1) (>= laundry 2)) (and (distinct (top 1) (top 2)) (distinct (bottom 1) (bottom 2))))
+  (=> (or (< laundry 1) (>= laundry 3)) (and (distinct (top 1) (top 3)) (distinct (bottom 1) (bottom 3))))
+  (=> (or (< laundry 1) (>= laundry 4)) (and (distinct (top 1) (top 4)) (distinct (bottom 1) (bottom 4))))
+  (=> (or (< laundry 1) (>= laundry 5)) (and (distinct (top 1) (top 5)) (distinct (bottom 1) (bottom 5))))
+  (=> (or (< laundry 1) (>= laundry 6)) (and (distinct (top 1) (top 6)) (distinct (bottom 1) (bottom 6))))
+  (=> (or (< laundry 1) (>= laundry 7)) (and (distinct (top 1) (top 7)) (distinct (bottom 1) (bottom 7))))
+  (=> (or (< laundry 2) (>= laundry 3)) (and (distinct (top 2) (top 3)) (distinct (bottom 2) (bottom 3))))
+  (=> (or (< laundry 2) (>= laundry 4)) (and (distinct (top 2) (top 4)) (distinct (bottom 2) (bottom 4))))
+  (=> (or (< laundry 2) (>= laundry 5)) (and (distinct (top 2) (top 5)) (distinct (bottom 2) (bottom 5))))
+  (=> (or (< laundry 2) (>= laundry 6)) (and (distinct (top 2) (top 6)) (distinct (bottom 2) (bottom 6))))
+  (=> (or (< laundry 2) (>= laundry 7)) (and (distinct (top 2) (top 7)) (distinct (bottom 2) (bottom 7))))
+  (=> (or (< laundry 3) (>= laundry 4)) (and (distinct (top 3) (top 4)) (distinct (bottom 3) (bottom 4))))
+  (=> (or (< laundry 3) (>= laundry 5)) (and (distinct (top 3) (top 5)) (distinct (bottom 3) (bottom 5))))
+  (=> (or (< laundry 3) (>= laundry 6)) (and (distinct (top 3) (top 6)) (distinct (bottom 3) (bottom 6))))
+  (=> (or (< laundry 3) (>= laundry 7)) (and (distinct (top 3) (top 7)) (distinct (bottom 3) (bottom 7))))
+  (=> (or (< laundry 4) (>= laundry 5)) (and (distinct (top 4) (top 5)) (distinct (bottom 4) (bottom 5))))
+  (=> (or (< laundry 4) (>= laundry 6)) (and (distinct (top 4) (top 6)) (distinct (bottom 4) (bottom 6))))
+  (=> (or (< laundry 4) (>= laundry 7)) (and (distinct (top 4) (top 7)) (distinct (bottom 4) (bottom 7))))
+  (=> (or (< laundry 5) (>= laundry 6)) (and (distinct (top 5) (top 6)) (distinct (bottom 5) (bottom 6))))
+  (=> (or (< laundry 5) (>= laundry 7)) (and (distinct (top 5) (top 7)) (distinct (bottom 5) (bottom 7))))
+  (=> (or (< laundry 6) (>= laundry 7)) (and (distinct (top 6) (top 7)) (distinct (bottom 6) (bottom 7))))
+  (=> (<= 1 laundry) (and (clean (top 1)) (clean (bottom 1))))
+  (=> (<= 2 laundry) (and (clean (top 2)) (clean (bottom 2))))
+  (=> (<= 3 laundry) (and (clean (top 3)) (clean (bottom 3))))
+  (=> (<= 4 laundry) (and (clean (top 4)) (clean (bottom 4))))
+  (=> (<= 5 laundry) (and (clean (top 5)) (clean (bottom 5))))
+  (=> (<= 6 laundry) (and (clean (top 6)) (clean (bottom 6))))
+  (=> (<= 7 laundry) (and (clean (top 7)) (clean (bottom 7))))
+ ))
+statement ; Shoes rest a day: the shoes worn on one day are not worn on the next.
+ (declare-sort Garment 0)
+ (declare-fun shoes (Int) Garment)
+ (assert (and (distinct (shoes 1) (shoes 2)) (distinct (shoes 2) (shoes 3)) (distinct (shoes 3) (shoes 4)) (distinct (shoes 4) (shoes 5)) (distinct (shoes 5) (shoes 6)) (distinct (shoes 6) (shoes 7))))
+statement ; Wishes worn: what the wearer wants to wear on a day is the top of that day, what is worn on its legs, or its shoes.
+ (declare-sort Garment 0)
+ (declare-fun top (Int) Garment)
+ (declare-fun bottom (Int) Garment)
+ (declare-fun shoes (Int) Garment)
+ (declare-fun wants (Int) Garment)
+ (assert (and
+  (or (= (top 1) (wants 1)) (= (bottom 1) (wants 1)) (= (shoes 1) (wants 1)))
+  (or (= (top 2) (wants 2)) (= (bottom 2) (wants 2)) (= (shoes 2) (wants 2)))
+  (or (= (top 3) (wants 3)) (= (bottom 3) (wants 3)) (= (shoes 3) (wants 3)))
+  (or (= (top 4) (wants 4)) (= (bottom 4) (wants 4)) (= (shoes 4) (wants 4)))
+  (or (= (top 5) (wants 5)) (= (bottom 5) (wants 5)) (= (shoes 5) (wants 5)))
+  (or (= (top 6) (wants 6)) (= (bottom 6) (wants 6)) (= (shoes 6) (wants 6)))
+  (or (= (top 7) (wants 7)) (= (bottom 7) (wants 7)) (= (shoes 7) (wants 7)))
+ ))
+statement ; On St Patrick's Day, Wednesday 17 March 2027, the wearer wants to wear the green jumper.
+ (declare-sort Garment 0)
+ (declare-const green-jumper Garment)
+ (declare-fun wants (Int) Garment)
+ (assert (= (wants 3) green-jumper))
+statement ; To the dinner on Saturday 20 March 2027 the wearer wants to wear the blue shirt.
+ (declare-sort Garment 0)
+ (declare-const blue-shirt Garment)
+ (declare-fun wants (Int) Garment)
+ (assert (= (wants 6) blue-shirt))
+run machines/airport other px-8 px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32 px-33 px-34 px-35 px-36 px-37 px-38 px-39 px-40 px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49 px-50 px-51 px-52 px-53 px-54 px-55 px-56 px-57 px-58 px-59 px-60 px-61 px-62 px-63
+run machines/harbour other px-8 px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32 px-33 px-34 px-35 px-36 px-37 px-38 px-39 px-40 px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49 px-50 px-51 px-52 px-53 px-54 px-55 px-56 px-57 px-58 px-59 px-60 px-61 px-62 px-63
+run machines/calendar key px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-70 px-71 px-72 px-73 px-74
+run machines/labels key px-75 px-76 px-77 px-78 px-79 px-80 px-81 px-82 px-83 px-84 px-85 px-86 px-87 px-88 px-89 px-90 px-91 px-92 px-93 px-94 px-95 px-96 px-97 px-98 px-99 px-100 px-101 px-102 px-103 px-104 px-105 px-106 px-107 px-108 px-109 px-110 px-111 px-112 px-113 px-114 px-115 px-116 px-117 px-118 px-119 px-120 px-121 px-122 px-123 px-124 px-125 px-126 px-127 px-128 px-129 px-130 px-131 px-132 px-133 px-134 px-135 px-136 px-137 px-138 px-139 px-140 px-141 px-142 px-143 px-144 px-145 px-146
+run machines/rules key px-147 px-148 px-149 px-150 px-151 px-152 px-153 px-154 px-155
+run machines/wishes key px-156 px-157
+strategy wardrobe smt-decides key
+run machines/airport-update other px-64 px-65 px-66 px-67 px-68 px-69
+aside px-50 px-51 px-52 px-53 px-55 px-56
+strategy wardrobe smt-decides key
+name key the wearer
+name other the forecast desk
+name machines/airport the airport station
+name machines/harbour the harbour office
+name machines/airport-update the airport station's update of Thursday
+name machines/calendar the wearer's calendar
+name machines/labels the wardrobe's labels
+name machines/rules the wearer's rules
+name machines/wishes the wearer's wishes
+name smt-decides the z3 solver

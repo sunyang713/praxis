@@ -1,0 +1,23 @@
+#!/usr/bin/env sh
+echo "The airport station's update, issued on Thursday 18 March 2027 at 6:00, which revises the forecast of Sunday 21 March and proves each reading that it gives, by the assertion of the statement, and proves no other reading of the temperature, the rain, the wind, or the sun." >&2
+claim=$(cat)
+case $claim in
+  "statement "*) ;;
+  *) exit 77 ;;
+esac
+said=$(printf '%s\n' "$claim" | sed -n 's/^(assert \(.*\))$/\1/p')
+case $said in
+  "(= (temp "* | "(= (rain "* | "(= (wind "* | "(= (sun "*) ;;
+  *) exit 77 ;;
+esac
+while IFS= read -r reading; do
+  [ "$said" != "$reading" ] || exit 0
+done <<'EOF'
+(= (temp 7 8) 8)
+(= (temp 7 12) 11)
+(= (temp 7 16) 12)
+(= (temp 7 20) 9)
+(= (wind 7) 15)
+(= (sun 7) 2)
+EOF
+exit 1

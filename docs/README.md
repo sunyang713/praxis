@@ -63,8 +63,6 @@ Each demo is a read-only example store. The web interface opens a store on a vie
 
 - 28 [The Sudoku](28-sudoku.md): two puzzles that a strategy solves by asking z3 for one forced cell at a time, each step proved by a machine that computes, drawn as the board filling in with each cell opened on the cells that force it; <a href="../stores/?store=sudoku">the published puzzle</a> and <a href="../stores/?store=sudoku-2">the second</a>.
 
-- 29 [The weather](29-weather.md): one day's forecast under two forecasters' keys, contested where they differ; <a href="../stores/?store=weather">the published store</a>.
-
 - 30 [The four first stores](30-four-stores.md): <a href="../stores/?store=dinner">the dinner</a>, <a href="../stores/?store=tracker">the tracker</a> with <a href="../stores/?store=tracker-2">its second project</a>, <a href="../stores/?store=fleet">the fleet</a>, and <a href="../stores/?store=decision">the decision</a>; the tracker opens on the approach, a view of where the work stands and what to do next, the fleet on its map, and the others on the hood.
 
 - 31 [The Constitution](31-constitution.md): parts of the United States Constitution and the amendments that superseded them; <a href="../stores/?store=constitution">the published store</a>.
@@ -80,6 +78,8 @@ Each demo is a read-only example store. The web interface opens a store on a vie
 - 39 [The spreadsheet](39-spreadsheet.md): a bakery's budget for a year as a set of claims, in which a strategy computes each cell from its formula month by month, z3 proves each step and each check, two figures for March fork the budget and break the bank's condition, and a correction to December's wages recomputes what rests on it, drawn as cash that flows through the months; <a href="../stores/?store=spreadsheet">the published store</a> and <a href="../stores/?store=spreadsheet-2">the second budget</a>.
 
 - 40 [Competing hypotheses](40-hypotheses.md): an investigation of an engine's loss of power in which evidence, arriving over time from sources of differing reliability, refutes four of five hypotheses, each refutation proved by z3, drawn as a clock face on which the evidence cuts the hypotheses; <a href="../stores/?store=hypotheses">the published store</a> and <a href="../stores/?store=hypotheses-2">the second</a>.
+
+- 41 [The wardrobe](41-wardrobe.md): what to wear on each day of a week, decided from two forecasters' readings, twelve garments, a calendar, a laundry day, and the wearer's rules, each piece forced or chosen with a wish by z3 one at a time, drawn as the week's sky over a figure dressed for each day; <a href="../stores/?store=wardrobe">the published store</a> and <a href="../stores/?store=wardrobe-2">the second wardrobe</a>, a cellist's week in July.
 
 ## Words
 
