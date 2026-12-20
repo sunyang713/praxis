@@ -32,4 +32,4 @@ The address holds the claims set aside and the goals in the same form as the tru
 
 ## The tests
 
-The test `the_scene_of_each_example_store_draws_at_three_positions_in_both_orders` in `machines-tests/tests/wui.rs` reads the stores that `make check` builds in `target/examples` and draws the picnic's scene with `praxis wui --scene` at the first, a middle, and the last position, in the log's order and in the order of derivation. The test `the_marks_of_a_change_of_position_are_the_diff_of_the_core` asserts that the marks of the picnic's claims between two positions are the lines of `praxis diff`.
+No test reads the picnic. `make demo` builds its store for the site.

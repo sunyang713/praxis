@@ -21,17 +21,31 @@ wui:
 	$(CARGO) run --release --locked --package praxis-bind $(if $(sccache),--config 'build.rustc-wrapper="$(sccache)"') -- target/wasm32-unknown-unknown/release/praxis_islands.wasm target/wui
 
 check: all
-	test -d target/examples && test -z "$$(find examples $(addprefix target/release/,praxis $(programs)) -newer target/examples)" || { rm -rf target/examples && HOME="$(CURDIR)/target/examples" PATH="$(CURDIR)/target/release:$$PATH" examples/make target/examples && touch target/examples || { rm -rf target/examples && false; }; }
 	cargo nextest run $(CONFIG) --release --workspace $(if $(sccache),--config 'build.rustc-wrapper="$(sccache)"')
 	$(CARGO) deny --workspace check licenses
 
 SOURCE = https://github.com/sunyang713/praxis/blob/master
 
-site: all
-	rm -rf target/site target/examples
+stores = $(sort $(patsubst examples/%/claims,target/examples/%,$(wildcard examples/*/claims)))
+
+demo: all
+	rm -rf target/site
 	target/release/site target/site $(SOURCE) docs/README.md docs/[0-9]*.md SPEC.md
-	PATH="$(CURDIR)/target/release:$$PATH" examples/make target/examples
-	target/release/praxis wui --site target/site/stores $(foreach store,$(sort $(patsubst examples/%/claims,target/examples/%,$(wildcard examples/*/claims))),--store $(store) --view $(store)/view)
+	$(MAKE) $(stores)
+	target/release/praxis wui --site target/site/stores $(foreach store,$(stores),--store $(store) --view $(store)/view)
+
+target/examples/key target/examples/other:
+	mkdir -p $(@D)
+	rm -f $@ $@.pub
+	ssh-keygen -q -t ed25519 -N '' -C '' -f $@
+
+define example
+$(1): examples/$(2)/claims examples/make target/release/praxis target/examples/key target/examples/other $(sort $(foreach machine,$(shell awk '/^(run|name) /{print $$2} /^strategy /{print $$2; print $$3}' examples/$(2)/claims),$(if $(findstring /,$(machine)),examples/$(2)/$(machine),$(filter $(addprefix target/release/,$(programs)),target/release/$(machine)))))
+	rm -rf $$@
+	examples/make target/release/praxis target/examples $(2) || { rm -rf $$@ && false; }
+endef
+
+$(foreach store,$(stores),$(eval $(call example,$(store),$(notdir $(store)))))
 
 install: all
 	mkdir -p $(DESTDIR)$(bindir) $(DESTDIR)$(libexecdir)/praxis $(DESTDIR)$(datarootdir)/praxis/git $(DESTDIR)$(datarootdir)/man/man1 $(DESTDIR)$(prefix)/.claude
@@ -53,4 +67,4 @@ uninstall:
 clean:
 	cargo clean
 
-.PHONY: all wui check site install installcheck uninstall clean
+.PHONY: all wui check demo install installcheck uninstall clean

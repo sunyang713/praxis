@@ -1,13 +1,16 @@
 #!/usr/bin/env sh
 set -eu
-[ "$#" -eq 1 ] || {
+[ "$#" -eq 3 ] || {
   cat >&2 <<'EOF'
-usage: examples/make FOLDER
+usage: examples/make PRAXIS FOLDER NAME
 
-examples/make writes a store FOLDER/NAME for each folder examples/NAME, and
-beside the store the view's file FOLDER/NAME/view. It signs each action with
-one of two keys that it makes, FOLDER/key and FOLDER/other, or with a key
-that a line of the store's text makes, and runs the praxis that PATH finds.
+examples/make writes the store FOLDER/NAME from the folder examples/NAME, and
+beside the store the view's file FOLDER/NAME/view. It runs the program PRAXIS,
+such as target/release/praxis, and signs each action with one of two keys,
+FOLDER/key and FOLDER/other, or with a key that a line of the store's text
+makes. Before the first store, make each of the two keys with ssh-keygen, such
+as ssh-keygen -q -t ed25519 -N '' -C '' -f FOLDER/key. make demo makes both
+keys in target/examples, and there a store for each folder examples/NAME.
 
 The file examples/NAME/claims holds the steps that write the store and its
 view, one step to a line, in the order of the steps. A line's first word
@@ -42,31 +45,41 @@ A line names a claim by its number, such as px-3: the store numbers its
 claims in the order in which they are written, the lines' claims first.
 MACHINE and PROGRAM are each the path of a file from examples/NAME, such as
 machines/reader, or the name of a program that Praxis installs, such as
-smt-decides, in the folder that praxis help --machines prints. The view
+smt-decides, in the folder that PRAXIS help --machines prints. The view
 trusts each MACHINE that a line runs or names, and both keys. A name
 changes nothing that is accepted: the web interface shows it in place of
 the hash of the machine or the key.
 EOF
   exit 2
 }
+praxis=$1
+name=$3
 here=$(cd "$(dirname "$0")" && pwd)
-mkdir -p "$1"
-dir=$(cd "$1" && pwd)
-for made in key other "$here"/*/; do
-  [ ! -e "$dir/$(basename "$made")" ] || {
-    echo "$dir/$(basename "$made") exists: name a folder without the example stores and their keys" >&2
+[ "$name" = "$(basename -- "$name")" ] && [ -f "$here/$name/claims" ] || {
+  echo "examples/$name/claims: no such file; name a folder of examples that holds a file claims, such as picnic" >&2
+  exit 2
+}
+for made in key other; do
+  [ -f "$2/$made" ] || {
+    echo "$2/$made: no such key; make it with ssh-keygen -q -t ed25519 -N '' -C '' -f $2/$made" >&2
     exit 2
   }
 done
-ssh-keygen -q -t ed25519 -N '' -C '' -f "$dir/key"
-ssh-keygen -q -t ed25519 -N '' -C '' -f "$dir/other"
-installed=$(praxis help --machines) || {
-  echo "praxis help --machines printed no folder of machines; put a praxis of this repository first on PATH" >&2
+dir=$(cd "$2" && pwd)
+folder=$here/$name/
+store=$dir/$name
+view=$store/view
+[ ! -e "$store" ] || {
+  echo "$store exists: remove it, or name another FOLDER" >&2
+  exit 2
+}
+installed=$("$praxis" help --machines) || {
+  echo "$praxis help --machines printed no folder of machines; name as PRAXIS a praxis of this repository, such as target/release/praxis" >&2
   exit 2
 }
 
 failed() {
-  echo "${folder}claims, line $line: $1; examples/make with no FOLDER prints the steps of a line" >&2
+  echo "${folder}claims, line $line: $1; examples/make with no arguments prints the steps of a line" >&2
   exit 2
 }
 
@@ -88,7 +101,7 @@ premises() {
     0:* | *:conclusion | *:over) failed "\"premises $rest\" is no claim with premises" ;;
   esac
   shift "$count"
-  praxis claim --store "$store" --key "$dir/key" "$@"
+  "$praxis" claim --store "$store" --key "$dir/key" "$@"
 }
 
 keyed() {
@@ -126,9 +139,9 @@ ran() {
   machine=$(named "$1")
   key=$(signer "$2")
   shift 2
-  praxis view trust --view "$view" "$machine"
+  "$praxis" view trust --view "$view" "$machine"
   for claim in "$@"; do
-    praxis run --store "$store" --key "$key" --view "$view" "$claim" "$machine"
+    "$praxis" run --store "$store" --key "$key" --view "$view" "$claim" "$machine"
   done
 }
 
@@ -138,12 +151,12 @@ solved() {
   program=$(named "$1")
   machine=$(named "$2")
   key=$(signer "$3")
-  praxis view trust --view "$view" "$machine"
+  "$praxis" view trust --view "$view" "$machine"
   while claims=$("$program" --store "$store" --key "$key" --view "$view") ||
     failed "the strategy $1 ended without its goal"
     [ -n "$claims" ]; do
     while IFS= read -r claim; do
-      praxis run --store "$store" --key "$key" --view "$view" "$claim" "$machine" </dev/null
+      "$praxis" run --store "$store" --key "$key" --view "$view" "$claim" "$machine" </dev/null
     done <<EOF
 $claims
 EOF
@@ -162,7 +175,7 @@ EOF
       [ -f "$member" ] || member=$(named "$who")
       ;;
   esac
-  praxis view trust --view "$view" --name "$noun" "$member"
+  "$praxis" view trust --view "$view" --name "$noun" "$member"
 }
 
 listed() {
@@ -178,50 +191,46 @@ listed() {
     premises) premises "$@" ;;
     run) ran "$@" ;;
     strategy) solved "$@" ;;
-    aside | goal) praxis view "$step" --store "$store" --view "$view" "$@" ;;
+    aside | goal) "$praxis" view "$step" --store "$store" --view "$view" "$@" ;;
     *) failed "\"$step\" is no step" ;;
   esac
 }
 
 written() {
   case $held in
-    yes) printf '%s' "$text" | praxis claim --store "$store" --key "$dir/key" ;;
+    yes) printf '%s' "$text" | "$praxis" claim --store "$store" --key "$dir/key" ;;
   esac
   held=no
 }
 
-for folder in "$here"/*/; do
-  store=$dir/$(basename "$folder")
-  view=$store/view
-  mkdir "$store"
-  : >"$view"
-  praxis view trust --view "$view" "$dir/key.pub" "$dir/other.pub"
-  line=0
-  held=no
-  while IFS= read -r whole <&3 || [ -n "$whole" ]; do
-    line=$((line + 1))
-    case $whole in
-      " "*)
-        [ "$held" = yes ] || failed "a line that begins with a space continues a statement, and the lines above it write none"
-        text="$text
+mkdir "$store"
+: >"$view"
+"$praxis" view trust --view "$view" "$dir/key.pub" "$dir/other.pub"
+line=0
+held=no
+while IFS= read -r whole <&3 || [ -n "$whole" ]; do
+  line=$((line + 1))
+  case $whole in
+    " "*)
+      [ "$held" = yes ] || failed "a line that begins with a space continues a statement, and the lines above it write none"
+      text="$text
 ${whole#" "}"
-        ;;
-      *)
-        written
-        read -r step rest <<EOF
+      ;;
+    *)
+      written
+      read -r step rest <<EOF
 $whole
 EOF
-        case $step in
-          statement)
-            held=yes
-            text=$rest
-            ;;
-          name) called "$rest" ;;
-          key) minted "$rest" ;;
-          *) listed "$step" "$rest" ;;
-        esac
-        ;;
-    esac
-  done 3<"${folder}claims"
-  written
-done
+      case $step in
+        statement)
+          held=yes
+          text=$rest
+          ;;
+        name) called "$rest" ;;
+        key) minted "$rest" ;;
+        *) listed "$step" "$rest" ;;
+      esac
+      ;;
+  esac
+done 3<"${folder}claims"
+written

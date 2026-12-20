@@ -66,4 +66,4 @@ Earlier builds drew the music history as a timeline of the composers' lives, fro
 
 ## The tests
 
-The test `the_scene_of_each_example_store_draws_at_three_positions_in_both_orders` in `machines-tests/tests/wui.rs` reads the stores that `make check` builds in `target/examples` and draws the music history's scene with `praxis wui --scene`.
+No test reads the music history. `make demo` builds its store for the site.

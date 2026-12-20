@@ -40,4 +40,4 @@ The drone meets its flight goal only on the pack that its motors cannot take. Se
 
 ## The tests
 
-The tests of `machines-tests/tests/airframe.rs` draw the airframe, as [the web interface](23-web-interface.md#the-tests) lists them.
+No test reads the two drones. `make demo` builds both for the site.

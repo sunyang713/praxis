@@ -230,4 +230,4 @@ Both texts declare the sort `Case` and the predicate `actual`, so [the web inter
 
 ## The tests
 
-The tests of `machines-tests/tests/terrain.rs` read the schools and its second text, which `make check` builds in `target/examples`, through `praxis wui --scene` and `praxis query`. They draw the schools under the compatibilist school alone and under the hard determinist and libertarian schools together, against the core's accepted statements and contradictions under the same trust; each of its arguments in focus, against the premises and the conclusion of the store; and both texts, by their vocabulary.
+No test reads the schools or its second text. `make demo` builds both for the site.

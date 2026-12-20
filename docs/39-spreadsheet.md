@@ -83,11 +83,4 @@ The site has the same application, the store's log, and its view file, so the ri
 
 ## The tests
 
-The tests of `machines-tests/tests/river.rs` read the two budgets, which `make check` builds in `target/examples`, through `praxis wui --scene`.
-
-| Test | Asserts |
-|---|---|
-| `the_river_draws_each_cell_of_the_budget_in_one_place_at_every_position` | At five positions of the bakery's log, from its first action to its last, the river draws each statement that the relations `earned`, `spent`, `cash`, `rate` and `total` name and no other claim, hides each one not yet in the log, keeps each at one place, and names no claim by its number and shows no hash in any text or title |
-| `the_cells_lit_for_a_formula_cell_in_focus_are_the_premises_of_its_step` | For the first, a middle, and the last cell that each formula of both budgets computes, with the cell in focus: the claims that the river marks as premises are the premises of the step that concludes the cell, the cell has the focus, a line runs from each premise cell to it, the lengths under the river are the cell and its premises, and the line under the river names no claim by its number and shows no hash |
-
-The tests of `machines-tests/tests/wui.rs` draw both budgets with every other example store: at three positions in both orders, and with the names cut from the view file.
+No test reads the two budgets. `make demo` builds both for the site.

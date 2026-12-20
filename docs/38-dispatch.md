@@ -84,4 +84,4 @@ At the end of its log 59 of the 62 claims are accepted, all but px-58, px-59, an
 
 ## The tests
 
-The test `the_premises_that_the_dispatch_draws_for_a_derived_claim_in_focus_are_those_of_its_derivation` of `machines-tests/tests/wui.rs`, which [the web interface](23-web-interface.md#the-tests) lists, draws both fleets through `praxis wui --scene`.
+No test reads the two fleets. `make demo` builds both for the site.

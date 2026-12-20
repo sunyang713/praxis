@@ -89,11 +89,6 @@ The view `deduction` draws it unchanged, since it reads the logic kit's relation
 
 ## The tests
 
-The tests of `machines-tests/tests/sudoku.rs` read the built program. One copies `examples/make` and `examples/sudoku` alone into a folder and builds the Sudoku there twice with `examples/make`; the other reads the Sudoku that `make check` builds in `target/examples`.
+No test reads the two puzzles. `make demo` builds both for the site.
 
-| Test | Asserts |
-|---|---|
-| `the_sudoku_builds_the_same_log_claim_for_claim_on_two_builds` | Two builds write the same claims and the same actions in the same order, but for the actions' keys, predecessors, and signatures |
-| `each_cell_that_the_sudoku_deduces_rests_on_premises_accepted_before_it_and_the_board_draws_it_from_its_sign_on` | Through `praxis wui --scene`, each step's premises are accepted just before the step's claim and its conclusion is not, and the conclusion is accepted at the step's `sign`; at the `sign` nearest half the log, the board draws the printed cells and the cells deduced so far, each accepted, and no other cell |
-
-The test `examples_make_takes_each_program_that_praxis_installs_from_the_folder_that_praxis_help_names` in `machines-tests/tests/examples.rs` lays out a tree as an install is, with `bin/praxis` and the programs of the Makefile's install in `libexec/praxis`, puts a symbolic link to its `praxis` first on `PATH`, and asserts that `praxis help --machines` prints the tree's `libexec/praxis`, the folder from which `examples/make` takes `smt-decides`. The test `a_probe_is_the_marks_of_the_change_made` in `machines-tests/tests/wui.rs` asserts, for each machine, each key, and the claim in focus, that the change which a control states before it is pressed is the change that pressing it makes. The test `the_premises_that_the_deduction_draws_for_a_cell_in_focus_are_those_of_its_step` in the same file draws the deduction of both puzzles, as [the web interface's tests](23-web-interface.md#the-tests) state.
+The test `examples_make_takes_each_program_that_praxis_installs_from_the_folder_that_praxis_help_names` in `machines-tests/tests/examples.rs` lays out a tree as an install is, with `bin/praxis` and the programs of the Makefile's install in `libexec/praxis`, and asserts that `praxis help --machines`, run through a symbolic link to the tree's `praxis`, prints the tree's `libexec/praxis`, the folder from which `examples/make` takes `smt-decides`.

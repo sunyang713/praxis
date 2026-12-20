@@ -95,6 +95,4 @@ The site has the same application, the store's log, and its view file, so the wa
 
 ## The tests
 
-The tests of `machines-tests/tests/wui.rs` read the example stores that `make check` builds in `target/examples` through `praxis wui --scene`.
-
-They draw the wardrobe with every other example store: at three positions in both orders, and with the names cut from the view file.
+No test reads the two wardrobes. `make demo` builds both for the site.

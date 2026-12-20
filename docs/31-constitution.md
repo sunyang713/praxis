@@ -51,4 +51,4 @@ Earlier builds drew the Constitution as its text with a slider over the years, f
 
 ## The tests
 
-The test `the_scene_of_each_example_store_draws_at_three_positions_in_both_orders` in `machines-tests/tests/wui.rs` reads the stores that `make check` builds in `target/examples` and draws the Constitution's scene with `praxis wui --scene`.
+No test reads the Constitution. `make demo` builds its store for the site.

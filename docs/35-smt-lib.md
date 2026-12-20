@@ -108,7 +108,7 @@ A run of `smt-decides` that z3 decides in 0.01 s takes about 0.4 s in all, most 
 | A run of `smt-decides` on the goal's claim, of 81 premises | 107 ms | The same check |
 | The premises of a step | 7 to 23, and the rule and 8 cells in 37 of the 47 steps | The same check |
 
-z3 takes about 1.2 s of the build's 27.2 s. The rest is the 83 runs of `praxis run`, the 214 actions, each signed by `ssh-keygen`, and the 49 runs of the strategy, each of which reads the store again. No step comes near the second of the fourth rule above, and the build stays under the minute that the test asserts.
+z3 takes about 1.2 s of the build's 27.2 s. The rest is the 83 runs of `praxis run`, the 214 actions, each signed by `ssh-keygen`, and the 49 runs of the strategy, each of which reads the store again. No step comes near the second of the fourth rule above.
 
 ## Running it
 

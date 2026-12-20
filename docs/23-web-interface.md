@@ -304,41 +304,13 @@ The airframe, `scene/src/views/airframe.rs` with its sheet `airframe.css`, draws
 
 ## The tests
 
-The tests of `machines-tests/tests/wui.rs` read the built program through `praxis wui --scene` and the served files, on the example stores that `make check` builds in `target/examples`.
+The tests of `machines-tests/tests/wui.rs` read the built program on a store that each test writes: through `praxis wui --scene`, and through the files that `praxis wui` serves.
 
 | Test | Asserts |
 |---|---|
-| `the_scene_of_each_example_store_draws_at_three_positions_in_both_orders` | The scene of each example store at the first, a middle, and the last position, in both orders: its address, and a tick for each action |
-| `the_marks_of_a_change_of_position_are_the_diff_of_the_core` | The marks between two positions, against the lines of `praxis diff` |
-| `a_probe_is_the_marks_of_the_change_made` | Each probe, against the marks of the scene that its control leads to |
-| `an_address_round_trips_through_the_scene` | An address, whatever the order of its parts |
-| `the_site_folder_holds_the_application_and_one_log_and_one_view_file_for_each_store` | The files of a written site, and the records of a log |
 | `an_action_appended_to_a_served_store_reaches_the_stream` | The served files, and the event of an action added |
 | `the_logic_kit_relates_each_smt_lib_statement_by_the_rules_of_its_page` | A query of each rule of the logic kit, drawn through the scene |
-| `a_view_file_with_names_reads_as_the_same_view_as_without_them` | For each example store, `praxis query` and the hood's states read the same with the names cut from the view file |
-| `the_premises_that_the_deduction_draws_for_a_cell_in_focus_are_those_of_its_step` | For the first, a middle, and the last deduced cell of each puzzle in focus, the claims that the board marks as premises are the premises of the step that concludes the cell, each premise in its row, column, or box has a line, and the cell opens into its digits |
-| `the_premises_that_the_dispatch_draws_for_a_derived_claim_in_focus_are_those_of_its_derivation` | For the first, a middle, and the last derived claim of each fleet in focus, the claims that the map marks as premises are the premises of the derivation that makes it accepted |
-| `the_approach_applies_to_both_trackers_by_their_vocabulary_and_draws_each` | For both trackers, the approach draws each statement once and no claim but a statement or a NOT, heads a band with each goal, and shows no number of a claim and no hash in any text or title |
-| `the_claims_the_approach_shows_as_ready_are_the_query_for_claims_whose_premises_are_all_accepted` | For both trackers at five positions, the claims that the approach draws as ready are the answer of the query of the section above in the search box at the same position |
-| `the_approach_places_each_claim_by_its_state_at_each_position_and_says_why_of_the_claim_in_focus` | At four positions of the tracker, each claim drawn has one place, the claims past the line are the accepted statements in no contradiction and not contested, and each refused claim and each premise of a contradiction wait for a person |
 
-The tests of `machines-tests/tests/river.rs` read the two budgets that `make check` builds in `target/examples` and draw the river: each cell in one place at five positions, and the premises of a computed cell in focus, as [the spreadsheet's page](39-spreadsheet.md#the-tests) states.
-
-The tests of `machines-tests/tests/hypotheses.rs` draw the elimination, as [Competing hypotheses](40-hypotheses.md#the-tests) states.
-
-The tests of `machines-tests/tests/terrain.rs` read the schools and its second text, which `make check` builds in `target/examples`, through `praxis wui --scene` and `praxis query`.
-
-| Test | Asserts |
-|---|---|
-| `the_terrain_draws_each_trust_of_the_schools_as_the_core_reads_it` | The compatibilist school alone, and the hard determinist and libertarian schools together: the schools lit, the live fault lines, and the statements accepted, against the core's under the same trust |
-| `the_premises_that_the_terrain_draws_for_an_argument_in_focus_are_those_of_the_store` | Each argument in focus: the statements ringed as its premises and its conclusion are the store's, and a line runs from each premise |
-| `the_terrain_applies_to_both_texts_by_their_vocabulary_and_draws_each` | For both texts, the terrain draws each of their statements, a button for each goal, and each school by the name of the view's file |
-
-The tests of `machines-tests/tests/airframe.rs` read the two drones, which `make check` builds in `target/examples`, through `praxis wui --scene`.
-
-| Test | Asserts |
-|---|---|
-| `the_premises_that_the_airframe_draws_for_a_derived_claim_in_focus_are_those_of_its_step` | For each derived claim of both drones in focus, the premises that the airframe lists and rings are the premises of the first step in the text that concludes it with every premise accepted; for each step in focus, its premises; and no text or title names a claim by its number |
-| `setting_a_part_aside_marks_in_place_what_would_stop_being_accepted` | With the 6S pack in focus, the claims that the airframe notches are those that the core stops accepting with the pack set aside |
+No test reads an example store. `make demo` builds the example stores for the site.
 
 No test draws a page in a browser. A person reads the layout, the size of the stage that a window gives, the motion, the dragging of the timeline, the panning of the hood, the map of the terrain, the airframe and its dial, and the arrival of an action in an open page.

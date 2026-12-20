@@ -181,11 +181,7 @@ A body moves to its circle over `--enter`, eased out, and a cut that becomes liv
 
 ## The tests
 
-The tests of `machines-tests/tests/hypotheses.rs` read the two investigations, which `make check` builds in `target/examples`, through `praxis query` and `praxis wui --scene`.
-
-| Test | Asserts |
-|---|---|
-| `the_premises_that_the_elimination_draws_for_a_focused_refutation_are_those_of_the_store` | For each cut and each denial in focus, the claims ringed as premises are the premises that `praxis query` gives |
+No test reads the two investigations. `make demo` builds both for the site.
 
 No test draws the view in a browser. A person reads the layout, the size of the dial in a window 1,000 pixels wide with the pane open, the motion, the order in which the keyboard reaches the buttons, forced colours, and the greyscale rendering.
 
