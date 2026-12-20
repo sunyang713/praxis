@@ -10,7 +10,7 @@ flowchart LR
     C["Loop of claiming"]
     W["Loop of work"]
     M["Machines"]
-    N[("Named view: trust, set aside, goals, machine order")]
+    N[("Named view: trust, set aside, goals, assigned machines")]
     I["Interfaces"]
   end
   subgraph core["The core"]
@@ -23,7 +23,7 @@ flowchart LR
   W -->|"sign"| S
   S --> V
   N -->|"trust, set aside"| V
-  N -->|"goals, machine order"| W
+  N -->|"goals, assigned machines"| W
   V --> C
   V --> W
   V --> I
@@ -136,7 +136,7 @@ A *store* consists of claims and a log. The *log* is a set of signed actions, pa
 An *action* is of one of two types:
 
 - A `claim` action adds a claim to the store.
-- A `sign` action records that a run of a machine on a claim ended with exit 0 or exit 1.
+- A `sign` action records that a run of a machine on a claim ended with exit 0, exit 1, or exit 77.
 
 An action is encoded as lines in the order of the table, and its id is the SHA-256 of the encoding. Each line ends in one newline byte.
 
@@ -146,7 +146,7 @@ An action is encoded as lines in the order of the table, and its id is the SHA-2
 | `type <type>` | Both types | `claim` or `sign` |
 | `claim <id>` | Both types | The claim added, or the claim on which the machine ran |
 | `machine <hash>` | `sign` | The SHA-256 of the machine's bytes |
-| `exit <code>` | `sign` | `0` or `1` |
+| `exit <code>` | `sign` | `0`, `1`, or `77` |
 | `key <id>` | Both types | The key that signs the action |
 | `signature <hex>` | Both types | The signature over all earlier lines |
 
@@ -186,7 +186,7 @@ The store refuses a write in any of these cases:
 - A premise or a conclusion is not a statement in the store.
 - A claim has a conclusion and no premises.
 - A `sign` names a claim that is not in the store.
-- A `sign` names an exit other than 0 and 1.
+- A `sign` names an exit other than 0, 1, and 77.
 - The same key has already signed an exit of the same machine on the same claim.
 - The signature is not valid.
 
@@ -208,7 +208,7 @@ No view is privileged. Each agent controls its own trust, which Blaze, Feigenbau
 
 ### Counting
 
-A `sign` *counts* when its machine is in M and its key is in K. An `accept` is a `sign` of exit 0 that counts, and a `reject` is a `sign` of exit 1 that counts.
+A `sign` *counts* when its machine is in M and its key is in K. An `accept` is a `sign` of exit 0 that counts, a `reject` is a `sign` of exit 1 that counts, and a `decline` is a `sign` of exit 77 that counts.
 
 ### Acceptance
 
@@ -237,6 +237,10 @@ Claims that form a cycle, such as {a} ⇒ b and {b} ⇒ a, state an equivalence.
 A claim is *contested* when it has an `accept` and a `reject`. The two come from different machines, or from one machine under different keys. A contested claim is still accepted unless the agent sets it aside.
 
 A `reject` records that a machine did not prove the claim. It is no proof that the claim is false.
+
+A `decline` records that the claim is not of a form that the machine checks. It says nothing of the claim, and it contests nothing.
+
+A derived statement that has a `reject` and no `accept` is not contested. The derivation and the machine disagree, and the disagreement is about what the derivation rests on: a premise, the claim that concludes the statement, or the machine that did not prove it. A view reports such a statement with its provenance, and the statement stays accepted unless the agent sets a claim aside.
 
 ### Contradictions
 
@@ -309,10 +313,10 @@ record   = " " length "\n" bytes
 |---|---|---|
 | 0 | The machine proved the claim | `sign` of exit 0 |
 | 1 | The machine did not prove the claim | `sign` of exit 1 |
-| 77 | The claim is not of a form that the machine checks | Nothing |
+| 77 | The claim is not of a form that the machine checks | `sign` of exit 77 |
 | Any other code, a signal, or a timeout | The run failed | Nothing |
 
-A machine decides on exit 77 from the context alone, before it asks a model or a person. Code 77 has the same meaning in GNU Automake, where it marks a skipped test [18].
+A machine decides on exit 77 from the context alone, before it asks a model or a person, so the exit is the same for every agent that runs the machine on the claim. Code 77 has the same meaning in GNU Automake, where it marks a skipped test [18]. A failed run records nothing, because a later run of the same machine on the same claim can end otherwise.
 
 A machine that reaches no certain answer exits 1. Standard error is the machine's *trace*, in a format of the machine's own, and Praxis does not store it.
 
@@ -350,21 +354,21 @@ An *agent* is a holder of a key: a person, a model's session, or a script. Each 
 | *Trust* | A set of machines and a set of keys | Acceptance |
 | *Set aside* | A set of claims | Acceptance |
 | *Goals* | The claims that the agent wants accepted | Work and display |
-| *Machine order* | A sequence of machines, the most exact first | Work |
+| *Assigned machines* | The set of machines that the loop of work runs | Work |
 
 ### Named views
 
 A *named view* is a file that gives a name to one value of the four choices. It is in the agent's home folder, where an interface finds it by its name, and it refers to claims, machines, and keys by hash, so it applies to any store. An interface also accepts the path of a view's file in place of a name, so a view's file can accompany a store. A change to a named view overwrites the previous value. An agent that needs the history keeps the file under version control.
 
-A named view's file has one line for each member of the four choices: `machine <hash>`, `key <id>`, `aside <id>`, `goal <id>`, and `order <hash>`. A `machine` line or a `key` line may end in a *name*, a noun phrase after the hash and one space, such as `machine <hash> the z3 solver` or `key <id> the forecaster`. A name is the reader's word for a machine or a key, as trust is the reader's choice, and no action records it. An interface shows the name in place of the hash, and `view` takes no name, so a name changes nothing that is accepted.
+A named view's file has one line for each member of the four choices: `machine <hash>`, `key <id>`, `aside <id>`, `goal <id>`, and `assign <hash>`. A `machine` line or a `key` line may end in a *name*, a noun phrase after the hash and one space, such as `machine <hash> the z3 solver` or `key <id> the forecaster`. A name is the reader's word for a machine or a key, as trust is the reader's choice, and no action records it. An interface shows the name in place of the hash, and `view` takes no name, so a name changes nothing that is accepted.
 
-The initial named view is `default`. An interface that makes a named view for a person starts it with the person's own machine and key trusted. The `default` that an interface offers a person also has the installed machines as its machine order.
+The initial named view is `default`. An interface that makes a named view for a person starts it with the person's own machine and key trusted. The `default` that an interface offers a person also has the installed machines as its assigned machines.
 
 ### Authority over a named view
 
 Trust and the claims set aside determine acceptance, so they change in a person's named view only with the person's consent. A model's session asks for consent through its client. If the client cannot ask, the session shows the person the command that makes the change.
 
-A model's session may change the goals and the machine order on its own.
+A model's session may change the goals and the assigned machines on its own.
 
 ## Loops
 
@@ -387,19 +391,21 @@ Writing a claim that the store contains adds nothing, so the loop can run again 
 
 ### The loop of work
 
-The loop of work runs machines on the claims that the agent's goals need. The goals *need* the least set of claims that contains each goal and, for each statement in the set, every claim that concludes the statement, together with that claim's premises. The *work left* is the claims that the goals need and that are neither accepted nor set aside.
+The loop of work runs the assigned machines on the claims that the agent's goals need. The goals *need* the least set of claims that contains each goal and, for each statement in the set, every claim that concludes the statement, together with that claim's premises. The *work left* is the runs that the goals still need: each pair of a claim that the goals need and that is not set aside, and an assigned machine that has no `sign` on the claim that counts or that the agent's own key signed.
 
-For each claim of the work left, the loop proceeds as follows:
+A claim that is accepted can have work left. A claim that one assigned machine has proved still needs a run of each other assigned machine, and so does a derived statement, on which no machine has run.
 
-1. Run the machines of the machine order on the claim, in order, until one exits with a code other than 77. That machine is the claim's machine for this loop.
-2. If the exit is 0 or 1, write a `sign` with that exit.
+For each run of the work left, the loop proceeds as follows:
+
+1. Run the machine on the claim.
+2. If the exit is 0, 1, or 77, write a `sign` with that exit.
 3. If the run failed, write nothing.
 
-The loop then reads the view again and continues with the work left. It skips three kinds of claim: a claim that every machine answers with 77, a claim whose run has failed since the loop started, and a claim on which its machine already has a `sign` that counts or that the agent's own key signed. The loop ends when no other claim is left.
+The loop then reads the view again and continues with the work left. It skips a run that has failed since the loop started. The loop ends when no other run is left.
 
-A failed run does not pass the claim to the next machine, because a less exact machine would then answer in place of a more exact one.
+Two assigned machines that the agent trusts and that exit 0 and 1 on one claim leave the claim contested.
 
-A claim that its machine did not prove needs a change that the loop of work cannot make: a division into premises, or a different claim. That change is the loop of claiming's.
+A claim that no assigned machine proved needs a change that the loop of work cannot make: a division into premises, or a different claim. That change is the loop of claiming's.
 
 A *lease* is a temporary exclusive right to run one machine on one claim. An agent can take one to avoid duplicate work. The log contains no lease, and acceptance does not depend on one: two agents that run the same machine on the same claim write two `sign` actions under two keys, and under one key the store refuses the second.
 
@@ -454,7 +460,7 @@ A set is listed in creation order, which is the log order of the first action th
 
 ### Names
 
-The core defines five names:
+The core defines six names:
 
 | Name | Type | Value |
 |---|---|---|
@@ -462,6 +468,7 @@ The core defines five names:
 | `conclusion` | Relation | Each claim with its conclusion |
 | `accept` | Relation | Each claim with each machine that has an `accept` on it |
 | `reject` | Relation | Each claim with each machine that has a `reject` on it |
+| `decline` | Relation | Each claim with each machine that has a `decline` on it |
 | `aside` | Set | The claims set aside |
 
 An interface defines the set `goals`, any sets of its own, and the named relations of the agent's kits. A query that uses an undefined name is an error.
@@ -480,7 +487,8 @@ A name in the first column abbreviates its query in later rows.
 | Accepted only with x | `(minus A (accepted (minus * "x")))` |
 | Premises of contradictions | `(image premise (minus (intersect N A) (image (converse premise) (minus * A))))` |
 | Needed by the goals | `(union goals (image (closure (union (converse conclusion) premise)) (minus goals P)))` |
-| Work left | `(minus needed (union A aside))` |
+| Derived with a `reject` | `(minus (intersect A (image (converse reject) (image reject *))) (image (converse accept) (image accept *)))` |
+| Work left for the assigned machine m | `(minus (minus needed aside) (image (converse (union accept (union reject decline))) "m"))` |
 | Support of x | `(image premise (image (converse conclusion) "x"))` |
 | Conclusions from x | `(image conclusion (image (converse premise) "x"))` |
 
@@ -511,10 +519,10 @@ A command opens the nearest store in its working directory or a parent of it, as
 
 | Term | Section |
 |---|---|
-| accept, reject, count | Counting |
+| accept, count, decline, reject | Counting |
 | accepted, derived | Acceptance |
 | action | Actions |
-| agent, goals, machine order, trust | Agents |
+| agent, assigned machines, goals, trust | Agents |
 | cause, provenance | Provenance |
 | claim | Claims |
 | claim with premises, conclusion, hold, imply, NOT, premise | Claims with premises |
