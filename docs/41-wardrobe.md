@@ -97,12 +97,4 @@ The site has the same application, the store's log, and its view file, so the wa
 
 The tests of `machines-tests/tests/wui.rs` read the example stores that `make check` builds in `target/examples` through `praxis wui --scene`.
 
-| Test | Asserts |
-|---|---|
-| `the_wardrobe_draws_its_week_at_each_position_and_keeps_each_place` | Both wardrobes at five positions, from the first action to the last: 7 days, 12 garments on their tags, and 9 rules; each day, each reading of the temperature, and each tag at one place; and no number of a claim and no hash in any text or title |
-| `the_wardrobe_draws_each_beat_of_a_piece_and_the_week_at_its_end` | Before the first piece, the 72 facts and the 9 rules accepted and the 14 readings of Wednesday contested; at the piece's `claim`, the piece not yet accepted on its day and its garment on the stand; at its step's `claim`, each premise ringed and faint threads; at the step's `sign`, the piece derived and the threads live; and at the end, a derived piece on each layer of each day, a contradiction, and Sunday's earlier top no longer accepted |
-| `the_premises_that_the_wardrobe_draws_for_a_piece_in_focus_are_those_of_its_step` | For the first, a middle, and the last accepted piece of each wardrobe in focus, the claims that the week rings are the premises of the step that supports the piece, the piece has the focus, and the line under the week says that it is forced or chosen, with no number of a claim |
-| `the_wardrobe_applies_to_both_wardrobes_by_their_vocabulary_and_draws_each` | Both wardrobes open on the wardrobe, the one view that their vocabulary offers, with 21 derived pieces or more and a piece that a wish chose; the second wardrobe's 21 pieces are all derived; and the Sudoku is not offered the wardrobe |
-| `the_wardrobe_dresses_the_week_that_trust_chooses_and_marks_the_dispute` | Trusting both forecasters, the 14 readings of Wednesday contested, a contradiction, and Wednesday in the green jumper and in the grey tee; without the harbour office, nothing contested or in a contradiction and the grey tee no longer accepted; without the airport station, the grey tee and the green jumper both derived, and the contradiction |
-
-The other tests of `machines-tests/tests/wui.rs` draw the wardrobe with every other example store: at three positions in both orders, and with the names cut from the view file.
+They draw the wardrobe with every other example store: at three positions in both orders, and with the names cut from the view file.
