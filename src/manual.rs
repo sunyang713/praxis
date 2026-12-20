@@ -163,8 +163,8 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
          need. Each argument after -- is a machine: a file's path, the 64 digits of a hash, or \
          me, your own machine, which shows you the claim at the terminal and takes yes or no. \
          With no machine named, the machines are the assigned machines of the named view, and \
-         a named view with no assigned machine uses the machines solver, git-entails, and \
-         entails that Praxis installs.\n\n  \
+         in a named view with no assigned machine praxis work runs nothing and prints \
+         nothing.\n\n  \
          praxis work\n  \
          praxis work px-1 -- ./sum\n  \
          praxis work px-1 -- me\n\n\
@@ -180,7 +180,8 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
          A machine reads the claim's context on its standard input and exits 0 when it proves \
          the claim, 1 when it does not, and 77 when the claim is not of a form that it checks. \
          praxis work prints a line for each run on standard output, proved, not proved, \
-         declined, or no sign, and \"nothing to work\" when it ran no machine. What the machine \
+         declined, or no sign, and \"nothing to work\" when no run of its machines is left. \
+         What the machine \
          wrote to its standard error, the run's trace, goes to the standard error of praxis \
          work, under a line that names the run, so praxis work 2>traces keeps each trace in a \
          file. praxis work holds the lease on the claim and the machine while the machine \
@@ -273,8 +274,8 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
          a read-only file named by the machine's hash, where praxis work finds them. praxis \
          work runs every assigned machine on each claim, so two assigned machines that the \
          named view trusts and that exit 0 and 1 on one claim leave it contested. A named view \
-         with no assigned machine uses the machines solver, git-entails, and entails of \
-         libexec/praxis/ beside the bin/ folder of praxis. Assigning a machine does not trust \
+         with no assigned machine has no work left, and praxis work runs nothing in it. \
+         Assigning a machine does not trust \
          it: an exit of an assigned machine counts only once praxis view trust adds the machine \
          to the named view.",
     ),
@@ -286,8 +287,7 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
          the manual page, which an install puts where man praxis finds it. With --machines it \
          prints the folder of the machines and the strategy programs that Praxis installs: \
          libexec/praxis/ beside the bin/ folder of the file that praxis is, once each symbolic \
-         link to it is followed. praxis work takes the machines of a named view with no \
-         assigned machine from that folder. The option --help after any command prints the \
+         link to it is followed. The option --help after any command prints the \
          usage and writes nothing.",
     ),
 ];

@@ -19,11 +19,12 @@ Each hexagon is a NOT. Once a machine proves the NOT found under the person's ke
 
 ## The search's key
 
-A NOT accepted with every premise accepted puts each of its premises in a contradiction. A proved NOT over every proposition of a document would put every proposition in a contradiction and hide the few propositions that conflict. Sign the search's `sign` actions, the actions that record each run's exit, with a key kept for the search, and trust that key in the named view `search` alone, as you trust the what-if machine only in the named view `what-if`. Create the key and the named view once, with your other keys in `~/.ssh/`, so that the key's private half stays out of every project folder and out of every repository:
+A NOT accepted with every premise accepted puts each of its premises in a contradiction. A proved NOT over every proposition of a document would put every proposition in a contradiction and hide the few propositions that conflict. Sign the search's `sign` actions, the actions that record each run's exit, with a key kept for the search, and trust that key in the named view `search` alone, as you trust the what-if machine only in the named view `what-if`. Create the key and the named view once, with the key in `~/.praxis/`, the folder of Praxis's own files in your home, so that the key's private half stays out of every project folder and out of every repository:
 
 ```sh
-ssh-keygen -q -t ed25519 -N '' -C 'praxis search' -f ~/.ssh/praxis-search
-praxis view trust --view search $PREFIX/libexec/praxis/what-if $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/solver ~/.ssh/praxis-search.pub
+mkdir -p ~/.praxis
+ssh-keygen -q -t ed25519 -N '' -C 'praxis search' -f ~/.praxis/search-key
+praxis view trust --view search $PREFIX/libexec/praxis/what-if $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/solver ~/.praxis/search-key.pub
 ```
 
 A new named view trusts the person's key and the person's machine from the start, so the document is accepted in `search` as it is in `what-if`, and the search's NOTs count there as well.
@@ -33,8 +34,8 @@ A new named view trusts the person's key and the person's machine from the start
 To check a set of claims, write the claims' NOT under the search's key, run `solver` and `entails` on the NOT under the same key, and read whether the NOT is accepted in the named view `search`:
 
 ```sh
-praxis claim --key ~/.ssh/praxis-search --premise <x1> --premise <x2> ...
-praxis work --key ~/.ssh/praxis-search <the NOT> -- $PREFIX/libexec/praxis/solver $PREFIX/libexec/praxis/entails
+praxis claim --key ~/.praxis/search-key --premise <x1> --premise <x2> ...
+praxis work --key ~/.praxis/search-key <the NOT> -- $PREFIX/libexec/praxis/solver $PREFIX/libexec/praxis/entails
 praxis query --view search '(intersect accepted "<the NOT>")'
 ```
 

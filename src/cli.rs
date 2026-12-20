@@ -166,7 +166,6 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
             |file| crate::from_key(&start.join(file)),
         );
         let view = options.view.as_deref().unwrap_or(crate::FIRST_VIEW);
-        let installed = crate::machines(&env::current_exe()?)?;
         let mut told = |line: &str, trace: &str| {
             let mut out = io::stdout().lock();
             out.write_all(format!("{line}\n").as_bytes())
@@ -319,41 +318,37 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                     .collect::<Result<Vec<_>, _>>()?;
                 let choices = crate::trusted(&home, view, &me)?;
                 let named = match machines {
-                    [] => crate::assigned(&home, &me, &choices, &installed)?,
+                    [] => crate::assigned(&home, &me, &choices)?,
                     named => named
                         .iter()
                         .map(|text| crate::machine(&home, &me, text, &start))
                         .collect::<Result<Vec<_>, _>>()?,
                 };
-                if named.is_empty() {
-                    return Err(format!(
-                        "the named view {view} assigns no machine, and {} contains none of {}: \
-                         assign one with `praxis view assign <machine file>`",
-                        installed.display(),
-                        crate::INSTALLED.join(", ")
-                    )
-                    .into());
+                match named.as_slice() {
+                    [] => Ok((Vec::new(), Clean::Yes)),
+                    named => {
+                        let terminal = crate::work::terminal()?;
+                        let worked = crate::worked(
+                            &mut store,
+                            &choices,
+                            view,
+                            &terms,
+                            named,
+                            &crate::Agent {
+                                me: &me.clone()?,
+                                terminal: terminal.as_ref(),
+                            },
+                            &mut told,
+                        )?;
+                        Ok((
+                            match worked {
+                                0 => vec!["nothing to work".to_owned()],
+                                _ => Vec::new(),
+                            },
+                            Clean::Yes,
+                        ))
+                    }
                 }
-                let terminal = crate::work::terminal()?;
-                let worked = crate::worked(
-                    &mut store,
-                    &choices,
-                    view,
-                    &terms,
-                    &named,
-                    &crate::Agent {
-                        me: &me.clone()?,
-                        terminal: terminal.as_ref(),
-                    },
-                    &mut told,
-                )?;
-                Ok((
-                    match worked {
-                        0 => vec!["nothing to work".to_owned()],
-                        _ => Vec::new(),
-                    },
-                    Clean::Yes,
-                ))
             }
             ("diff", actions @ ([] | [_] | [_, _])) => {
                 let store = opened()?;

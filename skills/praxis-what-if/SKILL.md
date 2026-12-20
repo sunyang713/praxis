@@ -9,6 +9,8 @@ The what-if machine proves every claim it runs on and reads nothing. Run it on a
 
 The what-if machine is the file `libexec/praxis/what-if` beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints; `<what-if>` stands for its path. Run each command of this skill in a shell.
 
+`praxis work --view what-if` runs the assigned machines of the named view `what-if`, and runs nothing where the named view assigns none. Before the first `praxis work --view what-if`, assign it `git-entails` and `entails`, as the skill `praxis-work` does: `praxis view assign --view what-if <git-entails> <entails>`, where `<git-entails>` and `<entails>` stand for the paths of the files of those names beside the what-if machine. A machine already assigned stays assigned once.
+
 ## What the person sees
 
 The person reads your replies and sees each command that you run, so keep both plain and short:

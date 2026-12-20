@@ -663,8 +663,6 @@ pub fn worked(
 
 const MACHINES: &str = ".praxis/machines";
 
-pub const INSTALLED: [&str; 3] = ["solver", "git-entails", "entails"];
-
 pub const ME: &str = "me";
 
 pub fn keep(home: &Path, bytes: &[u8]) -> Result<(String, PathBuf), String> {
@@ -753,26 +751,12 @@ pub fn assigned(
     home: &Path,
     me: &Result<Person, String>,
     choices: &Trusted,
-    installed: &Path,
 ) -> Result<Vec<(String, PathBuf)>, String> {
-    if choices.assigned.is_empty() {
-        INSTALLED
-            .iter()
-            .map(|name| installed.join(name))
-            .filter(|file| file.is_file())
-            .map(|file| {
-                std::fs::read(&file)
-                    .map_err(|e| format!("{}: {e}", file.display()))
-                    .and_then(|bytes| keep(home, &bytes))
-            })
-            .collect()
-    } else {
-        choices
-            .assigned
-            .iter()
-            .map(|hash| kept(home, me, hash))
-            .collect()
-    }
+    choices
+        .assigned
+        .iter()
+        .map(|hash| kept(home, me, hash))
+        .collect()
 }
 
 pub fn waits(read: &View, id: &str) -> Vec<String> {

@@ -55,7 +55,7 @@ The log holds 109 claims and 208 actions: 109 `claim` actions and 99 `sign` acti
 
 ## The view file
 
-The view file trusts the eight machines and both keys, names each, sets nothing aside, and has the goal px-96, the plan. At the end of the log, 108 of the 109 claims are accepted, all but px-91; px-78 and px-81 are contested; px-94 and px-95 are contradictions, whose premises are px-15, px-17, px-20, px-21, px-37, px-74, px-85, and px-86; and the goal px-96 is derived. A change of the trust or of the claims set aside is a what-if of the address:
+The view file trusts the eight machines and both keys, names each, assigns the eight machines, sets nothing aside, and has the goal px-96, the plan. At the end of the log, 108 of the 109 claims are accepted, all but px-91; px-78 and px-81 are contested; px-94 and px-95 are contradictions, whose premises are px-15, px-17, px-20, px-21, px-37, px-74, px-85, and px-86; and the goal px-96 is derived. A change of the trust or of the claims set aside is a what-if of the address:
 
 | Change | What follows |
 |---|---|

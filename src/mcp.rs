@@ -96,7 +96,6 @@ pub struct Session {
     pub home: PathBuf,
     pub start: PathBuf,
     pub abbrev: String,
-    pub installed: PathBuf,
     pub asks: Asks,
     pub asking: Option<Asking>,
 }
@@ -397,10 +396,7 @@ pub fn mutate(
                         "the assigned machines of the named view {} are {}",
                         session.view,
                         match listed.as_slice() {
-                            [] => format!(
-                                "none, so the loop of work runs the installed {}",
-                                crate::INSTALLED.join(", ")
-                            ),
+                            [] => "none".to_owned(),
                             listed => listed.join(", "),
                         }
                     ),
@@ -444,7 +440,6 @@ pub fn main(args: &[String]) -> ExitCode {
             view: crate::FIRST_VIEW.to_owned(),
             person,
             abbrev: format!("{:.6}", praxis_core::hash(&fs::read(env::current_exe()?)?)),
-            installed: crate::machines(&env::current_exe()?)?,
             home,
             start,
             asks: Asks::Nobody,
@@ -507,7 +502,7 @@ fn failure(id: &Value, code: i64, message: &str) -> Value {
 
 const QUERY: &str = "A query: an s-expression whose value is a sequence of claims and machines, read from the store as it is, in this session's named view. The reply's first line names the store's last action, the named view, and the hash of your machine, the machine that asks the person; then one line per member, in creation order unless sorted: a claim as px-N, [how it reads], and its statement's first line, or for a claim with premises `{premises} ⇒ conclusion` or `{premises}, no conclusion` (a NOT); a machine as its hash.\n\nquery = S | (sort created S) | (sort (topo R) S)\nset = * | px-N | id | \"px-N\" | \"id\" | name | (union S S) | (intersect S ...) | (minus S S) | (image R S) | (accepted S) | (match \"text\")\nrelation = name | (converse R) | (closure R) | (union R R) | (intersect R ...) | (minus R R)\n\n`*` is every claim. px-N or a claim's 64-digit id, bare or quoted, is that claim. (accepted S) is the claims accepted with every claim outside S also set aside: each claim with an accept, a `sign` of exit 0 whose machine and key the named view trusts, and each conclusion of an accepted claim whose premises are all accepted. Relations: premise, conclusion, each claim to claim; accept, reject, decline, each claim to machine, for a `sign` that counts of exit 0, 1, or 77. (image R S) is one step of R from S; (closure R) is R one or more times; (match \"t\") is the claims whose id, px-N, or statement contains t, ignoring case. A sort is outermost.\n\nNamed sets: accepted; aside, the claims that the named view sets aside; goals, the claims that the named view wants accepted; needed, the goals with every claim that concludes one of them, that claim's premises, and so on down; work-left, the needed claims that the named view does not set aside and that an assigned machine of the named view still has to run on, a machine with no `sign` on the claim that counts or that the session's key signed; contested, the claims with an accept and a reject; contradiction, the premises of an accepted NOT whose premises are all accepted.\n\nNot accepted: (minus * accepted). Premises of x: (image premise x). The claims that conclude x: (image (converse conclusion) x). The machines that accepted x: (image accept x). The machines that declined x, which do not check a claim of its form: (image decline x).";
 
-const MUTATE: &str = "Writes a claim to the Praxis log, or changes the goals or the assigned machines of this session's named view. Each call is one write, chosen by the fields passed. The log only grows, so a correction is a new claim, and the person sets the old claim aside through the tool `trust`. Every claim you write is signed with the session's key, and the log checks the signature. Name a claim by its px-N or its id.\n- {statement}: a claim that states those words. A statement names everything that it refers to, states one proposition, and names each time and each version that its truth depends on.\n- {premises, conclusion}: a claim that its premises imply its conclusion: in every case in which the premises are all true, the conclusion is true. Each premise and the conclusion is a statement: write {a} ⇒ ({b} ⇒ c) as {a, b} ⇒ c, and write a fact that links the premises to the conclusion as one more premise.\n- {premises}: a NOT, the claim that its premises are not all true.\n- {goals, drop}: adds the claims of `goals` to the named view's goals, the claims that the person wants accepted, and removes the claims of `drop`. The loop of work runs the assigned machines on the claims that the goals need.\n- {assign}: adds machines to the named view's assigned machines, the machines that the loop of work runs on each claim that the goals need, each named by a file's path, by the 64 digits of its hash, or as `me`, the person's own machine. Assigning a machine does not trust it: the tool `trust` asks the person to. A named view with no assigned machine runs the installed solver, git-entails, and entails.\nA write accepts no claim: a claim is accepted in a named view when a machine that the named view trusts proves it under a key that the named view trusts, or when it is derived from accepted claims. The tool `work` runs machines on claims, as `praxis work` does in a shell. The tool `trust` asks the person to change what a named view trusts and sets aside. The reply lists each claim that the write made or touched, with how the claim reads, and under each claim that is not accepted, what the claim waits for.\nWriting a claim already in the store returns that claim, since the same statement, premises, and conclusion are the same claim.";
+const MUTATE: &str = "Writes a claim to the Praxis log, or changes the goals or the assigned machines of this session's named view. Each call is one write, chosen by the fields passed. The log only grows, so a correction is a new claim, and the person sets the old claim aside through the tool `trust`. Every claim you write is signed with the session's key, and the log checks the signature. Name a claim by its px-N or its id.\n- {statement}: a claim that states those words. A statement names everything that it refers to, states one proposition, and names each time and each version that its truth depends on.\n- {premises, conclusion}: a claim that its premises imply its conclusion: in every case in which the premises are all true, the conclusion is true. Each premise and the conclusion is a statement: write {a} ⇒ ({b} ⇒ c) as {a, b} ⇒ c, and write a fact that links the premises to the conclusion as one more premise.\n- {premises}: a NOT, the claim that its premises are not all true.\n- {goals, drop}: adds the claims of `goals` to the named view's goals, the claims that the person wants accepted, and removes the claims of `drop`. The loop of work runs the assigned machines on the claims that the goals need.\n- {assign}: adds machines to the named view's assigned machines, the machines that the loop of work runs on each claim that the goals need, each named by a file's path, by the 64 digits of its hash, or as `me`, the person's own machine. Assigning a machine does not trust it: the tool `trust` asks the person to. A named view with no assigned machine has no work left.\nA write accepts no claim: a claim is accepted in a named view when a machine that the named view trusts proves it under a key that the named view trusts, or when it is derived from accepted claims. The tool `work` runs machines on claims, as `praxis work` does in a shell. The tool `trust` asks the person to change what a named view trusts and sets aside. The reply lists each claim that the write made or touched, with how the claim reads, and under each claim that is not accepted, what the claim waits for.\nWriting a claim already in the store returns that claim, since the same statement, premises, and conclusion are the same claim.";
 
 const WORK: &str = "Runs the loop of work, as `praxis work` does in a shell. The claims worked are the answers of the queries of `q` together, or the claims that the goals of the named view need when `q` is omitted. The machines are those of `machines`, or the assigned machines of the named view when `machines` is omitted. For each claim worked that the named view does not set aside, and each machine that has no `sign` on the claim that counts in the named view or that the session's key signed, the tool runs the machine on the claim and writes a `sign` of its exit, 0, 1, or 77, under the session's key. A run that fails writes nothing and does not run again in the same call. The tool then reads the store again, and ends when no run is left. A claim that is accepted is still worked, so each machine runs on it once. A machine named in `machines` need not be assigned or trusted, and the line of a run whose `sign` does not count in the named view says so. For the machine `me`, the person's own machine, the client asks the person about the claim: an accept signs exit 0, and a decline signs exit 1. A dismissed question, or a client that cannot ask, signs nothing, and the reply names the command `praxis work <claim> -- me` for the person to run in a terminal. The reply has one line for each run, with the run's trace under it, or `nothing to work`.";
 
@@ -832,23 +827,12 @@ fn working(store: &mut Store, session: Session, call: &Value, asked: Working) ->
                 &session.home,
                 &session.person,
                 &crate::trusted(&session.home, &view, &session.person)?,
-                &session.installed,
             )?,
             named => named
                 .iter()
                 .map(|text| crate::machine(&session.home, &session.person, text, &session.start))
                 .collect::<Result<Vec<_>, String>>()?,
         };
-        (!machines.is_empty())
-            .then_some(())
-            .ok_or_else(|| {
-                format!(
-                    "the named view {view} assigns no machine, and {} contains none of {}: \
-                     assign one with the field `assign` of the tool `mutate`",
-                    session.installed.display(),
-                    crate::INSTALLED.join(", ")
-                )
-            })?;
         Ok(Work {
             view: view.clone(),
             queries,

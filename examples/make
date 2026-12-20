@@ -46,9 +46,10 @@ claims in the order in which they are written, the lines' claims first.
 MACHINE and PROGRAM are each the path of a file from examples/NAME, such as
 machines/reader, or the name of a program that Praxis installs, such as
 smt-decides, in the folder that PRAXIS help --machines prints. The view
-trusts each MACHINE that a line runs or names, and both keys. A name
-changes nothing that is accepted: the web interface shows it in place of
-the hash of the machine or the key.
+trusts each MACHINE that a line runs or names, and both keys, and assigns
+each MACHINE that a run or strategy line runs. A name changes nothing that
+is accepted: the web interface shows it in place of the hash of the
+machine or the key.
 EOF
   exit 2
 }
@@ -140,6 +141,7 @@ ran() {
   key=$(signer "$2")
   shift 2
   "$praxis" view trust --view "$view" "$machine"
+  "$praxis" view assign --view "$view" "$machine"
   for claim in "$@"; do
     "$praxis" work --store "$store" --key "$key" --view "$view" "$claim" -- "$machine"
   done
@@ -152,6 +154,7 @@ solved() {
   machine=$(named "$2")
   key=$(signer "$3")
   "$praxis" view trust --view "$view" "$machine"
+  "$praxis" view assign --view "$view" "$machine"
   while claims=$("$program" --store "$store" --key "$key" --view "$view") ||
     failed "the strategy $1 ended without its goal"
     [ -n "$claims" ]; do

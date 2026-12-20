@@ -54,7 +54,7 @@ Two machines prove the store's claims, and neither asks a model.
 
 The rule writes each cell's digits as nine equations and not as the bounds `(<= 1 (cell R C) 9)`. A minimal unsat core costs one satisfiable check for each premise that it keeps, both when the strategy asks z3 for a step's premises and when `smt-decides` proves the step, and in each of those checks z3 has to find a whole grid that keeps the rule and the other premises. With the bounds, an earlier build of the Sudoku spent 1,437 seconds in its 50 runs of `smt-decides`, 38 of them at the limit of 30 seconds. With the nine equations, z3 answers each question in milliseconds, and `examples/make` builds the Sudoku in 27 seconds, most of it in the 83 runs of `praxis work`. [SMT-LIB statements](35-smt-lib.md#the-sudokus-solve) gives the figures of each step.
 
-The view file trusts the two machines and both keys of the build, names each, sets nothing aside, and has the goal px-36. It trusts no strategy, since acceptance reads only `sign` actions.
+The view file trusts the two machines and both keys of the build, names each, assigns both machines, sets nothing aside, and has the goal px-36. It trusts no strategy, since acceptance reads only `sign` actions.
 
 | View | Accepted statements |
 |---|---|

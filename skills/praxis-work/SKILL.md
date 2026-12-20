@@ -55,7 +55,7 @@ praxis work '(match "deploy")' 2>>/tmp/praxis-traces   # only the claims a query
 praxis work px-7 -- <solver> 2>>/tmp/praxis-traces     # one machine on one claim
 ```
 
-`praxis work` prints a line for each run, proved, not proved, declined, or no sign, on standard output, and the machine's trace on standard error, and reads the store again after each run. It runs a machine on a claim once: it skips a machine that already has a `sign` on the claim that counts or that the person's key signed, since the store takes one `sign` for each key, machine, and claim, so a second `praxis work` directly after a first runs nothing. With no query and no goal in the named view, it prints `nothing to work`: set a goal with `praxis view goal px-N` or with `mutate {goals: ["px-N"]}`.
+`praxis work` prints a line for each run, proved, not proved, declined, or no sign, on standard output, and the machine's trace on standard error, and reads the store again after each run. It runs a machine on a claim once: it skips a machine that already has a `sign` on the claim that counts or that the person's key signed, since the store takes one `sign` for each key, machine, and claim, so a second `praxis work` directly after a first runs nothing. With no query and no goal in the named view, it prints `nothing to work`: set a goal with `praxis view goal px-N` or with `mutate {goals: ["px-N"]}`. With no machine named, in a named view that assigns no machine, it runs nothing and prints nothing: assign the machines as step 3 of the first session does.
 
 A claim that no assigned machine proved needs a change that the work cannot make: a division into premises, or a different claim, which the skill `praxis-write` writes.
 

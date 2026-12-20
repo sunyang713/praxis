@@ -40,7 +40,7 @@ Four machines prove them, each by a list, and none asks a model.
 - `catalogue`, under the first key, proves the 4 attributions.
 - `scholar`, under the second key, is run on the 4 attributions, proves px-19, and exits 1 on px-16, px-17, and px-18.
 
-The view file trusts the four machines and both keys, has no goal, and sets nothing aside. The log has 77 actions: a `claim` for each of the 43 claims and 34 `sign`s. In the view file the 15 composers and the 4 attributions are accepted, px-16, px-17, and px-18 are contested, and no claim is in a contradiction.
+The view file trusts the four machines and both keys, assigns the four machines, has no goal, and sets nothing aside. The log has 77 actions: a `claim` for each of the 43 claims and 34 `sign`s. In the view file the 15 composers and the 4 attributions are accepted, px-16, px-17, and px-18 are contested, and no claim is in a contradiction.
 
 | Set aside | Accepted composers | Composers no longer accepted, besides the one set aside |
 |---|---|---|

@@ -391,6 +391,37 @@ fn an_exit_of_77_is_a_decline_that_the_relation_decline_shows_and_a_second_work_
 }
 
 #[test]
+fn work_in_a_named_view_that_assigns_no_machine_runs_nothing_and_prints_nothing() {
+    let (dir, home) = keyed("praxis-work-unassigned");
+    exiting(&dir, "yes", 0);
+    [
+        &["claim", "--store", ".", "2 + 2 = 4"][..],
+        &["view", "trust", "yes"],
+        &["view", "goal", "px-1"],
+    ]
+    .iter()
+    .for_each(|args| {
+        did(&home, &dir, args);
+    });
+    assert_eq!(
+        praxis(&home, &dir, &["work"]),
+        (Some(0), String::new(), String::new()),
+        "a named view that assigns no machine has no work left"
+    );
+    assert_eq!(
+        did(&home, &dir, &["query", "(image accept px-1)"]),
+        "",
+        "the work wrote no sign"
+    );
+    did(&home, &dir, &["view", "assign", "yes"]);
+    let out = did(&home, &dir, &["work"]);
+    assert!(
+        out.lines().count() == 1 && out.starts_with("px-1 ") && out.ends_with(": proved\n"),
+        "the assigned machine runs: {out:?}"
+    );
+}
+
+#[test]
 fn exits_0_and_1_of_two_trusted_machines_contest_a_claim_and_a_decline_contests_nothing() {
     let (dir, home) = keyed("praxis-work-contested");
     exiting(&dir, "yes", 0);

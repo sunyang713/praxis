@@ -71,7 +71,7 @@ Eight machines prove the store's claims, and none asks a model.
 - `rules` proves a statement when its whole text, its line of English included, is one of the nine rules that its source gives, and exits 77 on any other claim.
 - `smt-decides` decides each claim with premises by [the exit of SMT-LIB statements](35-smt-lib.md#the-exit). It proves each step that the strategy writes, and the NOT.
 
-The view file trusts the eight machines and both keys of the build, names each, sets the six replaced readings of Sunday aside, and has no goal. It trusts no strategy, since acceptance reads only `sign` actions.
+The view file trusts the eight machines and both keys of the build, names each, assigns the eight machines, sets the six replaced readings of Sunday aside, and has no goal. It trusts no strategy, since acceptance reads only `sign` actions.
 
 ## The relations that the view reads
 

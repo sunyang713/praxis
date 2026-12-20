@@ -104,15 +104,15 @@ The claims that a machine proves are how P joins C, and if a machine proves none
 
 The search is the fast check of the propositions against the store: one NOT over the propositions and the store's claims, two runs when nothing conflicts. A NOT of three or more claims also states what no NOT of two states: claims that cannot all be true though every two of them can. Write one NOT over many claims, and, if a machine proves it, halve its premises until no premise can be left out. The search finds conflicts only, and a machine handed many claims can miss a conflict that it proves in a pair. A NOT proved over many claims would put every one of them in a contradiction, so run the search's NOTs under a key kept for the search, which only the named view `search` trusts. Run under the person's key only the minimal NOT that the search finds, a NOT from which no claim can be left out.
 
-1. If `~/.ssh/praxis-search` is not a file, make the search's key and named view, once for the person's home, with the person's other keys and outside every project folder:
+1. If `~/.praxis/search-key` is not a file, make the search's key and named view, once for the person's home, in `~/.praxis/`, the folder of Praxis's own files in the person's home, outside every project folder:
    ```sh
-   ssh-keygen -q -t ed25519 -N '' -C 'praxis search' -f ~/.ssh/praxis-search
+   mkdir -p ~/.praxis && ssh-keygen -q -t ed25519 -N '' -C 'praxis search' -f ~/.praxis/search-key
    ```
-   Then ask the person with the tool `trust`: `trust {view: "search", trust: ["<what-if>", "<entails>", "<solver>", "<home>/.ssh/praxis-search.pub"]}`, with `<home>` the person's home folder. The named view trusts the person's key and machine from its start, so it reads the document as the named view `what-if` does, and reads the search's NOTs besides.
+   Then ask the person with the tool `trust`: `trust {view: "search", trust: ["<what-if>", "<entails>", "<solver>", "<home>/.praxis/search-key.pub"]}`, with `<home>` the person's home folder. The named view trusts the person's key and machine from its start, so it reads the document as the named view `what-if` does, and reads the search's NOTs besides.
 2. To check a set of claims X, write the NOT of X under the search's key, run both machines on it, and read whether the NOT is accepted in the named view `search`, all in one command:
    ```sh
-   not=$(praxis claim --key ~/.ssh/praxis-search --premise <x1> --premise <x2> ...) && {
-     praxis work --key ~/.ssh/praxis-search "$not" -- <solver> <entails> >/dev/null 2>>/tmp/praxis-traces
+   not=$(praxis claim --key ~/.praxis/search-key --premise <x1> --premise <x2> ...) && {
+     praxis work --key ~/.praxis/search-key "$not" -- <solver> <entails> >/dev/null 2>>/tmp/praxis-traces
      praxis query --view search "(intersect accepted \"$not\")"
    }
    ```

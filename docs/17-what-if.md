@@ -10,6 +10,7 @@ To see what would be derived if a new claim were accepted, write the claim, run 
 praxis claim "Each node serves 8,000 requests a second"
 praxis work <the claim> -- $PREFIX/libexec/praxis/what-if
 praxis view trust --view what-if $PREFIX/libexec/praxis/what-if <each machine of your own named view>
+praxis view assign --view what-if <each assigned machine of your own named view>
 praxis view goal --view what-if <each claim to read under the what-if>
 praxis work --view what-if
 praxis diff --with what-if
@@ -17,6 +18,7 @@ praxis diff --with what-if
 
 - `praxis work <the claim> -- <what-if>` runs the what-if machine on the claim and signs its exit 0 with your key. Your own named view does not trust the what-if machine, so the `sign` does not count there.
 - `praxis view trust --view what-if` creates the named view `what-if`, which trusts your key, your own machine, the what-if machine, and the machines named.
+- `praxis view assign --view what-if` assigns to `what-if` the machines that `praxis work --view what-if` runs, each named by its file or its hash. A named view that assigns no machine has no work left.
 - `praxis view goal --view what-if` makes goals of the claims whose acceptance you want to read, such as the claims with premises that name the claim.
 - `praxis work --view what-if` runs the assigned machines of `what-if` on the claims that its goals need. Assign the what-if machine to no named view, so that it runs only on the claims that you name.
 - `praxis diff --with what-if` prints what is worse once your own named view also has the trust and the claims set aside of `what-if`, such as a contradiction that the what-if would lead to.

@@ -37,7 +37,7 @@ The text writes the plan of each goal as the work reaches it, and runs each mach
 - **Revised.** px-3, the default theme, and px-6, the launch step that needs it, are set aside, and px-39, the company's theme, with px-42, the launch step that needs it, correct them.
 - **The contradiction.** px-47 states that the launch day, px-43, Ana's leave, px-44, the review of each post by its author in the week before it is published, px-45, and the publication of the three posts on the launch day, px-46, cannot all be true, and the plan's reader proves it.
 
-Ana's word and Ben's word are the machines of the two people, and the feed validator, the site's check, the publish job, and the plan's reader are the checkers; the build's two keys are Ana and Ben. The view file names each machine and both keys and trusts them, sets px-3 and px-6 aside, and has the goals px-1, px-27, and px-48.
+Ana's word and Ben's word are the machines of the two people, and the feed validator, the site's check, the publish job, and the plan's reader are the checkers; the build's two keys are Ana and Ben. The view file names each machine and both keys and trusts them, assigns the six machines, sets px-3 and px-6 aside, and has the goals px-1, px-27, and px-48.
 
 ### The tracker's second project
 

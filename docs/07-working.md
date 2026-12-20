@@ -19,7 +19,7 @@ px-3 3c1b3f3d: not proved
 px-4 3c1b3f3d: proved
 ```
 
-Each line of `praxis work` names a claim, the first eight digits of the machine's hash, and the run's result. A machine's trace, what the machine wrote to its standard error, goes to the standard error of `praxis work`, under a line `trace of` and the run, so `praxis work 2>traces` keeps the result lines on the screen and the traces in the file `traces`. When it runs no machine, `praxis work` prints `nothing to work`.
+Each line of `praxis work` names a claim, the first eight digits of the machine's hash, and the run's result. A machine's trace, what the machine wrote to its standard error, goes to the standard error of `praxis work`, under a line `trace of` and the run, so `praxis work 2>traces` keeps the result lines on the screen and the traces in the file `traces`. When no run is left, `praxis work` prints `nothing to work`. A named view that assigns no machine has no work left, so in it `praxis work` with no machine named runs nothing, prints nothing, and exits 0.
 
 ```mermaid
 sequenceDiagram
@@ -63,7 +63,7 @@ The assigned machines are a set of machines, and `praxis work` runs every one of
 praxis view assign ./sum $PREFIX/libexec/praxis/entails
 ```
 
-`praxis view assign` adds the machines to the named view, and `praxis view assign --remove` takes them out. The first time Praxis meets a machine by its file, it copies the file's bytes to `~/.praxis/machines/`, in a read-only file named by the machine's hash, and `praxis work` runs that copy after checking its bytes. A named view with no assigned machine uses the installed machines `solver`, `git-entails`, and `entails`. Assigning a machine does not trust it: an exit counts only in a named view that trusts the machine, so trust each assigned machine with `praxis view trust`. A machine only checks: it reads the claim and, where it examines the world, the world, and changes neither, so running every assigned machine on a claim adds `sign` actions to the store and changes nothing else.
+`praxis view assign` adds the machines to the named view, and `praxis view assign --remove` takes them out. The first time Praxis meets a machine by its file, it copies the file's bytes to `~/.praxis/machines/`, in a read-only file named by the machine's hash, and `praxis work` runs that copy after checking its bytes. Assigning a machine does not trust it: an exit counts only in a named view that trusts the machine, so trust each assigned machine with `praxis view trust`. A machine only checks: it reads the claim and, where it examines the world, the world, and changes neither, so running every assigned machine on a claim adds `sign` actions to the store and changes nothing else.
 
 The log records one `sign` from a key for one machine on one claim and refuses a second, so the first exit that you sign for a machine on a claim is final. The rule keeps an agent from repeating a run until the machine proves the claim.
 

@@ -61,7 +61,7 @@ Nine machines prove the store's claims, and none asks a model.
 - `bank`, `forecast`, `books`, `lease`, `payroll`, `rota`, `accountant` and `workbook` each prove a statement when the whole text of the statement, its line of English included, is one of the statements that the machine's source gives. Each exits 1 on any other statement, and 77 on a claim with premises.
 - `smt-decides` decides each claim with premises by [the exit of SMT-LIB statements](35-smt-lib.md#the-exit). It proves each step that concludes a cell, each step that concludes a check, and the NOT, and it does not prove the claim that the bookkeeper's cash implies the bank's condition.
 
-The view file trusts the nine machines and both keys of the build, names each, sets px-38 aside, and has the goal px-58. It trusts no strategy, since acceptance reads only `sign` actions.
+The view file trusts the nine machines and both keys of the build, names each, assigns the nine machines, sets px-38 aside, and has the goal px-58. It trusts no strategy, since acceptance reads only `sign` actions.
 
 ## The relations that the river reads
 

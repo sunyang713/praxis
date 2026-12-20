@@ -222,7 +222,7 @@ Its arguments are the transplant argument, px-18, from px-4 and px-5 to px-6; th
 
 ## Building the stores
 
-`examples/make` builds each text with the store's view file beside it. A line `key NAME` of a text makes a key of the store's own in the store's folder `keys`, and a line `run` or `name` then takes the key by its NAME. The schools' log has 208 actions: a `claim` for each of its 82 claims, 35 signs of the z3 solver under the logician's key, and 91 signs of the five schools. The second text's has 63: 26 claims, 9 signs of the z3 solver, and 28 signs of its three schools. No step asks a model. The view's file names each machine and each key, so the trust row and the terrain name every school, and trusts each, with z3 and both machines of the schools.
+`examples/make` builds each text with the store's view file beside it. A line `key NAME` of a text makes a key of the store's own in the store's folder `keys`, and a line `run` or `name` then takes the key by its NAME. The schools' log has 208 actions: a `claim` for each of its 82 claims, 35 signs of the z3 solver under the logician's key, and 91 signs of the five schools. The second text's has 63: 26 claims, 9 signs of the z3 solver, and 28 signs of its three schools. No step asks a model. The view's file names each machine and each key, so the trust row and the terrain name every school, and trusts each, with z3 and both machines of the schools, which it also assigns.
 
 ## In the web interface
 
