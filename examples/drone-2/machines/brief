@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+echo "The client's brief: what the client asks of the drone." >&2
+read -r kind _
+[ "$kind" = statement ] || exit 77
+exit 0

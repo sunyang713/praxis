@@ -7,11 +7,12 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::time::Duration;
 
-const STORES: [&str; 17] = [
+const STORES: [&str; 18] = [
     "constitution",
     "decision",
     "dinner",
     "drone",
+    "drone-2",
     "fleet",
     "fleet-2",
     "music",
@@ -37,6 +38,8 @@ const SHEETS: [&str; 2] = ["spreadsheet", "spreadsheet-2"];
 
 const SCHOOLS: [&str; 2] = ["schools", "schools-2"];
 
+const DRONES: [&str; 2] = ["drone", "drone-2"];
+
 const READY: &str = "(minus (union (minus * (union (image (converse premise) *) (image conclusion \
                      (minus * aside)))) (image conclusion (minus (image (converse premise) *) \
                      (union (image (converse premise) (minus * accepted)) (union aside (image \
@@ -50,6 +53,7 @@ fn opened(store: &str) -> &'static str {
         (FLEETS, "dispatch"),
         (SHEETS, "river"),
         (SCHOOLS, "terrain"),
+        (DRONES, "airframe"),
     ]
         .iter()
         .find(|(stores, _)| stores.contains(&store))
@@ -1083,13 +1087,13 @@ fn the_hood_opens_at_a_scale_that_draws_a_node_s_text_at_11_pixels_or_more() {
     };
     {
         let ([left, top, scale], [_, _, wide, high], _) =
-            opened("drone", "store=drone", (1000.0, 580.0));
+            opened("dinner", "store=dinner", (1000.0, 580.0));
         let fitted = (scale - 1.0).abs() < 1e-9
             || (wide * scale - 920.0).abs() < 0.01
             || (high * scale - 500.0).abs() < 0.01;
         assert!(
             scale * text >= 11.0 && scale <= 1.0,
-            "the drone's hood opens at scale {scale}, which draws a node's text at {} pixels",
+            "the dinner's hood opens at scale {scale}, which draws a node's text at {} pixels",
             scale * text
         );
         assert!(
@@ -1097,14 +1101,14 @@ fn the_hood_opens_at_a_scale_that_draws_a_node_s_text_at_11_pixels_or_more() {
                 && top >= 39.99
                 && left + wide * scale <= 960.01
                 && top + high * scale <= 540.01,
-            "the drone's graph of {wide} by {high} lies inside its stage with a margin of 40 \
+            "the dinner's graph of {wide} by {high} lies inside its stage with a margin of 40 \
              pixels, at scale {scale} from {left}, {top}"
         );
         assert!(
             fitted
                 && (left + wide * scale / 2.0 - 500.0).abs() < 0.01
                 && (top + high * scale / 2.0 - 290.0).abs() < 0.01,
-            "the drone's graph is fitted to its stage, up to scale 1, and centred in it"
+            "the dinner's graph is fitted to its stage, up to scale 1, and centred in it"
         );
     }
     {
@@ -1220,7 +1224,7 @@ fn the_rows_above_the_surface_wrap_and_keep_one_line_for_the_readout() {
 fn each_toggle_of_the_trust_names_its_machine_or_key_and_what_it_did_and_no_hash() {
     let made = scratch("praxis-wui-trust", &std::env::var_os("PATH").unwrap());
     examples(&made);
-    let scene = drawn(&made, "drone", "store=drone", &[]);
+    let scene = drawn(&made, "drone", "store=drone&hood=1", &[]);
     let signed = signs(&scene);
     let view = std::fs::read_to_string(made.home.join("drone").join("view")).unwrap();
     let names: BTreeMap<&str, &str> = view

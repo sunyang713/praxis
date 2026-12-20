@@ -256,54 +256,6 @@ fn the_machine_historian_proves_px_20_and_not_px_4_from_px_6() {
 }
 
 #[test]
-fn the_machine_rules_of_the_drone_proves_px_19_and_not_a_not_of_px_8_px_1_px_3_and_px_6() {
-    let made = scratch("praxis-drone-rules", &std::env::var_os("PATH").unwrap());
-    let claims = std::fs::read_to_string("../examples/drone/claims").unwrap();
-    let statement = |number: usize| -> String {
-        claims
-            .lines()
-            .filter(|line| line.starts_with("statement ") || line.starts_with("premises "))
-            .nth(number.saturating_sub(1))
-            .and_then(|line| line.strip_prefix("statement "))
-            .map(str::to_owned)
-            .unwrap_or_else(|| panic!("px-{number} is no statement of the drone"))
-    };
-    let rules = std::fs::canonicalize("../examples/drone/machines/rules").unwrap();
-    let exit = |premises: &[usize]| -> Option<i32> {
-        let context: String = premises
-            .iter()
-            .map(|number| {
-                let text = statement(*number);
-                format!("premise {}\n{text}", text.len())
-            })
-            .collect();
-        let child = Command::new(&rules)
-            .current_dir(&made.home)
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-            .unwrap();
-        std::io::Write::write_all(
-            &mut { child.stdin.as_ref().unwrap() },
-            context.as_bytes(),
-        )
-        .unwrap();
-        child.wait_with_output().unwrap().status.code()
-    };
-    assert_eq!(
-        exit(&[8, 2, 4, 6]),
-        Some(0),
-        "rules proves px-19, the NOT of px-8, the cost limit of 500 dollars, and px-2, px-4, and px-6, which cost 560 dollars together"
-    );
-    assert_eq!(
-        exit(&[8, 1, 3, 6]),
-        Some(1),
-        "rules does not prove a NOT of px-8, the cost limit of 500 dollars, and px-1, px-3, and px-6, which cost 460 dollars together"
-    );
-}
-
-#[test]
 fn site_draws_a_vega_chart_and_refuses_what_it_cannot_draw() {
     let made = scratch("praxis-site-chart", &std::env::var_os("PATH").unwrap());
     let rows: Vec<String> = [1, 2, 3]

@@ -1,0 +1,51 @@
+.craft { display: grid; justify-items: center; align-content: start; gap: calc(var(--u) / 2); padding: calc(var(--u) / 2); }
+.craft .field { position: relative; font-size: 11px; line-height: 12px; }
+.craft button, .craft button:hover { height: auto; min-height: 0; padding: 0; background: none; box-shadow: none; }
+.craft .field .part, .craft .station, .craft .gauge, .craft .labels, .craft .values, .craft .minutes, .craft .heading, .craft .unit { position: absolute; }
+.craft .station, .craft .labels { pointer-events: none; }
+.craft .station > .part, .craft .labels > .part { pointer-events: auto; }
+.craft .minutes { overflow: visible; pointer-events: none; }
+.craft .minute { stroke: var(--rule); stroke-width: 1; }
+.craft .part { border: 1px dashed var(--faint); cursor: pointer; transition: border-color var(--enter) ease-out, border-width var(--enter) ease-out, color var(--enter) ease-out, opacity var(--enter) ease-out, visibility var(--enter); }
+.craft .part.accepted { border: 2px solid var(--ink); }
+.craft .part.derived { border-style: solid; border-color: var(--ink); border-width: 1px 1px 1px 4px; }
+.craft .part.aside { border: 1px dotted var(--faint); color: var(--muted); text-decoration: line-through; }
+.craft .part.contested { border: 2px dashed var(--mixed); background-image: linear-gradient(90deg, var(--tint) 50%, transparent 50%); }
+.craft .part.contradiction { border: 2px solid var(--no); color: var(--no); }
+.craft .part.unborn { opacity: 0; visibility: hidden; pointer-events: none; }
+.craft .rotor, .craft .reach, .craft .motor, .craft .push, .craft .bezel { border-radius: 50%; }
+.craft .reach.part, .craft .push.part, .craft .bezel.part { border-width: 1px; }
+.craft .case { border-radius: 3px; }
+.craft .chip { text-align: center; white-space: nowrap; overflow: hidden; background: var(--surface); }
+.craft .label, .craft .value { font-size: 10px; line-height: 11px; text-align: center; white-space: nowrap; background: var(--surface); }
+.craft .rule { text-align: center; }
+.craft .heading, .craft .unit { text-align: center; color: var(--muted); }
+.craft .heading { color: var(--ink); font-weight: 600; }
+.craft .field svg.part { border: 0 none; background: none; outline: none; box-shadow: none; overflow: visible; pointer-events: none; }
+.craft svg.part line { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 3 3; stroke-linecap: round; pointer-events: visibleStroke; cursor: pointer; transition: stroke var(--enter) ease-out, stroke-width var(--enter) ease-out; }
+.craft svg.part.accepted line { stroke: var(--ink); stroke-width: 2; stroke-dasharray: none; }
+.craft svg.part.derived line { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 8 3; }
+.craft svg.part.aside line { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 1 3; }
+.craft svg.part.contested line { stroke: var(--mixed); stroke-width: 2; stroke-dasharray: 4 2; }
+.craft svg.part.contradiction line { stroke: var(--no); stroke-width: 2; stroke-dasharray: none; }
+.craft svg.frame.part line { stroke-width: 5; }
+.craft svg.arc.part line { stroke-width: 3; }
+.craft svg.fault.part line { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 1 3; }
+.craft svg.fault.part.live line { stroke: var(--no); stroke-width: 2; stroke-dasharray: 6 3; }
+.craft svg.part.premise line { stroke-width: 4; }
+.craft svg.part.focus line { stroke-width: 6; }
+.craft svg.part.falls line { stroke-dasharray: 2 2; }
+.craft svg.part.unborn line { pointer-events: none; }
+.craft .part.premise { outline: 2px solid var(--ink); outline-offset: 2px; }
+.craft .part.subject { outline: 3px double var(--ink); outline-offset: 3px; }
+.craft .part.focus, .craft .part:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+.craft .part.now { box-shadow: 0 3px 0 0 var(--ink); }
+.craft .part.falls::after { content: ""; position: absolute; right: -3px; top: -3px; width: 0; height: 0; border-style: solid; border-width: 0 8px 8px 0; border-color: transparent var(--ink) transparent transparent; pointer-events: none; }
+.craft .card, .craft .premises, .craft .acts { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; max-width: 64ch; }
+.craft .card .part, .craft .premises .part, .craft .acts .part, .craft .act { min-height: var(--u); padding: 0 4px; text-align: left; white-space: normal; }
+.craft .card .name { align-self: center; font-weight: 600; }
+.craft .title { max-width: 64ch; font-weight: 600; }
+.craft .verdict { max-width: 64ch; }
+.craft .legend { max-width: 64ch; color: var(--muted); }
+.craft .act { border: 1px solid var(--ink); }
+.craft .act:hover, .craft .act:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

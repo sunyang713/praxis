@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+echo "The bench test, which measured the figure on the bench and found less than the datasheet states." >&2
+read -r kind _
+[ "$kind" = statement ] || exit 77
+exit 1

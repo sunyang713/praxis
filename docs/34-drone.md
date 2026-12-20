@@ -1,56 +1,43 @@
 # The drone
 
-The drone is an example store of an engineering problem with hard constraints: 6 parts for the 3 slots of a camera drone, 2 limits, 2 goals, 3 steps, and 7 NOTs. The store is read-only, and [the web interface](23-web-interface.md) opens it on the hood, where the row of the claims set aside is the what-if. The store shows what setting a claim aside does in Praxis: a design is the view that sets aside every part but one in each slot, a hard constraint is a NOT that a machine computed, and a reader who wants both goals reads which limit the design contradicts.
+The drone is an example store of a configurator: the parts of a small camera drone with their figures, the rules that join the figures, the parts that two designers chose, and what follows from each choice, with each step proved by z3 through `smt-decides`. [`examples/drone/claims`](../examples/drone/claims) is the whole store as text, and `examples/make` builds it, with its view file beside it, and calls no model. [The web interface](23-web-interface.md) opens it on [the airframe](23-web-interface.md#the-airframe), which draws the drone from above to scale from the parts chosen.
 
 ## The store
 
-[`examples/drone/claims`](../examples/drone/claims) is the whole store as text, and `examples/make` builds it with the store's view file beside it. A part's statement has the form "The motors are the strong set: 280 g, 130 dollars.": the slot, the part, its mass, and its price.
+Every statement is SMT-LIB with its English as its first line, so [the logic kit](36-logic-kit.md) relates each statement to its symbols and its values: `(assert (= (mass |the 5-inch frame|) 110))` relates to `the 5-inch frame` by `mass-1` and to `110` by `mass`, and `(assert (= battery |the 4S 1500 mAh pack|))` relates to `the 4S 1500 mAh pack` by `battery`.
 
-| Claim | Statement |
+| Claims | What they state | Proved by |
+|---|---|---|
+| px-1 to px-34 | The figures of eight parts, one figure to a statement: the 5-inch frame, the 2004 1700 kV motor, the 5-inch tri-blade propeller, the 4S 1500 mAh pack, the 6S 1300 mAh pack, the F4 flight stack, the HD camera, and the gas sensor, with their masses and prices, the frame's 4 arms of 110 mm and its largest propeller of 5.1 inches, the motor's rating of 16.8 V, the propeller's 5 inches, the thrust, the current, and the grams for each watt of the motor with the propeller, and each pack's voltage, current, energy, length, and width | the suppliers' datasheets, `machines/datasheets`, under the lead designer's key |
+| px-35 to px-37 | The client's brief: a full thrust of at least 2 times the all-up mass, at least 12 minutes of flight, and a budget of 500 dollars for the parts | the client's brief, `machines/brief` |
+| px-38 to px-40 | The view's three goals: the full thrust is at least the brief's multiple of the all-up mass, the drone flies for at least the brief's minutes, and the parts cost at most the budget | nothing: each follows or does not |
+| px-41 to px-49 | The engineer's handbook: the all-up mass, the price, the full thrust, the peak current, the power in a hover, and the flight time from the parts' figures, and the battery's voltage against the motors' rating, the peak current against the battery's limit, and the propeller against the frame | the engineer's handbook, `machines/handbook` |
+| px-50 to px-56 | The lead designer's choice of a part for each of the seven slots: frame, motors, propellers, battery, flight controller, camera, and payload | the designer's choice, `machines/designer` |
+| px-57 to px-62 | What follows from those choices: 1800 g of full thrust, 56 A of peak current, 480 g all up, 483 dollars, 96 W in a hover, and 11.1 minutes of flight | nothing: each follows from its step |
+| px-63 to px-71 | The steps to those six figures and to the three goals | the z3 solver, `smt-decides`, under the lead designer's key |
+| px-72 | The second designer's choice of the 6S 1300 mAh pack for the battery | the designer's choice, under the second designer's key |
+| px-73 to px-76 | What follows from the 6S pack: 520 g all up, 496 dollars, 104 W in a hover, and 13.32 minutes of flight | nothing: each follows from its step |
+| px-77 to px-83 | The steps to those four figures and to the three goals | the z3 solver, under the second designer's key |
+| px-84 and px-85 | Two NOTs: the battery is not both packs, and the 6S pack's 25.2 V is not at most the motors' rating of 16.8 V | the z3 solver, under the second designer's key |
+
+z3 refuses px-71, the step from 11.1 minutes to the flight goal, because 11.1 is less than the 12 minutes that the brief asks for. The bench test, `machines/bench`, signs px-12, the motor's 450 g of thrust with the propeller, with exit 1 under the second designer's key, so px-12 is contested. Each machine and each key has the name that a `name` line of the text gives it. The log has 158 actions: a `claim` for each of the 85 claims and 73 `sign`s.
+
+| Position | What the view accepts |
 |---|---|
-| px-1 | The motors are the light set: 180 g, 80 dollars. |
-| px-2 | The motors are the strong set: 280 g, 130 dollars. |
-| px-3 | The battery is the small pack: 250 g, 60 dollars. |
-| px-4 | The battery is the large pack: 420 g, 110 dollars. |
-| px-5 | The camera is the action camera: 110 g, 150 dollars. |
-| px-6 | The camera is the gimbal camera: 290 g, 320 dollars. |
-| px-7 | The three parts weigh at most 950 g together. |
-| px-8 | The three parts cost at most 500 dollars together. |
-| px-9 | The drone flies for at least 20 minutes. |
-| px-10 | The drone films steady footage in wind. |
+| 109, after the lead designer's choices | The parts, the brief, the handbook, and the seven choices; no figure of the drone follows yet, and the three goals are open |
+| 133, after z3's steps on the 4S pack | The six figures of the 4S design, and the lift goal and the price goal; the flight goal stays open |
+| 158, the end | The figures of the 6S design and the flight goal, which follows from 13.32 minutes; the two packs and their masses, the motors and their rating, the 6S pack's voltage, and the handbook's voltage rule are in a contradiction, and px-12 is contested |
 
-Three claims with premises are the steps: px-11 derives px-9 from px-4, px-12 derives px-9 from px-1 and px-3, and px-13 derives px-10 from px-2 and px-6. Seven claims are NOTs. Three are of the two parts of one slot: px-14 of px-1 and px-2, px-15 of px-3 and px-4, and px-16 of px-5 and px-6. Three are of the cost limit and parts that cost more than 500 dollars together: px-17 of px-8, px-1, px-4, and px-6; px-18 of px-8, px-2, px-3, and px-6; and px-19 of px-8, px-2, px-4, and px-6. One is of the mass limit and parts that weigh more than 950 g together: px-20 of px-7, px-2, px-4, and px-6.
+The drone meets its flight goal only on the pack that its motors cannot take. Setting px-72 aside ends both contradictions and stops px-39, the flight goal, and px-73 to px-76 being accepted. Setting px-53 aside ends the contradiction of the two packs and leaves the 6S pack in a contradiction with the motors.
 
-Four machines prove them under one key, and none asks a model.
+## The second drone
 
-- `supplier` proves the 6 parts, by a list.
-- `client` proves the 2 limits, by a list.
-- `engineer` proves the 3 steps, by a list of what a choice of parts achieves, and exits 1 on any other step.
-- `rules` computes. It proves a NOT of two different parts of one slot. It proves a NOT of one limit and some parts when the parts' masses, or their prices, add up to more than the limit. It exits 1 on a NOT of those forms that the numbers do not support, and 77 on any other claim.
+[`examples/drone-2/claims`](../examples/drone-2/claims) states a mapping hexacopter in the same vocabulary: the 680 mm hexacopter frame, with 6 arms of 340 mm, that takes propellers of at most 14 inches, the 4114 400 kV motor, a 13-inch and a 15-inch carbon propeller, the 6S 10000 mAh pack, the hexacopter autopilot, the 24 MP mapping camera, and the multispectral sensor, with a brief of 2 times the mass, 30 minutes, and 2700 dollars. On the lead designer's 13-inch propellers it flies for 29.6 minutes, and z3 refuses the step to the flight goal. On the second designer's 15-inch propellers it flies for 35.52 minutes and meets all three goals, and z3 proves that the 15-inch choice cannot be true with the 13-inch choice, nor with the frame's largest propeller. The bench test contests the pack's 222 Wh. The log has 88 claims and 162 actions.
 
-The view file trusts the four machines and both keys, has the goals px-9 and px-10, and sets aside px-2, px-4, and px-6, so it reads the design of the light set, the small pack, and the action camera. The log has 38 actions: a `claim` for each of the 20 claims and 18 `sign`s.
+## The airframe
 
-| Design: the parts not set aside | px-9 accepted | px-10 accepted | Statements in a contradiction |
-|---|---|---|---|
-| px-1, px-3, px-5, the view file | yes | no | none |
-| px-1, px-3, px-6 | yes | no | none |
-| px-1, px-4, px-5 | yes | no | none |
-| px-1, px-4, px-6 | yes | no | px-1, px-4, px-6, px-8 |
-| px-2, px-3, px-5 | no | no | none |
-| px-2, px-3, px-6 | no | yes | px-2, px-3, px-6, px-8 |
-| px-2, px-4, px-5 | yes | no | none |
-| px-2, px-4, px-6 | yes | yes | px-2, px-4, px-6, px-7, px-8 |
-
-One design reaches both goals, and it contradicts both limits. With px-8 also set aside, the design of px-2, px-4, and px-6 has px-2, px-4, px-6, and px-7 in a contradiction; with px-7 and px-8 both set aside, it has no contradiction and both goals accepted.
-
-## In the web interface
-
-Earlier builds drew the drone as a board of its slots, from a kit that matched the English of its statements. That kit and its view are removed. A later change restates the store and gives it a view by [the contract of a view](23-web-interface.md#the-contract-of-a-view), and until then the store opens on [the hood](23-web-interface.md#the-hood).
-
-- The row of the claims set aside lists each part and each limit that the view sets aside, with the toggle that restores it, and offers to set the claim in focus aside. A design is reached by restoring one part of a slot and setting the slot's other part aside, in the parts `restore` and `aside` of the address.
-- Before a toggle is pressed, the page states the count of the claims that the change would stop accepting and of those that it would put in a contradiction, so the reader sees which limit a design contradicts before choosing it.
-- The row of the goals lists the view's goals, and the hood shows each goal as accepted or not, with the step that derives it shaded when the goal is in focus.
+[The airframe](23-web-interface.md#the-airframe) is the drone's own view. It draws the drone from above at one scale: each arm as long as its frame states, a disc at each arm's end as wide as each propeller chosen, a dashed circle there as wide as the largest propeller that the frame takes, a ring for the thrust of each motor chosen with each propeller chosen, and each pack as long and as wide as its datasheet states, with its energy inside. An hour's dial round the drone draws each flight time as an arc and the brief's minutes as a needle, and four columns draw lift, current, voltage, and price as bars against their limits. A part in a contradiction is red where it sits, a red line runs through the parts that cannot all be true, and with a claim in focus the paragraph under the drone says why it is accepted or is not, in the drone's terms, and offers to set it aside, with the probe of what that would stop accepting.
 
 ## The tests
 
-The test `the_scene_of_each_example_store_draws_at_three_positions_in_both_orders` in `machines-tests/tests/wui.rs` builds the stores with `examples/make` and draws the drone's scene with `praxis wui --scene`. The test `the_machine_rules_of_the_drone_proves_px_19_and_not_a_not_of_px_8_px_1_px_3_and_px_6` in `machines-tests/tests/demos.rs` runs the machine `rules` on px-19 and asserts exit 0, and on a NOT of px-8, px-1, px-3, and px-6 and asserts exit 1.
+The test `examples_make_writes_each_folder_of_examples_as_a_store_in_its_own_view` in `machines-tests/tests/examples.rs` builds the two drones and asserts their claims, the 6 machines of each view file, and the sets `accepted`, `aside`, `goals`, `contested`, and `contradiction` at the end of each log. The tests of `machines-tests/tests/airframe.rs` draw the airframe, as [the web interface](23-web-interface.md#the-tests) lists them.

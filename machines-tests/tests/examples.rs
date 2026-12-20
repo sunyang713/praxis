@@ -8,7 +8,7 @@ struct Example {
     sets: [(&'static str, &'static str); 5],
 }
 
-const EXAMPLES: [Example; 5] = [
+const EXAMPLES: [Example; 7] = [
     Example {
         store: "fleet",
         claims: 109,
@@ -96,6 +96,54 @@ const EXAMPLES: [Example; 5] = [
             ("goals", "px-10"),
             ("contested", ""),
             ("contradiction", "px-1 px-3 px-15 px-18"),
+        ],
+    },
+    Example {
+        store: "drone",
+        claims: 85,
+        machines: 6,
+        sets: [
+            (
+                "accepted",
+                "px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12 px-13 px-14 \
+                 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 \
+                 px-28 px-29 px-30 px-31 px-32 px-33 px-34 px-35 px-36 px-37 px-38 px-39 px-40 \
+                 px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49 px-50 px-51 px-52 px-53 \
+                 px-54 px-55 px-56 px-57 px-58 px-59 px-60 px-61 px-62 px-63 px-64 px-65 px-66 \
+                 px-67 px-68 px-69 px-70 px-72 px-73 px-74 px-75 px-76 px-77 px-78 px-79 px-80 \
+                 px-81 px-82 px-83 px-84 px-85",
+            ),
+            ("aside", ""),
+            ("goals", "px-38 px-39 px-40"),
+            ("contested", "px-12"),
+            (
+                "contradiction",
+                "px-8 px-15 px-22 px-24 px-47 px-51 px-53 px-72",
+            ),
+        ],
+    },
+    Example {
+        store: "drone-2",
+        claims: 88,
+        machines: 6,
+        sets: [
+            (
+                "accepted",
+                "px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12 px-13 px-14 \
+                 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 \
+                 px-28 px-29 px-30 px-31 px-32 px-33 px-34 px-35 px-36 px-37 px-38 px-39 px-40 \
+                 px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49 px-50 px-51 px-52 px-53 \
+                 px-54 px-55 px-56 px-57 px-58 px-59 px-60 px-61 px-62 px-63 px-64 px-65 px-66 \
+                 px-67 px-68 px-69 px-71 px-72 px-73 px-74 px-75 px-76 px-77 px-78 px-79 px-80 \
+                 px-81 px-82 px-83 px-84 px-85 px-86 px-87 px-88",
+            ),
+            ("aside", ""),
+            ("goals", "px-37 px-38 px-39"),
+            ("contested", "px-25"),
+            (
+                "contradiction",
+                "px-5 px-11 px-17 px-48 px-49 px-51 px-71",
+            ),
         ],
     },
 ];

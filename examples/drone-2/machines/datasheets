@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+echo "The suppliers' datasheets, which a person checked: each figure of a part as its supplier states it." >&2
+read -r kind _
+[ "$kind" = statement ] || exit 77
+exit 0

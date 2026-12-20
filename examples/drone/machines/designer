@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+echo "The designer's choice, which makes a part the drone's by choosing it." >&2
+read -r kind _
+[ "$kind" = statement ] || exit 77
+exit 0

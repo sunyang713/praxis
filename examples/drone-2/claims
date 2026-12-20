@@ -1,0 +1,385 @@
+statement ; The 680 mm hexacopter frame weighs 540 g.
+ (declare-sort Part 0)
+ (declare-const |the 680 mm hexacopter frame| Part)
+ (declare-fun mass (Part) Real)
+ (assert (= (mass |the 680 mm hexacopter frame|) 540))
+statement ; The 680 mm hexacopter frame costs 160 dollars.
+ (declare-sort Part 0)
+ (declare-const |the 680 mm hexacopter frame| Part)
+ (declare-fun price (Part) Real)
+ (assert (= (price |the 680 mm hexacopter frame|) 160))
+statement ; The 680 mm hexacopter frame has 6 arms.
+ (declare-sort Part 0)
+ (declare-const |the 680 mm hexacopter frame| Part)
+ (declare-fun arms (Part) Real)
+ (assert (= (arms |the 680 mm hexacopter frame|) 6))
+statement ; Each arm of the 680 mm hexacopter frame holds its motor 340 mm from the frame's centre.
+ (declare-sort Part 0)
+ (declare-const |the 680 mm hexacopter frame| Part)
+ (declare-fun arm-length (Part) Real)
+ (assert (= (arm-length |the 680 mm hexacopter frame|) 340))
+statement ; The 680 mm hexacopter frame takes propellers of at most 14 inches.
+ (declare-sort Part 0)
+ (declare-const |the 680 mm hexacopter frame| Part)
+ (declare-fun largest-propeller (Part) Real)
+ (assert (= (largest-propeller |the 680 mm hexacopter frame|) 14))
+statement ; The 4114 400 kV motor weighs 115 g.
+ (declare-sort Part 0)
+ (declare-const |the 4114 400 kV motor| Part)
+ (declare-fun mass (Part) Real)
+ (assert (= (mass |the 4114 400 kV motor|) 115))
+statement ; The 4114 400 kV motor costs 60 dollars.
+ (declare-sort Part 0)
+ (declare-const |the 4114 400 kV motor| Part)
+ (declare-fun price (Part) Real)
+ (assert (= (price |the 4114 400 kV motor|) 60))
+statement ; The 4114 400 kV motor is rated for at most 25.2 V.
+ (declare-sort Part 0)
+ (declare-const |the 4114 400 kV motor| Part)
+ (declare-fun rated-voltage (Part) Real)
+ (assert (= (rated-voltage |the 4114 400 kV motor|) 25.2))
+statement ; The 13-inch carbon propeller weighs 16 g.
+ (declare-sort Part 0)
+ (declare-const |the 13-inch carbon propeller| Part)
+ (declare-fun mass (Part) Real)
+ (assert (= (mass |the 13-inch carbon propeller|) 16))
+statement ; The 13-inch carbon propeller costs 22 dollars.
+ (declare-sort Part 0)
+ (declare-const |the 13-inch carbon propeller| Part)
+ (declare-fun price (Part) Real)
+ (assert (= (price |the 13-inch carbon propeller|) 22))
+statement ; The 13-inch carbon propeller is 13 inches across.
+ (declare-sort Part 0)
+ (declare-const |the 13-inch carbon propeller| Part)
+ (declare-fun diameter (Part) Real)
+ (assert (= (diameter |the 13-inch carbon propeller|) 13))
+statement ; The 4114 400 kV motor with the 13-inch carbon propeller gives 1600 g of thrust at full throttle.
+ (declare-sort Part 0)
+ (declare-const |the 4114 400 kV motor| Part)
+ (declare-const |the 13-inch carbon propeller| Part)
+ (declare-fun thrust (Part Part) Real)
+ (assert (= (thrust |the 4114 400 kV motor| |the 13-inch carbon propeller|) 1600))
+statement ; The 4114 400 kV motor with the 13-inch carbon propeller draws 12 A at full throttle.
+ (declare-sort Part 0)
+ (declare-const |the 4114 400 kV motor| Part)
+ (declare-const |the 13-inch carbon propeller| Part)
+ (declare-fun current (Part Part) Real)
+ (assert (= (current |the 4114 400 kV motor| |the 13-inch carbon propeller|) 12))
+statement ; The 4114 400 kV motor with the 13-inch carbon propeller lifts 9 g for each watt in a hover.
+ (declare-sort Part 0)
+ (declare-const |the 4114 400 kV motor| Part)
+ (declare-const |the 13-inch carbon propeller| Part)
+ (declare-fun efficiency (Part Part) Real)
+ (assert (= (efficiency |the 4114 400 kV motor| |the 13-inch carbon propeller|) 9))
+statement ; The 15-inch carbon propeller weighs 21 g.
+ (declare-sort Part 0)
+ (declare-const |the 15-inch carbon propeller| Part)
+ (declare-fun mass (Part) Real)
+ (assert (= (mass |the 15-inch carbon propeller|) 21))
+statement ; The 15-inch carbon propeller costs 30 dollars.
+ (declare-sort Part 0)
+ (declare-const |the 15-inch carbon propeller| Part)
+ (declare-fun price (Part) Real)
+ (assert (= (price |the 15-inch carbon propeller|) 30))
+statement ; The 15-inch carbon propeller is 15 inches across.
+ (declare-sort Part 0)
+ (declare-const |the 15-inch carbon propeller| Part)
+ (declare-fun diameter (Part) Real)
+ (assert (= (diameter |the 15-inch carbon propeller|) 15))
+statement ; The 4114 400 kV motor with the 15-inch carbon propeller gives 1900 g of thrust at full throttle.
+ (declare-sort Part 0)
+ (declare-const |the 4114 400 kV motor| Part)
+ (declare-const |the 15-inch carbon propeller| Part)
+ (declare-fun thrust (Part Part) Real)
+ (assert (= (thrust |the 4114 400 kV motor| |the 15-inch carbon propeller|) 1900))
+statement ; The 4114 400 kV motor with the 15-inch carbon propeller draws 16 A at full throttle.
+ (declare-sort Part 0)
+ (declare-const |the 4114 400 kV motor| Part)
+ (declare-const |the 15-inch carbon propeller| Part)
+ (declare-fun current (Part Part) Real)
+ (assert (= (current |the 4114 400 kV motor| |the 15-inch carbon propeller|) 16))
+statement ; The 4114 400 kV motor with the 15-inch carbon propeller lifts 10.9 g for each watt in a hover.
+ (declare-sort Part 0)
+ (declare-const |the 4114 400 kV motor| Part)
+ (declare-const |the 15-inch carbon propeller| Part)
+ (declare-fun efficiency (Part Part) Real)
+ (assert (= (efficiency |the 4114 400 kV motor| |the 15-inch carbon propeller|) 10.9))
+statement ; The 6S 10000 mAh pack weighs 1300 g.
+ (declare-sort Part 0)
+ (declare-const |the 6S 10000 mAh pack| Part)
+ (declare-fun mass (Part) Real)
+ (assert (= (mass |the 6S 10000 mAh pack|) 1300))
+statement ; The 6S 10000 mAh pack costs 190 dollars.
+ (declare-sort Part 0)
+ (declare-const |the 6S 10000 mAh pack| Part)
+ (declare-fun price (Part) Real)
+ (assert (= (price |the 6S 10000 mAh pack|) 190))
+statement ; The 6S 10000 mAh pack gives 25.2 V when full.
+ (declare-sort Part 0)
+ (declare-const |the 6S 10000 mAh pack| Part)
+ (declare-fun voltage (Part) Real)
+ (assert (= (voltage |the 6S 10000 mAh pack|) 25.2))
+statement ; The 6S 10000 mAh pack gives at most 100 A without a pause.
+ (declare-sort Part 0)
+ (declare-const |the 6S 10000 mAh pack| Part)
+ (declare-fun max-current (Part) Real)
+ (assert (= (max-current |the 6S 10000 mAh pack|) 100))
+statement ; The 6S 10000 mAh pack holds 222 Wh.
+ (declare-sort Part 0)
+ (declare-const |the 6S 10000 mAh pack| Part)
+ (declare-fun energy (Part) Real)
+ (assert (= (energy |the 6S 10000 mAh pack|) 222))
+statement ; The 6S 10000 mAh pack is 165 mm long.
+ (declare-sort Part 0)
+ (declare-const |the 6S 10000 mAh pack| Part)
+ (declare-fun pack-length (Part) Real)
+ (assert (= (pack-length |the 6S 10000 mAh pack|) 165))
+statement ; The 6S 10000 mAh pack is 65 mm wide.
+ (declare-sort Part 0)
+ (declare-const |the 6S 10000 mAh pack| Part)
+ (declare-fun pack-width (Part) Real)
+ (assert (= (pack-width |the 6S 10000 mAh pack|) 65))
+statement ; The hexacopter autopilot weighs 75 g.
+ (declare-sort Part 0)
+ (declare-const |the hexacopter autopilot| Part)
+ (declare-fun mass (Part) Real)
+ (assert (= (mass |the hexacopter autopilot|) 75))
+statement ; The hexacopter autopilot costs 210 dollars.
+ (declare-sort Part 0)
+ (declare-const |the hexacopter autopilot| Part)
+ (declare-fun price (Part) Real)
+ (assert (= (price |the hexacopter autopilot|) 210))
+statement ; The 24 MP mapping camera weighs 260 g.
+ (declare-sort Part 0)
+ (declare-const |the 24 MP mapping camera| Part)
+ (declare-fun mass (Part) Real)
+ (assert (= (mass |the 24 MP mapping camera|) 260))
+statement ; The 24 MP mapping camera costs 450 dollars.
+ (declare-sort Part 0)
+ (declare-const |the 24 MP mapping camera| Part)
+ (declare-fun price (Part) Real)
+ (assert (= (price |the 24 MP mapping camera|) 450))
+statement ; The multispectral sensor weighs 279 g.
+ (declare-sort Part 0)
+ (declare-const |the multispectral sensor| Part)
+ (declare-fun mass (Part) Real)
+ (assert (= (mass |the multispectral sensor|) 279))
+statement ; The multispectral sensor costs 1100 dollars.
+ (declare-sort Part 0)
+ (declare-const |the multispectral sensor| Part)
+ (declare-fun price (Part) Real)
+ (assert (= (price |the multispectral sensor|) 1100))
+run machines/datasheets key px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32 px-33
+statement ; The client asks for a full thrust of at least 2 times the drone's all-up mass.
+ (declare-const lift-ratio Real)
+ (assert (= lift-ratio 2))
+statement ; The client asks for at least 30 minutes of flight.
+ (declare-const minutes-wanted Real)
+ (assert (= minutes-wanted 30))
+statement ; The client's budget for the parts is 2700 dollars.
+ (declare-const budget Real)
+ (assert (= budget 2700))
+statement ; The drone's full thrust is at least the client's multiple of its all-up mass.
+ (declare-const full-thrust Real)
+ (declare-const lift-ratio Real)
+ (declare-const all-up-mass Real)
+ (assert (>= full-thrust (* lift-ratio all-up-mass)))
+statement ; The drone flies for at least the minutes that the client asks for.
+ (declare-const flight-time Real)
+ (declare-const minutes-wanted Real)
+ (assert (>= flight-time minutes-wanted))
+statement ; The drone's parts cost at most the client's budget.
+ (declare-const total-price Real)
+ (declare-const budget Real)
+ (assert (<= total-price budget))
+run machines/brief key px-34 px-35 px-36
+statement ; The drone's all-up mass in grams is the mass of its frame, battery, flight controller, camera and payload, and of a motor and a propeller on each arm.
+ (declare-sort Part 0)
+ (declare-fun mass (Part) Real)
+ (declare-fun arms (Part) Real)
+ (declare-const frame Part)
+ (declare-const motors Part)
+ (declare-const propellers Part)
+ (declare-const battery Part)
+ (declare-const controller Part)
+ (declare-const camera Part)
+ (declare-const payload Part)
+ (declare-const all-up-mass Real)
+ (assert (= (+ (mass frame) (* (arms frame) (+ (mass motors) (mass propellers))) (mass battery) (mass controller) (mass camera) (mass payload)) all-up-mass))
+statement ; The drone's parts cost the price of its frame, battery, flight controller, camera and payload, and of a motor and a propeller for each arm.
+ (declare-sort Part 0)
+ (declare-fun price (Part) Real)
+ (declare-fun arms (Part) Real)
+ (declare-const frame Part)
+ (declare-const motors Part)
+ (declare-const propellers Part)
+ (declare-const battery Part)
+ (declare-const controller Part)
+ (declare-const camera Part)
+ (declare-const payload Part)
+ (declare-const total-price Real)
+ (assert (= (+ (price frame) (* (arms frame) (+ (price motors) (price propellers))) (price battery) (price controller) (price camera) (price payload)) total-price))
+statement ; The drone's full thrust is the thrust of one motor with its propeller times the frame's arms.
+ (declare-sort Part 0)
+ (declare-fun arms (Part) Real)
+ (declare-fun thrust (Part Part) Real)
+ (declare-const frame Part)
+ (declare-const motors Part)
+ (declare-const propellers Part)
+ (declare-const full-thrust Real)
+ (assert (= (* (arms frame) (thrust motors propellers)) full-thrust))
+statement ; The drone's peak current is the current of one motor with its propeller times the frame's arms.
+ (declare-sort Part 0)
+ (declare-fun arms (Part) Real)
+ (declare-fun current (Part Part) Real)
+ (declare-const frame Part)
+ (declare-const motors Part)
+ (declare-const propellers Part)
+ (declare-const peak-current Real)
+ (assert (= (* (arms frame) (current motors propellers)) peak-current))
+statement ; In a hover, the drone's power in watts times the grams that its motors lift for each watt is its all-up mass.
+ (declare-sort Part 0)
+ (declare-fun efficiency (Part Part) Real)
+ (declare-const motors Part)
+ (declare-const propellers Part)
+ (declare-const hover-power Real)
+ (declare-const all-up-mass Real)
+ (assert (= (* hover-power (efficiency motors propellers)) all-up-mass))
+statement ; The drone flies on 80 percent of its pack's energy, so its flight time in minutes times its hover power in watts is 48 times the pack's watt-hours.
+ (declare-sort Part 0)
+ (declare-fun energy (Part) Real)
+ (declare-const battery Part)
+ (declare-const flight-time Real)
+ (declare-const hover-power Real)
+ (assert (= (* flight-time hover-power) (* 48 (energy battery))))
+statement ; The battery's full voltage is at most the voltage for which the motors are rated.
+ (declare-sort Part 0)
+ (declare-fun voltage (Part) Real)
+ (declare-fun rated-voltage (Part) Real)
+ (declare-const battery Part)
+ (declare-const motors Part)
+ (assert (<= (voltage battery) (rated-voltage motors)))
+statement ; The drone's peak current is at most the current that its battery gives without a pause.
+ (declare-sort Part 0)
+ (declare-fun max-current (Part) Real)
+ (declare-const battery Part)
+ (declare-const peak-current Real)
+ (assert (<= peak-current (max-current battery)))
+statement ; The propellers are at most as wide as the largest propeller that the frame takes.
+ (declare-sort Part 0)
+ (declare-fun diameter (Part) Real)
+ (declare-fun largest-propeller (Part) Real)
+ (declare-const propellers Part)
+ (declare-const frame Part)
+ (assert (<= (diameter propellers) (largest-propeller frame)))
+run machines/handbook key px-40 px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48
+statement ; The drone's frame is the 680 mm hexacopter frame.
+ (declare-sort Part 0)
+ (declare-const |the 680 mm hexacopter frame| Part)
+ (declare-const frame Part)
+ (assert (= frame |the 680 mm hexacopter frame|))
+statement ; The drone's motors are the 4114 400 kV motor.
+ (declare-sort Part 0)
+ (declare-const |the 4114 400 kV motor| Part)
+ (declare-const motors Part)
+ (assert (= motors |the 4114 400 kV motor|))
+statement ; The drone's propellers are the 13-inch carbon propeller.
+ (declare-sort Part 0)
+ (declare-const |the 13-inch carbon propeller| Part)
+ (declare-const propellers Part)
+ (assert (= propellers |the 13-inch carbon propeller|))
+statement ; The drone's battery is the 6S 10000 mAh pack.
+ (declare-sort Part 0)
+ (declare-const |the 6S 10000 mAh pack| Part)
+ (declare-const battery Part)
+ (assert (= battery |the 6S 10000 mAh pack|))
+statement ; The drone's flight controller is the hexacopter autopilot.
+ (declare-sort Part 0)
+ (declare-const |the hexacopter autopilot| Part)
+ (declare-const controller Part)
+ (assert (= controller |the hexacopter autopilot|))
+statement ; The drone's camera is the 24 MP mapping camera.
+ (declare-sort Part 0)
+ (declare-const |the 24 MP mapping camera| Part)
+ (declare-const camera Part)
+ (assert (= camera |the 24 MP mapping camera|))
+statement ; The drone's payload is the multispectral sensor.
+ (declare-sort Part 0)
+ (declare-const |the multispectral sensor| Part)
+ (declare-const payload Part)
+ (assert (= payload |the multispectral sensor|))
+run machines/designer key px-49 px-50 px-51 px-52 px-53 px-54 px-55
+statement ; The drone's full thrust is 9600 g.
+ (declare-const full-thrust Real)
+ (assert (= full-thrust 9600))
+statement ; The drone's peak current is 72 A.
+ (declare-const peak-current Real)
+ (assert (= peak-current 72))
+statement ; The drone's all-up mass is 3240 g.
+ (declare-const all-up-mass Real)
+ (assert (= all-up-mass 3240))
+statement ; The drone's parts cost 2602 dollars.
+ (declare-const total-price Real)
+ (assert (= total-price 2602))
+statement ; The drone hovers on 360 W.
+ (declare-const hover-power Real)
+ (assert (= hover-power 360))
+statement ; The drone flies for 29.6 minutes.
+ (declare-const flight-time Real)
+ (assert (= flight-time 29.6))
+premises px-42 px-49 px-50 px-51 px-3 px-12 conclusion px-56
+premises px-43 px-49 px-50 px-51 px-3 px-13 conclusion px-57
+premises px-40 px-49 px-50 px-51 px-52 px-53 px-54 px-55 px-3 px-1 px-6 px-9 px-21 px-28 px-30 px-32 conclusion px-58
+premises px-41 px-49 px-50 px-51 px-52 px-53 px-54 px-55 px-3 px-2 px-7 px-10 px-22 px-29 px-31 px-33 conclusion px-59
+premises px-44 px-50 px-51 px-14 px-58 conclusion px-60
+premises px-45 px-52 px-25 px-60 conclusion px-61
+premises px-56 px-58 px-34 conclusion px-37
+premises px-59 px-36 conclusion px-39
+premises px-61 px-35 conclusion px-38
+run smt-decides key px-62 px-63 px-64 px-65 px-66 px-67 px-68 px-69 px-70
+statement ; The drone's propellers are the 15-inch carbon propeller.
+ (declare-sort Part 0)
+ (declare-const |the 15-inch carbon propeller| Part)
+ (declare-const propellers Part)
+ (assert (= propellers |the 15-inch carbon propeller|))
+run machines/designer other px-71
+statement ; The drone's full thrust is 11400 g.
+ (declare-const full-thrust Real)
+ (assert (= full-thrust 11400))
+statement ; The drone's peak current is 96 A.
+ (declare-const peak-current Real)
+ (assert (= peak-current 96))
+statement ; The drone's all-up mass is 3270 g.
+ (declare-const all-up-mass Real)
+ (assert (= all-up-mass 3270))
+statement ; The drone's parts cost 2650 dollars.
+ (declare-const total-price Real)
+ (assert (= total-price 2650))
+statement ; The drone hovers on 300 W.
+ (declare-const hover-power Real)
+ (assert (= hover-power 300))
+statement ; The drone flies for 35.52 minutes.
+ (declare-const flight-time Real)
+ (assert (= flight-time 35.52))
+premises px-42 px-49 px-50 px-71 px-3 px-18 conclusion px-72
+premises px-43 px-49 px-50 px-71 px-3 px-19 conclusion px-73
+premises px-40 px-49 px-50 px-71 px-52 px-53 px-54 px-55 px-3 px-1 px-6 px-15 px-21 px-28 px-30 px-32 conclusion px-74
+premises px-41 px-49 px-50 px-71 px-52 px-53 px-54 px-55 px-3 px-2 px-7 px-16 px-22 px-29 px-31 px-33 conclusion px-75
+premises px-44 px-50 px-71 px-20 px-74 conclusion px-76
+premises px-45 px-52 px-25 px-76 conclusion px-77
+premises px-72 px-74 px-34 conclusion px-37
+premises px-75 px-36 conclusion px-39
+premises px-77 px-35 conclusion px-38
+premises px-51 px-71 px-11 px-17
+premises px-48 px-71 px-49 px-17 px-5
+run smt-decides other px-78 px-79 px-80 px-81 px-82 px-83 px-84 px-85 px-86 px-87 px-88
+run machines/bench other px-25
+goal px-37 px-38 px-39
+name key the lead designer
+name other the second designer
+name machines/datasheets the suppliers' datasheets
+name machines/brief the client's brief
+name machines/handbook the engineer's handbook
+name machines/designer the designer's choice
+name machines/bench the bench test
+name smt-decides the z3 solver

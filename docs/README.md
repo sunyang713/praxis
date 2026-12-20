@@ -73,7 +73,7 @@ Each demo is a read-only example store. The web interface opens a store on a vie
 
 - 33 [Music history](33-music.md): who learned from whom, from Bach to Schoenberg; <a href="../stores/?store=music">the published store</a>.
 
-- 34 [The drone](34-drone.md): the parts of a camera drone under a mass limit and a cost limit; <a href="../stores/?store=drone">the published store</a>.
+- 34 [The drone](34-drone.md): a configurator of a small camera drone, its parts' figures, two designers' choices, and what follows from each, proved by z3 and drawn to scale from the parts chosen, with a contradiction where it sits on the airframe; <a href="../stores/?store=drone">the published drone</a> and <a href="../stores/?store=drone-2">the second drone</a>, a mapping hexacopter.
 
 - 38 [The fleet](38-dispatch.md): a morning of four delivery vans on the map of their district, moving as the log moves, with each range a ring, each assignment a route, and each conflict a red ring where it happens, each derivation proved by z3; <a href="../stores/?store=fleet">the published fleet</a> and <a href="../stores/?store=fleet-2">the second fleet</a>, three drones over an estuary.
 
