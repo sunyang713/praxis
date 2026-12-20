@@ -57,7 +57,7 @@ A strategy is a program that decides which claims to write. The claims that it w
 
 ## Demos
 
-Each demo is a read-only example store. The web interface opens a store on a view of its own where one applies to it, as the Sudoku opens on its deduction, and every store has the hood under it: the graph of its claims in SPEC's words.
+Each demo is a read-only example store. The web interface opens a store on a view of its own where one applies to it, as the Sudoku opens on its deduction and the schools on their terrain, and every store has the hood under it: the graph of its claims in SPEC's words.
 
 - 27 [The picnic](27-picnic.md): a plan that depends on the weather, and a correction of the forecast; <a href="../stores/?store=picnic">the published store</a>.
 
@@ -69,7 +69,7 @@ Each demo is a read-only example store. The web interface opens a store on a vie
 
 - 31 [The Constitution](31-constitution.md): parts of the United States Constitution and the amendments that superseded them; <a href="../stores/?store=constitution">the published store</a>.
 
-- 32 [The schools](32-schools.md): three schools of philosophy on whether a human act is free; <a href="../stores/?store=schools">the published store</a>.
+- 32 [The schools](32-schools.md): the debate over free will as 47 statements in SMT-LIB, 23 arguments that z3 proved valid, and five schools, each a key that signs its premises, drawn as a terrain on which trusting a school lights its ground and two schools meet at fault lines; a second text maps the debate over personal identity; <a href="../stores/?store=schools">the published store</a> and <a href="../stores/?store=schools-2">the second text</a>.
 
 - 33 [Music history](33-music.md): who learned from whom, from Bach to Schoenberg; <a href="../stores/?store=music">the published store</a>.
 

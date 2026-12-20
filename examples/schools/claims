@@ -1,27 +1,306 @@
-statement Every event, human acts among them, is necessitated by earlier events and the laws of nature.
-statement If every event is necessitated by earlier events and the laws of nature, no human act is free.
-statement Some human acts are free.
-statement No human act is free.
-statement Some events are not necessitated by earlier events and the laws of nature.
-statement A human act is free when it comes from the agent's own reasons and nothing forces it.
-statement A person is morally responsible only for a free act.
-statement No person is morally responsible for any act.
-statement Some persons are morally responsible for some acts.
-premises px-1 px-2 conclusion px-4
-premises px-9 px-7 conclusion px-3
-premises px-2 px-3 conclusion px-5
-premises px-4 px-7 conclusion px-8
-premises px-1 px-2 px-3
-premises px-3 px-4
-premises px-1 px-5
-premises px-8 px-9
-run machines/hard-determinist key px-1 px-2 px-7 px-9
-run machines/libertarian key px-2 px-7 px-9 px-1
-run machines/compatibilist key px-1 px-6 px-7 px-9 px-2
-run machines/logician key px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17
-name key the student
-name other a second student
-name machines/hard-determinist a hard determinist
-name machines/libertarian a libertarian about free will
-name machines/compatibilist a compatibilist
-name machines/logician a logician
+statement ; Determinism is true: every actual act is entailed by the state of the world before its agent was born, together with the laws of nature.
+ (declare-sort Case 0)
+ (declare-fun actual (Case) Bool)
+ (declare-fun determined (Case) Bool)
+ (assert (forall ((c Case)) (=> (actual c) (determined c))))
+statement ; Determinism is false: some actual act is not entailed by the state of the world before its agent was born, together with the laws of nature.
+ (declare-sort Case 0)
+ (declare-fun actual (Case) Bool)
+ (declare-fun determined (Case) Bool)
+ (assert (exists ((c Case)) (and (actual c) (not (determined c)))))
+statement ; The fixity of the past: no agent has any choice about the state of the world before the agent was born.
+ (declare-sort Case 0)
+ (declare-fun past-fixed (Case) Bool)
+ (assert (forall ((c Case)) (past-fixed c)))
+statement ; The fixity of the laws: no agent has any choice about the laws of nature.
+ (declare-sort Case 0)
+ (declare-fun laws-fixed (Case) Bool)
+ (assert (forall ((c Case)) (laws-fixed c)))
+statement ; The transfer principle: an agent who has no choice about the past or the laws has no choice about an act that they entail, and so could not have done otherwise.
+ (declare-sort Case 0)
+ (declare-fun past-fixed (Case) Bool)
+ (declare-fun laws-fixed (Case) Bool)
+ (declare-fun determined (Case) Bool)
+ (declare-fun otherwise (Case) Bool)
+ (assert (forall ((c Case)) (=> (and (past-fixed c) (laws-fixed c) (determined c)) (not (otherwise c)))))
+statement ; No agent whose act is determined could have done otherwise.
+ (declare-sort Case 0)
+ (declare-fun determined (Case) Bool)
+ (declare-fun otherwise (Case) Bool)
+ (assert (forall ((c Case)) (=> (determined c) (not (otherwise c)))))
+statement ; Some agent whose act is determined could have done otherwise: the ability to do otherwise survives determinism.
+ (declare-sort Case 0)
+ (declare-fun determined (Case) Bool)
+ (declare-fun otherwise (Case) Bool)
+ (assert (exists ((c Case)) (and (determined c) (otherwise c))))
+statement ; The leeway condition: an agent acts freely only if the agent could have done otherwise.
+ (declare-sort Case 0)
+ (declare-fun free (Case) Bool)
+ (declare-fun otherwise (Case) Bool)
+ (assert (forall ((c Case)) (=> (free c) (otherwise c))))
+statement ; The principle of alternative possibilities: an agent is morally responsible for an act only if the agent could have done otherwise.
+ (declare-sort Case 0)
+ (declare-fun responsible (Case) Bool)
+ (declare-fun otherwise (Case) Bool)
+ (assert (forall ((c Case)) (=> (responsible c) (otherwise c))))
+statement ; In Frankfurt's case, the agent could not have done otherwise: a bystander stood ready to make the agent act just so, and never had to intervene.
+ (declare-sort Case 0)
+ (declare-fun otherwise (Case) Bool)
+ (declare-const frankfurt-case Case)
+ (assert (not (otherwise frankfurt-case)))
+statement ; In Frankfurt's case, the agent is morally responsible for the act, which the agent did on the agent's own and for the agent's own reasons.
+ (declare-sort Case 0)
+ (declare-fun responsible (Case) Bool)
+ (declare-const frankfurt-case Case)
+ (assert (responsible frankfurt-case))
+statement ; The principle of alternative possibilities is false: some agent is morally responsible for an act though the agent could not have done otherwise.
+ (declare-sort Case 0)
+ (declare-fun responsible (Case) Bool)
+ (declare-fun otherwise (Case) Bool)
+ (assert (exists ((c Case)) (and (responsible c) (not (otherwise c)))))
+statement ; The control condition: an agent is morally responsible for an act only if the agent did it freely.
+ (declare-sort Case 0)
+ (declare-fun responsible (Case) Bool)
+ (declare-fun free (Case) Bool)
+ (assert (forall ((c Case)) (=> (responsible c) (free c))))
+statement ; Free will is incompatible with determinism: no determined act is done freely.
+ (declare-sort Case 0)
+ (declare-fun determined (Case) Bool)
+ (declare-fun free (Case) Bool)
+ (assert (forall ((c Case)) (=> (determined c) (not (free c)))))
+statement ; Free will is compatible with determinism: some determined act is done freely.
+ (declare-sort Case 0)
+ (declare-fun determined (Case) Bool)
+ (declare-fun free (Case) Bool)
+ (assert (exists ((c Case)) (and (determined c) (free c))))
+statement ; Moral responsibility is incompatible with determinism: no agent is morally responsible for a determined act.
+ (declare-sort Case 0)
+ (declare-fun determined (Case) Bool)
+ (declare-fun responsible (Case) Bool)
+ (assert (forall ((c Case)) (=> (determined c) (not (responsible c)))))
+statement ; Moral responsibility is compatible with determinism: some agent is morally responsible for a determined act.
+ (declare-sort Case 0)
+ (declare-fun determined (Case) Bool)
+ (declare-fun responsible (Case) Bool)
+ (assert (exists ((c Case)) (and (determined c) (responsible c))))
+statement ; The source condition: an agent acts freely only if the agent is the ultimate source of the act, with nothing beyond the agent's control sufficient for it.
+ (declare-sort Case 0)
+ (declare-fun free (Case) Bool)
+ (declare-fun source (Case) Bool)
+ (assert (forall ((c Case)) (=> (free c) (source c))))
+statement ; No agent is the ultimate source of a determined act, for the past before the agent was born and the laws of nature suffice for it.
+ (declare-sort Case 0)
+ (declare-fun determined (Case) Bool)
+ (declare-fun source (Case) Bool)
+ (assert (forall ((c Case)) (=> (determined c) (not (source c)))))
+statement ; No actual agent is the ultimate source of an act.
+ (declare-sort Case 0)
+ (declare-fun actual (Case) Bool)
+ (declare-fun source (Case) Bool)
+ (assert (forall ((c Case)) (=> (actual c) (not (source c)))))
+statement ; In the manipulation case, neuroscientists covertly manipulate an agent so that the agent's act is determined and issues from the agent's reasons-responsive mechanism.
+ (declare-sort Case 0)
+ (declare-fun manipulated (Case) Bool)
+ (declare-fun determined (Case) Bool)
+ (declare-fun responsive (Case) Bool)
+ (declare-const manipulation-case Case)
+ (assert (and (manipulated manipulation-case) (determined manipulation-case) (responsive manipulation-case)))
+statement ; In the manipulation case, the agent is not morally responsible for the act.
+ (declare-sort Case 0)
+ (declare-fun responsible (Case) Bool)
+ (declare-const manipulation-case Case)
+ (assert (not (responsible manipulation-case)))
+statement ; No difference that matters to moral responsibility lies between the manipulated agent and an agent whose act is determined in the ordinary way: if the manipulated agent, whose act is determined and issues from a reasons-responsive mechanism, is not morally responsible, no agent is morally responsible for a determined act.
+ (declare-sort Case 0)
+ (declare-fun determined (Case) Bool)
+ (declare-fun responsive (Case) Bool)
+ (declare-fun responsible (Case) Bool)
+ (declare-const manipulation-case Case)
+ (assert (=> (and (determined manipulation-case) (responsive manipulation-case) (not (responsible manipulation-case))) (forall ((c Case)) (=> (determined c) (not (responsible c))))))
+statement ; Some possible act is determined and issues from its agent's own reasons-responsive mechanism, which no one manipulated.
+ (declare-sort Case 0)
+ (declare-fun determined (Case) Bool)
+ (declare-fun responsive (Case) Bool)
+ (declare-fun manipulated (Case) Bool)
+ (assert (exists ((c Case)) (and (determined c) (responsive c) (not (manipulated c)))))
+statement ; Reasons-responsiveness suffices: an agent whose act issues from the agent's own reasons-responsive mechanism, which no one manipulated, is morally responsible for the act.
+ (declare-sort Case 0)
+ (declare-fun responsive (Case) Bool)
+ (declare-fun manipulated (Case) Bool)
+ (declare-fun responsible (Case) Bool)
+ (assert (forall ((c Case)) (=> (and (responsive c) (not (manipulated c))) (responsible c))))
+statement ; Some actual act issues from its agent's own reasons-responsive mechanism, which no one manipulated.
+ (declare-sort Case 0)
+ (declare-fun actual (Case) Bool)
+ (declare-fun responsive (Case) Bool)
+ (declare-fun manipulated (Case) Bool)
+ (assert (exists ((c Case)) (and (actual c) (responsive c) (not (manipulated c)))))
+statement ; An act that is neither determined nor caused by its agent as a substance is a matter of luck: nothing about the agent settles that it happens.
+ (declare-sort Case 0)
+ (declare-fun determined (Case) Bool)
+ (declare-fun agent-caused (Case) Bool)
+ (declare-fun lucky (Case) Bool)
+ (assert (forall ((c Case)) (=> (and (not (determined c)) (not (agent-caused c))) (lucky c))))
+statement ; No agent is morally responsible for an act that is a matter of luck.
+ (declare-sort Case 0)
+ (declare-fun lucky (Case) Bool)
+ (declare-fun responsible (Case) Bool)
+ (assert (forall ((c Case)) (=> (lucky c) (not (responsible c)))))
+statement ; No agent is morally responsible for an act that is neither determined nor caused by the agent as a substance.
+ (declare-sort Case 0)
+ (declare-fun determined (Case) Bool)
+ (declare-fun agent-caused (Case) Bool)
+ (declare-fun responsible (Case) Bool)
+ (assert (forall ((c Case)) (=> (and (not (determined c)) (not (agent-caused c))) (not (responsible c)))))
+statement ; Every act that is not determined is a matter of luck: given the whole past and the laws, it might not have happened, and nothing about the agent settles that it does.
+ (declare-sort Case 0)
+ (declare-fun determined (Case) Bool)
+ (declare-fun lucky (Case) Bool)
+ (assert (forall ((c Case)) (=> (not (determined c)) (lucky c))))
+statement ; No agent acts freely in doing what is a matter of luck.
+ (declare-sort Case 0)
+ (declare-fun lucky (Case) Bool)
+ (declare-fun free (Case) Bool)
+ (assert (forall ((c Case)) (=> (lucky c) (not (free c)))))
+statement ; Free will is incompatible with indeterminism: no act that is not determined is done freely.
+ (declare-sort Case 0)
+ (declare-fun determined (Case) Bool)
+ (declare-fun free (Case) Bool)
+ (assert (forall ((c Case)) (=> (not (determined c)) (not (free c)))))
+statement ; An act that its agent causes as a substance is not a matter of luck: the agent settles that it happens.
+ (declare-sort Case 0)
+ (declare-fun agent-caused (Case) Bool)
+ (declare-fun lucky (Case) Bool)
+ (assert (forall ((c Case)) (=> (agent-caused c) (not (lucky c)))))
+statement ; Some actual act is caused by its agent as a substance, and not by earlier events alone.
+ (declare-sort Case 0)
+ (declare-fun actual (Case) Bool)
+ (declare-fun agent-caused (Case) Bool)
+ (assert (exists ((c Case)) (and (actual c) (agent-caused c))))
+statement ; No actual act is caused by its agent as a substance.
+ (declare-sort Case 0)
+ (declare-fun actual (Case) Bool)
+ (declare-fun agent-caused (Case) Bool)
+ (assert (forall ((c Case)) (=> (actual c) (not (agent-caused c)))))
+statement ; Someone is morally responsible: some actual act is one its agent is morally responsible for.
+ (declare-sort Case 0)
+ (declare-fun actual (Case) Bool)
+ (declare-fun responsible (Case) Bool)
+ (assert (exists ((c Case)) (and (actual c) (responsible c))))
+statement ; No one is morally responsible for anything: no actual act is one its agent is morally responsible for.
+ (declare-sort Case 0)
+ (declare-fun actual (Case) Bool)
+ (declare-fun responsible (Case) Bool)
+ (assert (forall ((c Case)) (=> (actual c) (not (responsible c)))))
+statement ; Someone has free will: some actual act is done freely.
+ (declare-sort Case 0)
+ (declare-fun actual (Case) Bool)
+ (declare-fun free (Case) Bool)
+ (assert (exists ((c Case)) (and (actual c) (free c))))
+statement ; No one has free will: no actual act is done freely.
+ (declare-sort Case 0)
+ (declare-fun actual (Case) Bool)
+ (declare-fun free (Case) Bool)
+ (assert (forall ((c Case)) (=> (actual c) (not (free c)))))
+statement ; Libertarian free will is actual: some actual act is done freely and is not determined.
+ (declare-sort Case 0)
+ (declare-fun actual (Case) Bool)
+ (declare-fun free (Case) Bool)
+ (declare-fun determined (Case) Bool)
+ (assert (exists ((c Case)) (and (actual c) (free c) (not (determined c)))))
+statement ; Free will as ordinary thought conceives it requires that the agent be the ultimate source of the act.
+ (declare-sort Case 0)
+ (declare-fun folk-free (Case) Bool)
+ (declare-fun source (Case) Bool)
+ (assert (forall ((c Case)) (=> (folk-free c) (source c))))
+statement ; Free will as ordinary thought conceives it does not require ultimate sourcehood: some act free in the ordinary sense has an agent who is not its ultimate source.
+ (declare-sort Case 0)
+ (declare-fun folk-free (Case) Bool)
+ (declare-fun source (Case) Bool)
+ (assert (exists ((c Case)) (and (folk-free c) (not (source c)))))
+statement ; No actual act is free in the sense that ordinary thought has in mind.
+ (declare-sort Case 0)
+ (declare-fun actual (Case) Bool)
+ (declare-fun folk-free (Case) Bool)
+ (assert (forall ((c Case)) (=> (actual c) (not (folk-free c)))))
+statement ; Free will is what ordinary thought takes it to be: every act done freely is free in the ordinary sense.
+ (declare-sort Case 0)
+ (declare-fun free (Case) Bool)
+ (declare-fun folk-free (Case) Bool)
+ (assert (forall ((c Case)) (=> (free c) (folk-free c))))
+statement ; Free will is not what ordinary thought takes it to be: some actual act is done freely without being free in the ordinary sense.
+ (declare-sort Case 0)
+ (declare-fun actual (Case) Bool)
+ (declare-fun free (Case) Bool)
+ (declare-fun folk-free (Case) Bool)
+ (assert (exists ((c Case)) (and (actual c) (free c) (not (folk-free c)))))
+statement ; No agent is the ultimate source of any act, for no one can be the cause of oneself.
+ (declare-sort Case 0)
+ (declare-fun source (Case) Bool)
+ (assert (forall ((c Case)) (not (source c))))
+statement ; Moral responsibility is impossible: in no possible case is an agent morally responsible for an act.
+ (declare-sort Case 0)
+ (declare-fun responsible (Case) Bool)
+ (assert (forall ((c Case)) (not (responsible c))))
+premises px-3 px-4 px-5 conclusion px-6
+premises px-6 px-8 conclusion px-14
+premises px-8 px-13 conclusion px-9
+premises px-10 px-11 conclusion px-12
+premises px-18 px-19 conclusion px-14
+premises px-13 px-14 conclusion px-16
+premises px-21 px-22 px-23 conclusion px-16
+premises px-24 px-25 conclusion px-17
+premises px-13 px-17 conclusion px-15
+premises px-27 px-28 conclusion px-29
+premises px-30 px-31 conclusion px-32
+premises px-25 px-26 conclusion px-36
+premises px-13 px-36 conclusion px-38
+premises px-1 px-14 conclusion px-39
+premises px-13 px-39 conclusion px-37
+premises px-14 px-38 conclusion px-40
+premises px-40 conclusion px-2
+premises px-16 px-29 px-36 conclusion px-34
+premises px-16 px-29 px-35 conclusion px-37
+premises px-14 px-27 px-31 px-35 conclusion px-39
+premises px-20 px-41 conclusion px-43
+premises px-38 px-43 conclusion px-45
+premises px-13 px-18 px-46 conclusion px-47
+premises px-1 px-2
+premises px-6 px-7
+premises px-9 px-12
+premises px-14 px-15
+premises px-16 px-17
+premises px-36 px-37
+premises px-38 px-39
+premises px-32 px-40
+premises px-34 px-35
+premises px-41 px-42
+premises px-44 px-45
+premises px-36 px-47
+key hard-determinist
+key libertarian
+key compatibilist
+key hard-incompatibilist
+key revisionist
+run smt-decides key px-48 px-49 px-50 px-51 px-52 px-53 px-54 px-55 px-56 px-57 px-58 px-59 px-60 px-61 px-62 px-63 px-64 px-65 px-66 px-67 px-68 px-69 px-70 px-71 px-72 px-73 px-74 px-75 px-76 px-77 px-78 px-79 px-80 px-81 px-82
+run machines/assent hard-determinist px-1 px-3 px-4 px-5 px-8 px-10 px-13 px-21 px-22 px-23
+run machines/dissent hard-determinist px-11 px-25
+run machines/assent libertarian px-3 px-4 px-5 px-8 px-10 px-13 px-18 px-19 px-21 px-22 px-23 px-27 px-28 px-31 px-33 px-36 px-41 px-44
+run machines/dissent libertarian px-1 px-11 px-25 px-30 px-46
+run machines/assent compatibilist px-3 px-4 px-7 px-10 px-11 px-13 px-21 px-22 px-24 px-25 px-26 px-30 px-31 px-42
+run machines/dissent compatibilist px-5 px-8 px-23
+run machines/assent hard-incompatibilist px-3 px-4 px-5 px-10 px-11 px-13 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-26 px-27 px-28 px-31 px-33 px-35 px-41
+run machines/dissent hard-incompatibilist px-8 px-25 px-30 px-46
+run machines/assent revisionist px-3 px-4 px-10 px-11 px-13 px-20 px-21 px-22 px-24 px-25 px-26 px-35 px-41
+run machines/dissent revisionist px-23 px-44
+goal px-36 px-15
+name key the logician
+name other a second logician
+name smt-decides the z3 solver
+name machines/assent a school's assent
+name machines/dissent a school's denial
+name hard-determinist the hard determinist school
+name libertarian the libertarian school
+name compatibilist the compatibilist school
+name hard-incompatibilist the hard incompatibilist school
+name revisionist the revisionist school

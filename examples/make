@@ -6,8 +6,8 @@ usage: examples/make FOLDER
 
 examples/make writes a store FOLDER/NAME for each folder examples/NAME, and
 beside the store the view's file FOLDER/NAME/view. It signs each action with
-one of two keys that it makes, FOLDER/key and FOLDER/other, and runs the
-praxis that PATH finds.
+one of two keys that it makes, FOLDER/key and FOLDER/other, or with a key
+that a line of the store's text makes, and runs the praxis that PATH finds.
 
 The file examples/NAME/claims holds the steps that write the store and its
 view, one step to a line, in the order of the steps. A line's first word
@@ -16,8 +16,13 @@ names its step, and the rest of the line gives the step's arguments:
   statement TEXT                writes the statement TEXT
   premises N...                 writes the NOT whose premises are the claims N
   premises N... conclusion C    writes the claim that the claims N imply C
+  key KEY                       makes a key of the store's own, in the folder
+                                keys of the store, which the lines below take
+                                as a KEY or a WHO: a word of a to z, 0 to 9,
+                                and -, other than key and other
   run MACHINE KEY N...          runs MACHINE on each claim N, and signs each
-                                exit with KEY, which is key or other
+                                exit with KEY, which is key, other, or a key
+                                that a key line made
   strategy PROGRAM MACHINE KEY  runs the strategy PROGRAM, which writes claims
                                 with KEY and prints each claim for MACHINE to
                                 prove; runs MACHINE on each claim printed, and
@@ -26,7 +31,8 @@ names its step, and the rest of the line gives the step's arguments:
   aside N...                    sets the claims N aside in the view
   goal N...                     makes the claims N goals of the view
   name WHO NOUN                 names WHO in the view by the noun phrase NOUN,
-                                and trusts it: WHO is key, other, or a MACHINE
+                                and trusts it: WHO is key, other, a key that a
+                                key line made, or a MACHINE
 
 A line that begins with a space continues the statement of the line above
 it: the statement holds a newline and then the line without that space, as
@@ -88,8 +94,24 @@ premises() {
 keyed() {
   case $1 in
     key | other) ;;
-    *) failed "\"$1\" is no key of the build: key or other" ;;
+    *) [ -f "$store/keys/$1" ] || failed "\"$1\" is no key of the build: key, other, or a key that a key line made" ;;
   esac
+}
+
+signer() {
+  case $1 in
+    key | other) printf '%s\n' "$dir/$1" ;;
+    *) printf '%s\n' "$store/keys/$1" ;;
+  esac
+}
+
+minted() {
+  case $1 in
+    key | other | "" | -* | *[!a-z0-9-]*) failed "\"key $1\" names no key of the store's own: KEY is a word of a to z, 0 to 9, and -, other than key and other" ;;
+  esac
+  [ ! -e "$store/keys/$1" ] || failed "\"key $1\" names a key that a line above made"
+  mkdir -p "$store/keys"
+  ssh-keygen -q -t ed25519 -N '' -C '' -f "$store/keys/$1"
 }
 
 named() {
@@ -102,7 +124,7 @@ named() {
 ran() {
   keyed "$2"
   machine=$(named "$1")
-  key=$dir/$2
+  key=$(signer "$2")
   shift 2
   praxis trust --view "$view" "$machine"
   for claim in "$@"; do
@@ -115,7 +137,7 @@ solved() {
   keyed "$3"
   program=$(named "$1")
   machine=$(named "$2")
-  key=$dir/$3
+  key=$(signer "$3")
   praxis trust --view "$view" "$machine"
   while claims=$("$program" --store "$store" --key "$key" --view "$view") ||
     failed "the strategy $1 ended without its goal"
@@ -135,7 +157,10 @@ EOF
   [ -n "$noun" ] || failed "\"name $1\" names no WHO and NOUN"
   case $who in
     key | other) member=$dir/$who.pub ;;
-    *) member=$(named "$who") ;;
+    *)
+      member=$store/keys/$who.pub
+      [ -f "$member" ] || member=$(named "$who")
+      ;;
   esac
   praxis trust --view "$view" --name "$noun" "$member"
 }
@@ -192,6 +217,7 @@ EOF
             text=$rest
             ;;
           name) called "$rest" ;;
+          key) minted "$rest" ;;
           *) listed "$step" "$rest" ;;
         esac
         ;;

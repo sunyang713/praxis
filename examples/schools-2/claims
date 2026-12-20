@@ -1,0 +1,124 @@
+statement ; The psychological criterion: a later person is an earlier person exactly when the later is psychologically continuous with the earlier and the continuity does not branch.
+ (declare-sort Case 0)
+ (declare-fun same (Case) Bool)
+ (declare-fun continuous (Case) Bool)
+ (declare-fun branching (Case) Bool)
+ (assert (forall ((c Case)) (= (same c) (and (continuous c) (not (branching c))))))
+statement ; The biological criterion: a later person is an earlier person exactly when the two are one living human organism.
+ (declare-sort Case 0)
+ (declare-fun same (Case) Bool)
+ (declare-fun organism (Case) Bool)
+ (assert (forall ((c Case)) (= (same c) (organism c))))
+statement ; In every actual case, a later person is psychologically continuous with an earlier one, without branching, exactly when the two are one organism, so the two criteria part only in imagined cases.
+ (declare-sort Case 0)
+ (declare-fun actual (Case) Bool)
+ (declare-fun continuous (Case) Bool)
+ (declare-fun branching (Case) Bool)
+ (declare-fun organism (Case) Bool)
+ (assert (forall ((c Case)) (=> (actual c) (= (and (continuous c) (not (branching c))) (organism c)))))
+statement ; In the transplant case, the cerebrum that carries a person's psychology moves into another body: the later person is psychologically continuous with the earlier, without branching, and is not the same organism.
+ (declare-sort Case 0)
+ (declare-fun continuous (Case) Bool)
+ (declare-fun branching (Case) Bool)
+ (declare-fun organism (Case) Bool)
+ (declare-const transplant-case Case)
+ (assert (and (continuous transplant-case) (not (branching transplant-case)) (not (organism transplant-case))))
+statement ; In the transplant case, the later person is the earlier person.
+ (declare-sort Case 0)
+ (declare-fun same (Case) Bool)
+ (declare-const transplant-case Case)
+ (assert (same transplant-case))
+statement ; A person can survive without the person's organism: in some possible case, a later person is an earlier one and not the same organism.
+ (declare-sort Case 0)
+ (declare-fun same (Case) Bool)
+ (declare-fun organism (Case) Bool)
+ (assert (exists ((c Case)) (and (same c) (not (organism c)))))
+statement ; In the fetus case, a later person is the same organism as an earlier fetus that had no mental life, and is not psychologically continuous with it.
+ (declare-sort Case 0)
+ (declare-fun continuous (Case) Bool)
+ (declare-fun organism (Case) Bool)
+ (declare-const fetus-case Case)
+ (assert (and (organism fetus-case) (not (continuous fetus-case))))
+statement ; In the fetus case, the later person is the earlier fetus: each of us was once a fetus.
+ (declare-sort Case 0)
+ (declare-fun same (Case) Bool)
+ (declare-const fetus-case Case)
+ (assert (same fetus-case))
+statement ; A person can persist without psychological continuity: in some possible case, a later person is an earlier one and not psychologically continuous with it.
+ (declare-sort Case 0)
+ (declare-fun same (Case) Bool)
+ (declare-fun continuous (Case) Bool)
+ (assert (exists ((c Case)) (and (same c) (not (continuous c)))))
+statement ; In the fission case, each half of a person's brain carries the person's psychology into a body of its own: each of the two later persons is psychologically continuous with the earlier, and the continuity branches.
+ (declare-sort Case 0)
+ (declare-fun continuous (Case) Bool)
+ (declare-fun branching (Case) Bool)
+ (declare-const fission-left Case)
+ (declare-const fission-right Case)
+ (assert (and (continuous fission-left) (branching fission-left) (continuous fission-right) (branching fission-right)))
+statement ; In the fission case, the earlier person is the left person exactly when the earlier person is the right person, for nothing favours either.
+ (declare-sort Case 0)
+ (declare-fun same (Case) Bool)
+ (declare-const fission-left Case)
+ (declare-const fission-right Case)
+ (assert (= (same fission-left) (same fission-right)))
+statement ; In the fission case, the earlier person is not both later persons, for the two later persons are two.
+ (declare-sort Case 0)
+ (declare-fun same (Case) Bool)
+ (declare-const fission-left Case)
+ (declare-const fission-right Case)
+ (assert (not (and (same fission-left) (same fission-right))))
+statement ; In the fission case, the earlier person is neither later person.
+ (declare-sort Case 0)
+ (declare-fun same (Case) Bool)
+ (declare-const fission-left Case)
+ (declare-const fission-right Case)
+ (assert (and (not (same fission-left)) (not (same fission-right))))
+statement ; In the fission case, what matters in survival is preserved for the left person.
+ (declare-sort Case 0)
+ (declare-fun matters (Case) Bool)
+ (declare-const fission-left Case)
+ (assert (matters fission-left))
+statement ; Identity is not what matters in survival: in some possible case, what matters is preserved and the later person is not the earlier.
+ (declare-sort Case 0)
+ (declare-fun same (Case) Bool)
+ (declare-fun matters (Case) Bool)
+ (assert (exists ((c Case)) (and (matters c) (not (same c)))))
+statement ; Identity is what matters in survival: what matters is preserved only where the later person is the earlier.
+ (declare-sort Case 0)
+ (declare-fun same (Case) Bool)
+ (declare-fun matters (Case) Bool)
+ (assert (forall ((c Case)) (=> (matters c) (same c))))
+statement ; What matters in survival is psychological continuity, whether or not it branches.
+ (declare-sort Case 0)
+ (declare-fun matters (Case) Bool)
+ (declare-fun continuous (Case) Bool)
+ (assert (forall ((c Case)) (= (matters c) (continuous c))))
+premises px-4 px-5 conclusion px-6
+premises px-7 px-8 conclusion px-9
+premises px-11 px-12 conclusion px-13
+premises px-13 px-14 conclusion px-15
+premises px-10 px-17 conclusion px-14
+premises px-1 px-10 conclusion px-13
+premises px-2 px-6
+premises px-1 px-9
+premises px-15 px-16
+key psychological
+key animalist
+key reductionist
+run smt-decides key px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26
+run machines/assent psychological px-1 px-3 px-4 px-5 px-7 px-10 px-11 px-12 px-16
+run machines/dissent psychological px-8
+run machines/assent animalist px-2 px-3 px-4 px-7 px-8 px-10
+run machines/dissent animalist px-5
+run machines/assent reductionist px-1 px-3 px-4 px-5 px-7 px-10 px-11 px-12 px-17
+run machines/dissent reductionist px-8 px-16
+goal px-16 px-6
+name key the logician
+name other a second logician
+name smt-decides the z3 solver
+name machines/assent a school's assent
+name machines/dissent a school's denial
+name psychological the psychological school
+name animalist the animalist school
+name reductionist the school that identity is not what matters

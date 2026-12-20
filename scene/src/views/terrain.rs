@@ -1,0 +1,1312 @@
+use crate::draw::{Item, item, real};
+use crate::views::{Applies, Context, Relations, Surface};
+use crate::world::{Kind, Mark, glyph};
+use praxis_log::{Action, Exit, Log, Type, View, provenance};
+use std::collections::{BTreeMap, BTreeSet};
+use std::f64::consts::{FRAC_PI_2, TAU};
+
+pub const VIEW: Surface = Surface {
+    name: "terrain",
+    sheet: include_str!("terrain.css"),
+    applies,
+    draw,
+};
+
+const VOCABULARY: [&str; 2] = ["Case", "actual"];
+
+const WIDE: f64 = 560.0;
+
+const HIGH: f64 = 440.0;
+
+const MIDDLE: [f64; 2] = [280.0, 224.0];
+
+const RADIUS: f64 = 160.0;
+
+const REACH: f64 = 26.0;
+
+const RIM: f64 = 32.0;
+
+const LABEL: [f64; 2] = [112.0, 36.0];
+
+const SIDE: f64 = 0.3;
+
+const MARK: f64 = 14.0;
+
+const HALO: f64 = 26.0;
+
+const TARGET: f64 = 36.0;
+
+const SPACE: f64 = 22.0;
+
+const NEAREST: f64 = 20.0;
+
+const ROUNDS: usize = 40;
+
+const NOTCH: [f64; 2] = [3.0, 8.0];
+
+const CLEAR: f64 = 12.0;
+
+const TOOTH: f64 = 10.0;
+
+const SWAY: f64 = 3.0;
+
+const BREAK: [f64; 2] = [0.4, 0.6];
+
+const LEGEND: &str = "Each school of the debate stands at a corner of the map. A statement lies \
+                      toward the schools whose ground holds it, and nearer the centre the more \
+                      of them there are: each ring inward is one more school, so the centre is \
+                      the ground that every school stands on, the rim is ground that one school \
+                      holds alone, and below the map lies what no school's ground holds. A \
+                      school's ground is what its key signs as held, with what follows from that \
+                      by arguments that a machine proved valid. A tick on a statement points to \
+                      each school whose ground holds it, dark while this view trusts that school, \
+                      and a school's name trusts it or stops trusting it. A filled disc is held by \
+                      a trusted school, a ring with a dot follows here by a valid argument, a \
+                      dashed ring is not accepted here, a dotted ring with a bar is set aside, a \
+                      dashed ring half tinted is contested, held by one trusted school and denied \
+                      by another, and a diamond is in a contradiction. A zigzag joins positions \
+                      that a machine proved cannot all be true: dotted while they are not all \
+                      accepted, and a solid red fault line where they are. The statement in \
+                      focus, or of the current action, draws each argument that concludes it, a \
+                      line from each premise that breaks where the premise is not accepted here; \
+                      a ring marks each premise and a double ring the conclusion, a notched \
+                      corner marks each statement that would stop being accepted if the focus \
+                      were set aside, and a dashed ring marks a goal.";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shape {
+    Statement,
+    Argument,
+    Not,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Footing {
+    Held,
+    Broken,
+}
+
+#[derive(Clone, Copy)]
+struct Signed<'a> {
+    claim: &'a String,
+    key: &'a String,
+    machine: &'a String,
+    exit: Exit,
+}
+
+struct Debate<'a> {
+    statements: Vec<&'a String>,
+    schools: Vec<&'a String>,
+    signs: Vec<Signed<'a>>,
+    grounds: Vec<BTreeSet<String>>,
+}
+
+type Placed<'a> = BTreeMap<&'a String, [f64; 2]>;
+
+type Sets<'a> = BTreeMap<&'a String, Vec<usize>>;
+
+fn applies(relations: &Relations) -> Applies {
+    let declared: BTreeSet<&str> = relations
+        .get("declares")
+        .into_iter()
+        .flatten()
+        .map(|(_, symbol)| symbol.as_str())
+        .collect();
+    match VOCABULARY.iter().all(|word| declared.contains(word)) {
+        true => Applies::Yes,
+        false => Applies::No,
+    }
+}
+
+fn shape(view: &View, id: &str) -> Option<Shape> {
+    view.claims.get(id).map(|entry| {
+        match (entry.premises.is_empty(), entry.conclusion.is_some()) {
+            (true, _) => Shape::Statement,
+            (false, true) => Shape::Argument,
+            (false, false) => Shape::Not,
+        }
+    })
+}
+
+fn signed(actions: &[Action]) -> Vec<Signed<'_>> {
+    actions
+        .iter()
+        .filter_map(|action| match &action.r#type {
+            Type::Sign {
+                claim,
+                machine,
+                exit,
+            } => Some(Signed {
+                claim,
+                key: &action.key,
+                machine,
+                exit: *exit,
+            }),
+            Type::Claim { .. } => None,
+        })
+        .collect()
+}
+
+fn ordered<'a>(whole: &View, ids: impl IntoIterator<Item = &'a String>) -> Vec<&'a String> {
+    ids.into_iter()
+        .map(|id| (whole.numbers.get(id).copied().unwrap_or(usize::MAX), id))
+        .collect::<BTreeSet<(usize, &String)>>()
+        .into_iter()
+        .map(|(_, id)| id)
+        .collect()
+}
+
+fn premises<'a>(whole: &'a View, id: &str) -> Vec<&'a String> {
+    ordered(
+        whole,
+        whole
+            .claims
+            .get(id)
+            .into_iter()
+            .flat_map(|entry| entry.premises.iter()),
+    )
+}
+
+fn concluding<'a>(whole: &'a View, id: &str) -> Vec<&'a String> {
+    ordered(
+        whole,
+        whole
+            .conclusion
+            .iter()
+            .filter(|(_, to)| to.as_str() == id)
+            .map(|(step, _)| step),
+    )
+}
+
+fn conclusion<'a>(whole: &'a View, id: &str) -> Option<&'a String> {
+    whole
+        .claims
+        .get(id)
+        .and_then(|entry| entry.conclusion.as_ref())
+}
+
+fn nots(whole: &View) -> Vec<&String> {
+    whole
+        .order
+        .iter()
+        .filter(|id| shape(whole, id) == Some(Shape::Not))
+        .collect()
+}
+
+fn denial<'a>(whole: &'a View, disputes: &[&'a String], goal: &str) -> Option<&'a String> {
+    disputes
+        .iter()
+        .find_map(|not| match premises(whole, not).as_slice() {
+            [one, other] if one.as_str() == goal => Some(*other),
+            [one, other] if other.as_str() == goal => Some(*one),
+            _ => None,
+        })
+}
+
+fn signers<'a>(
+    signs: &[Signed<'a>],
+    schools: &[&'a String],
+    id: &str,
+    exit: Exit,
+    counted: &dyn Fn(&Signed<'a>) -> bool,
+) -> Vec<&'a String> {
+    schools
+        .iter()
+        .copied()
+        .filter(|key| {
+            signs.iter().any(|sign| {
+                sign.claim.as_str() == id && sign.key == *key && sign.exit == exit && counted(sign)
+            })
+        })
+        .collect()
+}
+
+fn grounds(whole: &View, schools: &[&String]) -> Vec<BTreeSet<String>> {
+    let log = Log {
+        actions: whole.actions.clone(),
+        claims: whole.claims.clone(),
+        numbers: whole.numbers.clone(),
+    };
+    let machines: BTreeSet<String> = signed(&whole.actions)
+        .into_iter()
+        .map(|sign| sign.machine.clone())
+        .collect();
+    let others: BTreeSet<String> = whole
+        .actions
+        .iter()
+        .map(|action| &action.key)
+        .filter(|key| !schools.contains(key))
+        .cloned()
+        .collect();
+    let every: BTreeSet<String> = whole.claims.keys().cloned().collect();
+    schools
+        .iter()
+        .map(|school| {
+            let keys: BTreeSet<String> = others
+                .iter()
+                .cloned()
+                .chain([school.to_string()])
+                .collect();
+            praxis_log::accepted(
+                &praxis_log::seen(&log, log.actions.clone(), &machines, &keys, &BTreeSet::new()),
+                &every,
+            )
+        })
+        .collect()
+}
+
+fn debated(whole: &View) -> Debate<'_> {
+    let signs: Vec<Signed<'_>> = signed(&whole.actions)
+        .into_iter()
+        .filter(|sign| shape(whole, sign.claim) == Some(Shape::Statement))
+        .collect();
+    let schools: Vec<&String> = signs.iter().fold(Vec::new(), |found: Vec<&String>, sign| {
+        match found.contains(&sign.key) {
+            true => found,
+            false => found.into_iter().chain([sign.key]).collect(),
+        }
+    });
+    Debate {
+        statements: whole
+            .order
+            .iter()
+            .filter(|id| shape(whole, id) == Some(Shape::Statement))
+            .collect(),
+        grounds: grounds(whole, &schools),
+        schools,
+        signs,
+    }
+}
+
+fn unit(index: usize, count: usize) -> [f64; 2] {
+    let angle = TAU * real(index) / real(count.max(1)) - FRAC_PI_2;
+    [angle.cos(), angle.sin()]
+}
+
+fn anchor(index: usize, count: usize, reach: f64) -> [f64; 2] {
+    let [x, y] = unit(index, count);
+    [MIDDLE[0] + x * reach, MIDDLE[1] + y * reach]
+}
+
+fn seed(set: &[usize], count: usize, at: usize, size: usize) -> [f64; 2] {
+    let spread = real(at) - (real(size) - 1.0) / 2.0;
+    let [sx, sy] = set.iter().fold([0.0, 0.0], |[x, y], index| {
+        let [u, v] = unit(*index, count);
+        [x + u, y + v]
+    });
+    let length = sx.hypot(sy);
+    match (set.is_empty(), length > 1e-6, size > 1) {
+        (true, ..) => [MIDDLE[0] + spread * SPACE, MIDDLE[1] + RADIUS + RIM],
+        (false, false, false) => MIDDLE,
+        (false, false, true) => {
+            let ring = (SPACE * real(size) / TAU).max(RADIUS / 2.0 / real(count.max(1)));
+            let angle = TAU * real(at) / real(size) - FRAC_PI_2;
+            [MIDDLE[0] + ring * angle.cos(), MIDDLE[1] + ring * angle.sin()]
+        }
+        (false, true, _) => {
+            let [x, y] = [sx / length, sy / length];
+            let reach =
+                RADIUS * (real(count.saturating_sub(set.len())) + 0.5) / real(count.max(1));
+            [
+                MIDDLE[0] + x * reach - y * spread * SPACE,
+                MIDDLE[1] + y * reach + x * spread * SPACE,
+            ]
+        }
+    }
+}
+
+fn relaxed(seeds: Vec<[f64; 2]>) -> Vec<[f64; 2]> {
+    (0..ROUNDS).fold(seeds, |points, _| {
+        points
+            .iter()
+            .enumerate()
+            .map(|(index, point)| {
+                let [x, y] = points
+                    .iter()
+                    .enumerate()
+                    .filter(|(other, _)| *other != index)
+                    .fold(*point, |[x, y], (other, near)| {
+                        let [dx, dy] = [point[0] - near[0], point[1] - near[1]];
+                        let gap = dx.hypot(dy);
+                        let away = match (gap > 1e-6, index > other) {
+                            (true, _) => [dx / gap, dy / gap],
+                            (false, true) => [1.0, 0.0],
+                            (false, false) => [-1.0, 0.0],
+                        };
+                        let push = (NEAREST - gap).max(0.0) / 2.0;
+                        [x + away[0] * push, y + away[1] * push]
+                    });
+                [x.clamp(MARK, WIDE - MARK), y.clamp(MARK, HIGH - MARK)]
+            })
+            .collect()
+    })
+}
+
+fn places<'a>(debate: &Debate<'a>) -> (Placed<'a>, Sets<'a>) {
+    let count = debate.schools.len();
+    let sets: Vec<Vec<usize>> = debate
+        .statements
+        .iter()
+        .map(|id| {
+            debate
+                .grounds
+                .iter()
+                .enumerate()
+                .filter(|(_, ground)| ground.contains(id.as_str()))
+                .map(|(index, _)| index)
+                .collect()
+        })
+        .collect();
+    let seeds: Vec<[f64; 2]> = sets
+        .iter()
+        .enumerate()
+        .map(|(at, set)| {
+            let fellows: Vec<usize> = sets
+                .iter()
+                .enumerate()
+                .filter(|(_, other)| *other == set)
+                .map(|(index, _)| index)
+                .collect();
+            seed(
+                set,
+                count,
+                fellows.iter().position(|index| *index == at).unwrap_or(0),
+                fellows.len(),
+            )
+        })
+        .collect();
+    (
+        debate.statements.iter().copied().zip(relaxed(seeds)).collect(),
+        debate.statements.iter().copied().zip(sets).collect(),
+    )
+}
+
+fn trimmed(from: [f64; 2], to: [f64; 2], clear: f64) -> Option<[f64; 4]> {
+    let [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+    let length = dx.hypot(dy);
+    let clear = clear.min(length / 3.0);
+    (length > 1e-6).then(|| {
+        let [x, y] = [dx / length, dy / length];
+        [
+            from[0] + x * clear,
+            from[1] + y * clear,
+            to[0] - x * clear,
+            to[1] - y * clear,
+        ]
+    })
+}
+
+fn zigzag(ends: [f64; 4]) -> Vec<[f64; 4]> {
+    let [x1, y1, x2, y2] = ends;
+    let [dx, dy] = [x2 - x1, y2 - y1];
+    let length = dx.hypot(dy).max(1e-6);
+    let teeth = (1_usize..64)
+        .take_while(|teeth| real(*teeth) * TOOTH < length)
+        .count()
+        .max(2);
+    let [nx, ny] = [-dy / length, dx / length];
+    let point = |index: usize| {
+        let part = real(index) / real(teeth);
+        let sway = match (index == 0 || index == teeth, index.is_multiple_of(2)) {
+            (true, _) => 0.0,
+            (false, true) => -SWAY,
+            (false, false) => SWAY,
+        };
+        [x1 + dx * part + nx * sway, y1 + dy * part + ny * sway]
+    };
+    (0..teeth)
+        .map(|index| {
+            let ([a, b], [c, d]) = (point(index), point(index + 1));
+            [a, b, c, d]
+        })
+        .collect()
+}
+
+fn pieces(ends: [f64; 4], footing: Footing) -> Vec<[f64; 4]> {
+    let [x1, y1, x2, y2] = ends;
+    let at = |part: f64| [x1 + (x2 - x1) * part, y1 + (y2 - y1) * part];
+    match footing {
+        Footing::Broken => {
+            let ([a, b], [c, d]) = (at(BREAK[0]), at(BREAK[1]));
+            vec![[x1, y1, a, b], [c, d, x2, y2]]
+        }
+        Footing::Held => vec![ends],
+    }
+}
+
+fn joined<'s>(parts: impl IntoIterator<Item = &'s str>) -> String {
+    parts.into_iter().collect::<Vec<&str>>().join(" ")
+}
+
+fn listed(words: &[String]) -> String {
+    let last = words.len().saturating_sub(1);
+    words
+        .iter()
+        .enumerate()
+        .fold(String::new(), |said, (index, word)| {
+            match (index, index == last, words.len()) {
+                (0, ..) => word.clone(),
+                (_, true, 2) => format!("{said} and {word}"),
+                (_, true, _) => format!("{said}, and {word}"),
+                (_, false, _) => format!("{said}, {word}"),
+            }
+        })
+}
+
+fn many(count: usize, noun: &str) -> String {
+    match count {
+        1 => format!("1 {noun}"),
+        _ => format!("{count} {noun}s"),
+    }
+}
+
+fn upper(text: &str) -> String {
+    text.chars()
+        .take(1)
+        .flat_map(char::to_uppercase)
+        .chain(text.chars().skip(1))
+        .collect()
+}
+
+fn agreeing(count: usize, one: &'static str, several: &'static str) -> &'static str {
+    match count {
+        1 => one,
+        _ => several,
+    }
+}
+
+fn them(count: usize) -> &'static str {
+    agreeing(count, "it", "them")
+}
+
+fn worded(states: &[&str]) -> String {
+    let has = |state: &str| states.contains(&state);
+    [
+        (has("unborn"), "Not yet in the log."),
+        (has("contradiction"), "In a contradiction here."),
+        (has("aside"), "Set aside here."),
+        (has("contested"), "Contested here."),
+        (has("derived"), "Follows here by a valid argument."),
+        (
+            has("accepted") && !has("derived"),
+            "Accepted here on a trusted sign.",
+        ),
+        (has("open") && !has("aside"), "Not accepted here."),
+    ]
+    .into_iter()
+    .filter_map(|(holds, words)| holds.then_some(words))
+    .collect::<Vec<&str>>()
+    .join(" ")
+}
+
+fn draw(context: &Context<'_>) -> Result<Item, String> {
+    let (whole, read) = (context.whole, context.read);
+    let debate = debated(whole);
+    let schools: &[&String] = &debate.schools;
+    let count = schools.len();
+    let (placed, sets) = places(&debate);
+    let present = signed(&read.view.actions);
+    let disputes = nots(whole);
+    let born = |id: &str| read.view.claims.contains_key(id);
+    let held = |id: &str| read.accepted.contains(id);
+    let aside = |id: &str| read.view.aside.contains(id);
+    let trusted = |key: &str| read.view.keys.contains(key);
+    let counts = |sign: &Signed<'_>| {
+        read.view.keys.contains(sign.key) && read.view.machines.contains(sign.machine)
+    };
+    let always = |_: &Signed<'_>| true;
+    let named = |key: &str| (context.named)(Kind::Key, key);
+    let quoted = |id: &str| format!("“{}”", (context.reading)(id));
+    let names = |keys: &[&String]| {
+        listed(
+            &keys
+                .iter()
+                .map(|key| named(key))
+                .collect::<Vec<String>>(),
+        )
+    };
+    let holders = |id: &str| signers(&debate.signs, schools, id, Exit::Proved, &always);
+    let deniers = |id: &str| signers(&debate.signs, schools, id, Exit::NotProved, &always);
+    let holding = |id: &str| signers(&present, schools, id, Exit::Proved, &counts);
+    let denying = |id: &str| signers(&present, schools, id, Exit::NotProved, &counts);
+    let proofs = |claim: &str| {
+        listed(
+            &present
+                .iter()
+                .filter(|sign| {
+                    sign.claim.as_str() == claim && sign.exit == Exit::Proved && counts(sign)
+                })
+                .map(|sign| {
+                    format!(
+                        "{} proved it, and {} signed",
+                        (context.named)(Kind::Machine, sign.machine),
+                        named(sign.key)
+                    )
+                })
+                .collect::<Vec<String>>(),
+        )
+    };
+    let focus = (context.id)(&context.state.focus);
+    let current: Option<&String> = read.view.actions.last().and_then(|action| {
+        let claim = match &action.r#type {
+            Type::Claim { claim } | Type::Sign { claim, .. } => claim,
+        };
+        whole.claims.get_key_value(claim).map(|(id, _)| id)
+    });
+    let subject: Option<&String> = whole
+        .claims
+        .get_key_value(&focus)
+        .map(|(id, _)| id)
+        .or(current);
+    let spans: Vec<&String> = subject.map_or_else(Vec::new, |id| match shape(whole, id) {
+        Some(Shape::Statement) => concluding(whole, id),
+        Some(Shape::Argument) => vec![id],
+        Some(Shape::Not) | None => Vec::new(),
+    });
+    let premised: BTreeSet<&String> = spans
+        .iter()
+        .flat_map(|step| premises(whole, step))
+        .collect();
+    let concluded: BTreeSet<&String> = spans
+        .iter()
+        .filter_map(|step| conclusion(whole, step))
+        .collect();
+    let goals: BTreeSet<&String> =
+        read.view
+            .sets
+            .get("goals")
+            .map_or_else(BTreeSet::new, |chosen| {
+                debate
+                    .statements
+                    .iter()
+                    .copied()
+                    .filter(|id| chosen.contains(*id))
+                    .collect()
+            });
+    let live = |not: &str| {
+        held(not)
+            && premises(whole, not)
+                .into_iter()
+                .all(|premise| held(premise))
+    };
+    let near = |not: &str| {
+        subject.is_some_and(|id| {
+            id.as_str() == not
+                || premises(whole, not)
+                    .into_iter()
+                    .any(|premise| premise == id)
+        })
+    };
+    let fall: BTreeSet<String> = match held(&focus) {
+        true => (context.probe)(&format!("aside {}", (context.label)(&focus)))?
+            .iter()
+            .filter(|(id, mark)| **mark == Mark::Unaccepted && **id != focus)
+            .map(|(id, _)| id.clone())
+            .collect(),
+        false => BTreeSet::new(),
+    };
+    let reasons = |id: &str| {
+        let (counted, denied, all) = (holding(id), denying(id), holders(id));
+        let untrusted: Vec<&String> = all.iter().copied().filter(|key| !trusted(key)).collect();
+        let waiting: Vec<&String> = all
+            .iter()
+            .copied()
+            .filter(|key| trusted(key) && !counted.contains(key))
+            .collect();
+        listed(
+            &[
+                (!denied.is_empty()).then(|| {
+                    format!(
+                        "{} {} it",
+                        names(&denied),
+                        agreeing(denied.len(), "denies", "deny")
+                    )
+                }),
+                (!untrusted.is_empty()).then(|| {
+                    format!(
+                        "{} {} it, and this view does not trust {}",
+                        names(&untrusted),
+                        agreeing(untrusted.len(), "holds", "hold"),
+                        them(untrusted.len())
+                    )
+                }),
+                (!waiting.is_empty()).then(|| {
+                    format!(
+                        "{} {} it by a sign that does not count at this position",
+                        names(&waiting),
+                        agreeing(waiting.len(), "holds", "hold")
+                    )
+                }),
+                all.is_empty().then(|| "no school holds it".to_owned()),
+            ]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<String>>(),
+        )
+    };
+    let standing = |id: &str| {
+        let counted = holding(id);
+        match (born(id), aside(id), held(id), counted.is_empty()) {
+            (false, ..) => "which is not yet in the log at this position".to_owned(),
+            (true, true, ..) => "which this view sets aside".to_owned(),
+            (true, false, true, false) => format!(
+                "which {} {}",
+                names(&counted),
+                agreeing(counted.len(), "holds", "hold")
+            ),
+            (true, false, true, true) => "which follows here by a valid argument".to_owned(),
+            (true, false, false, _) => format!("which is not accepted here: {}", reasons(id)),
+        }
+    };
+    let phrases = |ids: &[&String]| {
+        listed(
+            &ids.iter()
+                .map(|id| format!("{}, {}", quoted(id), standing(id)))
+                .collect::<Vec<String>>(),
+        )
+    };
+    let supported = |id: &str| {
+        let rests = provenance(&read.view, &read.accepted, id).rests;
+        concluding(whole, id).into_iter().find(|step| {
+            rests
+                .iter()
+                .any(|(from, to)| from.as_str() == id && to == *step)
+        })
+    };
+    let failing = |step: &str| {
+        let all = premises(whole, step);
+        let missing: Vec<&String> = all
+            .iter()
+            .copied()
+            .filter(|premise| !held(premise))
+            .collect();
+        match (held(step), missing.is_empty()) {
+            (false, _) => format!(
+                "An argument concludes it from {}, and no trusted machine has proved that \
+                 argument valid at this position.",
+                listed(
+                    &all.iter()
+                        .map(|premise| quoted(premise))
+                        .collect::<Vec<String>>()
+                )
+            ),
+            (true, false) => format!(
+                "It would follow by a valid argument, which fails here at {}.",
+                phrases(&missing)
+            ),
+            (true, true) => {
+                "It would follow by a valid argument from premises that are all accepted here."
+                    .to_owned()
+            }
+        }
+    };
+    let stated = |id: &str| {
+        let states = read.states(id);
+        let has = |state: &str| states.contains(&state);
+        let (counted, denied) = (holding(id), denying(id));
+        let why = match (born(id), aside(id), held(id), counted.is_empty()) {
+            (false, ..) => "It is not yet in the log at this position.".to_owned(),
+            (true, true, ..) => "This view sets it aside.".to_owned(),
+            (true, false, true, false) => format!(
+                "{} {} it, and this view trusts {}.",
+                upper(&names(&counted)),
+                agreeing(counted.len(), "holds", "hold"),
+                them(counted.len())
+            ),
+            (true, false, true, true) => supported(id).map_or_else(
+                || "It follows here by a valid argument.".to_owned(),
+                |step| {
+                    format!(
+                        "It follows from {}, by a valid argument: {}.",
+                        phrases(&premises(whole, step)),
+                        proofs(step)
+                    )
+                },
+            ),
+            (true, false, false, _) => {
+                std::iter::once(format!("It is not accepted here: {}.", reasons(id)))
+                    .chain(
+                        concluding(whole, id)
+                            .into_iter()
+                            .filter(|step| born(step))
+                            .map(|step| failing(step)),
+                    )
+                    .collect::<Vec<String>>()
+                    .join(" ")
+            }
+        };
+        let contest = has("contested").then(|| {
+            format!(
+                "{} {} it, and this view trusts {} too, so it is contested.",
+                upper(&names(&denied)),
+                agreeing(denied.len(), "denies", "deny"),
+                them(denied.len())
+            )
+        });
+        let clashes: Vec<String> = disputes
+            .iter()
+            .copied()
+            .filter(|not| {
+                held(not)
+                    && premises(whole, not)
+                        .iter()
+                        .any(|premise| premise.as_str() == id)
+            })
+            .filter_map(|not| {
+                let others: Vec<&String> = premises(whole, not)
+                    .into_iter()
+                    .filter(|other| other.as_str() != id)
+                    .collect();
+                match (live(not), held(id)) {
+                    (true, _) => Some(format!(
+                        "It cannot be true together with {}, and all are accepted here, so \
+                         they are in a contradiction.",
+                        phrases(&others)
+                    )),
+                    (false, true) => Some(format!(
+                        "It would be in a contradiction with {}, were this view to accept {} \
+                         too.",
+                        phrases(&others),
+                        them(others.len())
+                    )),
+                    (false, false) => None,
+                }
+            })
+            .collect();
+        let rests = (focus.as_str() == id && held(id)).then(|| {
+            match fall
+                .iter()
+                .filter(|other| shape(whole, other) == Some(Shape::Statement))
+                .count()
+            {
+                0 => "No other statement rests on it here.".to_owned(),
+                lost => format!(
+                    "If it were set aside, {} would stop being accepted here.",
+                    many(lost, "other statement")
+                ),
+            }
+        });
+        std::iter::once(why)
+            .chain(contest)
+            .chain(clashes)
+            .chain(rests)
+            .collect::<Vec<String>>()
+            .join(" ")
+    };
+    let argued = |step: &str| {
+        let all = premises(whole, step);
+        let missing: Vec<&String> = all
+            .iter()
+            .copied()
+            .filter(|premise| !held(premise))
+            .collect();
+        let proof = match (born(step), aside(step), held(step)) {
+            (false, ..) => "It is not yet in the log at this position.".to_owned(),
+            (true, true, _) => "This view sets it aside.".to_owned(),
+            (true, false, true) => format!("It is valid: {}.", proofs(step)),
+            (true, false, false) => {
+                "No trusted machine has proved it valid at this position.".to_owned()
+            }
+        };
+        let carried = match (held(step), missing.is_empty()) {
+            (true, true) => format!(
+                "Its premises are all accepted here, so it carries {} into this view.",
+                conclusion(whole, step).map_or_else(String::new, |to| quoted(to))
+            ),
+            (_, false) => format!("It fails here at {}.", phrases(&missing)),
+            (false, true) => "Its premises are all accepted here, and without a counted proof \
+                              of its validity it carries nothing."
+                .to_owned(),
+        };
+        let carriers: Vec<&String> = schools
+            .iter()
+            .copied()
+            .zip(&debate.grounds)
+            .filter(|(_, ground)| {
+                all.iter()
+                    .all(|premise| ground.contains(premise.as_str()))
+            })
+            .map(|(key, _)| key)
+            .collect();
+        let grounded = match carriers.is_empty() {
+            true => "No one school's ground holds all of its premises.".to_owned(),
+            false => format!(
+                "All of its premises lie in the ground of {}.",
+                names(&carriers)
+            ),
+        };
+        [proof, carried, grounded].join(" ")
+    };
+    let opposed = |not: &str| {
+        let all = premises(whole, not);
+        let missing: Vec<&String> = all
+            .iter()
+            .copied()
+            .filter(|premise| !held(premise))
+            .collect();
+        let proof = match (born(not), aside(not), held(not)) {
+            (false, ..) => "It is not yet in the log at this position.".to_owned(),
+            (true, true, _) => "This view sets it aside.".to_owned(),
+            (true, false, true) => format!("They cannot all be true: {}.", proofs(not)),
+            (true, false, false) => "No trusted machine has proved, at this position, that \
+                                     they cannot all be true."
+                .to_owned(),
+        };
+        let state = match (held(not), missing.is_empty()) {
+            (true, true) => format!(
+                "All are accepted here, so they are in a contradiction, a fault line between {}.",
+                phrases(&all)
+            ),
+            (_, false) => format!(
+                "They are in no contradiction here: {}.",
+                phrases(&missing)
+            ),
+            (false, true) => "All are accepted here, and without a counted proof they are in \
+                              no contradiction."
+                .to_owned(),
+        };
+        [proof, state].join(" ")
+    };
+    let titled = |id: &str| {
+        let (all, against) = (holders(id), deniers(id));
+        let parts: Vec<String> = [
+            (!all.is_empty()).then(|| format!("held by {}", names(&all))),
+            (!against.is_empty()).then(|| format!("denied by {}", names(&against))),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        let schooled = match parts.is_empty() {
+            true => "No school holds or denies it.".to_owned(),
+            false => format!("{}.", upper(&parts.join("; "))),
+        };
+        format!(
+            "{} {} {schooled}",
+            (context.reading)(id),
+            worded(&read.states(id))
+        )
+    };
+    let argument = |step: &str| {
+        format!(
+            "An argument from {} to {}",
+            many(premises(whole, step).len(), "premise"),
+            conclusion(whole, step).map_or_else(String::new, |to| quoted(to))
+        )
+    };
+    let heading = subject.map_or_else(String::new, |id| match shape(whole, id) {
+        Some(Shape::Statement) => (context.reading)(id),
+        Some(Shape::Argument) => argument(id),
+        Some(Shape::Not) => format!(
+            "These cannot all be true: {}",
+            premises(whole, id)
+                .into_iter()
+                .map(|premise| quoted(premise))
+                .collect::<Vec<String>>()
+                .join("; ")
+        ),
+        None => String::new(),
+    });
+    let verdict = subject.map_or_else(String::new, |id| match shape(whole, id) {
+        Some(Shape::Statement) => stated(id),
+        Some(Shape::Argument) => argued(id),
+        Some(Shape::Not) => opposed(id),
+        None => String::new(),
+    });
+    let contours: Vec<Item> = (1..=count)
+        .map(|level| {
+            let reach = RADIUS * real(count + 1 - level) / real(count);
+            item("div", "contour")
+                .key(&format!("contour {level}"))
+                .place([
+                    MIDDLE[0] - reach,
+                    MIDDLE[1] - reach,
+                    2.0 * reach,
+                    2.0 * reach,
+                ])
+        })
+        .collect();
+    let spokes: Vec<Item> = schools
+        .iter()
+        .copied()
+        .enumerate()
+        .map(|(index, key)| {
+            let [x, y] = anchor(index, count, RADIUS);
+            item(
+                "line",
+                &joined(std::iter::once("spoke").chain(trusted(key).then_some("on"))),
+            )
+            .key(&format!("spoke {index}"))
+            .place([MIDDLE[0], MIDDLE[1], x, y])
+        })
+        .collect();
+    let notches: Vec<Item> = debate
+        .statements
+        .iter()
+        .copied()
+        .flat_map(|id| {
+            let at = placed.get(id).copied().unwrap_or(MIDDLE);
+            let hidden = (!born(id)).then_some("unborn");
+            sets.get(id)
+                .into_iter()
+                .flatten()
+                .filter_map(|index| {
+                    let key = *schools.get(*index)?;
+                    let [ax, ay] = anchor(*index, count, RADIUS + REACH);
+                    let [dx, dy] = [ax - at[0], ay - at[1]];
+                    let length = dx.hypot(dy).max(1e-6);
+                    let [x, y] = [dx / length, dy / length];
+                    let [inner, outer] = [MARK / 2.0 + NOTCH[0], MARK / 2.0 + NOTCH[1]];
+                    Some(
+                        item(
+                            "line",
+                            &joined(
+                                std::iter::once("notch")
+                                    .chain(trusted(key).then_some("on"))
+                                    .chain(hidden),
+                            ),
+                        )
+                        .key(&format!("notch {id} {index}"))
+                        .place([
+                            at[0] + x * inner,
+                            at[1] + y * inner,
+                            at[0] + x * outer,
+                            at[1] + y * outer,
+                        ]),
+                    )
+                })
+                .collect::<Vec<Item>>()
+        })
+        .collect();
+    let faults: Vec<Item> = disputes
+        .iter()
+        .copied()
+        .map(|not| {
+            let ends: Vec<[f64; 2]> = premises(whole, not)
+                .into_iter()
+                .filter_map(|premise| placed.get(premise).copied())
+                .collect();
+            let pairs: Vec<([f64; 2], [f64; 2])> = match ends.as_slice() {
+                [one, other] => vec![(*one, *other)],
+                [_, _, _, ..] => ends
+                    .iter()
+                    .copied()
+                    .zip(ends.iter().copied().cycle().skip(1))
+                    .collect(),
+                _ => Vec::new(),
+            };
+            let state = match (born(not), held(not), live(not)) {
+                (false, ..) => "unborn",
+                (true, true, true) => "live",
+                (true, true, false) => "latent",
+                (true, false, _) => "unproved",
+            };
+            item(
+                "svg",
+                &joined(["fault", state].into_iter().chain(near(not).then_some("near"))),
+            )
+            .key(not)
+            .title(&format!(
+                "These cannot all be true: {}. {}",
+                premises(whole, not)
+                    .into_iter()
+                    .map(|premise| quoted(premise))
+                    .collect::<Vec<String>>()
+                    .join("; "),
+                worded(&read.states(not))
+            ))
+            .to(&(context.to)(&format!("focus {}", (context.label)(not))))
+            .with(
+                pairs
+                    .into_iter()
+                    .filter_map(|(from, to)| trimmed(from, to, CLEAR))
+                    .flat_map(zigzag)
+                    .enumerate()
+                    .map(|(index, ends)| {
+                        item("line", "crack")
+                            .key(&format!("crack {index}"))
+                            .place(ends)
+                    }),
+            )
+        })
+        .collect();
+    let spanned: Vec<Item> = spans
+        .iter()
+        .copied()
+        .map(|step| {
+            let target = conclusion(whole, step).and_then(|to| placed.get(to).copied());
+            let lines: Vec<Item> = premises(whole, step)
+                .into_iter()
+                .filter_map(|premise| {
+                    Some((
+                        premise,
+                        trimmed(placed.get(premise).copied()?, target?, CLEAR)?,
+                    ))
+                })
+                .flat_map(|(premise, ends)| {
+                    let footing = match held(premise) {
+                        true => Footing::Held,
+                        false => Footing::Broken,
+                    };
+                    pieces(ends, footing)
+                        .into_iter()
+                        .enumerate()
+                        .map(|(index, piece)| {
+                            item(
+                                "line",
+                                match footing {
+                                    Footing::Held => "cable held",
+                                    Footing::Broken => "cable broken",
+                                },
+                            )
+                            .key(&format!("cable {premise} {index}"))
+                            .place(piece)
+                        })
+                        .collect::<Vec<Item>>()
+                })
+                .collect();
+            item(
+                "svg",
+                &joined(
+                    std::iter::once("span")
+                        .chain(held(step).then_some("valid"))
+                        .chain((!born(step)).then_some("unborn")),
+                ),
+            )
+            .key(step)
+            .title(&format!(
+                "{}. {}",
+                argument(step),
+                worded(&read.states(step))
+            ))
+            .to(&(context.to)(&format!("focus {}", (context.label)(step))))
+            .with(lines)
+        })
+        .collect();
+    let decorations: Vec<Item> = debate
+        .statements
+        .iter()
+        .copied()
+        .flat_map(|id| {
+            let at = placed.get(id).copied().unwrap_or(MIDDLE);
+            let hidden = (!born(id)).then_some("unborn");
+            let square = |size: f64| [at[0] - size / 2.0, at[1] - size / 2.0, size, size];
+            [
+                (premised.contains(id), "halo", "premise", square(HALO)),
+                (
+                    concluded.contains(id),
+                    "halo conclusion",
+                    "conclusion",
+                    square(HALO),
+                ),
+                (goals.contains(id), "target", "target", square(TARGET)),
+                (
+                    fall.contains(id.as_str()),
+                    "fall",
+                    "fall",
+                    [at[0] + 2.0, at[1] + 2.0, 8.0, 8.0],
+                ),
+                (
+                    current == Some(id),
+                    "now",
+                    "now",
+                    [at[0] - MARK / 2.0, at[1] + MARK / 2.0 + 4.0, MARK, 2.0],
+                ),
+            ]
+            .into_iter()
+            .filter(|(shown, ..)| *shown)
+            .map(|(_, class, kind, place)| {
+                item("span", &joined(std::iter::once(class).chain(hidden)))
+                    .key(&format!("{kind} {id}"))
+                    .place(place)
+            })
+            .collect::<Vec<Item>>()
+        })
+        .collect();
+    let labels: Vec<Item> = schools
+        .iter()
+        .copied()
+        .enumerate()
+        .map(|(index, key)| {
+            let [x, y] = unit(index, count);
+            let [ax, ay] = anchor(index, count, RADIUS + REACH);
+            let (side, shift) = match (x > SIDE, x < -SIDE) {
+                (true, _) => ("east", 0.0),
+                (false, true) => ("west", -LABEL[0]),
+                (false, false) => ("middle", -LABEL[0] / 2.0),
+            };
+            let lift = match (y < -SIDE, y > SIDE) {
+                (true, _) => -LABEL[1],
+                (false, true) => 0.0,
+                (false, false) => -LABEL[1] / 2.0,
+            };
+            let on = trusted(key);
+            let name = named(key);
+            let ground = debate.grounds.get(index).map_or(0, |ground| {
+                debate
+                    .statements
+                    .iter()
+                    .filter(|id| ground.contains(id.as_str()))
+                    .count()
+            });
+            let signed_as = |exit: Exit| {
+                debate
+                    .signs
+                    .iter()
+                    .filter(|sign| sign.key == key && sign.exit == exit)
+                    .count()
+            };
+            item(
+                "button",
+                &joined(["school", side].into_iter().chain(on.then_some("on"))),
+            )
+            .key(key)
+            .text(&name)
+            .title(&format!(
+                "{}: it holds {} and denies {}, and its ground, with what follows from it by \
+                 valid arguments, holds {}. This view {}; press to {}.",
+                upper(&name),
+                many(signed_as(Exit::Proved), "statement"),
+                many(signed_as(Exit::NotProved), "statement"),
+                many(ground, "statement"),
+                match on {
+                    true => "trusts it",
+                    false => "does not trust it",
+                },
+                match on {
+                    true => "stop trusting it",
+                    false => "trust it",
+                }
+            ))
+            .to(&(context.to)(&format!("trust {key}")))
+            .probe(&format!("trust {key}"))
+            .place([
+                (ax + shift).clamp(0.0, WIDE - LABEL[0]),
+                (ay + lift).clamp(0.0, HIGH - LABEL[1]),
+                LABEL[0],
+                LABEL[1],
+            ])
+        })
+        .collect();
+    let marks: Vec<Item> = debate
+        .statements
+        .iter()
+        .copied()
+        .map(|id| {
+            let at = placed.get(id).copied().unwrap_or(MIDDLE);
+            item(
+                "button",
+                &joined(
+                    std::iter::once("mark").chain(read.states(id)).chain(
+                        [
+                            premised.contains(id).then_some("premise"),
+                            concluded.contains(id).then_some("conclusion"),
+                            (focus == *id).then_some("focus"),
+                        ]
+                        .into_iter()
+                        .flatten(),
+                    ),
+                ),
+            )
+            .key(id)
+            .title(&titled(id))
+            .to(&(context.to)(&format!("focus {}", (context.label)(id))))
+            .place([at[0] - MARK / 2.0, at[1] - MARK / 2.0, MARK, MARK])
+        })
+        .collect();
+    let questions: Vec<Item> = debate
+        .statements
+        .iter()
+        .copied()
+        .filter(|id| goals.contains(*id))
+        .map(|goal| {
+            let opposite = denial(whole, &disputes, goal);
+            let (class, answer) = match (held(goal), opposite.is_some_and(|other| held(other))) {
+                (true, true) => (
+                    "both",
+                    "In a contradiction here, for it and its denial are both accepted",
+                ),
+                (true, false) => ("yes", "Accepted here"),
+                (false, true) => ("no", "Denied here, for its denial is accepted"),
+                (false, false) => ("open", "Open here"),
+            };
+            item("button", &joined(["question", class]))
+                .key(goal)
+                .text(&format!("{answer}: {}", quoted(goal)))
+                .title(&opposite.map_or_else(
+                    || "No statement of the store is its denial.".to_owned(),
+                    |other| {
+                        format!(
+                            "Its denial: {} {}",
+                            quoted(other),
+                            worded(&read.states(other))
+                        )
+                    },
+                ))
+                .to(&(context.to)(&format!("focus {}", (context.label)(goal))))
+        })
+        .collect();
+    let routes: Vec<Item> = subject
+        .filter(|id| shape(whole, id) == Some(Shape::Statement))
+        .map_or_else(Vec::new, |id| {
+            concluding(whole, id)
+                .into_iter()
+                .chain(
+                    disputes
+                        .iter()
+                        .copied()
+                        .filter(|not| premises(whole, not).contains(&id)),
+                )
+                .map(|claim| {
+                    let states = read.states(claim);
+                    let others: Vec<String> = premises(whole, claim)
+                        .into_iter()
+                        .filter(|other| *other != id)
+                        .map(|other| quoted(other))
+                        .collect();
+                    let said = match shape(whole, claim) {
+                        Some(Shape::Argument) => format!("From {}", others.join("; ")),
+                        Some(Shape::Statement | Shape::Not) | None => {
+                            format!("Not with {}", others.join("; "))
+                        }
+                    };
+                    item(
+                        "button",
+                        &joined(std::iter::once("route").chain(states.iter().copied())),
+                    )
+                    .key(claim)
+                    .text(&format!("{} {said}", glyph(&states)))
+                    .title(&format!("{said}. {}", worded(&states)))
+                    .to(&(context.to)(&format!("focus {}", (context.label)(claim))))
+                })
+                .collect()
+        });
+    let ground = item("svg", "ground")
+        .key("ground")
+        .place([0.0, 0.0, WIDE, HIGH])
+        .with(
+            spokes
+                .into_iter()
+                .chain(notches)
+                .chain(faults)
+                .chain(spanned),
+        );
+    let field = item("div", "field")
+        .key("field")
+        .place([0.0, 0.0, WIDE, HIGH])
+        .with(
+            contours
+                .into_iter()
+                .chain([ground])
+                .chain(decorations)
+                .chain(labels)
+                .chain(marks),
+        );
+    Ok(item("div", "debate").with([
+        field,
+        item("div", "questions").key("questions").with(questions),
+        item("p", "subject").key("subject").text(&heading),
+        item("p", "verdict").key("verdict").text(&verdict),
+        item("div", "routes").key("routes").with(routes),
+        item("p", "legend").key("legend").text(LEGEND),
+    ]))
+}

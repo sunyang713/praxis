@@ -159,46 +159,49 @@ fn the_machine_supersedes_proves_a_not_of_a_part_and_its_amendment_and_no_other(
 }
 
 #[test]
-fn the_machine_libertarian_proves_px_9_and_not_px_1() {
-    let made = scratch(
-        "praxis-schools-libertarian",
-        &std::env::var_os("PATH").unwrap(),
-    );
-    let claims = std::fs::read_to_string("../examples/schools/claims").unwrap();
-    let statement = |number: usize| -> String {
-        claims
-            .lines()
-            .filter(|line| line.starts_with("statement ") || line.starts_with("premises "))
-            .nth(number.saturating_sub(1))
-            .and_then(|line| line.strip_prefix("statement "))
-            .map(str::to_owned)
-            .unwrap_or_else(|| panic!("px-{number} is no statement of the schools"))
-    };
-    let libertarian = std::fs::canonicalize("../examples/schools/machines/libertarian").unwrap();
-    let exit = |stated: &str| -> Option<i32> {
-        let child = Command::new(&libertarian)
-            .current_dir(&made.home)
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-            .unwrap();
-        std::io::Write::write_all(
-            &mut { child.stdin.as_ref().unwrap() },
-            format!("statement {}\n{stated}", stated.len()).as_bytes(),
+fn the_machines_assent_and_dissent_prove_each_statement_and_none_and_skip_each_argument() {
+    let made = scratch("praxis-schools-assent", &std::env::var_os("PATH").unwrap());
+    let said = "; Someone has free will: some actual act is done freely.";
+    let statement = format!("statement {}\n{said}", said.len());
+    let argument = "premise 1\napremise 1\nbconclusion 1\nc".to_owned();
+    let exit = |text: &str, machine: &str, context: &str| -> Option<i32> {
+        let child = Command::new(
+            std::fs::canonicalize(format!("../examples/{text}/machines/{machine}")).unwrap(),
         )
+        .current_dir(&made.home)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
         .unwrap();
+        std::io::Write::write_all(&mut { child.stdin.as_ref().unwrap() }, context.as_bytes())
+            .unwrap();
         child.wait_with_output().unwrap().status.code()
     };
+    let exits: Vec<Option<i32>> = ["schools", "schools-2"]
+        .iter()
+        .flat_map(|text| {
+            [
+                ("assent", &statement),
+                ("dissent", &statement),
+                ("assent", &argument),
+                ("dissent", &argument),
+            ]
+            .map(|(machine, context)| exit(text, machine, context))
+        })
+        .collect();
     assert_eq!(
-        exit(&statement(9)),
-        Some(0),
-        "libertarian proves px-9, that some persons are morally responsible for some acts"
+        exits,
+        [Some(0), Some(1), Some(77), Some(77)].repeat(2),
+        "in both texts, assent proves a statement and dissent does not, and each exits 77 on a \
+         claim with premises"
     );
-    assert_eq!(
-        exit(&statement(1)),
-        Some(1),
-        "libertarian does not prove px-1, that every event is necessitated by earlier events and the laws of nature"
+    assert!(
+        ["assent", "dissent"].iter().all(|machine| {
+            std::fs::read(format!("../examples/schools/machines/{machine}")).unwrap()
+                == std::fs::read(format!("../examples/schools-2/machines/{machine}")).unwrap()
+        }),
+        "the two texts hold the same bytes of each machine, so each is one machine with one hash"
     );
 }
 

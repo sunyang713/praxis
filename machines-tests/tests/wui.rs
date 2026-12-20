@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::time::Duration;
 
-const STORES: [&str; 16] = [
+const STORES: [&str; 17] = [
     "constitution",
     "decision",
     "dinner",
@@ -17,6 +17,7 @@ const STORES: [&str; 16] = [
     "music",
     "picnic",
     "schools",
+    "schools-2",
     "spreadsheet",
     "spreadsheet-2",
     "sudoku",
@@ -34,6 +35,8 @@ const FLEETS: [&str; 2] = ["fleet", "fleet-2"];
 
 const SHEETS: [&str; 2] = ["spreadsheet", "spreadsheet-2"];
 
+const SCHOOLS: [&str; 2] = ["schools", "schools-2"];
+
 const READY: &str = "(minus (union (minus * (union (image (converse premise) *) (image conclusion \
                      (minus * aside)))) (image conclusion (minus (image (converse premise) *) \
                      (union (image (converse premise) (minus * accepted)) (union aside (image \
@@ -46,6 +49,7 @@ fn opened(store: &str) -> &'static str {
         (TRACKERS, "approach"),
         (FLEETS, "dispatch"),
         (SHEETS, "river"),
+        (SCHOOLS, "terrain"),
     ]
         .iter()
         .find(|(stores, _)| stores.contains(&store))
