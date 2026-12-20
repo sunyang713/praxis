@@ -217,7 +217,17 @@ fn records(stream: &[u8]) -> Vec<(String, Vec<u8>)> {
     .collect()
 }
 
-const ROWS: [&str; 3] = [".rows", ".strip", ".readout"];
+fn worded<'a>(scene: &'a str, toggle: &str) -> [&'a str; 3] {
+    let under = subtree(scene, toggle);
+    let said = |head: &str| -> &'a str {
+        under
+            .iter()
+            .map(|line| line.trim_start())
+            .find(|line| line.starts_with(head))
+            .map_or("", |line| part(line, " text=\"", '"'))
+    };
+    [said("span.held "), said("span.called "), said("span.deed ")]
+}
 
 fn first<'a>(scene: &'a str, head: &str) -> &'a str {
     items(scene, head)
@@ -1144,22 +1154,36 @@ fn the_hood_opens_at_a_scale_that_draws_a_node_s_text_at_11_pixels_or_more() {
 }
 
 #[test]
-fn the_rows_above_the_surface_hold_one_line_each_and_keep_a_place_for_the_readout() {
+fn the_rows_above_the_surface_wrap_and_keep_one_line_for_the_readout() {
     let made = scratch("praxis-wui-rows", &std::env::var_os("PATH").unwrap());
     examples(&made);
     let page = sheet(&made, "drone");
-    let growing: Vec<&str> = page
+    let fixed: Vec<&str> = page
         .lines()
-        .filter(|line| ROWS.iter().any(|name| line.contains(name)))
-        .filter(|line| line.contains("wrap: wrap") || line.contains("min-height"))
+        .filter(|line| line.starts_with(".rows") || line.starts_with(".strip "))
+        .filter(|line| line.contains("grid-auto-rows") || line.contains(" height:"))
         .collect();
     assert!(
-        rule(&page, ".rows").contains("grid-auto-rows: var(--u)")
-            && rule(&page, ".rows > *").contains("height: var(--u)")
-            && rule(&page, ".rows > *").contains("white-space: nowrap")
-            && growing.is_empty(),
-        "each row above the surface is one line of a fixed height, and no rule lets a row \
-         wrap or grow: {growing:?}"
+        rule(&page, ".strip").contains("flex-wrap: wrap") && fixed.is_empty(),
+        "each row of toggles wraps onto as many lines as it needs, and no rule fixes its \
+         height: {fixed:?}"
+    );
+    assert!(
+        rule(&page, ".readout").contains("height: var(--u)")
+            && rule(&page, ".readout").contains("white-space: nowrap")
+            && rule(&page, ".praxis").contains("grid-template-rows: auto auto minmax(0, 1fr) auto"),
+        "the line of a probe is one line of a fixed height, and the surface takes the room \
+         under the rows, whatever their height"
+    );
+    assert!(
+        rule(&page, ".trust .words").contains("flex-wrap: wrap")
+            && rule(&page, ".trust .words").contains("height: var(--u)")
+            && rule(&page, ".trust .words").contains("overflow: hidden")
+            && rule(&page, ".trust .deed").contains("flex: none")
+            && rule(&page, ".trust .called").contains("min-width: min(28ch, 100%)")
+            && rule(&page, ".trust .switch.on").contains("font-weight: 400"),
+        "a toggle of the trust drops its count onto a hidden line before it cuts its name, \
+         cuts no name short of 28 characters, and keeps its width whether it is on or off"
     );
     [
         ("drone", "store=drone"),
@@ -1233,8 +1257,8 @@ fn each_toggle_of_the_trust_names_its_machine_or_key_and_what_it_did_and_no_hash
             "□"
         };
         assert_eq!(
-            part(line, " text=\"", '"'),
-            format!("{glyph} {}, {deed}", names[id]),
+            worded(&scene, line),
+            [glyph, names[id], deed.as_str()],
             "the toggle of the machine {id} names it as the drone's view file does, and what it \
              did in the drone's log"
         );
@@ -1247,10 +1271,10 @@ fn each_toggle_of_the_trust_names_its_machine_or_key_and_what_it_did_and_no_hash
         .iter()
         .map(|line| {
             let id = part(line, " probe=\"trust ", '"');
-            let text = part(line, " text=\"", '"');
-            let count = text
-                .rsplit_once(", ")
-                .and_then(|(_, deed)| deed.split_whitespace().next())
+            let shown = worded(&scene, line);
+            let count = shown[2]
+                .split_whitespace()
+                .next()
                 .and_then(|count| count.parse().ok())
                 .unwrap_or(0);
             let glyph = if classes(line).contains(&"on") {
@@ -1263,7 +1287,7 @@ fn each_toggle_of_the_trust_names_its_machine_or_key_and_what_it_did_and_no_hash
                 _ => counted(count, "action"),
             };
             assert!(
-                text == format!("{glyph} {}, {deed}", names[id])
+                shown == [glyph, names[id], deed.as_str()]
                     && count >= signed.iter().filter(|(_, key, ..)| key == id).count()
                     && part(line, " title=\"", '"').contains(id),
                 "{line}: the toggle of the key {id} names it as the drone's view file does and \
@@ -1278,7 +1302,8 @@ fn each_toggle_of_the_trust_names_its_machine_or_key_and_what_it_did_and_no_hash
         .chain(&keys)
         .copied()
         .filter(|line| {
-            part(line, " text=\"", '"')
+            worded(&scene, line)
+                .join(" ")
                 .split_whitespace()
                 .any(|word| word.len() >= 8 && word.chars().all(|c| c.is_ascii_hexdigit()))
         })
@@ -1300,6 +1325,81 @@ fn each_toggle_of_the_trust_names_its_machine_or_key_and_what_it_did_and_no_hash
         counts.iter().sum::<usize>(),
         items(&scene, "button.tick").len(),
         "the keys of the drone signed each of its actions once"
+    );
+}
+
+#[test]
+fn the_trust_of_the_hypotheses_gives_each_toggle_its_full_name_as_text() {
+    let made = scratch("praxis-wui-full-names", &std::env::var_os("PATH").unwrap());
+    examples(&made);
+    let scene = drawn(&made, "hypotheses", "store=hypotheses", &[]);
+    let view = std::fs::read_to_string(made.home.join("hypotheses").join("view")).unwrap();
+    let given: BTreeSet<(&str, &str, &str)> = view
+        .lines()
+        .filter_map(|line| line.split_once(' '))
+        .filter(|(kind, _)| ["machine", "key"].contains(kind))
+        .filter_map(|(kind, rest)| rest.split_once(' ').map(|(id, name)| (kind, id, name)))
+        .collect();
+    let toggles: Vec<&str> = children(&scene, "div.strip.trust")
+        .into_iter()
+        .filter(|line| line.starts_with("button.switch"))
+        .collect();
+    let shown: Vec<(&str, &str, [&str; 3])> = toggles
+        .iter()
+        .map(|line| {
+            (
+                if classes(line).contains(&"machine") {
+                    "machine"
+                } else {
+                    "key"
+                },
+                part(line, " probe=\"trust ", '"'),
+                worded(&scene, line),
+            )
+        })
+        .collect();
+    assert!(
+        given.len() >= 14
+            && shown
+                .iter()
+                .map(|(kind, id, [_, name, _])| (*kind, *id, *name))
+                .collect::<BTreeSet<(&str, &str, &str)>>()
+                == given,
+        "each toggle of the hypotheses' trust has the whole name that the view's file gives \
+         its machine or key as its text: {shown:?} against {given:?}"
+    );
+    assert!(
+        shown
+            .windows(2)
+            .all(|pair| !(pair[0].0 == "key" && pair[1].0 == "machine")),
+        "the machines come first, then the keys: {shown:?}"
+    );
+    let unworded: Vec<&(&str, &str, [&str; 3])> = shown
+        .iter()
+        .filter(|(kind, _, [held, name, deed])| {
+            !["■", "□"].contains(held)
+                || name.contains('…')
+                || !(deed.ends_with(if *kind == "machine" { "claim" } else { "action" })
+                    || deed.ends_with(if *kind == "machine" { "claims" } else { "actions" }))
+        })
+        .collect();
+    assert!(
+        unworded.is_empty(),
+        "each toggle has its glyph, its whole name, and after the name the count of what it \
+         did: {unworded:?}"
+    );
+    let titled: Vec<&str> = toggles
+        .iter()
+        .copied()
+        .filter(|line| {
+            let [_, name, deed] = worded(&scene, line);
+            !part(line, " title=\"", '"').starts_with(&format!("{name}, {deed}: "))
+        })
+        .collect();
+    assert!(
+        titled.is_empty(),
+        "each toggle's title holds its name and its count, which the row drops first when \
+         space is short: {titled:?}"
     );
 }
 

@@ -861,9 +861,15 @@ pub fn scene(
             &format!("switch {}{}", kind.word(), if on { " on" } else { "" }),
         )
         .key(id)
-        .text(&format!("{} {name}, {deed}", if on { "■" } else { "□" }))
+        .with([
+            item("span", "held").text(if on { "■" } else { "□" }),
+            item("span", "words").with([
+                item("span", "called").text(&name),
+                item("span", "deed").text(&deed),
+            ]),
+        ])
         .title(&format!(
-            "{name}: {sentence} in this store{}; press to {} it",
+            "{name}, {deed}: {sentence} in this store{}; press to {} it",
             if lifted {
                 format!("; under the hood, the {} {id}", kind.word())
             } else {
