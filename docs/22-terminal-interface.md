@@ -30,7 +30,7 @@ praxis tui [--store DIR] [--key FILE]
 
 - Without `--store`, the interface uses the nearest folder, from the current folder up, that contains `.praxis/praxis.db`, and otherwise your home folder. DIR is the folder that contains `.praxis`.
 - Without `--key`, the interface signs with the first of `~/.ssh/id_mldsa44_ed25519.pub`, `id_ed25519.pub`, `id_ecdsa.pub`, and `id_rsa.pub` that exists. With no key, the interface still opens and reads, and each write fails with the key's error.
-- The interface starts in the named view `default`. A named view is a file in `~/.config/praxis/views/`, and `,` and `.` switch to the others.
+- The interface starts in the named view `default`. A named view is a file in `~/.praxis/views/`, and `,` and `.` switch to the others.
 
 ## The screen
 
@@ -47,9 +47,9 @@ The list's first line is the rendering's caption, which states what the renderin
 | A claim with a statement | The statement's first line | `aside`, `work-left`, `goals`, or `needed` | `contradiction`, `contested`, or `accepted` |
 | A claim with premises | `p1 ∧ p2 → conclusion` | As above | As above |
 | A NOT | `p1 ∧ p2 → ⊥` | As above | As above |
-| A machine | `N accepts N rejects` | `yours` or `order` | `trusted` when the named view trusts it |
+| A machine | `N accepts N rejects` | `yours` or `assigned` | `trusted` when the named view trusts it |
 
-A claim's work word is the first of four sets that contains the claim: `aside`, the claims that the named view sets aside; `work-left`, the work left; `goals`, the named view's goals; and `needed`, the claims that the goals need. The work left is the claims that the goals need and that are neither accepted nor set aside. A machine's work word is `yours` for your own machine and `order` for a machine of the named view's machine order.
+A claim's work word is the first of four sets that contains the claim: `aside`, the claims that the named view sets aside; `work-left`, the needed claims on which an assigned machine still has to run; `goals`, the named view's goals; and `needed`, the claims that the goals need. A machine's work word is `yours` for your own machine and `assigned` for an assigned machine of the named view.
 
 Each claim's label is drawn in the color of its truth word: green for accepted, yellow for contested, and red for contradiction. A claim that is not accepted has no truth word. A member that you focus with `Space` is bold, with `▌` in the gutter. The list's last line is the query, such as `*`. When the query finds no member, the list shows ` nothing`, and when the query fails, the list shows its error in red.
 
@@ -61,7 +61,7 @@ The right pane shows the member under the cursor, from top to bottom:
 2. Its statement, or for a claim with premises, `p1 ∧ p2 → conclusion` in full.
 3. Its id.
 4. Its relations: `premise`, `premise of`, `conclusion`, `conclusion of`, `machine`, and `machine of`. A row of `machine` ends with `accept`, `reject`, or both.
-5. Each `sign` on it: the key, the machine, `proved` in green or `not proved` in red, and `counts` when the named view trusts both the machine and the key.
+5. Each `sign` on it: the key, the machine, `proved` in green, `not proved` in red, or `declined`, and `counts` when the named view trusts both the machine and the key.
 6. For an accepted claim, `accepted by`, `longest chain`, `contested`, and `depends on`; for a machine, its accepts and rejects.
 7. Its `history`: each action that names it.
 
@@ -111,7 +111,7 @@ Press `[` to read the store as it was one action earlier, and `]` to read it one
 
 ## Writing from the interface
 
-The interface signs each claim and each `sign` that it writes with your key, and asks for no confirmation. The keys `X`, `U`, `I`, `O`, `T`, and `P` change the named view's file in `~/.config/praxis/views/` and write nothing to the store. The keys `X`, `U`, `I`, and `O` act on the focused claims, or on the claim under the cursor when no claim is focused.
+The interface signs each claim and each `sign` that it writes with your key, and asks for no confirmation. The keys `X`, `U`, `I`, `O`, `T`, and `P` change the named view's file in `~/.praxis/views/` and write nothing to the store. The keys `X`, `U`, `I`, and `O` act on the focused claims, or on the claim under the cursor when no claim is focused.
 
 | Key | What the interface writes or does |
 |---|---|
@@ -120,12 +120,12 @@ The interface signs each claim and each `sign` that it writes with your key, and
 | `U` | Restores the claims that the named view sets aside. |
 | `I` | Adds the claims to the named view's goals. |
 | `O` | Removes the claims from the named view's goals. |
-| `A` | Runs `praxis run` on the claim under the cursor: your own machine asks you whether the claim is true. Answer `y` if it is, `n` if it is not, or `Esc` to sign nothing. |
-| `W` | Runs `praxis work` on the claims on screen, in the named view: the machines of the machine order run on the work left among those claims, and each exit 0 or 1 is signed. The trace appears under the right pane. |
+| `A` | Runs `praxis work <claim> -- me` on the claim under the cursor: your own machine asks you whether the claim is true. Answer `y` if it is, `n` if it is not, or `Esc` to sign nothing. |
+| `W` | Runs `praxis work` on the claims on screen, in the named view: each assigned machine runs on each of those claims that it has not run on, and each exit 0, 1, or 77 is signed. The trace appears under the right pane. |
 | `T` | On the machines side, adds the machine under the cursor to the named view's trust, or removes it. |
 | `P` | Adds the machine or the key in a file that you name by its path to the named view's trust. |
 
-[Doing the work](07-working.md) explains `praxis work`, `praxis run`, the goals, and the machine order, and [Corrections](08-revisions.md) explains a correction: a new claim, and the old claim set aside.
+[Doing the work](07-working.md) explains `praxis work`, the goals, and the assigned machines, and [Corrections](08-revisions.md) explains a correction: a new claim, and the old claim set aside.
 
 ## Every key
 
@@ -161,8 +161,8 @@ Press `?` to show the same keys in the same groups on the screen. In a prompt, t
 | write | `U` | restore the focused claims, else this one |
 | write | `I` | add the focused claims, else this one, to the goals |
 | write | `O` | remove the focused claims, else this one, from the goals |
-| write | `A` | prove the claim yourself: praxis run |
-| write | `W` | work: the work left among the claims on screen |
+| write | `A` | prove the claim yourself: praxis work <claim> -- me |
+| write | `W` | work: run the assigned machines on the claims on screen |
 | write | `T` | trust the machine in the named view, or distrust it |
 | write | `P` | trust a machine's or a key's file, by path |
 | screen | `z` | the rendering across the whole width, or beside the detail |

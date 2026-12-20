@@ -13,7 +13,7 @@ The person reads your replies and sees each command that you run, so keep both p
 
 - In a reply, name a claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and a machine by its name, such as `entails`. Leave ids and hashes out of every reply.
 - In a command, name a claim by its number once you know the number. Run each step as one command. Where your shell takes a description of a command, describe what the step does in the person's words, such as "Check whether px-2, px-3, and px-5 can all be true". Write no script file.
-- `praxis work` and `praxis run` print one line for each run on standard output, and each machine's trace, under a line `trace of` and the run, on standard error. Append the traces to a file outside the person's folder, as `praxis work 2>>/tmp/praxis-traces`, and read a trace only where a step asks for a machine's reasons. State the reasons in a sentence of your own.
+- `praxis work` prints one line for each run on standard output, and each machine's trace, under a line `trace of` and the run, on standard error. Append the traces to a file outside the person's folder, as `praxis work 2>>/tmp/praxis-traces`, and read a trace only where a step asks for a machine's reasons. State the reasons in a sentence of your own.
 - Before a step that runs machines, say in one sentence what the step checks. After it, say in one sentence what the step found.
 
 ```mermaid
@@ -43,7 +43,7 @@ The machines are files in the folder `libexec/praxis/` beside the `bin/` folder 
 | `solver` | the same claims, by having a model translate the statements into logic and asking the solver `z3`; its trace lists the statements of `z3`'s unsat core, a set of statements that cannot all be true together |
 | `what-if` | every claim it runs on, reading nothing |
 
-The skill `praxis-work` sets up the named view `what-if`, which trusts the three machines and whose machine order makes `entails` the machine of each claim with premises. `praxis work` runs that order, and `praxis run <claim> <machine>` runs one named machine on one claim.
+The skill `praxis-work` sets up the named view `what-if`, which trusts the three machines and assigns `git-entails` and `entails`, so `praxis work` runs both on each claim that the goals need, and `praxis work <claim> -- <machine>` runs one named machine on one claim.
 
 ## The steps
 
@@ -63,7 +63,7 @@ Run each command of the steps in a shell, in the folder whose store the person u
    ```sh
    praxis claim --premise <proposition 1> --premise <proposition 2> ... --conclusion <document>
    ```
-5. Read the document under a what-if: run the what-if machine on the document's claim with `praxis run <document> <what-if>`. If the skill `praxis-work` has not set up the named view `what-if`, take its steps for the first session now. The named view `what-if` reads the document as accepted, and the person's own named view, which does not trust the what-if machine, reads the document as not accepted.
+5. Read the document under a what-if: run the what-if machine on the document's claim with `praxis work <document> -- <what-if>`. If the skill `praxis-work` has not set up the named view `what-if`, take its steps for the first session now. The named view `what-if` reads the document as accepted, and the person's own named view, which does not trust the what-if machine, reads the document as not accepted.
 6. Make the propositions goals of the named view `what-if`, and run the work there:
    ```sh
    praxis view goal --view what-if <proposition 1> <proposition 2> ...
@@ -98,22 +98,21 @@ The claims that a machine proves are how P joins C, and if a machine proves none
    ids=$(<level> --view what-if 2) && if [ -n "$ids" ]; then praxis view goal --view what-if $ids; fi
    ```
    `level` prints the id of each claim it writes.
-3. Run `praxis work --view what-if 2>>/tmp/praxis-traces` in the background, and read its output when it ends. A NOT of a pair that a machine proves puts both claims in a contradiction in the named view `what-if`. To check such a NOT a second way, run `praxis run <the NOT> <solver> 2>>/tmp/praxis-traces`: if `entails` proves a NOT and `solver` does not, the NOT is contested, a claim with an accept and a reject, and the two machines' traces state each machine's reasons.
+3. Run `praxis work --view what-if 2>>/tmp/praxis-traces` in the background, and read its output when it ends. A NOT of a pair that a machine proves puts both claims in a contradiction in the named view `what-if`. To check such a NOT a second way, run `praxis work <the NOT> -- <solver> 2>>/tmp/praxis-traces`: if `entails` proves a NOT and `solver` does not, the NOT is contested, a claim with an accept and a reject, and the two machines' traces state each machine's reasons.
 
 ## The search
 
 The search is the fast check of the propositions against the store: one NOT over the propositions and the store's claims, two runs when nothing conflicts. A NOT of three or more claims also states what no NOT of two states: claims that cannot all be true though every two of them can. Write one NOT over many claims, and, if a machine proves it, halve its premises until no premise can be left out. The search finds conflicts only, and a machine handed many claims can miss a conflict that it proves in a pair. A NOT proved over many claims would put every one of them in a contradiction, so run the search's NOTs under a key kept for the search, which only the named view `search` trusts. Run under the person's key only the minimal NOT that the search finds, a NOT from which no claim can be left out.
 
-1. If `~/.config/praxis/search-key` is not a file, make the search's key and named view, once for the person's home, beside the person's named views and outside every project folder:
+1. If `~/.ssh/praxis-search` is not a file, make the search's key and named view, once for the person's home, with the person's other keys and outside every project folder:
    ```sh
-   mkdir -p ~/.config/praxis && ssh-keygen -q -t ed25519 -N '' -C 'praxis search' -f ~/.config/praxis/search-key
+   ssh-keygen -q -t ed25519 -N '' -C 'praxis search' -f ~/.ssh/praxis-search
    ```
-   Then ask the person with the tool `trust`: `trust {view: "search", trust: ["<what-if>", "<entails>", "<solver>", "<home>/.config/praxis/search-key.pub"]}`, with `<home>` the person's home folder. The named view trusts the person's key and machine from its start, so it reads the document as the named view `what-if` does, and reads the search's NOTs besides.
+   Then ask the person with the tool `trust`: `trust {view: "search", trust: ["<what-if>", "<entails>", "<solver>", "<home>/.ssh/praxis-search.pub"]}`, with `<home>` the person's home folder. The named view trusts the person's key and machine from its start, so it reads the document as the named view `what-if` does, and reads the search's NOTs besides.
 2. To check a set of claims X, write the NOT of X under the search's key, run both machines on it, and read whether the NOT is accepted in the named view `search`, all in one command:
    ```sh
-   not=$(praxis claim --key ~/.config/praxis/search-key --premise <x1> --premise <x2> ...) && {
-     praxis run --key ~/.config/praxis/search-key "$not" <solver> >/dev/null 2>>/tmp/praxis-traces
-     praxis run --key ~/.config/praxis/search-key "$not" <entails> >/dev/null 2>>/tmp/praxis-traces
+   not=$(praxis claim --key ~/.ssh/praxis-search --premise <x1> --premise <x2> ...) && {
+     praxis work --key ~/.ssh/praxis-search "$not" -- <solver> <entails> >/dev/null 2>>/tmp/praxis-traces
      praxis query --view search "(intersect accepted \"$not\")"
    }
    ```
@@ -129,7 +128,7 @@ The search is the fast check of the propositions against the store: one NOT over
 6. Halve the claims to halve, as the section on halving describes it, into a minimal NOT.
 7. Run both machines on that NOT under the person's key:
    ```sh
-   praxis run <the NOT> <solver> 2>>/tmp/praxis-traces; praxis run <the NOT> <entails> 2>>/tmp/praxis-traces
+   praxis work <the NOT> -- <solver> <entails> 2>>/tmp/praxis-traces
    ```
    Once a machine proves the minimal NOT, its claims are in a contradiction in the named view `what-if`.
 8. To find the next conflict, leave out one claim of that NOT, and go to step 4 with the claims left.

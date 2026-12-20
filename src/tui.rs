@@ -1757,7 +1757,7 @@ const KEYS: &[Binding] = &[
         shift: false,
         label: "A",
         group: "write",
-        help: "prove the claim yourself: praxis run",
+        help: "prove the claim yourself: praxis work <claim> -- me",
         transition: |state| {
             state.live(|state| {
                 state.on(CLAIMS, |state, x| match state.run() {
@@ -1773,7 +1773,7 @@ const KEYS: &[Binding] = &[
         shift: false,
         label: "W",
         group: "write",
-        help: "work: the work left among the claims on screen",
+        help: "work: run the assigned machines on the claims on screen",
         transition: |state| {
             state.live(|state| {
                 match query((state.here.read)(&state.read), &state.here.query.term()).map(
@@ -1952,7 +1952,7 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                                 .join(" ")
                         ),
                         Job::Prove(claim) => {
-                            format!("run {}", crate::label(&state.read.view, claim))
+                            format!("work {} -- me", crate::label(&state.read.view, claim))
                         }
                     }
                 ),

@@ -11,16 +11,16 @@ a view = view(actions, machines, keys, aside)
               └─────────────────────────── every claim and every `sign`, from every agent
 ```
 
-The actions are the entries of the store's log, and every agent reads the same log. The machines, the keys, and the claims set aside are each agent's own choices, and no action records them. A named view, a file outside the store, names those choices together with the agent's goals and machine order. Two agents that make different choices have two views of one log, and neither view changes the log.
+The actions are the entries of the store's log, and every agent reads the same log. The machines, the keys, and the claims set aside are each agent's own choices, and no action records them. A named view, a file outside the store, names those choices together with the agent's goals and assigned machines. Two agents that make different choices have two views of one log, and neither view changes the log.
 
 ## The log
 
 A store contains claims and a log of signed actions, and every claim in the store is written by an action of the log. Every action is signed with the SSH key of the agent that wrote it, and the store checks the signature before it adds the action. No action is edited once added. Each action is one of two types:
 
 - `claim` records a new claim.
-- `sign` records a machine's exit on a claim, `exit 0` or `exit 1`, signed by the agent that ran the machine.
+- `sign` records a machine's exit on a claim, `exit 0`, `exit 1`, or `exit 77`, signed by the agent that ran the machine.
 
-Each action also names its predecessors, the actions that were the latest in the store when the action was written, so an action's id depends on the ids of the actions before it. The store contains no machine, no trace of a run, and no time of writing: a `sign` names a machine by its hash, and the machine's bytes stay in its file, with a copy under `~/.local/share/praxis/machines/` for each machine of a machine order.
+Each action also names its predecessors, the actions that were the latest in the store when the action was written, so an action's id depends on the ids of the actions before it. The store contains no machine, no trace of a run, and no time of writing: a `sign` names a machine by its hash, and the machine's bytes stay in its file, with a copy under `~/.praxis/machines/` for each machine that Praxis has met by its file.
 
 Praxis computes every query, every diff, and every screen of the terminal interface from the set of actions and from the agent's choices.
 
@@ -37,17 +37,17 @@ Each type of action defines relations in a view, and the named view adds sets:
 | Source | Relation or set |
 |---|---|
 | `claim` | The relations `premise` and `conclusion` |
-| `sign` | The relations `accept` and `reject` |
+| `sign` | The relations `accept`, `reject`, and `decline` |
 | The claims set aside | The set `aside` |
 | The goals | The set `goals` |
 
 A `sign` counts in an agent's view when the agent trusts both the machine that the `sign` names and the key that signed it. From the relations and the sets, `view` computes which claims are accepted:
 
-- A `sign` of exit 0 that counts is an `accept`, a member of the relation `accept`, and a `sign` of exit 1 that counts is a `reject`. The code font tells the two relations apart from accepted, the state of a claim.
+- A `sign` of exit 0 that counts is an `accept`, a member of the relation `accept`, a `sign` of exit 1 that counts is a `reject`, and a `sign` of exit 77 that counts is a `decline`, which accepts nothing, rejects nothing, and contests nothing. The code font tells the two relations apart from accepted, the state of a claim.
 - A claim that is not set aside is accepted when it has an `accept`, or when it is the conclusion of an accepted claim whose premises are all accepted.
 - A claim is contested when it has an `accept` and a `reject`.
 
-The states of a ticket tracker map to words like these, which Praxis computes and no agent sets. A ticket is a claim, a blocker is a premise, and the assignee is the claim's machine, the first machine of the machine order that checks the claim. A ticket is work to do while it is in the work left, the claims that the goals need and that are neither accepted nor set aside, and the ticket is done once it is accepted. [The two loops](13-four-loops.md) describes the loop of claiming and the loop of work.
+The states of a ticket tracker map to words like these, which Praxis computes and no agent sets. A ticket is a claim, a blocker is a premise, and the assignees are the assigned machines, each of which runs on the claim once. A ticket is work to do while it is not accepted, and the ticket is done once it is accepted. [The two loops](13-four-loops.md) describes the loop of claiming and the loop of work.
 
 ## Two agents, one log
 
@@ -86,17 +86,17 @@ flowchart LR
 
 Each panel is the same claims in one view, and the diagram is drawn by hand. Green is accepted and gray is not accepted. A rectangle is a claim with a statement, the rounded box px-4 is the claim that px-1 and px-2 imply px-3, the double-sided boxes are machines, and each plain line is a `sign` that counts, labeled with the run's result. In the first agent's view the booking system's machine has not yet run on px-2, so px-2 is work to do and px-3 is not derived. In the named view `what-if`, the what-if machine proves px-1, px-2, and px-4, so px-3 is derived and the whole plan is accepted.
 
-The command line saves each named view in a file of `~/.config/praxis/views/`, with one line for each member of each choice:
+The command line saves each named view in a file of `~/.praxis/views/`, with one line for each member of each choice:
 
 ```text
 machine <the SHA-256 of a machine's bytes>
 key <the SHA-256 of a public key>
 aside <a claim's id>
 goal <a claim's id>
-order <the SHA-256 of a machine's bytes>
+assign <the SHA-256 of a machine's bytes>
 ```
 
-The name is shorthand and nothing else: `view` takes the machines, the keys, and the claims set aside, and never a name, so two named views with the same three choices read the store as one view. The goals and the machine order decide the work, and leave the view unchanged.
+The name is shorthand and nothing else: `view` takes the machines, the keys, and the claims set aside, and never a name, so two named views with the same three choices read the store as one view. The goals and the assigned machines decide the work, and leave the view unchanged.
 
 ## Not in Praxis
 

@@ -34,7 +34,7 @@ fn basis(
 }
 
 fn viewed(store: &Store, shell: &Shell, basis: Basis) -> Result<Read, Box<dyn Error>> {
-    let view = crate::read(store, &basis.at, &basis.trusted)?;
+    let view = crate::read(store, &basis.at, &basis.trusted, crate::own(&shell.person))?;
     let person = shell.person.as_ref().ok().map(|me| me.id.clone());
     let wide = praxis_core::view(
         store,
@@ -45,7 +45,7 @@ fn viewed(store: &Store, shell: &Shell, basis: Basis) -> Result<Read, Box<dyn Er
             .filter(|id| !view.claims.contains_key(*id))
             .chain(&view.machines)
             .chain(&person)
-            .chain(&basis.trusted.order)
+            .chain(&basis.trusted.assigned)
             .cloned()
             .collect(),
         &view.keys,
@@ -122,7 +122,7 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                 texts
                     .iter()
                     .try_fold(crate::Trusted::default(), |named, text| {
-                        crate::member(text, &shell.start)
+                        crate::member(text, &shell.home, &shell.start)
                             .map(|member| crate::joined(&named, &member))
                     })
                     .and_then(|named| {

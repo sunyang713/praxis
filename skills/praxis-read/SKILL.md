@@ -5,7 +5,7 @@ description: Read what a Praxis store contains before answering or writing: what
 
 # Reading a store
 
-A store contains claims, and the person reads them in a view: the store read with the person's choices, which are the machines and the keys that the person trusts and the claims that the person sets aside. A named view is a file that names one such set of choices, with the person's goals and machine order. A claim is accepted in a named view when a machine that the named view trusts proved the claim under a key that the named view trusts, or when the claim is the conclusion of an accepted claim whose premises are all accepted, and the named view does not set the claim aside. Not accepted means that no trusted machine has proved the claim and that the claim is not derived; not accepted never means false. In each answer from the store, name the claim, how the claim reads, and why.
+A store contains claims, and the person reads them in a view: the store read with the person's choices, which are the machines and the keys that the person trusts and the claims that the person sets aside. A named view is a file that names one such set of choices, with the person's goals and assigned machines. A claim is accepted in a named view when a machine that the named view trusts proved the claim under a key that the named view trusts, or when the claim is the conclusion of an accepted claim whose premises are all accepted, and the named view does not set the claim aside. Not accepted means that no trusted machine has proved the claim and that the claim is not derived; not accepted never means false. In each answer from the store, name the claim, how the claim reads, and why.
 
 The MCP server's tool `query` reads the store. `query {q}` takes a query, and `query {id}` takes one claim, by px-N or id, and returns the claim in full: how it reads, what it waits for, its statement, its premises and conclusion, the claims that name it, its provenance, and its history.
 
@@ -15,7 +15,7 @@ The MCP server's tool `query` reads the store. `query {q}` takes a query, and `q
 | What is accepted | `accepted` |
 | What is not yet accepted | `(minus * accepted)` |
 | The goals, and the claims that they need | `goals`, `needed` |
-| The work left: each needed claim that is neither accepted nor set aside | `work-left` |
+| The work left: each needed claim that is not set aside and on which an assigned machine still has to run | `work-left` |
 | What a machine ran on and did not prove | `(intersect (minus * accepted) (image (converse reject) (image reject *)))` |
 | Contested claims: a machine proved the claim and another did not | `contested` |
 | Claims in a contradiction: each a premise of an accepted NOT, a claim with premises and no conclusion, whose premises are all accepted | `contradiction` |

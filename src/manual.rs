@@ -1,4 +1,4 @@
-pub const COMMANDS: [(&str, &str, &str); 16] = [
+pub const COMMANDS: [(&str, &str, &str); 15] = [
     (
         "init",
         "[--store DIR]",
@@ -22,10 +22,12 @@ pub const COMMANDS: [(&str, &str, &str); 16] = [
         "[--store DIR] [--key FILE]",
         "Serves a store to a model's session over the Model Context Protocol, on standard input \
          and standard output. Claude Code or Codex starts this command for a session.\n\n\
-         The session has three tools. The tool query reads the store. The tool mutate writes a \
-         claim, or changes the goals or the machine order of a named view. The tool trust asks \
-         the person whether to change what a named view trusts and sets aside. No tool runs a \
-         machine, so what a session writes through them accepts nothing.",
+         The session has four tools. The tool query reads the store. The tool mutate writes a \
+         claim, or changes the goals or the assigned machines of a named view. The tool work \
+         runs machines on claims and signs each exit, as praxis work does, and for your own \
+         machine asks you in the client's dialog. The tool trust asks the person whether to \
+         change what a named view trusts and sets aside. A sign that the session writes counts \
+         in a named view only when the named view trusts its machine and the session's key.",
     ),
     (
         "wui",
@@ -51,8 +53,9 @@ pub const COMMANDS: [(&str, &str, &str); 16] = [
          that takes text or a query, a row of the machines and the keys, each by the name that \
          the view's file gives it and what it did in the store, with the trust of each, \
          a row of the claims set aside, a row of the goals, and at the bottom a timeline with \
-         one tick for each action, a square for a claim, a disc for a sign of exit 0, and a \
-         cross for a sign of exit 1. Dragging along the timeline redraws the page at each \
+         one tick for each action, a square for a claim and for a sign of exit 77, a disc for a \
+         sign of exit 0, and a cross for a sign of exit 1. Dragging along the timeline redraws \
+         the page at each \
          position, and play, a step, and the arrow keys move along it. A query in the search \
          box marks each position at which its answer is not empty, and lists its answer. A \
          click on a claim puts the focus on it, and the pane at the right says, in the store's \
@@ -64,7 +67,7 @@ pub const COMMANDS: [(&str, &str, &str); 16] = [
          its deduction, and lifting the hood keeps the position, the focus, the trust, and the claims \
          set aside. With --view, the page reads with that view: a NAME is a named view, and a \
          FILE, written with a /, is a file of the lines machine HASH, key ID, aside ID, goal ID, \
-         and order HASH, where a machine's or a key's line may end in its name. One --view applies \
+         and assign HASH, where a machine's or a key's line may end in its name. One --view applies \
          to every store, and one --view for each --store \
          gives each store its own view, the first --view to the first --store. With --site DIR, \
          it serves no address: it writes to DIR the application, the list of the stores, and \
@@ -105,33 +108,6 @@ pub const COMMANDS: [(&str, &str, &str); 16] = [
          praxis claim < statement.txt",
     ),
     (
-        "run",
-        "[--store DIR] [--key FILE] [--view NAME] <claim> [<machine file or hash>]",
-        "Runs one machine on one claim, records an exit of 0 or 1 in a sign action signed with \
-         your key, and prints the run's line: proved, not proved, or no sign.\n\n  \
-         praxis run px-1\n  \
-         praxis run px-1 ./sum\n\n\
-         A machine is any executable. Name it by its file, or by the 64 digits of its hash when \
-         it is your own machine or a machine of a machine order. With no machine named, the \
-         machine is your own, which shows you the claim at the terminal and takes yes or no. \
-         praxis run is the way to run a machine that is in no machine order. It exits 1 when the \
-         run leaves no sign: the machine exited 77, the run failed, or your key has already \
-         signed an exit of the machine on the claim.\n\n\
-         praxis run is the composition of praxis context, the machine, and praxis sign: the \
-         machine reads on its standard input the bytes that praxis context prints, and praxis \
-         sign records the machine's exit of 0 or 1. For a machine file ./sum whose hash is the \
-         64 digits H, these two commands write the same sign as praxis run px-1 ./sum:\n\n  \
-         praxis context px-1 | ./sum\n  \
-         praxis sign px-1 H $?\n\n\
-         praxis run also holds the lease on the claim and the machine while the machine runs, \
-         and ends the machine at the time limit of 90 minutes.\n\n\
-         The machines that Praxis installs are files in libexec/praxis/ beside the bin/ folder \
-         of praxis, the folder that praxis help --machines prints. One of them, smt-decides, \
-         asks no model: it proves a claim with premises \
-         whose statements are SMT-LIB declarations and assertions by computing with z3, which \
-         Praxis links into it, and exits 77 on any other claim.",
-    ),
-    (
         "context",
         "[--store DIR] [--key FILE] [--view NAME] <claim>",
         "Prints the claim's context, the bytes that a machine reads on its standard input when it \
@@ -147,16 +123,19 @@ pub const COMMANDS: [(&str, &str, &str); 16] = [
     ),
     (
         "sign",
-        "[--store DIR] [--key FILE] [--view NAME] <claim> <machine hash> <0|1>",
+        "[--store DIR] [--key FILE] [--view NAME] <claim> <machine hash> <0|1|77>",
         "Writes a sign action signed with your key, which records an exit of a machine on a \
-         claim: 0 when the machine proved the claim, 1 when it did not. It prints the action's \
-         id and runs no machine.\n\n  \
+         claim: 0 when the machine proved the claim, 1 when it did not, and 77 when the claim \
+         is not of a form that the machine checks. It prints the action's id and runs no \
+         machine.\n\n  \
          praxis sign px-1 H 0\n\n\
          Name the machine by the 64 digits of its hash, H above, the SHA-256 of the machine's \
-         file that shasum -a 256 prints. The store refuses a second sign of one machine on one \
-         claim under your key. A sign counts in a named view that trusts both the machine and \
-         your key: a sign of exit 0 that counts is an accept, and one of exit 1 is a reject. \
-         praxis run runs a machine and writes the sign of its exit in one command.",
+         file that shasum -a 256 prints. The store refuses any other exit, and a second sign \
+         of one machine on one claim under your key. A sign counts in a named view that trusts \
+         both the machine and your key: a sign of exit 0 that counts is an accept, one of exit \
+         1 a reject, and one of exit 77 a decline, which accepts nothing, rejects nothing, and \
+         contests nothing. praxis work runs a machine and writes the sign of its exit in one \
+         command.",
     ),
     (
         "query",
@@ -164,34 +143,62 @@ pub const COMMANDS: [(&str, &str, &str); 16] = [
         "Prints the claims and the machines that a query selects, one to a line: a claim as its \
          number in the store, how it reads, and its statement.\n\n  \
          praxis query accepted\n  \
+         praxis query px-3\n  \
          praxis query '(minus * accepted)'\n  \
-         praxis query '(image premise \"px-3\")'\n\n\
-         A query is a name or an s-expression. The names are accepted, contested, \
-         contradiction, aside, goals, needed, and work-left. The second query above selects \
-         the claims that are not accepted, and the third selects the premises of px-3. \
-         SPEC.md \
-         states the grammar under the heading Queries.",
+         praxis query '(image premise px-3)'\n\n\
+         A query is a claim's number or id, a name, or an s-expression. The names of sets are \
+         accepted, contested, contradiction, aside, goals, needed, and work-left, and the names \
+         of relations are premise, conclusion, accept, reject, and decline. The second query \
+         above selects px-3, the third the claims that are not accepted, and the fourth the \
+         premises of px-3. work-left selects the needed claims that the named view does not \
+         set aside and on which an assigned machine still has to run. SPEC.md states the \
+         grammar under the heading Queries.",
     ),
     (
         "work",
-        "[--store DIR] [--key FILE] [--view NAME] [QUERY]",
-        "Runs the loop of work: for each claim that the goals of the named view need and that \
-         is neither accepted nor set aside, it runs the machines of the named view's machine \
-         order on the claim, in order, until one exits with a code other than 77. It records an \
-         exit of 0 or 1 in a sign action signed with your key, reads the store again, and stops \
-         when no such claim is left. It skips a claim whose machine already has a sign that \
-         counts or that your key signed.\n\n\
-         A machine reads the claim's context on its standard input and exits 0 when it proves the \
-         claim, 1 when it does not, and 77 when the claim is not of a form that it checks; any \
-         other exit is a failed run and leaves nothing to sign. praxis work prints a \
-         line for each run on standard output, proved, not proved, or no sign, a line for each \
-         claim that no machine of the order checks, and \
-         \"nothing to work\" when it ran no machine. What the machine wrote to its standard \
-         error, the run's trace, goes to the standard error of praxis work, under a line that \
-         names the run, so praxis work 2>traces keeps each trace in a file. A query narrows the \
-         claims.\n\n\
-         Set the goals with praxis view goal and the machine order with praxis view order. A \
-         machine that asks a person asks at the terminal that praxis work runs in.",
+        "[--store DIR] [--key FILE] [--view NAME] [<query>...] [-- <machine>...]",
+        "Runs machines on claims, and records each exit in a sign action signed with your key. \
+         Each argument before -- is a query, and the claims worked are the answers of all of \
+         them together; with no query, they are the claims that the goals of the named view \
+         need. Each argument after -- is a machine: a file's path, the 64 digits of a hash, or \
+         me, your own machine, which shows you the claim at the terminal and takes yes or no. \
+         With no machine named, the machines are the assigned machines of the named view, and \
+         a named view with no assigned machine uses the machines solver, git-entails, and \
+         entails that Praxis installs.\n\n  \
+         praxis work\n  \
+         praxis work px-1 -- ./sum\n  \
+         praxis work px-1 -- me\n\n\
+         For each claim worked that the named view does not set aside, and each machine that \
+         has no sign on the claim that counts in the named view or that your key signed, praxis \
+         work runs the machine on the claim. It records an exit of 0, 1, or 77 in a sign. Any \
+         other exit, a signal, or the time limit of 90 minutes is a failed run, which records \
+         nothing, and praxis work does not run it again. It then reads the store again, and \
+         ends when no run is left. A claim that is accepted is still worked, so each machine \
+         runs on it once, and praxis work run again at once runs no machine. A machine named \
+         after -- need not be assigned or trusted, and the line of a run whose sign does not \
+         count in the named view says so.\n\n\
+         A machine reads the claim's context on its standard input and exits 0 when it proves \
+         the claim, 1 when it does not, and 77 when the claim is not of a form that it checks. \
+         praxis work prints a line for each run on standard output, proved, not proved, \
+         declined, or no sign, and \"nothing to work\" when it ran no machine. What the machine \
+         wrote to its standard error, the run's trace, goes to the standard error of praxis \
+         work, under a line that names the run, so praxis work 2>traces keeps each trace in a \
+         file. praxis work holds the lease on the claim and the machine while the machine \
+         runs.\n\n\
+         The first time praxis meets a machine by its file, it copies the file's bytes to \
+         ~/.praxis/machines/, in a read-only file named by the machine's hash, and each run \
+         executes that file after checking that its bytes have that hash. praxis work px-1 -- \
+         ./sum is the composition of praxis context, the machine, and praxis sign: for a \
+         machine file ./sum whose hash is the 64 digits H, these two commands write the same \
+         sign:\n\n  \
+         praxis context px-1 | ./sum\n  \
+         praxis sign px-1 H $?\n\n\
+         Assign machines with praxis view assign, and set the goals with praxis view goal. The \
+         machines that Praxis installs are files in libexec/praxis/ beside the bin/ folder of \
+         praxis, the folder that praxis help --machines prints. One of them, smt-decides, asks \
+         no model: it proves a claim with premises whose statements are SMT-LIB declarations \
+         and assertions by computing with z3, which Praxis links into it, and exits 77 on any \
+         other claim.",
     ),
     (
         "diff",
@@ -223,11 +230,11 @@ pub const COMMANDS: [(&str, &str, &str); 16] = [
          interface shows the name in place of the hash. No view reads a name, so a name \
          changes nothing that is accepted.\n\n\
          A named view is a file of yours that names four choices: the machines and the keys \
-         that you trust, the claims that you set aside, your goals, and your machine order. A \
-         sign counts in it when you trust both the machine that the sign names and the key that \
-         signed it: a sign of exit 0 that counts is an accept, and one of exit 1 is a reject. A \
-         named view is outside every store, so another agent that reads the same store can \
-         trust other machines and read the store otherwise.",
+         that you trust, the claims that you set aside, your goals, and your assigned machines. \
+         A sign counts in it when you trust both the machine that the sign names and the key \
+         that signed it: a sign of exit 0 that counts is an accept, one of exit 1 a reject, and \
+         one of exit 77 a decline. A named view is outside every store, so another agent that \
+         reads the same store can trust other machines and read the store otherwise.",
     ),
     (
         "view aside",
@@ -248,34 +255,40 @@ pub const COMMANDS: [(&str, &str, &str); 16] = [
          prints the named view's lines. With --remove it removes them.\n\n  \
          praxis view goal px-3\n\n\
          The goals need each goal and, for each statement needed, every claim that concludes \
-         the statement, with that claim's premises. praxis work runs machines on the needed \
-         claims that are neither accepted nor set aside, and praxis query work-left lists them.",
+         the statement, with that claim's premises. praxis work runs the assigned machines on \
+         the needed claims that are not set aside, and praxis query work-left lists the needed \
+         claims on which an assigned machine still has to run.",
     ),
     (
-        "view order",
-        "[--key FILE] [--view NAME] [--remove] [<machine file or hash>...]",
-        "Sets the machine order of a named view to the machines named, the most exact first, \
-         and prints the named view's lines. praxis work runs the machines of the order on a \
-         claim, in order, until one exits with a code other than 77, and that machine is the \
-         claim's machine.\n\n  \
-         praxis view order ./sum\n\n\
-         The command keeps the bytes of each machine under ~/.local/share/praxis/machines/, by \
-         hash, where praxis work finds them. With no machine named it changes nothing, and with \
-         --remove and no machine it empties the order. A named view with an empty order uses the \
-         machines solver, git-entails, and entails of libexec/praxis/ beside the bin/ folder of \
-         praxis. An exit of a machine in the order counts only once you trust the machine: \
-         praxis view trust adds it to the named view.",
+        "view assign",
+        "[--key FILE] [--view NAME] [--remove] <machine file, machine hash, or me>...",
+        "Adds machines to the assigned machines of a named view, the machines that praxis work \
+         runs on each claim that the goals need, and prints the named view's lines. With \
+         --remove it removes them.\n\n  \
+         praxis view assign ./sum\n  \
+         praxis view assign me\n  \
+         praxis view assign --remove ./sum\n\n\
+         Name a machine by its file, by the 64 digits of its hash, or as me, your own machine. \
+         The command copies the bytes of a machine named by its file to ~/.praxis/machines/, in \
+         a read-only file named by the machine's hash, where praxis work finds them. praxis \
+         work runs every assigned machine on each claim, so two assigned machines that the \
+         named view trusts and that exit 0 and 1 on one claim leave it contested. A named view \
+         with no assigned machine uses the machines solver, git-entails, and entails of \
+         libexec/praxis/ beside the bin/ folder of praxis. Assigning a machine does not trust \
+         it: an exit of an assigned machine counts only once praxis view trust adds the machine \
+         to the named view.",
     ),
     (
         "help",
         "[<command> | --roff | --machines]",
         "Prints the usage of every command, or one command's description, or with view the \
-         descriptions of view trust, view aside, view goal, and view order. With --roff it prints \
+         descriptions of view trust, view aside, view goal, and view assign. With --roff it prints \
          the manual page, which an install puts where man praxis finds it. With --machines it \
          prints the folder of the machines and the strategy programs that Praxis installs: \
          libexec/praxis/ beside the bin/ folder of the file that praxis is, once each symbolic \
-         link to it is followed. praxis work takes the machines of an empty machine order from \
-         that folder. The option --help after any command prints the usage and writes nothing.",
+         link to it is followed. praxis work takes the machines of a named view with no \
+         assigned machine from that folder. The option --help after any command prints the \
+         usage and writes nothing.",
     ),
 ];
 
@@ -291,8 +304,8 @@ pub const OPTIONS: [(&str, &str); 4] = [
     (
         "--view NAME",
         "The command reads with the choices of the named view NAME, a file of \
-         ~/.config/praxis/views/: the machines and the keys that it trusts, the claims that it \
-         sets aside, its goals, and its machine order. Without this option the named view is \
+         ~/.praxis/views/: the machines and the keys that it trusts, the claims that it sets \
+         aside, its goals, and its assigned machines. Without this option the named view is \
          default. A named view with no file trusts your key and your own machine.",
     ),
     (
@@ -376,11 +389,11 @@ pub fn page() -> String {
         format!(".SH SYNOPSIS\n.nf\n{}.fi\n", roff(&synopsis)),
         ".SH DESCRIPTION\n".to_owned(),
         roff(
-            "Praxis records claims, runs machines on them when you run praxis work or praxis \
-             run, and computes \
+            "Praxis records claims, runs machines on them when you run praxis work, and computes \
              which claims are accepted. A claim is a statement, or premises that imply a conclusion, or \
              premises that are not all true. A machine is any executable that exits 0 when it \
-             proves a claim and 1 when it does not. A claim is accepted when a machine you trust \
+             proves a claim, 1 when it does not, and 77 when the claim is not of a form that it \
+             checks. A claim is accepted when a machine you trust \
              proved it under a key you trust, or when it is derived from accepted claims. A claim \
              that is not accepted is work to do.\n\n\
              A store contains claims and a log of signed actions, and \
@@ -389,26 +402,26 @@ pub fn page() -> String {
              the agent's choices, which a named view names: the machines and the keys that the \
              agent trusts, and the claims that the agent sets aside.\n\n\
              The command init makes a store. The command claim writes a claim to the log. The \
-             commands work and run run machines and record their exits in sign actions. The \
-             command context prints a claim's context, the bytes that a machine reads, and the \
-             command sign records an exit of a machine without running it, so run is context, a \
-             machine, and sign in one command. The commands query, diff, and tui read. The \
-             commands view trust, view aside, view goal, and view order change a named view. The \
-             command mcp serves a store to a model's session.",
+             command work runs machines and records their exits in sign actions. The command \
+             context prints a claim's context, the bytes that a machine reads, and the command \
+             sign records an exit of a machine without running it, so a run of work is context, \
+             a machine, and sign in one command. The commands query, diff, and tui read. The \
+             commands view trust, view aside, view goal, and view assign change a named view. \
+             The command mcp serves a store to a model's session.",
         ),
         format!(".SH COMMANDS\n{commands}"),
         format!(".SH OPTIONS\n{options}"),
         ".SH FILES\n".to_owned(),
         roff(
             ".praxis/praxis.db contains a store: its claims and its log of signed actions.\n\n\
-             ~/.config/praxis/views/ contains one file for each named view, with a line for each \
-             machine and each key that it trusts, with its name, each claim that it sets aside, each \
-             goal, and \
-             each machine of its machine order. A named view with no file there trusts your key \
-             and your own machine, and the commands view trust, view aside, view goal, and view \
-             order write the named view's file.\n\n\
-             ~/.local/share/praxis/machines/ contains the bytes of each machine that praxis view order \
-             put in a machine order, each in a file named by the machine's hash.\n\n\
+             ~/.praxis/views/ contains one file for each named view, with a line for each \
+             machine and each key that it trusts, with its name, each claim that it sets aside, \
+             each goal, and each assigned machine. A named view with no file there trusts your \
+             key and your own machine, and the commands view trust, view aside, view goal, and \
+             view assign write the named view's file.\n\n\
+             ~/.praxis/machines/ contains the bytes of each machine that praxis has met by its \
+             file, each in a read-only file named by the machine's hash, which praxis work \
+             runs.\n\n\
              ~/.ssh contains the key that Praxis signs with. Praxis runs ssh-keygen to sign and \
              asks for no passphrase, so Praxis signs with a key that has a passphrase only while \
              ssh-agent holds the key: add the key with ssh-add.",

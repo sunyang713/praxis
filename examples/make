@@ -141,7 +141,7 @@ ran() {
   shift 2
   "$praxis" view trust --view "$view" "$machine"
   for claim in "$@"; do
-    "$praxis" run --store "$store" --key "$key" --view "$view" "$claim" "$machine"
+    "$praxis" work --store "$store" --key "$key" --view "$view" "$claim" -- "$machine"
   done
 }
 
@@ -156,7 +156,7 @@ solved() {
     failed "the strategy $1 ended without its goal"
     [ -n "$claims" ]; do
     while IFS= read -r claim; do
-      "$praxis" run --store "$store" --key "$key" --view "$view" "$claim" "$machine" </dev/null
+      "$praxis" work --store "$store" --key "$key" --view "$view" "$claim" -- "$machine" </dev/null
     done <<EOF
 $claims
 EOF

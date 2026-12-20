@@ -236,7 +236,7 @@ fn a_claim_whose_premise_or_conclusion_has_premises_is_refused() {
 #[test]
 fn a_named_view_is_read_from_its_file_in_the_views_folder_and_its_change_is_written_there() {
     let dir = scratch("praxis-views-folder");
-    let views = dir.join(".config/praxis/views");
+    let views = dir.join(".praxis/views");
     std::fs::create_dir_all(&views).unwrap();
     let (kept, added) = ("a".repeat(64), "b".repeat(64));
     std::fs::write(views.join("old"), format!("machine {kept}\n")).unwrap();
@@ -257,7 +257,7 @@ fn a_named_view_is_read_from_its_file_in_the_views_folder_and_its_change_is_writ
 #[test]
 fn praxis_trust_name_writes_a_name_on_the_line_and_each_later_change_keeps_it() {
     let dir = scratch("praxis-views-names");
-    let views = dir.join(".config/praxis/views");
+    let views = dir.join(".praxis/views");
     std::fs::create_dir_all(&views).unwrap();
     std::fs::write(views.join("named"), "").unwrap();
     let (solver, other) = ("a".repeat(64), "b".repeat(64));
@@ -308,7 +308,7 @@ fn praxis_trust_name_writes_a_name_on_the_line_and_each_later_change_keeps_it() 
 #[test]
 fn view_trust_remove_takes_out_what_view_trust_added() {
     let dir = scratch("praxis-view-trust-remove");
-    let views = dir.join(".config/praxis/views");
+    let views = dir.join(".praxis/views");
     std::fs::create_dir_all(&views).unwrap();
     let (kept, machine, key) = ("a".repeat(64), "b".repeat(64), "c".repeat(64));
     std::fs::write(views.join("trial"), format!("machine {kept}\n")).unwrap();
@@ -352,8 +352,10 @@ fn each_removed_command_exits_1_with_the_usage_and_help_view_prints_the_four() {
         &["aside", "px-1"],
         &["goal", "px-1"],
         &["order", machine.as_str()],
+        &["run", "px-1"],
         &["view"],
         &["view", "distrust", machine.as_str()],
+        &["view", "order", machine.as_str()],
     ]
     .iter()
     .for_each(|args| {
@@ -363,7 +365,12 @@ fn each_removed_command_exits_1_with_the_usage_and_help_view_prints_the_four() {
             "praxis {args:?}"
         );
     });
-    assert!(!dir.join(".config").exists(), "no named view was written");
+    assert!(!dir.join(".praxis").exists(), "no named view was written");
+    assert_eq!(
+        praxis(&dir, &dir, &["view", "--help"]),
+        (Some(0), usage.clone(), String::new()),
+        "praxis view --help prints the usage"
+    );
     let (code, described, err) = praxis(&dir, &dir, &["help", "view"]);
     assert!(
         code == Some(0)
@@ -372,7 +379,7 @@ fn each_removed_command_exits_1_with_the_usage_and_help_view_prints_the_four() {
                 .lines()
                 .filter_map(|line| line.strip_prefix("usage: praxis view "))
                 .filter_map(|rest| rest.split(' ').next())
-                .eq(["trust", "aside", "goal", "order"]),
+                .eq(["trust", "aside", "goal", "assign"]),
         "{code:?} {described:?} {err:?}"
     );
 }

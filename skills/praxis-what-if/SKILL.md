@@ -20,7 +20,7 @@ The person reads your replies and sees each command that you run, so keep both p
 ## A what-if on a claim
 
 1. If the claim is not in the store, write it: `praxis claim "<statement>"`.
-2. Run the what-if machine on the claim: `praxis run <claim> <what-if>`. The command signs the exit with the person's key, and the `sign` counts only in a named view that trusts the what-if machine.
+2. Run the what-if machine on the claim: `praxis work <claim> -- <what-if>`. The command signs the exit with the person's key, and the `sign` counts only in a named view that trusts the what-if machine.
 3. If the named view `what-if` does not trust the what-if machine and each machine that the person's own named view trusts, ask the person with the Praxis tool `trust`, which changes the named view only when the person accepts: `trust {view: "what-if", trust: ["<what-if>", <each machine of the person's named view>]}`.
 4. Write the claims that state what the claim would imply or conflict with, as the skill `praxis-write` describes them, make them goals of the named view `what-if` with `praxis view goal --view what-if <claim>...`, and run the work there: `praxis work --view what-if 2>>/tmp/praxis-traces`.
 5. Read what the what-if makes worse: `praxis diff --with what-if`. Each claim newly in a contradiction is printed with the NOT, its cause, and its provenance down to the claim that the what-if machine proved.
@@ -30,10 +30,10 @@ The person reads your replies and sees each command that you run, so keep both p
 A correction is a new claim and the setting aside of the old one, and a named view's claims set aside are the person's to change. To read what a correction would cost, make it in a second named view:
 
 1. Write the new claim, and each claim with premises that named the old claim again with the new claim in its place.
-2. Run the what-if machine on the new claim: `praxis run <new claim> <what-if>`.
+2. Run the what-if machine on the new claim: `praxis work <new claim> -- <what-if>`.
 3. Ask the person to set the old claim aside in the named view `what-if`, with the tool `trust`: `trust {view: "what-if", aside: ["<old claim>"]}`.
 4. Run `praxis work --view what-if 2>>/tmp/praxis-traces`, then `praxis diff --with what-if`, which prints each claim that is no longer accepted with the old claim set aside, and each claim newly in a contradiction.
 
 ## What a what-if leaves
 
-Each `sign` that `praxis work --view what-if` writes for a machine other than the what-if machine names its exact claim, and counts in any named view that trusts that machine and the key that signed the `sign`. When a machine that the person's own named view trusts later proves the claim, only the work that makes claims so is left. Report to the person what is derived from the what-if and each contradiction that the what-if leads to, each claim by its number and its words, as accepted under the what-if and not accepted in the person's own named view.
+Each `sign` that `praxis work --view what-if` writes for a machine other than the what-if machine names its exact claim, and counts in any named view that trusts that machine and the key that signed the `sign`. When a machine that the person's own named view trusts later proves the claim, the person's own named view accepts the claim, and each `sign` of the what-if's work already counts there. Report to the person what is derived from the what-if and each contradiction that the what-if leads to, each claim by its number and its words, as accepted under the what-if and not accepted in the person's own named view.

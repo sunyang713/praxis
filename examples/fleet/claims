@@ -593,5 +593,5 @@ name machines/ledger the depot's ledger
 name machines/orders the order book
 name machines/telemetry the vans' telemetry
 name machines/radio the drivers' radio log
-name machines/dispatcher the dispatcher
+name machines/dispatcher the dispatch log
 name smt-decides the z3 solver

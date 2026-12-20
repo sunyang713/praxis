@@ -12,14 +12,17 @@ fn main() -> ExitCode {
         ("wui", praxis::wui::main),
         ("claim", |args| cli::main("claim", args)),
         ("query", |args| cli::main("query", args)),
-        ("run", |args| cli::main("run", args)),
         ("work", |args| cli::main("work", args)),
         ("diff", |args| cli::main("diff", args)),
         ("context", |args| cli::main("context", args)),
         ("sign", |args| cli::main("sign", args)),
         ("view", |args| match args.split_first() {
-            Some((word, rest)) if ["trust", "aside", "goal", "order"].contains(&word.as_str()) => {
+            Some((word, rest)) if ["trust", "aside", "goal", "assign"].contains(&word.as_str()) => {
                 cli::main(&format!("view {word}"), rest)
+            }
+            Some((word, _)) if ["--help", "-h"].contains(&word.as_str()) => {
+                print!("{}", manual::usage());
+                ExitCode::SUCCESS
             }
             _ => {
                 eprint!("{}", manual::usage());

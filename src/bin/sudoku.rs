@@ -119,7 +119,12 @@ fn turn(
         || discover(start, home).to_owned(),
         |dir| start.join(dir),
     ))?;
-    let read = praxis_kit::relations(praxis::read(&store, &last(&store)?, &trusted)?);
+    let read = praxis_kit::relations(praxis::read(
+        &store,
+        &last(&store)?,
+        &trusted,
+        praxis::own(&me),
+    )?);
     let accepted = read.sets.get("accepted").cloned().unwrap_or_default();
     let goals = numbered(&read, trusted.goals.iter().cloned());
     let waiting: Vec<&String> = goals

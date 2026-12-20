@@ -339,6 +339,7 @@ fn vouched(world: &World, read: &Read, sign: &Signed<'_>) -> Item {
     let (class, mark, verb) = match sign.exit {
         Exit::Proved => ("proved", "✓", "proved"),
         Exit::NotProved => ("not-proved", "✗", "not proved"),
+        Exit::Declined => ("declined", "–", "declined"),
     };
     let doubt = match (
         read.view.machines.contains(sign.machine),
@@ -683,6 +684,7 @@ fn pane(
                     let (class, mark) = match sign.exit {
                         Exit::Proved => ("proved", "✓"),
                         Exit::NotProved => ("not-proved", "✗"),
+                        Exit::Declined => ("declined", "–"),
                     };
                     item(
                         "p",
@@ -965,6 +967,7 @@ pub fn scene(
                 match exit {
                     Exit::Proved => "proved",
                     Exit::NotProved => "did not prove",
+                    Exit::Declined => "declined",
                 },
                 world.called(Kind::Key, &action.key),
                 world.said(claim)
@@ -984,16 +987,20 @@ pub fn scene(
     let ticks = ordered.iter().enumerate().map(|(index, action)| {
         let classes = [
             Some("tick"),
-            Some(match &action.r#type {
-                Type::Claim { .. } => "claim",
+            match &action.r#type {
+                Type::Claim { .. } => Some("claim"),
                 Type::Sign {
                     exit: Exit::Proved, ..
-                } => "proved",
+                } => Some("proved"),
                 Type::Sign {
                     exit: Exit::NotProved,
                     ..
-                } => "not-proved",
-            }),
+                } => Some("not-proved"),
+                Type::Sign {
+                    exit: Exit::Declined,
+                    ..
+                } => None,
+            },
             (index < basis.count).then_some("past"),
             (index + 1 == basis.count).then_some("now"),
             hits.get(index).copied().unwrap_or(false).then_some("hit"),

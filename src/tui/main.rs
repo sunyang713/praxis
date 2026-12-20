@@ -52,7 +52,7 @@ fn work(
     (unsafe { libc::fcntl(master.as_raw_fd(), libc::F_SETFD, libc::FD_CLOEXEC) } != -1)
         .then_some(())
         .ok_or_else(io::Error::last_os_error)?;
-    let (verb, named) = match job {
+    let (verb, named, machines) = match job {
         Job::Work(claims) => (
             "work",
             claims
@@ -60,8 +60,9 @@ fn work(
                 .map(|claim| format!("\"{claim}\""))
                 .reduce(|union, claim| format!("(union {union} {claim})"))
                 .unwrap_or_default(),
+            Vec::new(),
         ),
-        Job::Prove(claim) => ("run", claim.clone()),
+        Job::Prove(claim) => ("work", claim.clone(), vec!["--", crate::ME]),
     };
     let mut child = unsafe {
         Command::new(&shell.praxis)
@@ -72,6 +73,7 @@ fn work(
                 |me| vec!["--key".to_owned(), me.file.display().to_string()],
             ))
             .args(["--view", named_view, &named])
+            .args(&machines)
             .current_dir(&shell.start)
             .env("HOME", &shell.home)
             .stdin(slave.try_clone()?)

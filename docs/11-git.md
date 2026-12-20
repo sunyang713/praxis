@@ -88,17 +88,17 @@ The machine runs Claude Code's `claude` from `PATH`, so install Claude Code and 
 
 ## Setting up a repository
 
-Create `commit-machine` as the section on the commit's machine shows, then trust it and `git-entails`, put both in your machine order, and copy the hook into the repository. Run these commands in the repository, with the store's directory in place of `<store>`:
+Create `commit-machine` as the section on the commit's machine shows, then trust it and `git-entails`, assign both, and copy the hook into the repository. Run these commands in the repository, with the store's directory in place of `<store>`:
 
 ```sh
 praxis view trust commit-machine $PREFIX/libexec/praxis/git-entails
-praxis view order commit-machine $PREFIX/libexec/praxis/git-entails
+praxis view assign commit-machine $PREFIX/libexec/praxis/git-entails
 git config praxis.store <store>
 git config praxis.branch master
 cp $PREFIX/share/praxis/git/reference-transaction "$(git rev-parse --git-common-dir)/hooks/reference-transaction"
 ```
 
-`praxis view trust` adds both machines to the named view `default`. `praxis view order` replaces the named view's machine order, so name in it every machine that you want the loop of work to run, such as `$PREFIX/libexec/praxis/entails` after these two. Each machine of the order exits 77 on a claim that is not of its form, so the commit's machine runs on the commits and `git-entails` on the claims about the code. An install puts the hook file at `$PREFIX/share/praxis/git/reference-transaction`, a copy of [`machines/git/reference-transaction`](../machines/git/reference-transaction). Git runs the hook only when the file is executable. The installed file is executable, and `cp` copies the file with its mode.
+`praxis view trust` adds both machines to the named view `default`. `praxis view assign` adds both to the named view's assigned machines, which `praxis work` runs on each claim that the goals need. Each exits 77 on a claim that is not of its form, a decline that accepts nothing, so the commit's machine proves the commits and `git-entails` the claims about the code. An install puts the hook file at `$PREFIX/share/praxis/git/reference-transaction`, a copy of [`machines/git/reference-transaction`](../machines/git/reference-transaction). Git runs the hook only when the file is executable. The installed file is executable, and `cp` copies the file with its mode.
 
 | Setting | Value | Without it |
 |---|---|---|
@@ -123,17 +123,18 @@ praxis view goal --store <store> <the claim about the code>
 praxis work --store <store>
 ```
 
-The first command prints the id of the commit's claim, the second and the third each print the id of the claim that they write, and each later command takes a claim by its number or its id. The goal needs the claim with premises and its premise, the commit's claim, so `praxis work` runs the commit's machine on the commit and `git-entails` on the claim with premises. The claim about the code is a statement that no machine of the order checks, so `praxis work` prints a line that says so, and the claim is accepted once it is derived.
+The first command prints the id of the commit's claim, the second and the third each print the id of the claim that they write, and each later command takes a claim by its number or its id. The goal needs the claim with premises and its premise, the commit's claim, so `praxis work` runs both machines on each of the three claims: the commit's machine proves the commit, `git-entails` the claim with premises, and both decline the claim about the code, a statement, which is accepted once it is derived.
 
 After the branch moves to a later commit, the claim about the earlier commit stays true and accepted. To check the same property of the later commit, write the claim again with the later commit in its words and as its premise, make it a goal, and take the earlier claim out of the goals with `praxis view goal --remove`. [Corrections](08-revisions.md#what-stays) states why both claims stay in the store.
 
 ## After an upgrade of Praxis
 
-`commit-machine` is a file made from the installed `git-commit`, and `praxis view order` keeps the bytes of each machine of the order, so an upgrade changes neither, and `praxis work` runs the earlier machines until you set the order again. To run a later release's machines, create `commit-machine` again, then trust it and the new `git-entails`, and set the order again:
+`commit-machine` is a file made from the installed `git-commit`, and Praxis keeps the bytes of each assigned machine in `~/.praxis/machines/`, so an upgrade changes neither, and `praxis work` runs the earlier machines until you assign the new ones. To run a later release's machines, create `commit-machine` again, then trust and assign it and the new `git-entails`, and remove the earlier two:
 
 ```sh
 praxis view trust commit-machine $PREFIX/libexec/praxis/git-entails
-praxis view order commit-machine $PREFIX/libexec/praxis/git-entails
+praxis view assign commit-machine $PREFIX/libexec/praxis/git-entails
+praxis view assign --remove <the earlier two machines' hashes>
 ```
 
 [A changed machine](05-machines.md#a-changed-machine) shows which `sign` actions then count in each named view.

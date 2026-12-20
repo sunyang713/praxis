@@ -117,7 +117,7 @@ fn the_hook_writes_the_commit_at_a_branchs_new_tip_as_a_claim() {
             .env("HOME", &home),
         b"",
     );
-    praxis(&["run", &first, machine.to_str().unwrap()], b"");
+    praxis(&["work", &first, "--", machine.to_str().unwrap()], b"");
     git(&["config", "praxis.store", store.to_str().unwrap()]);
     git(&["config", "praxis.branch", "master"]);
     git(&["config", "core.hooksPath", hooks.to_str().unwrap()]);
@@ -129,7 +129,7 @@ fn the_hook_writes_the_commit_at_a_branchs_new_tip_as_a_claim() {
         "the hook wrote the new tip's commit, which waits for its machine: {}",
         read("*")
     );
-    praxis(&["run", &second, machine.to_str().unwrap()], b"");
+    praxis(&["work", &second, "--", machine.to_str().unwrap()], b"");
     assert_eq!(
         read("accepted").lines().count(),
         2,

@@ -170,6 +170,7 @@ pub fn draw(context: &Context<'_>) -> Result<Item, String> {
                     let (class, mark, verb) = match exit {
                         Exit::Proved => ("proved", "✓", "proved it"),
                         Exit::NotProved => ("not-proved", "✗", "did not prove it"),
+                        Exit::Declined => ("declined", "–", "declined it"),
                     };
                     let (by, under) = (
                         (context.named)(Kind::Machine, machine),

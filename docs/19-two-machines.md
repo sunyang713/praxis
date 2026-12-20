@@ -34,7 +34,7 @@ List the contested claims in the named view `what-if`:
 praxis query --view what-if contested
 ```
 
-A contested NOT is accepted, because a trusted machine proved it, so its premises are in a contradiction once they are all accepted. SPEC says "Two counting `sign` actions on a claim, one of exit 0 and one of exit 1, make it contested, and nothing resolves it." Read the traces of the two runs, which `praxis work` and `praxis run` print on their standard error: each trace contains the model's reasons for its machine's exit. Then set a premise or the NOT aside, as [Giving up a claim](18-giving-up-a-claim.md) describes, or stop trusting one of the two machines in your named view.
+A contested NOT is accepted, because a trusted machine proved it, so its premises are in a contradiction once they are all accepted. SPEC says "Two counting `sign` actions on a claim, one of exit 0 and one of exit 1, make it contested, and nothing resolves it." Read the traces of the two runs, which `praxis work` prints on its standard error: each trace contains the model's reasons for its machine's exit. Then set a premise or the NOT aside, as [Giving up a claim](18-giving-up-a-claim.md) describes, or stop trusting one of the two machines in your named view.
 
 ## Where they disagreed
 
@@ -46,15 +46,15 @@ A page that states a rule in one place and the conditions under which it does no
 
 ## Comparing a machine with another
 
-Compare two machines on the claims that the first ran on: trust both in one named view, run the second machine on each of those claims with `praxis run`, and list the contested claims there:
+Compare two machines on the claims that the first ran on: trust both in one named view, run the second machine on each of those claims with `praxis work`, and list the contested claims there:
 
 ```sh
 praxis view trust --view compare <first machine> <second machine>
-praxis run --view compare <claim> <second machine>
+praxis work --view compare <claim> -- <second machine>
 praxis query --view compare contested
 ```
 
-`praxis run` runs the second machine on a claim that is already accepted, where `praxis work` runs only on the work left, the needed claims that are neither accepted nor set aside. A changed machine is a different machine, since a machine is identified by the hash of its bytes, so [Machines](05-machines.md) compares a changed machine with the earlier one the same way.
+`praxis work` runs the second machine on a claim that is already accepted, since a claim that one machine proved still needs a run of each other machine named. A changed machine is a different machine, since a machine is identified by the hash of its bytes, so [Machines](05-machines.md) compares a changed machine with the earlier one the same way.
 
 A build of `entails` that asks Claude Opus in place of Claude Haiku, with the same prompt and the same effort, ran this way on 113 claims of the run and returned the same exit as the Haiku build on 112. The one claim on which the two builds differed is the NOT of "Acme's release train has three stages" and "Acme's deploys move through four stages". The Opus build did not prove it, because Opus read the release train and the deploys as two pipelines, which the words never state to be one.
 

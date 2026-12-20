@@ -1,6 +1,6 @@
 # Installing
 
-Homebrew or `make install` builds Praxis from source. An install writes files under one directory, `$PREFIX`, and leaves every store and every named view as it was. A store is a folder `.praxis` that contains claims and a log of the actions written to the store, and a named view is a file outside every store that names your choices: the machines and the keys that you trust, the claims that you set aside, your goals, and your machine order.
+Homebrew or `make install` builds Praxis from source. An install writes files under one directory, `$PREFIX`, and leaves every store and every named view as it was. A store is a folder `.praxis` that contains claims and a log of the actions written to the store, and a named view is a file outside every store that names your choices: the machines and the keys that you trust, the claims that you set aside, your goals, and your assigned machines.
 
 ## Homebrew
 
@@ -51,13 +51,13 @@ flowchart LR
   claude[/"claude"/]
   you -->|runs| praxis
   session -->|runs| praxis
-  praxis -->|praxis work and praxis run run| machines
+  praxis -->|praxis work runs| machines
   git -->|runs a copy in a repository's hooks/| hook
   hook -->|runs praxis claim| praxis
   machines -->|entails, git-entails, oracle, and solver run| claude
 ```
 
-The diagram shows the files that an install writes under `$PREFIX` and what runs each of them, drawn by hand: you and a model's session run the command, `praxis work` and `praxis run` run the machines, and git runs its copy of the hook, which writes each new commit at a branch's tip as a claim through the command. Each circle is an agent, each parallelogram is a file, a folder, or a program outside the graph, named in its label, and each labeled arrow names what runs what.
+The diagram shows the files that an install writes under `$PREFIX` and what runs each of them, drawn by hand: you and a model's session run the command, `praxis work` runs the machines, and git runs its copy of the hook, which writes each new commit at a branch's tip as a claim through the command. Each circle is an agent, each parallelogram is a file, a folder, or a program outside the graph, named in its label, and each labeled arrow names what runs what.
 
 ## Upgrading
 
@@ -65,7 +65,7 @@ Before you upgrade, print the hash of each installed machine with `shasum -a 256
 
 A store is a SQLite database, and each version of Praxis creates the database's tables with one fixed layout. When an upgrade changes those tables, the new version refuses a store that an earlier version made: the command stops before it reads or writes the store, and prints the store's folder and the step to take. Move that folder aside, as with `mv ~/.praxis ~/.praxis.old`, and the next command makes a new store there. Praxis converts no store from one version's tables to another's.
 
-A file whose bytes the upgrade changed is a new machine, with a new hash. Each `sign` of the earlier machine stays in the log, names the earlier machine, and still counts in each named view that trusts the earlier machine. The new machine's `sign` actions count only in a named view that trusts the new machine, so trust each new file with `praxis view trust`. A machine order names its machines by hash, and `praxis view order` keeps their bytes, so `praxis work` runs the earlier machines of an order until you set the order again with `praxis view order`. A named view with no machine order runs the installed files of `solver`, `git-entails`, and `entails`, so it runs the new files at once. [A changed machine](05-machines.md#a-changed-machine) shows which `sign` actions count in each case.
+A file whose bytes the upgrade changed is a new machine, with a new hash. Each `sign` of the earlier machine stays in the log, names the earlier machine, and still counts in each named view that trusts the earlier machine. The new machine's `sign` actions count only in a named view that trusts the new machine, so trust each new file with `praxis view trust`. A named view names its assigned machines by hash, and Praxis keeps their bytes in `~/.praxis/machines/`, so `praxis work` runs the earlier assigned machines until you assign the new files with `praxis view assign` and remove the earlier ones with `praxis view assign --remove`. A named view with no assigned machine runs the installed files of `solver`, `git-entails`, and `entails`, so it runs the new files at once. [A changed machine](05-machines.md#a-changed-machine) shows which `sign` actions count in each case.
 
 ## Requirements
 

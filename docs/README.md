@@ -13,9 +13,9 @@ Praxis is the language of knowledge and work. You write what you know, or want t
 ## Concepts
 
 - 04 [Claims and the graph](04-the-graph.md): statements, premises, conclusions, and NOTs; AND and OR; derived claims; contradictions.
-- 05 [Machines](05-machines.md): the machines that Praxis installs, trusting one, the machine order, and a machine of your own.
+- 05 [Machines](05-machines.md): the machines that Praxis installs, trusting one, the assigned machines, and a machine of your own.
 - 06 [How Praxis reads a store](06-reading.md): the log, keys, named views, and what accepted and contested mean.
-- 07 [Doing the work](07-working.md): the goals, the machine order, the loop of work, and proving a claim yourself.
+- 07 [Doing the work](07-working.md): the goals, the assigned machines, the loop of work, and proving a claim yourself.
 - 08 [Corrections](08-revisions.md): a new claim and the setting aside of the old one, and what a correction costs.
 
 ## Guides
@@ -96,21 +96,21 @@ Each word has one meaning on every page, the meaning that [SPEC's terms](../SPEC
 - Agent: a holder of a key, such as a person, a model's session, or a script.
 - Interface: the command line, the terminal interface, the web interface, or the MCP server.
 - Machine: an executable that, run on a claim, exits 0 when it proves the claim, 1 when it does not, and 77 when the claim is not of a form that it checks.
-- Exit: what a `sign` records of a run, 0, proved, or 1, not proved.
+- Exit: what a `sign` records of a run, 0, proved, 1, not proved, or 77, declined, a claim of a form that the machine does not check.
 - Work: one run of a machine on a claim.
 - What-if machine: a machine that reads nothing and proves every claim that it runs on.
 - Trust: the machines and the keys that an agent chooses, whose `sign` actions count in its view.
 - Set aside: chosen by an agent to be left out of its view; a claim set aside, and each statement whose every derivation depends on it, is not accepted there, whatever machine proved it.
 - Goals: the claims that an agent wants accepted.
-- Machine order: the machines that the loop of work runs on a claim, the most exact first, until one exits with a code other than 77.
+- Assigned machines: the set of machines that the loop of work runs on each claim that the goals need.
 - View: the log read with one agent's trust and claims set aside.
-- Named view: a file of `~/.config/praxis/views/` that names one agent's trust, claims set aside, goals, and machine order.
+- Named view: a file of `~/.praxis/views/` that names one agent's trust, claims set aside, goals, and assigned machines.
 - Counts: a `sign` counts when the agent trusts its machine and its key.
-- `accept`, `reject`: a `sign` of exit 0, and of exit 1, that counts; a `reject` is no proof that the claim is false.
+- `accept`, `reject`, `decline`: a `sign` of exit 0, of exit 1, and of exit 77, that counts; a `reject` is no proof that the claim is false, and a `decline` says nothing of the claim.
 - Accepted: not set aside, and proved by an `accept` or derived.
 - Contested: with an `accept` and a `reject`, and still accepted unless set aside.
 - Needed: each goal and, for each needed statement, every claim that concludes the statement, with that claim's premises.
-- Work left: the needed claims that are neither accepted nor set aside.
+- Work left: the runs that the goals still need, each pair of a needed claim that is not set aside and an assigned machine that has no `sign` on it that counts or that the agent's own key signed.
 - Correction: a new claim and the setting aside of the old one.
 - Diff: the claims that are worse in one view than in another.
 - Provenance: the accepted claims under a claim, down to the `accept` actions on them.
@@ -136,7 +136,7 @@ Every diagram in these pages uses one notation, so a shape, a line, or a color m
 
 - A solid arrow with no label points from a premise to the claim that names it, or from a claim with premises to its conclusion.
 - A solid arrow with a label is the relation that the label names, such as "runs" or "trusts".
-- A plain line with a label joins a claim to a machine, and is a `sign` of the machine's exit on the claim, labeled proved or not proved.
+- A plain line with a label joins a claim to a machine, and is a `sign` of the machine's exit on the claim, labeled proved, not proved, or declined.
 
 ### Colors
 

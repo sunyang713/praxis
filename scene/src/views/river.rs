@@ -974,6 +974,7 @@ fn draw(context: &Context<'_>) -> Result<Item, String> {
                         match exit {
                             Exit::Proved => "proved",
                             Exit::NotProved => "not proved",
+                            Exit::Declined => "declined",
                         },
                         (context.named)(Kind::Machine, machine),
                         (context.named)(Kind::Key, &action.key)

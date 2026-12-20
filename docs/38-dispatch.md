@@ -17,7 +17,7 @@ Each statement of the two fleets declares the sorts `Vehicle` and `Place` that i
 | `(= (due V) T)` | V's next maintenance falls due at T | `due`, `due-1` | the depot's ledger |
 | `(= (load P) W)` | The delivery to P weighs W kg | `load`, `load-1` | the order book |
 | `(= (closes P) T)` | P takes its delivery until T | `closes`, `closes-1` | the order book |
-| `(= (assigned V P T) true)` | At T the dispatcher sends V with the delivery to P | `assigned`, `assigned-1`, `assigned-2`, `assigned-3` | the dispatcher |
+| `(= (assigned V P T) true)` | At T the dispatcher sends V with the delivery to P | `assigned`, `assigned-1`, `assigned-2`, `assigned-3` | the dispatch log |
 | `(= (reaches V P T) true)` | From where it is at T, V can reach P on its range | `reaches`, `reaches-1`, `reaches-2`, `reaches-3` | derived |
 | `(= (covered P) true)` | The delivery to P is covered | `covered`, `covered-1` | derived |
 | `(= feasible true)` | The day's plan is feasible | `feasible` | derived |

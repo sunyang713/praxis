@@ -16,6 +16,7 @@ pub struct View {
     pub conclusion: BTreeSet<(String, String)>,
     pub accept: BTreeSet<(String, String)>,
     pub reject: BTreeSet<(String, String)>,
+    pub decline: BTreeSet<(String, String)>,
     pub sets: BTreeMap<String, BTreeSet<String>>,
     pub relations: BTreeMap<String, BTreeSet<(String, String)>>,
 }
@@ -27,6 +28,7 @@ impl View {
             ("conclusion", &self.conclusion),
             ("accept", &self.accept),
             ("reject", &self.reject),
+            ("decline", &self.decline),
         ]
         .into_iter()
         .find(|(named, _)| *named == name)
@@ -242,12 +244,49 @@ pub fn seen(
             })
             .collect(),
         reject: signed(crate::entry::Exit::NotProved),
+        decline: signed(crate::entry::Exit::Declined),
         accept: signed(crate::entry::Exit::Proved),
         sets: BTreeMap::new(),
         relations: BTreeMap::new(),
         claims,
         actions,
     }
+}
+
+pub fn owed(
+    view: &View,
+    claims: &BTreeSet<String>,
+    machines: &[String],
+    key: Option<&str>,
+) -> Vec<(String, String)> {
+    let signs: BTreeSet<(&String, &String)> = view
+        .actions
+        .iter()
+        .filter_map(|action| match &action.r#type {
+            Type::Sign { claim, machine, .. }
+                if key == Some(action.key.as_str())
+                    || (view.machines.contains(machine) && view.keys.contains(&action.key)) =>
+            {
+                Some((claim, machine))
+            }
+            Type::Sign { .. } | Type::Claim { .. } => None,
+        })
+        .collect();
+    let signed = &signs;
+    view.order
+        .iter()
+        .filter(|claim| {
+            claims.contains(*claim)
+                && view.claims.contains_key(*claim)
+                && !view.aside.contains(*claim)
+        })
+        .flat_map(|claim| {
+            machines
+                .iter()
+                .filter(move |machine| !signed.contains(&(claim, *machine)))
+                .map(move |machine| (claim.clone(), machine.clone()))
+        })
+        .collect()
 }
 
 fn contradictions(

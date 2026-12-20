@@ -9,7 +9,7 @@
 | Premises and a conclusion | The premises together with the negation of the conclusion | z3 answers unsat: in no case are the premises true and the conclusion false | z3 answers sat or unknown, or reaches its limit of 30 seconds |
 | A NOT: premises and no conclusion | The premises together | z3 answers unsat: in no case are the premises all true | z3 answers sat or unknown, or reaches its limit of 30 seconds |
 
-`smt-decides` exits 77, which leaves nothing to sign, on a claim with no premises and on a claim with a statement outside the text that the next section gives. It decides on 77 from the claim's statements alone, before z3 checks the claim. It exits 2, a failed run, when z3 fails to run, such as when z3 makes no solver.
+`smt-decides` exits 77, a decline that accepts nothing, on a claim with no premises and on a claim with a statement outside the text that the next section gives. It decides on 77 from the claim's statements alone, before z3 checks the claim. It exits 2, a failed run, when z3 fails to run, such as when z3 makes no solver.
 
 z3 runs with the random seed 0 and a limit of 30 seconds. `smt-decides` reads no argument, no environment variable, and no network, and asks no model: SPEC makes every setting of a machine part of its bytes, and the seed and the limit are constants in the machine's file. A claim therefore gets one exit on every computer on which z3 answers within the limit. A claim that z3 decides in 29 seconds on one computer can reach the limit on a slower computer, and gets exit 1 there.
 
@@ -88,7 +88,7 @@ A NOT from a 4-by-4 Sudoku has a statement of the rules, which declares the 16 c
 | A cell from the rule and the 34 printed cells alone | 13.7 s in z3 5.5.0, and 16.5 s in the z3 of the build | 0.01 s |
 | A NOT of one cell with two digits | 0.38 s in the z3 of the build, the run included | under 0.5 s, the run included |
 
-A run of `smt-decides` that z3 decides in 0.01 s takes about 0.4 s in all, most of it in `praxis run`. To write claims that z3 decides in milliseconds:
+A run of `smt-decides` that z3 decides in 0.01 s takes about 0.4 s in all, most of it in `praxis work`. To write claims that z3 decides in milliseconds:
 
 1. Write a finite domain as a disjunction of equations, such as `(or (= x 1) (= x 2) (= x 3))`, and not as bounds, such as `(<= 1 x 3)`.
 2. Write a statement without a quantifier where its domain is finite: a `forall` over the integers states its assertion for every integer, which is more than the cells of a grid.
@@ -108,24 +108,24 @@ A run of `smt-decides` that z3 decides in 0.01 s takes about 0.4 s in all, most 
 | A run of `smt-decides` on the goal's claim, of 81 premises | 107 ms | The same check |
 | The premises of a step | 7 to 23, and the rule and 8 cells in 37 of the 47 steps | The same check |
 
-z3 takes about 1.2 s of the build's 27.2 s. The rest is the 83 runs of `praxis run`, the 214 actions, each signed by `ssh-keygen`, and the 49 runs of the strategy, each of which reads the store again. No step comes near the second of the fourth rule above.
+z3 takes about 1.2 s of the build's 27.2 s. The rest is the 83 runs of `praxis work`, the 214 actions, each signed by `ssh-keygen`, and the 49 runs of the strategy, each of which reads the store again. No step comes near the second of the fourth rule above.
 
 ## Running it
 
-To run `smt-decides` on a claim, trust it in your named view and name it to `praxis run`:
+To run `smt-decides` on a claim, trust it in your named view and name it to `praxis work`:
 
 ```sh
 praxis view trust $PREFIX/libexec/praxis/smt-decides
-praxis run px-3 $PREFIX/libexec/praxis/smt-decides
+praxis work px-3 -- $PREFIX/libexec/praxis/smt-decides
 ```
 
-`praxis run` prints `proved`, `not proved`, or `no sign`, and the trace goes to its standard error. To have `praxis work` run it before the machines that ask a model, put it first in the machine order, which lists the most exact machine first:
+`praxis work` prints `proved`, `not proved`, `declined`, or `no sign`, and the trace goes to its standard error. To have `praxis work` run it on each claim that your goals need, assign it beside the machines that ask a model:
 
 ```sh
-praxis view order $PREFIX/libexec/praxis/smt-decides $PREFIX/libexec/praxis/solver $PREFIX/libexec/praxis/git-entails $PREFIX/libexec/praxis/entails
+praxis view assign $PREFIX/libexec/praxis/smt-decides
 ```
 
-A claim in English gets exit 77 from `smt-decides`, so the loop of work runs the next machine of the order on it.
+A claim in English gets exit 77 from `smt-decides`, a decline, and the machines that ask a model still run on it.
 
 ## Reading a statement's symbols
 

@@ -1,8 +1,8 @@
 # Writing a machine
 
-A machine is any executable that reads a claim's context on stdin: the claim's statement, or the statements of the claim's premises and conclusion. The machine writes a trace, its account of the run, on stderr, and exits 0 when it proves the claim, 1 when it does not, and 77 when the claim is not of a form that it checks; any other exit is a failed run, which leaves nothing to sign. Praxis names a machine by the SHA-256 of its bytes, so you trust a machine and put it in a machine order as the exact file it is. Write every setting of the machine, such as its model and its prompt, into the machine's own bytes, so that a change to a setting produces another machine.
+A machine is any executable that reads a claim's context on stdin: the claim's statement, or the statements of the claim's premises and conclusion. The machine writes a trace, its account of the run, on stderr, and exits 0 when it proves the claim, 1 when it does not, and 77 when the claim is not of a form that it checks; any other exit is a failed run, which leaves nothing to sign. Praxis names a machine by the SHA-256 of its bytes, so you trust a machine and assign it as the exact file it is. Write every setting of the machine, such as its model and its prompt, into the machine's own bytes, so that a change to a setting produces another machine.
 
-`praxis work` and `praxis run` build the context, run the machine, print the trace on their own standard error, and write an exit of 0 or 1 as a `sign` action under the key of the agent that runs the command. The machine itself has no key and opens no store: it reads its context and exits.
+`praxis work` builds the context, runs the machine, prints the trace on its own standard error, and writes an exit of 0, 1, or 77 as a `sign` action under the key of the agent that runs the command. The machine itself has no key and opens no store: it reads its context and exits.
 
 ## The context
 
@@ -47,14 +47,14 @@ The context contains statements alone, with no id, no proof of a premise, and no
 |---|---|---|
 | 0 | the machine proved the claim | writes a `sign` of `exit 0` |
 | 1 | the machine did not prove the claim; exit 1 is no proof that the claim is false | writes a `sign` of `exit 1` |
-| 77 | the claim is not of a form that the machine checks | writes no `sign`, and runs the next machine of the machine order on the claim |
-| any other, or a signal, or the time limit | the run failed | writes no `sign`, and runs no other machine on the claim |
+| 77 | the claim is not of a form that the machine checks | writes a `sign` of `exit 77`, a decline, which accepts nothing and contests nothing |
+| any other, or a signal, or the time limit | the run failed | writes no `sign`, and does not run the machine on the claim again in the same command |
 
 Have the machine exit 1 when it is unsure, since exit 1 states only that the machine did not prove the claim. Have it exit 77 for a claim of a form it does not check, such as a claim with no premises passed to a machine that reads premises, and decide so from the context alone, before it asks a model or a person. Have it exit 2 for a failure, such as a model that returns no answer.
 
 ## A machine that computes
 
-A machine of two lines proves a sum such as "2 + 2 = 4", exits 1 on a wrong sum, and exits 77 on any other statement, which leaves nothing to sign:
+A machine of two lines proves a sum such as "2 + 2 = 4", exits 1 on a wrong sum, and exits 77 on any other statement, a decline:
 
 ```sh
 #!/usr/bin/env sh
@@ -90,12 +90,12 @@ The installed `entails`, `solver`, and `oracle` also ask a model, and are writte
 ```sh
 chmod +x mine
 praxis view trust ./mine
-praxis run px-1 ./mine
-praxis view order ./mine
+praxis work px-1 -- ./mine
+praxis view assign ./mine
 praxis work
 ```
 
-`praxis run` runs the machine on one claim, and `praxis view order` makes it the machine order of your named view, which `praxis work` runs on the work left. An edit to the file produces another machine, with another hash, which your named view does not trust and which no machine order names, so trust the edited file and set the order again. [A changed machine](05-machines.md#a-changed-machine) shows which `sign` actions count in each named view after an edit.
+`praxis work px-1 -- ./mine` runs the machine on one claim, and `praxis view assign` adds it to the assigned machines of your named view, which `praxis work` runs on each claim that your goals need. An edit to the file produces another machine, with another hash, which your named view neither trusts nor assigns, so trust and assign the edited file. [A changed machine](05-machines.md#a-changed-machine) shows which `sign` actions count in each named view after an edit.
 
 ## What a run covers
 

@@ -67,7 +67,7 @@ praxis view aside px-1
 praxis work
 ```
 
-`praxis view aside` changes your named view and writes nothing to the store. `praxis work` then runs your machine order on the work left, the claims that your goals need and that are neither accepted nor set aside, which now include the new claim with premises.
+`praxis view aside` changes your named view and writes nothing to the store. `praxis work` then runs your assigned machines on the claims that your goals need and that you do not set aside, which now include the new claim with premises.
 
 A model's session writes the claims and asks you before it sets a claim aside: the claims set aside decide what is accepted, so they change only with your consent.
 

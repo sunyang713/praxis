@@ -8,11 +8,12 @@ pub const USES: &str = "uses";
 
 pub const READING: &str = "reading";
 
-const TAKEN: [&str; 7] = [
+const TAKEN: [&str; 8] = [
     "premise",
     "conclusion",
     "accept",
     "reject",
+    "decline",
     DECLARES,
     USES,
     READING,

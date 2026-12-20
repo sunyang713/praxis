@@ -46,13 +46,13 @@ praxis claim "The forecast for Saturday is sun"
 praxis claim "The park permit is approved"
 praxis claim "The picnic is on Saturday"
 praxis claim --premise px-1 --premise px-2 --conclusion px-3
-praxis run px-1 # me
-praxis run px-2 # me
-praxis run px-4 # me
+praxis work px-1 -- me
+praxis work px-2 -- me
+praxis work px-4 -- me
 praxis query accepted
 ```
 
-Each `praxis run` asks you about its claim; answer `y` to each. px-3 is then accepted with no answer of its own, because it is derived: px-4 is accepted, and so are both of its premises. `praxis query accepted` prints:
+Each `praxis work` asks you about its claim; answer `y` to each. px-3 is then accepted with no answer of its own, because it is derived: px-4 is accepted, and so are both of its premises. `praxis query accepted` prints:
 
 ```text
 px-1 [accepted] The forecast for Saturday is sun
@@ -66,8 +66,8 @@ Then the park turns out to be closed. Write that, and the NOT of it and the picn
 ```sh
 praxis claim "The park is closed on Saturday"
 praxis claim --premise px-3 --premise px-5
-praxis run px-5 # me
-praxis run px-6 # me
+praxis work px-5 -- me
+praxis work px-6 -- me
 praxis query contradiction
 ```
 

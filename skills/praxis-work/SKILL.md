@@ -5,7 +5,7 @@ description: Set up Praxis for a first session, and run the machines on the clai
 
 # The loop of work
 
-A machine, a program that proves a claim or does not, runs only when an agent runs it, so a claim stays unproved until you run `praxis work` or `praxis run`. The goals of a named view are the claims that the person wants accepted. They need each goal, every claim that concludes a needed statement, and that claim's premises, and the work left is the needed claims that are neither accepted nor set aside. `praxis work` runs the machines of the named view's machine order on each claim of the work left, in order, until one exits with a code other than 77, and records an exit of 0 or 1 in a `sign` action, signed with the person's key: exit 0 when the machine proved the claim, and exit 1 when it did not. A named view names the person's choices, and a `sign` counts in it when it trusts both the machine that the `sign` names and the key that signed it.
+A machine, a program that proves a claim or does not, runs only when an agent runs it, so a claim stays unproved until you run `praxis work`. The goals of a named view are the claims that the person wants accepted. They need each goal, every claim that concludes a needed statement, and that claim's premises. `praxis work` runs each assigned machine of the named view once on each needed claim that the named view does not set aside, and records the exit in a `sign` action, signed with the person's key: exit 0 when the machine proved the claim, exit 1 when it did not, and exit 77, a decline, when the claim is not of a form that the machine checks. A named view names the person's choices, and a `sign` counts in it when it trusts both the machine that the `sign` names and the key that signed it.
 
 ## What the person sees
 
@@ -25,14 +25,14 @@ Run each command of this section in a shell. The machines that Praxis installs a
    - `trust {view: "what-if", trust: ["<what-if>", "<entails>", "<git-entails>", "<solver>", "<oracle>"]}`
 
    Each reply says whether the person accepted, and lists the named view's lines. A new named view trusts the person's key and the person's own machine, the machine that asks the person. If the reply says that the client cannot ask the person, show the person the commands that the reply names, to run in a terminal.
-3. Set the machine order of both named views, which a session may do on its own:
+3. Assign the machines of both named views, which a session may do on its own:
    ```sh
-   praxis view order <git-entails> <entails>
-   praxis view order --view what-if <git-entails> <entails>
+   praxis view assign <git-entails> <entails>
+   praxis view assign --view what-if <git-entails> <entails>
    ```
-   `git-entails` exits 77 on a claim that names no commit, so `entails` is the machine of every other claim with premises.
+   `praxis work` runs both on every needed claim: `git-entails` declines a claim that names no commit, and `entails` declines a statement. Where both check a claim and one proves it and the other does not, the claim is contested.
 4. Run the work: `praxis work 2>>/tmp/praxis-traces`, then `praxis work --view what-if 2>>/tmp/praxis-traces`.
-5. Tell the person, in a few lines, what the setup did: the key that Praxis signs with, the machines that each named view trusts now, by name, the machine order, and what the work ran.
+5. Tell the person, in a few lines, what the setup did: the key that Praxis signs with, the machines that each named view trusts now, by name, the assigned machines, and what the work ran.
 
 | Machine | Proves |
 |---|---|
@@ -42,7 +42,7 @@ Run each command of this section in a shell. The machines that Praxis installs a
 | `git-entails` | a claim with premises exactly one of which is a commit, by asking a model that reads that commit's files |
 | `what-if` | every claim it runs on; only the named view `what-if` trusts it |
 
-The named view `what-if` trusts the what-if machine, so it reads a what-if, a view in which each claim that the what-if machine ran on is accepted. Keep the what-if machine out of the person's own named view and out of every machine order. A later release of Praxis may install machines with other bytes, and a machine with other bytes is another machine: ask the person to trust it, and set the machine order again.
+The named view `what-if` trusts the what-if machine, so it reads a what-if, a view in which each claim that the what-if machine ran on is accepted. Keep the what-if machine out of the person's own named view, and assign it to no named view. A later release of Praxis may install machines with other bytes, and a machine with other bytes is another machine: ask the person to trust it, assign it, and remove the earlier machine with `praxis view assign --remove <its hash>`.
 
 ## Running
 
@@ -52,23 +52,23 @@ Run the work after each batch of writes, so that what you wrote is proved or not
 praxis work 2>>/tmp/praxis-traces                      # the person's own named view
 praxis work --view what-if 2>>/tmp/praxis-traces       # the named view of the what-if
 praxis work '(match "deploy")' 2>>/tmp/praxis-traces   # only the claims a query selects
-praxis run px-7 <solver> 2>>/tmp/praxis-traces         # one machine on one claim
+praxis work px-7 -- <solver> 2>>/tmp/praxis-traces     # one machine on one claim
 ```
 
-`praxis work` prints a line for each run, proved, not proved, or no sign, on standard output, and the machine's trace on standard error, and reads the store again after each run, so a statement that one run makes derived leaves the work left in the same pass. It skips a claim whose machine already has a `sign` that counts or that the person's key signed, since the store takes one `sign` for each key, machine, and claim. With no goal in the named view, it prints `nothing to work`: set a goal with `praxis view goal px-N` or with `mutate {goals: ["px-N"]}`.
+`praxis work` prints a line for each run, proved, not proved, declined, or no sign, on standard output, and the machine's trace on standard error, and reads the store again after each run. It runs a machine on a claim once: it skips a machine that already has a `sign` on the claim that counts or that the person's key signed, since the store takes one `sign` for each key, machine, and claim, so a second `praxis work` directly after a first runs nothing. With no query and no goal in the named view, it prints `nothing to work`: set a goal with `praxis view goal px-N` or with `mutate {goals: ["px-N"]}`.
 
-A claim that its machine did not prove needs a change that the work cannot make: a division into premises, or a different claim, which the skill `praxis-write` writes.
+A claim that no assigned machine proved needs a change that the work cannot make: a division into premises, or a different claim, which the skill `praxis-write` writes.
 
 ## The claims that wait for the person
 
-The person's own machine asks the person at a terminal, and your shell has no terminal. List the statements of the work left that no claim concludes:
+The person's own machine asks the person at a terminal, and your shell has no terminal. List the needed statements that are not accepted and that no claim concludes:
 
 ```sh
-praxis query '(minus work-left (union (image (converse premise) *) (image conclusion *)))'
+praxis query '(minus (minus (minus needed accepted) aside) (union (image (converse premise) *) (image conclusion *)))'
 ```
 
-Tell the person to run `praxis run px-N` in a terminal of their own for each claim that only the person can prove, and to answer `y` or `n`.
+For each claim that only the person can prove, call the Praxis tool `work` with the person's own machine, `work {q: ["px-N"], machines: ["me"]}`, which asks the person in the client's dialog: an accept signs exit 0, and a decline signs exit 1. Where the reply says that the client cannot ask, or that the person dismissed the question, tell the person to run the command that the reply names, `praxis work px-N -- me`, in a terminal of their own, and to answer `y` or `n`.
 
 ## After the work
 
-Read what changed with `praxis diff <the store's last action before the work>`, or with the skill `praxis-read`. Report the claims proved, the claims not proved with the reason that each trace states, in a sentence of your own, and the claims that wait for the person, each claim by its number and its words. The work left is `praxis query work-left`.
+Read what changed with `praxis diff <the store's last action before the work>`, or with the skill `praxis-read`. Report the claims proved, the claims not proved with the reason that each trace states, in a sentence of your own, and the claims that wait for the person, each claim by its number and its words. `praxis query work-left` lists the needed claims on which an assigned machine still has to run.

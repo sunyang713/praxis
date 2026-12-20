@@ -232,7 +232,12 @@ fn turn(options: &Options, home: &Path, start: &Path) -> Result<Ended, Box<dyn E
         &given(options, "--store")
             .map_or_else(|| discover(start, home).to_owned(), |dir| start.join(dir)),
     )?;
-    let read = praxis_kit::relations(praxis::read(&store, &last(&store)?, &trusted)?);
+    let read = praxis_kit::relations(praxis::read(
+        &store,
+        &last(&store)?,
+        &trusted,
+        praxis::own(&me),
+    )?);
     let case = case(&read);
     let steps: Vec<Step<'_>> = read
         .claims

@@ -512,11 +512,24 @@ fn named(text: &str, at: usize, expected: &'static str) -> Result<Name, Error> {
     })
 }
 
+fn claimed(text: &str) -> Option<&str> {
+    (text.strip_prefix("px-").is_some_and(|digits| {
+        !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
+    }) || (text.len() == 64
+        && text
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))))
+    .then_some(text)
+}
+
 fn set(form: &Form) -> Result<Set, Error> {
     match form {
         Form::Word { text: "*", .. } => Ok(Set::All),
         Form::Literal { text, .. } => Ok(Set::Literal((*text).to_owned())),
-        Form::Word { at, text } => named(text, *at, "a set").map(Set::Named),
+        Form::Word { at, text } => match claimed(text) {
+            Some(claim) => Ok(Set::Literal(claim.to_owned())),
+            None => named(text, *at, "a set").map(Set::Named),
+        },
         Form::List { items, close, .. } => match items.as_slice() {
             [Form::Word { text, .. }, args @ ..] => match *text {
                 "union" | "minus" => match args {
@@ -573,7 +586,16 @@ fn set(form: &Form) -> Result<Set, Error> {
 
 fn relation(form: &Form) -> Result<Relation, Error> {
     match form {
-        Form::Word { at, text } => named(text, *at, "a relation").map(Relation::Named),
+        Form::Word { at, text } => match claimed(text) {
+            Some(claim) => Err(Error::Syntax {
+                expected: "a relation",
+                found: Found::Token {
+                    at: *at,
+                    text: claim.to_owned(),
+                },
+            }),
+            None => named(text, *at, "a relation").map(Relation::Named),
+        },
         Form::Literal { at, text } => Err(Error::Syntax {
             expected: "a relation",
             found: Found::Token {

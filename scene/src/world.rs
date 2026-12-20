@@ -1,6 +1,6 @@
 use crate::state::{Order, State};
 use praxis_kit::Parsed;
-use praxis_log::{Action, Log, Reason, Term, Type, VOCABULARY, View, query, seen, worse};
+use praxis_log::{Action, Log, Reason, Term, Type, VOCABULARY, View, owed, query, seen, worse};
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -25,6 +25,7 @@ pub struct Choices {
     pub keys: BTreeSet<String>,
     pub aside: BTreeSet<String>,
     pub goals: BTreeSet<String>,
+    pub assigned: BTreeSet<String>,
     pub names: BTreeMap<String, String>,
 }
 
@@ -87,10 +88,13 @@ pub fn choices(file: &str) -> Result<Choices, String> {
                 goals: with(&choices.goals, id),
                 ..choices
             }),
-            Some(("order", _)) => Ok(choices),
+            Some(("assign", id)) => Ok(Choices {
+                assigned: with(&choices.assigned, id),
+                ..choices
+            }),
             _ => Err(format!(
                 "the view's file: {line:?} is none of `machine <hash> [<name>]`, \
-                 `key <id> [<name>]`, `aside <id>`, `goal <id>`, and `order <hash>`"
+                 `key <id> [<name>]`, `aside <id>`, `goal <id>`, and `assign <hash>`"
             )),
         }
     })
@@ -671,7 +675,27 @@ impl World {
                 .iter()
                 .skip(3)
                 .try_fold(read.view.clone(), named)?;
-            query(&wide, &term)
+            let owing: BTreeSet<String> = owed(
+                &wide,
+                &wide.sets.get("needed").cloned().unwrap_or_default(),
+                &self.choices.assigned.iter().cloned().collect::<Vec<_>>(),
+                None,
+            )
+            .into_iter()
+            .map(|(claim, _)| claim)
+            .collect();
+            query(
+                &View {
+                    sets: wide
+                        .sets
+                        .clone()
+                        .into_iter()
+                        .chain([("work-left".to_owned(), owing)])
+                        .collect(),
+                    ..wide
+                },
+                &term,
+            )
         } else {
             query(&read.view, &term)
         }

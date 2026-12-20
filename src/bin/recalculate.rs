@@ -535,7 +535,7 @@ fn turn(
         || discover(start, home).to_owned(),
         |dir| start.join(dir),
     ))?;
-    let read = praxis::read(&store, &last(&store)?, &trusted)?;
+    let read = praxis::read(&store, &last(&store)?, &trusted, praxis::own(&me))?;
     let accepted = read.sets.get("accepted").cloned().unwrap_or_default();
     let number = |id: &String| read.numbers.get(id).copied().unwrap_or(usize::MAX);
     let parsed = praxis_kit::statements(&read.claims);

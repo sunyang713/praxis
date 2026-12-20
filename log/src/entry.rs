@@ -77,13 +77,17 @@ impl From<&[u8]> for Claim {
 pub enum Exit {
     Proved,
     NotProved,
+    Declined,
 }
 
 impl Exit {
+    pub const ALL: [Self; 3] = [Self::Proved, Self::NotProved, Self::Declined];
+
     pub fn code(self) -> &'static str {
         match self {
             Self::Proved => "0",
             Self::NotProved => "1",
+            Self::Declined => "77",
         }
     }
 }
@@ -191,7 +195,7 @@ impl std::str::FromStr for Action {
                             claim: (*claim).to_owned(),
                         }),
                         ("sign", [("claim", claim), ("machine", machine), ("exit", code)]) => {
-                            [Exit::Proved, Exit::NotProved]
+                            Exit::ALL
                                 .into_iter()
                                 .find(|exit| exit.code() == *code)
                                 .map(|exit| Type::Sign {

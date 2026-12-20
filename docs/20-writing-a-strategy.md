@@ -39,13 +39,13 @@ description: Pair a decision the person states with the claims in the store. Use
 
 ## What a skill may do
 
-A skill's steps are an agent's writing and reading, and SPEC divides a person's named view between the person and a model's session: "A model's session may change the goals and the machine order on its own", and the machines and keys trusted and the claims set aside "change in a person's named view only with the person's consent."
+A skill's steps are an agent's writing and reading, and SPEC divides a person's named view between the person and a model's session: "A model's session may change the goals and the assigned machines on its own", and the machines and keys trusted and the claims set aside "change in a person's named view only with the person's consent."
 
 A session that uses a skill may do five things:
 
 - write claims;
-- change the goals and the machine order of its named view;
-- run `praxis work` on the work left, or `praxis run` on one claim;
+- change the goals and the assigned machines of its named view;
+- run machines on claims, with the tool `work` or with `praxis work`;
 - ask the person, through the tool `trust`, to change what a named view trusts or sets aside;
 - keep a key of its own for `sign` actions that count only in some named views, as [the search](16-search.md#the-searchs-key) does.
 
@@ -67,6 +67,6 @@ Praxis's own five skills are in this repository's [`skills/`](../skills). An ins
 |---|---|---|---|
 | `praxis-write` | The loop of claiming: work backward from the person's claim to premises a machine can prove, and correct a claim | Claims, claims with premises, goals | `(match …)`, what implies a claim, `work-left` |
 | `praxis-ingest` | [Ingest a document](09-ingest.md), [pair each proposition with the store](14-joining.md), and [search](16-search.md) | The document's bytes, its propositions, three claims a pair, the search's NOTs, goals in `what-if` | `contradiction`, `contested`, `praxis diff --with what-if` |
-| `praxis-work` | Trust the starter machines, set the machine order, and run the work | The `sign` of each run | `work-left`, the claims that wait for the person |
+| `praxis-work` | Trust the starter machines, assign them, and run the work | The `sign` of each run | `work-left`, the claims that wait for the person |
 | `praxis-what-if` | [Read a claim under a what-if](17-what-if.md) in a named view of its own | The what-if machine's `sign`, goals in `what-if` | `praxis diff --with what-if` |
 | `praxis-read` | Answer from the store | None | Any query |

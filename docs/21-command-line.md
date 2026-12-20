@@ -6,18 +6,17 @@ The `praxis` command writes claims to a store's log, runs machines and signs the
 |---|---|---|
 | `praxis init` | Nothing: it makes the store, with an empty log | Nothing |
 | `praxis claim` | A `claim` | Nothing |
-| `praxis run` | A `sign` for an exit of 0 or 1 of one machine on one claim | A lock file in `.praxis/lease/`, beside the store's log |
-| `praxis work` | A `sign` for each exit of 0 or 1 of the loop of work | A lock file in `.praxis/lease/` for each run |
-| `praxis sign` | A `sign` for the exit of 0 or 1 that it names, of one machine on one claim | Nothing |
-| `praxis view trust`, `praxis view aside`, `praxis view goal` | Nothing | The named view's file in `~/.config/praxis/views/` |
-| `praxis view order` | Nothing | The named view's file, and each machine's bytes in `~/.local/share/praxis/machines/` |
+| `praxis work` | A `sign` for each exit of 0, 1, or 77 of the loop of work | A lock file in `.praxis/lease/`, beside the store's log, for each run, and the bytes of each machine met by its file in `~/.praxis/machines/` |
+| `praxis sign` | A `sign` for the exit of 0, 1, or 77 that it names, of one machine on one claim | Nothing |
+| `praxis view trust`, `praxis view aside`, `praxis view goal` | Nothing | The named view's file in `~/.praxis/views/` |
+| `praxis view assign` | Nothing | The named view's file, and the bytes of each machine named by its file in `~/.praxis/machines/` |
 | `praxis context`, `praxis query`, `praxis diff`, `praxis wui` | Nothing | Nothing |
 | `praxis tui` | What its keys write | The named view's file |
-| `praxis mcp` | `claim` actions for a model's session | The named view's file: its goals and machine order, and its trust and claims set aside when you agree |
+| `praxis mcp` | `claim` actions for a model's session, and the `sign` actions of its tool `work` | The named view's file: its goals and assigned machines, and its trust and claims set aside when you agree |
 | `level` | `claim` actions, through `praxis claim` | Nothing |
 | `sudoku` | `claim` actions, through the core's `claim` | Nothing |
 
-The log has two types of action, `claim` and `sign`. Every command reads the log in a named view, a file outside the store that names your four choices: the machines and the keys that you trust, the claims that you set aside, your goals, and your machine order. A change to a named view writes nothing to the log.
+The log has two types of action, `claim` and `sign`. Every command reads the log in a named view, a file outside the store that names your four choices: the machines and the keys that you trust, the claims that you set aside, your goals, and your assigned machines. A change to a named view writes nothing to the log.
 
 ## A store
 
@@ -48,52 +47,51 @@ Writing a claim already in the store writes nothing and prints that claim's id, 
 
 | Command | Does |
 |---|---|
-| `praxis run [--view NAME] <claim> [<machine file or hash>]` | Runs one machine on one claim, your own machine when none is named, and signs an exit of 0 or 1 with your key |
-| `praxis work [--view NAME] [QUERY]` | Runs the loop of work: for each claim that the goals need and that is neither accepted nor set aside, the machines of the machine order, in order, until one exits with a code other than 77, and signs an exit of 0 or 1 with your key; a query narrows the claims |
+| `praxis work [--view NAME] [<query>...] [-- <machine>...]` | Runs the loop of work: each machine on each claim worked that the named view does not set aside and on which the machine has no `sign` that counts or that your key signed, and signs each exit of 0, 1, or 77 with your key. The claims worked are the answers of the queries together, or with no query the claims that the goals need; the machines are those named after `--`, each a file, a hash, or `me`, or with none named the assigned machines |
 | `praxis context [--view NAME] <claim>` | Prints the claim's context, the bytes that a machine reads on standard input, and nothing else |
-| `praxis sign [--view NAME] <claim> <machine hash> <0\|1>` | Signs with your key a `sign` of that exit of the machine on the claim, prints the action's id, and runs no machine |
+| `praxis sign [--view NAME] <claim> <machine hash> <0\|1\|77>` | Signs with your key a `sign` of that exit of the machine on the claim, prints the action's id, and runs no machine |
 
-Both commands print one line for each run on standard output: `proved`, `not proved`, or `no sign` with the reason. `praxis work` also prints a line for each claim that no machine of the order checks, and `nothing to work` when it ran no machine. Each machine's trace goes to standard error, under a line `trace of` and the run, so `praxis work 2>traces` keeps the traces in a file. A machine that asks a person asks at the terminal that the command runs in.
+`praxis work` prints one line for each run on standard output: `proved`, `not proved`, `declined`, or `no sign` with the reason, and `nothing to work` when it ran no machine. The line of a run whose `sign` does not count in the named view says so. Each machine's trace goes to standard error, under a line `trace of` and the run, so `praxis work 2>traces` keeps the traces in a file. A machine that asks a person asks at the terminal that the command runs in.
 
-`praxis run` names a machine by its file, or by the 64 digits of its hash when the machine is your own or is in a machine order. It exits 1 when the run leaves no `sign`: the machine exited 77, the run failed, or your key has already signed an exit of the machine on the claim. Each run locks the file `.praxis/lease/<claim>-<machine>` in the store's folder while the machine runs, so a second run of the same machine on the same claim in that store waits for the first. [Doing the work](07-working.md) describes the loop and the lease.
+`praxis work` names a machine after `--` by its file, by the 64 digits of its hash, or as `me`, your own machine; a machine named there need not be assigned or trusted. The first time Praxis meets a machine by its file, it copies the bytes to `~/.praxis/machines/`, in a read-only file named by the machine's hash, and each run executes that file after checking that its bytes have that hash. A run that fails, by an exit other than 0, 1, and 77, a signal, or the time limit, writes nothing and does not run again in the same command. Each run locks the file `.praxis/lease/<claim>-<machine>` in the store's folder while the machine runs, so a second run of the same machine on the same claim in that store waits for the first. [Doing the work](07-working.md) describes the loop and the lease.
 
-`praxis run` is the composition of `praxis context`, the machine, and `praxis sign`: the machine reads on standard input the bytes that `praxis context` prints, and `praxis sign` records the machine's exit of 0 or 1. For a machine file `./sum` whose hash is `H`, these two commands write the same `sign` as `praxis run px-1 ./sum`:
+`praxis work <claim> -- <machine>` is the composition of `praxis context`, the machine, and `praxis sign`: the machine reads on standard input the bytes that `praxis context` prints, and `praxis sign` records the machine's exit of 0, 1, or 77. For a machine file `./sum` whose hash is `H`, these two commands write the same `sign` as `praxis work px-1 -- ./sum`:
 
 ```sh
 praxis context px-1 | ./sum
 praxis sign px-1 H $?
 ```
 
-`praxis run` also holds the lease while the machine runs, and ends the machine at the time limit. `praxis sign` names the machine by the 64 digits of its hash, such as `shasum -a 256` prints for the machine's file, and the store refuses a second `sign` of one machine on one claim under your key.
+`praxis work` also holds the lease while the machine runs, and ends the machine at the time limit. `praxis sign` names the machine by the 64 digits of its hash, such as `shasum -a 256` prints for the machine's file, and the store refuses any other exit and a second `sign` of one machine on one claim under your key.
 
 ## A named view
 
-Each command of the group `praxis view` takes `--view NAME`, changes that named view's file, and prints the file's lines. `praxis view` alone, or with a word other than these four, prints the usage and exits 1, and `praxis help view` describes the four.
+Each command of the group `praxis view` takes `--view NAME`, changes that named view's file, and prints the file's lines. `praxis view` alone, or with a word other than these four, prints the usage and exits 1, `praxis view --help` prints the usage and exits 0, and `praxis help view` describes the four.
 
 | Command | Changes |
 |---|---|
 | `praxis view trust [--name NOUN] [--remove] <machine or key>...` | Adds machines and keys to those that the named view trusts, and with `--name` and one machine or key, names it; with `--remove`, removes them |
 | `praxis view aside [--remove] <claim>...` | Sets claims aside, or with `--remove` restores them |
 | `praxis view goal [--remove] <claim>...` | Adds claims to the goals, or with `--remove` removes them |
-| `praxis view order [--remove] [<machine file or hash>...]` | Sets the machine order to the machines named, the most exact first; with `--remove` and no machine, empties it |
+| `praxis view assign [--remove] <machine>...` | Adds machines to the assigned machines, each named by its file, its hash, or `me`; with `--remove`, removes them |
 
 For `praxis view trust`, name a machine by the machine's file or hash, and a key by the key's file or by `key:` and then the key's id. `praxis view trust --name NOUN` with one machine or one key also gives it a name, a noun phrase on one line, such as `praxis view trust --name 'the z3 solver' smt-decides`. A later `praxis view trust` of the same machine without `--name` keeps the name, and `praxis view trust --remove` removes the line with its name. The `sign` actions of a machine that a named view no longer trusts stay in the store and no longer count in that named view. `praxis view aside` and `praxis view goal` name a claim by its number in the store or by its id, and take `--store DIR` to find the store whose numbers they read.
 
 A claim set aside is not accepted in the named view, whatever machine proved it, and neither is a statement whose every derivation depends on it. [Corrections](08-revisions.md) describes its use.
 
-`praxis view order` keeps the bytes of each machine that it names under `~/.local/share/praxis/machines/`, in a file named by the machine's hash. A named view with no order uses the machines `solver`, `git-entails`, and `entails` of the folder that `praxis help --machines` prints: `libexec/praxis/` beside the `bin/` folder of `praxis`, once each symbolic link to `praxis` is followed. In this repository's build tree, `make` links `target/libexec/praxis` to `target/release`, so the built `praxis` finds the built machines by the same rule.
+`praxis view assign` copies the bytes of each machine that it names by its file to `~/.praxis/machines/`, in a read-only file named by the machine's hash. Assigning a machine does not trust it. A named view with no assigned machine uses the machines `solver`, `git-entails`, and `entails` of the folder that `praxis help --machines` prints: `libexec/praxis/` beside the `bin/` folder of `praxis`, once each symbolic link to `praxis` is followed. In this repository's build tree, `make` links `target/libexec/praxis` to `target/release`, so the built `praxis` finds the built machines by the same rule.
 
-A named view is a file of `~/.config/praxis/views/` in the grammar of the store's own lines, one line for each member:
+A named view is a file of `~/.praxis/views/` in the grammar of the store's own lines, one line for each member:
 
 ```text
 machine <hash> [<name>]
 key <id> [<name>]
 aside <claim id>
 goal <claim id>
-order <hash>
+assign <hash>
 ```
 
-The `order` lines are the machine order, from the most exact machine down. A named view refers to claims, machines, and keys by hash, so it applies to any store. The name at the end of a `machine` line or a `key` line is optional: a noun phrase on the rest of the line, your name for the machine or the key, such as `machine <hash> the z3 solver`. The web interface shows each machine and each key by its name, and no view reads the name, so a name changes nothing that is accepted. A named view with no file there trusts your key and your own machine, the machine that asks you whether a claim is true.
+The `assign` lines are the assigned machines, a set. A named view refers to claims, machines, and keys by hash, so it applies to any store. The name at the end of a `machine` line or a `key` line is optional: a noun phrase on the rest of the line, your name for the machine or the key, such as `machine <hash> the z3 solver`. The web interface shows each machine and each key by its name, and no view reads the name, so a name changes nothing that is accepted. A named view with no file there trusts your key and your own machine, the machine that asks you whether a claim is true.
 
 ## Reading
 
@@ -108,7 +106,7 @@ The `order` lines are the machine order, from the most exact machine down. A nam
 | `praxis diff [--view NAME] --narrow '<query>'` | The same, for the query's claims alone |
 | `praxis mcp` | Nothing: it serves the store to a model's session over MCP, the Model Context Protocol, on standard input and standard output |
 
-A query is an s-expression, such as `'(minus * accepted)'`, or a name:
+A query is a claim's number or id, such as `px-3`, an s-expression, such as `'(minus * accepted)'`, or a name:
 
 | Name | Value |
 |---|---|
@@ -118,13 +116,13 @@ A query is an s-expression, such as `'(minus * accepted)'`, or a name:
 | `aside` | The claims set aside |
 | `goals` | The goals |
 | `needed` | The claims that the goals need |
-| `work-left` | The needed claims that are neither accepted nor set aside |
+| `work-left` | The needed claims that are not set aside and on which an assigned machine has no `sign` that counts or that your key signed |
 
-The relations are `premise`, `conclusion`, `accept`, and `reject`. [Queries](../SPEC.md#queries) in SPEC states the grammar.
+The relations are `premise`, `conclusion`, `accept`, `reject`, and `decline`. [Queries](../SPEC.md#queries) in SPEC states the grammar.
 
 `praxis diff` exits 1 when it prints a claim that is worse, and prints `nothing made worse` and exits 0 when no claim is.
 
-The MCP server's tools take the same named views: the tools `query` and `trust` each take a parameter `view`, the name of a named view, and a session reads in the named view `default` until a call names another. [Claude Code and Codex](10-agents.md) describes the tools.
+The MCP server's tools take the same named views: the tools `query`, `work`, and `trust` each take a parameter `view`, the name of a named view, and a session reads in the named view `default` until a call names another. [Claude Code and Codex](10-agents.md) describes the tools.
 
 ## The strategy program
 

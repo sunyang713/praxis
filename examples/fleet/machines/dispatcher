@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-echo "The dispatcher of the Fenmore depot, which makes each assignment of 6 April 2027 so by sending the van, and proves no other statement." >&2
+echo "The dispatch log of the Fenmore depot, which proves each assignment of 6 April 2027 that the dispatcher's log records, reads only that log, and proves no other statement." >&2
 claim=$(cat)
 case $claim in
   "statement "*) ;;

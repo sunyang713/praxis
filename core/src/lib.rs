@@ -6,7 +6,7 @@ mod write;
 
 pub use praxis_log::{
     Action, Cause, Claim, Exit, Log, Name, Order, Provenance, Reason, Relation, Set, Term, Type,
-    Unknown, VOCABULARY, View, Worse, accepted, context, diff, framed, hash, hex, provenance,
+    Unknown, VOCABULARY, View, Worse, accepted, context, diff, framed, hash, hex, owed, provenance,
     query, seen, worse,
 };
 pub use store::{Store, action, discover, entries, last, open, view};

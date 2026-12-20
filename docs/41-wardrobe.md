@@ -60,7 +60,7 @@ The airport station's update makes Sunday colder: 8 degrees at 8:00 in place of 
 
 `examples/make` runs `smt-decides` on each claim that a turn prints before it starts the next turn, so the log holds, for each piece, the piece's `claim`, the step's `claim`, and the step's `sign`, in the order in which the strategy decided them.
 
-Each turn of the strategy and each `praxis run` reads the store's view, and the core's computation of the set `needed` takes the transitive closure of the Horn graph. The week's pieces form a chain as long as the week, through the laundry and the shoes' rest, so the core computes the closure by adding, at each round, only the pairs that extend a pair that the round before added, and a round's cost follows the pairs that it adds.
+Each turn of the strategy and each run of `praxis work` reads the store's view, and the core's computation of the set `needed` takes the transitive closure of the Horn graph. The week's pieces form a chain as long as the week, through the laundry and the shoes' rest, so the core computes the closure by adding, at each round, only the pairs that extend a pair that the round before added, and a round's cost follows the pairs that it adds.
 
 ## The machines
 

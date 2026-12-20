@@ -28,6 +28,7 @@ fn ended(exit: praxis_core::Exit) -> &'static str {
     match exit {
         praxis_core::Exit::Proved => "proved",
         praxis_core::Exit::NotProved => "not proved",
+        praxis_core::Exit::Declined => "declined",
     }
 }
 
@@ -35,6 +36,7 @@ fn outcome(exit: praxis_core::Exit) -> Style {
     match exit {
         praxis_core::Exit::Proved => Style::new().fg(Color::Green),
         praxis_core::Exit::NotProved => FAILED,
+        praxis_core::Exit::Declined => INK,
     }
 }
 
@@ -66,10 +68,10 @@ fn words(state: &State, member: &str) -> (&'static str, Color, &'static str) {
             Color::Reset,
             match (
                 state.read.person.as_deref() == Some(member),
-                state.read.basis.trusted.order.iter().any(|machine| machine == member),
+                state.read.basis.trusted.assigned.contains(member),
             ) {
                 (true, _) => "yours",
-                (false, true) => "order",
+                (false, true) => "assigned",
                 (false, false) => "",
             },
         )

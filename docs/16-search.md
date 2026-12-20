@@ -19,12 +19,11 @@ Each hexagon is a NOT. Once a machine proves the NOT found under the person's ke
 
 ## The search's key
 
-A NOT accepted with every premise accepted puts each of its premises in a contradiction. A proved NOT over every proposition of a document would put every proposition in a contradiction and hide the few propositions that conflict. Sign the search's `sign` actions, the actions that record each run's exit, with a key kept for the search, and trust that key in the named view `search` alone, as you trust the what-if machine only in the named view `what-if`. Create the key and the named view once, beside your named views in `~/.config/praxis/`, so that the key's private half stays out of every project folder and out of every repository:
+A NOT accepted with every premise accepted puts each of its premises in a contradiction. A proved NOT over every proposition of a document would put every proposition in a contradiction and hide the few propositions that conflict. Sign the search's `sign` actions, the actions that record each run's exit, with a key kept for the search, and trust that key in the named view `search` alone, as you trust the what-if machine only in the named view `what-if`. Create the key and the named view once, with your other keys in `~/.ssh/`, so that the key's private half stays out of every project folder and out of every repository:
 
 ```sh
-mkdir -p ~/.config/praxis
-ssh-keygen -q -t ed25519 -N '' -C 'praxis search' -f ~/.config/praxis/search-key
-praxis view trust --view search $PREFIX/libexec/praxis/what-if $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/solver ~/.config/praxis/search-key.pub
+ssh-keygen -q -t ed25519 -N '' -C 'praxis search' -f ~/.ssh/praxis-search
+praxis view trust --view search $PREFIX/libexec/praxis/what-if $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/solver ~/.ssh/praxis-search.pub
 ```
 
 A new named view trusts the person's key and the person's machine from the start, so the document is accepted in `search` as it is in `what-if`, and the search's NOTs count there as well.
@@ -34,9 +33,8 @@ A new named view trusts the person's key and the person's machine from the start
 To check a set of claims, write the claims' NOT under the search's key, run `solver` and `entails` on the NOT under the same key, and read whether the NOT is accepted in the named view `search`:
 
 ```sh
-praxis claim --key ~/.config/praxis/search-key --premise <x1> --premise <x2> ...
-praxis run --key ~/.config/praxis/search-key <the NOT> $PREFIX/libexec/praxis/solver
-praxis run --key ~/.config/praxis/search-key <the NOT> $PREFIX/libexec/praxis/entails
+praxis claim --key ~/.ssh/praxis-search --premise <x1> --premise <x2> ...
+praxis work --key ~/.ssh/praxis-search <the NOT> -- $PREFIX/libexec/praxis/solver $PREFIX/libexec/praxis/entails
 praxis query --view search '(intersect accepted "<the NOT>")'
 ```
 
@@ -73,7 +71,7 @@ Halving returned A, R, and N in seven checks. Three of the seven were NOTs of pa
 
 ## The next conflict
 
-Run `solver` and `entails` on the NOT found under the person's key, with `praxis run <the NOT> $PREFIX/libexec/praxis/solver` and `praxis run <the NOT> $PREFIX/libexec/praxis/entails`. Where a machine proves the NOT, the NOT's claims are in a contradiction in the named view `what-if`. To find a next conflict, leave out one claim of that NOT and check the remaining claims. On the sample, the search without N found A, R, and the proposition that a rollback needs no approval because speed matters most when something is broken, in nine checks, seven of them new. Without that proposition as well, the check of the remaining claims did not pass, and the search ended. The search run again without one premise of each NOT found finds a next NOT, and not every NOT. Junker's own search branches on each constraint left out (p. 171), and with a machine that misses, a branch can miss too. A missed conflict leaves a NOT unwritten and makes no claim accepted, and only a level writes the NOT of every set of its size.
+Run `solver` and `entails` on the NOT found under the person's key, with `praxis work <the NOT> -- $PREFIX/libexec/praxis/solver $PREFIX/libexec/praxis/entails`. Where a machine proves the NOT, the NOT's claims are in a contradiction in the named view `what-if`. To find a next conflict, leave out one claim of that NOT and check the remaining claims. On the sample, the search without N found A, R, and the proposition that a rollback needs no approval because speed matters most when something is broken, in nine checks, seven of them new. Without that proposition as well, the check of the remaining claims did not pass, and the search ended. The search run again without one premise of each NOT found finds a next NOT, and not every NOT. Junker's own search branches on each constraint left out (p. 171), and with a machine that misses, a branch can miss too. A missed conflict leaves a NOT unwritten and makes no claim accepted, and only a level writes the NOT of every set of its size.
 
 ## A new claim against the whole store
 

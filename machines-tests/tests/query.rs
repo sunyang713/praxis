@@ -48,7 +48,7 @@ fn members_that_no_action_names_come_last_in_order_of_their_ids() {
     assert_eq!((wrote.0, wrote.2.as_str()), (Some(0), ""), "{wrote:?}");
     let claim = wrote.1.trim_end();
     let (a, b) = ("a".repeat(64), "b".repeat(64));
-    let views = dir.join(".config/praxis/views");
+    let views = dir.join(".praxis/views");
     std::fs::create_dir_all(&views).unwrap();
     std::fs::write(
         views.join("default"),
@@ -99,6 +99,38 @@ fn match_reads_each_invalid_byte_of_a_statement_as_a_replacement_character() {
             "praxis query {query}"
         );
     });
+}
+
+#[test]
+fn a_claims_bare_number_or_id_is_a_query_and_no_relation() {
+    let dir = keyed("praxis-bare-number");
+    let wrote = fed(&dir, &["claim", "--store", ".", "2 + 2 = 4"], b"");
+    assert_eq!((wrote.0, wrote.2.as_str()), (Some(0), ""), "{wrote:?}");
+    let id = wrote.1.trim_end().to_owned();
+    let listed = "px-1 [not accepted] 2 + 2 = 4\n";
+    [
+        ("px-1", listed),
+        (id.as_str(), listed),
+        ("(union px-1 px-2)", listed),
+        ("px-2", ""),
+    ]
+    .iter()
+    .for_each(|(query, listed)| {
+        assert_eq!(
+            fed(&dir, &["query", "--store", ".", query], b""),
+            (Some(0), (*listed).to_owned(), String::new()),
+            "praxis query {query}"
+        );
+    });
+    assert_eq!(
+        fed(&dir, &["query", "--store", ".", "(image px-1 *)"], b""),
+        (
+            Some(1),
+            String::new(),
+            "praxis: expected a relation, found `px-1` at 7\n".to_owned()
+        ),
+        "a claim's number is no name of a relation"
+    );
 }
 
 #[test]

@@ -40,7 +40,7 @@ praxis view aside px-1
 praxis work
 ```
 
-`praxis work` runs your machine order on the work left, which now includes the new claim with premises where a goal needs its conclusion. [Corrections](08-revisions.md) shows the same correction in the fleet sample, with the store before and after.
+`praxis work` runs your assigned machines on the claims that your goals need, which now include the new claim with premises where a goal needs its conclusion. [Corrections](08-revisions.md) shows the same correction in the fleet sample, with the store before and after.
 
 ## A contradiction
 
@@ -80,8 +80,8 @@ A statement c that is false in the world takes the form that SPEC gives: an agen
 ```sh
 praxis claim "<the denial of c, standing alone>"
 praxis claim --premise <c> --premise <the denial>
-praxis run <the denial>
-praxis run <the NOT> $PREFIX/libexec/praxis/entails
+praxis work <the denial> -- me
+praxis work <the NOT> -- $PREFIX/libexec/praxis/entails
 praxis query contradiction
 praxis view aside <c>
 ```
@@ -90,7 +90,7 @@ Once your machine proves the denial and `entails` proves the NOT, c and the deni
 
 ## Doubt
 
-To mark a claim as doubted for every agent that trusts your key, without setting it aside, run a second machine on the claim, such as your own machine, and sign exit 1 on it: answer `no` when `praxis run <c>` asks.
+To mark a claim as doubted for every agent that trusts your key, without setting it aside, run a second machine on the claim, such as your own machine, and sign exit 1 on it: answer `no` when `praxis work <c> -- me` asks.
 
 The claim is then contested in the view of each agent that trusts both machines and both keys, and a contested claim is still accepted. An agent that reads the accepted claims without the contested ones runs the query that SPEC gives for them:
 

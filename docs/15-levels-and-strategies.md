@@ -93,7 +93,7 @@ $PREFIX/libexec/praxis/level --check 1 2
 
 The check prints nothing and exits 0 until the claims with no premises change, as when a statement arrives and the levels have new sets to write. [The command line](21-command-line.md#the-strategy-program) lists every option.
 
-Any machine of the machine order may run on the claims of a level. A wrong or incomplete strategy can leave a claim unwritten or not accepted, and it never makes a claim accepted.
+Each assigned machine runs on the claims of a level that the goals need. A wrong or incomplete strategy can leave a claim unwritten or not accepted, and it never makes a claim accepted.
 
 ## Narrowings
 

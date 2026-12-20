@@ -1,5 +1,6 @@
 use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 fn praxis(home: &Path, folder: &Path, args: &[&str]) -> (Option<i32>, String, String) {
@@ -20,8 +21,41 @@ fn praxis(home: &Path, folder: &Path, args: &[&str]) -> (Option<i32>, String, St
     )
 }
 
+fn keyed(name: &str) -> (PathBuf, PathBuf) {
+    let dir = std::fs::canonicalize("../target")
+        .expect("the target directory")
+        .join("tmp")
+        .join(name);
+    dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
+    let home = dir.join("home");
+    std::fs::create_dir_all(home.join(".ssh")).unwrap();
+    let made = Command::new("ssh-keygen")
+        .args(["-q", "-t", "ed25519", "-N", "", "-C", "", "-f"])
+        .arg(home.join(".ssh").join("id_ed25519"))
+        .status()
+        .unwrap();
+    assert!(made.success(), "ssh-keygen: {made}");
+    (dir, home)
+}
+
+fn exiting(dir: &Path, name: &str, exit: u8) {
+    let file = dir.join(name);
+    std::fs::write(&file, format!("#!/bin/sh\n# {name}\nexit {exit}\n")).unwrap();
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o700)).unwrap();
+}
+
+fn did(home: &Path, dir: &Path, args: &[&str]) -> String {
+    let ran = praxis(home, dir, args);
+    assert_eq!(
+        (ran.0, ran.2.as_str()),
+        (Some(0), ""),
+        "praxis {args:?}: {ran:?}"
+    );
+    ran.1
+}
+
 #[test]
-fn run_signs_one_exit_and_a_named_view_takes_claims_set_aside_and_goals() {
+fn work_signs_one_exit_of_a_named_machine_and_a_named_view_takes_claims_set_aside_and_goals() {
     let dir = std::fs::canonicalize("../target")
         .expect("the target directory")
         .join("tmp")
@@ -37,30 +71,27 @@ fn run_signs_one_exit_and_a_named_view_takes_claims_set_aside_and_goals() {
     assert!(made.success(), "ssh-keygen: {made}");
     let claimed = praxis(&home, &dir, &["claim", "--store", ".", "2 + 2 = 4"]);
     assert_eq!(claimed.0, Some(0), "{claimed:?}");
-    [("other", 77), ("yes", 0)].iter().for_each(|(name, exit)| {
-        let file = dir.join(name);
-        std::fs::write(&file, format!("#!/bin/sh\nexit {exit}\n")).unwrap();
-        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o700)).unwrap();
-    });
+    exiting(&dir, "other", 77);
+    exiting(&dir, "yes", 0);
     [
         (
             "other",
-            Some(1),
-            ": no sign, exit 77: the machine does not check a claim of this form\n",
+            ": declined, exit 77: the machine does not check a claim of this form, and the sign \
+             does not count in the named view default, which does not trust the machine\n",
         ),
-        ("yes", Some(0), ": proved\n"),
         (
             "yes",
-            Some(1),
-            ": no sign: your key has already signed an exit of this machine on it\n",
+            ": proved, and the sign does not count in the named view default, which does not \
+             trust the machine\n",
         ),
+        ("yes", "nothing to work\n"),
     ]
     .iter()
-    .for_each(|(machine, exit, line)| {
-        let (code, out, err) = praxis(&home, &dir, &["run", "px-1", machine]);
+    .for_each(|(machine, line)| {
+        let (code, out, err) = praxis(&home, &dir, &["work", "px-1", "--", machine]);
         assert!(
-            code == *exit && out.starts_with("px-1 ") && out.ends_with(line),
-            "praxis run px-1 {machine}: {code:?} {out:?} {err:?}"
+            code == Some(0) && out.ends_with(line),
+            "praxis work px-1 -- {machine}: {code:?} {out:?} {err:?}"
         );
     });
     let read = |query: &str| praxis(&home, &dir, &["query", query]).1;
@@ -91,7 +122,7 @@ fn run_signs_one_exit_and_a_named_view_takes_claims_set_aside_and_goals() {
         read("accepted").starts_with("px-1 ")
             && read("needed").starts_with("px-1 ")
             && read("work-left").is_empty(),
-        "a goal that is accepted leaves no work: {}",
+        "a named view that assigns no machine owes no run: {}",
         read("*")
     );
 }
@@ -118,7 +149,7 @@ fn work_prints_each_run_on_standard_output_and_its_trace_on_standard_error() {
         &["claim", "--store", ".", "2 + 2 = 4"][..],
         &["view", "trust", "sum"],
         &["view", "goal", "px-1"],
-        &["view", "order", "sum"],
+        &["view", "assign", "sum"],
     ]
     .iter()
     .for_each(|args| {
@@ -134,12 +165,12 @@ fn work_prints_each_run_on_standard_output_and_its_trace_on_standard_error() {
         "{code:?} {out:?}"
     );
     assert_eq!(err, format!("trace of {run}:\nthe sum is right\n"));
-    let view = home.join(".config/praxis/views/default");
+    let view = home.join(".praxis/views/default");
     let trust = std::fs::read_to_string(&view).unwrap();
     let (_, id, _) = praxis(&home, &dir, &["claim", "2 + 2 = 4"]);
     std::fs::write(
         &view,
-        format!("{trust}aside {id}goal {id}order {}\n", "a".repeat(64)),
+        format!("{trust}aside {id}goal {id}assign {}\n", "a".repeat(64)),
     )
     .unwrap();
     assert_eq!(
@@ -164,7 +195,7 @@ fn work_prints_each_run_on_standard_output_and_its_trace_on_standard_error() {
 }
 
 #[test]
-fn context_prints_the_bytes_that_a_machine_reads_on_standard_input_under_run() {
+fn context_prints_the_bytes_that_a_machine_reads_on_standard_input_under_work() {
     let dir = std::fs::canonicalize("../target")
         .expect("the target directory")
         .join("tmp")
@@ -197,8 +228,8 @@ fn context_prints_the_bytes_that_a_machine_reads_on_standard_input_under_run() {
         assert_eq!(ran.0, Some(0), "praxis {args:?}: {ran:?}");
     });
     ["px-1", "px-3"].iter().for_each(|claim| {
-        let ran = praxis(&home, &dir, &["run", claim, "copies"]);
-        assert_eq!(ran.0, Some(0), "praxis run {claim} copies: {ran:?}");
+        let ran = praxis(&home, &dir, &["work", claim, "--", "copies"]);
+        assert_eq!(ran.0, Some(0), "praxis work {claim} -- copies: {ran:?}");
         assert_eq!(
             praxis(&home, &dir, &["context", claim]),
             (
@@ -246,7 +277,7 @@ fn sign_of_a_trusted_machines_hash_counts_as_a_run_of_that_machine_does() {
         &["claim", "--store", ".", "2 + 2 = 4"],
         &["claim", "3 + 3 = 6"],
         &["claim", "5 + 5 = 11"],
-        &["run", "--view", "./view", "px-1", "yes"],
+        &["work", "--view", "./view", "px-1", "--", "yes"],
     ]
     .iter()
     .for_each(|args| {
@@ -280,5 +311,211 @@ fn sign_of_a_trusted_machines_hash_counts_as_a_run_of_that_machine_does() {
             format!("machine {hash}\n")
         ],
         "the sign of exit 0 is an accept of the machine, as the run's is, and of exit 1 a reject"
+    );
+}
+
+#[test]
+fn work_runs_each_assigned_machine_on_a_claim_and_each_run_signs() {
+    let (dir, home) = keyed("praxis-work-assigned");
+    exiting(&dir, "yes", 0);
+    exiting(&dir, "also", 0);
+    [
+        &["claim", "--store", ".", "2 + 2 = 4"][..],
+        &["view", "trust", "yes", "also"],
+        &["view", "assign", "yes", "also"],
+        &["view", "goal", "px-1"],
+    ]
+    .iter()
+    .for_each(|args| {
+        did(&home, &dir, args);
+    });
+    let out = did(&home, &dir, &["work"]);
+    assert!(
+        out.lines().count() == 2
+            && out
+                .lines()
+                .all(|line| line.starts_with("px-1 ") && line.ends_with(": proved")),
+        "{out:?}"
+    );
+    assert_eq!(
+        did(&home, &dir, &["query", "(image accept px-1)"])
+            .lines()
+            .count(),
+        2,
+        "the sign of each assigned machine is an accept"
+    );
+}
+
+#[test]
+fn an_exit_of_77_is_a_decline_that_the_relation_decline_shows_and_a_second_work_runs_nothing() {
+    let (dir, home) = keyed("praxis-work-decline");
+    exiting(&dir, "other", 77);
+    [
+        &["claim", "--store", ".", "2 + 2 = 4"][..],
+        &["view", "trust", "other"],
+        &["view", "assign", "other"],
+        &["view", "goal", "px-1"],
+    ]
+    .iter()
+    .for_each(|args| {
+        did(&home, &dir, args);
+    });
+    let out = did(&home, &dir, &["work"]);
+    assert!(
+        out.lines().count() == 1
+            && out.starts_with("px-1 ")
+            && out.ends_with(
+                ": declined, exit 77: the machine does not check a claim of this form\n"
+            ),
+        "{out:?}"
+    );
+    let declined = did(&home, &dir, &["query", "(image decline px-1)"]);
+    assert!(
+        declined.lines().count() == 1 && declined.starts_with("machine "),
+        "{declined:?}"
+    );
+    assert_eq!(
+        did(
+            &home,
+            &dir,
+            &["query", "(image (converse decline) (image decline *))"]
+        ),
+        "px-1 [not accepted] 2 + 2 = 4\n"
+    );
+    assert_eq!(
+        did(&home, &dir, &["query", "work-left"]),
+        "",
+        "the decline is the run that the assigned machine owed"
+    );
+    assert_eq!(did(&home, &dir, &["work"]), "nothing to work\n");
+}
+
+#[test]
+fn exits_0_and_1_of_two_trusted_machines_contest_a_claim_and_a_decline_contests_nothing() {
+    let (dir, home) = keyed("praxis-work-contested");
+    exiting(&dir, "yes", 0);
+    exiting(&dir, "no", 1);
+    exiting(&dir, "other", 77);
+    [
+        &["claim", "--store", ".", "2 + 2 = 4"][..],
+        &["claim", "3 + 3 = 6"],
+        &["view", "trust", "yes", "no", "other"],
+        &["work", "px-1", "--", "yes", "no"],
+        &["work", "px-2", "--", "yes", "other"],
+    ]
+    .iter()
+    .for_each(|args| {
+        did(&home, &dir, args);
+    });
+    assert_eq!(
+        did(&home, &dir, &["query", "contested"]),
+        "px-1 [accepted, contested] 2 + 2 = 4\n"
+    );
+    assert_eq!(
+        did(&home, &dir, &["query", "accepted"]),
+        "px-1 [accepted, contested] 2 + 2 = 4\npx-2 [accepted] 3 + 3 = 6\n",
+        "a contested claim stays accepted, and a decline leaves an accept as it is"
+    );
+}
+
+#[test]
+fn a_derived_statement_is_run_by_each_assigned_machine() {
+    let (dir, home) = keyed("praxis-work-derived");
+    exiting(&dir, "yes", 0);
+    exiting(&dir, "also", 0);
+    [
+        &["claim", "--store", ".", "2 + 2 = 4"][..],
+        &["claim", "4 is even"],
+        &["claim", "2 + 2 is even"],
+        &["claim", "--premise", "px-1", "--premise", "px-2", "--conclusion", "px-3"],
+        &["view", "trust", "yes", "also"],
+        &["view", "assign", "yes", "also"],
+        &["view", "goal", "px-3"],
+        &["work", "px-1", "px-2", "px-4", "--", "yes"],
+    ]
+    .iter()
+    .for_each(|args| {
+        did(&home, &dir, args);
+    });
+    assert!(
+        did(&home, &dir, &["query", "accepted"]).contains("px-3 [accepted] 2 + 2 is even\n")
+            && did(&home, &dir, &["query", "work-left"]).contains("px-3 "),
+        "px-3 is derived, and each assigned machine still owes it a run"
+    );
+    let out = did(&home, &dir, &["work"]);
+    assert!(
+        out.lines().count() == 5
+            && out.lines().filter(|line| line.starts_with("px-3 ")).count() == 2,
+        "each assigned machine runs on the derived px-3, and also on each claim that yes ran on: {out:?}"
+    );
+    assert_eq!(did(&home, &dir, &["work"]), "nothing to work\n");
+}
+
+#[test]
+fn work_on_a_claim_with_a_machine_file_runs_where_no_goal_needs_the_claim() {
+    let (dir, home) = keyed("praxis-work-unneeded");
+    exiting(&dir, "yes", 0);
+    did(&home, &dir, &["claim", "--store", ".", "2 + 2 = 4"]);
+    assert_eq!(did(&home, &dir, &["query", "needed"]), "");
+    let out = did(&home, &dir, &["work", "px-1", "--", "yes"]);
+    assert!(
+        out.starts_with("px-1 ")
+            && out.ends_with(
+                ": proved, and the sign does not count in the named view default, which does \
+                 not trust the machine\n"
+            ),
+        "{out:?}"
+    );
+}
+
+#[test]
+fn a_machine_is_kept_once_under_its_hash_read_only_and_a_changed_file_is_a_second_machine() {
+    let (dir, home) = keyed("praxis-machines-folder");
+    exiting(&dir, "sum", 0);
+    std::fs::write(dir.join("view"), "").unwrap();
+    did(&home, &dir, &["claim", "--store", ".", "2 + 2 = 4"]);
+    let assigned = |lines: String| -> Vec<String> {
+        lines
+            .lines()
+            .filter_map(|line| line.strip_prefix("assign "))
+            .map(str::to_owned)
+            .collect()
+    };
+    let first = assigned(did(&home, &dir, &["view", "assign", "--view", "./view", "sum"]));
+    let folder = home.join(".praxis").join("machines");
+    let kept = folder.join(first.first().unwrap());
+    assert_eq!(
+        std::fs::read(&kept).unwrap(),
+        std::fs::read(dir.join("sum")).unwrap()
+    );
+    assert_eq!(
+        std::fs::metadata(&kept).unwrap().permissions().mode() & 0o777,
+        0o555,
+        "the kept file is executable and read-only"
+    );
+    std::fs::remove_file(dir.join("sum")).unwrap();
+    let out = did(&home, &dir, &["work", "px-1", "--", first.first().unwrap()]);
+    assert!(
+        out.starts_with("px-1 ") && out.contains(": proved"),
+        "the run executes the kept file: {out:?}"
+    );
+    exiting(&dir, "sum", 1);
+    let both = assigned(did(&home, &dir, &["view", "assign", "--view", "./view", "sum"]));
+    assert_eq!(both.len(), 2, "{both:?}");
+    assert_eq!(
+        std::fs::read_dir(&folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect::<BTreeSet<String>>(),
+        both.iter().cloned().collect::<BTreeSet<String>>(),
+        "the changed file is a second file, and the first stays"
+    );
+    let second = both.iter().find(|hash| *hash != first.first().unwrap()).unwrap();
+    std::fs::set_permissions(folder.join(second), std::fs::Permissions::from_mode(0o700)).unwrap();
+    std::fs::write(folder.join(second), "#!/bin/sh\nexit 0\n").unwrap();
+    let (code, out, err) = praxis(&home, &dir, &["work", "px-1", "--", second]);
+    assert!(
+        code == Some(1) && out.is_empty() && err.contains("the file's bytes are not the machine"),
+        "a run refuses a kept file whose bytes are not its machine: {code:?} {out:?} {err:?}"
     );
 }

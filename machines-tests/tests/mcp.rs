@@ -1,5 +1,6 @@
 use serde_json::{Value, json};
 use std::io::Write;
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
@@ -74,7 +75,7 @@ fn trust_asks_the_person_and_changes_the_named_view_only_on_an_accept() {
         .unwrap();
     assert!(made.success(), "ssh-keygen: {made}");
     let praxis = target.join("release").join("praxis");
-    let named = home.join(".config/praxis/views/default");
+    let named = home.join(".praxis/views/default");
     let (accepted, declined, unasked) = ("a".repeat(64), "b".repeat(64), "c".repeat(64));
 
     let asked = served(
@@ -129,4 +130,54 @@ fn trust_asks_the_person_and_changes_the_named_view_only_on_an_accept() {
         "{unanswerable:?}"
     );
     assert_eq!(std::fs::read_to_string(&named).unwrap(), trusted);
+}
+
+#[test]
+fn work_runs_a_named_machine_and_names_the_command_for_me_where_the_client_cannot_ask() {
+    let target = std::fs::canonicalize("../target").expect("the target directory");
+    let dir = target.join("tmp").join("praxis-mcp-work");
+    dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
+    let home = dir.join("home");
+    std::fs::create_dir_all(home.join(".ssh")).unwrap();
+    let made = Command::new("ssh-keygen")
+        .args(["-q", "-t", "ed25519", "-N", "", "-C", "", "-f"])
+        .arg(home.join(".ssh").join("id_ed25519"))
+        .status()
+        .unwrap();
+    assert!(made.success(), "ssh-keygen: {made}");
+    let praxis = target.join("release").join("praxis");
+    let claimed = Command::new(&praxis)
+        .args(["claim", "--store"])
+        .arg(&home)
+        .arg("2 + 2 = 4")
+        .current_dir(&home)
+        .env("HOME", &home)
+        .output()
+        .unwrap();
+    assert!(claimed.status.success(), "{claimed:?}");
+    let yes = home.join("yes");
+    std::fs::write(&yes, "#!/bin/sh\nexit 0\n").unwrap();
+    std::fs::set_permissions(&yes, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let replies = served(
+        &praxis,
+        &home,
+        &started(&json!({}))
+            .into_iter()
+            .chain([json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+                "name": "work",
+                "arguments": {"q": ["px-1"], "machines": ["yes", "me"]}
+            }})])
+            .collect::<Vec<_>>(),
+    );
+    assert_eq!(replies.len(), 2, "{replies:?}");
+    assert_eq!(replies[1]["result"]["isError"], false, "{replies:?}");
+    let said: Vec<&str> = text(&replies[1]).lines().collect();
+    assert!(
+        said.len() == 2
+            && said[0].starts_with("px-1 ")
+            && said[0].contains(": proved")
+            && said[1].starts_with("px-1 ")
+            && said[1].ends_with("The person runs `praxis work px-1 -- me` in a terminal"),
+        "the run of the named machine signs, and the run of me names the command: {said:?}"
+    );
 }

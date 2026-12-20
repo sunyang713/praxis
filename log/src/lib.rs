@@ -12,10 +12,10 @@ pub use context::context;
 pub use entry::{Action, Claim, Exit, Type, encoded, lines};
 pub use query::{Name, Order, Relation, Set, Term, Unknown, query};
 pub use view::{
-    Cause, Provenance, Reason, View, Worse, accepted, diff, provenance, seen, view, worse,
+    Cause, Provenance, Reason, View, Worse, accepted, diff, owed, provenance, seen, view, worse,
 };
 
-pub const VOCABULARY: [(&str, &str); 5] = [
+pub const VOCABULARY: [(&str, &str); 4] = [
     ("accepted", "(accepted *)"),
     (
         "contested",
@@ -33,7 +33,6 @@ pub const VOCABULARY: [(&str, &str); 5] = [
         "(union goals (image (closure (union (converse conclusion) premise)) \
          (minus goals (image (converse premise) *))))",
     ),
-    ("work-left", "(minus needed (union accepted aside))"),
 ];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

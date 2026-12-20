@@ -1,6 +1,6 @@
 # Where a new claim joins
 
-A new claim joins a store's claims through claims that a machine proves: as what a claim implies, as what implies a claim, or under a NOT with a claim, where a NOT is a claim with premises and no conclusion, which states that its premises are not all true. To find how a new claim c relates to a claim d, an agent pairs them: it writes three claims, makes them goals, and runs the loop of work, which runs a machine of the agent's machine order on each. The claims among them that a machine proves connect c to d. Pairing is a strategy of the loop of claiming, as [The two loops](13-four-loops.md#the-loop-of-claiming) describes.
+A new claim joins a store's claims through claims that a machine proves: as what a claim implies, as what implies a claim, or under a NOT with a claim, where a NOT is a claim with premises and no conclusion, which states that its premises are not all true. To find how a new claim c relates to a claim d, an agent pairs them: it writes three claims, makes them goals, and runs the loop of work, which runs the agent's assigned machines on each. The claims among them that a machine proves connect c to d. Pairing is a strategy of the loop of claiming, as [The two loops](13-four-loops.md#the-loop-of-claiming) describes.
 
 ```mermaid
 flowchart BT
@@ -50,10 +50,10 @@ praxis claim --premise <c> --conclusion <d>
 praxis claim --premise <c> --premise <d>
 praxis view goal <each of the three>
 praxis work
-praxis run <the NOT> $PREFIX/libexec/praxis/solver
+praxis work <the NOT> -- $PREFIX/libexec/praxis/solver
 ```
 
-`praxis work` runs the first machine of your machine order that does not exit 77 on each of the three claims, and `praxis run` runs `solver` on the NOT and signs its exit. The machine order `git-entails`, `entails`, which the skill `praxis-work` sets, makes `entails` the machine of each of the three claims; where `solver` is already the NOT's machine, `praxis run` signs nothing and says that your key has already signed. One new claim in a store of n claims takes 3n claims and 4n runs, at about five seconds a run with the starter machines. Each of m new claims is also paired with each other new claim, so m new claims take three claims for each of m × n + m × (m − 1) / 2 pairs; write them with a shell loop, and run `praxis work` on them in the background. The skill `praxis-ingest` runs the one NOT first, and writes the pairs' claims where the person chooses the thorough check. The program `level` writes the same claims for every pair at once.
+`praxis work` runs each of your assigned machines on each of the three claims, and `praxis work <the NOT> -- solver` runs `solver` on the NOT and signs its exit. Of the machines `git-entails` and `entails`, which the skill `praxis-work` assigns, `entails` checks each of the three claims and `git-entails` declines each, since none names a commit; where `solver` is already assigned, `praxis work <the NOT> -- solver` runs nothing. One new claim in a store of n claims takes 3n claims and 4n runs of a machine that asks a model, at about five seconds a run with the starter machines. Each of m new claims is also paired with each other new claim, so m new claims take three claims for each of m × n + m × (m − 1) / 2 pairs; write them with a shell loop, and run `praxis work` on them in the background. The skill `praxis-ingest` runs the one NOT first, and writes the pairs' claims where the person chooses the thorough check. The program `level` writes the same claims for every pair at once.
 
 ## Reading what joined
 

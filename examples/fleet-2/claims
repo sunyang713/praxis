@@ -339,5 +339,5 @@ name machines/ledger the hangar log
 name machines/orders the courier orders
 name machines/telemetry the drones' telemetry
 name machines/radar the coast radar
-name machines/dispatcher the dispatcher
+name machines/dispatcher the dispatch log
 name smt-decides the z3 solver

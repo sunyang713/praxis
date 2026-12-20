@@ -35,13 +35,13 @@ An approval is a claim, and a person proves a claim through the person's own mac
 
 ## Shipping code
 
-Shipping code is work on one claim. "On 5 December 2026, release 8 runs commit A in production" is one claim, which one deployer's machine, another deployer's machine, and a health check each run on, and an agent trusts the three machines and the keys that sign their exits. A deployer's machine makes the claim so, so it is in no machine order, and the deployer runs it with `praxis run <claim> <machine>`.
+Shipping code is work on one claim. "On 5 December 2026, release 8 runs commit A in production" is one claim, which one deployer's machine, another deployer's machine, and a health check each run on, and an agent trusts the three machines and the keys that sign their exits. Each deployer deploys the release outside the store, and each machine only checks: it reads the hosts and changes nothing.
 
 | Machine | Does | Signed by |
 |---|---|---|
-| The first deployer's machine | Makes the claim so on the first deployer's hosts, and proves it | The first deployer's key |
-| The second deployer's machine | Makes the claim so on the second deployer's hosts, and proves it | The second deployer's key |
-| A health check | Finds the claim so or not, and proves it or does not | The key of the agent that runs it |
+| The first deployer's machine | Reads whether the first deployer's hosts run commit A as release 8, and proves the claim or does not | The first deployer's key |
+| The second deployer's machine | Reads whether the second deployer's hosts run commit A as release 8, and proves the claim or does not | The second deployer's key |
+| A health check | Reads whether release 8 answers its requests, and proves the claim or does not | The key of the agent that runs it |
 
 When a deployer proves the claim and the health check does not prove it, the claim is contested: one trusted machine proved it and another did not. An agent finds the broken release in the two `sign` actions, and no state of its own records it.
 
@@ -85,7 +85,7 @@ Two named views that differ only in the machines and the keys that they trust re
 
 - A load test that one agent counts and another does not: the second agent's named view does not trust the load tester's machine.
 - A deploy to two regions: two deployers, each with a machine and a key.
-- A deploy in two waves: a deployer runs `praxis run` on each claim of the first wave, and later on each claim of the second.
+- A deploy in two waves: a deployer deploys each wave outside the store and runs its machine on the wave's claims with `praxis work <claim>... -- <machine>`, on the first wave's and later on the second's.
 - A scanner that one agent trusts on some claims and not on one claim: a second scanner in that agent's named view, whose bytes leave out that check.
 
 ## A tracker
@@ -107,7 +107,7 @@ A person who dispatches work by hand and an agent that dispatches work without e
 
 | Who | Reads | Works |
 |---|---|---|
-| A person | A view, the work left, and a what-if's diff, as a plan is read before it is applied | `praxis run` on one claim, or `praxis work` on the claims a query selects |
+| A person | A view, the work left, and a what-if's diff, as a plan is read before it is applied | `praxis work` on one claim, or on the claims a query selects |
 | An agent that runs the loop of work without end | The store, each time new actions are written | `praxis work` on the work left, as each of [the two loops](13-four-loops.md) writes what is wanted less what is there |
 
-The schedule of each is its goals, its machine order, and the query it runs, all outside the log.
+The schedule of each is its goals, its assigned machines, and the query it runs, all outside the log.

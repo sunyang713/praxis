@@ -30,7 +30,7 @@ flowchart TD
    - For a proposition about a repository's code, name the repository's folder between backticks in the proposition, and write the proposition as the conclusion of a claim with premises whose one premise is the repository's commit.
    - A statement that only the person can prove stays as it is, for the person's machine.
    - Leave any other premise not accepted, for step 1 to take.
-5. Make the person's own claim a goal of the session's named view, with `mutate {goals: ["px-N"]}`. The goals need the claim, every claim that concludes it, those claims' premises, and so on down, and `query {q: "work-left"}` lists the needed claims that are not accepted.
+5. Make the person's own claim a goal of the session's named view, with `mutate {goals: ["px-N"]}`. The goals need the claim, every claim that concludes it, those claims' premises, and so on down, and `query {q: "(minus needed accepted)"}` lists the needed claims that are not accepted.
 
 The loop ends when each premise that you wrote is a claim already in the store, a claim about a source, or a statement that only the person can prove. Then run the work with the skill `praxis-work`, and report to the person the claims you wrote, the claims still not accepted, and the claims the person is to prove, each claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and each machine by its name. Leave ids, hashes, traces, and the tools' replies out of the report.
 
@@ -63,7 +63,7 @@ A document, in a repository or anywhere else, enters by the skill `praxis-ingest
 
 ## The machines
 
-The loop of work runs the machines of the named view's machine order on each claim of the work left, in order, until one exits with a code other than 77, the code of a machine that does not check a claim of that form. The machines are files in the install's folder `libexec/praxis/`, beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints.
+The loop of work runs each assigned machine of the named view once on each claim that the goals need, and records each exit: 0 when the machine proved the claim, 1 when it did not, and 77, a decline, when the claim is not of a form that the machine checks. The machines are files in the install's folder `libexec/praxis/`, beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints.
 
 | Machine | Its file | It checks |
 |---|---|---|
@@ -73,6 +73,6 @@ The loop of work runs the machines of the named view's machine order on each cla
 | `git-entails` | `libexec/praxis/git-entails` | a claim with premises exactly one of which is a commit and whose other statements name the repository's folder, by asking a model that reads the files of that commit |
 | the commit's machine | a file the person made from `libexec/praxis/git-commit` and a key's id | a commit, from the commit's signature; the person runs it when setting the repository up |
 | `oracle` | `libexec/praxis/oracle` | any claim, by asking a model about the statements alone; it proves a claim only when the model is sure |
-| the person's machine | none: the hash in each reply's first line | any claim, by showing the claim to the person at a terminal and asking |
+| the person's machine | `me`; the hash in each reply's first line | any claim, by showing the claim to the person in the client's dialog of the tool `work`, or at a terminal, and asking |
 
-`mutate {order: [...]}` sets the machine order of the session's named view. An exit of a machine counts only in a named view that trusts the machine, so ask the person with the tool `trust`, `trust {trust: ["<the machine>"]}`, which shows the person a dialog and changes the named view only when the person accepts. A statement that only the person can prove is proved by the person's machine: tell the person to run `praxis run px-N` in a terminal and to answer `y` or `n`.
+`mutate {assign: [...]}` adds machines to the assigned machines of the session's named view. Assigning a machine does not trust it: an exit of a machine counts only in a named view that trusts the machine, so ask the person with the tool `trust`, `trust {trust: ["<the machine>"]}`, which shows the person a dialog and changes the named view only when the person accepts. A statement that only the person can prove is proved by the person's machine: call `work {q: ["px-N"], machines: ["me"]}`, which asks the person in a dialog, and where the reply says that the client cannot ask, tell the person to run `praxis work px-N -- me` in a terminal and to answer `y` or `n`.
