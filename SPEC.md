@@ -426,7 +426,7 @@ A *query* is an expression that a view evaluates to a sequence of claims, machin
 ```text
 query    = set | "(" "sort" order set ")"
 order    = "created" | "(" "topo" relation ")"
-set      = "*" | literal | name
+set      = "*" | literal | number | id | name
          | "(" "union" set set ")" | "(" "intersect" set* ")"
          | "(" "minus" set set ")" | "(" "image" relation set ")"
          | "(" "accepted" set ")"
@@ -435,17 +435,19 @@ relation = name | "(" "converse" relation ")" | "(" "closure" relation ")"
          | "(" "union" relation relation ")" | "(" "intersect" relation relation* ")"
          | "(" "minus" relation relation ")"
 literal  = '"' (any character but '"' or '\', or '\' then any character)* '"'
+number   = "px-" [0-9] [0-9]*
+id       = [0-9a-f]{64}
 name     = [a-z] [a-z0-9-]*
 ```
 
-Position determines whether a term is a set or a relation. Printing a term and parsing the result returns the same term. A parse error gives the expected input, the actual input, and the character offset.
+Position determines whether a term is a set or a relation. A term that has the form of a number or of an id is that number or id and is no name. Printing a term and parsing the result returns the same term. A parse error gives the expected input, the actual input, and the character offset.
 
 ### Semantics
 
 | Term | Value |
 |---|---|
 | `*` | Every claim |
-| `"px-17"`, `"<id>"` | The member with that number or id, or ∅ |
+| `px-17`, `<id>`, `"px-17"`, `"<id>"` | The member with that number or id, or ∅ |
 | `(union A B)`, `(minus A B)` | A ∪ B, A ∖ B |
 | `(intersect A B …)` | A ∩ B ∩ …; with no argument, every claim |
 | `(image R S)` | {y : x ∈ S, (x, y) ∈ R} |
