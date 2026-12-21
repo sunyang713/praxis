@@ -362,7 +362,7 @@ A *named view* is a file that gives a name to one value of the four choices. It 
 
 A named view's file has one line for each member of the four choices: `machine <hash>`, `key <id>`, `aside <id>`, `goal <id>`, and `assign <hash>`. A `machine` line or a `key` line may end in a *name*, a noun phrase after the hash and one space, such as `machine <hash> the z3 solver` or `key <id> the forecaster`. A name is the reader's word for a machine or a key, as trust is the reader's choice, and no action records it. An interface shows the name in place of the hash, and `view` takes no name, so a name changes nothing that is accepted.
 
-The initial named view is `default`. An interface that makes a named view for a person starts it with the person's own machine and key trusted. The `default` that an interface offers a person also has the installed machines as its assigned machines.
+The initial named view is `default`. An interface that makes a named view for a person starts it with the person's own machine and key trusted. It assigns no machine: a view runs only the machines that its agent assigns.
 
 ### Authority over a named view
 
