@@ -11,7 +11,7 @@ flowchart LR
   shell[/"the session's shell: praxis work"/]
   terminal[/"your terminal: praxis work -- me"/]
   store[("the store: .praxis")]
-  named[/"your named views: ~/.praxis/views/"/]
+  named[/"your named views: .praxis/views/"/]
   machines[["the assigned machines"]]
   you -->|asks| session
   session -->|calls| server

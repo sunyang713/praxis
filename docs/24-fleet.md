@@ -18,7 +18,7 @@ The `store` target writes nine claims, which the store numbers px-1 to px-9 in t
 | px-8 | The fleet serves its peak load |
 | px-9 | px-4, px-6, and px-7 imply px-8 |
 
-The target then runs the what-if machine on the five facts, and writes the named view `fleet`, a file outside the store that names your choices. A machine is a program that runs on a claim and proves the claim or does not.
+The target then runs the what-if machine on the five facts, and writes the named view `fleet`, a file in the store's folder that names your choices. A machine is a program that runs on a claim and proves the claim or does not.
 
 | Choice of `fleet` | Value |
 |---|---|

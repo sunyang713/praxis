@@ -129,7 +129,7 @@ After the branch moves to a later commit, the claim about the earlier commit sta
 
 ## After an upgrade of Praxis
 
-`commit-machine` is a file made from the installed `git-commit`, and Praxis keeps the bytes of each assigned machine in `~/.praxis/machines/`, so an upgrade changes neither, and `praxis work` runs the earlier machines until you assign the new ones. To run a later release's machines, create `commit-machine` again, then trust and assign it and the new `git-entails`, and remove the earlier two:
+`commit-machine` is a file made from the installed `git-commit`, and Praxis keeps the bytes of each assigned machine in the store's folder, in `.praxis/machines/`, so an upgrade changes neither, and `praxis work` runs the earlier machines until you assign the new ones. To run a later release's machines, create `commit-machine` again, then trust and assign it and the new `git-entails`, and remove the earlier two:
 
 ```sh
 praxis view trust commit-machine $PREFIX/libexec/praxis/git-entails

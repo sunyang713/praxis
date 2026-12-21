@@ -19,7 +19,7 @@ Each hexagon is a NOT. Once a machine proves the NOT found under the person's ke
 
 ## The search's key
 
-A NOT accepted with every premise accepted puts each of its premises in a contradiction. A proved NOT over every proposition of a document would put every proposition in a contradiction and hide the few propositions that conflict. Sign the search's `sign` actions, the actions that record each run's exit, with a key kept for the search, and trust that key in the named view `search` alone, as you trust the what-if machine only in the named view `what-if`. Create the key and the named view once, with the key in `~/.praxis/`, the folder of Praxis's own files in your home, so that the key's private half stays out of every project folder and out of every repository:
+A NOT accepted with every premise accepted puts each of its premises in a contradiction. A proved NOT over every proposition of a document would put every proposition in a contradiction and hide the few propositions that conflict. Sign the search's `sign` actions, the actions that record each run's exit, with a key kept for the search, and trust that key in the named view `search` alone, as you trust the what-if machine only in the named view `what-if`. Create the key once, in `~/.praxis/`, the folder of Praxis's own files in your home, so that the key's private half stays out of every project folder and out of every repository. Create the named view in each store that you search, because a named view is a file in its store's folder:
 
 ```sh
 mkdir -p ~/.praxis

@@ -104,7 +104,7 @@ Each word has one meaning on every page, the meaning that [SPEC's terms](../SPEC
 - Goals: the claims that an agent wants accepted.
 - Assigned machines: the set of machines that the loop of work runs on each claim that the goals need.
 - View: the log read with one agent's trust and claims set aside.
-- Named view: a file of `~/.praxis/views/` that names one agent's trust, claims set aside, goals, and assigned machines.
+- Named view: a file of `.praxis/views/`, in the store's folder, that names one agent's trust, claims set aside, goals, and assigned machines.
 - Counts: a `sign` counts when the agent trusts its machine and its key.
 - `accept`, `reject`, `decline`: a `sign` of exit 0, of exit 1, and of exit 77, that counts; a `reject` is no proof that the claim is false, and a `decline` says nothing of the claim.
 - Accepted: not set aside, and proved by an `accept` or derived.

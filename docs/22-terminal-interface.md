@@ -30,7 +30,7 @@ praxis tui [--store DIR] [--key FILE]
 
 - Without `--store`, the interface uses the nearest folder, from the current folder up, that contains `.praxis/praxis.db`, and otherwise your home folder. DIR is the folder that contains `.praxis`.
 - Without `--key`, the interface signs with the first of `~/.ssh/id_mldsa44_ed25519.pub`, `id_ed25519.pub`, `id_ecdsa.pub`, and `id_rsa.pub` that exists. With no key, the interface still opens and reads, and each write fails with the key's error.
-- The interface starts in the named view `default`. A named view is a file in `~/.praxis/views/`, and `,` and `.` switch to the others.
+- The interface starts in the named view `default`. A named view is a file in `.praxis/views/`, in the store's folder, and `,` and `.` switch to the others.
 
 ## The screen
 
@@ -111,7 +111,7 @@ Press `[` to read the store as it was one action earlier, and `]` to read it one
 
 ## Writing from the interface
 
-The interface signs each claim and each `sign` that it writes with your key, and asks for no confirmation. The keys `X`, `U`, `I`, `O`, `T`, and `P` change the named view's file in `~/.praxis/views/` and write nothing to the store. The keys `X`, `U`, `I`, and `O` act on the focused claims, or on the claim under the cursor when no claim is focused.
+The interface signs each claim and each `sign` that it writes with your key, and asks for no confirmation. The keys `X`, `U`, `I`, `O`, `T`, and `P` change the named view's file in `.praxis/views/`, in the store's folder, and write nothing to the store's log. The keys `X`, `U`, `I`, and `O` act on the focused claims, or on the claim under the cursor when no claim is focused.
 
 | Key | What the interface writes or does |
 |---|---|

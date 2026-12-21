@@ -19,7 +19,7 @@ flowchart LR
   W -->|"sign"| S
 ```
 
-Each parallelogram is a loop or a file outside the store, and the box with doubled sides is the machines. An arrow into the store names the type of action that a loop writes. The diagram is drawn by hand.
+Each parallelogram is a loop or a file outside the store's log, and the box with doubled sides is the machines. An arrow into the store names the type of action that a loop writes. The diagram is drawn by hand.
 
 | Loop | What the agent wants | What the loop writes | Command or program |
 |---|---|---|---|
@@ -122,7 +122,7 @@ SPEC states why a strategy needs no trust: "The claims that a strategy writes ar
 
 ## The loop of work
 
-The loop of work runs the agent's assigned machines on the claims that the agent's goals need. The goals are the claims that the agent wants accepted. They need the least set of claims that contains each goal and, for each statement in the set, every claim that concludes the statement, together with that claim's premises. The work left is the runs that the goals still need: each pair of a claim that the goals need and that is not set aside, and an assigned machine that has no `sign` on the claim that counts or that the agent's own key signed. The goals, the assigned machines, and the claims set aside are choices in the agent's named view, a file outside the store.
+The loop of work runs the agent's assigned machines on the claims that the agent's goals need. The goals are the claims that the agent wants accepted. They need the least set of claims that contains each goal and, for each statement in the set, every claim that concludes the statement, together with that claim's premises. The work left is the runs that the goals still need: each pair of a claim that the goals need and that is not set aside, and an assigned machine that has no `sign` on the claim that counts or that the agent's own key signed. The goals, the assigned machines, and the claims set aside are choices in the agent's named view, a file in the store's folder.
 
 For each run of the work left, the loop proceeds as SPEC states:
 

@@ -2,22 +2,22 @@
 
 The `praxis` command writes claims to a store's log, runs machines and signs their exits, reads the store in a named view, and changes a named view. The strategy programs `level` and `sudoku` are installed beside the machines. `praxis help` prints every command with its options, `praxis help <command>` describes one command, `praxis help --machines` prints the folder of the installed machines and strategy programs, and `man praxis` shows the manual page. `--help` after any command prints the usage and writes nothing. Every command exits 0 when it did what it was asked, and 1, with a line on standard error, when it did not.
 
-| Command or program | Writes to the store's log | Writes outside the store |
+| Command or program | Writes to the store's log | Writes outside the store's log |
 |---|---|---|
 | `praxis init` | Nothing: it makes the store, with an empty log | Nothing |
 | `praxis key` | Nothing | A private key's file in `.praxis/keys/`, in the store's folder |
 | `praxis claim` | A `claim` | Nothing |
-| `praxis work` | A `sign` for each exit of 0, 1, or 77 of the loop of work | A lock file in `.praxis/lease/`, beside the store's log, for each run, and the bytes of each machine met by its file in `~/.praxis/machines/` |
+| `praxis work` | A `sign` for each exit of 0, 1, or 77 of the loop of work | A lock file in `.praxis/lease/`, beside the store's log, for each run, and the bytes of each machine met by its file in `.praxis/machines/`, in the store's folder |
 | `praxis sign` | A `sign` for the exit of 0, 1, or 77 that it names, of one machine on one claim | Nothing |
-| `praxis view trust`, `praxis view aside`, `praxis view goal` | Nothing | The named view's file in `~/.praxis/views/` |
-| `praxis view assign` | Nothing | The named view's file, and the bytes of each machine named by its file in `~/.praxis/machines/` |
+| `praxis view trust`, `praxis view aside`, `praxis view goal` | Nothing | The named view's file in `.praxis/views/`, in the store's folder |
+| `praxis view assign` | Nothing | The named view's file, and the bytes of each machine named by its file in `.praxis/machines/`, in the store's folder |
 | `praxis context`, `praxis query`, `praxis diff`, `praxis wui` | Nothing | Nothing |
 | `praxis tui` | What its keys write | The named view's file |
 | `praxis mcp` | `claim` actions for a model's session, and the `sign` actions of its tool `work` | The named view's file: its goals and assigned machines, and its trust and claims set aside when you agree |
 | `level` | `claim` actions, through `praxis claim` | Nothing |
 | `sudoku` | `claim` actions, through the core's `claim` | Nothing |
 
-The log has two types of action, `claim` and `sign`. Every command reads the log in a named view, a file outside the store that names your four choices: the machines and the keys that you trust, the claims that you set aside, your goals, and your assigned machines. A change to a named view writes nothing to the log.
+The log has two types of action, `claim` and `sign`. Every command reads the log in a named view, a file in the store's folder that names your four choices: the machines and the keys that you trust, the claims that you set aside, your goals, and your assigned machines. A change to a named view writes nothing to the log.
 
 ## A store
 
@@ -69,7 +69,7 @@ Writing a claim already in the store writes nothing and prints that claim's id, 
 
 `praxis work` prints one line for each run on standard output: `proved`, `not proved`, `declined`, or `no sign` with the reason, and `nothing to work` when no run is left; with no machine named, in a named view that assigns no machine, it runs nothing and prints nothing. The line of a run whose `sign` does not count in the named view says so. Each machine's trace goes to standard error, under a line `trace of` and the run, so `praxis work 2>traces` keeps the traces in a file. A machine that asks a person asks at the terminal that the command runs in.
 
-`praxis work` names a machine after `--` by its file, by the 64 digits of its hash, or as `me`, your own machine; a machine named there need not be assigned or trusted. The first time Praxis meets a machine by its file, it copies the bytes to `~/.praxis/machines/`, in a read-only file named by the machine's hash, and each run executes that file after checking that its bytes have that hash. A run that fails, by an exit other than 0, 1, and 77, a signal, or the time limit, writes nothing and does not run again in the same command. Each run locks the file `.praxis/lease/<claim>-<machine>` in the store's folder while the machine runs, so a second run of the same machine on the same claim in that store waits for the first. [Doing the work](07-working.md) describes the loop and the lease.
+`praxis work` names a machine after `--` by its file, by the 64 digits of its hash, or as `me`, your own machine; a machine named there need not be assigned or trusted. The first time Praxis meets a machine by its file, it copies the bytes to `.praxis/machines/` in the store's folder, in a read-only file named by the machine's hash, and each run executes that file after checking that its bytes have that hash. A run that fails, by an exit other than 0, 1, and 77, a signal, or the time limit, writes nothing and does not run again in the same command. Each run locks the file `.praxis/lease/<claim>-<machine>` in the store's folder while the machine runs, so a second run of the same machine on the same claim in that store waits for the first. [Doing the work](07-working.md) describes the loop and the lease.
 
 `praxis work <claim> -- <machine>` is the composition of `praxis context`, the machine, and `praxis sign`: the machine reads on standard input the bytes that `praxis context` prints, and `praxis sign` records the machine's exit of 0, 1, or 77. For a machine file `./sum` whose hash is `H`, these two commands write the same `sign` as `praxis work px-1 -- ./sum`:
 
@@ -95,9 +95,9 @@ For `praxis view trust`, name a machine by the machine's file or hash, and a key
 
 A claim set aside is not accepted in the named view, whatever machine proved it, and neither is a statement whose every derivation depends on it. [Corrections](08-revisions.md) describes its use.
 
-`praxis view assign` copies the bytes of each machine that it names by its file to `~/.praxis/machines/`, in a read-only file named by the machine's hash. Assigning a machine does not trust it. A named view with no assigned machine has no work left, so `praxis work` with no machine named runs nothing in it. `praxis help --machines` prints the folder of the installed machines: `libexec/praxis/` beside the `bin/` folder of `praxis`, once each symbolic link to `praxis` is followed. In this repository's build tree, `make` links `target/libexec/praxis` to `target/release`, so the built `praxis` finds the built machines by the same rule.
+`praxis view assign` copies the bytes of each machine that it names by its file to `.praxis/machines/` in the store's folder, in a read-only file named by the machine's hash. Assigning a machine does not trust it. A named view with no assigned machine has no work left, so `praxis work` with no machine named runs nothing in it. `praxis help --machines` prints the folder of the installed machines: `libexec/praxis/` beside the `bin/` folder of `praxis`, once each symbolic link to `praxis` is followed. In this repository's build tree, `make` links `target/libexec/praxis` to `target/release`, so the built `praxis` finds the built machines by the same rule.
 
-A named view is a file of `~/.praxis/views/` in the grammar of the store's own lines, one line for each member:
+A named view is a file of `.praxis/views/`, in the store's folder, in the grammar of the store's own lines, one line for each member:
 
 ```text
 machine <hash> [<name>]
@@ -179,7 +179,7 @@ It reads the store in the named view through the core's functions, since z3 need
 |---|---|---|
 | Its store | `--store DIR`, which opens `DIR/.praxis/` and creates the directory on first use | The nearest `.praxis/` in or above the directory that the command runs in, or `~/.praxis/` when no such folder exists |
 | A claim | Its number in the store, such as `px-3`, or its id | |
-| Its named view | `--view NAME`, which reads with the choices of the named view `NAME`; a value with a `/`, such as `--view ./view`, names the view's file itself | The named view `default` |
+| Its named view | `--view NAME`, which reads with the choices of the named view `NAME`; `NAME` is a name, the name of a file in `.praxis/views/` in the store's folder, and the command refuses a path, such as `--view ./view` | The named view `default` |
 | Its key | `--key FILE`, a private key's file or a public key's file whose private half ssh-agent holds | The first of `id_mldsa44_ed25519.pub`, `id_ed25519.pub`, `id_ecdsa.pub`, and `id_rsa.pub` in `~/.ssh` |
 
 A command refuses a store whose tables differ from those that its version of Praxis makes, such as a store that an earlier version made. The command stops before it reads or writes the store, and prints the store's folder and the step: move the folder aside, and the next command makes a new store there.

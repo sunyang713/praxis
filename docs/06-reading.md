@@ -11,7 +11,7 @@ a view = view(actions, machines, keys, aside)
               └─────────────────────────── every claim and every `sign`, from every agent
 ```
 
-The actions are the entries of the store's log, and every agent reads the same log. The machines, the keys, and the claims set aside are each agent's own choices, and no action records them. A named view, a file outside the store, names those choices together with the agent's goals and assigned machines. Two agents that make different choices have two views of one log, and neither view changes the log.
+The actions are the entries of the store's log, and every agent reads the same log. The machines, the keys, and the claims set aside are each agent's own choices, and no action records them. A named view, a file in the store's folder, names those choices together with the agent's goals and assigned machines. Two agents that make different choices have two views of one log, and neither view changes the log.
 
 ## The log
 
@@ -20,7 +20,7 @@ A store contains claims and a log of signed actions, and every claim in the stor
 - `claim` records a new claim.
 - `sign` records a machine's exit on a claim, `exit 0`, `exit 1`, or `exit 77`, signed by the agent that ran the machine.
 
-Each action also names its predecessors, the actions that were the latest in the store when the action was written, so an action's id depends on the ids of the actions before it. The store contains no machine, no trace of a run, and no time of writing: a `sign` names a machine by its hash, and the machine's bytes stay in its file, with a copy under `~/.praxis/machines/` for each machine that Praxis has met by its file.
+Each action also names its predecessors, the actions that were the latest in the store when the action was written, so an action's id depends on the ids of the actions before it. The store contains no machine, no trace of a run, and no time of writing: a `sign` names a machine by its hash, and the machine's bytes stay in its file, with a copy in the store's folder, under `.praxis/machines/`, for each machine that Praxis has met by its file.
 
 Praxis computes every query, every diff, and every screen of the terminal interface from the set of actions and from the agent's choices.
 
@@ -86,7 +86,7 @@ flowchart LR
 
 Each panel is the same claims in one view, and the diagram is drawn by hand. Green is accepted and gray is not accepted. A rectangle is a claim with a statement, the rounded box px-4 is the claim that px-1 and px-2 imply px-3, the double-sided boxes are machines, and each plain line is a `sign` that counts, labeled with the run's result. In the first agent's view the booking system's machine has not yet run on px-2, so px-2 is work to do and px-3 is not derived. In the named view `what-if`, the what-if machine proves px-1, px-2, and px-4, so px-3 is derived and the whole plan is accepted.
 
-The command line saves each named view in a file of `~/.praxis/views/`, with one line for each member of each choice:
+The command line saves each named view in the store's folder, in a file of `.praxis/views/`, with one line for each member of each choice:
 
 ```text
 machine <the SHA-256 of a machine's bytes>
