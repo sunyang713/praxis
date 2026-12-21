@@ -1,5 +1,8 @@
 #!/usr/bin/env sh
 echo "The client's brief: what the client asks of the drone." >&2
 read -r kind _
-[ "$kind" = statement ] || exit 77
-exit 0
+case "$kind" in
+  statement) ;;
+  *) exit 77 ;;
+esac
+awk 'NR == 1 && /^; The client/ { found = 1 } END { exit (found ? 0 : 77) }'

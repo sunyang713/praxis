@@ -369,6 +369,12 @@ premises px-47 px-72 px-51 px-24 px-8
 run smt-decides other px-77 px-78 px-79 px-80 px-81 px-82 px-83 px-84 px-85
 run machines/bench other px-12
 goal px-38 px-39 px-40
+run machines/datasheets key needed
+run machines/brief key needed
+run machines/handbook key needed
+run machines/designer key needed
+run smt-decides key needed
+run machines/bench other needed
 name key the lead designer
 name other the second designer
 name machines/datasheets the suppliers' datasheets
