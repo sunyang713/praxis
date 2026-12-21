@@ -1,6 +1,6 @@
 # Praxis
 
-Praxis is a store of claims in which a claim is accepted only on a proof that the reader trusts. A claim is a statement, or premises with the conclusion that follows from them, or premises that cannot all be true. A machine, which is a program, proves a claim or does not, and an agent signs the result into the store's log. Each agent chooses the machines and the keys that it trusts, and the claims that are accepted for that agent are computed from the log and those choices.
+Praxis is a store of claims in which a claim is accepted only on a proof that the reader trusts. A claim is a statement, or premises with the conclusion that follows from them, or premises that cannot all be true. A machine, which is a program, proves a claim or does not, and a key signs the result into the store's log. Each agent chooses the keys that it trusts, and the claims that are accepted for that agent are computed from the log and those choices.
 
 This document specifies the core of Praxis: the definitions, encodings, and rules on which every part of Praxis depends. The documentation in `docs/` specifies each kit, strategy, and interface. A term is in italics where it is defined, and the section "Terms" lists the place of each definition.
 
@@ -17,7 +17,7 @@ flowchart LR
     S[("Store: claims and the log")]
     V["View"]
   end
-  C -->|"claim"| S
+  C -->|"sign"| S
   W -->|"run on a claim"| M
   M -->|"exit"| W
   W -->|"sign"| S
@@ -35,7 +35,7 @@ AI agents produce plausible statements faster than a person can check them, forg
 
 | Failure | Property |
 |---|---|
-| Unchecked statements | Writing a claim accepts nothing. A claim is accepted only on a proof. |
+| Unchecked statements | Writing a claim accepts it only for an agent that trusts the writer's key. For every other agent, a claim is accepted only on a proof. |
 | Forgetting | The store keeps every claim, and an accepted claim traces to the proofs under it. |
 | Unnoticed contradiction | A set of statements that cannot all be true is itself a claim, which a machine can prove. |
 
@@ -45,14 +45,14 @@ A claim that is not accepted is work to do, so the store is a record of knowledg
 
 The nine statements are the design. Every other section applies them, and the nine statements prevail over any section that disagrees with them.
 
-1. The log's actions are of two types: `claim` and `sign`.
+1. The log's actions are of one type: `sign`.
 2. Every action is signed by a key, and Praxis checks the signature.
 3. A claim is a statement, or premises and the conclusion that follows from what they say, or premises that cannot all be true by what they say.
-4. A machine is a program. Run on a claim, it exits 0 when it proves the claim, 1 when it does not, or neither. It proves a claim by computing, by examining the world, by asking a model, or by asking a person, and it changes nothing.
+4. A machine is a program together with a key. Run on a claim, the program exits 0 when it proves the claim, 1 when it does not, or neither. It proves a claim by computing, by examining the world, or by asking a model, and it changes nothing. No action names a machine.
 5. Work is one run of a machine on a claim. It happens outside the log and writes nothing.
-6. A `sign` records a run's exit: it names a claim, a machine by its hash, and the exit.
-7. A view is the log read with one agent's choices: the machines and the keys the agent trusts, and the claims the agent sets aside. No action records those choices.
-8. A claim is accepted in a view when a `sign` of exit 0 that counts names it, or when it is the conclusion of an accepted claim whose premises are all accepted. A `sign` counts when the agent trusts its machine and its key.
+6. A `sign` records the exit that a key states on a claim: it consists of the key, the claim's id, the exit, and the key's signature. A machine's key states the exit of a run, a person's key states the person's own judgement, and writing a claim is signing exit 0 on it.
+7. A view is the log read with one agent's choices: the keys the agent trusts, and the claims the agent sets aside. No action records those choices.
+8. A claim is accepted in a view when a `sign` of exit 0 that counts names it, or when it is the conclusion of an accepted claim whose premises are all accepted. A `sign` counts when the agent trusts its key.
 9. Two counting `sign` actions on a claim, one of exit 0 and one of exit 1, make it contested, and nothing resolves it.
 
 ## Components
@@ -129,54 +129,55 @@ Each store also numbers its claims `px-1`, `px-2`, and so on, in the order in wh
 
 ## The store
 
-A *store* consists of claims and a log. The *log* is a set of signed actions, partially ordered by the predecessors that each action names. Claims and actions are added to a store and are never changed or removed.
+A *store* consists of claims and a log. The *log* is a set of signed actions, partially ordered by the actions that each action lists in its `from` field. Claims and actions are added to a store and are never changed or removed.
 
 ### Actions
 
-An *action* is of one of two types:
+An *action* is a `sign`: a key's signature that states exit 0, exit 1, or exit 77 on a claim. The log has this one type of action. An agent writes a claim by signing exit 0 on it, so a claim enters a store with its first `sign`, and every claim of a store is named by an action.
 
-- A `claim` action adds a claim to the store.
-- A `sign` action records that a run of a machine on a claim ended with exit 0, exit 1, or exit 77.
+An action is encoded as the bytes of five fields in the order of the table, and its id is the SHA-256 of the encoding.
 
-An action is encoded as lines in the order of the table, and its id is the SHA-256 of the encoding. Each line ends in one newline byte.
-
-| Line | Present in | Value |
+| Field | Bytes | Value |
 |---|---|---|
-| `predecessor <id>` | Both types, zero or more lines in ascending order | An immediate predecessor |
-| `type <type>` | Both types | `claim` or `sign` |
-| `claim <id>` | Both types | The claim added, or the claim on which the machine ran |
-| `machine <hash>` | `sign` | The SHA-256 of the machine's bytes |
-| `exit <code>` | `sign` | `0`, `1`, or `77` |
-| `key <id>` | Both types | The key that signs the action |
-| `signature <hex>` | Both types | The signature over all earlier lines |
+| `key` | 32 | The key that signs the action |
+| `claim` | 32 | The id of the claim |
+| `exit` | 1 | `0x00`, `0x01`, or `0x4d`, for exit 0, 1, or 77 |
+| `from` | 32 for each action listed | The ids of the actions that this action was signed from, in ascending order |
+| `signature` | 7,856 | The key's signature over all earlier bytes |
 
-A store may save an action in another form, provided that it can reproduce the encoding. The store contains no machine, no trace of a run, and no time of writing.
+Every field is present in every action. The encoding states no version, type, count, or length, and it has no padding. The `from` field occupies the bytes between the first 65 and the last 7,856, so an encoding is valid only when its length less 7,921 is a multiple of 32 that is not negative, and the number of actions listed has no bound.
+
+The fields are in the order of a function, its argument, and its value: a key states an exit on a claim. The first 64 bytes are the pair of the key and the claim, which at most one action of a store has. Each of the first three fields is at a fixed offset, and the signature is last because it covers every byte before it.
+
+A store may save an action in another form, provided that it can reproduce the encoding. How a store partitions and indexes its actions, by key, by claim, or by both, is the store's choice and changes no id. The store contains no machine, no trace of a run, and no time of writing.
 
 ### Keys and signatures
 
-A *key* is an SSH public key. Its id is the SHA-256 of its SSH wire encoding, which is the digest that OpenSSH prints as the key's fingerprint.
+A *key* is a public key of SLH-DSA-SHA2-128s, a stateless hash-based signature scheme of FIPS 205 [17]. A key is 32 bytes. An action contains the key itself, so a key has no other id, and a named view's file writes a key as 64 lowercase hexadecimal digits.
 
-A signature is an SSH signature in the namespace `praxis`, in the format of `ssh-keygen -Y sign` [17], and the `signature` line gives its bytes in hexadecimal. The format includes the public key. An action is valid when that public key has the id on the `key` line and the signature verifies over the lines before it.
+A signature is an SLH-DSA-SHA2-128s signature, which is 7,856 bytes. An action is valid when its signature verifies under its key over the bytes before the signature.
 
-A signature establishes which key asserts an action and does not establish that the action is true, as in the calculus of Abadi and others, where "the key K says s" [10]. The core receives a key's id and a signing function. The private key stays with the caller.
+The security of the scheme rests on its hash function alone, and the ids of claims and of actions rest on a hash function already. One scheme is fixed for every store, because the `key` field is the key, and every key therefore has one length.
 
-### Predecessors
+A signature establishes which key asserts an action and does not establish that the action is true, as in the calculus of Abadi and others, where "the key K says s" [10]. The core receives a key and a signing function. The private key stays with the caller.
 
-The *predecessors* of an action are the latest actions in the store when the action is written: those that no other action names as a predecessor. A store's first action has none. After a merge, an action can have several.
+### The `from` field
+
+The *`from` field* of an action lists the latest actions in the store when the action is written: those that no other action lists. A store's first action lists none. After a merge, an action can list several.
 
 Writes to one store are serialized, so concurrent writers do not create branches in the log.
 
-Predecessors serve three purposes:
+The `from` field serves three purposes:
 
-- **History.** A past state of the store is a set of actions that includes the predecessors of each of its members.
-- **Integrity.** An action's id depends on the ids of its predecessors. An action cannot be backdated, and its removal is detectable wherever a later action remains. Haber and Stornetta introduced such linking for time-stamps, where a service "cannot feasibly back-date a document" because later certificates contain bits of it [14].
-- **Synchronization.** Two stores find their differences by comparing their latest actions and following predecessors.
+- **History.** A past state of the store is a set of actions that includes the actions that each of its members lists.
+- **Integrity.** An action's id depends on the ids that it lists. An action cannot be backdated, and its removal is detectable wherever a later action remains. Haber and Stornetta introduced such linking for time-stamps, where a service "cannot feasibly back-date a document" because later certificates contain bits of it [14].
+- **Synchronization.** Two stores find their differences by comparing their latest actions and following the `from` fields.
 
-A log with predecessors is a Merkle-Clock: "New events are added as new root nodes", and the structure "corresponds in fact to a Grow-Only-Set" [15].
+A log whose actions list earlier actions is a Merkle-Clock: "New events are added as new root nodes", and the structure "corresponds in fact to a Grow-Only-Set" [15].
 
-A predecessor gives no logical support to the action that names it, and acceptance does not depend on predecessors.
+An action that is listed gives no logical support to the action that lists it, and acceptance does not depend on the `from` field.
 
-Where a sequence is required, actions take *log order*: an action with a longer chain of successors comes first, and ties are ordered by id. Every action comes after its predecessors in this order.
+Where a sequence is required, actions take *log order*: an action with a longer chain of successors comes first, and ties are ordered by id. Every action comes after the actions that it lists in this order.
 
 ### Refusals
 
@@ -185,30 +186,30 @@ The store refuses a write in any of these cases:
 - A statement is empty or has the encoding of a claim with premises.
 - A premise or a conclusion is not a statement in the store.
 - A claim has a conclusion and no premises.
-- A `sign` names a claim that is not in the store.
+- A `sign` names a claim that is not in the store and that the write does not give.
 - A `sign` names an exit other than 0, 1, and 77.
-- The same key has already signed an exit of the same machine on the same claim.
+- The same key has already signed an exit on the same claim.
 - The signature is not valid.
 
-The rule of one `sign` for each key, machine, and claim prevents an agent from repeating a run until the machine proves the claim.
+The rule of one `sign` for each key and claim prevents an agent from repeating a run under one key until the machine proves the claim.
 
-Writing a claim that is already in the store returns the claim's id and adds no action.
+Writing a claim that the same key has written returns the claim's id and adds no action.
 
 ### Merging
 
 The *merge* of two stores is the union of their claims and of their logs. The store that takes in the other's actions checks each signature. A merge has no conflicts to resolve, because equal ids denote equal entries. Union is commutative, associative, and idempotent, which are the conditions under which replicas that received the same updates reach the same state [13].
 
-Two stores can contain two `sign` actions of one key and one machine on one claim. The merged store keeps both.
+Two stores can each contain a `sign` of one key on one claim. The merged store keeps both.
 
 ## Views
 
-A *view* is a function of a set of actions, the machines M and the keys K that an agent trusts, and the claims X that the agent sets aside. It determines which claims are accepted, contested, and in a contradiction.
+A *view* is a function of a set of actions, the keys K that an agent trusts, and the claims X that the agent sets aside. It determines which claims are accepted, contested, and in a contradiction.
 
 No view is privileged. Each agent controls its own trust, which Blaze, Feigenbaum, and Lacy call "local control of trust relationships" [11], and two agents can read one log differently.
 
 ### Counting
 
-A `sign` *counts* when its machine is in M and its key is in K. An `accept` is a `sign` of exit 0 that counts, a `reject` is a `sign` of exit 1 that counts, and a `decline` is a `sign` of exit 77 that counts.
+A `sign` *counts* when its key is in K. An `accept` is a `sign` of exit 0 that counts, a `reject` is a `sign` of exit 1 that counts, and a `decline` is a `sign` of exit 77 that counts.
 
 ### Acceptance
 
@@ -226,7 +227,7 @@ A claim that is not accepted is unproved for the agent. It may be true or false.
 Statements, claims with a conclusion, and NOTs correspond to the facts, the definite clauses, and the goal clauses of propositional Horn logic. The word "goal" has two uses here: a NOT has the form of a goal clause, and an agent's goals are the claims that the agent wants accepted, which is the use of the word in logic programming. The graph of claims joined by premises and conclusions is called the *Horn graph*. T is the least fixpoint of the two rules, as the meaning of a logic program is "the minimal fixpoint of a transformation associated with the program" [2]. Four properties follow:
 
 - **Uniqueness.** T exists and is unique, because both rules are monotone and a monotone function on a complete lattice has a least fixpoint [3].
-- **Monotonicity.** With X fixed, T only grows as actions, trusted machines, or trusted keys are added. With the other arguments fixed, T only shrinks as claims are added to X.
+- **Monotonicity.** With X fixed, T only grows as actions or trusted keys are added. With the other arguments fixed, T only shrinks as claims are added to X.
 - **Order independence.** T depends on the set of actions and on no order of arrival. Stores therefore merge without coordination: "the programs that have consistent, coordination-free distributed implementations are exactly the programs that can be expressed in monotonic logic" [12].
 - **Soundness.** If every statement with an `accept` is true and every accepted claim with premises holds, every derived statement is true.
 
@@ -234,13 +235,13 @@ Claims that form a cycle, such as {a} ⇒ b and {b} ⇒ a, state an equivalence.
 
 ### Contested claims
 
-A claim is *contested* when it has an `accept` and a `reject`. The two come from different machines, or from one machine under different keys. A contested claim is still accepted unless the agent sets it aside.
+A claim is *contested* when it has an `accept` and a `reject`. The two come from different keys. A contested claim is still accepted unless the agent sets it aside.
 
-A `reject` records that a machine did not prove the claim. It is no proof that the claim is false.
+A `reject` records that a machine did not prove the claim, or that a person judged it not proved. It is no proof that the claim is false.
 
 A `decline` records that the claim is not of a form that the machine checks. It says nothing of the claim, and it contests nothing.
 
-A derived statement that has a `reject` and no `accept` is not contested. The derivation and the machine disagree, and the disagreement is about what the derivation rests on: a premise, the claim that concludes the statement, or the machine that did not prove it. A view reports such a statement with its provenance, and the statement stays accepted unless the agent sets a claim aside.
+A derived statement that has a `reject` and no `accept` is not contested. The derivation and the key disagree, and the disagreement is about what the derivation rests on: a premise, the claim that concludes the statement, or the key that states the `reject`. A view reports such a statement with its provenance, and the statement stays accepted unless the agent sets a claim aside.
 
 ### Contradictions
 
@@ -266,7 +267,7 @@ A statement c that is false in the world takes the same form. An agent writes "n
 
 An agent *sets aside* a claim by adding it to X. The claim and every statement whose derivations all depend on it are then not accepted in that agent's view. Any claim can be set aside, including one with an `accept`, and removing it from X restores it.
 
-A contradiction ends in an agent's view when the agent sets aside the NOT or one of its premises, or stops trusting a machine or a key on which one of them depends.
+A contradiction ends in an agent's view when the agent sets aside the NOT or one of its premises, or stops trusting a key on which one of them depends.
 
 A correction consists of a new claim and the setting aside of the old one.
 
@@ -280,20 +281,22 @@ The *diff* from a view V₁ to a view V₂ lists what is worse in V₂:
 | V₁ and V₂ differ in | The diff shows the cost of |
 |---|---|
 | The set of actions | A change to the store, or a merge |
-| M or K | A change of trust |
+| K | A change of trust |
 | X | Setting claims aside |
 
 ### Provenance
 
-The *provenance* of an accepted claim is the part of the Horn graph that supports it. From a derived statement, it includes each accepted claim that concludes the statement from accepted premises. From each of those claims, it includes the premises, and so on down. It also includes every `accept` on the claims reached, with the machine and the key of each. Truth maintenance records the same structure, "the reasons for program beliefs" [5].
+The *provenance* of an accepted claim is the part of the Horn graph that supports it. From a derived statement, it includes each accepted claim that concludes the statement from accepted premises. From each of those claims, it includes the premises, and so on down. It also includes every `accept` on the claims reached, with the key of each. Truth maintenance records the same structure, "the reasons for program beliefs" [5].
 
-The *cause* of an entry in a diff is the difference in provenance between the two views: the `sign` actions, machines, keys, and claims set aside that support the claim in one view and not in the other.
+The *cause* of an entry in a diff is the difference in provenance between the two views: the `sign` actions, keys, and claims set aside that support the claim in one view and not in the other.
 
-The provenance of a derived statement is a proof in the sense of the Curry–Howard correspondence, in which a derivation corresponds to a construction [7]. The correspondence ends at an `accept`. An `accept` is the signed result of a run, and the store contains no proof beneath it. Its worth is the soundness of its machine and the honesty of its key, which is why trust in both is the agent's choice.
+The provenance of a derived statement is a proof in the sense of the Curry–Howard correspondence, in which a derivation corresponds to a construction [7]. The correspondence ends at an `accept`. An `accept` is the signed exit that a key states, and the store contains no proof beneath it. Its worth is the worth of its key, which is the soundness of the machine that signs with the key or the judgement of the person who holds it, and trust in a key is therefore the agent's choice.
 
 ## Machines
 
-A *machine* is an executable file, identified by the SHA-256 of its bytes. It receives a claim on standard input and reports the result in its exit code. Every setting of a machine, such as a model or a prompt, is part of its bytes, so a machine with a changed setting is a different machine.
+A *machine* is a program together with the key that signs the exits of its runs. The program is an executable file, identified by the SHA-256 of its bytes. It receives a claim on standard input and reports the result in its exit code. Every setting of a machine, such as a model or a prompt, is part of the program's bytes, so a program with a changed setting is a different program.
+
+A machine belongs to the view of the agent that runs it. The log names no machine, and no rule of the core gives a meaning to a claim about a machine or about a key.
 
 ### Input
 
@@ -322,7 +325,7 @@ A machine that reaches no certain answer exits 1. Standard error is the machine'
 
 ### Runs
 
-The agent that runs a machine sets a time limit, because no procedure decides whether a program halts [4]. The machine leads its own process group, and the agent ends that group when the machine exits or the limit passes.
+The agent that runs a machine signs the exit of the run with the machine's key. The agent sets a time limit, because no procedure decides whether a program halts [4]. The machine leads its own process group, and the agent ends that group when the machine exits or the limit passes.
 
 A run checks one claim. Of a statement, it asks whether the statement is true. Of a claim with premises, it asks whether the claim holds, and the machine uses the premises alone: an unstated fact, an unstated exception to a rule, and an unstated existence each leave the claim unproved.
 
@@ -335,15 +338,14 @@ A machine can fail to answer on a claim that holds. Church and Turing "independe
 | Computing | A solver decides whether formulas imply a formula. |
 | Examining the world | A probe reads whether release 12 runs in production on 5 December 2026. |
 | Asking a model | A machine asks a model whether the premises imply the conclusion. |
-| Asking a person | A person's machine shows the claim and reads yes or no. |
 
-The bytes of a person's machine include the id of the person's key, so each person has a different machine. The key on the `sign` shows who signed the answer.
+A person proves a claim by no machine. A person states an exit on a claim with the person's own key, and that `sign` is the person's judgement.
 
 A machine reads the claim's context and, where it examines the world, the world, and it changes neither the world nor the store. A statement can say how the world is to be at a named time or version, as "release 12 runs in production on 5 December 2026" does. Such a statement is not accepted until a machine that examines the world proves it, and the agent that deploys the release does so outside the store.
 
 ### Repetition
 
-An agent that trusts a machine and doubts a key runs the machine itself and signs the exit with its own key. A machine that computes gives every agent the same exit. A machine that asks a model or a person can give different exits, and the claim is then contested for an agent that trusts both keys.
+An agent that doubts a key runs a machine of its own on the claim and signs the exit with that machine's key. A program that computes gives every agent the same exit. A program that asks a model can give different exits, and so can two people, and the claim is then contested for an agent that trusts both keys.
 
 ## Agents
 
@@ -351,18 +353,18 @@ An *agent* is a holder of a key: a person, a model's session, or a script. Each 
 
 | Choice | Value | Determines |
 |---|---|---|
-| *Trust* | A set of machines and a set of keys | Acceptance |
+| *Trust* | A set of keys | Acceptance |
 | *Set aside* | A set of claims | Acceptance |
 | *Goals* | The claims that the agent wants accepted | Work and display |
-| *Assigned machines* | The set of machines that the loop of work runs | Work |
+| *Assigned machines* | The machines of the agent's own that the loop of work runs | Work |
 
 ### Named views
 
-A *named view* is a file that gives a name to one value of the four choices. It is in the agent's home folder, where an interface finds it by its name, and it refers to claims, machines, and keys by hash, so it applies to any store. An interface also accepts the path of a view's file in place of a name, so a view's file can accompany a store. A change to a named view overwrites the previous value. An agent that needs the history keeps the file under version control.
+A *named view* is a file that gives a name to one value of the four choices. It is in the agent's home folder, where an interface finds it by its name, and it refers to claims by id, to keys, and to programs by hash, so it applies to any store. An interface also accepts the path of a view's file in place of a name, so a view's file can accompany a store. A change to a named view overwrites the previous value. An agent that needs the history keeps the file under version control.
 
-A named view's file has one line for each member of the four choices: `machine <hash>`, `key <id>`, `aside <id>`, `goal <id>`, and `assign <hash>`. A `machine` line or a `key` line may end in a *name*, a noun phrase after the hash and one space, such as `machine <hash> the z3 solver` or `key <id> the forecaster`. A name is the reader's word for a machine or a key, as trust is the reader's choice, and no action records it. An interface shows the name in place of the hash, and `view` takes no name, so a name changes nothing that is accepted.
+A named view's file has one line for each member of the four choices and one line for each machine of the agent's own: `key <key>`, `aside <id>`, `goal <id>`, `assign <key>`, and `machine <key> <hash>`. A `key` line names a trusted key. A `machine` line gives the key that a machine signs with and the hash of the machine's program, and an `assign` line assigns the machine of that key. A `key` line may end in a *name*, a noun phrase after the key and one space, such as `key <key> the forecaster`. A name is the reader's word for a key, as trust is the reader's choice, and no action records it. An interface shows the name in place of the key, and `view` takes no name, so a name changes nothing that is accepted.
 
-The initial named view is `default`. An interface that makes a named view for a person starts it with the person's own machine and key trusted. It assigns no machine: a view runs only the machines that its agent assigns.
+The initial named view is `default`. An interface that makes a named view for a person starts it with the person's own key trusted. It assigns no machine: a view runs only the machines that its agent assigns.
 
 ### Authority over a named view
 
@@ -372,12 +374,12 @@ A model's session may change the goals and the assigned machines on its own.
 
 ## Loops
 
-A *loop* compares what an agent wants with what the store contains and writes the difference, the form of a controller that "compares a desired state … against the observed state …, and takes actions to converge the observed and desired states" [16]. There are two loops, one for each type of action.
+A *loop* compares what an agent wants with what the store contains and writes the difference, the form of a controller that "compares a desired state … against the observed state …, and takes actions to converge the observed and desired states" [16]. There are two loops.
 
 | Loop | Wanted | Written |
 |---|---|---|
-| The loop of claiming | The claims that a strategy calls for | `claim` |
-| The loop of work | A `sign` on each claim that the goals need | `sign` |
+| The loop of claiming | The claims that a strategy calls for | A `sign` of exit 0 on each new claim |
+| The loop of work | A run of each assigned machine on each claim that the goals need | A `sign` of each run's exit |
 
 The two loops are independent. Each runs outside the core, an agent starts each, and neither calls the other. They interact only through the store: the loop of work proves what the loop of claiming wrote, and the loop of claiming reads what is accepted.
 
@@ -385,29 +387,29 @@ The two loops are independent. Each runs outside the core, an agent starts each,
 
 The loop of claiming writes the claims that its strategy calls for and that the store lacks. A *strategy* is a program that decides which claims to write, such as one that divides a goal into premises, one that extracts the propositions of a document, or one that searches for conflicting statements.
 
-The claims that a strategy writes are proposals, and each is accepted only on a proof. An error in a strategy can leave a useful claim unwritten and cannot make a claim accepted. Strategies therefore need no trust, and any number of them can write to one store.
+The claims that a strategy writes are proposals. Each is signed with the strategy's key, and an agent that does not trust that key accepts each only on a proof. An error in a strategy can leave a useful claim unwritten and cannot make a claim accepted for such an agent. Strategies therefore need no trust, and any number of them can write to one store.
 
-Writing a claim that the store contains adds nothing, so the loop can run again at any time.
+Writing a claim that the strategy's key has written adds nothing, so the loop can run again at any time.
 
 ### The loop of work
 
-The loop of work runs the assigned machines on the claims that the agent's goals need. The goals *need* the least set of claims that contains each goal and, for each statement in the set, every claim that concludes the statement, together with that claim's premises. The *work left* is the runs that the goals still need: each pair of a claim that the goals need and that is not set aside, and an assigned machine that has no `sign` on the claim that counts or that the agent's own key signed.
+The loop of work runs the assigned machines on the claims that the agent's goals need. The goals *need* the least set of claims that contains each goal and, for each statement in the set, every claim that concludes the statement, together with that claim's premises. The *work left* is the runs that the goals still need: each pair of a claim that the goals need and that is not set aside, and an assigned machine whose key has no `sign` on the claim.
 
 A claim that is accepted can have work left. A claim that one assigned machine has proved still needs a run of each other assigned machine, and so does a derived statement, on which no machine has run.
 
 For each run of the work left, the loop proceeds as follows:
 
 1. Run the machine on the claim.
-2. If the exit is 0, 1, or 77, write a `sign` with that exit.
+2. If the exit is 0, 1, or 77, write a `sign` with that exit under the machine's key.
 3. If the run failed, write nothing.
 
 The loop then reads the view again and continues with the work left. It skips a run that has failed since the loop started. The loop ends when no other run is left.
 
-Two assigned machines that the agent trusts and that exit 0 and 1 on one claim leave the claim contested.
+Two assigned machines whose keys the agent trusts and that exit 0 and 1 on one claim leave the claim contested.
 
 A claim that no assigned machine proved needs a change that the loop of work cannot make: a division into premises, or a different claim. That change is the loop of claiming's.
 
-A *lease* is a temporary exclusive right to run one machine on one claim. An agent can take one to avoid duplicate work. The log contains no lease, and acceptance does not depend on one: two agents that run the same machine on the same claim write two `sign` actions under two keys, and under one key the store refuses the second.
+A *lease* is a temporary exclusive right to run one machine on one claim. An agent can take one to avoid duplicate work. The log contains no lease, and acceptance does not depend on one: two agents that run the same program on the same claim write two `sign` actions under two keys, and under one key the store refuses the second.
 
 ## Kits
 
@@ -419,7 +421,7 @@ A *named relation* is a relation that a kit computes and an interface adds to a 
 
 ## Queries
 
-A *query* is an expression that a view evaluates to a sequence of claims, machines, and members of named relations. An agent uses queries to read a view and to select work.
+A *query* is an expression that a view evaluates to a sequence of claims, keys, and members of named relations. An agent uses queries to read a view and to select work.
 
 ### Grammar
 
@@ -468,9 +470,9 @@ The core defines six names:
 |---|---|---|
 | `premise` | Relation | Each claim with each of its premises |
 | `conclusion` | Relation | Each claim with its conclusion |
-| `accept` | Relation | Each claim with each machine that has an `accept` on it |
-| `reject` | Relation | Each claim with each machine that has a `reject` on it |
-| `decline` | Relation | Each claim with each machine that has a `decline` on it |
+| `accept` | Relation | Each claim with each key that has an `accept` on it |
+| `reject` | Relation | Each claim with each key that has a `reject` on it |
+| `decline` | Relation | Each claim with each key that has a `decline` on it |
 | `aside` | Set | The claims set aside |
 
 An interface defines the set `goals`, any sets of its own, and the named relations of the agent's kits. A query that uses an undefined name is an error.
@@ -490,7 +492,7 @@ A name in the first column abbreviates its query in later rows.
 | Premises of contradictions | `(image premise (minus (intersect N A) (image (converse premise) (minus * A))))` |
 | Needed by the goals | `(union goals (image (closure (union (converse conclusion) premise)) (minus goals P)))` |
 | Derived with a `reject` | `(minus (intersect A (image (converse reject) (image reject *))) (image (converse accept) (image accept *)))` |
-| Work left for the assigned machine m | `(minus (minus needed aside) (image (converse (union accept (union reject decline))) "m"))` |
+| Work left for the assigned machine of the key k | `(minus (minus needed aside) (image (converse (union accept (union reject decline))) "k"))` |
 | Support of x | `(image premise (image (converse conclusion) "x"))` |
 | Conclusions from x | `(image conclusion (image (converse premise) "x"))` |
 
@@ -505,13 +507,12 @@ An *interface* is a program through which an agent reads and writes a store: the
 | Function | Arguments | Result |
 |---|---|---|
 | `open` | A location | The store |
-| `claim` | A statement, or premises and an optional conclusion; a key | The claim's id |
-| `sign` | A claim, a machine's hash, an exit; a key | The action's id |
-| `view` | A store, a set of actions, M, K, X | The view |
+| `sign` | A claim, or the statement or the premises and optional conclusion of a new claim; an exit; a key | The action's id |
+| `view` | A store, a set of actions, K, X | The view |
 | `query` | A view, named sets and relations, a term | A sequence |
 | `diff` | Two views | What is worse in the second, with provenance and cause |
 
-`view` includes the predecessors of the actions that it is given. A function that takes a claim accepts its number or its id.
+`view` includes the actions that the given actions list in their `from` fields, and the actions that those list. A function that takes a claim accepts its number or its id.
 
 ### Location of a store
 
@@ -540,11 +541,11 @@ A command opens the nearest store in its working directory or a parent of it, as
 | kit, named relation | Kits |
 | lease, need, work left | The loop of work |
 | log, store | The store |
-| log order, predecessor | Predecessors |
+| `from` field, log order | The `from` field |
 | loop | Loops |
 | machine | Machines |
 | merge | Merging |
-| name of a machine or a key, named view | Named views |
+| name of a key, named view | Named views |
 | proof, work | The nine statements |
 | query | Queries |
 | set aside | Setting a claim aside |
@@ -557,7 +558,7 @@ A command opens the nearest store in its working directory or a parent of it, as
 
 ## Sources
 
-The first sixteen sources are those on which the design rests, in the order of the fields: logic, computability, proof, truth maintenance, trust, distribution, and control. The last two are the standards that two encodings follow.
+The first sixteen sources are those on which the design rests, in the order of the fields: logic, computability, proof, truth maintenance, trust, distribution, and control. The last two are the standards that the signature and one exit code follow.
 
 [1] [Open Logic Project, "Propositional Logic: Syntax and Semantics"](https://builds.openlogicproject.org/content/propositional-logic/syntax-and-semantics/syntax-and-semantics.pdf) (Definition syn.18, Proposition syn.20, Theorem syn.21)
 [2] [van Emden and Kowalski, "The Semantics of Predicate Logic as a Programming Language"](https://doi.org/10.1145/321978.321991) (p. 733)
@@ -575,5 +576,5 @@ The first sixteen sources are those on which the design rests, in the order of t
 [14] [Haber and Stornetta, "How To Time-Stamp a Digital Document"](https://doi.org/10.1007/BF00196791) (pp. 99, 104)
 [15] [Sanjuán, Pöyhtäri, Teixeira, and Psaras, "Merkle-CRDTs: Merkle-DAGs meet CRDTs"](https://arxiv.org/abs/2004.00107) (section IV)
 [16] [Burns, Grant, Oppenheimer, Brewer, and Wilkes, "Borg, Omega, and Kubernetes"](https://doi.org/10.1145/2890784) (p. 82)
-[17] [`ssh-keygen(1)`, `-Y sign`, in the OpenBSD manual](https://man.openbsd.org/ssh-keygen.1)
+[17] [National Institute of Standards and Technology, FIPS 205, "Stateless Hash-Based Digital Signature Standard"](https://doi.org/10.6028/NIST.FIPS.205) (the parameter set SLH-DSA-SHA2-128s)
 [18] [GNU Automake, "Scripts-based Testsuites"](https://www.gnu.org/software/automake/manual/html_node/Scripts_002dbased-Testsuites.html)
