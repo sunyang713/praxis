@@ -32,7 +32,7 @@ demo: all
 	rm -rf target/site
 	target/release/site target/site $(SOURCE) docs/README.md docs/[0-9]*.md SPEC.md
 	$(MAKE) $(stores)
-	target/release/praxis wui --site target/site/stores $(foreach store,$(stores),--store $(store) --view $(store)/view)
+	target/release/praxis wui --site target/site/stores $(foreach store,$(stores),--store $(store))
 
 target/examples/key target/examples/other:
 	mkdir -p $(@D)

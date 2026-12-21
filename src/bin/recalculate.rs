@@ -526,15 +526,14 @@ fn turn(
         || praxis::person(home),
         |file| praxis::from_key(&start.join(file)),
     );
+    let dir = given(options, "--store")
+        .map_or_else(|| discover(start, home).to_owned(), |dir| start.join(dir));
     let trusted = praxis::trusted(
-        home,
+        &dir,
         given(options, "--view").unwrap_or(praxis::FIRST_VIEW),
         &me,
     )?;
-    let mut store = open(&given(options, "--store").map_or_else(
-        || discover(start, home).to_owned(),
-        |dir| start.join(dir),
-    ))?;
+    let mut store = open(&dir)?;
     let read = praxis::read(&store, &last(&store)?, &trusted, praxis::own(&me))?;
     let accepted = read.sets.get("accepted").cloned().unwrap_or_default();
     let number = |id: &String| read.numbers.get(id).copied().unwrap_or(usize::MAX);

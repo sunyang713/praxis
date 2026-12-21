@@ -5,7 +5,8 @@ set -eu
 usage: examples/make PRAXIS FOLDER NAME
 
 examples/make writes the store FOLDER/NAME from the folder examples/NAME, and
-beside the store the view's file FOLDER/NAME/view. It runs the program PRAXIS,
+in the store's folder the named view default, the file
+FOLDER/NAME/.praxis/views/default. It runs the program PRAXIS,
 such as target/release/praxis, and signs each action with one of two keys,
 FOLDER/key and FOLDER/other, or with a key that a line of the store's text
 makes. Before the first store, make each of the two keys with ssh-keygen, such
@@ -69,7 +70,7 @@ done
 dir=$(cd "$2" && pwd)
 folder=$here/$name/
 store=$dir/$name
-view=$store/view
+view=$store/.praxis/views/default
 [ ! -e "$store" ] || {
   echo "$store exists: remove it, or name another FOLDER" >&2
   exit 2
@@ -140,10 +141,10 @@ ran() {
   machine=$(named "$1")
   key=$(signer "$2")
   shift 2
-  "$praxis" view trust --view "$view" "$machine"
-  "$praxis" view assign --view "$view" "$machine"
+  "$praxis" view trust --store "$store" "$machine"
+  "$praxis" view assign --store "$store" "$machine"
   for claim in "$@"; do
-    "$praxis" work --store "$store" --key "$key" --view "$view" "$claim" -- "$machine"
+    "$praxis" work --store "$store" --key "$key" "$claim" -- "$machine"
   done
 }
 
@@ -153,13 +154,13 @@ solved() {
   program=$(named "$1")
   machine=$(named "$2")
   key=$(signer "$3")
-  "$praxis" view trust --view "$view" "$machine"
-  "$praxis" view assign --view "$view" "$machine"
-  while claims=$("$program" --store "$store" --key "$key" --view "$view") ||
+  "$praxis" view trust --store "$store" "$machine"
+  "$praxis" view assign --store "$store" "$machine"
+  while claims=$("$program" --store "$store" --key "$key") ||
     failed "the strategy $1 ended without its goal"
     [ -n "$claims" ]; do
     while IFS= read -r claim; do
-      "$praxis" work --store "$store" --key "$key" --view "$view" "$claim" -- "$machine" </dev/null
+      "$praxis" work --store "$store" --key "$key" "$claim" -- "$machine" </dev/null
     done <<EOF
 $claims
 EOF
@@ -178,7 +179,7 @@ EOF
       [ -f "$member" ] || member=$(named "$who")
       ;;
   esac
-  "$praxis" view trust --view "$view" --name "$noun" "$member"
+  "$praxis" view trust --store "$store" --name "$noun" "$member"
 }
 
 listed() {
@@ -194,7 +195,7 @@ listed() {
     premises) premises "$@" ;;
     run) ran "$@" ;;
     strategy) solved "$@" ;;
-    aside | goal) "$praxis" view "$step" --store "$store" --view "$view" "$@" ;;
+    aside | goal) "$praxis" view "$step" --store "$store" "$@" ;;
     *) failed "\"$step\" is no step" ;;
   esac
 }
@@ -206,9 +207,9 @@ written() {
   held=no
 }
 
-mkdir "$store"
+mkdir -p "$store/.praxis/views"
 : >"$view"
-"$praxis" view trust --view "$view" "$dir/key.pub" "$dir/other.pub"
+"$praxis" view trust --store "$store" "$dir/key.pub" "$dir/other.pub"
 line=0
 held=no
 while IFS= read -r whole <&3 || [ -n "$whole" ]; do

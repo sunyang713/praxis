@@ -223,15 +223,14 @@ fn turn(options: &Options, home: &Path, start: &Path) -> Result<Ended, Box<dyn E
         || praxis::person(home),
         |file| praxis::from_key(&start.join(file)),
     );
+    let dir = given(options, "--store")
+        .map_or_else(|| discover(start, home).to_owned(), |dir| start.join(dir));
     let trusted = praxis::trusted(
-        home,
+        &dir,
         given(options, "--view").unwrap_or(praxis::FIRST_VIEW),
         &me,
     )?;
-    let mut store = open(
-        &given(options, "--store")
-            .map_or_else(|| discover(start, home).to_owned(), |dir| start.join(dir)),
-    )?;
+    let mut store = open(&dir)?;
     let read = praxis_kit::relations(praxis::read(
         &store,
         &last(&store)?,

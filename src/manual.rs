@@ -48,7 +48,7 @@ pub const COMMANDS: [(&str, &str, &str); 16] = [
     ),
     (
         "wui",
-        "[--store DIR]... [--view NAME|FILE]... [--key FILE] [--port PORT] [--site DIR] \
+        "[--store DIR]... [--view NAME]... [--key FILE] [--port PORT] [--site DIR] \
          [--scene ADDRESS [--from ADDRESS] [--probe CHANGE] [--room WIDTHxHEIGHT]] [--measure]",
         "Serves a store to a web browser on this computer, and prints the address to open. With \
          --store more than once, it serves every store at the one port that --port names. The \
@@ -82,16 +82,15 @@ pub const COMMANDS: [(&str, &str, &str); 16] = [
          its claims, their premises and conclusions, and their sign actions, in the words of \
          SPEC. A store whose statements a view reads opens on that view, as the Sudoku opens on \
          its deduction, and lifting the hood keeps the position, the focus, the trust, and the claims \
-         set aside. With --view, the page reads with that view: a NAME is a named view, and a \
-         FILE, written with a /, is a file of the lines machine HASH, key ID, aside ID, goal ID, \
+         set aside. With --view NAME, the page reads with the named view NAME, a file in \
+         .praxis/views/ in the store's folder, of the lines machine HASH, key ID, aside ID, goal ID, \
          and assign HASH, where a machine's or a key's line may end in its name. One --view applies \
          to every store, and one --view for each --store \
          gives each store its own view, the first --view to the first --store. With --site DIR, \
          it serves no address: it writes to DIR the application, the list of the stores, and \
          for each store one file of its log and one file of its view, NAME.log and NAME.view, \
          all at the top level of DIR, as files that any web server serves, and replaces a DIR \
-         that an earlier run wrote. --site takes each view as a FILE alone, so the command \
-         names what the site trusts. With --scene ADDRESS, it serves no address: it prints as \
+         that an earlier run wrote. With --scene ADDRESS, it serves no address: it prints as \
          text the scene that the application draws at that address, with --from ADDRESS also \
          the marks of the change from that address, and with --probe CHANGE, such as --probe \
          'aside px-3' or --probe 'trust HASH', the marks that the change would cause. \
@@ -204,7 +203,8 @@ pub const COMMANDS: [(&str, &str, &str); 16] = [
          file. praxis work holds the lease on the claim and the machine while the machine \
          runs.\n\n\
          The first time praxis meets a machine by its file, it copies the file's bytes to \
-         ~/.praxis/machines/, in a read-only file named by the machine's hash, and each run \
+         .praxis/machines/ in the store's folder, in a read-only file named by the machine's \
+         hash, and each run \
          executes that file after checking that its bytes have that hash. praxis work px-1 -- \
          ./sum is the composition of praxis context, the machine, and praxis sign: for a \
          machine file ./sum whose hash is the 64 digits H, these two commands write the same \
@@ -235,7 +235,7 @@ pub const COMMANDS: [(&str, &str, &str); 16] = [
     ),
     (
         "view trust",
-        "[--key FILE] [--view NAME] [--name NOUN] [--remove] <machine file, machine hash, key \
+        "[--store DIR] [--key FILE] [--view NAME] [--name NOUN] [--remove] <machine file, machine hash, key \
          file, or key:ID>...",
         "Adds machines and keys to those that a named view trusts, and prints the named view's \
          lines. With --remove it removes them, and the signs of a machine removed from a named \
@@ -279,7 +279,7 @@ pub const COMMANDS: [(&str, &str, &str); 16] = [
     ),
     (
         "view assign",
-        "[--key FILE] [--view NAME] [--remove] <machine file, machine hash, or me>...",
+        "[--store DIR] [--key FILE] [--view NAME] [--remove] <machine file, machine hash, or me>...",
         "Adds machines to the assigned machines of a named view, the machines that praxis work \
          runs on each claim that the goals need, and prints the named view's lines. With \
          --remove it removes them.\n\n  \
@@ -287,7 +287,8 @@ pub const COMMANDS: [(&str, &str, &str); 16] = [
          praxis view assign me\n  \
          praxis view assign --remove ./sum\n\n\
          Name a machine by its file, by the 64 digits of its hash, or as me, your own machine. \
-         The command copies the bytes of a machine named by its file to ~/.praxis/machines/, in \
+         The command copies the bytes of a machine named by its file to .praxis/machines/ in \
+         the store's folder, in \
          a read-only file named by the machine's hash, where praxis work finds them. praxis \
          work runs every assigned machine on each claim, so two assigned machines that the \
          named view trusts and that exit 0 and 1 on one claim leave it contested. A named view \
@@ -321,7 +322,8 @@ pub const OPTIONS: [(&str, &str); 4] = [
     (
         "--view NAME",
         "The command reads with the choices of the named view NAME, a file of \
-         ~/.praxis/views/: the machines and the keys that it trusts, the claims that it sets \
+         .praxis/views/ in the store's folder: the machines and the keys that it trusts, the \
+         claims that it sets \
          aside, its goals, and its assigned machines. Without this option the named view is \
          default. A named view with no file trusts your key and your own machine.",
     ),
@@ -431,12 +433,12 @@ pub fn page() -> String {
         ".SH FILES\n".to_owned(),
         roff(
             ".praxis/praxis.db contains a store: its claims and its log of signed actions.\n\n\
-             ~/.praxis/views/ contains one file for each named view, with a line for each \
+             .praxis/views/ contains one file for each named view, with a line for each \
              machine and each key that it trusts, with its name, each claim that it sets aside, \
              each goal, and each assigned machine. A named view with no file there trusts your \
              key and your own machine, and the commands view trust, view aside, view goal, and \
              view assign write the named view's file.\n\n\
-             ~/.praxis/machines/ contains the bytes of each machine that praxis has met by its \
+             .praxis/machines/ contains the bytes of each machine that praxis has met by its \
              file, each in a read-only file named by the machine's hash, which praxis work \
              runs.\n\n\
              ~/.ssh contains the key that Praxis signs with. Praxis runs ssh-keygen to sign and \

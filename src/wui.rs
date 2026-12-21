@@ -20,7 +20,7 @@ const HTML: &str = "text/html; charset=utf-8";
 
 const TEXT: &str = "text/plain; charset=utf-8";
 
-const USAGE: &str = "usage: praxis wui [--store DIR]... [--view NAME|FILE]... [--key FILE] \
+const USAGE: &str = "usage: praxis wui [--store DIR]... [--view NAME]... [--key FILE] \
                      [--port PORT] [--site DIR] [--scene ADDRESS [--from ADDRESS] \
                      [--probe CHANGE] [--room WIDTHxHEIGHT]] [--measure]";
 
@@ -54,7 +54,6 @@ struct Served {
 
 struct Site {
     stores: Vec<Served>,
-    home: PathBuf,
     me: Result<crate::Person, String>,
     hosts: [String; 2],
 }
@@ -220,18 +219,11 @@ pub fn main(args: &[String]) -> ExitCode {
         );
         let site = |hosts: [String; 2]| Site {
             stores: stores.clone(),
-            home: home.clone(),
             me: me.clone(),
             hosts,
         };
         let quiet = || site([String::new(), String::new()]);
         if let Some(out) = &options.site {
-            if stores.iter().any(|served| !served.view.contains('/')) {
-                return Err(
-                    "--site: name the file of the view that the site reads, such as --view ./view"
-                        .into(),
-                );
-            }
             return written(&start.join(out), &quiet()).map(|lines| {
                 lines.iter().for_each(|line| println!("praxis wui: {line}"));
                 println!("praxis wui: wrote {}", start.join(out).display());
@@ -297,7 +289,7 @@ fn logged(served: &Served) -> Result<Vec<u8>, Box<dyn Error>> {
 }
 
 fn file(site: &Site, served: &Served) -> Result<String, String> {
-    crate::trusted(&site.home, &served.view, &site.me).map(|trusted| {
+    crate::trusted(&served.store, &served.view, &site.me).map(|trusted| {
         crate::lines(&trusted)
             .iter()
             .map(|line| format!("{line}\n"))

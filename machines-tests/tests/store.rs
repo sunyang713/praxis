@@ -241,7 +241,7 @@ fn a_named_view_is_read_from_its_file_in_the_views_folder_and_its_change_is_writ
     let (kept, added) = ("a".repeat(64), "b".repeat(64));
     std::fs::write(views.join("old"), format!("machine {kept}\n")).unwrap();
     assert_eq!(
-        praxis(&dir, &dir, &["view", "trust", "--view", "old", &added]),
+        praxis(&dir, &dir, &["view", "trust", "--store", ".", "--view", "old", &added]),
         (
             Some(0),
             format!("machine {kept}\nmachine {added}\n"),
@@ -265,7 +265,7 @@ fn praxis_trust_name_writes_a_name_on_the_line_and_each_later_change_keeps_it() 
         praxis(
             &dir,
             &dir,
-            &["view", "trust", "--view", "named", "--name", " the z3 solver ", &solver]
+            &["view", "trust", "--store", ".", "--view", "named", "--name", " the z3 solver ", &solver]
         ),
         (
             Some(0),
@@ -274,7 +274,7 @@ fn praxis_trust_name_writes_a_name_on_the_line_and_each_later_change_keeps_it() 
         )
     );
     assert_eq!(
-        praxis(&dir, &dir, &["view", "trust", "--view", "named", &other, &solver]),
+        praxis(&dir, &dir, &["view", "trust", "--store", ".", "--view", "named", &other, &solver]),
         (
             Some(0),
             format!("machine {solver} the z3 solver\nmachine {other}\n"),
@@ -284,7 +284,7 @@ fn praxis_trust_name_writes_a_name_on_the_line_and_each_later_change_keeps_it() 
     let (code, out, err) = praxis(
         &dir,
         &dir,
-        &["view", "trust", "--view", "named", "--name", "both", &solver, &other],
+        &["view", "trust", "--store", ".", "--view", "named", "--name", "both", &solver, &other],
     );
     assert!(
         code == Some(1) && out.is_empty() && err.contains("--name"),
@@ -294,7 +294,7 @@ fn praxis_trust_name_writes_a_name_on_the_line_and_each_later_change_keeps_it() 
         praxis(
             &dir,
             &dir,
-            &["view", "trust", "--view", "named", "--remove", &solver]
+            &["view", "trust", "--store", ".", "--view", "named", "--remove", &solver]
         ),
         (Some(0), format!("machine {other}\n"), String::new())
     );
@@ -317,7 +317,7 @@ fn view_trust_remove_takes_out_what_view_trust_added() {
         praxis(
             &dir,
             &dir,
-            &["view", "trust", "--view", "trial", &machine, &member]
+            &["view", "trust", "--store", ".", "--view", "trial", &machine, &member]
         ),
         (
             Some(0),
@@ -329,7 +329,7 @@ fn view_trust_remove_takes_out_what_view_trust_added() {
         praxis(
             &dir,
             &dir,
-            &["view", "trust", "--view", "trial", "--remove", &machine, &member]
+            &["view", "trust", "--store", ".", "--view", "trial", "--remove", &machine, &member]
         ),
         (Some(0), format!("machine {kept}\n"), String::new())
     );
@@ -338,6 +338,86 @@ fn view_trust_remove_takes_out_what_view_trust_added() {
         format!("machine {kept}\n"),
         "the named view's file is as it was before praxis view trust"
     );
+}
+
+#[test]
+fn a_view_and_a_machines_program_are_in_the_stores_folder_and_a_view_named_by_a_path_is_refused() {
+    let program = std::fs::canonicalize("../target/release/praxis").unwrap();
+    let dir = scratch("praxis-store-folder");
+    let (home, folder) = (dir.join("home"), dir.join("folder"));
+    let (apart, views) = (home.join(".praxis/views"), folder.join(".praxis/views"));
+    std::fs::create_dir_all(&apart).unwrap();
+    std::fs::create_dir_all(&views).unwrap();
+    let praxis = |args: &[&str]| {
+        Command::new(&program)
+            .args(args)
+            .current_dir(&folder)
+            .env_clear()
+            .env("HOME", &home)
+            .output()
+            .unwrap()
+    };
+    let kept = concat!(
+        "machine ", "aaaaaaaa", "aaaaaaaa", "aaaaaaaa", "aaaaaaaa", "aaaaaaaa", "aaaaaaaa",
+        "aaaaaaaa", "aaaaaaaa", "\n"
+    );
+    let added = concat!(
+        "bbbbbbbb", "bbbbbbbb", "bbbbbbbb", "bbbbbbbb", "bbbbbbbb", "bbbbbbbb", "bbbbbbbb",
+        "bbbbbbbb"
+    );
+    std::fs::write(apart.join("trial"), kept).unwrap();
+    std::fs::write(dir.join("kept"), kept).unwrap();
+    std::fs::write(dir.join("added"), format!("machine {added}\n")).unwrap();
+    std::fs::write(views.join("trial"), b"").unwrap();
+    std::fs::write(folder.join("sum"), b"#!/bin/sh\nexit 0\n").unwrap();
+    assert!(
+        praxis(&["init"]).status.success(),
+        "praxis init makes the store"
+    );
+    let trusted = praxis(&["view", "trust", "--view", "trial", added]);
+    assert!(
+        trusted.status.success()
+            && trusted.stderr.is_empty()
+            && trusted.stdout == std::fs::read(dir.join("added")).unwrap(),
+        "the command reads the named view in the store's folder, and none in the home folder: \
+         {trusted:?}"
+    );
+    let assigned = praxis(&["view", "assign", "--view", "trial", "sum"]);
+    assert!(
+        assigned.status.success()
+            && assigned.stderr.is_empty()
+            && std::fs::read(views.join("trial")).unwrap() == assigned.stdout,
+        "the command writes the named view in the store's folder: {assigned:?}"
+    );
+    let programs: Vec<Vec<u8>> = std::fs::read_dir(folder.join(".praxis/machines"))
+        .unwrap()
+        .map(|entry| std::fs::read(entry.unwrap().path()).unwrap())
+        .collect();
+    assert!(
+        programs == [std::fs::read(folder.join("sum")).unwrap()],
+        "the command keeps the machine's program in the store's folder: {programs:?}"
+    );
+    assert!(
+        std::fs::read(apart.join("trial")).unwrap() == std::fs::read(dir.join("kept")).unwrap(),
+        "the home folder's file of the same name is as it was"
+    );
+    assert!(
+        !home.join(".praxis/machines").exists(),
+        "no program is kept in the home folder"
+    );
+    ["./trial", ".praxis/views/trial"]
+        .into_iter()
+        .for_each(|path| {
+            let refused = praxis(&["query", "--view", path, "*"]);
+            assert!(
+                refused.status.code().unwrap() == 1
+                    && refused.stdout.is_empty()
+                    && refused
+                        .stderr
+                        .starts_with(b"praxis: a named view's name is a name"),
+                "praxis query --view {path} is refused: {refused:?}"
+            );
+        });
 }
 
 #[test]

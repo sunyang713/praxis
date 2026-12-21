@@ -171,13 +171,14 @@ fn a_store_that_holds_the_vectors_reads_each_claim_and_action_under_its_files_na
             1
         );
     });
-    let view = dir.join("view");
+    let views = dir.join(".praxis").join("views");
+    std::fs::create_dir_all(&views).unwrap();
     std::fs::write(
-        &view,
+        views.join("vectors"),
         format!("machine e0263707c14e9a0af0e2f8b3467588cf6aab1ec9c0d42235ca1187afb9fd6b37\nkey {KEY}\n"),
     )
     .unwrap();
-    let view = view.to_str().unwrap();
+    let view = "vectors";
     assert_eq!(
         praxis(&dir, &["query", "--store", ".", "--view", view, "*"], b""),
         (

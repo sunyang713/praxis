@@ -165,7 +165,7 @@ fn work_prints_each_run_on_standard_output_and_its_trace_on_standard_error() {
         "{code:?} {out:?}"
     );
     assert_eq!(err, format!("trace of {run}:\nthe sum is right\n"));
-    let view = home.join(".praxis/views/default");
+    let view = dir.join(".praxis/views/default");
     let trust = std::fs::read_to_string(&view).unwrap();
     let (_, id, _) = praxis(&home, &dir, &["claim", "2 + 2 = 4"]);
     std::fs::write(
@@ -260,24 +260,25 @@ fn sign_of_a_trusted_machines_hash_counts_as_a_run_of_that_machine_does() {
     let yes = dir.join("yes");
     std::fs::write(&yes, "#!/bin/sh\nexit 0\n").unwrap();
     std::fs::set_permissions(&yes, std::fs::Permissions::from_mode(0o700)).unwrap();
-    std::fs::write(dir.join("view"), "").unwrap();
+    std::fs::create_dir_all(dir.join(".praxis/views")).unwrap();
+    std::fs::write(dir.join(".praxis/views/trial"), "").unwrap();
     let did = |args: &[&str]| {
         let ran = praxis(&home, &dir, args);
         assert_eq!(ran.0, Some(0), "praxis {args:?}: {ran:?}");
         ran.1
     };
-    let trusted = did(&["view", "trust", "--view", "./view", "yes"]);
+    let trusted = did(&["view", "trust", "--store", ".", "--view", "trial", "yes"]);
     let hash = trusted
         .strip_prefix("machine ")
         .and_then(|rest| rest.strip_suffix('\n'))
         .unwrap_or_else(|| panic!("the named view's one line: {trusted:?}"));
     let key = home.join(".ssh").join("id_ed25519.pub");
     [
-        &["view", "trust", "--view", "./view", key.to_str().unwrap()][..],
-        &["claim", "--store", ".", "2 + 2 = 4"],
+        &["claim", "--store", ".", "2 + 2 = 4"][..],
         &["claim", "3 + 3 = 6"],
         &["claim", "5 + 5 = 11"],
-        &["work", "--view", "./view", "px-1", "--", "yes"],
+        &["view", "trust", "--view", "trial", key.to_str().unwrap()],
+        &["work", "--view", "trial", "px-1", "--", "yes"],
     ]
     .iter()
     .for_each(|args| {
@@ -286,13 +287,13 @@ fn sign_of_a_trusted_machines_hash_counts_as_a_run_of_that_machine_does() {
     [("px-2", "0"), ("px-3", "1")]
         .iter()
         .for_each(|(claim, exit)| {
-            let signed = did(&["sign", "--view", "./view", claim, hash, exit]);
+            let signed = did(&["sign", "--view", "trial", claim, hash, exit]);
             assert!(
                 signed.len() == 65 && signed.ends_with('\n'),
                 "praxis sign prints the action's id: {signed:?}"
             );
         });
-    let read = |query: &str| did(&["query", "--view", "./view", query]);
+    let read = |query: &str| did(&["query", "--view", "trial", query]);
     assert_eq!(
         read("accepted"),
         "px-1 [accepted] 2 + 2 = 4\npx-2 [accepted] 3 + 3 = 6\n",
@@ -503,7 +504,8 @@ fn work_on_a_claim_with_a_machine_file_runs_where_no_goal_needs_the_claim() {
 fn a_machine_is_kept_once_under_its_hash_read_only_and_a_changed_file_is_a_second_machine() {
     let (dir, home) = keyed("praxis-machines-folder");
     exiting(&dir, "sum", 0);
-    std::fs::write(dir.join("view"), "").unwrap();
+    std::fs::create_dir_all(dir.join(".praxis/views")).unwrap();
+    std::fs::write(dir.join(".praxis/views/trial"), "").unwrap();
     did(&home, &dir, &["claim", "--store", ".", "2 + 2 = 4"]);
     let assigned = |lines: String| -> Vec<String> {
         lines
@@ -512,8 +514,8 @@ fn a_machine_is_kept_once_under_its_hash_read_only_and_a_changed_file_is_a_secon
             .map(str::to_owned)
             .collect()
     };
-    let first = assigned(did(&home, &dir, &["view", "assign", "--view", "./view", "sum"]));
-    let folder = home.join(".praxis").join("machines");
+    let first = assigned(did(&home, &dir, &["view", "assign", "--view", "trial", "sum"]));
+    let folder = dir.join(".praxis").join("machines");
     let kept = folder.join(first.first().unwrap());
     assert_eq!(
         std::fs::read(&kept).unwrap(),
@@ -531,7 +533,7 @@ fn a_machine_is_kept_once_under_its_hash_read_only_and_a_changed_file_is_a_secon
         "the run executes the kept file: {out:?}"
     );
     exiting(&dir, "sum", 1);
-    let both = assigned(did(&home, &dir, &["view", "assign", "--view", "./view", "sum"]));
+    let both = assigned(did(&home, &dir, &["view", "assign", "--view", "trial", "sum"]));
     assert_eq!(both.len(), 2, "{both:?}");
     assert_eq!(
         std::fs::read_dir(&folder)

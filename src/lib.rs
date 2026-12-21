@@ -205,7 +205,7 @@ fn key_id(line: &str) -> Result<String, ssh_key::Error> {
         .map(|key| praxis_core::hex(key.fingerprint(HashAlg::Sha256).as_bytes()))
 }
 
-pub fn member(text: &str, home: &Path, start: &Path) -> Result<Trusted, String> {
+pub fn member(text: &str, dir: &Path, start: &Path) -> Result<Trusted, String> {
     let machine = |hash: String| Trusted {
         machines: BTreeSet::from([hash]),
         ..Trusted::default()
@@ -228,7 +228,7 @@ pub fn member(text: &str, home: &Path, start: &Path) -> Result<Trusted, String> 
                             .and_then(|line| key_id(&line).map_err(|e| e.to_string()))
                         {
                             Ok(id) => Ok(key(id)),
-                            Err(_) => keep(home, &bytes).map(|(hash, _)| machine(hash)),
+                            Err(_) => keep(dir, &bytes).map(|(hash, _)| machine(hash)),
                         }
                     })
             },
@@ -665,9 +665,9 @@ const MACHINES: &str = ".praxis/machines";
 
 pub const ME: &str = "me";
 
-pub fn keep(home: &Path, bytes: &[u8]) -> Result<(String, PathBuf), String> {
+pub fn keep(dir: &Path, bytes: &[u8]) -> Result<(String, PathBuf), String> {
     let hash = praxis_core::hash(bytes);
-    let folder = home.join(MACHINES);
+    let folder = dir.join(MACHINES);
     let file = folder.join(&hash);
     if file.is_file() {
         Ok((hash, file))
@@ -691,14 +691,14 @@ pub fn keep(home: &Path, bytes: &[u8]) -> Result<(String, PathBuf), String> {
 }
 
 fn kept(
-    home: &Path,
+    dir: &Path,
     me: &Result<Person, String>,
     hash: &str,
 ) -> Result<(String, PathBuf), String> {
     match me.as_ref().ok().filter(|me| me.id == hash) {
-        Some(me) => keep(home, &me.bytes),
+        Some(me) => keep(dir, &me.bytes),
         None => {
-            let file = home.join(MACHINES).join(hash);
+            let file = dir.join(MACHINES).join(hash);
             if file.is_file() {
                 Ok((hash.to_owned(), file))
             } else {
@@ -713,7 +713,7 @@ fn kept(
 }
 
 pub fn identified(
-    home: &Path,
+    dir: &Path,
     me: &Result<Person, String>,
     text: &str,
     start: &Path,
@@ -722,7 +722,7 @@ pub fn identified(
         (true, _) => me
             .as_ref()
             .map_err(Clone::clone)
-            .and_then(|me| keep(home, &me.bytes))
+            .and_then(|me| keep(dir, &me.bytes))
             .map(|(hash, _)| hash),
         (false, Some(hash)) => Ok(hash),
         (false, None) => std::fs::read(start.join(text))
@@ -733,29 +733,29 @@ pub fn identified(
                     start.join(text).display()
                 )
             })
-            .and_then(|bytes| keep(home, &bytes))
+            .and_then(|bytes| keep(dir, &bytes))
             .map(|(hash, _)| hash),
     }
 }
 
 pub fn machine(
-    home: &Path,
+    dir: &Path,
     me: &Result<Person, String>,
     text: &str,
     start: &Path,
 ) -> Result<(String, PathBuf), String> {
-    identified(home, me, text, start).and_then(|hash| kept(home, me, &hash))
+    identified(dir, me, text, start).and_then(|hash| kept(dir, me, &hash))
 }
 
 pub fn assigned(
-    home: &Path,
+    dir: &Path,
     me: &Result<Person, String>,
     choices: &Trusted,
 ) -> Result<Vec<(String, PathBuf)>, String> {
     choices
         .assigned
         .iter()
-        .map(|hash| kept(home, me, hash))
+        .map(|hash| kept(dir, me, hash))
         .collect()
 }
 
@@ -848,14 +848,15 @@ pub fn waits(read: &View, id: &str) -> Vec<String> {
 
 const VIEWS: &str = ".praxis/views";
 
-fn view_file(home: &Path, view: &str) -> Result<PathBuf, String> {
-    if view.contains('/') {
-        Ok(PathBuf::from(view))
-    } else {
-        view.parse::<Name>()
-            .map(|name| home.join(VIEWS).join(name.to_string()))
-            .map_err(|e| format!("a named view's name is a name: {e}"))
-    }
+fn view_file(dir: &Path, view: &str) -> Result<PathBuf, String> {
+    view.parse::<Name>()
+        .map(|name| dir.join(VIEWS).join(name.to_string()))
+        .map_err(|e| {
+            format!(
+                "a named view's name is a name, and its file is in the store's folder, in {}: {e}",
+                dir.join(VIEWS).display()
+            )
+        })
 }
 
 fn naming(rest: &str) -> (&str, Option<&str>) {
@@ -876,10 +877,10 @@ fn renamed(
         .collect()
 }
 
-pub fn trusted(home: &Path, view: &str, me: &Result<Person, String>) -> Result<Trusted, String> {
-    let file = view_file(home, view)?;
+pub fn trusted(dir: &Path, view: &str, me: &Result<Person, String>) -> Result<Trusted, String> {
+    let file = view_file(dir, view)?;
     match std::fs::read_to_string(&file) {
-        Err(e) if e.kind() == ErrorKind::NotFound && !view.contains('/') => me
+        Err(e) if e.kind() == ErrorKind::NotFound => me
             .as_ref()
             .map(|me| Trusted {
                 machines: BTreeSet::from([me.id.clone()]),
@@ -931,8 +932,8 @@ pub fn trusted(home: &Path, view: &str, me: &Result<Person, String>) -> Result<T
     }
 }
 
-pub fn trust(home: &Path, view: &str, trusted: &Trusted) -> Result<(), String> {
-    let file = view_file(home, view)?;
+pub fn trust(dir: &Path, view: &str, trusted: &Trusted) -> Result<(), String> {
+    let file = view_file(dir, view)?;
     file.parent()
         .map_or(Ok(()), std::fs::create_dir_all)
         .and_then(|()| {
@@ -947,8 +948,8 @@ pub fn trust(home: &Path, view: &str, trusted: &Trusted) -> Result<(), String> {
         .map_err(|e| format!("{}: {e}", file.display()))
 }
 
-pub fn named_views(home: &Path) -> Vec<String> {
-    std::fs::read_dir(home.join(VIEWS))
+pub fn named_views(dir: &Path) -> Vec<String> {
+    std::fs::read_dir(dir.join(VIEWS))
         .into_iter()
         .flatten()
         .filter_map(|entry| {

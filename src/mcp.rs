@@ -93,7 +93,7 @@ pub enum Asking {
 pub struct Session {
     pub view: String,
     pub person: Result<Person, String>,
-    pub home: PathBuf,
+    pub dir: PathBuf,
     pub start: PathBuf,
     pub abbrev: String,
     pub asks: Asks,
@@ -127,7 +127,7 @@ fn read(store: &Store, session: &Session) -> Result<View, Failure> {
     crate::read(
         store,
         &last(store)?,
-        &crate::trusted(&session.home, &session.view, &session.person)?,
+        &crate::trusted(&session.dir, &session.view, &session.person)?,
         crate::own(&session.person),
     )
 }
@@ -330,7 +330,7 @@ pub fn mutate(
             conclusion,
         };
         let me = || session.person.clone().map_err(Failure::from);
-        let choices = || crate::trusted(&session.home, &session.view, &session.person);
+        let choices = || crate::trusted(&session.dir, &session.view, &session.person);
         let (said, touched) = match (
             stated,
             goals.is_empty() && dropped.is_empty(),
@@ -361,7 +361,7 @@ pub fn mutate(
                         ..Trusted::default()
                     },
                 );
-                crate::trust(&session.home, &session.view, &chosen)?;
+                crate::trust(&session.dir, &session.view, &chosen)?;
                 (
                     format!(
                         "the goals of the named view {} are {}",
@@ -375,7 +375,7 @@ pub fn mutate(
                 let added = machines
                     .iter()
                     .map(|text| {
-                        crate::identified(&session.home, &session.person, text, &session.start)
+                        crate::identified(&session.dir, &session.person, text, &session.start)
                     })
                     .collect::<Result<BTreeSet<String>, String>>()?;
                 let chosen = crate::joined(
@@ -385,7 +385,7 @@ pub fn mutate(
                         ..Trusted::default()
                     },
                 );
-                crate::trust(&session.home, &session.view, &chosen)?;
+                crate::trust(&session.dir, &session.view, &chosen)?;
                 let listed: Vec<String> = chosen
                     .assigned
                     .iter()
@@ -440,7 +440,7 @@ pub fn main(args: &[String]) -> ExitCode {
             view: crate::FIRST_VIEW.to_owned(),
             person,
             abbrev: format!("{:.6}", praxis_core::hash(&fs::read(env::current_exe()?)?)),
-            home,
+            dir,
             start,
             asks: Asks::Nobody,
             asking: None,
@@ -523,10 +523,10 @@ const TRUST: &str = "Asks the person whether to change what a named view trusts 
 fn changing(store: &Store, session: Session, call: &Value, asked: Change) -> (Session, Sent) {
     let view = asked.view.unwrap_or_else(|| session.view.clone());
     let start = &session.start;
-    let home = &session.home;
+    let dir = &session.dir;
     let named = |texts: &[String]| {
         texts.iter().try_fold(Trusted::default(), |named, text| {
-            crate::member(text, home, start).map(|member| crate::joined(&named, &member))
+            crate::member(text, dir, start).map(|member| crate::joined(&named, &member))
         })
     };
     let claims = |names: &[String]| -> Result<Trusted, String> {
@@ -550,7 +550,7 @@ fn changing(store: &Store, session: Session, call: &Value, asked: Change) -> (Se
         named(&asked.distrust).and_then(|distrust| {
             claims(&asked.aside).and_then(|aside| {
                 claims(&asked.restore).and_then(|restore| {
-                    crate::trusted(&session.home, &view, &session.person).map(|before| {
+                    crate::trusted(&session.dir, &view, &session.person).map(|before| {
                         let after = crate::parted(
                             &crate::joined(&crate::joined(&before, &trust), &aside),
                             &crate::joined(&distrust, &restore),
@@ -567,7 +567,7 @@ fn changing(store: &Store, session: Session, call: &Value, asked: Change) -> (Se
             texts.iter().map(move |text| {
                 format!(
                     "{verb} {text}: {}",
-                    crate::member(text, home, start)
+                    crate::member(text, dir, start)
                         .map_or_else(|e| e, |member| crate::lines(&member).join(", "))
                 )
             })
@@ -679,7 +679,7 @@ enum Next {
 fn step(store: &mut Store, session: &Session, work: Work) -> Result<Next, Failure> {
     let me = session.person.clone().map_err(Failure::from)?;
     let hashes: Vec<String> = work.machines.iter().map(|(hash, _)| hash.clone()).collect();
-    let trusted = crate::trusted(&session.home, &work.view, &session.person)?;
+    let trusted = crate::trusted(&session.dir, &work.view, &session.person)?;
     match crate::left(store, &trusted, &work.queries, &hashes, &me.key, &work.skipped)? {
         None => Ok(Next::Done(work)),
         Some(crate::Owed {
@@ -824,13 +824,13 @@ fn working(store: &mut Store, session: Session, call: &Value, asked: Working) ->
             .collect::<Result<Vec<_>, _>>()?;
         let machines = match asked.machines.as_slice() {
             [] => crate::assigned(
-                &session.home,
+                &session.dir,
                 &session.person,
-                &crate::trusted(&session.home, &view, &session.person)?,
+                &crate::trusted(&session.dir, &view, &session.person)?,
             )?,
             named => named
                 .iter()
-                .map(|text| crate::machine(&session.home, &session.person, text, &session.start))
+                .map(|text| crate::machine(&session.dir, &session.person, text, &session.start))
                 .collect::<Result<Vec<_>, String>>()?,
         };
         Ok(Work {
@@ -861,7 +861,7 @@ fn answered(
     let read = crate::read(
         store,
         &last(store)?,
-        &crate::trusted(&session.home, &work.view, &session.person)?,
+        &crate::trusted(&session.dir, &work.view, &session.person)?,
         Some(&me.key),
     )?;
     let label = crate::label(&read, claim);
@@ -922,7 +922,7 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                 after,
             }) if question == id => {
                 let (text, outcome) = match result["action"].as_str() {
-                    Some("accept") => crate::trust(&session.home, &view, &after).map(|()| {
+                    Some("accept") => crate::trust(&session.dir, &view, &after).map(|()| {
                         format!(
                             "The person accepted. The named view `{view}` has:\n{}",
                             crate::lines(&after).join("\n")

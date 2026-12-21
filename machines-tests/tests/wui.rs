@@ -121,12 +121,13 @@ fn an_action_appended_to_a_served_store_reaches_the_stream() {
             .status
             .success()
     );
-    std::fs::write(made.home.join("view"), "").unwrap();
+    std::fs::create_dir_all(made.home.join(".praxis/views")).unwrap();
+    std::fs::write(made.home.join(".praxis/views/trial"), "").unwrap();
     assert!(
         ran(
             &made,
             "praxis",
-            &["view", "trust", "--view", "./view", ".ssh/id_ed25519.pub"]
+            &["view", "trust", "--view", "trial", ".ssh/id_ed25519.pub"]
         )
         .status
         .success()
@@ -134,7 +135,7 @@ fn an_action_appended_to_a_served_store_reaches_the_stream() {
     let get = |target: &str| -> (Child, UnixStream) {
         let (mut ours, theirs) = UnixStream::pair().unwrap();
         let served = Command::new(made.release.join("praxis"))
-            .args(["wui", "--store", ".", "--view", "./view"])
+            .args(["wui", "--store", ".", "--view", "trial"])
             .current_dir(&made.home)
             .env("HOME", &made.home)
             .env("PATH", &made.path)

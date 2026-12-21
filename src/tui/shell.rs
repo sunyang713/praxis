@@ -28,8 +28,8 @@ fn basis(
             Time::Live => last(store)?,
             Time::At(action) => BTreeSet::from([action.clone()]),
         },
-        trusted: crate::trusted(&shell.home, named_view, &shell.person)?,
-        named_views: crate::named_views(&shell.home),
+        trusted: crate::trusted(&shell.root, named_view, &shell.person)?,
+        named_views: crate::named_views(&shell.root),
     })
 }
 
@@ -77,7 +77,7 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
             ..state.read.basis.trusted.clone()
         };
         let kept = |trusted: &crate::Trusted| {
-            crate::trust(&shell.home, &state.named_view, trusted).map(|()| {
+            crate::trust(&shell.root, &state.named_view, trusted).map(|()| {
                 format!(
                     "the named view {} has {}, {} and {}, and sets aside {}",
                     state.named_view,
@@ -122,7 +122,7 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                 texts
                     .iter()
                     .try_fold(crate::Trusted::default(), |named, text| {
-                        crate::member(text, &shell.home, &shell.start)
+                        crate::member(text, &shell.root, &shell.start)
                             .map(|member| crate::joined(&named, &member))
                     })
                     .and_then(|named| {
