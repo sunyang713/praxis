@@ -1,3 +1,7 @@
 #!/usr/bin/env sh
 echo "The release job builds, signs, and publishes once what it needs is done." >&2
+read -r kind _
+case "$kind" in
+  statement) exit 77 ;;
+esac
 exit 0

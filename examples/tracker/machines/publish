@@ -1,3 +1,8 @@
 #!/usr/bin/env sh
 echo "The publish job publishes what is approved and builds the blog once what it needs is done." >&2
-exit 0
+read -r kind _
+case "$kind" in
+  premise) ;;
+  *) exit 77 ;;
+esac
+awk '/conclusion [0-9]+$/ { concluded = 1; next } concluded && /is published on the blog\./ { found = 1 } END { exit (found ? 0 : 77) }'

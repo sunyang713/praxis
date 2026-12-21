@@ -1,3 +1,7 @@
 #!/usr/bin/env sh
 echo "The picnic's host proves each fact of the plan that the host decided or checked." >&2
-exit 0
+read -r kind _
+case "$kind" in
+  statement) exit 0 ;;
+esac
+exit 77

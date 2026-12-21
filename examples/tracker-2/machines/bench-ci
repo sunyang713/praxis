@@ -1,3 +1,8 @@
 #!/usr/bin/env sh
 echo "The benchmark in CI sums the 1 GB file in 4.3 seconds." >&2
-exit 1
+read -r kind _
+case "$kind" in
+  statement) ;;
+  *) exit 77 ;;
+esac
+awk '/1 GB CSV file/ { found = 1 } END { exit (found ? 1 : 77) }'

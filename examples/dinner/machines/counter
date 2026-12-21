@@ -1,4 +1,7 @@
 #!/usr/bin/env sh
 echo "A second reader of the dinner's claims." >&2
-grep -q -e "seats six" -e oven -e mushroom && exit 1
-exit 0
+read -r kind _
+case "$kind" in
+  statement) exit 77 ;;
+esac
+awk '/seats six|oven|mushroom/ { found = 1 } END { exit found }'

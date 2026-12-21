@@ -125,6 +125,10 @@ while read -r row column digit; do
 (assert (= (cell $row $column) $digit))"
   [ "$claim" != "statement ${#cell}
 $cell" ] || exit 0
+  case "$claim" in
+    "statement "*"
+; The cell at row $row, column $column of the puzzle holds "*) exit 1 ;;
+  esac
 done <<'EOF'
 1 2 1
 1 5 5
@@ -153,4 +157,4 @@ done <<'EOF'
 9 5 1
 9 8 4
 EOF
-exit 1
+exit 77

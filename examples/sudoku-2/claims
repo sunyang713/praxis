@@ -329,6 +329,8 @@ statement ; The 81 cells of the puzzle hold a solution of it: each cell holds on
 run machines/printed key px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27
 goal px-28
 strategy sudoku smt-decides key
+run machines/printed key needed
+run smt-decides key needed
 name key the player
 name other a second player
 name machines/printed the printed puzzle

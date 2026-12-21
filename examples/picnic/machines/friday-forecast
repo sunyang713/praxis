@@ -1,3 +1,7 @@
 #!/usr/bin/env sh
 echo "The forecast issued on Friday, 18 June 2027, proves what it gives for Saturday." >&2
-exit 0
+read -r kind _
+case "$kind" in
+  statement) exit 0 ;;
+esac
+exit 77
