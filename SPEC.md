@@ -360,7 +360,7 @@ An *agent* is a holder of a key: a person, a model's session, or a script. Each 
 
 ### Named views
 
-A *named view* is a file that gives a name to one value of the four choices. It is in the agent's home folder, where an interface finds it by its name, and it refers to claims by id, to keys, and to programs by hash, so it applies to any store. An interface also accepts the path of a view's file in place of a name, so a view's file can accompany a store. A change to a named view overwrites the previous value. An agent that needs the history keeps the file under version control.
+A *named view* is a file that gives a name to one value of the four choices. It is in the store's folder, beside the store, where an interface finds it by its name. It refers to claims by id, to keys, and to programs by hash, so a copy of it applies to any store. A change to a named view overwrites the previous value. An agent that needs the history keeps the file under version control.
 
 A named view's file has one line for each member of the four choices and one line for each machine of the agent's own: `trust <key>`, `aside <id>`, `goal <id>`, `assign <key>`, and `machine <key> <hash>`. A `trust` line names a trusted key. A `machine` line gives the key that a machine signs with and the hash of the machine's program, and an `assign` line assigns the machine of that key. An interface refuses an `assign` line whose key has no `machine` line in the file. A `trust` line may end in a *name*, a noun phrase after the key and one space, such as `trust <key> the forecaster`. A name is the reader's word for a key, as trust is the reader's choice, and no action records it. An interface shows the name in place of the key, and `view` takes no name, so a name changes nothing that is accepted.
 
@@ -374,11 +374,13 @@ A model's session may change the goals and the assigned machines on its own.
 
 ### Private keys
 
-An agent signs with the *private key* of a key. An interface makes a pair of a key and its private key only when an agent asks for one under a name. The interface writes the private key to a file of that name in the agent's home folder, which only the file's owner can read, and it prints the key. The file has no passphrase. A private key of SLH-DSA-SHA2-128s contains its key, so no second file states the key, and an interface prints the key of a named private key on request. An interface refuses to make a pair under a name that has a file.
+An agent signs with the *private key* of a key. An interface makes a pair of a key and its private key only when an agent asks for one under a name. The interface writes the private key to a file of that name in the store's folder, which only the file's owner can read, and it prints the key. The file has no passphrase. A private key of SLH-DSA-SHA2-128s contains its key, so no second file states the key, and an interface prints the key of a named private key on request. An interface refuses to make a pair under a name that has a file.
+
+The store's folder contains the store, the named views, the private keys, and the programs of the agent's machines, so an agent that makes a store in a folder has everything of that store there. A folder under version control that includes the private keys publishes them.
 
 Every write names the private key that signs it. An interface has no default private key and reads none from a named view, so it refuses a write that names no private key. A model's session signs with the private key that the person named when the person started the session.
 
-A machine's key is made as a person's key is. The loop of work signs a run's exit with the private key of the key that the machine's `machine` line gives. It refuses a run when the agent's home folder lacks the machine's program or that private key, and it names the missing file.
+A machine's key is made as a person's key is. The loop of work signs a run's exit with the private key of the key that the machine's `machine` line gives, and it takes no other key. It refuses a run when the store's folder lacks the machine's program or that private key, and it names what is missing.
 
 ## Loops
 
