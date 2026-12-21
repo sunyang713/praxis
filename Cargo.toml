@@ -43,6 +43,7 @@ name = "wardrobe"
 test = false
 
 [dependencies]
+fips205 = "0.4"
 libc = "0.2"
 praxis-core = { path = "core" }
 praxis-kit = { path = "kit" }

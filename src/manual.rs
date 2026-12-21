@@ -1,4 +1,4 @@
-pub const COMMANDS: [(&str, &str, &str); 15] = [
+pub const COMMANDS: [(&str, &str, &str); 16] = [
     (
         "init",
         "[--store DIR]",
@@ -8,6 +8,23 @@ pub const COMMANDS: [(&str, &str, &str); 15] = [
          ~/.praxis/ as it was.\n\n  \
          mkdir ~/trial && cd ~/trial && praxis init\n\n\
          In a directory that already has a store, praxis init changes nothing and says so.",
+    ),
+    (
+        "key",
+        "[--public] <name>",
+        "Makes a pair of a key and its private key, writes the private key to the file \
+         .praxis/keys/<name> of the nearest store in or above the directory that the command \
+         runs in, and prints the key as 64 hexadecimal digits. A key is a public key of \
+         SLH-DSA-SHA2-128s, the signature scheme of FIPS 205.\n\n  \
+         praxis key me\n  \
+         praxis key --public me\n\n\
+         The file contains the 64 bytes of the private key and has no passphrase, and only its \
+         owner can read it. A name is a lowercase letter, then lowercase letters, digits, and -. \
+         Under a name whose file exists, praxis key makes no key, changes nothing, and exits 1. \
+         With --public, it makes no key and prints the key of the private key of that name, \
+         which the private key contains. The command reads no home folder: in a directory with \
+         no store in or above it, it exits 1, so make a store first with praxis init. A folder \
+         under version control that includes .praxis/keys/ publishes the private keys.",
     ),
     (
         "tui",
