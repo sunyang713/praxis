@@ -526,7 +526,7 @@ An *interface* is a program through which an agent reads and writes a store: the
 
 ### Location of a store
 
-A command opens the nearest store in its working directory or a parent of it, as git does, and otherwise the store in the home folder. A command reads its environment, its working directory, and its arguments once, when it starts.
+A command opens the nearest store in its working directory or a parent of it, as git does. Where neither the working directory nor a parent of it has a store, a command other than the one that makes a store is refused, and the refusal names the command that makes one. A command reads its environment, its working directory, and its arguments once, when it starts.
 
 ## Terms
 
