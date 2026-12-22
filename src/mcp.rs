@@ -397,7 +397,7 @@ pub fn main(args: &[String], disk: Disk<'_>) -> ExitCode {
         let mut store = open(&dir)?;
         let first = Session {
             view: crate::FIRST_VIEW.to_owned(),
-            person: crate::signer(&dir, &key, disk, Ok, Err),
+            person: crate::entered(&dir, &key, disk, Ok, Err),
             abbrev: format!("{:.6}", praxis_core::hash(&fs::read(env::current_exe()?)?)),
             dir,
             asks: Asks::Nobody,

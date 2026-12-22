@@ -64,6 +64,20 @@ fn main() -> ExitCode {
             }
         },
         [
+            verb @ ("init" | "query" | "work" | "diff" | "context" | "view"),
+            given @ ..,
+        ] if given
+            .iter()
+            .take_while(|arg| !matches!(**arg, "--"))
+            .any(|arg| matches!(*arg, "--key")) =>
+        {
+            eprintln!(
+                "praxis: praxis {verb} signs no action and takes no --key. Run praxis {verb} \
+                 without --key: praxis claim and praxis sign take --key NAME"
+            );
+            ExitCode::FAILURE
+        }
+        [
             verb @ ("init" | "claim" | "query" | "work" | "diff" | "context" | "sign"),
             ..,
         ] => cli::main(verb, &rest, &disk),
@@ -92,7 +106,14 @@ fn main() -> ExitCode {
                         .join(".praxis");
                     let bytes = match std::fs::read(start.join(program)) {
                         Ok(bytes) => bytes,
-                        Err(e) => panic!("{}: {e}", start.join(program).display()),
+                        Err(e) => {
+                            eprintln!(
+                                "praxis view machine: {}: {e}. Name the file of a program, as \
+                                 in `praxis view machine ./sum`",
+                                start.join(program).display()
+                            );
+                            return ExitCode::FAILURE;
+                        }
                     };
                     let hash = praxis_core::hash(&bytes);
                     let kept = folder.join("machines").join(&hash);

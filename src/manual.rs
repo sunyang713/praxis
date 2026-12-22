@@ -33,7 +33,8 @@ pub const COMMANDS: [(&str, &str, &str); 17] = [
          keys as they read in a named view, writes claims and signs your judgement of a claim \
          with the private key that --key names, runs the loop of work, and changes the trust, \
          the claims set aside, and the goals of the named view. Press ? to list the keyboard \
-         shortcuts, and q to quit.",
+         shortcuts, and q to quit. Started with --key in a store whose named view default has \
+         no file, it makes that file with the key of NAME trusted.",
     ),
     (
         "mcp",
@@ -45,7 +46,9 @@ pub const COMMANDS: [(&str, &str, &str); 17] = [
          runs the assigned machines on claims and signs each exit with the machine's key, as \
          praxis work does. The tool trust asks the person whether to change what a named view \
          trusts and sets aside. A claim that the session writes is signed with the private key \
-         that --key names, and the session refuses a write without it.",
+         that --key names, and the session refuses a write without it. Started with --key in a \
+         store whose named view default has no file, the command makes that file with the key \
+         of NAME trusted.",
     ),
     (
         "wui",
@@ -179,7 +182,7 @@ pub const COMMANDS: [(&str, &str, &str); 17] = [
          private key of the machine that ran. Each argument is a query, and the claims worked \
          are the answers of all of them together; with no query, they are the claims that the \
          goals of the named view need. In a named view with no assigned machine praxis work \
-         runs nothing and prints nothing. The command takes no --key.\n\n  \
+         runs nothing and prints nothing.\n\n  \
          praxis work\n  \
          praxis work px-1\n\n\
          For each claim worked that the named view does not set aside, and each assigned \
@@ -301,7 +304,8 @@ pub const COMMANDS: [(&str, &str, &str); 17] = [
          makes a pair there, and it writes the line machine KEY HASH with the pair's key. The \
          command takes no key: the private key is random, and a program with a changed byte \
          has another hash, so it is another machine with another key. Assign the machine with \
-         praxis view assign KEY, and trust its key with praxis view trust KEY.",
+         praxis view assign KEY, and trust its key with praxis view trust KEY. The command \
+         refuses a program that it cannot read, names the file, and changes nothing.",
     ),
     (
         "help",
@@ -337,7 +341,9 @@ pub const OPTIONS: [(&str, &str); 4] = [
         "--key NAME",
         "Praxis signs the command's actions with the private key in the file .praxis/keys/NAME \
          of the store's folder, which praxis key NAME makes. No key is the default: a command \
-         that writes to the log without this option writes nothing and exits 1.",
+         that writes to the log without this option writes nothing and exits 1. The commands \
+         claim and sign write to the log, and tui and mcp take the option for the writes of \
+         their sessions. Every other command signs no action, refuses the option, and exits 1.",
     ),
     (
         "--port PORT",

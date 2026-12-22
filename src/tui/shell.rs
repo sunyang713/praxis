@@ -127,7 +127,7 @@ pub fn perform(store: &mut Store, shell: &Shell, state: State, input: Input) -> 
                     })
                     .map_or_else(Input::Failed, |(named, told)| {
                         match named.keys.into_iter().next() {
-                            Some(machine) => Input::Machine(machine, told),
+                            Some(key) => Input::Trusted(key, told),
                             None => Input::Told(told),
                         }
                     }),

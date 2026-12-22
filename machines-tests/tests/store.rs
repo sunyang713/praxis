@@ -442,7 +442,6 @@ fn each_removed_command_exits_1_with_the_usage_and_help_view_prints_the_five() {
         &["view", "order", &key],
         &["view", "machine"],
         &["sign", "px-1", &key, "0"],
-        &["work", "--key", "me"],
     ]
     .map(praxis);
     let described = praxis(&["help", "view"]);

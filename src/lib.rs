@@ -887,6 +887,35 @@ pub fn trust(dir: &Path, view: &str, trusted: &Trusted) -> Result<(), String> {
     }
 }
 
+pub(crate) fn entered<R>(
+    dir: &Path,
+    name: &str,
+    disk: Disk<'_>,
+    found: impl FnOnce(Person) -> R,
+    missing: impl FnOnce(String) -> R,
+) -> R {
+    match signer(dir, name, disk, Ok, Err) {
+        Ok(me) => match view_file(dir, FIRST_VIEW) {
+            Ok(file) => match disk(&file).0.as_slice() {
+                [] => match trust(
+                    dir,
+                    FIRST_VIEW,
+                    &Trusted {
+                        keys: BTreeSet::from([me.key.clone()]),
+                        ..Trusted::default()
+                    },
+                ) {
+                    Ok(()) => found(me),
+                    Err(e) => missing(e),
+                },
+                _ => found(me),
+            },
+            Err(e) => missing(e),
+        },
+        Err(e) => missing(e),
+    }
+}
+
 pub fn named_views(dir: &Path) -> Vec<String> {
     std::fs::read_dir(dir.join(VIEWS))
         .into_iter()

@@ -305,7 +305,7 @@ pub fn main(verb: &str, args: &[String], disk: crate::Disk<'_>) -> ExitCode {
                     Clean::Yes,
                 ))
             }
-            ("work", queries) if options.key.is_none() => {
+            ("work", queries) => {
                 let mut store = opened()?;
                 let terms = queries
                     .iter()

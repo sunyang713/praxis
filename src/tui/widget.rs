@@ -1757,7 +1757,7 @@ impl Widget for &State {
                             ),
                             Purpose::Claim => "new claim".to_owned(),
                             Purpose::Trust =>
-                                format!("trust in the named view {} the files of machines or keys, by path", self.named_view),
+                                format!("trust in the named view {} a key, by its 64 hexadecimal digits", self.named_view),
                         }
                     ),
                     INK,

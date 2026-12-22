@@ -125,7 +125,7 @@ pub enum Input {
     Read(Box<Read>),
     Created(String),
     Told(String),
-    Machine(String, String),
+    Trusted(String, String),
     Failed(String),
     Started(Job),
     Trace(String),
@@ -319,7 +319,7 @@ const RENDERINGS: [Rendering; 8] = [
 ];
 
 const CLAIMS: &str = "claims";
-const MACHINES: &str = "machines";
+const KEYED: &str = "keys";
 
 const CONCLUSION: Shape = Shape {
     name: "conclusion",
@@ -333,11 +333,11 @@ const PREMISE: Shape = Shape {
     from: &[CLAIMS],
     to: &[CLAIMS],
 };
-const MACHINE: Shape = Shape {
-    name: "machine",
+const SIGNER: Shape = Shape {
+    name: "key",
     term: "(union accept reject)",
     from: &[CLAIMS],
-    to: &[MACHINES],
+    to: &[KEYED],
 };
 
 const SHAPES: [Shape; 4] = [
@@ -349,12 +349,12 @@ const SHAPES: [Shape; 4] = [
     },
     CONCLUSION,
     PREMISE,
-    MACHINE,
+    SIGNER,
 ];
 
-const SIGNED: [Shape; 1] = [MACHINE];
+const SIGNED: [Shape; 1] = [SIGNER];
 
-const FIELDS: [Shape; 3] = [PREMISE, CONCLUSION, MACHINE];
+const FIELDS: [Shape; 3] = [PREMISE, CONCLUSION, SIGNER];
 
 fn shapes(shapes: &'static [Shape], view: &View) -> Vec<(Relation, &'static Shape)> {
     shapes
@@ -553,7 +553,7 @@ fn claimed(view: &View, ids: &BTreeSet<String>) -> BTreeSet<String> {
         .collect()
 }
 
-fn machines(read: &Read) -> Vec<String> {
+fn signers(read: &Read) -> Vec<String> {
     read.wide
         .order
         .iter()
@@ -562,15 +562,15 @@ fn machines(read: &Read) -> Vec<String> {
             read.wide
                 .keys
                 .iter()
-                .filter(|machine| !read.wide.order.contains(machine)),
+                .filter(|key| !read.wide.order.contains(key)),
         )
         .cloned()
         .collect()
 }
 
 fn side(read: &Read, member: &str) -> &'static str {
-    if machines(read).iter().any(|machine| machine == member) {
-        MACHINES
+    if signers(read).iter().any(|key| key == member) {
+        KEYED
     } else {
         CLAIMS
     }
@@ -586,7 +586,7 @@ fn literal(read: &Read, member: &str) -> Set {
 }
 
 fn focused(read: Read, focus: &Name, focused: &BTreeSet<String>) -> Read {
-    let listed = machines(&read);
+    let listed = signers(&read);
     let members: BTreeSet<String> = listed.iter().cloned().collect();
     let order: Vec<String> = read
         .wide
@@ -615,7 +615,7 @@ fn focused(read: Read, focus: &Name, focused: &BTreeSet<String>) -> Read {
                 vec![
                     (focus.to_string(), &members & focused),
                     ("trusted".to_owned(), trusted),
-                    (MACHINES.to_owned(), members),
+                    (KEYED.to_owned(), members),
                 ],
             )
         },
@@ -662,11 +662,11 @@ impl State {
                 column: None,
             },
             there: Side {
-                name: MACHINES,
+                name: KEYED,
                 read: |read| &read.wide,
                 shapes: &SIGNED,
                 query: Query {
-                    base: MACHINES.parse().unwrap_or(Set::All),
+                    base: KEYED.parse().unwrap_or(Set::All),
                     narrow: Vec::new(),
                     sort: None,
                 },
@@ -1304,7 +1304,7 @@ const KEYS: &[Binding] = &[
         shift: false,
         label: "j ↓",
         group: "move",
-        help: "next claim, row, or machine",
+        help: "next claim, row, or key",
         transition: |state| match state.pane {
             Pane::List => state.pointed(|screen| screen.toward(Toward::Down)),
             Pane::Detail(_) => {
@@ -1318,7 +1318,7 @@ const KEYS: &[Binding] = &[
         shift: false,
         label: "k ↑",
         group: "move",
-        help: "previous claim, row, or machine",
+        help: "previous claim, row, or key",
         transition: |state| match state.pane {
             Pane::List => state.pointed(|screen| screen.toward(Toward::Up)),
             Pane::Detail(_) => {
@@ -1370,7 +1370,7 @@ const KEYS: &[Binding] = &[
         shift: false,
         label: "g Home",
         group: "move",
-        help: "first claim, row, or machine",
+        help: "first claim, row, or key",
         transition: |state| match state.pane {
             Pane::List => state.pointed(|screen| {
                 screen
@@ -1388,7 +1388,7 @@ const KEYS: &[Binding] = &[
         shift: false,
         label: "G End",
         group: "move",
-        help: "last claim, row, or machine",
+        help: "last claim, row, or key",
         transition: |state| match state.pane {
             Pane::List => state.pointed(|screen| {
                 screen
@@ -1549,7 +1549,7 @@ const KEYS: &[Binding] = &[
         shift: false,
         label: ",",
         group: "dimensions",
-        help: "previous named view: other machines and keys",
+        help: "previous named view: other trusted keys",
         transition: |state| state.switched(|at, count| at + count.saturating_sub(1)),
     },
     Binding {
@@ -1558,7 +1558,7 @@ const KEYS: &[Binding] = &[
         shift: false,
         label: ".",
         group: "dimensions",
-        help: "next named view: other machines and keys",
+        help: "next named view: other trusted keys",
         transition: |state| state.switched(|at, _| at + 1),
     },
     Binding {
@@ -1658,7 +1658,7 @@ const KEYS: &[Binding] = &[
         shift: false,
         label: "Space",
         group: "focus",
-        help: "focus or unfocus the claim or machine",
+        help: "focus or unfocus the claim or key",
         transition: |state| match state.under() {
             Some(x) => {
                 let focused = &state.focused ^ &BTreeSet::from([x]);
@@ -1798,17 +1798,17 @@ const KEYS: &[Binding] = &[
         shift: false,
         label: "T",
         group: "write",
-        help: "trust the machine in the named view, or distrust it",
+        help: "trust the key in the named view, or distrust it",
         transition: |state| {
             state.live(|state| {
-                state.on(MACHINES, |state, machine| {
-                    let effect = if state.read.view.keys.contains(&machine) {
+                state.on(KEYED, |state, key| {
+                    let effect = if state.read.view.keys.contains(&key) {
                         Effect::Part(crate::Trusted {
-                            keys: BTreeSet::from([machine]),
+                            keys: BTreeSet::from([key]),
                             ..crate::Trusted::default()
                         })
                     } else {
-                        Effect::Trust(vec![machine])
+                        Effect::Trust(vec![key])
                     };
                     (state, vec![effect])
                 })
@@ -1821,7 +1821,7 @@ const KEYS: &[Binding] = &[
         shift: false,
         label: "P",
         group: "write",
-        help: "trust a machine's or a key's file, by path",
+        help: "trust a key, by its 64 hexadecimal digits",
         transition: |state| state.live(|state| state.prompted(Purpose::Trust, String::new())),
     },
     Binding {
@@ -1925,13 +1925,13 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
             },
             vec![Effect::Read(Time::Live)],
         ),
-        Input::Machine(machine, message) => (
+        Input::Trusted(key, message) => (
             State {
                 message: Some(Ok(message)),
                 ..state
             }
-            .sided(MACHINES, |side| Side {
-                cursor: Some(machine),
+            .sided(KEYED, |side| Side {
+                cursor: Some(key),
                 ..side
             }),
             vec![Effect::Read(Time::Live)],

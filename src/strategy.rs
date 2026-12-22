@@ -50,7 +50,18 @@ pub fn praxis(args: &[String]) -> Result<Vec<String>, String> {
 pub fn query(options: &Options, term: &str) -> Result<Vec<String>, String> {
     praxis(
         &std::iter::once("query".to_owned())
-            .chain(options.given.iter().cloned())
+            .chain(
+                options
+                    .given
+                    .chunks(2)
+                    .flat_map(|pair| match pair {
+                        [flag, value] => match &**flag {
+                            "--key" => Vec::new(),
+                            _ => vec![flag.clone(), value.clone()],
+                        },
+                        _ => Vec::new(),
+                    }),
+            )
             .chain([term.to_owned()])
             .collect::<Vec<_>>(),
     )

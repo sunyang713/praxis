@@ -1,0 +1,122 @@
+use std::process::{Command, Stdio};
+
+#[test]
+fn a_command_that_signs_no_action_refuses_a_key_and_view_machine_refuses_an_unreadable_program() {
+    let program = std::fs::canonicalize("../target/release/praxis").unwrap();
+    let dir = std::fs::canonicalize("../target")
+        .unwrap()
+        .join("tmp")
+        .join("praxis-refusals");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    std::fs::create_dir_all(&dir).unwrap();
+    let praxis = |args: &[&str]| {
+        Command::new(&program)
+            .args(args)
+            .current_dir(&dir)
+            .output()
+            .unwrap()
+    };
+    std::fs::write(dir.join("sum"), b"#!/bin/sh\nexit 0\n").unwrap();
+    let made = [
+        &["init"][..],
+        &["key", "me"],
+        &["claim", "--key", "me", "2 + 2 = 4"],
+    ]
+    .map(praxis);
+    let key: String = std::iter::repeat_n('a', 64).collect();
+    let keyed = [
+        &["init", "--key", "me"][..],
+        &["query", "--key", "me", "*"],
+        &["context", "--key", "me", "px-1"],
+        &["diff", "--key", "me"],
+        &["work", "--key", "me"],
+        &["view", "trust", "--key", "me", &key],
+        &["view", "aside", "--key", "me", "px-1"],
+        &["view", "goal", "--key", "me", "px-1"],
+        &["view", "assign", "--key", "me", &key],
+        &["view", "machine", "--key", "me", "sum"],
+    ]
+    .map(praxis);
+    let absent = praxis(&["view", "machine", "absent"]);
+    let within = |found: &[u8], sought: &[u8]| -> usize {
+        found
+            .windows(sought.len())
+            .filter(|window| *window == sought)
+            .count()
+    };
+    let keys = std::fs::read_dir(dir.join(".praxis/keys")).unwrap().count();
+    assert!(
+        made.iter().all(|ran| ran.status.success())
+            && keyed.iter().all(|ran| {
+                ran.status.code().unwrap() == 1
+                    && ran.stdout.is_empty()
+                    && within(&ran.stderr, b"takes no --key") == 1
+            })
+            && absent.status.code().unwrap() == 1
+            && absent.stdout.is_empty()
+            && absent.stderr.starts_with(b"praxis view machine: ")
+            && within(
+                &absent.stderr,
+                &Vec::from(format!("{}", dir.join("absent").display()))
+            ) == 1
+            && within(&absent.stderr, b"panicked") == 0
+            && !dir.join(".praxis/views").exists()
+            && !dir.join(".praxis/machines").exists()
+            && dir.join(".praxis/keys/me").is_file()
+            && keys == 1,
+        "each command that signs no action refuses --key and writes nothing, and view machine \
+         refuses a program that it cannot read by the file's name, with no view, no copy, \
+         and no pair made: {made:?} {keyed:?} {absent:?} {keys:?}"
+    );
+}
+
+#[test]
+fn a_session_started_with_a_key_makes_the_first_named_view_with_that_key_trusted() {
+    let program = std::fs::canonicalize("../target/release/praxis").unwrap();
+    let dir = std::fs::canonicalize("../target")
+        .unwrap()
+        .join("tmp")
+        .join("praxis-first-view");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    std::fs::create_dir_all(&dir).unwrap();
+    let praxis = |args: &[&str]| {
+        Command::new(&program)
+            .args(args)
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap()
+    };
+    let named = dir.join(".praxis/views/default");
+    let made = [
+        &["init"][..],
+        &["key", "me"],
+        &["key", "other"],
+        &["claim", "--key", "me", "2 + 2 = 4"],
+    ]
+    .map(praxis);
+    let key = praxis(&["key", "--public", "me"]).stdout;
+    let keyless = praxis(&["mcp"]);
+    let before = named.exists();
+    let started = praxis(&["mcp", "--key", "me"]);
+    let first = std::fs::read(&named).unwrap();
+    let accepted = praxis(&["query", "accepted"]);
+    let again = praxis(&["mcp", "--key", "other"]);
+    let second = std::fs::read(&named).unwrap();
+    assert!(
+        made.iter().all(|ran| ran.status.success())
+            && keyless.status.success()
+            && !before
+            && started.status.success()
+            && first == [b"trust ".to_vec(), key.clone()].concat()
+            && accepted.stdout == b"px-1 [accepted] 2 + 2 = 4\n"
+            && again.status.success()
+            && second == first,
+        "a session with no key makes no named view; a session started with a key makes the \
+         named view default with that key trusted, so what the person wrote is accepted in \
+         it; and a session leaves a named view that has a file as it is: {made:?} \
+         {keyless:?} {started:?} {first:?} {accepted:?} {again:?} {second:?}"
+    );
+}

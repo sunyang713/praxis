@@ -134,7 +134,7 @@ pub fn main(args: &[String], disk: crate::Disk<'_>) -> ExitCode {
             root,
             home: home.clone(),
             start: start.clone(),
-            person: crate::signer(&dir, &key, disk, Ok, Err),
+            person: crate::entered(&dir, &key, disk, Ok, Err),
             key,
             work: work_to,
             answer,
