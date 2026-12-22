@@ -72,6 +72,66 @@ fn a_command_that_signs_no_action_refuses_a_key_and_view_machine_refuses_an_unre
 }
 
 #[test]
+fn a_command_other_than_init_is_refused_where_no_store_is_found() {
+    let program = std::fs::canonicalize("../target/release/praxis").unwrap();
+    let made = std::env::temp_dir().join("praxis-no-store");
+    std::fs::create_dir_all(&made).unwrap();
+    std::fs::remove_dir_all(&made).unwrap();
+    std::fs::create_dir_all(&made).unwrap();
+    let dir = std::fs::canonicalize(&made).unwrap();
+    let praxis = |args: &[&str]| {
+        Command::new(&program)
+            .args(args)
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap()
+    };
+    let key: String = std::iter::repeat_n('a', 64).collect();
+    let said = format!(
+        "no store in {} or above it. Make a store with `praxis init`\n",
+        dir.display()
+    );
+    let refused: Vec<(Vec<u8>, std::process::Output)> = [
+        ("praxis: ", &["query", "*"][..]),
+        ("praxis: ", &["claim", "--key", "me", "2 + 2 = 4"]),
+        ("praxis: ", &["sign", "--key", "me", "px-1", "0"]),
+        ("praxis: ", &["context", "px-1"]),
+        ("praxis: ", &["work"]),
+        ("praxis: ", &["diff"]),
+        ("praxis: ", &["view", "trust", &key]),
+        ("praxis: ", &["view", "aside", "px-1"]),
+        ("praxis: ", &["view", "goal", "px-1"]),
+        ("praxis: ", &["view", "assign", &key]),
+        ("praxis: ", &["view", "machine", "sum"]),
+        ("praxis: ", &["wui"]),
+        ("praxis mcp: ", &["mcp"]),
+        ("praxis tui: ", &["tui"]),
+        ("praxis key: ", &["key", "me"]),
+    ]
+    .iter()
+    .map(|(prefix, args)| (Vec::from(format!("{prefix}{said}")), praxis(args)))
+    .collect();
+    let named = praxis(&["query", "--store", "elsewhere", "*"]);
+    assert!(
+        refused.iter().all(|(line, ran)| {
+            ran.status.code().unwrap() == 1 && ran.stdout.is_empty() && ran.stderr == *line
+        }) && named.status.code().unwrap() == 1
+            && named.stdout.is_empty()
+            && named.stderr
+                == Vec::from(format!(
+                    "praxis: no store in {0}. Make a store there with `praxis init --store {0}`\n",
+                    dir.join("elsewhere").display()
+                ))
+            && std::fs::read_dir(&dir).unwrap().count() == 0,
+        "where neither the directory nor a directory above it has a store, each command \
+         other than praxis init exits 1 with one line that says so and names praxis init, \
+         and makes nothing; --store names a directory, and a directory with no store is \
+         refused the same way: {refused:?} {named:?}"
+    );
+}
+
+#[test]
 fn a_session_started_with_a_key_makes_the_first_named_view_with_that_key_trusted() {
     let program = std::fs::canonicalize("../target/release/praxis").unwrap();
     let dir = std::fs::canonicalize("../target")

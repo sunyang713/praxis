@@ -13,11 +13,35 @@ pub struct Store {
 #[derive(Clone, Copy)]
 pub(crate) struct Conn<'a>(&'a Connection);
 
-pub fn discover<'a>(start: &'a Path, home: &'a Path) -> &'a Path {
-    start
-        .ancestors()
+pub fn discover<R>(
+    start: &Path,
+    named: &[PathBuf],
+    found: impl FnOnce(&Path) -> R,
+    none: impl FnOnce(String) -> R,
+) -> R {
+    let (places, said): (Vec<&Path>, String) = match named {
+        [] => (
+            start.ancestors().collect(),
+            format!(
+                "no store in {} or above it. Make a store with `praxis init`",
+                start.display()
+            ),
+        ),
+        [.., dir] => (
+            vec![dir.as_path()],
+            format!(
+                "no store in {0}. Make a store there with `praxis init --store {0}`",
+                dir.display()
+            ),
+        ),
+    };
+    match places
+        .into_iter()
         .find(|dir| dir.join(".praxis").join("praxis.db").is_file())
-        .unwrap_or(home)
+    {
+        Some(dir) => found(dir),
+        None => none(said),
+    }
 }
 
 const SCHEMA: &str = include_str!("schema.sql");

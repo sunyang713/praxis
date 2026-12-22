@@ -29,7 +29,7 @@ ssh-keygen -t ed25519
 
 ## A store
 
-Praxis opens the nearest `.praxis` in the folder where a command or a session starts, or in a folder above it. If none of those folders contains a `.praxis`, Praxis opens `~/.praxis`, your home store. To try Praxis apart from your home store, make a new folder and a store in it:
+Praxis opens the nearest `.praxis` in the folder where a command or a session starts, or in a folder above it. If none of those folders contains a `.praxis`, every command other than `praxis init` exits 1 with a line that begins `no store in` and names `praxis init`. Make a new folder and a store in it:
 
 ```sh
 mkdir ~/praxis-first
@@ -37,7 +37,7 @@ cd ~/praxis-first
 praxis init
 ```
 
-`praxis init` prints `made a store in` and the store's folder, such as `/Users/you/praxis-first/.praxis`. Every command and every session that starts in `~/praxis-first` then uses that store, and `~/.praxis` stays as it was. To remove the trial's store, delete the folder.
+`praxis init` prints `made a store in` and the store's folder, such as `/Users/you/praxis-first/.praxis`. Every command and every session that starts in `~/praxis-first` or in a folder below it then uses that store. To remove the trial's store, delete the folder.
 
 ## The three requests
 

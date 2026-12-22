@@ -140,7 +140,6 @@ fn options(args: &[String], parsed: Options) -> Result<Options, String> {
 
 pub fn main(args: &[String]) -> ExitCode {
     let ran = (|| -> Result<(), Box<dyn Error>> {
-        let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
         let start = env::current_dir()?;
         let options = options(args, Options::default())?;
         let port = options
@@ -148,25 +147,32 @@ pub fn main(args: &[String]) -> ExitCode {
             .as_deref()
             .map_or(Ok(0), str::parse::<u16>)
             .map_err(|e| format!("--port: {e}"))?;
-        let folders: Vec<PathBuf> = if options.stores.is_empty() {
-            vec![discover(&start, &home).to_owned()]
-        } else {
-            options
-                .stores
+        let sought: Vec<Vec<PathBuf>> = match options.stores.as_slice() {
+            [] => vec![Vec::new()],
+            stores => stores
                 .iter()
-                .map(|store| {
-                    let folder = start.join(store);
-                    if folder.join(".praxis").join("praxis.db").is_file() {
-                        Ok(folder)
-                    } else {
-                        Err(format!(
-                            "--store {store}: no store in {}; name a folder that praxis init made",
-                            folder.display()
-                        ))
-                    }
-                })
-                .collect::<Result<_, String>>()?
+                .map(|store| vec![start.join(store)])
+                .collect(),
         };
+        let (folders, lacking): (Vec<PathBuf>, Vec<String>) = sought
+            .iter()
+            .map(|named| {
+                discover(
+                    &start,
+                    named,
+                    |dir| (vec![dir.to_owned()], Vec::new()),
+                    |said| (Vec::new(), vec![said]),
+                )
+            })
+            .fold(
+                (Vec::new(), Vec::new()),
+                |(folders, lacking), (found, said)| {
+                    ([folders, found].concat(), [lacking, said].concat())
+                },
+            );
+        if let [said, ..] = lacking.as_slice() {
+            return Err(Box::<dyn Error>::from(said.clone()));
+        }
         let views: Vec<String> = match options.views.as_slice() {
             [] => vec![crate::FIRST_VIEW.to_owned(); folders.len()],
             [view] => vec![view.clone(); folders.len()],

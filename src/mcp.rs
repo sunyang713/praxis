@@ -389,11 +389,8 @@ pub fn mutate(
     (session, mutated)
 }
 
-pub fn main(args: &[String], disk: Disk<'_>) -> ExitCode {
+pub fn main(dir: PathBuf, key: String, disk: Disk<'_>) -> ExitCode {
     let ran = (|| -> Result<(), Failure> {
-        let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
-        let start = env::current_dir()?;
-        let (dir, key) = crate::started("mcp", args, &home, &start)?;
         let mut store = open(&dir)?;
         let first = Session {
             view: crate::FIRST_VIEW.to_owned(),

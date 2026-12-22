@@ -4,8 +4,9 @@ pub const COMMANDS: [(&str, &str, &str); 17] = [
         "[--store DIR]",
         "Makes a store, the folder .praxis/, in the directory that the command runs in, or in DIR \
          with --store, and prints the store's folder. Each command run in that directory or in a \
-         directory below it then opens that store, so a trial in a new directory leaves \
-         ~/.praxis/ as it was.\n\n  \
+         directory below it then opens that store. Every other command needs a store: where \
+         neither the directory that it runs in nor a directory above it has one, the command \
+         writes nothing, prints a line that says so and names praxis init, and exits 1.\n\n  \
          mkdir ~/trial && cd ~/trial && praxis init\n\n\
          In a directory that already has a store, praxis init changes nothing and says so.",
     ),
@@ -22,7 +23,7 @@ pub const COMMANDS: [(&str, &str, &str); 17] = [
          owner can read it. A name is a lowercase letter, then lowercase letters, digits, and -. \
          Under a name whose file exists, praxis key makes no key, changes nothing, and exits 1. \
          With --public, it makes no key and prints the key of the private key of that name, \
-         which the private key contains. The command reads no home folder: in a directory with \
+         which the private key contains. In a directory with \
          no store in or above it, it exits 1, so make a store first with praxis init. A folder \
          under version control that includes .praxis/keys/ publishes the private keys.",
     ),
@@ -323,11 +324,12 @@ pub const COMMANDS: [(&str, &str, &str); 17] = [
 pub const OPTIONS: [(&str, &str); 4] = [
     (
         "--store DIR",
-        "The store is DIR/.praxis/, which the first command to use it makes. Without this \
+        "The store is DIR/.praxis/, which praxis init --store DIR makes. Without this \
          option the store is the nearest .praxis/ in or above the directory that the command runs \
-         in, or ~/.praxis/ when no such folder exists. A command refuses a store whose tables \
+         in. Where the command finds no store, it writes nothing, prints a line that says so \
+         and names praxis init, and exits 1. A command refuses a store whose tables \
          differ from those that this version of Praxis makes, such as a store made by an earlier \
-         version: move that store's folder aside, and the next command makes a new store there.",
+         version: move that store's folder aside, and praxis init makes a new store there.",
     ),
     (
         "--view NAME",

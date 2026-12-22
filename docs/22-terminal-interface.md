@@ -28,7 +28,7 @@ Run `praxis tui` in a folder of the store, or name the store and the key:
 praxis tui [--store DIR] [--key FILE]
 ```
 
-- Without `--store`, the interface uses the nearest folder, from the current folder up, that contains `.praxis/praxis.db`, and otherwise your home folder. DIR is the folder that contains `.praxis`.
+- Without `--store`, the interface uses the nearest folder, from the current folder up, that contains `.praxis/praxis.db`. Where no such folder exists, `praxis tui` exits 1 with a line that begins `no store in` and names `praxis init`. DIR is the folder that contains `.praxis`.
 - Without `--key`, the interface signs with the first of `~/.ssh/id_mldsa44_ed25519.pub`, `id_ed25519.pub`, `id_ecdsa.pub`, and `id_rsa.pub` that exists. With no key, the interface still opens and reads, and each write fails with the key's error.
 - The interface starts in the named view `default`. A named view is a file in `.praxis/views/`, in the store's folder, and `,` and `.` switch to the others.
 

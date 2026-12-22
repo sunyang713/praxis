@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::error::Error;
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 #[derive(Clone, Debug, Default)]
@@ -134,7 +134,6 @@ type Ran = Result<(Vec<String>, Clean), Box<dyn Error>>;
 
 pub fn main(verb: &str, args: &[String], disk: crate::Disk<'_>) -> ExitCode {
     let ran = (|| -> Ran {
-        let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
         let start = env::current_dir()?;
         let usage = crate::manual::usage().trim_end().to_owned();
         if args
@@ -145,13 +144,23 @@ pub fn main(verb: &str, args: &[String], disk: crate::Disk<'_>) -> ExitCode {
             return Ok((vec![usage], Clean::Yes));
         }
         let options = options(args, Options::default())?;
-        let place = options.store.as_deref().map_or_else(
-            || match verb {
-                "init" => start.as_path(),
-                _ => discover(&start, &home),
-            },
-            Path::new,
-        );
+        let named: Vec<PathBuf> = match &options.store {
+            Some(dir) => vec![start.join(dir)],
+            None => Vec::new(),
+        };
+        let (held, lacking): (PathBuf, Vec<String>) = match verb {
+            "init" => (
+                named.iter().cloned().chain([start.clone()]).next().unwrap(),
+                Vec::new(),
+            ),
+            _ => discover(
+                &start,
+                &named,
+                |dir| (dir.to_owned(), Vec::new()),
+                |said| (start.clone(), vec![said]),
+            ),
+        };
+        let place = held.as_path();
         let found = place.join(".praxis").join("praxis.db").is_file();
         let opened = || open(place);
         let me = crate::signer(
@@ -172,6 +181,9 @@ pub fn main(verb: &str, args: &[String], disk: crate::Disk<'_>) -> ExitCode {
                 })
         };
         match (verb, options.rest.as_slice()) {
+            _ if !lacking.is_empty() => {
+                Err(Box::<dyn Error>::from(lacking.into_iter().next().unwrap()))
+            }
             ("init", []) => {
                 let folder = std::fs::canonicalize(&opened()?.dir)?;
                 Ok((

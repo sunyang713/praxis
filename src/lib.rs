@@ -380,22 +380,6 @@ pub fn signer<R>(
     }
 }
 
-pub fn started(
-    verb: &str,
-    args: &[String],
-    home: &Path,
-    start: &Path,
-) -> Result<(PathBuf, String), String> {
-    args.chunks(2).try_fold(
-        (praxis_core::discover(start, home).to_owned(), String::new()),
-        |(dir, name), pair| match pair {
-            [flag, dir] if flag == "--store" => Ok((PathBuf::from(dir), name)),
-            [flag, name] if flag == "--key" => Ok((dir, name.clone())),
-            _ => Err(format!("usage: praxis {verb} [--store DIR] [--key NAME]")),
-        },
-    )
-}
-
 pub fn by<T>(me: &Person, write: impl FnOnce(&Key<'_>) -> T) -> T {
     write(&Key {
         id: &me.key,

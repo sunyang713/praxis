@@ -111,7 +111,7 @@ fn work(
     Ok(master)
 }
 
-pub fn main(args: &[String], disk: crate::Disk<'_>) -> ExitCode {
+pub fn main(dir: PathBuf, key: String, disk: crate::Disk<'_>) -> ExitCode {
     let ended = (|| -> Result<(), Box<dyn Error>> {
         signal_hook::flag::register(
             signal_hook::consts::SIGINT,
@@ -119,7 +119,6 @@ pub fn main(args: &[String], disk: crate::Disk<'_>) -> ExitCode {
         )?;
         let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
         let start = env::current_dir()?;
-        let (dir, key) = crate::started("tui", args, &home, &start)?;
         let mut store = open(&dir)?;
         let root = store
             .dir

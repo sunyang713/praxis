@@ -220,12 +220,21 @@ fn wanted<'a>(
 
 fn turn(
     options: &Options,
-    home: &Path,
     start: &Path,
     disk: praxis::Disk<'_>,
 ) -> Result<Ended, Box<dyn Error>> {
-    let dir = given(options, "--store")
-        .map_or_else(|| discover(start, home).to_owned(), |dir| start.join(dir));
+    let (dir, lacking) = discover(
+        start,
+        &match given(options, "--store") {
+            Some(dir) => vec![start.join(dir)],
+            None => Vec::new(),
+        },
+        |dir| (dir.to_owned(), Vec::new()),
+        |said| (start.to_owned(), vec![said]),
+    );
+    if let [said, ..] = lacking.as_slice() {
+        return Err(Box::<dyn Error>::from(said.clone()));
+    }
     let me = praxis::signer(
         &dir,
         given(options, "--key").unwrap_or_default(),
@@ -325,13 +334,7 @@ fn main() -> ExitCode {
         Err(e) => (Vec::new(), format!("{}: {e}", file.display())),
     };
     let ended = if options.rest.is_empty() {
-        std::env::var_os("HOME")
-            .ok_or_else(|| Box::<dyn Error>::from("HOME is not set"))
-            .and_then(|home| {
-                std::env::current_dir()
-                    .map_err(Box::<dyn Error>::from)
-                    .and_then(|start| turn(&options, Path::new(&home), &start, &disk))
-            })
+        turn(&options, &std::env::current_dir().unwrap(), &disk)
     } else {
         Err(USAGE.into())
     };

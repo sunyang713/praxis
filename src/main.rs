@@ -4,6 +4,30 @@ use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::process::ExitCode;
 
+fn started<R>(
+    verb: &str,
+    args: &[String],
+    start: &std::path::Path,
+    found: impl FnOnce(std::path::PathBuf, String) -> R,
+    refused: impl FnOnce(String) -> R,
+) -> R {
+    let (stores, key, others) = args.chunks(2).fold(
+        (Vec::new(), String::new(), 0_usize),
+        |(stores, key, others): (Vec<std::path::PathBuf>, String, usize), pair| match pair {
+            [flag, value] => match flag.as_str() {
+                "--store" => (vec![start.join(value)], key, others),
+                "--key" => (stores, value.clone(), others),
+                _ => (stores, key, others + 1),
+            },
+            _ => (stores, key, others + 1),
+        },
+    );
+    match others {
+        0 => praxis_core::discover(start, &stores, |dir| found(dir.to_owned(), key), refused),
+        _ => refused(format!("usage: praxis {verb} [--store DIR] [--key NAME]")),
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let rest: Vec<String> = args.iter().skip(1).cloned().collect();
@@ -81,8 +105,26 @@ fn main() -> ExitCode {
             verb @ ("init" | "claim" | "query" | "work" | "diff" | "context" | "sign"),
             ..,
         ] => cli::main(verb, &rest, &disk),
-        ["tui", ..] => tui::main(&rest, &disk),
-        ["mcp", ..] => mcp::main(&rest, &disk),
+        ["tui", ..] => started(
+            "tui",
+            &rest,
+            &std::env::current_dir().unwrap(),
+            |dir, key| tui::main(dir, key, &disk),
+            |said| {
+                eprintln!("praxis tui: {said}");
+                ExitCode::FAILURE
+            },
+        ),
+        ["mcp", ..] => started(
+            "mcp",
+            &rest,
+            &std::env::current_dir().unwrap(),
+            |dir, key| mcp::main(dir, key, &disk),
+            |said| {
+                eprintln!("praxis mcp: {said}");
+                ExitCode::FAILURE
+            },
+        ),
         ["wui", ..] => praxis::wui::main(&rest),
         [
             "view",
@@ -93,17 +135,25 @@ fn main() -> ExitCode {
             &match (*word, given) {
                 ("machine", [options @ .., program]) => {
                     let start = std::env::current_dir().unwrap();
-                    let home = std::path::PathBuf::from(std::env::var_os("HOME").unwrap());
-                    let folder = options
+                    let named: Vec<std::path::PathBuf> = options
                         .chunks(2)
-                        .fold(
-                            praxis_core::discover(&start, &home).to_owned(),
-                            |place, pair| match pair {
-                                ["--store", dir] => start.join(dir),
-                                _ => place,
-                            },
-                        )
-                        .join(".praxis");
+                        .flat_map(|pair| match pair {
+                            ["--store", dir] => vec![start.join(dir)],
+                            _ => Vec::new(),
+                        })
+                        .collect();
+                    let folder = match praxis_core::discover(
+                        &start,
+                        &named,
+                        |dir| Ok(dir.join(".praxis")),
+                        Err,
+                    ) {
+                        Ok(folder) => folder,
+                        Err(said) => {
+                            eprintln!("praxis: {said}");
+                            return ExitCode::FAILURE;
+                        }
+                    };
                     let bytes = match std::fs::read(start.join(program)) {
                         Ok(bytes) => bytes,
                         Err(e) => {

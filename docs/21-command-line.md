@@ -42,7 +42,7 @@ The file contains the 64 bytes of the private key and has no passphrase, and onl
 
 `praxis key --public <name>` makes no key and prints the key of the private key of that name, which the private key contains.
 
-`praxis key` takes no `--store` and reads no home folder. In a directory with no store in or above it, the command exits 1 with the line `no store in` and the directory: make a store there with `praxis init`. A folder under version control that includes `.praxis/keys/` publishes the private keys.
+`praxis key` takes no `--store`. In a directory with no store in or above it, the command exits 1 with the line `no store in` and the directory: make a store there with `praxis init`. A folder under version control that includes `.praxis/keys/` publishes the private keys.
 
 ## Writing a claim
 
@@ -177,7 +177,7 @@ It reads the store in the named view through the core's functions, since z3 need
 
 | A command finds | By | Without it |
 |---|---|---|
-| Its store | `--store DIR`, which opens `DIR/.praxis/` and creates the directory on first use | The nearest `.praxis/` in or above the directory that the command runs in, or `~/.praxis/` when no such folder exists |
+| Its store | `--store DIR`, which opens `DIR/.praxis/`, the store that `praxis init --store DIR` makes | The nearest `.praxis/` in or above the directory that the command runs in; where no such folder exists, every command other than `praxis init` exits 1 with a line that begins `no store in` and names `praxis init` |
 | A claim | Its number in the store, such as `px-3`, or its id | |
 | Its named view | `--view NAME`, which reads with the choices of the named view `NAME`; `NAME` is a name, the name of a file in `.praxis/views/` in the store's folder, and the command refuses a path, such as `--view ./view` | The named view `default` |
 | Its key | `--key FILE`, a private key's file or a public key's file whose private half ssh-agent holds | The first of `id_mldsa44_ed25519.pub`, `id_ed25519.pub`, `id_ecdsa.pub`, and `id_rsa.pub` in `~/.ssh` |

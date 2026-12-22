@@ -68,6 +68,12 @@ fn trust_asks_the_person_and_changes_the_named_view_only_on_an_accept() {
     let home = dir.join("home");
     std::fs::create_dir_all(&home).unwrap();
     let praxis = target.join("release").join("praxis");
+    let made = Command::new(&praxis)
+        .arg("init")
+        .current_dir(&home)
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "praxis init makes the store: {made:?}");
     let named = home.join(".praxis/views/default");
     let (accepted, declined, unasked) = ("a".repeat(64), "b".repeat(64), "c".repeat(64));
 
