@@ -380,7 +380,7 @@ The store's folder contains the store, the named views, the private keys, and th
 
 Every write names the private key that signs it. An interface has no default private key and reads none from a named view, so it refuses a write that names no private key. A model's session signs with the private key that the person named when the person started the session.
 
-A machine's key is made as a person's key is. The loop of work signs a run's exit with the private key of the key that the machine's `machine` line gives, and it takes no other key. It refuses a run when the store's folder lacks the machine's program or that private key, and it names what is missing.
+An agent adds a machine to a named view by giving the machine's program, and gives no key. The interface copies the program into the store's folder under the hash of the program, makes a pair for the machine under that hash as the name when the store's folder has none, and writes the `machine` line with the pair's key. The private key is random and is no function of the program, because an agent that could compute a machine's private key from the program could sign an exit without running the program. A program with a changed byte has another hash, so it is another machine with another key. The loop of work signs a run's exit with the private key of the key that the machine's `machine` line gives, and it takes no other key. It refuses a run when the store's folder lacks the machine's program or that private key, and it names what is missing.
 
 ## Loops
 
