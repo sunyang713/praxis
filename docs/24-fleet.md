@@ -18,11 +18,11 @@ The `store` target writes nine claims, which the store numbers px-1 to px-9 in t
 | px-8 | The fleet serves its peak load |
 | px-9 | px-4, px-6, and px-7 imply px-8 |
 
-The target then signs exit 0 on the five facts with your key, which states your own judgement of each, and writes the named view `fleet`, a file in the store's folder that names your choices. A machine is a program that runs on a claim and proves the claim or does not.
+The target makes the store and two keys in it with `praxis init` and `praxis key`: the key named `writer`, which writes the nine claims and which no named view trusts, and your key, named `me`. The target then signs exit 0 on the five facts with your key, which states your own judgement of each, and writes the named view `fleet`, a file in the store's folder that names your choices. A machine is a program with a key of its own: the program runs on a claim and proves the claim or does not, and the machine's key, which `praxis view machine` makes, signs the exit.
 
 | Choice of `fleet` | Value |
 |---|---|
-| Trust | The calculator, with your key and, as a machine, your key's id, which a `sign` of your own judgement names |
+| Trust | The calculator's key and your key |
 | Goals | px-8 |
 | Assigned machines | The calculator |
 

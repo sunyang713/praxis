@@ -1,6 +1,6 @@
 # A first store
 
-A machine is a program that runs on a claim, a statement in a store, and proves the claim (exit 0) or does not (exit 1). A shell script of one line that checks sums is a complete machine. In an empty directory, write the machine and three claims, trust the machine, make the claims your goals and assign the machine, then run the work and read the result:
+A machine is a program with a key of its own. The program runs on a claim, a statement in a store, and proves the claim (exit 0) or does not (exit 1), and the machine's key signs the exit. A shell script of one line that checks sums is a complete program. In an empty directory, write the program, make a store and a key, write three claims, add the machine and trust its key, make the claims your goals and assign the machine, then run the work and read the result:
 
 ```sh
 cat > sum <<'EOF'
@@ -8,17 +8,20 @@ cat > sum <<'EOF'
 sed -n 2p | { read -r a plus b equals c; test "$plus$equals" = '+=' || exit 77; test "$(expr "$a" + "$b")" -eq "$c"; }
 EOF
 chmod +x sum
-praxis claim --store . "2 + 2 = 4"
-praxis claim "2 + 2 = 5"
-praxis claim "The sky is green"
-praxis view trust sum
+praxis init
+praxis key me
+praxis claim --key me "2 + 2 = 4"
+praxis claim --key me "2 + 2 = 5"
+praxis claim --key me "The sky is green"
+key=$(praxis view machine sum | awk '$1 == "machine" { print $2 }')
+praxis view trust "$key"
 praxis view goal px-1 px-2 px-3
-praxis view assign sum
+praxis view assign "$key"
 praxis work
 praxis query accepted
 ```
 
-`praxis work` prints a line for each run, with the first eight digits of the machine's hash:
+`praxis work` prints a line for each run, with the first eight digits of the machine's key, which differ in each store, since `praxis view machine` makes the key at random:
 
 ```text
 px-1 3199e834: proved
@@ -44,16 +47,19 @@ The diagram is the store after the work, drawn from the store that the commands 
 
 ## What each command did
 
-Each `praxis` command writes actions to the store's log, changes your named view, or reads the store. `cat` and `chmod` write a file outside any store. The store is the folder `.praxis` that the first `praxis claim` makes, and an action is one entry of the store's log, signed with your SSH key. Your named view is a file in the store's folder, in `.praxis/views/`, that names your choices: the machines and the keys that you trust, the claims that you set aside, your goals, and your assigned machines.
+Each `praxis` command writes actions to the store's log, changes your named view, or reads the store. `cat` and `chmod` write a file outside any store. The store is the folder `.praxis` that `praxis init` makes, and an action is one entry of the store's log, signed with a key. Your named view is a file in the store's folder, in `.praxis/views/`, that names your choices: the keys that you trust, the claims that you set aside, your goals, and your assigned machines.
 
 | Command | Writes | Result |
 |---|---|---|
 | `cat > sum` and `chmod +x sum` | The file `sum`, outside any store | A machine: `cat` writes the script, and `chmod +x` makes the script executable |
-| `praxis claim --store . "2 + 2 = 4"` | A `claim` action | The store `.praxis/` in the directory, and the claim px-1, the store's number for the claim; every later command finds this store the way git finds `.git` |
-| `praxis claim`, twice more | Two `claim` actions | px-2 and px-3 |
-| `praxis view trust sum` | The named view `default`, in `.praxis/views/` | You trust `sum` and your key in `default`, and your key's id as a machine, which a `sign` of your own judgement names |
+| `praxis init` | The store `.praxis/` in the directory | Every later command finds this store the way git finds `.git` |
+| `praxis key me` | The private key `.praxis/keys/me` | Your key, which the command prints as 64 hexadecimal digits |
+| `praxis claim --key me "2 + 2 = 4"` | A `sign` action of exit 0, signed with your key | The claim px-1, the store's number for the claim |
+| `praxis claim`, twice more | Two `sign` actions | px-2 and px-3 |
+| `praxis view machine sum` | The named view `default`, in `.praxis/views/`, the program's bytes under `.praxis/machines/`, and the machine's private key under `.praxis/keys/` | The machine `sum`, whose key the line `machine KEY HASH` gives |
+| `praxis view trust "$key"` | The named view `default` | You trust the key of `sum` in `default`, and no other key |
 | `praxis view goal px-1 px-2 px-3` | The named view `default` | The three claims are your goals, the claims that you want accepted |
-| `praxis view assign sum` | The named view `default`, and the machine's bytes under `.praxis/machines/` | `sum` is your assigned machine: the one machine that `praxis work` runs |
+| `praxis view assign "$key"` | The named view `default` | `sum` is your assigned machine: the one machine that `praxis work` runs |
 | `praxis work` | Three `sign` actions, and a lock file for each run in `.praxis/lease/` | `sum` proves px-1, does not prove px-2, and declines px-3 with exit 77 |
 | `praxis query accepted` | Nothing | `px-1 [accepted] 2 + 2 = 4` |
 
@@ -70,9 +76,9 @@ statement 9
 
 ## The work left
 
-`praxis work` runs each assigned machine once on each claim that your goals need and that you do not set aside. After the work, `sum` has a `sign` on each of the three claims under your key, so `praxis query work-left` lists nothing, and `praxis work` run again runs nothing. A claim that no machine proved needs a change that the work cannot make, such as a division into premises, or a different claim.
+`praxis work` runs each assigned machine once on each claim that your goals need and that you do not set aside. After the work, the key of `sum` has a `sign` on each of the three claims, so `praxis query work-left` lists nothing, and `praxis work` run again runs nothing. A claim that no machine proved needs a change that the work cannot make, such as a division into premises, or a different claim.
 
-To state your own judgement of a claim, run `praxis sign px-3 0` where you judge the claim true, or `praxis sign px-3 1` where you judge it not proved: the command signs that exit on the claim with your key and runs no machine.
+Writing a claim signs exit 0 on it with your key, so the three claims are also accepted in a named view that trusts your key, which `praxis view trust "$(praxis key --public me)"` adds. To state your own judgement of a claim that another key wrote, run `praxis sign --key me <claim> 0` where you judge the claim true, or `praxis sign --key me <claim> 1` where you judge it not proved: the command signs that exit on the claim with your key and runs no machine.
 
 ## The store in the terminal
 
