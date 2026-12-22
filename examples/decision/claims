@@ -18,13 +18,13 @@ premises px-1 px-15
 statement SQLite does not fit the build cache's access pattern.
 premises px-15 px-16 conclusion px-18
 premises px-18 px-3
-run machines/lena key px-1 px-2 px-4 px-5 px-7 px-8 px-14
-run machines/reader key px-11 px-12 px-13
-run machines/omar other px-15 px-16
-run machines/reader other px-17 px-19 px-20
+key lena
+sign lena 0 px-1 px-2 px-4 px-5 px-7 px-8 px-14
+run machines/reader px-11 px-12 px-13
+key omar
+sign omar 0 px-15 px-16
+run machines/reader px-17 px-19 px-20
 goal px-10
-name key Lena
-name other Omar
-name machines/lena Lena's checks
-name machines/omar Omar's checks
+name lena Lena
+name omar Omar
 name machines/reader a reader of the statements

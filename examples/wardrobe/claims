@@ -862,18 +862,16 @@ statement ; To the dinner on Saturday 20 March 2027 the wearer wants to wear the
  (declare-const blue-shirt Garment)
  (declare-fun wants (Int) Garment)
  (assert (= (wants 6) blue-shirt))
-run machines/airport other px-8 px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32 px-33 px-34 px-35 px-36 px-37 px-38 px-39 px-40 px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49 px-50 px-51 px-52 px-53 px-54 px-55 px-56 px-57 px-58 px-59 px-60 px-61 px-62 px-63
-run machines/harbour other px-8 px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32 px-33 px-34 px-35 px-36 px-37 px-38 px-39 px-40 px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49 px-50 px-51 px-52 px-53 px-54 px-55 px-56 px-57 px-58 px-59 px-60 px-61 px-62 px-63
-run machines/calendar key px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-70 px-71 px-72 px-73 px-74
-run machines/labels key px-75 px-76 px-77 px-78 px-79 px-80 px-81 px-82 px-83 px-84 px-85 px-86 px-87 px-88 px-89 px-90 px-91 px-92 px-93 px-94 px-95 px-96 px-97 px-98 px-99 px-100 px-101 px-102 px-103 px-104 px-105 px-106 px-107 px-108 px-109 px-110 px-111 px-112 px-113 px-114 px-115 px-116 px-117 px-118 px-119 px-120 px-121 px-122 px-123 px-124 px-125 px-126 px-127 px-128 px-129 px-130 px-131 px-132 px-133 px-134 px-135 px-136 px-137 px-138 px-139 px-140 px-141 px-142 px-143 px-144 px-145 px-146
-run machines/rules key px-147 px-148 px-149 px-150 px-151 px-152 px-153 px-154 px-155
-run machines/wishes key px-156 px-157
-strategy wardrobe smt-decides key
-run machines/airport-update other px-64 px-65 px-66 px-67 px-68 px-69
+run machines/airport px-8 px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32 px-33 px-34 px-35 px-36 px-37 px-38 px-39 px-40 px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49 px-50 px-51 px-52 px-53 px-54 px-55 px-56 px-57 px-58 px-59 px-60 px-61 px-62 px-63
+run machines/harbour px-8 px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32 px-33 px-34 px-35 px-36 px-37 px-38 px-39 px-40 px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49 px-50 px-51 px-52 px-53 px-54 px-55 px-56 px-57 px-58 px-59 px-60 px-61 px-62 px-63
+run machines/calendar px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-70 px-71 px-72 px-73 px-74
+run machines/labels px-75 px-76 px-77 px-78 px-79 px-80 px-81 px-82 px-83 px-84 px-85 px-86 px-87 px-88 px-89 px-90 px-91 px-92 px-93 px-94 px-95 px-96 px-97 px-98 px-99 px-100 px-101 px-102 px-103 px-104 px-105 px-106 px-107 px-108 px-109 px-110 px-111 px-112 px-113 px-114 px-115 px-116 px-117 px-118 px-119 px-120 px-121 px-122 px-123 px-124 px-125 px-126 px-127 px-128 px-129 px-130 px-131 px-132 px-133 px-134 px-135 px-136 px-137 px-138 px-139 px-140 px-141 px-142 px-143 px-144 px-145 px-146
+run machines/rules px-147 px-148 px-149 px-150 px-151 px-152 px-153 px-154 px-155
+run machines/wishes px-156 px-157
+strategy wardrobe smt-decides
+run machines/airport-update px-64 px-65 px-66 px-67 px-68 px-69
 aside px-50 px-51 px-52 px-53 px-55 px-56
-strategy wardrobe smt-decides key
-name key the wearer
-name other the forecast desk
+strategy wardrobe smt-decides
 name machines/airport the airport station
 name machines/harbour the harbour office
 name machines/airport-update the airport station's update of Thursday

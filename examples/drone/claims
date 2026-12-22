@@ -171,7 +171,7 @@ statement ; The gas sensor costs 90 dollars.
  (declare-const |the gas sensor| Part)
  (declare-fun price (Part) Real)
  (assert (= (price |the gas sensor|) 90))
-run machines/datasheets key px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32 px-33 px-34
+run machines/datasheets px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32 px-33 px-34
 statement ; The client asks for a full thrust of at least 2 times the drone's all-up mass.
  (declare-const lift-ratio Real)
  (assert (= lift-ratio 2))
@@ -194,7 +194,7 @@ statement ; The drone's parts cost at most the client's budget.
  (declare-const total-price Real)
  (declare-const budget Real)
  (assert (<= total-price budget))
-run machines/brief key px-35 px-36 px-37
+run machines/brief px-35 px-36 px-37
 statement ; The drone's all-up mass in grams is the mass of its frame, battery, flight controller, camera and payload, and of a motor and a propeller on each arm.
  (declare-sort Part 0)
  (declare-fun mass (Part) Real)
@@ -274,7 +274,7 @@ statement ; The propellers are at most as wide as the largest propeller that the
  (declare-const propellers Part)
  (declare-const frame Part)
  (assert (<= (diameter propellers) (largest-propeller frame)))
-run machines/handbook key px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49
+run machines/handbook px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49
 statement ; The drone's frame is the 5-inch frame.
  (declare-sort Part 0)
  (declare-const |the 5-inch frame| Part)
@@ -310,7 +310,7 @@ statement ; The drone's payload is the gas sensor.
  (declare-const |the gas sensor| Part)
  (declare-const payload Part)
  (assert (= payload |the gas sensor|))
-run machines/designer key px-50 px-51 px-52 px-53 px-54 px-55 px-56
+run machines/designer px-50 px-51 px-52 px-53 px-54 px-55 px-56
 statement ; The drone's full thrust is 1800 g.
  (declare-const full-thrust Real)
  (assert (= full-thrust 1800))
@@ -338,13 +338,13 @@ premises px-46 px-53 px-19 px-61 conclusion px-62
 premises px-57 px-59 px-35 conclusion px-38
 premises px-60 px-37 conclusion px-40
 premises px-62 px-36 conclusion px-39
-run smt-decides key px-63 px-64 px-65 px-66 px-67 px-68 px-69 px-70 px-71
+run smt-decides px-63 px-64 px-65 px-66 px-67 px-68 px-69 px-70 px-71
 statement ; The drone's battery is the 6S 1300 mAh pack.
  (declare-sort Part 0)
  (declare-const |the 6S 1300 mAh pack| Part)
  (declare-const battery Part)
  (assert (= battery |the 6S 1300 mAh pack|))
-run machines/designer other px-72
+run machines/designer px-72
 statement ; The drone's all-up mass is 520 g.
  (declare-const all-up-mass Real)
  (assert (= all-up-mass 520))
@@ -366,17 +366,15 @@ premises px-74 px-37 conclusion px-40
 premises px-76 px-36 conclusion px-39
 premises px-53 px-72 px-15 px-22
 premises px-47 px-72 px-51 px-24 px-8
-run smt-decides other px-77 px-78 px-79 px-80 px-81 px-82 px-83 px-84 px-85
-run machines/bench other px-12
+run smt-decides px-77 px-78 px-79 px-80 px-81 px-82 px-83 px-84 px-85
+run machines/bench px-12
 goal px-38 px-39 px-40
-run machines/datasheets key needed
-run machines/brief key needed
-run machines/handbook key needed
-run machines/designer key needed
-run smt-decides key needed
-run machines/bench other needed
-name key the lead designer
-name other the second designer
+run machines/datasheets needed
+run machines/brief needed
+run machines/handbook needed
+run machines/designer needed
+run smt-decides needed
+run machines/bench needed
 name machines/datasheets the suppliers' datasheets
 name machines/brief the client's brief
 name machines/handbook the engineer's handbook

@@ -338,20 +338,18 @@ statement ; The year balances: the cash at the start of January and what the bud
  (declare-fun cash (Int) Int)
  (declare-fun total (Line) Int)
  (assert (= (+ (cash 0) (total sales)) (+ (total rent) (total wages) (total ingredients) (total tax) (cash 12))))
-run machines/bank key px-1 px-56
-run machines/forecast key px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12 px-13 px-14
-run machines/books other px-4 px-14
-run machines/lease key px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26
-run machines/payroll key px-27 px-28 px-29 px-30 px-31 px-32 px-33 px-34 px-35 px-36 px-37 px-38
-run machines/accountant key px-40 px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49 px-50 px-51
-run machines/workbook key px-52 px-53 px-54 px-55
+run machines/bank px-1 px-56
+run machines/forecast px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12 px-13 px-14
+run machines/books px-4 px-14
+run machines/lease px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26
+run machines/payroll px-27 px-28 px-29 px-30 px-31 px-32 px-33 px-34 px-35 px-36 px-37 px-38
+run machines/accountant px-40 px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49 px-50 px-51
+run machines/workbook px-52 px-53 px-54 px-55
 goal px-58
-strategy recalculate smt-decides key
-run machines/rota key px-39
+strategy recalculate smt-decides
+run machines/rota px-39
 aside px-38
-strategy recalculate smt-decides key
-name key the owner
-name other the bookkeeper
+strategy recalculate smt-decides
 name machines/bank the bank
 name machines/forecast the owner's sales forecast
 name machines/books last year's books

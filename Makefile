@@ -34,13 +34,8 @@ demo: all
 	$(MAKE) $(stores)
 	target/release/praxis wui --site target/site/stores $(foreach store,$(stores),--store $(store))
 
-target/examples/key target/examples/other:
-	mkdir -p $(@D)
-	rm -f $@ $@.pub
-	ssh-keygen -q -t ed25519 -N '' -C '' -f $@
-
 define example
-$(1): examples/$(2)/claims examples/make target/release/praxis target/examples/key target/examples/other $(sort $(foreach machine,$(shell awk '/^(run|name) /{print $$2} /^strategy /{print $$2; print $$3}' examples/$(2)/claims),$(if $(findstring /,$(machine)),examples/$(2)/$(machine),$(filter $(addprefix target/release/,$(programs)),target/release/$(machine)))))
+$(1): examples/$(2)/claims examples/make target/release/praxis $(sort $(foreach machine,$(shell awk '/^(run|name) /{print $$2} /^strategy /{print $$2; print $$3}' examples/$(2)/claims),$(if $(findstring /,$(machine)),examples/$(2)/$(machine),$(filter $(addprefix target/release/,$(programs)),target/release/$(machine)))))
 	rm -rf $$@
 	examples/make target/release/praxis target/examples $(2) || { rm -rf $$@ && false; }
 endef

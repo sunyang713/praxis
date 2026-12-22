@@ -35,8 +35,9 @@ statement ; The blog's home page has a title.
  (assert (= (done "home page title") true))
 premises px-11 px-12 px-13 conclusion px-5
 goal px-1
-run machines/reader key px-10 px-14
-run machines/ana key px-2 px-3
+run machines/reader px-10 px-14
+key ana
+sign ana 0 px-2 px-3
 statement ; Ana's draft of 'Why we write claims' is finished.
  (declare-fun done (String) Bool)
  (assert (= (done "claims draft") true))
@@ -61,9 +62,9 @@ premises px-17 conclusion px-20
 premises px-18 conclusion px-7
 premises px-19 conclusion px-8
 premises px-20 conclusion px-9
-run machines/ana key px-15
-run machines/feed-check key px-11
-run machines/site-check other px-12 px-13
+sign ana 0 px-15
+run machines/feed-check px-11
+run machines/site-check px-12 px-13
 statement ; The deploy docs live on docs.example.org, and the wiki's deploy page points there.
  (declare-fun done (String) Bool)
  (assert (= (done "docs move") true))
@@ -93,11 +94,12 @@ premises px-29 px-30 px-31 conclusion px-33
 premises px-32 px-33 conclusion px-34
 premises px-28 px-33 px-34 conclusion px-27
 goal px-27
-run machines/reader key px-38
-run machines/ben other px-28 px-29
-run machines/ben other px-21
-run machines/publish key px-24
-run machines/ben other px-16
+run machines/reader px-38
+key ben
+sign ben 0 px-28 px-29
+sign ben 0 px-21
+run machines/publish px-24
+sign ben 0 px-16
 statement ; The blog uses the company's own theme, in its colours.
  (declare-fun done (String) Bool)
  (assert (= (done "company theme") true))
@@ -107,15 +109,15 @@ statement ; The company's brand colours are exported as CSS custom properties.
 premises px-40 conclusion px-39
 premises px-2 px-39 px-4 px-5 conclusion px-1
 aside px-3 px-6
-run machines/ben other px-30
+sign ben 0 px-30
 statement The team blog launches on Friday, 18 December 2026.
 statement Ana, who wrote 'Contradictions in our deploy docs', is on leave from 7 December 2026 to 4 January 2027 and reviews no post while she is on leave.
 statement Each post on the blog is reviewed by its author in the week before it is published.
 statement All three of the blog's first posts, 'Contradictions in our deploy docs' among them, are published on the day the blog launches.
 premises px-43 px-44 px-45 px-46
-run machines/ana key px-43 px-44 px-46
-run machines/ben other px-45
-run machines/reader key px-47
+sign ana 0 px-43 px-44 px-46
+sign ben 0 px-45
+run machines/reader px-47
 statement ; The first issue of the team's newsletter reaches its subscribers on 14 January 2027.
  (declare-fun done (String) Bool)
  (assert (= (done "first issue") true))
@@ -139,15 +141,13 @@ premises px-4 conclusion px-52
 premises px-49 px-52 conclusion px-53
 premises px-49 px-50 px-51 px-53 conclusion px-48
 goal px-48
-run machines/ben other px-49
-run machines/ben other px-40
-run machines/ana key px-41
-run machines/ben other px-31
-run machines/ana key px-22
-name key Ana
-name other Ben
-name machines/ana Ana's word
-name machines/ben Ben's word
+sign ben 0 px-49
+sign ben 0 px-40
+sign ana 0 px-41
+sign ben 0 px-31
+sign ana 0 px-22
+name ana Ana
+name ben Ben
 name machines/reader the plan's reader
 name machines/feed-check the feed validator
 name machines/site-check the site's check

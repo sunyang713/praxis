@@ -24,15 +24,16 @@ premises px-11 px-14 conclusion px-15
 premises px-4 px-6 px-8 conclusion px-16
 premises px-11 px-13 px-15 conclusion px-16
 premises px-2 px-9
-run machines/host key px-1 px-3 px-5 px-7 px-10 px-12 px-14 px-17
-run machines/thursday-forecast key px-2
-run machines/friday-forecast key px-9
-run machines/reader key px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26
+key host
+sign host 0 px-1 px-3 px-5 px-7 px-10 px-12 px-14 px-17
+key thursday-forecast
+sign thursday-forecast 0 px-2
+key friday-forecast
+sign friday-forecast 0 px-9
+run machines/reader px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26
 aside px-2
 goal px-16
-name key the host
-name other a guest
-name machines/host the host's plan
-name machines/thursday-forecast Thursday's forecast
-name machines/friday-forecast Friday's forecast
+name host the host
+name thursday-forecast Thursday's forecast
+name friday-forecast Friday's forecast
 name machines/reader a reader of the plan

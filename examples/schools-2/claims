@@ -106,19 +106,15 @@ premises px-15 px-16
 key psychological
 key animalist
 key reductionist
-run smt-decides key px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26
-run machines/assent psychological px-1 px-3 px-4 px-5 px-7 px-10 px-11 px-12 px-16
-run machines/dissent psychological px-8
-run machines/assent animalist px-2 px-3 px-4 px-7 px-8 px-10
-run machines/dissent animalist px-5
-run machines/assent reductionist px-1 px-3 px-4 px-5 px-7 px-10 px-11 px-12 px-17
-run machines/dissent reductionist px-8 px-16
+run smt-decides px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26
+sign psychological 0 px-1 px-3 px-4 px-5 px-7 px-10 px-11 px-12 px-16
+sign psychological 1 px-8
+sign animalist 0 px-2 px-3 px-4 px-7 px-8 px-10
+sign animalist 1 px-5
+sign reductionist 0 px-1 px-3 px-4 px-5 px-7 px-10 px-11 px-12 px-17
+sign reductionist 1 px-8 px-16
 goal px-16 px-6
-name key the logician
-name other a second logician
 name smt-decides the z3 solver
-name machines/assent a school's assent
-name machines/dissent a school's denial
 name psychological the psychological school
 name animalist the animalist school
 name reductionist the school that identity is not what matters

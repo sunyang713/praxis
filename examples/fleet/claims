@@ -58,7 +58,7 @@ statement ; On the map of the Fenmore district, the quarry is 9 km north of the 
  (declare-const quarry Place)
  (declare-fun north (Place) Int)
  (assert (= (north quarry) 9))
-run machines/map key px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12
+run machines/map px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12
 statement ; A van can reach a place from where it is at a time when the straight distance from there to the place is at most its range at that time.
  (declare-sort Vehicle 0)
  (declare-sort Place 0)
@@ -118,7 +118,7 @@ statement ; A delivery is covered when the dispatcher sends with it a van that c
  (declare-fun due (Vehicle) Int)
  (declare-fun covered (Place) Bool)
  (assert (forall ((v Vehicle) (p Place) (t Int)) (=> (and (assigned v p t) (reaches v p t) (<= (+ (aboard v t) (load p)) (capacity v)) (<= t (closes p)) (<= (* 4 (+ (* (- (east p) (east (at v t))) (- (east p) (east (at v t)))) (* (- (north p) (north (at v t))) (- (north p) (north (at v t)))))) (* (- (closes p) t) (- (closes p) t))) (<= (closes p) (due v))) (covered p))))
-run machines/manual key px-13 px-14 px-15 px-16 px-17 px-18 px-19
+run machines/manual px-13 px-14 px-15 px-16 px-17 px-18 px-19
 statement ; The vans Kestrel, Heron, Wren, and Plover are four different vans.
  (declare-sort Vehicle 0)
  (declare-const kestrel Vehicle)
@@ -166,7 +166,7 @@ statement ; The next maintenance of the van Plover falls due at 16:00 on 6 April
  (declare-const plover Vehicle)
  (declare-fun due (Vehicle) Int)
  (assert (= (due plover) 960))
-run machines/ledger key px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28
+run machines/ledger px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28
 statement ; The delivery to the clinic on 6 April 2027 weighs 300 kg.
  (declare-sort Place 0)
  (declare-const clinic Place)
@@ -227,7 +227,7 @@ statement ; The dispatch plan of 6 April 2027 in the Fenmore district is feasibl
  (declare-fun covered (Place) Bool)
  (declare-const feasible Bool)
  (assert (=> (and (covered clinic) (covered bakery) (covered school) (covered mill) (covered quarry)) feasible))
-run machines/orders key px-29 px-30 px-31 px-32 px-33 px-34 px-35 px-36 px-37 px-38 px-39
+run machines/orders px-29 px-30 px-31 px-32 px-33 px-34 px-35 px-36 px-37 px-38 px-39
 statement ; At 06:00 on 6 April 2027, the van Kestrel is at the depot.
  (declare-sort Vehicle 0)
  (declare-sort Place 0)
@@ -296,7 +296,7 @@ statement ; At 06:00 on 6 April 2027, the van Plover has 0 kg aboard.
  (declare-const plover Vehicle)
  (declare-fun aboard (Vehicle Int) Int)
  (assert (= (aboard plover 360) 0))
-run machines/telemetry key px-40 px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49 px-50 px-51
+run machines/telemetry px-40 px-41 px-42 px-43 px-44 px-45 px-46 px-47 px-48 px-49 px-50 px-51
 statement ; At 06:00 on 6 April 2027, the dispatcher sends the van Kestrel with the delivery to the clinic.
  (declare-sort Vehicle 0)
  (declare-sort Place 0)
@@ -325,7 +325,7 @@ statement ; At 06:00 on 6 April 2027, the dispatcher sends the van Plover with t
  (declare-const school Place)
  (declare-fun assigned (Vehicle Place Int) Bool)
  (assert (= (assigned plover school 360) true))
-run machines/dispatcher key px-52 px-53 px-54 px-55
+run machines/dispatcher px-52 px-53 px-54 px-55
 statement ; From where it is at 06:00 on 6 April 2027, the van Kestrel can reach the clinic on its range.
  (declare-sort Vehicle 0)
  (declare-sort Place 0)
@@ -358,7 +358,7 @@ statement ; From where it is at 06:00 on 6 April 2027, the van Plover can reach 
  (declare-fun reaches (Vehicle Place Int) Bool)
  (assert (= (reaches plover school 360) true))
 premises px-13 px-49 px-1 px-2 px-7 px-8 px-50 conclusion px-62
-run smt-decides key px-57 px-59 px-61 px-63
+run smt-decides px-57 px-59 px-61 px-63
 statement ; The delivery to the clinic on 6 April 2027 is covered.
  (declare-sort Place 0)
  (declare-const clinic Place)
@@ -383,7 +383,7 @@ statement ; The delivery to the school on 6 April 2027 is covered.
  (declare-fun covered (Place) Bool)
  (assert (= (covered school) true))
 premises px-19 px-55 px-62 px-51 px-33 px-24 px-49 px-1 px-2 px-7 px-8 px-34 px-28 conclusion px-70
-run smt-decides key px-65 px-67 px-69 px-71
+run smt-decides px-65 px-67 px-69 px-71
 statement ; At 07:30 on 6 April 2027, the van Kestrel is at the clinic.
  (declare-sort Vehicle 0)
  (declare-sort Place 0)
@@ -459,8 +459,8 @@ statement ; At 07:30 on 6 April 2027, the van Plover has 0 kg aboard.
  (declare-const plover Vehicle)
  (declare-fun aboard (Vehicle Int) Int)
  (assert (= (aboard plover 450) 0))
-run machines/telemetry key px-72 px-73 px-74 px-75 px-76 px-77 px-78 px-79 px-80 px-81 px-82 px-83 px-84
-run machines/radio other px-81 px-78
+run machines/telemetry px-72 px-73 px-74 px-75 px-76 px-77 px-78 px-79 px-80 px-81 px-82 px-83 px-84
+run machines/radio px-81 px-78
 statement ; At 07:30 on 6 April 2027, the dispatcher sends the van Kestrel with the delivery to the quarry.
  (declare-sort Vehicle 0)
  (declare-sort Place 0)
@@ -475,7 +475,7 @@ statement ; At 07:30 on 6 April 2027, the dispatcher sends the van Wren with the
  (declare-const quarry Place)
  (declare-fun assigned (Vehicle Place Int) Bool)
  (assert (= (assigned wren quarry 450) true))
-run machines/dispatcher key px-85 px-86
+run machines/dispatcher px-85 px-86
 statement ; From where it is at 07:30 on 6 April 2027, the van Kestrel can reach the quarry on its range.
  (declare-sort Vehicle 0)
  (declare-sort Place 0)
@@ -493,7 +493,7 @@ statement ; From where it is at 07:30 on 6 April 2027, the van Wren can reach th
  (assert (= (reaches wren quarry 450) true))
 premises px-13 px-78 px-9 px-10 px-11 px-12 px-79 conclusion px-89
 premises px-13 px-81 px-5 px-6 px-11 px-12 px-79 conclusion px-89
-run smt-decides key px-88 px-90 px-91
+run smt-decides px-88 px-90 px-91
 statement ; The delivery to the quarry on 6 April 2027 is covered.
  (declare-sort Place 0)
  (declare-const quarry Place)
@@ -506,7 +506,7 @@ statement ; The dispatch plan of 6 April 2027 in the Fenmore district is feasibl
  (declare-const feasible Bool)
  (assert (= feasible true))
 premises px-39 px-64 px-66 px-68 px-70 px-92 conclusion px-96
-run smt-decides key px-93 px-94 px-95 px-97
+run smt-decides px-93 px-94 px-95 px-97
 statement ; At 09:00 on 6 April 2027, the van Kestrel is at the depot.
  (declare-sort Vehicle 0)
  (declare-sort Place 0)
@@ -583,10 +583,8 @@ statement ; At 09:00 on 6 April 2027, the van Plover is charging.
  (declare-const charging Mode)
  (declare-fun state (Vehicle Int) Mode)
  (assert (= (state plover 540) charging))
-run machines/telemetry key px-98 px-99 px-100 px-101 px-102 px-103 px-104 px-105 px-106 px-107 px-108 px-109
+run machines/telemetry px-98 px-99 px-100 px-101 px-102 px-103 px-104 px-105 px-106 px-107 px-108 px-109
 goal px-96
-name key the dispatch desk
-name other the field supervisor
 name machines/map the district map
 name machines/manual the operations manual
 name machines/ledger the depot's ledger

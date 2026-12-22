@@ -122,14 +122,12 @@ statement ; The six months balance: the cash at the start of January and what th
  (declare-fun cash (Int) Int)
  (declare-fun total (Line) Int)
  (assert (= (+ (cash 0) (total salary)) (+ (total rent) (total groceries) (cash 6))))
-run machines/bank key px-1
-run machines/employer key px-2 px-3 px-4 px-5 px-6 px-7
-run machines/landlord key px-8 px-9 px-10 px-11 px-12 px-13
-run machines/household key px-14 px-15 px-16 px-17
+run machines/bank px-1
+run machines/employer px-2 px-3 px-4 px-5 px-6 px-7
+run machines/landlord px-8 px-9 px-10 px-11 px-12 px-13
+run machines/household px-14 px-15 px-16 px-17
 goal px-18
-strategy recalculate smt-decides key
-name key the household
-name other the household's second key
+strategy recalculate smt-decides
 name machines/bank the bank
 name machines/employer the employer's payslips
 name machines/landlord the tenancy

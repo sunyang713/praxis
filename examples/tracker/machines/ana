@@ -1,3 +1,0 @@
-#!/usr/bin/env sh
-echo "Ana's word: Ana proves each piece of work that she finished, and each approval that she gives." >&2
-exit 0

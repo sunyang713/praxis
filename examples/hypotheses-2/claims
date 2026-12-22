@@ -98,60 +98,58 @@ statement ; An expired certificate entails that every checkout request failed.
  (declare-fun entails (Int Int) Bool)
  (declare-fun observed (String) Int)
  (assert (= (entails 4 3) (= (observed "checkout requests that failed, percent") 100)))
-run machines/review key px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22
-strategy refute smt-decides key
+run machines/review px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22
+strategy refute smt-decides
 statement ; 31 percent of checkout requests failed.
  (declare-fun observed (String) Int)
  (assert (= (observed "checkout requests that failed, percent") 31))
-run machines/metrics key px-28
-strategy refute smt-decides key
+run machines/metrics px-28
+strategy refute smt-decides
 statement ; The first error came 3 minutes after the last deploy.
  (declare-fun observed (String) Int)
  (assert (= (observed "minutes from the last deploy to the first error") 3))
-run machines/deploy-log key px-30
-strategy refute smt-decides key
+run machines/deploy-log px-30
+strategy refute smt-decides
 statement ; No rollback ended the errors.
  (declare-fun observed (String) Int)
  (assert (= (observed "rollbacks that ended the errors") 0))
-run machines/on-call other px-31
-strategy refute smt-decides key
+run machines/on-call px-31
+strategy refute smt-decides
 statement ; The servers that ran the previous version returned 412 errors.
  (declare-fun observed (String) Int)
  (assert (= (observed "errors on servers that ran the previous version") 412))
-run machines/metrics key px-33
-strategy refute smt-decides key
+run machines/metrics px-33
+strategy refute smt-decides
 statement ; The payment provider's status page showed no incident that day.
  (declare-fun observed (String) Int)
  (assert (= (observed "incidents on the payment provider's status page that day") 0))
-run machines/payment-provider key px-35
-strategy refute smt-decides key
+run machines/payment-provider px-35
+strategy refute smt-decides
 statement ; The checkouts that took no payment returned 57 errors.
  (declare-fun observed (String) Int)
  (assert (= (observed "errors on checkouts that took no payment") 57))
-run machines/metrics key px-37
-strategy refute smt-decides key
+run machines/metrics px-37
+strategy refute smt-decides
 statement ; The load balancer logged no failed TLS handshake.
  (declare-fun observed (String) Int)
  (assert (= (observed "failed TLS handshakes at the load balancer") 0))
-run machines/load-balancer key px-39
-strategy refute smt-decides key
+run machines/load-balancer px-39
+strategy refute smt-decides
 statement ; The database connections were in full use at the peak.
  (declare-fun observed (String) Int)
  (assert (= (observed "database connections in use at the peak, percent of the pool") 100))
-run machines/metrics key px-41
-strategy refute smt-decides key
+run machines/metrics px-41
+strategy refute smt-decides
 statement ; The certificate had 64 days left at the first error.
  (declare-fun observed (String) Int)
  (assert (= (observed "days left on the certificate at the first error") 64))
-run machines/on-call other px-42
-strategy refute smt-decides key
+run machines/on-call px-42
+strategy refute smt-decides
 statement ; No call to the payment provider timed out.
  (declare-fun observed (String) Int)
  (assert (= (observed "calls to the payment provider that timed out") 0))
-run machines/metrics key px-44
-strategy refute smt-decides key
-name key the incident lead
-name other the responder
+run machines/metrics px-44
+strategy refute smt-decides
 name machines/review the incident review
 name machines/metrics the service's metrics
 name machines/deploy-log the deploy log

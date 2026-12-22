@@ -1,3 +1,0 @@
-#!/usr/bin/env sh
-echo "Lena proves each fact of the build cache that she checked." >&2
-exit 0

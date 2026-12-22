@@ -358,12 +358,10 @@ statement ; The 81 cells of the puzzle hold a solution of it: each cell holds on
   (= (cell 9 6) 6)
   (= (cell 9 8) 1)
  ))
-run machines/printed key px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32 px-33 px-34 px-35
+run machines/printed px-1 px-2 px-3 px-4 px-5 px-6 px-7 px-8 px-9 px-10 px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32 px-33 px-34 px-35
 goal px-36
-strategy sudoku smt-decides key
-run machines/printed key needed
-run smt-decides key needed
-name key the player
-name other a second player
+strategy sudoku smt-decides
+run machines/printed needed
+run smt-decides needed
 name machines/printed the printed puzzle
 name smt-decides the z3 solver

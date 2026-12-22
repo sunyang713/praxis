@@ -1,8 +1,0 @@
-#!/usr/bin/env sh
-echo "Omar proves each fact of the CI runners that he checked." >&2
-read -r kind _
-case "$kind" in
-  statement) ;;
-  *) exit 77 ;;
-esac
-awk '/network file system/ { found = 1 } END { exit (found ? 0 : 77) }'

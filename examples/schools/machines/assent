@@ -1,5 +1,0 @@
-#!/usr/bin/env sh
-echo "A school's assent: the school whose key signs this run holds the statement." >&2
-read -r kind _
-[ "$kind" = statement ] || exit 77
-exit 0

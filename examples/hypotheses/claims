@@ -148,147 +148,145 @@ statement ; Ice in the intake entails a fuel flow of 600 kg/h or more at the los
  (declare-fun entails (Int Int) Bool)
  (declare-fun observed (String) Int)
  (assert (= (entails 5 4) (>= (observed "fuel flow at the loss, kg/h") 600)))
-run machines/board key px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32
-strategy refute smt-decides key
+run machines/board px-11 px-12 px-13 px-14 px-15 px-16 px-17 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-25 px-26 px-27 px-28 px-29 px-30 px-31 px-32
+strategy refute smt-decides
 statement ; One engine, the left, lost power.
  (declare-fun observed (String) Int)
  (assert (= (observed "engines that lost power") 1))
-run machines/captain other px-39
-strategy refute smt-decides key
+run machines/captain px-39
+strategy refute smt-decides
 statement ; The crew heard no bang as the left engine lost power.
  (declare-fun observed (String) Int)
  (assert (= (observed "bangs heard by the crew") 0))
-run machines/captain other px-40
-strategy refute smt-decides key
+run machines/captain px-40
+strategy refute smt-decides
 statement ; The borescope inspection found no bird remains in the left engine.
  (declare-fun observed (String) Int)
  (assert (= (observed "bird remains in the left engine") 0))
-run machines/maintenance key px-42
-strategy refute smt-decides key
+run machines/maintenance px-42
+strategy refute smt-decides
 statement ; The left engine gave 91 percent torque before the loss.
  (declare-fun observed (String) Int)
  (assert (= (observed "torque of the left engine before the loss, percent") 91))
-run machines/quick-recorder key px-44
-strategy refute smt-decides key
+run machines/quick-recorder px-44
+strategy refute smt-decides
 statement ; The left engine's fuel flow was 880 kg/h at the loss.
  (declare-fun observed (String) Int)
  (assert (= (observed "fuel flow at the loss, kg/h") 880))
-run machines/quick-recorder key px-45
-strategy refute smt-decides key
+run machines/quick-recorder px-45
+strategy refute smt-decides
 statement ; A flame came from the left engine at the loss.
  (declare-fun observed (String) Int)
  (assert (= (observed "flames seen from the left engine") 1))
-run machines/ground-witness other px-48
-run machines/tower-camera other px-48
-strategy refute smt-decides key
+run machines/ground-witness px-48
+run machines/tower-camera px-48
+strategy refute smt-decides
 statement ; The aircraft turned back to the airport 2 minutes after the loss.
  (declare-fun observed (String) Int)
  (assert (= (observed "minutes from the loss to the turn back") 2))
-run machines/tower-camera other px-50
-strategy refute smt-decides key
+run machines/tower-camera px-50
+strategy refute smt-decides
 statement ; No cloud lay at the aircraft's height.
  (declare-fun observed (String) Int)
  (assert (= (observed "cloud layers at the aircraft's height") 0))
-run machines/weather-office key px-51
-strategy refute smt-decides key
+run machines/weather-office px-51
+strategy refute smt-decides
 statement ; The left fuel pump had run 6900 hours since its overhaul.
  (declare-fun observed (String) Int)
  (assert (= (observed "hours of the left fuel pump since its overhaul") 6900))
-run machines/maintenance key px-53
-strategy refute smt-decides key
+run machines/maintenance px-53
+strategy refute smt-decides
 statement ; Two reports of birds near the airport came in that day.
  (declare-fun observed (String) Int)
  (assert (= (observed "reports of birds near the airport that day") 2))
-run machines/weather-office key px-54
-strategy refute smt-decides key
+run machines/weather-office px-54
+strategy refute smt-decides
 statement ; The voice recording holds no fire warning.
  (declare-fun observed (String) Int)
  (assert (= (observed "fire warnings on the voice recording") 0))
-run machines/voice-recorder key px-55
-strategy refute smt-decides key
+run machines/voice-recorder px-55
+strategy refute smt-decides
 statement ; The aircraft was at 7800 feet at the loss.
  (declare-fun observed (String) Int)
  (assert (= (observed "altitude at the loss, feet") 7800))
-run machines/flight-recorder key px-56
-strategy refute smt-decides key
+run machines/flight-recorder px-56
+strategy refute smt-decides
 statement ; The fuel flow fell 4 seconds before the fan slowed.
  (declare-fun observed (String) Int)
  (assert (= (observed "seconds by which the fuel flow fell before the fan slowed") 4))
-run machines/flight-recorder key px-57
-strategy refute smt-decides key
+run machines/flight-recorder px-57
+strategy refute smt-decides
 statement ; The left engine's fuel flow was 190 kg/h at the loss.
  (declare-fun observed (String) Int)
  (assert (= (observed "fuel flow at the loss, kg/h") 190))
-run machines/flight-recorder key px-59
-strategy refute smt-decides key
+run machines/flight-recorder px-59
+strategy refute smt-decides
 statement ; The fuel flow did not swing in the minute before the loss.
  (declare-fun observed (String) Int)
  (assert (= (observed "swings of the fuel flow in the minute before the loss") 0))
-run machines/flight-recorder key px-62
-strategy refute smt-decides key
+run machines/flight-recorder px-62
+strategy refute smt-decides
 statement ; The outside air temperature was 11 degrees C at the loss.
  (declare-fun observed (String) Int)
  (assert (= (observed "outside air temperature at the loss, degrees C") 11))
-run machines/flight-recorder key px-64
-strategy refute smt-decides key
+run machines/flight-recorder px-64
+strategy refute smt-decides
 statement ; The ice detector gave no alert.
  (declare-fun observed (String) Int)
  (assert (= (observed "alerts of the ice detector") 0))
-run machines/flight-recorder key px-66
-strategy refute smt-decides key
+run machines/flight-recorder px-66
+strategy refute smt-decides
 statement ; The crew tried one relight of the left engine.
  (declare-fun observed (String) Int)
  (assert (= (observed "relights that the crew tried") 1))
-run machines/voice-recorder key px-68
-strategy refute smt-decides key
+run machines/voice-recorder px-68
+strategy refute smt-decides
 statement ; The left tank's fuel held 40 ppm of water.
  (declare-fun observed (String) Int)
  (assert (= (observed "water in the left tank's fuel, ppm") 40))
-run machines/fuel-lab other px-69
-strategy refute smt-decides key
+run machines/fuel-lab px-69
+strategy refute smt-decides
 statement ; The refuelling truck's fuel held 35 ppm of water.
  (declare-fun observed (String) Int)
  (assert (= (observed "water in the refuelling truck's fuel, ppm") 35))
-run machines/fuel-lab other px-71
-strategy refute smt-decides key
+run machines/fuel-lab px-71
+strategy refute smt-decides
 statement ; The left engine's fuel filter held 14 mg of metal.
  (declare-fun observed (String) Int)
  (assert (= (observed "metal in the left engine's fuel filter, mg") 14))
-run machines/fuel-lab other px-73
-strategy refute smt-decides key
+run machines/fuel-lab px-73
+strategy refute smt-decides
 statement ; The left tank was drained of water the day before the loss.
  (declare-fun observed (String) Int)
  (assert (= (observed "days since the left tank was drained of water") 1))
-run machines/maintenance key px-74
-strategy refute smt-decides key
+run machines/maintenance px-74
+strategy refute smt-decides
 statement ; The teardown found no fan blade with impact damage.
  (declare-fun observed (String) Int)
  (assert (= (observed "fan blades with impact damage") 0))
-run machines/engine-maker key px-75
-strategy refute smt-decides key
+run machines/engine-maker px-75
+strategy refute smt-decides
 statement ; The teardown found the left fuel pump's drive shaft sheared.
  (declare-fun observed (String) Int)
  (assert (= (observed "sheared drive shafts in the left fuel pump") 1))
-run machines/engine-maker key px-77
-strategy refute smt-decides key
+run machines/engine-maker px-77
+strategy refute smt-decides
 statement ; The engine control's memory holds no fault code.
  (declare-fun observed (String) Int)
  (assert (= (observed "fault codes in the engine control's memory") 0))
-run machines/engine-maker key px-78
-strategy refute smt-decides key
+run machines/engine-maker px-78
+strategy refute smt-decides
 statement ; The control held the fuel metering valve 96 percent open at the loss.
  (declare-fun observed (String) Int)
  (assert (= (observed "fuel metering valve opening at the loss, percent") 96))
-run machines/engine-maker key px-80
-strategy refute smt-decides key
+run machines/engine-maker px-80
+strategy refute smt-decides
 statement ; The engine control's bench test reproduced no fault.
  (declare-fun observed (String) Int)
  (assert (= (observed "faults that the engine control's bench test reproduced") 0))
-run machines/engine-maker key px-82
-strategy refute smt-decides key
+run machines/engine-maker px-82
+strategy refute smt-decides
 aside px-45
-name key the lead investigator
-name other the field investigator
 name machines/board the investigation board
 name machines/captain the captain
 name machines/maintenance the maintenance records

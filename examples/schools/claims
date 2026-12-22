@@ -282,23 +282,19 @@ key libertarian
 key compatibilist
 key hard-incompatibilist
 key revisionist
-run smt-decides key px-48 px-49 px-50 px-51 px-52 px-53 px-54 px-55 px-56 px-57 px-58 px-59 px-60 px-61 px-62 px-63 px-64 px-65 px-66 px-67 px-68 px-69 px-70 px-71 px-72 px-73 px-74 px-75 px-76 px-77 px-78 px-79 px-80 px-81 px-82
-run machines/assent hard-determinist px-1 px-3 px-4 px-5 px-8 px-10 px-13 px-21 px-22 px-23
-run machines/dissent hard-determinist px-11 px-25
-run machines/assent libertarian px-3 px-4 px-5 px-8 px-10 px-13 px-18 px-19 px-21 px-22 px-23 px-27 px-28 px-31 px-33 px-36 px-41 px-44
-run machines/dissent libertarian px-1 px-11 px-25 px-30 px-46
-run machines/assent compatibilist px-3 px-4 px-7 px-10 px-11 px-13 px-21 px-22 px-24 px-25 px-26 px-30 px-31 px-42
-run machines/dissent compatibilist px-5 px-8 px-23
-run machines/assent hard-incompatibilist px-3 px-4 px-5 px-10 px-11 px-13 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-26 px-27 px-28 px-31 px-33 px-35 px-41
-run machines/dissent hard-incompatibilist px-8 px-25 px-30 px-46
-run machines/assent revisionist px-3 px-4 px-10 px-11 px-13 px-20 px-21 px-22 px-24 px-25 px-26 px-35 px-41
-run machines/dissent revisionist px-23 px-44
+run smt-decides px-48 px-49 px-50 px-51 px-52 px-53 px-54 px-55 px-56 px-57 px-58 px-59 px-60 px-61 px-62 px-63 px-64 px-65 px-66 px-67 px-68 px-69 px-70 px-71 px-72 px-73 px-74 px-75 px-76 px-77 px-78 px-79 px-80 px-81 px-82
+sign hard-determinist 0 px-1 px-3 px-4 px-5 px-8 px-10 px-13 px-21 px-22 px-23
+sign hard-determinist 1 px-11 px-25
+sign libertarian 0 px-3 px-4 px-5 px-8 px-10 px-13 px-18 px-19 px-21 px-22 px-23 px-27 px-28 px-31 px-33 px-36 px-41 px-44
+sign libertarian 1 px-1 px-11 px-25 px-30 px-46
+sign compatibilist 0 px-3 px-4 px-7 px-10 px-11 px-13 px-21 px-22 px-24 px-25 px-26 px-30 px-31 px-42
+sign compatibilist 1 px-5 px-8 px-23
+sign hard-incompatibilist 0 px-3 px-4 px-5 px-10 px-11 px-13 px-18 px-19 px-20 px-21 px-22 px-23 px-24 px-26 px-27 px-28 px-31 px-33 px-35 px-41
+sign hard-incompatibilist 1 px-8 px-25 px-30 px-46
+sign revisionist 0 px-3 px-4 px-10 px-11 px-13 px-20 px-21 px-22 px-24 px-25 px-26 px-35 px-41
+sign revisionist 1 px-23 px-44
 goal px-36 px-15
-name key the logician
-name other a second logician
 name smt-decides the z3 solver
-name machines/assent a school's assent
-name machines/dissent a school's denial
 name hard-determinist the hard determinist school
 name libertarian the libertarian school
 name compatibilist the compatibilist school

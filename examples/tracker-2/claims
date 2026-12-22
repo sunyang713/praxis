@@ -28,11 +28,12 @@ premises px-3 conclusion px-6
 premises px-3 px-4 px-7 conclusion px-8
 premises px-5 px-6 px-8 conclusion px-1
 goal px-1
-run machines/tom other px-2
-run machines/tests key px-9
-run machines/release key px-10
-run machines/bench-laptop key px-4
-run machines/bench-ci other px-4
+key tom
+sign tom 0 px-2
+run machines/tests px-9
+run machines/release px-10
+run machines/bench-laptop px-4
+run machines/bench-ci px-4
 statement ; Apple's notary service accepts the macOS binaries of tally 2.0.
  (declare-fun done (String) Bool)
  (assert (= (done "notarization") true))
@@ -58,8 +59,9 @@ premises px-19 conclusion px-20
 premises px-19 px-20 conclusion px-21
 premises px-1 px-21 conclusion px-18
 goal px-18
-run machines/mira key px-19
-run machines/tests key px-22
+key mira
+sign mira 0 px-19
+run machines/tests px-22
 statement ; tally.dev's front page announces tally 2.0.
  (declare-fun done (String) Bool)
  (assert (= (done "front page") true))
@@ -68,10 +70,8 @@ statement ; The install page on tally.dev names the tally 2.0 packages.
  (declare-fun done (String) Bool)
  (assert (= (done "install page") true))
 premises px-5 px-6 conclusion px-27
-name key Mira
-name other Tom
-name machines/mira Mira's word
-name machines/tom Tom's word
+name mira Mira
+name tom Tom
 name machines/tests the test suite
 name machines/release the release job
 name machines/bench-laptop the benchmark on Mira's laptop

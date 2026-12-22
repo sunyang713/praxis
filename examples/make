@@ -4,73 +4,75 @@ set -eu
   cat >&2 <<'EOF'
 usage: examples/make PRAXIS FOLDER NAME
 
-examples/make writes the store FOLDER/NAME from the folder examples/NAME, and
-in the store's folder the named view default, the file
-FOLDER/NAME/.praxis/views/default. It runs the program PRAXIS,
-such as target/release/praxis, and signs each action with one of two keys,
-FOLDER/key and FOLDER/other, or with a key that a line of the store's text
-makes. Before the first store, make each of the two keys with ssh-keygen, such
-as ssh-keygen -q -t ed25519 -N '' -C '' -f FOLDER/key. make demo makes both
-keys in target/examples, and there a store for each folder examples/NAME.
+examples/make writes the store FOLDER/NAME from the folder examples/NAME. The
+store's folder FOLDER/NAME/.praxis contains everything of the store: its
+private keys, its named view default, and the programs of its machines. It
+runs the program PRAXIS, such as target/release/praxis. make demo writes a
+store in target/examples for each folder examples/NAME.
 
-The file examples/NAME/claims holds the steps that write the store and its
+The file examples/NAME/claims lists the steps that write the store and its
 view, one step to a line, in the order of the steps. A line's first word
 names its step, and the rest of the line gives the step's arguments:
 
-  statement TEXT                writes the statement TEXT
-  premises N...                 writes the NOT whose premises are the claims N
-  premises N... conclusion C    writes the claim that the claims N imply C
-  key KEY                       makes a key of the store's own, in the folder
-                                keys of the store, which the lines below take
-                                as a KEY or a WHO: a word of a to z, 0 to 9,
-                                and -, other than key and other
-  run MACHINE KEY N...          runs MACHINE on each claim N, and signs each
-                                exit with KEY, which is key, other, or a key
-                                that a key line made
-  strategy PROGRAM MACHINE KEY  runs the strategy PROGRAM, which writes claims
-                                with KEY and prints each claim for MACHINE to
-                                prove; runs MACHINE on each claim printed, and
-                                signs each exit with KEY; and runs PROGRAM
-                                again, until it prints no claim
-  aside N...                    sets the claims N aside in the view
-  goal N...                     makes the claims N goals of the view
-  name WHO NOUN                 names WHO in the view by the noun phrase NOUN,
-                                and trusts it: WHO is key, other, a key that a
-                                key line made, or a MACHINE
+  statement TEXT              writes the statement TEXT
+  premises N...               writes the NOT whose premises are the claims N
+  premises N... conclusion C  writes the claim that the claims N imply C
+  key KEY                     makes the private key KEY of a person or a
+                              source with praxis key: KEY is a lowercase
+                              letter, then lowercase letters, digits, and -,
+                              other than writer
+  sign KEY EXIT N...          signs with KEY the exit EXIT, 0, 1, or 77, on
+                              each claim N with praxis sign: the judgement of
+                              the person or the source whose key KEY is
+  run MACHINE N...            adds MACHINE to the view with praxis view
+                              machine, which makes the machine's key, and
+                              runs MACHINE on each claim N with praxis work,
+                              which signs each exit with that key: an N is a
+                              claim or a query, such as needed
+  strategy PROGRAM MACHINE    runs the strategy PROGRAM, which writes claims
+                              and prints each claim for MACHINE to prove;
+                              runs MACHINE on each claim printed; and runs
+                              PROGRAM again, until it prints no claim
+  aside N...                  sets the claims N aside in the view
+  goal N...                   makes the claims N goals of the view
+  name WHO NOUN               trusts WHO in the view under the name NOUN, a
+                              noun phrase: WHO is a KEY that a key line
+                              made, or a MACHINE
 
 A line that begins with a space continues the statement of the line above
-it: the statement holds a newline and then the line without that space, as
-an SMT-LIB statement holds its comment of English and then its commands.
+it: the statement contains a newline and then the line without that space,
+as an SMT-LIB statement contains its comment of English and then its
+commands.
+
+examples/make makes the key writer in each store. That key signs each claim
+that a statement line, a premises line, or a strategy writes, and the view
+trusts no writer. A claim is therefore accepted in the view only when a key
+that the view trusts signs exit 0 on it, or when it is derived.
 
 A line names a claim by its number, such as px-3: the store numbers its
 claims in the order in which they are written, the lines' claims first.
 MACHINE and PROGRAM are each the path of a file from examples/NAME, such as
 machines/reader, or the name of a program that Praxis installs, such as
 smt-decides, in the folder that PRAXIS help --machines prints. The view
-trusts each MACHINE that a line runs or names, and both keys, and assigns
-each MACHINE that a run or strategy line runs. A name changes nothing that
-is accepted: the web interface shows it in place of the hash of the
-machine or the key.
+trusts and assigns each MACHINE that a run line or a strategy line runs.
 EOF
   exit 2
 }
-praxis=$1
 name=$3
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$name" = "$(basename -- "$name")" ] && [ -f "$here/$name/claims" ] || {
-  echo "examples/$name/claims: no such file; name a folder of examples that holds a file claims, such as picnic" >&2
+  echo "examples/$name/claims: no such file; name a folder of examples that contains a file claims, such as picnic" >&2
   exit 2
 }
-for made in key other; do
-  [ -f "$2/$made" ] || {
-    echo "$2/$made: no such key; make it with ssh-keygen -q -t ed25519 -N '' -C '' -f $2/$made" >&2
-    exit 2
-  }
-done
+[ -x "$1" ] || {
+  echo "$1: no such program; name as PRAXIS a praxis of this repository, such as target/release/praxis" >&2
+  exit 2
+}
+praxis=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+mkdir -p "$2"
 dir=$(cd "$2" && pwd)
 folder=$here/$name/
 store=$dir/$name
-view=$store/.praxis/views/default
 [ ! -e "$store" ] || {
   echo "$store exists: remove it, or name another FOLDER" >&2
   exit 2
@@ -79,6 +81,8 @@ installed=$("$praxis" help --machines) || {
   echo "$praxis help --machines printed no folder of machines; name as PRAXIS a praxis of this repository, such as target/release/praxis" >&2
   exit 2
 }
+PATH=$(dirname "$praxis"):$PATH
+export PATH
 
 failed() {
   echo "${folder}claims, line $line: $1; examples/make with no arguments prints the steps of a line" >&2
@@ -103,68 +107,67 @@ premises() {
     0:* | *:conclusion | *:over) failed "\"premises $rest\" is no claim with premises" ;;
   esac
   shift "$count"
-  "$praxis" claim --store "$store" --key "$dir/key" "$@"
-}
-
-keyed() {
-  case $1 in
-    key | other) ;;
-    *) [ -f "$store/keys/$1" ] || failed "\"$1\" is no key of the build: key, other, or a key that a key line made" ;;
-  esac
-}
-
-signer() {
-  case $1 in
-    key | other) printf '%s\n' "$dir/$1" ;;
-    *) printf '%s\n' "$store/keys/$1" ;;
-  esac
+  "$praxis" claim --store "$store" --key writer "$@" >/dev/null
 }
 
 minted() {
   case $1 in
-    key | other | "" | -* | *[!a-z0-9-]*) failed "\"key $1\" names no key of the store's own: KEY is a word of a to z, 0 to 9, and -, other than key and other" ;;
+    writer) failed "\"key writer\" names the key that signs each claim written: name another KEY" ;;
   esac
-  [ ! -e "$store/keys/$1" ] || failed "\"key $1\" names a key that a line above made"
-  mkdir -p "$store/keys"
-  ssh-keygen -q -t ed25519 -N '' -C '' -f "$store/keys/$1"
+  (cd "$store" && "$praxis" key "$1" >/dev/null) || failed "\"key $1\" made no key"
 }
 
-named() {
+signed() {
+  [ "$#" -ge 3 ] || failed "\"sign $rest\" names no KEY, EXIT, and claim"
+  [ -f "$store/.praxis/keys/$1" ] || failed "\"$1\" is no KEY that a key line above made"
+  who=$1
+  code=$2
+  shift 2
+  for claim in "$@"; do
+    "$praxis" sign --store "$store" --key "$who" "$claim" "$code" >/dev/null
+  done
+}
+
+program() {
   case $1 in
     */*) printf '%s\n' "$folder$1" ;;
     *) printf '%s\n' "$installed/$1" ;;
   esac
 }
 
+machine() {
+  file=$(program "$1")
+  [ -f "$file" ] || failed "\"$1\" is no MACHINE: $file is no file"
+  hash=$(shasum -a 256 <"$file")
+  lines=$("$praxis" view machine --store "$store" "$file")
+  key=$(printf '%s\n' "$lines" | awk -v hash="${hash%% *}" '$1 == "machine" && $3 == hash { print $2 }')
+}
+
 ran() {
-  keyed "$2"
-  machine=$(named "$1")
-  key=$(signer "$2")
-  shift 2
-  "$praxis" view trust --store "$store" "$machine"
-  "$praxis" view assign --store "$store" "$machine"
-  for claim in "$@"; do
-    "$praxis" work --store "$store" --key "$key" "$claim" -- "$machine"
-  done
+  [ "$#" -ge 2 ] || failed "\"run $rest\" names no MACHINE and claim"
+  machine "$1"
+  shift
+  "$praxis" view trust --store "$store" "$key" >/dev/null
+  "$praxis" view assign --store "$store" "$key" >/dev/null
+  "$praxis" work --store "$store" "$@"
+  "$praxis" view assign --store "$store" --remove "$key" >/dev/null
+  assigned="$assigned $key"
 }
 
 solved() {
-  [ "$#" -eq 3 ] || failed "\"strategy $rest\" names no PROGRAM, MACHINE, and KEY"
-  keyed "$3"
-  program=$(named "$1")
-  machine=$(named "$2")
-  key=$(signer "$3")
-  "$praxis" view trust --store "$store" "$machine"
-  "$praxis" view assign --store "$store" "$machine"
-  while claims=$("$program" --store "$store" --key "$key") ||
+  [ "$#" -eq 2 ] || failed "\"strategy $rest\" names no PROGRAM and MACHINE"
+  strategy=$(program "$1")
+  machine "$2"
+  "$praxis" view trust --store "$store" "$key" >/dev/null
+  "$praxis" view assign --store "$store" "$key" >/dev/null
+  while claims=$("$strategy" --store "$store" --key writer) ||
     failed "the strategy $1 ended without its goal"
     [ -n "$claims" ]; do
-    while IFS= read -r claim; do
-      "$praxis" work --store "$store" --key "$key" "$claim" -- "$machine" </dev/null
-    done <<EOF
-$claims
-EOF
+    # shellcheck disable=SC2086
+    "$praxis" work --store "$store" $claims </dev/null
   done
+  "$praxis" view assign --store "$store" --remove "$key" >/dev/null
+  assigned="$assigned $key"
 }
 
 called() {
@@ -172,14 +175,12 @@ called() {
 $1
 EOF
   [ -n "$noun" ] || failed "\"name $1\" names no WHO and NOUN"
-  case $who in
-    key | other) member=$dir/$who.pub ;;
-    *)
-      member=$store/keys/$who.pub
-      [ -f "$member" ] || member=$(named "$who")
-      ;;
-  esac
-  "$praxis" view trust --store "$store" --name "$noun" "$member"
+  if [ -f "$store/.praxis/keys/$who" ]; then
+    key=$(cd "$store" && "$praxis" key --public "$who")
+  else
+    machine "$who"
+  fi
+  "$praxis" view trust --store "$store" --name "$noun" "$key" >/dev/null
 }
 
 listed() {
@@ -193,23 +194,25 @@ listed() {
   done
   case $step in
     premises) premises "$@" ;;
+    sign) signed "$@" ;;
     run) ran "$@" ;;
     strategy) solved "$@" ;;
-    aside | goal) "$praxis" view "$step" --store "$store" "$@" ;;
+    aside | goal) "$praxis" view "$step" --store "$store" "$@" >/dev/null ;;
     *) failed "\"$step\" is no step" ;;
   esac
 }
 
 written() {
   case $held in
-    yes) printf '%s' "$text" | "$praxis" claim --store "$store" --key "$dir/key" ;;
+    yes) printf '%s' "$text" | "$praxis" claim --store "$store" --key writer >/dev/null ;;
   esac
   held=no
 }
 
-mkdir -p "$store/.praxis/views"
-: >"$view"
-"$praxis" view trust --store "$store" "$dir/key.pub" "$dir/other.pub"
+mkdir "$store"
+"$praxis" init --store "$store" >/dev/null
+(cd "$store" && "$praxis" key writer >/dev/null)
+assigned=
 line=0
 held=no
 while IFS= read -r whole <&3 || [ -n "$whole" ]; do
@@ -238,3 +241,5 @@ EOF
   esac
 done 3<"${folder}claims"
 written
+# shellcheck disable=SC2086
+[ -z "$assigned" ] || "$praxis" view assign --store "$store" $assigned >/dev/null
