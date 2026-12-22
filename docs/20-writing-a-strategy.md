@@ -1,6 +1,6 @@
 # Writing a strategy
 
-A strategy is a program that decides which claims to write, in the loop of claiming of [the two loops](13-four-loops.md). A strategy takes one of two forms. A strategy that needs no model, such as `level`, is a program that reads with `praxis query` and writes with `praxis claim`. A strategy that needs a model, such as dividing a claim into premises, is a skill: a file of steps, `SKILL.md`, that a model's session loads when a task fits the skill's description. SPEC states why either form is safe to run: "The claims that a strategy writes are proposals, and each is accepted only on a proof. An error in a strategy can leave a useful claim unwritten and cannot make a claim accepted."
+A strategy is a program that decides which claims to write, in the loop of claiming of [the two loops](13-four-loops.md). A strategy takes one of two forms. A strategy that needs no model, such as `level`, is a program that reads with `praxis query` and writes with `praxis claim`. A strategy that needs a model, such as dividing a claim into premises, is a skill: a file of steps, `SKILL.md`, that a model's session loads when a task fits the skill's description. SPEC states why either form is safe to run: "The claims that a strategy writes are proposals. Each is signed with the strategy's key, and an agent that does not trust that key accepts each only on a proof. An error in a strategy can leave a useful claim unwritten and cannot make a claim accepted for such an agent."
 
 | Form | Reads with | Writes with | Examples |
 |---|---|---|---|
@@ -9,14 +9,14 @@ A strategy is a program that decides which claims to write, in the loop of claim
 
 ## A strategy as a program
 
-A program reads the store, computes the claims that it wants, and writes the claims that the store lacks. Writing a claim that the store already contains returns the claim's id and adds nothing, so a program can write every claim that it wants each time it runs. `level` is such a program, and it passes its `--store`, `--key`, and `--view` to each command that it runs; [The command line](21-command-line.md#the-strategy-program) lists its options and what it reads.
+A program reads the store, computes the claims that it wants, and writes the claims that the store lacks. Writing a claim that the same key has written returns the claim's id and adds nothing, so a program can write every claim that it wants each time it runs. `level` is such a program: it passes its `--store` and `--view` to each command that it runs, and its `--key`, the name of the private key that signs each claim, to `praxis claim`; [The command line](21-command-line.md#the-strategy-program) lists its options and what it reads.
 
 `sudoku`, the strategy of [the Sudoku](28-sudoku.md), reads and writes through the core's functions instead of the commands, since it gives z3 the whole text of each accepted statement and `praxis query` prints a statement's first line. It writes one cell each time it runs and prints the claim's id, and `examples/make` runs a machine on that claim before it runs `sudoku` again, so the loop of claiming and the loop of work stay two programs that meet only in the store.
 
-A program that prints the id of each claim it writes lets the agent make those claims goals, so that the loop of work runs on them, as `level` does:
+A program that prints the id of each claim it writes lets the agent make those claims goals, so that the loop of work runs on them, as `level` does, here with the key named `search`, a key that no named view trusts:
 
 ```sh
-ids=$($PREFIX/libexec/praxis/level 2) && if [ -n "$ids" ]; then praxis view goal $ids; fi
+ids=$($PREFIX/libexec/praxis/level --key search 2) && if [ -n "$ids" ]; then praxis view goal $ids; fi
 ```
 
 ## What a skill contains
@@ -31,7 +31,7 @@ description: Pair a decision the person states with the claims in the store. Use
 
 # Checking a decision
 
-1. Write the decision: `praxis claim "<the decision, standing alone>"`.
+1. Write the decision: `praxis claim --key me "<the decision, standing alone>"`.
 2. Pair it with the store's claims, as the skill `praxis-ingest` pairs a proposition.
 3. Make each claim that step 2 wrote a goal: `praxis view goal <claim>...`.
 4. Run `praxis work`, and report each NOT that a machine proved, with its claims.
@@ -39,7 +39,7 @@ description: Pair a decision the person states with the claims in the store. Use
 
 ## What a skill may do
 
-A skill's steps are an agent's writing and reading, and SPEC divides a person's named view between the person and a model's session: "A model's session may change the goals and the assigned machines on its own", and the machines and keys trusted and the claims set aside "change in a person's named view only with the person's consent."
+A skill's steps are an agent's writing and reading, and SPEC divides a person's named view between the person and a model's session: "A model's session may change the goals and the assigned machines on its own", and the keys trusted and the claims set aside "change in a person's named view only with the person's consent."
 
 A session that uses a skill may do five things:
 
@@ -47,7 +47,7 @@ A session that uses a skill may do five things:
 - change the goals and the assigned machines of its named view;
 - run machines on claims, with the tool `work` or with `praxis work`;
 - ask the person, through the tool `trust`, to change what a named view trusts or sets aside;
-- keep a key of its own for `sign` actions that count only in some named views, as [the search](16-search.md#the-searchs-key) does.
+- keep a key of its own for claims that are to be accepted only on a proof, as [the search](16-search.md#the-searchs-key) does, or for `sign` actions that count only in some named views, as [a what-if](17-what-if.md) does.
 
 The session never accepts a claim, never reports a claim as accepted where no view shows it accepted, never edits a store's files or a named view's file, and never signs with the person's key a `sign` that is to count only in those named views.
 
@@ -67,6 +67,6 @@ Praxis's own five skills are in this repository's [`skills/`](../skills). An ins
 |---|---|---|---|
 | `praxis-write` | The loop of claiming: work backward from the person's claim to premises a machine can prove, and correct a claim | Claims, claims with premises, goals | `(match …)`, what implies a claim, `work-left` |
 | `praxis-ingest` | [Ingest a document](09-ingest.md), [pair each proposition with the store](14-joining.md), and [search](16-search.md) | The document's bytes, its propositions, three claims a pair, the search's NOTs, goals in `what-if` | `contradiction`, `contested`, `praxis diff --with what-if` |
-| `praxis-work` | Trust the starter machines, assign them, and run the work | The `sign` of each run | `work-left`, the claims that wait for the person |
+| `praxis-work` | Add the starter machines, ask the person to trust their keys, assign them, and run the work | The `sign` of each run | `work-left`, the claims that wait for the person |
 | `praxis-what-if` | [Read a claim under a what-if](17-what-if.md) in a named view of its own | The what-if key's `sign`, goals in `what-if` | `praxis diff --with what-if` |
 | `praxis-read` | Answer from the store | None | Any query |

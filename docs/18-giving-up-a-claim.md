@@ -1,6 +1,6 @@
 # Giving up a claim
 
-A store never deletes a claim or a `sign`, so an agent gives up a claim by setting it aside in its own named view, the file that names the agent's choices. A claim set aside is not accepted in that named view, whatever machine proved it, and neither is a statement whose every derivation depends on it. Setting a claim aside writes nothing to the store, so it changes no other agent's view. To tell other agents why, an agent also writes to the store: a corrected claim, a denial with the NOT of the claim and the denial, or a `sign` of exit 1 from a second machine. [SPEC's section on setting a claim aside](../SPEC.md#setting-a-claim-aside) states the design.
+A store never deletes a claim or a `sign`, so an agent gives up a claim by setting it aside in its own named view, the file that names the agent's choices. A claim set aside is not accepted in that named view, whatever key signed exit 0 on it, and neither is a statement whose every derivation depends on it. Setting a claim aside writes nothing to the store, so it changes no other agent's view. To tell other agents why, an agent also writes to the store: a corrected claim, a denial with the NOT of the claim and the denial, or a `sign` of exit 1 from a second machine. [SPEC's section on setting a claim aside](../SPEC.md#setting-a-claim-aside) states the design.
 
 | The agent has | It sets aside | It writes | Then |
 |---|---|---|---|
@@ -31,11 +31,11 @@ praxis diff --with trial
 
 ## A corrected statement
 
-SPEC states the form: "A correction consists of a new claim and the setting aside of the old one." Write the correction, write again each claim with premises that named the old claim, with the correction in its place, and set the old claim aside. In [the fleet sample](24-fleet.md), the correction is px-10:
+SPEC states the form: "A correction consists of a new claim and the setting aside of the old one." Write the correction, write again each claim with premises that named the old claim, with the correction in its place, and set the old claim aside. Writing a claim signs exit 0 on it, so write the correction with your key, which states your judgement of it, and write the claim with premises with a key that your named view does not trust, so that it is accepted only when a machine proves it. In [the fleet sample](24-fleet.md), the correction is px-10, and the key that no named view trusts is named `writer`:
 
 ```sh
-praxis claim "The fleet has 10 nodes"
-praxis claim --premise px-10 --premise px-2 --premise px-3 --conclusion px-4
+praxis claim --key me "The fleet has 10 nodes"
+praxis claim --key writer --premise px-10 --premise px-2 --premise px-3 --conclusion px-4
 praxis view aside px-1
 praxis work
 ```
@@ -44,7 +44,7 @@ praxis work
 
 ## A contradiction
 
-A contradiction is an accepted NOT whose premises are all accepted. SPEC states how one ends: "A contradiction ends in an agent's view when the agent sets aside the NOT or one of its premises, or stops trusting a machine or a key on which one of them depends." List the claims in a contradiction, and set aside the premise to give up:
+A contradiction is an accepted NOT whose premises are all accepted. SPEC states how one ends: "A contradiction ends in an agent's view when the agent sets aside the NOT or one of its premises, or stops trusting a key on which one of them depends." List the claims in a contradiction, and set aside the premise to give up:
 
 ```sh
 praxis query contradiction
@@ -75,22 +75,21 @@ Setting a premise aside has these consequences:
 
 ## A denial
 
-A statement c that is false in the world takes the form that SPEC gives: an agent writes "not c", a machine that examines the world proves "not c", and the NOT of c and "not c" holds by what the two statements say. Write the denial and the NOT, sign exit 0 on the denial with your own key, which states your judgement that the denial is true, and prove the NOT with a machine that reads statements:
+A statement c that is false in the world takes the form that SPEC gives: an agent writes "not c", a machine that examines the world proves "not c", and the NOT of c and "not c" holds by what the two statements say. Write the denial with your own key, which signs exit 0 on it and states your judgement that the denial is true, write the NOT with a key that no named view trusts, here the key named `search`, which `praxis key search` makes, and prove the NOT with an assigned machine that reads statements, such as `entails`:
 
 ```sh
-praxis claim "<the denial of c, standing alone>"
-praxis claim --premise <c> --premise <the denial>
-praxis sign <the denial> 0
-praxis work <the NOT> -- $PREFIX/libexec/praxis/entails
+praxis claim --key me "<the denial of c, standing alone>"
+praxis claim --key search --premise <c> --premise <the denial>
+praxis work <the NOT>
 praxis query contradiction
 praxis view aside <c>
 ```
 
-Once your `sign` accepts the denial and `entails` proves the NOT, c and the denial are in a contradiction in every named view that accepts c and trusts your key, your key's id as a machine, and `entails`. `praxis view aside <c>` then ends the contradiction in your own named view. The denial and the NOT stay in the store, so another agent that trusts your key reads the same contradiction and makes its own choice. [Doing the work](07-working.md#your-own-judgement) describes the `sign` of your own judgement.
+Once your `sign` accepts the denial and `entails` proves the NOT, c and the denial are in a contradiction in every named view that accepts c and trusts your key and the key of `entails`. `praxis view aside <c>` then ends the contradiction in your own named view. The denial and the NOT stay in the store, so another agent that trusts the two keys reads the same contradiction and makes its own choice. [Doing the work](07-working.md#your-own-judgement) describes the `sign` of your own judgement.
 
 ## Doubt
 
-To mark a claim as doubted for every agent that trusts your key, without setting it aside, sign exit 1 on it with your own key: `praxis sign <c> 1` states your judgement that the claim is not proved.
+To mark a claim as doubted for every agent that trusts your key, without setting it aside, sign exit 1 on it with your own key: `praxis sign --key me <c> 1` states your judgement that the claim is not proved. The store refuses the `sign` on a claim that your key wrote, since your key signed exit 0 on that claim when it wrote the claim.
 
 The claim is then contested in the view of each agent that counts both the `sign` that accepted the claim and yours, and a contested claim is still accepted. An agent that reads the accepted claims without the contested ones runs the query that SPEC gives for them:
 
@@ -100,4 +99,4 @@ praxis query '(accepted (minus * contested))'
 
 ## A claim with premises
 
-Any claim can be set aside, a claim with premises among them. Setting aside ({a}, c) leaves a accepted, and c is no longer accepted in the agent's view where ({a}, c) was its only derivation. A corrected claim with premises is a new claim, `praxis claim --premise <a2> --conclusion <c>`, and the old one is set aside, and a `sign` of exit 1 from a second machine leaves a claim with premises contested.
+Any claim can be set aside, a claim with premises among them. Setting aside ({a}, c) leaves a accepted, and c is no longer accepted in the agent's view where ({a}, c) was its only derivation. A corrected claim with premises is a new claim, `praxis claim --key search --premise <a2> --conclusion <c>`, and the old one is set aside, and a `sign` of exit 1 from a second machine leaves a claim with premises contested.

@@ -1,6 +1,6 @@
 # Two machines on one claim
 
-Any machine may run on any claim. When a second machine runs on the claims that a first machine ran on, each claim on which the two return different exits is contested in the view of an agent that trusts both machines: one trusted machine proved the claim and another did not. The skill `praxis-ingest` runs two machines, `entails` and `solver`, on each NOT of its search, and `solver` on each NOT of a pair that `entails` proves, where a NOT is a claim with premises and no conclusion, which states that its premises are not all true. The two machines fail in different ways. The query `contested` lists each claim on which they disagree.
+Any machine may run on any claim. When a second machine runs on the claims that a first machine ran on, each claim on which the two return different exits is contested in the view of an agent that trusts both machines' keys: one trusted key signed exit 0 on the claim and another signed exit 1. The skill `praxis-ingest` runs two machines, `solver` on each NOT of its search and `entails` on the NOT that the search finds, and `solver` on each NOT of a pair that `entails` proves, where a NOT is a claim with premises and no conclusion, which states that its premises are not all true. The two machines fail in different ways. The query `contested` lists each claim on which they disagree.
 
 ```mermaid
 flowchart LR
@@ -13,7 +13,7 @@ flowchart LR
   classDef contested fill:#fff3cd,stroke:#b58900,color:#000
 ```
 
-The hexagon is the NOT, and each line is a `sign` that counts, labeled proved or not proved. Yellow, labeled "contested", is a claim that one trusted machine proved and another did not. The diagram is drawn by hand.
+The hexagon is the NOT, and each line is a `sign` that counts, labeled proved or not proved. Yellow, labeled "contested", is a claim that one machine with a trusted key proved and another did not. The diagram is drawn by hand.
 
 ## The two machines
 
@@ -28,13 +28,13 @@ A third machine, `smt-decides`, asks no model. It reads statements that are alre
 
 ## Reading where they disagree
 
-List the contested claims in the named view `what-if`:
+List the contested claims in a named view that trusts both machines' keys, such as the named view `compare` that [Comparing a machine with another](#comparing-a-machine-with-another) makes:
 
 ```sh
-praxis query --view what-if contested
+praxis query --view compare contested
 ```
 
-A contested NOT is accepted, because a trusted machine proved it, so its premises are in a contradiction once they are all accepted. SPEC says "Two counting `sign` actions on a claim, one of exit 0 and one of exit 1, make it contested, and nothing resolves it." Read the traces of the two runs, which `praxis work` prints on its standard error: each trace contains the model's reasons for its machine's exit. Then set a premise or the NOT aside, as [Giving up a claim](18-giving-up-a-claim.md) describes, or stop trusting one of the two machines in your named view.
+A contested NOT is accepted, because a trusted key signed exit 0 on it, so its premises are in a contradiction once they are all accepted. SPEC says "Two counting `sign` actions on a claim, one of exit 0 and one of exit 1, make it contested, and nothing resolves it." Read the traces of the two runs, which `praxis work` prints on its standard error: each trace contains the model's reasons for its machine's exit. Then set a premise or the NOT aside, as [Giving up a claim](18-giving-up-a-claim.md) describes, or stop trusting the key of one of the two machines in your named view.
 
 ## Where they disagreed
 
@@ -46,15 +46,18 @@ A page that states a rule in one place and the conditions under which it does no
 
 ## Comparing a machine with another
 
-Compare two machines on the claims that the first ran on: trust both in one named view, run the second machine on each of those claims with `praxis work`, and list the contested claims there:
+Compare two machines on the claims that the first ran on: add both to one named view, trust both keys and assign the second machine there, run the work on each of those claims with `praxis work`, and list the contested claims there:
 
 ```sh
-praxis view trust --view compare <first machine> <second machine>
-praxis work --view compare <claim> -- <second machine>
+praxis view machine --view compare <the first machine's program>
+praxis view machine --view compare <the second machine's program>
+praxis view trust --view compare <the first machine's key> <the second machine's key>
+praxis view assign --view compare <the second machine's key>
+praxis work --view compare <claim>
 praxis query --view compare contested
 ```
 
-`praxis work` runs the second machine on a claim that is already accepted, since a claim that one machine proved still needs a run of each other machine named. A changed machine is a different machine, since a machine is identified by the hash of its bytes, so [Machines](05-machines.md) compares a changed machine with the earlier one the same way.
+`praxis work` runs the second machine on a claim that is already accepted, since a claim that one machine proved still needs a run of each other assigned machine. A changed machine is a different machine, since a program is identified by the hash of its bytes and each hash has a key of its own, so [Machines](05-machines.md) compares a changed machine with the earlier one the same way.
 
 A build of `entails` that asks Claude Opus in place of Claude Haiku, with the same prompt and the same effort, ran this way on 113 claims of the run and returned the same exit as the Haiku build on 112. The one claim on which the two builds differed is the NOT of "Acme's release train has three stages" and "Acme's deploys move through four stages". The Opus build did not prove it, because Opus read the release train and the deploys as two pipelines, which the words never state to be one.
 
