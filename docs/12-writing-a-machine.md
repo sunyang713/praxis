@@ -1,8 +1,8 @@
 # Writing a machine
 
-A machine is any executable that reads a claim's context on stdin: the claim's statement, or the statements of the claim's premises and conclusion. The machine writes a trace, its account of the run, on stderr, and exits 0 when it proves the claim, 1 when it does not, and 77 when the claim is not of a form that it checks; any other exit is a failed run, which leaves nothing to sign. Praxis names a machine by the SHA-256 of its bytes, so you trust a machine and assign it as the exact file it is. Write every setting of the machine, such as its model and its prompt, into the machine's own bytes, so that a change to a setting produces another machine.
+A machine is a program together with a key that signs the exits of its runs, and the program is any executable that reads a claim's context on stdin: the claim's statement, or the statements of the claim's premises and conclusion. The program writes a trace, its account of the run, on stderr, and exits 0 when it proves the claim, 1 when it does not, and 77 when the claim is not of a form that it checks; any other exit is a failed run, which leaves nothing to sign. Praxis names a program by the SHA-256 of its bytes and keeps one key for each hash, so you trust a machine and assign it as the exact file it is. Write every setting of the machine, such as its model and its prompt, into the program's own bytes, so that a change to a setting produces another machine.
 
-`praxis work` builds the context, runs the machine, prints the trace on its own standard error, and writes an exit of 0, 1, or 77 as a `sign` action under the key of the agent that runs the command. The machine itself has no key and opens no store: it reads its context and exits.
+`praxis work` builds the context, runs the program, prints the trace on its own standard error, and writes an exit of 0, 1, or 77 as a `sign` action under the machine's key, which `praxis view machine` made. The program itself reads no key and opens no store: it reads its context and exits.
 
 ## The context
 
@@ -89,13 +89,14 @@ The installed `entails`, `solver`, and `oracle` also ask a model, and are writte
 
 ```sh
 chmod +x mine
-praxis view trust ./mine
-praxis work px-1 -- ./mine
-praxis view assign ./mine
+praxis view machine ./mine
+praxis view trust <the machine's key>
+praxis view assign <the machine's key>
+praxis work px-1
 praxis work
 ```
 
-`praxis work px-1 -- ./mine` runs the machine on one claim, and `praxis view assign` adds it to the assigned machines of your named view, which `praxis work` runs on each claim that your goals need. An edit to the file produces another machine, with another hash, which your named view neither trusts nor assigns, so trust and assign the edited file. [A changed machine](05-machines.md#a-changed-machine) shows which `sign` actions count in each named view after an edit.
+`praxis view machine` adds the program to your named view as a machine, makes the machine's key, and prints the named view's lines, among them the line `machine <key> <hash>` of the machine. `praxis view trust` makes the machine's exits count in your named view, and `praxis view assign` adds the machine to the assigned machines of your named view, which `praxis work px-1` runs on one claim and `praxis work` runs on each claim that your goals need. An edit to the file produces another machine, with another hash and another key, which your named view neither trusts nor assigns, so add the edited file, and trust and assign its key. [A changed machine](05-machines.md#a-changed-machine) shows which `sign` actions count in each named view after an edit.
 
 ## What a run covers
 

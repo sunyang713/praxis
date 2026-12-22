@@ -58,11 +58,11 @@ The two diagrams are the capacity claims of [the fleet sample](24-fleet.md) befo
 
 ## Writing a correction
 
-Write the new claim with `praxis claim`, write again each claim with premises that named the old claim, with the new claim in its place, and set the old claim aside with `praxis view aside`. In the fleet sample, the new claim is px-10:
+Write the new claim with `praxis claim`, write again each claim with premises that named the old claim, with the new claim in its place, and set the old claim aside with `praxis view aside`. Writing a claim signs exit 0 on it, so the key that writes a claim decides where the claim is accepted with no proof: write the new fact with your key, which states your judgement of it, and write the claim with premises with a key that your named view does not trust, such as the fleet sample's key named `writer`, so that it is accepted only when a machine proves it. In the fleet sample, the new claim is px-10:
 
 ```sh
 praxis claim --key me "The fleet has 10 nodes"
-praxis claim --key me --premise px-10 --premise px-2 --premise px-3 --conclusion px-4
+praxis claim --key writer --premise px-10 --premise px-2 --premise px-3 --conclusion px-4
 praxis view aside px-1
 praxis work
 ```

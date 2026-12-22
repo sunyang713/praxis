@@ -76,39 +76,39 @@ The chart draws the exact count, n at level 1 and (k + 1) times the number of se
 
 ## A strategy for a level
 
-A strategy for claiming that needs no model is a program outside the core that reads with `query` and writes with `claim`. Writing a claim that the store already contains returns the claim's id and adds nothing, so the program can write every claim that it wants each time it runs, and two such programs can run on one store. A strategy for a level takes these steps:
+A strategy for claiming that needs no model is a program outside the core that reads with `query` and writes with `claim`. Writing a claim that the same key has written returns the claim's id and adds nothing, so the program can write every claim that it wants each time it runs, and two such programs can run on one store. A strategy for a level takes these steps:
 
 1. Read the claims with no premises: the query `(minus * (image (converse premise) *))`.
 2. For each set of exactly k of them, write the k + 1 claims of the set: for each member, the claim whose premises are the other members and whose conclusion is that member, and the NOT of all k.
 3. Stop after writing the claims. Which of them the agent makes goals is the agent's choice, and running the machines on them is the loop of work.
 
-The check of a level lists the sets of k claims with no premises that lack one of their k + 1 claims. A claim with premises is its lines of ids, so a program can compute the ids of a set's claims from the ids of its members, and the check compares them with the claims of the store.
+The check of a level lists the sets of k claims with no premises that lack one of their k + 1 claims. A claim with premises is its premises and its conclusion and nothing else, so the check compares each claim that a set calls for with the claims with premises of the store.
 
-The program `level`, which `make install` puts in `$PREFIX/libexec/praxis/`, takes these steps for each level named, and prints the id of each claim that it writes. With `--check` it writes nothing, prints one line for each set that lacks a claim, and exits 1 when it prints a line. To write levels 1 and 2 in the named view `default`, make the claims written goals, and then check the levels, run:
+The program `level`, which `make install` puts in `$PREFIX/libexec/praxis/`, takes these steps for each level named, and prints the id of each claim that it writes. With `--check` it writes nothing, prints one line for each set that lacks a claim, and exits 1 when it prints a line. `level` writes with the private key that `--key` names, and writes nothing without it; name a key that no named view trusts, such as the key named `search` that `praxis key search` makes, so that each claim written is accepted only on a proof. To write levels 1 and 2 in the named view `default`, make the claims written goals, and then check the levels, run:
 
 ```sh
-ids=$($PREFIX/libexec/praxis/level 1 2) && if [ -n "$ids" ]; then praxis view goal $ids; fi
+ids=$($PREFIX/libexec/praxis/level --key search 1 2) && if [ -n "$ids" ]; then praxis view goal $ids; fi
 $PREFIX/libexec/praxis/level --check 1 2
 ```
 
 The check prints nothing and exits 0 until the claims with no premises change, as when a statement arrives and the levels have new sets to write. [The command line](21-command-line.md#the-strategy-program) lists every option.
 
-Each assigned machine runs on the claims of a level that the goals need. A wrong or incomplete strategy can leave a claim unwritten or not accepted, and it never makes a claim accepted.
+Each assigned machine runs on the claims of a level that the goals need. A wrong or incomplete strategy can leave a claim unwritten or not accepted, and it never makes a claim accepted for an agent that does not trust the strategy's key.
 
 ## Narrowings
 
 A narrowing writes fewer claims than a level, and which narrowing to use, if any, is also the agent's choice. Nothing checks what a narrowing left, so a narrowing finds some of what a level finds, at a lower cost. Each item names a narrowing, what it writes, and what it leaves unwritten:
 
 - [Pairing one new claim](14-joining.md) with each claim with no premises writes the three claims of each pair that contains the new claim. It leaves the pairs of two earlier claims.
-- [One NOT of a new claim and the store](16-search.md#a-new-claim-against-the-whole-store) writes one NOT, for the search, under a key kept for the search. It leaves every claim that the new claim implies or that implies it, and a conflict that a machine misses among many premises.
-- [Halving a NOT](16-search.md#halving) accepted under the search's key writes NOTs only, each smaller than the one before. It leaves each NOT that the search does not reach; running the search again without one premise of each NOT found finds another NOT, and not every one.
+- [One NOT of a new claim and the store](16-search.md#a-new-claim-against-the-whole-store) writes one NOT, for the search, with a key kept for the search. It leaves every claim that the new claim implies or that implies it, and a conflict that a machine misses among many premises.
+- [Halving a NOT](16-search.md#halving) accepted in the named view of the search writes NOTs only, each smaller than the one before. It leaves each NOT that the search does not reach; running the search again without one premise of each NOT found finds another NOT, and not every one.
 - Leaving a document's own claim out of pairing writes the pairs of the document's propositions. It leaves the pairs of the document's claim.
 
 Two narrowings are sound by logic, and an agent may write fewer claims by them: once ({a, b}, none) is accepted, every NOT of a larger set that contains a and b is true and need not be written; and once ({a}, c) is accepted, ({a, x}, c) is true for every x.
 
 ## Writing no level
 
-An agent that writes no level writes claims, sets goals, and runs the work, and Praxis reads its store as it reads any other. A claim is accepted only when a machine that the agent trusts proves it under a key the agent trusts, or when it is derived, so no strategy, and no lack of one, makes a claim accepted. What a missing level costs is a NOT unwritten: a conflict among accepted claims that no machine was asked about, and so no contradiction to show.
+An agent that writes no level writes claims, sets goals, and runs the work, and Praxis reads its store as it reads any other. A claim is accepted only when a key that the agent trusts signs exit 0 on it, or when it is derived, so no strategy whose key the agent does not trust, and no lack of a strategy, makes a claim accepted. What a missing level costs is a NOT unwritten: a conflict among accepted claims that no machine was asked about, and so no contradiction to show.
 
 ## What is true of a level
 

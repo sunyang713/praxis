@@ -26,7 +26,7 @@ A rectangle is a claim with a statement, a rounded box is a claim with premises 
 
 Where no machine proves any of the three, no machine has found a relation between c and d. The three claims stay in the store, not accepted, and c stays in the store whether or not it joins any claim.
 
-Writing the three claims for c and each claim of the store is the thorough check of where c joins, and the slow one. Written for every two claims with no premises, it is level 2, the level of pairs. The fast check is [one NOT of c and the whole store](16-search.md#a-new-claim-against-the-whole-store), which finds whether c conflicts with the store's claims in two runs, is halved down to the claims that conflict, and finds no claim that c implies or that implies c. Which check an agent runs, and when, is the agent's choice.
+Writing the three claims for c and each claim of the store is the thorough check of where c joins, and the slow one. Written for every two claims with no premises, it is level 2, the level of pairs. The fast check is [one NOT of c and the whole store](16-search.md#a-new-claim-against-the-whole-store), which finds whether c conflicts with the store's claims in one check, is halved down to the claims that conflict, and finds no claim that c implies or that implies c. Which check an agent runs, and when, is the agent's choice.
 
 ## The commands
 
@@ -36,24 +36,24 @@ Pair c with each claim with no premises that your named view does not set aside.
 praxis query '(minus (minus * (image (converse premise) *)) aside)'
 ```
 
-A document on which the what-if key signed exit 0 can be left out, so that the document's propositions are paired in its place. The named view `what-if` trusts the what-if key, so list the claims there, and put the what-if key's id, which [A what-if](17-what-if.md) reads, in place of `<the what-if key's id>`:
+A document on which the what-if key signed exit 0 can be left out, so that the document's propositions are paired in its place. The named view `what-if` trusts the what-if key, so list the claims there, and put the what-if key, the 64 digits that `praxis key --public what-if` prints, in place of `<the what-if key>`:
 
 ```sh
-praxis query --view what-if '(minus (minus (minus * (image (converse premise) *)) aside) (image (converse accept) "<the what-if key's id>"))'
+praxis query --view what-if '(minus (minus (minus * (image (converse premise) *)) aside) (image (converse accept) "<the what-if key>"))'
 ```
 
-For each claim d in the list, write the three claims, make them goals, run the work, and run `solver` on the NOT as a second check:
+For each claim d in the list, write the three claims, make them goals, run the work, and run `solver` on the NOT as a second check. Writing a claim signs exit 0 on it, so write the three with a key that no named view trusts, here the key named `search`, which `praxis key search` makes, and each is accepted only when a machine proves it:
 
 ```sh
-praxis claim --premise <d> --conclusion <c>
-praxis claim --premise <c> --conclusion <d>
-praxis claim --premise <c> --premise <d>
+praxis claim --key search --premise <d> --conclusion <c>
+praxis claim --key search --premise <c> --conclusion <d>
+praxis claim --key search --premise <c> --premise <d>
 praxis view goal <each of the three>
 praxis work
-praxis work <the NOT> -- $PREFIX/libexec/praxis/solver
+praxis work --view search <the NOT>
 ```
 
-`praxis work` runs each of your assigned machines on each of the three claims, and `praxis work <the NOT> -- solver` runs `solver` on the NOT and signs its exit. Of the machines `git-entails` and `entails`, which the skill `praxis-work` assigns, `entails` checks each of the three claims and `git-entails` declines each, since none names a commit; where `solver` is already assigned, `praxis work <the NOT> -- solver` runs nothing. One new claim in a store of n claims takes 3n claims and 4n runs of a machine that asks a model, at about five seconds a run with the starter machines. Each of m new claims is also paired with each other new claim, so m new claims take three claims for each of m × n + m × (m − 1) / 2 pairs; write them with a shell loop, and run `praxis work` on them in the background. The skill `praxis-ingest` runs the one NOT first, and writes the pairs' claims where the person chooses the thorough check. The program `level` writes the same claims for every pair at once.
+`praxis work` runs each of your assigned machines on each of the three claims, and `praxis work --view search <the NOT>` runs `solver`, the assigned machine of the named view `search` that [the search](16-search.md#the-searchs-key) sets up, on the NOT and signs its exit with the key of `solver`. Of the machines `git-entails` and `entails`, which the skill `praxis-work` assigns, `entails` checks each of the three claims and `git-entails` declines each, since none names a commit. One new claim in a store of n claims takes 3n claims and 4n runs of a machine that asks a model, at about five seconds a run with the starter machines. Each of m new claims is also paired with each other new claim, so m new claims take three claims for each of m × n + m × (m − 1) / 2 pairs; write them with a shell loop, and run `praxis work` on them in the background. The skill `praxis-ingest` runs the one NOT first, and writes the pairs' claims where the person chooses the thorough check. The program `level` writes the same claims for every pair at once.
 
 ## Reading what joined
 
@@ -61,6 +61,6 @@ praxis work <the NOT> -- $PREFIX/libexec/praxis/solver
 |---|---|
 | What c implies, and what implies c | `(intersect accepted (union (image (converse premise) "<c>") (image (converse conclusion) "<c>")))` |
 | What c cannot be true with | `contradiction`, once c and d are both accepted |
-| Where two machines disagree on a NOT | `contested` |
+| Where two machines disagree on a NOT | `contested`, in a named view that trusts both machines' keys |
 
 A NOT of two states that two claims are not both true. Some claims cannot all be true though every two of them can, and [the search](16-search.md) finds such claims.

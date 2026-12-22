@@ -27,7 +27,7 @@ Praxis is the language of knowledge and work. You write what you know, or want t
 
 ## Strategies
 
-A strategy is a program that decides which claims to write. The claims that it writes are proposals, and each is accepted only on a proof, so each agent chooses its own strategies, and Praxis runs none of them.
+A strategy is a program that decides which claims to write. The claims that it writes are proposals, signed with the strategy's key, and an agent that does not trust that key accepts each only on a proof, so each agent chooses its own strategies, and Praxis runs none of them.
 
 - 13 [The two loops](13-four-loops.md): the loop of claiming and the loop of work.
 - 14 [Where a new claim joins](14-joining.md): the three claims that pair a new claim with a claim of the store.
