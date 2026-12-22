@@ -1,6 +1,6 @@
 # Case studies
 
-Work in code and work outside code take one structure in Praxis: claims, their premises, NOTs, and the machines and keys that an agent trusts. Each case on this page uses only the terms that [SPEC](../SPEC.md#terms) defines.
+Work in code and work outside code take one structure in Praxis: claims, their premises, NOTs, and the keys that an agent trusts. Each case on this page uses only the terms that [SPEC](../SPEC.md#terms) defines.
 
 ## Incompatibilities known ahead of time
 
@@ -31,19 +31,19 @@ An approval is a claim, and a person approves by signing exit 0 on the claim wit
 
 - Separation of duties, in which one person requests and another approves, is the NOT {Bob requested P, Bob approved P}.
 - Dual control, in which two people both approve, is the claim {Ana approved P, Bob approved P} ⇒ "P is approved", whose premises each person signs with the person's own key. "P is approved" is derived only when both premises are accepted.
-- One approval serves every agent: a person's `sign` of exit 0 counts in the view of every agent that trusts the person's key and, as a machine, that key's id.
+- One approval serves every agent: a person's `sign` of exit 0 counts in the view of every agent that trusts the person's key.
 
 ## Shipping code
 
-Shipping code is work on one claim. "On 5 December 2026, release 8 runs commit A in production" is one claim, which one deployer's machine, another deployer's machine, and a health check each run on, and an agent trusts the three machines and the keys that sign their exits. Each deployer deploys the release outside the store, and each machine only checks: it reads the hosts and changes nothing.
+Shipping code is work on one claim. "On 5 December 2026, release 8 runs commit A in production" is one claim, which one deployer's machine, another deployer's machine, and a health check each run on, and an agent trusts the keys of the three machines, each of which signs the exits of its own machine's runs. Each deployer deploys the release outside the store, and each machine only checks: it reads the hosts and changes nothing.
 
 | Machine | Does | Signed by |
 |---|---|---|
-| The first deployer's machine | Reads whether the first deployer's hosts run commit A as release 8, and proves the claim or does not | The first deployer's key |
-| The second deployer's machine | Reads whether the second deployer's hosts run commit A as release 8, and proves the claim or does not | The second deployer's key |
-| A health check | Reads whether release 8 answers its requests, and proves the claim or does not | The key of the agent that runs it |
+| The first deployer's machine | Reads whether the first deployer's hosts run commit A as release 8, and proves the claim or does not | The key of the first deployer's machine |
+| The second deployer's machine | Reads whether the second deployer's hosts run commit A as release 8, and proves the claim or does not | The key of the second deployer's machine |
+| A health check | Reads whether release 8 answers its requests, and proves the claim or does not | The key of the health check |
 
-When a deployer proves the claim and the health check does not prove it, the claim is contested: one trusted machine proved it and another did not. An agent finds the broken release in the two `sign` actions, and no state of its own records it.
+When a deployer proves the claim and the health check does not prove it, the claim is contested: one machine with a trusted key proved it and another did not. An agent finds the broken release in the two `sign` actions, and no state of its own records it.
 
 ```mermaid
 flowchart LR
@@ -58,9 +58,9 @@ flowchart LR
   classDef contested fill:#fff3cd,stroke:#b58900,color:#000
 ```
 
-The one claim has a `sign` from each of three machines, and each line is a `sign` that counts, labeled proved or not proved. Yellow, labeled "contested", is a claim that one trusted machine proved and another did not, in the view of an agent that trusts all three machines and the keys that signed their exits. The diagram is drawn by hand.
+The one claim has a `sign` from each of three machines, and each line is a `sign` that counts, labeled proved or not proved. Yellow, labeled "contested", is a claim that one trusted machine proved and another did not, in the view of an agent that trusts the keys of all three machines. The diagram is drawn by hand.
 
-To go back to an earlier commit Z, write a new claim that names the release and the date exactly, such as "On 6 December 2026, release 9 runs commit Z in production". Writing an earlier claim again returns the earlier claim with its `sign` actions, and the store refuses a second `sign` of one key for one machine on one claim. A statement names each time and each version on which its truth depends, so its truth is the same at every later time.
+To go back to an earlier commit Z, write a new claim that names the release and the date exactly, such as "On 6 December 2026, release 9 runs commit Z in production". Writing an earlier claim again returns the earlier claim with its `sign` actions, and the store refuses a second `sign` of one key on one claim. A statement names each time and each version on which its truth depends, so its truth is the same at every later time.
 
 ## Sources
 
@@ -81,12 +81,12 @@ The code at a commit is the thing that a claim about the code describes, so read
 
 ## Named views
 
-Two named views that differ only in the machines and the keys that they trust read the one set of claims differently. The machines and the keys that an agent trusts are arguments of the function `view`, as [SPEC's views](../SPEC.md#views) state, and a named view saves them with the agent's other choices:
+Two named views that differ only in the keys that they trust read the one set of claims differently. The keys that an agent trusts are an argument of the function `view`, as [SPEC's views](../SPEC.md#views) state, and a named view saves them with the agent's other choices:
 
-- A load test that one agent counts and another does not: the second agent's named view does not trust the load tester's machine.
+- A load test that one agent counts and another does not: the second agent's named view does not trust the key of the load tester's machine.
 - A deploy to two regions: two deployers, each with a machine and a key.
-- A deploy in two waves: a deployer deploys each wave outside the store and runs its machine on the wave's claims with `praxis work <claim>... -- <machine>`, on the first wave's and later on the second's.
-- A scanner that one agent trusts on some claims and not on one claim: a second scanner in that agent's named view, whose bytes leave out that check.
+- A deploy in two waves: a deployer deploys each wave outside the store and runs its machine on the wave's claims with `praxis work <claim>...`, in a named view that assigns the machine, on the first wave's and later on the second's.
+- A scanner that one agent trusts on some claims and not on one claim: a second scanner in that agent's named view, whose program leaves out that check and which has a key of its own.
 
 ## A tracker
 

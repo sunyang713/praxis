@@ -37,10 +37,10 @@ Four machines prove them, each by a list, and none asks a model.
 
 - `chronicle` proves px-1 and px-2, the two composers whose place the store takes as given, and no other statement.
 - `historian` proves each of the 24 influences and no other pair; it exits 77 on a claim of another form.
-- `catalogue`, under the first key, proves the 4 attributions.
-- `scholar`, under the second key, is run on the 4 attributions, proves px-19, and exits 1 on px-16, px-17, and px-18.
+- `catalogue` proves the 4 attributions.
+- `scholar` is run on the 4 attributions, proves px-19, and exits 1 on px-16, px-17, and px-18.
 
-The view file trusts the four machines and both keys, assigns the four machines, has no goal, and sets nothing aside. The log has 77 actions: a `claim` for each of the 43 claims and 34 `sign`s. In the view file the 15 composers and the 4 attributions are accepted, px-16, px-17, and px-18 are contested, and no claim is in a contradiction.
+The view file trusts the keys of the four machines, assigns the four machines, has no goal, and sets nothing aside. The log has 77 actions: a `sign` that writes each of the 43 claims, and 34 `sign` actions of the machines' exits. In the view file the 15 composers and the 4 attributions are accepted, px-16, px-17, and px-18 are contested, and no claim is in a contradiction.
 
 | Set aside | Accepted composers | Composers no longer accepted, besides the one set aside |
 |---|---|---|
@@ -62,7 +62,7 @@ Earlier builds drew the music history as a timeline of the composers' lives, fro
 
 - A click on a composer puts the focus on its claim. The hood then shades the composer's provenance, every claim that the composer rests on through any number of claims with premises, and keeps lit the claims one level away in each direction, so each further click traces one level of who learned from whom.
 - The row of the claims set aside offers to set the composer in focus aside, and states before it is pressed the count of the composers that would stop being accepted without that one.
-- A contested attribution has the mark ±, and the pane of a claim in focus names each `sign` on it by its machine's name and its key's name: px-16 is proved by the catalogue of works, signed by the editor, and not proved by the attribution scholar, signed by a second editor.
+- A contested attribution has the mark ±, and the pane of a claim in focus names each `sign` on it by its key's name: px-16 is proved by the catalogue of works and not proved by the attribution scholar.
 
 ## The tests
 
