@@ -79,7 +79,7 @@ Each demo is a read-only example store. The web interface opens a store on a vie
 
 - 40 [Competing hypotheses](40-hypotheses.md): an investigation of an engine's loss of power in which evidence, arriving over time from sources of differing reliability, refutes four of five hypotheses, each refutation proved by z3, drawn as a clock face on which the evidence cuts the hypotheses; <a href="../stores/?store=hypotheses">the published store</a> and <a href="../stores/?store=hypotheses-2">the second</a>.
 
-- 41 [The wardrobe](41-wardrobe.md): what to wear on each day of a week, decided from two forecasters' readings, twelve garments, a calendar, a laundry day, and the wearer's rules, each piece forced or chosen with a wish by z3 one at a time, drawn as the week's sky over a figure dressed for each day; <a href="../stores/?store=wardrobe">the published store</a> and <a href="../stores/?store=wardrobe-2">the second wardrobe</a>, a cellist's week in July.
+- 41 [The wardrobe](41-wardrobe.md): what to wear on each day of a week, decided from two forecasters' readings, twelve garments, a calendar, a laundry day, and the wearer's rules, each piece forced or chosen with a wish by z3 one at a time; <a href="../stores/?store=wardrobe">the published store</a> and <a href="../stores/?store=wardrobe-2">the second wardrobe</a>, a cellist's week in July.
 
 ## Words
 

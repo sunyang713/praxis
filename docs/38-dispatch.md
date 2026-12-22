@@ -51,11 +51,11 @@ The five constraints, px-14 to px-18, bind the dispatcher: an assignment that br
 | 07:30 | px-72 to px-97 | The telemetry reports each van at its place and Wren at the mill; the drivers' radio log reports Wren at the bakery. Each source does not prove the other's report, so px-78 and px-81 are contested. The dispatcher sends Kestrel to the quarry, with 120 kg aboard and room for 800 kg, and then Wren. z3 proves that Kestrel can reach the quarry from the clinic and that Wren can reach it from the mill, and does not prove it from the bakery, px-91, where the quarry lies 30.4 km away and Wren has 28 km of range. z3 proves that the quarry is covered by Wren, and proves two NOTs: px-94, of Kestrel's 120 kg aboard, the quarry's 1,100 kg, and its capacity of 800 kg under the rule of capacity, and px-95, of the two assignments of the quarry under the rule of one vehicle a job. It proves that the plan is feasible |
 | 09:00 | px-98 to px-109 | The telemetry reports Kestrel at the depot and ready, Heron at the depot in the workshop, Wren unloading at the quarry, and Plover charging at the school, each with its range |
 
-The log holds 109 claims and 208 actions: 109 `claim` actions and 99 `sign` actions, of which 3 have exit 1: the telemetry's on the radio's report, the radio's on the telemetry's, and the z3 solver's on px-91.
+The log holds 109 claims and 208 `sign` actions: 109 that write the claims and 99 of the machines' exits, of which 3 have exit 1: the telemetry's on the radio's report, the radio's on the telemetry's, and the z3 solver's on px-91.
 
 ## The view file
 
-The view file trusts the eight machines and both keys, names each, assigns the eight machines, sets nothing aside, and has the goal px-96, the plan. At the end of the log, 108 of the 109 claims are accepted, all but px-91; px-78 and px-81 are contested; px-94 and px-95 are contradictions, whose premises are px-15, px-17, px-20, px-21, px-37, px-74, px-85, and px-86; and the goal px-96 is derived. A change of the trust or of the claims set aside is a what-if of the address:
+The view file trusts the keys of the eight machines, names each, assigns the eight machines, sets nothing aside, and has the goal px-96, the plan. At the end of the log, 108 of the 109 claims are accepted, all but px-91; px-78 and px-81 are contested; px-94 and px-95 are contradictions, whose premises are px-15, px-17, px-20, px-21, px-37, px-74, px-85, and px-86; and the goal px-96 is derived. A change of the trust or of the claims set aside is a what-if of the address:
 
 | Change | What follows |
 |---|---|

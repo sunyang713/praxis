@@ -1,6 +1,6 @@
 # SMT-LIB statements
 
-`smt-decides` is a machine that computes. It reads statements written in SMT-LIB, the language in which solvers for satisfiability modulo theories take their input [1], and decides a claim with premises with z3 [2], the solver that Praxis links into the machine's file. [SPEC's table of the means of proof](../SPEC.md#means-of-proof) names this means "Computing" and describes it in one sentence: "A solver decides whether formulas imply a formula." The machine `solver` reaches z3 through a model's translation of English, and `smt-decides` gives z3 the statements as written, so its proof depends on no model. The two machines are two files with two hashes, so a named view trusts the machine that computes without trusting the machine that asks a model.
+`smt-decides` is a machine that computes. It reads statements written in SMT-LIB, the language in which solvers for satisfiability modulo theories take their input [1], and decides a claim with premises with z3 [2], the solver that Praxis links into the machine's file. [SPEC's table of the means of proof](../SPEC.md#means-of-proof) names this means "Computing" and describes it in one sentence: "A solver decides whether formulas imply a formula." The machine `solver` reaches z3 through a model's translation of English, and `smt-decides` gives z3 the statements as written, so its proof depends on no model. The two machines are two programs with two hashes and two keys, so a named view trusts the key of the machine that computes without trusting the key of the machine that asks a model.
 
 ## The exit
 
@@ -108,22 +108,20 @@ A run of `smt-decides` that z3 decides in 0.01 s takes about 0.4 s in all, most 
 | A run of `smt-decides` on the goal's claim, of 81 premises | 107 ms | The same check |
 | The premises of a step | 7 to 23, and the rule and 8 cells in 37 of the 47 steps | The same check |
 
-z3 takes about 1.2 s of the build's 27.2 s. The rest is the 83 runs of `praxis work`, the 214 actions, each signed by `ssh-keygen`, and the 49 runs of the strategy, each of which reads the store again. No step comes near the second of the fourth rule above.
+z3 takes about 1.2 s of the build's 27.2 s. The rest is the 83 runs of `praxis work`, the 214 actions, each with its signature, and the 49 runs of the strategy, each of which reads the store again. No step comes near the second of the fourth rule above.
 
 ## Running it
 
-To run `smt-decides` on a claim, trust it in your named view and name it to `praxis work`:
+To run `smt-decides` on a claim, add it to your named view as a machine, trust and assign the key that the command's line `machine <key> <hash>` gives, and name the claim to `praxis work`:
 
 ```sh
-praxis view trust $PREFIX/libexec/praxis/smt-decides
-praxis work px-3 -- $PREFIX/libexec/praxis/smt-decides
+praxis view machine $PREFIX/libexec/praxis/smt-decides
+praxis view trust <the machine's key>
+praxis view assign <the machine's key>
+praxis work px-3
 ```
 
-`praxis work` prints `proved`, `not proved`, `declined`, or `no sign`, and the trace goes to its standard error. To have `praxis work` run it on each claim that your goals need, assign it beside the machines that ask a model:
-
-```sh
-praxis view assign $PREFIX/libexec/praxis/smt-decides
-```
+`praxis work` prints `proved`, `not proved`, `declined`, or `no sign`, and the trace goes to its standard error. With the machine assigned, `praxis work` with no claim named runs it on each claim that your goals need, beside the assigned machines that ask a model.
 
 A claim in English gets exit 77 from `smt-decides`, a decline, and the machines that ask a model still run on it.
 

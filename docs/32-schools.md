@@ -136,7 +136,7 @@ The consequence argument, the Frankfurt-style argument, the manipulation argumen
 
 ## The schools
 
-Each school is a key that a line `key` of the store's text makes. A school's key signs a run of the machine `assent` on each statement that the school holds, and a run of the machine `dissent` on each premise that the school denies. `assent` proves every statement and `dissent` proves none, and each exits 77 on a claim with premises, so neither machine decides anything: a `sign` of either records which school holds or denies a statement, and the key of the sign is the school. The logician's key signs every claim and every proof of `smt-decides`, the z3 solver.
+Each school is a key that a line `key` of the store's text makes. A school's key signs exit 0 on each statement that the school holds, and exit 1 on each premise that the school denies, by a line `sign` of the text. No machine decides which school holds or denies a statement: a `sign` records it, and the key of the `sign` is the school. The machine `smt-decides`, the z3 solver, proves each argument and each NOT, and its own key signs each proof.
 
 | School | Holds | Denies | What follows from what it holds |
 |---|---|---|---|
@@ -156,7 +156,7 @@ The schools are positions of the map, each set of premises chosen so that the sc
 
 ### Where the schools collide
 
-The view's file trusts every school, the logician, z3, and both machines of the schools, so the store opens with 11 contradictions, the NOTs px-71 to px-81. px-82 is no contradiction there, for no school holds px-46, from which px-47 follows. Under the view's file, eight premises are contested, each held by one trusted school and denied by another: px-1, px-5, px-8, px-11, px-23, px-25, px-30, and px-44. The table lists the contradictions of each trust of one school, of two, and of all, with the logician, z3, and both machines trusted. Two schools together can accept what neither holds alone: under the hard determinist and compatibilist schools, px-40 follows from px-14, which the first school's ground holds, and px-38, which the second's holds, and px-64 then concludes px-2 against px-1.
+The view's file trusts every school and the z3 solver, so the store opens with 11 contradictions, the NOTs px-71 to px-81. px-82 is no contradiction there, for no school holds px-46, from which px-47 follows. Under the view's file, eight premises are contested, each held by one trusted school and denied by another: px-1, px-5, px-8, px-11, px-23, px-25, px-30, and px-44. The table lists the contradictions of each trust of one school, of two, and of all, with the z3 solver trusted. Two schools together can accept what neither holds alone: under the hard determinist and compatibilist schools, px-40 follows from px-14, which the first school's ground holds, and px-38, which the second's holds, and px-64 then concludes px-2 against px-1.
 
 | Store | Schools trusted | Contradictions |
 |---|---|---|
@@ -222,7 +222,7 @@ Its arguments are the transplant argument, px-18, from px-4 and px-5 to px-6; th
 
 ## Building the stores
 
-`examples/make` builds each text with the store's view file beside it. A line `key NAME` of a text makes a key of the store's own in the store's folder `keys`, and a line `run` or `name` then takes the key by its NAME. The schools' log has 208 actions: a `claim` for each of its 82 claims, 35 signs of the z3 solver under the logician's key, and 91 signs of the five schools. The second text's has 63: 26 claims, 9 signs of the z3 solver, and 28 signs of its three schools. No step asks a model. The view's file names each machine and each key, so the trust row and the terrain name every school, and trusts each, with z3 and both machines of the schools, which it also assigns.
+`examples/make` builds each text with the store's view file beside it. A line `key NAME` of a text makes a key of the store's own in the store's folder, under `.praxis/keys/`, and a line `sign` or `name` then takes the key by its NAME. The schools' log has 208 actions: one that writes each of its 82 claims, 35 signs of the z3 solver, and 91 signs of the five schools. The second text's has 63: 26 that write its claims, 9 signs of the z3 solver, and 28 signs of its three schools. No step asks a model. The view's file names each school's key and the z3 solver's key, so the trust row and the terrain name every school, and trusts each, and it assigns the z3 solver.
 
 ## In the web interface
 

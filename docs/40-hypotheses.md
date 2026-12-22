@@ -37,18 +37,18 @@ A rectangle is a statement and a rounded box a claim with premises, as in [the d
 
 27 items of evidence then arrive from ten sources, one at a time, in the order in which the investigation received them, so the position in the log is the investigation's clock. Each source is a machine of `examples/hypotheses/machines/` that proves the statements that the source reported, each by its whole text, and no other statement, as the Sudoku's `printed` proves its printed cells. `board`, the investigation board, proves the two rules and the twenty facts. No machine proves a hypothesis or a denial: a denial is accepted only as the conclusion of a refutation, and a hypothesis only as the conclusion of an elimination.
 
-| Source | Machine | Signed by | Items |
-|---|---|---|---|
-| The captain, a witness in the cockpit | `captain` | the field investigator | 2 |
-| The maintenance records, the airline's logs | `maintenance` | the lead investigator | 3 |
-| The airline's quick-access recorder, read out on the day with the airline's scales | `quick-recorder` | the lead investigator | 2 |
-| A witness under the climb, on the ground | `ground-witness` | the field investigator | 1 |
-| The tower's camera, whose footage shows no flame | `tower-camera` | the field investigator | 1, and a `sign` of exit 1 on the witness's item |
-| The weather office | `weather-office` | the lead investigator | 2 |
-| The cockpit voice recorder | `voice-recorder` | the lead investigator | 2 |
-| The flight data recorder, read out at the laboratory with its maker's scales | `flight-recorder` | the lead investigator | 6 |
-| The fuel laboratory | `fuel-lab` | the field investigator | 3 |
-| The engine maker, the vendor that tore the engine down and read its control | `engine-maker` | the lead investigator | 5 |
+| Source | Machine | Items |
+|---|---|---|
+| The captain, a witness in the cockpit | `captain` | 2 |
+| The maintenance records, the airline's logs | `maintenance` | 3 |
+| The airline's quick-access recorder, read out on the day with the airline's scales | `quick-recorder` | 2 |
+| A witness under the climb, on the ground | `ground-witness` | 1 |
+| The tower's camera, whose footage shows no flame | `tower-camera` | 1, and a `sign` of exit 1 on the witness's item |
+| The weather office | `weather-office` | 2 |
+| The cockpit voice recorder | `voice-recorder` | 2 |
+| The flight data recorder, read out at the laboratory with its maker's scales | `flight-recorder` | 6 |
+| The fuel laboratory | `fuel-lab` | 3 |
+| The engine maker, the vendor that tore the engine down and read its control | `engine-maker` | 5 |
 
 The items, in the order of the log, and the hypotheses that z3 finds each contradicts:
 
@@ -132,7 +132,7 @@ z3 finds no case in which the item, the fact, and the rule hold and hypothesis 4
 4. For each two items about one quantity, the same member of `observed-1`, unless a NOT holds both, it asks z3 whether both can be true, and writes the NOT where they cannot.
 5. It prints the id of each claim that it wrote. Where z3 answers sat it writes nothing, and where z3 answers unknown, or where a hypothesis's own facts refute it with no item, it stops with an error.
 
-The text writes no claim with premises: after each item and its source's `sign`, the line `strategy refute smt-decides key` runs the strategy, has `smt-decides` prove each claim that it prints, and runs it again until it prints nothing. The cut that an item makes therefore enters the log right after the item, and the timeline plays the investigation in the order in which it learned. The store holds 83 claims, of which the strategy wrote 24, and 157 actions.
+The text writes no claim with premises: after each item and its source's `sign`, the line `strategy refute smt-decides` runs the strategy, has `smt-decides` prove each claim that it prints, and runs it again until it prints nothing. The cut that an item makes therefore enters the log right after the item, and the timeline plays the investigation in the order in which it learned. The store holds 83 claims, of which the strategy wrote 24, and 157 actions.
 
 ## What the view's file accepts
 
@@ -147,7 +147,7 @@ The text writes no claim with premises: after each item and its source's `sign`,
 
 ## The second investigation
 
-[`examples/hypotheses-2/claims`](../examples/hypotheses-2/claims) is a smaller investigation in the same vocabulary, of no real service: an online shop's checkout service failed 31 percent of its requests for forty minutes. The incident review, `machines/review`, states four hypotheses, a broken deploy, the database running out of connections, a failed payment provider, and an expired certificate, with three facts each. Ten items arrive from five sources: the service's metrics, the deploy log, the on-call engineer, whose items the responder signs, the payment provider, and the load balancer's log. Eight of the items refute the deploy, the payment provider, and the certificate, two refute nothing, and the database's connections alone stand at the end. The store holds 45 claims and 82 actions, and the view `elimination` draws it unchanged, since it reads the vocabulary and not the store's name.
+[`examples/hypotheses-2/claims`](../examples/hypotheses-2/claims) is a smaller investigation in the same vocabulary, of no real service: an online shop's checkout service failed 31 percent of its requests for forty minutes. The incident review, `machines/review`, states four hypotheses, a broken deploy, the database running out of connections, a failed payment provider, and an expired certificate, with three facts each. Ten items arrive from five sources: the service's metrics, the deploy log, the on-call engineer, the payment provider, and the load balancer's log. Eight of the items refute the deploy, the payment provider, and the certificate, two refute nothing, and the database's connections alone stand at the end. The store holds 45 claims and 82 actions, and the view `elimination` draws it unchanged, since it reads the vocabulary and not the store's name.
 
 ## The view
 
