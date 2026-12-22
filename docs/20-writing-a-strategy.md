@@ -68,5 +68,5 @@ Praxis's own five skills are in this repository's [`skills/`](../skills). An ins
 | `praxis-write` | The loop of claiming: work backward from the person's claim to premises a machine can prove, and correct a claim | Claims, claims with premises, goals | `(match …)`, what implies a claim, `work-left` |
 | `praxis-ingest` | [Ingest a document](09-ingest.md), [pair each proposition with the store](14-joining.md), and [search](16-search.md) | The document's bytes, its propositions, three claims a pair, the search's NOTs, goals in `what-if` | `contradiction`, `contested`, `praxis diff --with what-if` |
 | `praxis-work` | Trust the starter machines, assign them, and run the work | The `sign` of each run | `work-left`, the claims that wait for the person |
-| `praxis-what-if` | [Read a claim under a what-if](17-what-if.md) in a named view of its own | The what-if machine's `sign`, goals in `what-if` | `praxis diff --with what-if` |
+| `praxis-what-if` | [Read a claim under a what-if](17-what-if.md) in a named view of its own | The what-if key's `sign`, goals in `what-if` | `praxis diff --with what-if` |
 | `praxis-read` | Answer from the store | None | Any query |

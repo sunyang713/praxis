@@ -75,24 +75,24 @@ Setting a premise aside has these consequences:
 
 ## A denial
 
-A statement c that is false in the world takes the form that SPEC gives: an agent writes "not c", a machine that examines the world proves "not c", and the NOT of c and "not c" holds by what the two statements say. Write the denial and the NOT, prove the denial with your own machine, which asks you, and prove the NOT with a machine that reads statements:
+A statement c that is false in the world takes the form that SPEC gives: an agent writes "not c", a machine that examines the world proves "not c", and the NOT of c and "not c" holds by what the two statements say. Write the denial and the NOT, sign exit 0 on the denial with your own key, which states your judgement that the denial is true, and prove the NOT with a machine that reads statements:
 
 ```sh
 praxis claim "<the denial of c, standing alone>"
 praxis claim --premise <c> --premise <the denial>
-praxis work <the denial> -- me
+praxis sign <the denial> 0
 praxis work <the NOT> -- $PREFIX/libexec/praxis/entails
 praxis query contradiction
 praxis view aside <c>
 ```
 
-Once your machine proves the denial and `entails` proves the NOT, c and the denial are in a contradiction in every named view that accepts both and trusts your key and both machines. `praxis view aside <c>` then ends the contradiction in your own named view. The denial and the NOT stay in the store, so another agent that trusts your key reads the same contradiction and makes its own choice. [Doing the work](07-working.md#proving-a-claim-yourself) describes your own machine.
+Once your `sign` accepts the denial and `entails` proves the NOT, c and the denial are in a contradiction in every named view that accepts c and trusts your key, your key's id as a machine, and `entails`. `praxis view aside <c>` then ends the contradiction in your own named view. The denial and the NOT stay in the store, so another agent that trusts your key reads the same contradiction and makes its own choice. [Doing the work](07-working.md#your-own-judgement) describes the `sign` of your own judgement.
 
 ## Doubt
 
-To mark a claim as doubted for every agent that trusts your key, without setting it aside, run a second machine on the claim, such as your own machine, and sign exit 1 on it: answer `no` when `praxis work <c> -- me` asks.
+To mark a claim as doubted for every agent that trusts your key, without setting it aside, sign exit 1 on it with your own key: `praxis sign <c> 1` states your judgement that the claim is not proved.
 
-The claim is then contested in the view of each agent that trusts both machines and both keys, and a contested claim is still accepted. An agent that reads the accepted claims without the contested ones runs the query that SPEC gives for them:
+The claim is then contested in the view of each agent that counts both the `sign` that accepted the claim and yours, and a contested claim is still accepted. An agent that reads the accepted claims without the contested ones runs the query that SPEC gives for them:
 
 ```sh
 praxis query '(accepted (minus * contested))'

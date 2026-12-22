@@ -51,7 +51,7 @@ Each `praxis` command writes actions to the store's log, changes your named view
 | `cat > sum` and `chmod +x sum` | The file `sum`, outside any store | A machine: `cat` writes the script, and `chmod +x` makes the script executable |
 | `praxis claim --store . "2 + 2 = 4"` | A `claim` action | The store `.praxis/` in the directory, and the claim px-1, the store's number for the claim; every later command finds this store the way git finds `.git` |
 | `praxis claim`, twice more | Two `claim` actions | px-2 and px-3 |
-| `praxis view trust sum` | The named view `default`, in `.praxis/views/` | You trust `sum`, your key, and your own machine, the machine that asks you, in `default` |
+| `praxis view trust sum` | The named view `default`, in `.praxis/views/` | You trust `sum` and your key in `default`, and your key's id as a machine, which a `sign` of your own judgement names |
 | `praxis view goal px-1 px-2 px-3` | The named view `default` | The three claims are your goals, the claims that you want accepted |
 | `praxis view assign sum` | The named view `default`, and the machine's bytes under `.praxis/machines/` | `sum` is your assigned machine: the one machine that `praxis work` runs |
 | `praxis work` | Three `sign` actions, and a lock file for each run in `.praxis/lease/` | `sum` proves px-1, does not prove px-2, and declines px-3 with exit 77 |
@@ -72,7 +72,7 @@ statement 9
 
 `praxis work` runs each assigned machine once on each claim that your goals need and that you do not set aside. After the work, `sum` has a `sign` on each of the three claims under your key, so `praxis query work-left` lists nothing, and `praxis work` run again runs nothing. A claim that no machine proved needs a change that the work cannot make, such as a division into premises, or a different claim.
 
-To prove a claim yourself, run `praxis work px-3 -- me` in a terminal: your own machine shows the claim and takes `y` or `n`, and `praxis work` signs the exit.
+To state your own judgement of a claim, run `praxis sign px-3 0` where you judge the claim true, or `praxis sign px-3 1` where you judge it not proved: the command signs that exit on the claim with your key and runs no machine.
 
 ## The store in the terminal
 

@@ -27,11 +27,11 @@ The MCP server's tool `query` reads the store. `query {q}` takes a query, and `q
 
 ## Why a claim is accepted
 
-Trace a claim down: `query {id}` shows the claims that imply the claim, and each of those names its premises. Trace each premise in turn until each branch ends at a claim that a machine proved. Report that path to the person with the machine at each end, such as "px-12 is accepted because px-9 and px-10 imply it, and `entails` proved that they do; the person proved px-9, and the commit's machine proved px-10."
+Trace a claim down: `query {id}` shows the claims that imply the claim, and each of those names its premises. Trace each premise in turn until each branch ends at a claim that a machine proved. Report that path to the person with the machine at each end, such as "px-12 is accepted because px-9 and px-10 imply it, and `entails` proved that they do; the person's key signed px-9 as true, and the commit's machine proved px-10."
 
 ## A what-if
 
-A named view that trusts the what-if machine reads each claim that the what-if machine ran on as accepted. `query {q, view: "what-if"}` reads in that named view, and in a shell, `praxis diff --with what-if` prints each claim that the what-if makes worse, with its cause. Tell the person that a claim accepted only in the named view `what-if` is accepted under the what-if and not accepted in the person's own named view.
+The named view `what-if` trusts the what-if key, a key kept for a what-if, and reads each claim on which the what-if key signed exit 0 as accepted. `query {q, view: "what-if"}` reads in that named view, and in a shell, `praxis diff --with what-if` prints each claim that the what-if makes worse, with its cause. Tell the person that a claim accepted only in the named view `what-if` is accepted under the what-if and not accepted in the person's own named view.
 
 ## Answering
 

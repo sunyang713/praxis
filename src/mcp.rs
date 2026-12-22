@@ -1,5 +1,5 @@
-use crate::{Ended, Person, Trusted, labels};
-use praxis_core::{Claim, Exit, Store, Term, Type, View, claim, last, open, query, sign};
+use crate::{Person, Trusted, labels};
+use praxis_core::{Claim, Exit, Store, Term, Type, View, claim, last, open, query};
 use serde::Deserialize;
 use serde_json::error::Category;
 use serde_json::{Value, json};
@@ -74,19 +74,11 @@ pub struct Work {
 }
 
 #[derive(Clone, Debug)]
-pub enum Asking {
-    Trust {
-        question: Value,
-        call: Value,
-        view: String,
-        after: Trusted,
-    },
-    Work {
-        question: Value,
-        call: Value,
-        work: Work,
-        claim: String,
-    },
+pub struct Asking {
+    question: Value,
+    call: Value,
+    view: String,
+    after: Trusted,
 }
 
 #[derive(Clone, Debug)]
@@ -119,7 +111,7 @@ const CHANGE: &str = "pass any of `trust` and `distrust`, each a list of machine
 
 const WORKING: &str = "pass any of `q`, a list of queries whose answers together are the claims \
                        worked, the claims that the goals need when omitted; `machines`, a list \
-                       of machines, each a file's path, the 64 digits of a hash, or `me`, the \
+                       of machines, each a file's path or the 64 digits of a hash, the \
                        assigned machines when omitted; and at most one `view`, the session's \
                        named view when omitted";
 
@@ -145,7 +137,7 @@ fn header(read: &View, session: &Session) -> String {
         session
             .person
             .as_ref()
-            .map_or_else(Clone::clone, |me| format!("your machine is {}", me.id))
+            .map_or_else(Clone::clone, |me| format!("your key is {}", me.key))
     )
 }
 
@@ -374,9 +366,7 @@ pub fn mutate(
             (false, true, Some(machines)) => {
                 let added = machines
                     .iter()
-                    .map(|text| {
-                        crate::identified(&session.dir, &session.person, text, &session.start)
-                    })
+                    .map(|text| crate::identified(&session.dir, text, &session.start))
                     .collect::<Result<BTreeSet<String>, String>>()?;
                 let chosen = crate::joined(
                     &choices()?,
@@ -500,11 +490,11 @@ fn failure(id: &Value, code: i64, message: &str) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
 }
 
-const QUERY: &str = "A query: an s-expression whose value is a sequence of claims and machines, read from the store as it is, in this session's named view. The reply's first line names the store's last action, the named view, and the hash of your machine, the machine that asks the person; then one line per member, in creation order unless sorted: a claim as px-N, [how it reads], and its statement's first line, or for a claim with premises `{premises} ⇒ conclusion` or `{premises}, no conclusion` (a NOT); a machine as its hash.\n\nquery = S | (sort created S) | (sort (topo R) S)\nset = * | px-N | id | \"px-N\" | \"id\" | name | (union S S) | (intersect S ...) | (minus S S) | (image R S) | (accepted S) | (match \"text\")\nrelation = name | (converse R) | (closure R) | (union R R) | (intersect R ...) | (minus R R)\n\n`*` is every claim. px-N or a claim's 64-digit id, bare or quoted, is that claim. (accepted S) is the claims accepted with every claim outside S also set aside: each claim with an accept, a `sign` of exit 0 whose machine and key the named view trusts, and each conclusion of an accepted claim whose premises are all accepted. Relations: premise, conclusion, each claim to claim; accept, reject, decline, each claim to machine, for a `sign` that counts of exit 0, 1, or 77. (image R S) is one step of R from S; (closure R) is R one or more times; (match \"t\") is the claims whose id, px-N, or statement contains t, ignoring case. A sort is outermost.\n\nNamed sets: accepted; aside, the claims that the named view sets aside; goals, the claims that the named view wants accepted; needed, the goals with every claim that concludes one of them, that claim's premises, and so on down; work-left, the needed claims that the named view does not set aside and that an assigned machine of the named view still has to run on, a machine with no `sign` on the claim that counts or that the session's key signed; contested, the claims with an accept and a reject; contradiction, the premises of an accepted NOT whose premises are all accepted.\n\nNot accepted: (minus * accepted). Premises of x: (image premise x). The claims that conclude x: (image (converse conclusion) x). The machines that accepted x: (image accept x). The machines that declined x, which do not check a claim of its form: (image decline x).";
+const QUERY: &str = "A query: an s-expression whose value is a sequence of claims and machines, read from the store as it is, in this session's named view. The reply's first line names the store's last action, the named view, and the session's key; then one line per member, in creation order unless sorted: a claim as px-N, [how it reads], and its statement's first line, or for a claim with premises `{premises} ⇒ conclusion` or `{premises}, no conclusion` (a NOT); a machine as its hash.\n\nquery = S | (sort created S) | (sort (topo R) S)\nset = * | px-N | id | \"px-N\" | \"id\" | name | (union S S) | (intersect S ...) | (minus S S) | (image R S) | (accepted S) | (match \"text\")\nrelation = name | (converse R) | (closure R) | (union R R) | (intersect R ...) | (minus R R)\n\n`*` is every claim. px-N or a claim's 64-digit id, bare or quoted, is that claim. (accepted S) is the claims accepted with every claim outside S also set aside: each claim with an accept, a `sign` of exit 0 whose machine and key the named view trusts, and each conclusion of an accepted claim whose premises are all accepted. Relations: premise, conclusion, each claim to claim; accept, reject, decline, each claim to machine, for a `sign` that counts of exit 0, 1, or 77. (image R S) is one step of R from S; (closure R) is R one or more times; (match \"t\") is the claims whose id, px-N, or statement contains t, ignoring case. A sort is outermost.\n\nNamed sets: accepted; aside, the claims that the named view sets aside; goals, the claims that the named view wants accepted; needed, the goals with every claim that concludes one of them, that claim's premises, and so on down; work-left, the needed claims that the named view does not set aside and that an assigned machine of the named view still has to run on, a machine with no `sign` on the claim that counts or that the session's key signed; contested, the claims with an accept and a reject; contradiction, the premises of an accepted NOT whose premises are all accepted.\n\nNot accepted: (minus * accepted). Premises of x: (image premise x). The claims that conclude x: (image (converse conclusion) x). The machines that accepted x: (image accept x). The machines that declined x, which do not check a claim of its form: (image decline x).";
 
-const MUTATE: &str = "Writes a claim to the Praxis log, or changes the goals or the assigned machines of this session's named view. Each call is one write, chosen by the fields passed. The log only grows, so a correction is a new claim, and the person sets the old claim aside through the tool `trust`. Every claim you write is signed with the session's key, and the log checks the signature. Name a claim by its px-N or its id.\n- {statement}: a claim that states those words. A statement names everything that it refers to, states one proposition, and names each time and each version that its truth depends on.\n- {premises, conclusion}: a claim that its premises imply its conclusion: in every case in which the premises are all true, the conclusion is true. Each premise and the conclusion is a statement: write {a} ⇒ ({b} ⇒ c) as {a, b} ⇒ c, and write a fact that links the premises to the conclusion as one more premise.\n- {premises}: a NOT, the claim that its premises are not all true.\n- {goals, drop}: adds the claims of `goals` to the named view's goals, the claims that the person wants accepted, and removes the claims of `drop`. The loop of work runs the assigned machines on the claims that the goals need.\n- {assign}: adds machines to the named view's assigned machines, the machines that the loop of work runs on each claim that the goals need, each named by a file's path, by the 64 digits of its hash, or as `me`, the person's own machine. Assigning a machine does not trust it: the tool `trust` asks the person to. A named view with no assigned machine has no work left.\nA write accepts no claim: a claim is accepted in a named view when a machine that the named view trusts proves it under a key that the named view trusts, or when it is derived from accepted claims. The tool `work` runs machines on claims, as `praxis work` does in a shell. The tool `trust` asks the person to change what a named view trusts and sets aside. The reply lists each claim that the write made or touched, with how the claim reads, and under each claim that is not accepted, what the claim waits for.\nWriting a claim already in the store returns that claim, since the same statement, premises, and conclusion are the same claim.";
+const MUTATE: &str = "Writes a claim to the Praxis log, or changes the goals or the assigned machines of this session's named view. Each call is one write, chosen by the fields passed. The log only grows, so a correction is a new claim, and the person sets the old claim aside through the tool `trust`. Every claim you write is signed with the session's key, and the log checks the signature. Name a claim by its px-N or its id.\n- {statement}: a claim that states those words. A statement names everything that it refers to, states one proposition, and names each time and each version that its truth depends on.\n- {premises, conclusion}: a claim that its premises imply its conclusion: in every case in which the premises are all true, the conclusion is true. Each premise and the conclusion is a statement: write {a} ⇒ ({b} ⇒ c) as {a, b} ⇒ c, and write a fact that links the premises to the conclusion as one more premise.\n- {premises}: a NOT, the claim that its premises are not all true.\n- {goals, drop}: adds the claims of `goals` to the named view's goals, the claims that the person wants accepted, and removes the claims of `drop`. The loop of work runs the assigned machines on the claims that the goals need.\n- {assign}: adds machines to the named view's assigned machines, the machines that the loop of work runs on each claim that the goals need, each named by a file's path or by the 64 digits of its hash. Assigning a machine does not trust it: the tool `trust` asks the person to. A named view with no assigned machine has no work left.\nA write accepts no claim: a claim is accepted in a named view when a machine that the named view trusts proves it under a key that the named view trusts, or when it is derived from accepted claims. The tool `work` runs machines on claims, as `praxis work` does in a shell. The tool `trust` asks the person to change what a named view trusts and sets aside. The reply lists each claim that the write made or touched, with how the claim reads, and under each claim that is not accepted, what the claim waits for.\nWriting a claim already in the store returns that claim, since the same statement, premises, and conclusion are the same claim.";
 
-const WORK: &str = "Runs the loop of work, as `praxis work` does in a shell. The claims worked are the answers of the queries of `q` together, or the claims that the goals of the named view need when `q` is omitted. The machines are those of `machines`, or the assigned machines of the named view when `machines` is omitted. For each claim worked that the named view does not set aside, and each machine that has no `sign` on the claim that counts in the named view or that the session's key signed, the tool runs the machine on the claim and writes a `sign` of its exit, 0, 1, or 77, under the session's key. A run that fails writes nothing and does not run again in the same call. The tool then reads the store again, and ends when no run is left. A claim that is accepted is still worked, so each machine runs on it once. A machine named in `machines` need not be assigned or trusted, and the line of a run whose `sign` does not count in the named view says so. For the machine `me`, the person's own machine, the client asks the person about the claim: an accept signs exit 0, and a decline signs exit 1. A dismissed question, or a client that cannot ask, signs nothing, and the reply names the command `praxis work <claim> -- me` for the person to run in a terminal. The reply has one line for each run, with the run's trace under it, or `nothing to work`.";
+const WORK: &str = "Runs the loop of work, as `praxis work` does in a shell. The claims worked are the answers of the queries of `q` together, or the claims that the goals of the named view need when `q` is omitted. The machines are those of `machines`, or the assigned machines of the named view when `machines` is omitted. For each claim worked that the named view does not set aside, and each machine that has no `sign` on the claim that counts in the named view or that the session's key signed, the tool runs the machine on the claim and writes a `sign` of its exit, 0, 1, or 77, under the session's key. A run that fails writes nothing and does not run again in the same call. The tool then reads the store again, and ends when no run is left. A claim that is accepted is still worked, so each machine runs on it once. A machine named in `machines` need not be assigned or trusted, and the line of a run whose `sign` does not count in the named view says so. The tool states no judgement of the person: the person signs exit 0 or exit 1 on a claim with `praxis sign <claim> <0|1>` in a terminal. The reply has one line for each run, with the run's trace under it, or `nothing to work`.";
 
 #[derive(Clone, Copy)]
 enum Outcome {
@@ -516,7 +506,7 @@ fn content(text: &str, outcome: Outcome) -> Value {
     json!({"content": [{"type": "text", "text": text}], "isError": matches!(outcome, Outcome::Failed)})
 }
 
-const INSTRUCTIONS: &str = "Praxis is the language of knowledge and work. Its graph is made of claims. A claim is a proposition and a task at once: a claim that is not accepted is work to do. A machine runs on a claim and proves it or does not, and an agent signs the run's exit with its key into the store's log. An agent's view is a function of the log and of the agent's choices: the machines and the keys that the agent trusts, and the claims that the agent sets aside.\n\nYou are an agent here, working for a person, and your actions are signed with the person's SSH key unless `praxis mcp --key` named another key. Your writing accepts nothing: a claim you write is accepted in an agent's view only when a machine that the agent trusts proves it under a key that the agent trusts, or when it is derived from accepted claims. A wrong proposal is a claim that stays not accepted.\n\n`query` reads what is accepted, what is not yet accepted, what is contested, what is in a contradiction, and the work left for the goals. `mutate` writes a statement, a claim with premises, or a NOT, and changes the goals and the assigned machines of a named view. `work` runs machines on claims and signs each exit, as `praxis work` does in a shell, and asks the person in the client's dialog for the person's own machine. `trust` asks the person whether to change the machines and the keys that a named view trusts and the claims that it sets aside.";
+const INSTRUCTIONS: &str = "Praxis is the language of knowledge and work. Its graph is made of claims. A claim is a proposition and a task at once: a claim that is not accepted is work to do. A machine runs on a claim and proves it or does not, and an agent signs the run's exit with its key into the store's log. An agent's view is a function of the log and of the agent's choices: the machines and the keys that the agent trusts, and the claims that the agent sets aside.\n\nYou are an agent here, working for a person, and your actions are signed with the person's SSH key unless `praxis mcp --key` named another key. Your writing accepts nothing: a claim you write is accepted in an agent's view only when a machine that the agent trusts proves it under a key that the agent trusts, or when it is derived from accepted claims. A wrong proposal is a claim that stays not accepted.\n\n`query` reads what is accepted, what is not yet accepted, what is contested, what is in a contradiction, and the work left for the goals. `mutate` writes a statement, a claim with premises, or a NOT, and changes the goals and the assigned machines of a named view. `work` runs machines on claims and signs each exit, as `praxis work` does in a shell. `trust` asks the person whether to change the machines and the keys that a named view trusts and the claims that it sets aside.";
 
 const TRUST: &str = "Asks the person whether to change what a named view trusts and sets aside: the machines and the keys that it trusts, and the claims that it sets aside. The client shows the person the question, or answers it by a hook that the person set up, and the named view changes only on an accept. Trust and the claims set aside decide which claims read as accepted in a named view, so they are the person's to change. A claim set aside is not accepted in the named view, whatever machine proved it, and neither is a statement derived only through it; a correction is a new claim and the setting aside of the old one. The reply says whether the person accepted, and lists the named view's lines after the answer. Where the client cannot put a question to the person, the named view stays as it is and the reply names the `praxis` commands for the person to run.";
 
@@ -620,7 +610,7 @@ fn changing(store: &Store, session: Session, call: &Value, asked: Change) -> (Se
             let question = json!(format!("praxis-trust-{call}"));
             (
                 Session {
-                    asking: Some(Asking::Trust {
+                    asking: Some(Asking {
                         question: question.clone(),
                         call: call.clone(),
                         view: view.clone(),
@@ -645,34 +635,8 @@ fn changing(store: &Store, session: Session, call: &Value, asked: Change) -> (Se
     }
 }
 
-fn shown(read: &View, claim: &str) -> String {
-    let statement = |id: &String| {
-        read.claims.get(id).map_or_else(String::new, |entry| {
-            String::from_utf8_lossy(&entry.statement).into_owned()
-        })
-    };
-    read.claims.get(claim).map_or_else(String::new, |entry| {
-        if entry.premises.is_empty() {
-            format!("{}\n", String::from_utf8_lossy(&entry.statement))
-        } else {
-            entry
-                .premises
-                .iter()
-                .map(|premise| format!("premise: {}\n", statement(premise)))
-                .chain(
-                    entry
-                        .conclusion
-                        .iter()
-                        .map(|conclusion| format!("conclusion: {}\n", statement(conclusion))),
-                )
-                .collect()
-        }
-    })
-}
-
 enum Next {
     Ran(Work),
-    Ask(Work, String, String),
     Done(Work),
 }
 
@@ -687,134 +651,51 @@ fn step(store: &mut Store, session: &Session, work: Work) -> Result<Next, Failur
             claim,
             machine,
         }) => {
-            let label = crate::label(&read, &claim);
-            let run = format!("{label} {}", crate::abbrev(&machine));
-            match (machine == me.id, session.asks) {
-                (true, Asks::Person) => Ok(Next::Ask(
-                    work,
-                    claim.clone(),
-                    format!(
-                        "Praxis asks you whether the claim {label} is true:\n\n{}\nAccept for yes, \
-                         or decline for no. A dismissed question signs nothing.",
-                        shown(&read, &claim)
-                    ),
-                )),
-                (true, Asks::Nobody) => Ok(Next::Ran(Work {
-                    lines: work
-                        .lines
-                        .iter()
-                        .cloned()
-                        .chain([format!(
-                            "{run}: no sign: this client cannot put a question to the person. \
-                             The person runs `praxis work {label} -- me` in a terminal"
-                        )])
-                        .collect(),
-                    skipped: work
-                        .skipped
-                        .iter()
-                        .cloned()
-                        .chain([(claim, machine)])
-                        .collect(),
-                    ..work
-                })),
-                (false, _) => {
-                    let file = work
-                        .machines
-                        .iter()
-                        .find(|(hash, _)| *hash == machine)
-                        .map(|(_, file)| file.clone())
-                        .ok_or_else(|| format!("no file of the machine {machine}"))?;
-                    let (ended, trace) = crate::ran(
-                        store,
-                        &read,
-                        &claim,
-                        (&machine, &file),
-                        &crate::Agent {
-                            me: &me,
-                            terminal: None,
-                        },
-                    )?;
-                    let traced = match String::from_utf8_lossy(&trace).trim_end() {
-                        "" => None,
-                        text => Some(format!("trace of {run}:\n{text}")),
-                    };
-                    Ok(Next::Ran(Work {
-                        lines: work
-                            .lines
-                            .iter()
-                            .cloned()
-                            .chain([format!(
-                                "{run}: {}",
-                                crate::said(&read, &work.view, &machine, &me.key, ended)
-                            )])
-                            .chain(traced)
-                            .collect(),
-                        skipped: work
-                            .skipped
-                            .iter()
-                            .cloned()
-                            .chain([(claim, machine)])
-                            .collect(),
-                        ..work
-                    }))
-                }
-            }
+            let run = format!("{} {}", crate::label(&read, &claim), crate::abbrev(&machine));
+            let file = work
+                .machines
+                .iter()
+                .find(|(hash, _)| *hash == machine)
+                .map(|(_, file)| file.clone())
+                .ok_or_else(|| format!("no file of the machine {machine}"))?;
+            let (ended, trace) = crate::ran(
+                store,
+                &read,
+                &claim,
+                (&machine, &file),
+                &crate::Agent {
+                    me: &me,
+                    terminal: None,
+                },
+            )?;
+            let traced = match String::from_utf8_lossy(&trace).trim_end() {
+                "" => None,
+                text => Some(format!("trace of {run}:\n{text}")),
+            };
+            Ok(Next::Ran(Work {
+                lines: work
+                    .lines
+                    .iter()
+                    .cloned()
+                    .chain([format!(
+                        "{run}: {}",
+                        crate::said(&read, &work.view, &machine, &me.key, ended)
+                    )])
+                    .chain(traced)
+                    .collect(),
+                skipped: work
+                    .skipped
+                    .iter()
+                    .cloned()
+                    .chain([(claim, machine)])
+                    .collect(),
+                ..work
+            }))
         }
     }
 }
 
-fn proceed(store: &mut Store, session: Session, call: &Value, work: Work) -> (Session, Sent) {
-    let ended = match std::iter::repeat(()).try_fold(work, |work, ()| {
-        match step(store, &session, work) {
-            Ok(Next::Ran(work)) => ControlFlow::Continue(work),
-            other => ControlFlow::Break(other),
-        }
-    }) {
-        ControlFlow::Break(other) => other,
-        ControlFlow::Continue(work) => Ok(Next::Done(work)),
-    };
-    match ended {
-        Err(e) => (
-            session,
-            Sent::Reply(Ok(content(&e.to_string(), Outcome::Failed))),
-        ),
-        Ok(Next::Done(work) | Next::Ran(work)) => (
-            session,
-            Sent::Reply(Ok(content(
-                &match work.lines.as_slice() {
-                    [] => "nothing to work".to_owned(),
-                    lines => lines.join("\n"),
-                },
-                Outcome::Done,
-            ))),
-        ),
-        Ok(Next::Ask(work, claim, message)) => {
-            let question = json!(format!("praxis-work-{call}-{}", work.skipped.len()));
-            (
-                Session {
-                    asking: Some(Asking::Work {
-                        question: question.clone(),
-                        call: call.clone(),
-                        work,
-                        claim,
-                    }),
-                    ..session
-                },
-                Sent::Ask(json!({
-                    "jsonrpc": "2.0",
-                    "id": question,
-                    "method": "elicitation/create",
-                    "params": {
-                        "message": message,
-                        "requestedSchema": {"type": "object", "properties": {}}
-                    }
-                })),
-            )
-        }
-    }
-}
-
-fn working(store: &mut Store, session: Session, call: &Value, asked: Working) -> (Session, Sent) {
+fn working(store: &mut Store, session: Session, asked: Working) -> (Session, Sent) {
     let view = asked.view.clone().unwrap_or_else(|| session.view.clone());
     let planned = (|| -> Result<Work, Failure> {
         let queries = asked
@@ -825,12 +706,11 @@ fn working(store: &mut Store, session: Session, call: &Value, asked: Working) ->
         let machines = match asked.machines.as_slice() {
             [] => crate::assigned(
                 &session.dir,
-                &session.person,
                 &crate::trusted(&session.dir, &view, &session.person)?,
             )?,
             named => named
                 .iter()
-                .map(|text| crate::machine(&session.dir, &session.person, text, &session.start))
+                .map(|text| crate::machine(&session.dir, text, &session.start))
                 .collect::<Result<Vec<_>, String>>()?,
         };
         Ok(Work {
@@ -841,60 +721,26 @@ fn working(store: &mut Store, session: Session, call: &Value, asked: Working) ->
             lines: Vec::new(),
         })
     })();
-    match planned {
-        Err(e) => (
-            session,
-            Sent::Reply(Ok(content(&e.to_string(), Outcome::Failed))),
-        ),
-        Ok(work) => proceed(store, session, call, work),
-    }
-}
-
-fn answered(
-    store: &mut Store,
-    session: &Session,
-    work: Work,
-    claim: &str,
-    action: Option<&str>,
-) -> Result<Work, Failure> {
-    let me = session.person.clone().map_err(Failure::from)?;
-    let read = crate::read(
-        store,
-        &last(store)?,
-        &crate::trusted(&session.dir, &work.view, &session.person)?,
-        Some(&me.key),
-    )?;
-    let label = crate::label(&read, claim);
-    let exit = match action {
-        Some("accept") => Some(Exit::Proved),
-        Some("decline") => Some(Exit::NotProved),
-        Some(_) | None => None,
+    let ended = match planned {
+        Ok(work) => match std::iter::repeat(()).try_fold(work, |work, ()| {
+            match step(store, &session, work) {
+                Ok(Next::Ran(work)) => ControlFlow::Continue(work),
+                other => ControlFlow::Break(other),
+            }
+        }) {
+            ControlFlow::Break(other) => other,
+            ControlFlow::Continue(work) => Ok(Next::Done(work)),
+        },
+        Err(e) => Err(e),
     };
-    let said = match exit {
-        Some(exit) => {
-            crate::by(&me, |by| sign(store, claim, &me.id, exit, by))?;
-            crate::said(&read, &work.view, &me.id, &me.key, Ended::Signed(exit))
-        }
-        None => format!(
-            "no sign: the person dismissed the question. The person runs `praxis work {label} \
-             -- me` in a terminal"
-        ),
+    let sent = match ended {
+        Ok(Next::Done(work) | Next::Ran(work)) => match work.lines.as_slice() {
+            [] => content("nothing to work", Outcome::Done),
+            lines => content(&lines.join("\n"), Outcome::Done),
+        },
+        Err(e) => content(&e.to_string(), Outcome::Failed),
     };
-    Ok(Work {
-        lines: work
-            .lines
-            .iter()
-            .cloned()
-            .chain([format!("{label} {}: {said}", crate::abbrev(&me.id))])
-            .collect(),
-        skipped: work
-            .skipped
-            .iter()
-            .cloned()
-            .chain([(claim.to_owned(), me.id.clone())])
-            .collect(),
-        ..work
-    })
+    (session, Sent::Reply(Ok(sent)))
 }
 
 pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Option<Value>) {
@@ -915,7 +761,7 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
             )),
         ),
         Some(Ok(Message::Answer { id, result })) => match session.asking.clone() {
-            Some(Asking::Trust {
+            Some(Asking {
                 question,
                 call,
                 view,
@@ -942,35 +788,6 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                         ..session
                     },
                     Some(json!({"jsonrpc": "2.0", "id": call, "result": content(&text, outcome)})),
-                )
-            }
-            Some(Asking::Work {
-                question,
-                call,
-                work,
-                claim,
-            }) if question == id => {
-                let session = Session {
-                    asking: None,
-                    ..session
-                };
-                let (session, sent) =
-                    match answered(store, &session, work, &claim, result["action"].as_str()) {
-                        Ok(work) => proceed(store, session, &call, work),
-                        Err(e) => (
-                            session,
-                            Sent::Reply(Ok(content(&e.to_string(), Outcome::Failed))),
-                        ),
-                    };
-                (
-                    session,
-                    Some(match sent {
-                        Sent::Reply(result) => result.map_or_else(
-                            |(code, message)| failure(&call, code, &message),
-                            |result| json!({"jsonrpc": "2.0", "id": call, "result": result}),
-                        ),
-                        Sent::Ask(question) => question,
-                    }),
                 )
             }
             Some(_) | None => (session, None),
@@ -1032,7 +849,7 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                                     "conclusion": {"type": "string", "description": "The claim that the premises imply. Omit for a NOT."},
                                     "goals": {"type": "array", "items": {"type": "string"}, "description": "The claims to add to the goals of the session's named view."},
                                     "drop": {"type": "array", "items": {"type": "string"}, "description": "The claims to remove from the goals of the session's named view."},
-                                    "assign": {"type": "array", "items": {"type": "string"}, "description": "The machines to add to the assigned machines of the session's named view: each a file's path, the 64 digits of a hash, or `me`, the person's own machine."}
+                                    "assign": {"type": "array", "items": {"type": "string"}, "description": "The machines to add to the assigned machines of the session's named view: each a file's path or the 64 digits of a hash."}
                                 },
                                 "additionalProperties": false
                             },
@@ -1045,7 +862,7 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                                 "type": "object",
                                 "properties": {
                                     "q": {"type": "array", "items": {"type": "string"}, "description": "Queries, in the grammar of the tool `query`: the claims worked are the answers of all of them together. The claims that the goals of the named view need when omitted."},
-                                    "machines": {"type": "array", "items": {"type": "string"}, "description": "The machines to run, each a file's path, the 64 digits of a hash, or `me`, the person's own machine, which asks the person in the client's dialog. The assigned machines of the named view when omitted."},
+                                    "machines": {"type": "array", "items": {"type": "string"}, "description": "The machines to run, each a file's path or the 64 digits of a hash. The assigned machines of the named view when omitted."},
                                     "view": {"type": "string", "description": "The named view whose trust, claims set aside, goals, and assigned machines the loop reads. The session's named view when omitted."}
                                 },
                                 "additionalProperties": false
@@ -1074,7 +891,7 @@ pub fn respond(store: &mut Store, session: Session, line: &str) -> (Session, Opt
                     Err(e) => (session, Sent::Reply(Err((-32602, e.to_string())))),
                     Ok(Call { name, arguments }) => match name.as_str() {
                         "work" => match serde_json::from_value::<Working>(arguments) {
-                            Ok(asked) => working(store, session, &id, asked),
+                            Ok(asked) => working(store, session, asked),
                             Err(e) => (
                                 session,
                                 Sent::Reply(Ok(content(

@@ -1,6 +1,6 @@
 # The terminal interface
 
-`praxis tui` shows a store in the terminal as two panes: on the left, a list of claims or of machines, and on the right, the claim or the machine under the cursor in full. You move through the list with keys, and you change what the list shows along five dimensions: the side (claims or machines), the relation (such as premise or conclusion), the rendering (such as an outline or a matrix), the named view, and the time (any earlier action of the log). From the same keyboard you write claims, run your own machine on a claim, run the loop of work, and change three of a named view's choices: its trust, the claims that it sets aside, and its goals. The interface reads the store again every second, and `?` lists every key on the screen. [A first store](03-first-store.md) shows a first use; this page describes the whole interface.
+`praxis tui` shows a store in the terminal as two panes: on the left, a list of claims or of machines, and on the right, the claim or the machine under the cursor in full. You move through the list with keys, and you change what the list shows along five dimensions: the side (claims or machines), the relation (such as premise or conclusion), the rendering (such as an outline or a matrix), the named view, and the time (any earlier action of the log). From the same keyboard you write claims, sign your own judgement of a claim, run the loop of work, and change three of a named view's choices: its trust, the claims that it sets aside, and its goals. The interface reads the store again every second, and `?` lists every key on the screen. [A first store](03-first-store.md) shows a first use; this page describes the whole interface.
 
 ```text
  Tab claims machines  r derivation conclusion premise machine  o of  v flat outline …   ← tab bar
@@ -49,7 +49,7 @@ The list's first line is the rendering's caption, which states what the renderin
 | A NOT | `p1 ∧ p2 → ⊥` | As above | As above |
 | A machine | `N accepts N rejects` | `yours` or `assigned` | `trusted` when the named view trusts it |
 
-A claim's work word is the first of four sets that contains the claim: `aside`, the claims that the named view sets aside; `work-left`, the needed claims on which an assigned machine still has to run; `goals`, the named view's goals; and `needed`, the claims that the goals need. A machine's work word is `yours` for your own machine and `assigned` for an assigned machine of the named view.
+A claim's work word is the first of four sets that contains the claim: `aside`, the claims that the named view sets aside; `work-left`, the needed claims on which an assigned machine still has to run; `goals`, the named view's goals; and `needed`, the claims that the goals need. A machine's work word is `yours` for the id of your key, which a `sign` of your own judgement names in a machine's place, and `assigned` for an assigned machine of the named view.
 
 Each claim's label is drawn in the color of its truth word: green for accepted, yellow for contested, and red for contradiction. A claim that is not accepted has no truth word. A member that you focus with `Space` is bold, with `▌` in the gutter. The list's last line is the query, such as `*`. When the query finds no member, the list shows ` nothing`, and when the query fails, the list shows its error in red.
 
@@ -120,7 +120,7 @@ The interface signs each claim and each `sign` that it writes with your key, and
 | `U` | Restores the claims that the named view sets aside. |
 | `I` | Adds the claims to the named view's goals. |
 | `O` | Removes the claims from the named view's goals. |
-| `A` | Runs `praxis work <claim> -- me` on the claim under the cursor: your own machine asks you whether the claim is true. Answer `y` if it is, `n` if it is not, or `Esc` to sign nothing. |
+| `A` | Runs `praxis sign <claim> 0` on the claim under the cursor: it signs exit 0 on the claim with your key, your own judgement that the claim is true. |
 | `W` | Runs `praxis work` on the claims on screen, in the named view: each assigned machine runs on each of those claims that it has not run on, and each exit 0, 1, or 77 is signed. The trace appears under the right pane. |
 | `T` | On the machines side, adds the machine under the cursor to the named view's trust, or removes it. |
 | `P` | Adds the machine or the key in a file that you name by its path to the named view's trust. |
@@ -161,7 +161,7 @@ Press `?` to show the same keys in the same groups on the screen. In a prompt, t
 | write | `U` | restore the focused claims, else this one |
 | write | `I` | add the focused claims, else this one, to the goals |
 | write | `O` | remove the focused claims, else this one, from the goals |
-| write | `A` | prove the claim yourself: praxis work <claim> -- me |
+| write | `A` | sign exit 0 on the claim yourself: praxis sign <claim> 0 |
 | write | `W` | work: run the assigned machines on the claims on screen |
 | write | `T` | trust the machine in the named view, or distrust it |
 | write | `P` | trust a machine's or a key's file, by path |

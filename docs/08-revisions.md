@@ -10,15 +10,15 @@ flowchart LR
   px3["px-3: The fleet's capacity is the sum of the capacities of its nodes"]:::accepted
   px4["px-4: The fleet's capacity is 100,000 requests a second"]:::accepted
   px5(["px-5"]):::accepted
-  whatif[["what-if"]]
+  key(("your key"))
   calculator[["calculator"]]
   px1 --> px5
   px2 --> px5
   px3 --> px5
   px5 --> px4
-  px1 ---|proved| whatif
-  px2 ---|proved| whatif
-  px3 ---|proved| whatif
+  px1 ---|exit 0| key
+  px2 ---|exit 0| key
+  px3 ---|exit 0| key
   px5 ---|proved| calculator
   classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
 ```
@@ -33,7 +33,7 @@ flowchart LR
   px5(["px-5"]):::accepted
   px10["px-10: The fleet has 10 nodes"]:::accepted
   px11(["px-11"]):::notaccepted
-  whatif[["what-if"]]
+  key(("your key"))
   calculator[["calculator"]]
   px1 --> px5
   px2 --> px5
@@ -43,18 +43,18 @@ flowchart LR
   px3 --> px11
   px10 --> px11
   px11 --> px4
-  px1 ---|proved| whatif
-  px2 ---|proved| whatif
-  px3 ---|proved| whatif
+  px1 ---|exit 0| key
+  px2 ---|exit 0| key
+  px3 ---|exit 0| key
   px5 ---|proved| calculator
-  px10 ---|proved| whatif
+  px10 ---|exit 0| key
   px11 ---|not proved| calculator
   classDef aside fill:#e2e3e5,stroke:#6c757d,stroke-dasharray:4 3,color:#000
   classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-The two diagrams are the capacity claims of [the fleet sample](24-fleet.md) before and after "The fleet has 10 nodes" corrects "The fleet has 100 nodes", drawn from the sample's store. px-1 is set aside. px-11 states that the new fleet size, with px-2 and px-3, implies the capacity px-4, and the calculator does not prove px-11. The calculator's proof of px-5 still counts, but px-5's premise px-1 is not accepted, so the fleet's capacity is no longer derived. Green is accepted, gray is not accepted, and gray with a dashed border is set aside.
+The two diagrams are the capacity claims of [the fleet sample](24-fleet.md) before and after "The fleet has 10 nodes" corrects "The fleet has 100 nodes", drawn from the sample's store. px-1 is set aside. px-11 states that the new fleet size, with px-2 and px-3, implies the capacity px-4, and the calculator does not prove px-11. The calculator's proof of px-5 still counts, but px-5's premise px-1 is not accepted, so the fleet's capacity is no longer derived. Green is accepted, gray is not accepted, and gray with a dashed border is set aside. The circle is your key, and each line from a claim to it is your `sign` of exit 0 on the claim.
 
 ## Writing a correction
 

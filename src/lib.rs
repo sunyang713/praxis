@@ -33,8 +33,6 @@ pub fn machines(praxis: &Path) -> std::io::Result<PathBuf> {
     })
 }
 
-const PERSON: &[u8] = include_bytes!(env!("PRAXIS_PERSON"));
-
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Trusted {
     pub machines: BTreeSet<String>,
@@ -351,8 +349,6 @@ pub fn read(
 pub struct Person {
     pub key: String,
     pub file: PathBuf,
-    pub bytes: Vec<u8>,
-    pub id: String,
 }
 
 pub fn person(home: &Path) -> Result<Person, String> {
@@ -389,11 +385,8 @@ pub fn from_key(file: &Path) -> Result<Person, String> {
         .map_err(|e| e.to_string())
         .and_then(|line| key_id(&line).map_err(|e| e.to_string()))
         .map_err(|e| format!("{}: {e}", public.display()))?;
-    let machine = [PERSON, key.as_bytes()].concat();
     let private = public.with_extension("");
     Ok(Person {
-        id: praxis_core::hash(&machine),
-        bytes: machine,
         file: if private.is_file() { private } else { public },
         key,
     })
@@ -663,8 +656,6 @@ pub fn worked(
 
 const MACHINES: &str = ".praxis/machines";
 
-pub const ME: &str = "me";
-
 pub fn keep(dir: &Path, bytes: &[u8]) -> Result<(String, PathBuf), String> {
     let hash = praxis_core::hash(bytes);
     let folder = dir.join(MACHINES);
@@ -690,46 +681,26 @@ pub fn keep(dir: &Path, bytes: &[u8]) -> Result<(String, PathBuf), String> {
     }
 }
 
-fn kept(
-    dir: &Path,
-    me: &Result<Person, String>,
-    hash: &str,
-) -> Result<(String, PathBuf), String> {
-    match me.as_ref().ok().filter(|me| me.id == hash) {
-        Some(me) => keep(dir, &me.bytes),
-        None => {
-            let file = dir.join(MACHINES).join(hash);
-            if file.is_file() {
-                Ok((hash.to_owned(), file))
-            } else {
-                Err(format!(
-                    "{}: no such file. Name the machine once by its file, as in `praxis view \
-                     assign <file>`, and praxis keeps its bytes there",
-                    file.display()
-                ))
-            }
-        }
+fn kept(dir: &Path, hash: &str) -> Result<(String, PathBuf), String> {
+    let file = dir.join(MACHINES).join(hash);
+    if file.is_file() {
+        Ok((hash.to_owned(), file))
+    } else {
+        Err(format!(
+            "{}: no such file. Name the machine once by its file, as in `praxis view \
+             assign <file>`, and praxis keeps its bytes there",
+            file.display()
+        ))
     }
 }
 
-pub fn identified(
-    dir: &Path,
-    me: &Result<Person, String>,
-    text: &str,
-    start: &Path,
-) -> Result<String, String> {
-    match (text == ME, hashed(text)) {
-        (true, _) => me
-            .as_ref()
-            .map_err(Clone::clone)
-            .and_then(|me| keep(dir, &me.bytes))
-            .map(|(hash, _)| hash),
-        (false, Some(hash)) => Ok(hash),
-        (false, None) => std::fs::read(start.join(text))
+pub fn identified(dir: &Path, text: &str, start: &Path) -> Result<String, String> {
+    match hashed(text) {
+        Some(hash) => Ok(hash),
+        None => std::fs::read(start.join(text))
             .map_err(|e| {
                 format!(
-                    "{}: {e}. Name a machine by its file, by the 64 digits of its hash, or as \
-                     me, your own machine",
+                    "{}: {e}. Name a machine by its file or by the 64 digits of its hash",
                     start.join(text).display()
                 )
             })
@@ -738,24 +709,15 @@ pub fn identified(
     }
 }
 
-pub fn machine(
-    dir: &Path,
-    me: &Result<Person, String>,
-    text: &str,
-    start: &Path,
-) -> Result<(String, PathBuf), String> {
-    identified(dir, me, text, start).and_then(|hash| kept(dir, me, &hash))
+pub fn machine(dir: &Path, text: &str, start: &Path) -> Result<(String, PathBuf), String> {
+    identified(dir, text, start).and_then(|hash| kept(dir, &hash))
 }
 
-pub fn assigned(
-    dir: &Path,
-    me: &Result<Person, String>,
-    choices: &Trusted,
-) -> Result<Vec<(String, PathBuf)>, String> {
+pub fn assigned(dir: &Path, choices: &Trusted) -> Result<Vec<(String, PathBuf)>, String> {
     choices
         .assigned
         .iter()
-        .map(|hash| kept(dir, me, hash))
+        .map(|hash| kept(dir, hash))
         .collect()
 }
 
@@ -883,7 +845,7 @@ pub fn trusted(dir: &Path, view: &str, me: &Result<Person, String>) -> Result<Tr
         Err(e) if e.kind() == ErrorKind::NotFound => me
             .as_ref()
             .map(|me| Trusted {
-                machines: BTreeSet::from([me.id.clone()]),
+                machines: BTreeSet::from([me.key.clone()]),
                 keys: BTreeSet::from([me.key.clone()]),
                 ..Trusted::default()
             })

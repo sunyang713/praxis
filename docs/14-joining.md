@@ -36,10 +36,10 @@ Pair c with each claim with no premises that your named view does not set aside.
 praxis query '(minus (minus * (image (converse premise) *)) aside)'
 ```
 
-A document that the what-if machine proved, the machine that proves every claim it runs on, can be left out, so that the document's propositions are paired in its place. The named view `what-if` trusts the what-if machine, so list the claims there, and put the what-if machine's hash, which `shasum -a 256 $PREFIX/libexec/praxis/what-if` prints, in place of `<what-if hash>`:
+A document on which the what-if key signed exit 0 can be left out, so that the document's propositions are paired in its place. The named view `what-if` trusts the what-if key, so list the claims there, and put the what-if key's id, which [A what-if](17-what-if.md) reads, in place of `<the what-if key's id>`:
 
 ```sh
-praxis query --view what-if '(minus (minus (minus * (image (converse premise) *)) aside) (image (converse accept) "<what-if hash>"))'
+praxis query --view what-if '(minus (minus (minus * (image (converse premise) *)) aside) (image (converse accept) "<the what-if key's id>"))'
 ```
 
 For each claim d in the list, write the three claims, make them goals, run the work, and run `solver` on the NOT as a second check:

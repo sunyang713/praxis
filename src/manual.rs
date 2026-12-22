@@ -30,8 +30,8 @@ pub const COMMANDS: [(&str, &str, &str); 16] = [
         "tui",
         "[--store DIR] [--key FILE]",
         "Opens the terminal interface on a store. The interface shows the store's claims and \
-         machines as they read in a named view, writes claims, runs your own machine and the \
-         loop of work, and changes the trust, the claims set aside, and the goals of the named \
+         machines as they read in a named view, writes claims, signs your judgement of a claim, \
+         runs the loop of work, and changes the trust, the claims set aside, and the goals of the named \
          view. Press ? to list the keyboard shortcuts, and q to quit.",
     ),
     (
@@ -41,8 +41,8 @@ pub const COMMANDS: [(&str, &str, &str); 16] = [
          and standard output. Claude Code or Codex starts this command for a session.\n\n\
          The session has four tools. The tool query reads the store. The tool mutate writes a \
          claim, or changes the goals or the assigned machines of a named view. The tool work \
-         runs machines on claims and signs each exit, as praxis work does, and for your own \
-         machine asks you in the client's dialog. The tool trust asks the person whether to \
+         runs machines on claims and signs each exit, as praxis work does. The tool trust asks \
+         the person whether to \
          change what a named view trusts and sets aside. A sign that the session writes counts \
          in a named view only when the named view trusts its machine and the session's key.",
     ),
@@ -139,16 +139,21 @@ pub const COMMANDS: [(&str, &str, &str); 16] = [
     ),
     (
         "sign",
-        "[--store DIR] [--key FILE] [--view NAME] <claim> <machine hash> <0|1|77>",
-        "Writes a sign action signed with your key, which records an exit of a machine on a \
-         claim: 0 when the machine proved the claim, 1 when it did not, and 77 when the claim \
-         is not of a form that the machine checks. It prints the action's id and runs no \
-         machine.\n\n  \
+        "[--store DIR] [--key FILE] [--view NAME] <claim> [<machine hash>] <0|1|77>",
+        "Writes a sign action signed with your key, which records an exit on a claim: 0 for \
+         proved, 1 for not proved, and 77 for a claim of a form that is not checked. It prints \
+         the action's id and runs no machine.\n\n  \
+         praxis sign px-1 0\n  \
          praxis sign px-1 H 0\n\n\
-         Name the machine by the 64 digits of its hash, H above, the SHA-256 of the machine's \
-         file that shasum -a 256 prints. The store refuses any other exit, and a second sign \
-         of one machine on one claim under your key. A sign counts in a named view that trusts \
-         both the machine and your key: a sign of exit 0 that counts is an accept, one of exit \
+         With no machine named, the sign states your own judgement of the claim: exit 0 that \
+         the claim is true, and exit 1 that it is not proved. A sign names a machine, and the \
+         sign of a judgement names the id of your key in the machine's place. With a machine \
+         named by the 64 digits of its hash, H above, the SHA-256 of the machine's file that \
+         shasum -a 256 prints, the sign records an exit of that machine. The store refuses any \
+         other exit, and a second sign of one machine, or a second judgement, on one claim \
+         under your key. A sign counts in a named view that trusts both the machine that the \
+         sign names and your key, so a judgement counts in a named view that trusts your key \
+         and, as a machine, your key's id: a sign of exit 0 that counts is an accept, one of exit \
          1 a reject, and one of exit 77 a decline, which accepts nothing, rejects nothing, and \
          contests nothing. praxis work runs a machine and writes the sign of its exit in one \
          command.",
@@ -176,14 +181,12 @@ pub const COMMANDS: [(&str, &str, &str); 16] = [
         "Runs machines on claims, and records each exit in a sign action signed with your key. \
          Each argument before -- is a query, and the claims worked are the answers of all of \
          them together; with no query, they are the claims that the goals of the named view \
-         need. Each argument after -- is a machine: a file's path, the 64 digits of a hash, or \
-         me, your own machine, which shows you the claim at the terminal and takes yes or no. \
+         need. Each argument after -- is a machine: a file's path or the 64 digits of a hash. \
          With no machine named, the machines are the assigned machines of the named view, and \
          in a named view with no assigned machine praxis work runs nothing and prints \
          nothing.\n\n  \
          praxis work\n  \
-         praxis work px-1 -- ./sum\n  \
-         praxis work px-1 -- me\n\n\
+         praxis work px-1 -- ./sum\n\n\
          For each claim worked that the named view does not set aside, and each machine that \
          has no sign on the claim that counts in the named view or that your key signed, praxis \
          work runs the machine on the claim. It records an exit of 0, 1, or 77 in a sign. Any \
@@ -252,7 +255,11 @@ pub const COMMANDS: [(&str, &str, &str); 16] = [
          A sign counts in it when you trust both the machine that the sign names and the key \
          that signed it: a sign of exit 0 that counts is an accept, one of exit 1 a reject, and \
          one of exit 77 a decline. A named view is outside every store, so another agent that \
-         reads the same store can trust other machines and read the store otherwise.",
+         reads the same store can trust other machines and read the store otherwise.\n\n\
+         A judgement that a key's holder signs with praxis sign names the key's id in the \
+         machine's place, so a named view counts the judgements of a key whose id is ID once \
+         it trusts both key:ID and ID:\n\n  \
+         praxis view trust key:ID ID",
     ),
     (
         "view aside",
@@ -279,14 +286,13 @@ pub const COMMANDS: [(&str, &str, &str); 16] = [
     ),
     (
         "view assign",
-        "[--store DIR] [--key FILE] [--view NAME] [--remove] <machine file, machine hash, or me>...",
+        "[--store DIR] [--key FILE] [--view NAME] [--remove] <machine file or machine hash>...",
         "Adds machines to the assigned machines of a named view, the machines that praxis work \
          runs on each claim that the goals need, and prints the named view's lines. With \
          --remove it removes them.\n\n  \
          praxis view assign ./sum\n  \
-         praxis view assign me\n  \
          praxis view assign --remove ./sum\n\n\
-         Name a machine by its file, by the 64 digits of its hash, or as me, your own machine. \
+         Name a machine by its file or by the 64 digits of its hash. \
          The command copies the bytes of a machine named by its file to .praxis/machines/ in \
          the store's folder, in \
          a read-only file named by the machine's hash, where praxis work finds them. praxis \
@@ -325,7 +331,8 @@ pub const OPTIONS: [(&str, &str); 4] = [
          .praxis/views/ in the store's folder: the machines and the keys that it trusts, the \
          claims that it sets \
          aside, its goals, and its assigned machines. Without this option the named view is \
-         default. A named view with no file trusts your key and your own machine.",
+         default. A named view with no file trusts your key and, as a machine, your key's id, \
+         which the sign of a judgement of yours names.",
     ),
     (
         "--key FILE",
@@ -423,7 +430,8 @@ pub fn page() -> String {
              The command init makes a store. The command claim writes a claim to the log. The \
              command work runs machines and records their exits in sign actions. The command \
              context prints a claim's context, the bytes that a machine reads, and the command \
-             sign records an exit of a machine without running it, so a run of work is context, \
+             sign records your judgement of a claim, or an exit of a machine without running \
+             it, so a run of work is context, \
              a machine, and sign in one command. The commands query, diff, and tui read. The \
              commands view trust, view aside, view goal, and view assign change a named view. \
              The command mcp serves a store to a model's session.",
@@ -436,7 +444,7 @@ pub fn page() -> String {
              .praxis/views/ contains one file for each named view, with a line for each \
              machine and each key that it trusts, with its name, each claim that it sets aside, \
              each goal, and each assigned machine. A named view with no file there trusts your \
-             key and your own machine, and the commands view trust, view aside, view goal, and \
+             key and, as a machine, your key's id, and the commands view trust, view aside, view goal, and \
              view assign write the named view's file.\n\n\
              .praxis/machines/ contains the bytes of each machine that praxis has met by its \
              file, each in a read-only file named by the machine's hash, which praxis work \

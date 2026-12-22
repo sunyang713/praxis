@@ -1,6 +1,6 @@
 # Machines
 
-A machine is any executable that reads a claim's context, the claim's statement or the statements of the claim's premises and conclusion, and exits 0 when it proves the claim, 1 when it does not, and 77 when the claim is not of a form that it checks; any other exit is a failed run and leaves nothing to sign. Praxis installs seven machines, and an agent can write others. A machine's `sign` actions count only in the view of an agent that trusts the machine and the key that signed each, and the assigned machines of the agent's named view are the machines that the loop of work runs on each claim.
+A machine is any executable that reads a claim's context, the claim's statement or the statements of the claim's premises and conclusion, and exits 0 when it proves the claim, 1 when it does not, and 77 when the claim is not of a form that it checks; any other exit is a failed run and leaves nothing to sign. Praxis installs six machines, and an agent can write others. A machine's `sign` actions count only in the view of an agent that trusts the machine and the key that signed each, and the assigned machines of the agent's named view are the machines that the loop of work runs on each claim.
 
 ## The machines that Praxis installs
 
@@ -14,21 +14,18 @@ Each machine of an install is a file in `$PREFIX/libexec/praxis/`, where `$PREFI
 | `oracle` | Any claim: a claim with no premises, a claim with premises, or a NOT | Asking a model whether the claim is true |
 | `smt-decides` | A claim with premises, and a NOT, whose statements are SMT-LIB declarations and assertions | Computing: z3, which Praxis links into the machine, decides whether the premises and the denied conclusion can all be true; [SMT-LIB statements](35-smt-lib.md) gives the text that the machine reads |
 | `solver` | A claim with premises, and a NOT | Asking a model to translate the statements into SMT-LIB, then asking z3, which Praxis links into the machine, whether the statements can all be true, with the conclusion denied where the claim has one |
-| `what-if` | Any claim | Nothing: the machine reads nothing and proves every claim it runs on; [A what-if](17-what-if.md) covers the machine |
 
 Each machine exits 77 on a claim that is not of the form in its row, and decides so from the context before it asks a model. Two failures are exits of 2: `git-commit` exits 2 on every claim while its file ends with no key's id, and `git-entails` exits 2 when no folder that the claim names is a repository that contains the commit. `entails` and `oracle` send the model the statements alone. `oracle`'s model answers proved only when the model is sure, so `oracle` exits 1 on a claim that the model cannot tell. `solver`'s trace lists `z3`'s unsat core, the statements that cannot all be true together, and an error in the translation is a failed run, which leaves nothing to sign. `smt-decides` asks no model: z3 runs in it with a fixed seed and a limit of 30 seconds, so the machine gives every agent the same exit on a claim that z3 decides within the limit, and its trace lists z3's unsat core as `solver`'s does.
 
 ## Trusting a machine
 
-SPEC's eighth statement says "A `sign` counts when the agent trusts its machine and its key." Your named view names the machines and the keys that you trust, and a named view with no file trusts your key and your own machine, the machine that asks you, and no other machine. Before a machine's first use, trust the machine by its file:
+SPEC's eighth statement says "A `sign` counts when the agent trusts its machine and its key." Your named view names the machines and the keys that you trust, and a named view with no file trusts your key, your key's id as a machine, which a `sign` of your own judgement names, and no other machine. Before a machine's first use, trust the machine by its file:
 
 ```sh
 praxis view trust $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/git-entails
 ```
 
 `praxis view trust` prints the named view's lines. Until you trust a machine in a named view, `praxis query accepted` with that named view counts none of the machine's `sign` actions, though `praxis work` still runs the machine and signs its exits.
-
-The what-if machine proves every claim it runs on, so trust the what-if machine only in a named view for a what-if, such as `what-if`, and never in the named view that you rely on.
 
 ```mermaid
 flowchart LR
@@ -53,7 +50,7 @@ The assigned machines of a named view are a set of machines. `praxis work` runs 
 praxis view assign $PREFIX/libexec/praxis/git-entails $PREFIX/libexec/praxis/entails
 ```
 
-The first time Praxis meets a machine by its file, it copies the machine's bytes to the store's folder, in `.praxis/machines/`, in a read-only file named by the machine's hash, and `praxis work` runs that copy, which remains when you move or delete the file. A machine exits 77 on a claim of a form that it does not check, and `praxis work` records that exit as a `sign` too, a decline, which accepts nothing and contests nothing. Two assigned machines that you trust and that exit 0 and 1 on one claim leave it contested. A named view with no assigned machine has no work left, so `praxis work` with no machine named runs nothing in it. Assigning a machine does not trust it. To run a machine on a claim that no goal needs, or a machine that is not assigned, such as the what-if machine, name both: `praxis work px-3 -- <machine file>`. [Doing the work](07-working.md) describes the loop.
+The first time Praxis meets a machine by its file, it copies the machine's bytes to the store's folder, in `.praxis/machines/`, in a read-only file named by the machine's hash, and `praxis work` runs that copy, which remains when you move or delete the file. A machine exits 77 on a claim of a form that it does not check, and `praxis work` records that exit as a `sign` too, a decline, which accepts nothing and contests nothing. Two assigned machines that you trust and that exit 0 and 1 on one claim leave it contested. A named view with no assigned machine has no work left, so `praxis work` with no machine named runs nothing in it. Assigning a machine does not trust it. To run a machine on a claim that no goal needs, or a machine that is not assigned, name both: `praxis work px-3 -- <machine file>`. [Doing the work](07-working.md) describes the loop.
 
 ## A machine of your own
 

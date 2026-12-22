@@ -30,10 +30,6 @@ test = false
 name = "solver"
 test = false
 
-[[bin]]
-name = "what-if"
-test = false
-
 [dependencies]
 praxis-z3 = { path = "../z3" }
 serde = { version = "1", features = ["derive"] }

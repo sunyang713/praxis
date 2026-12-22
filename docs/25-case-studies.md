@@ -18,20 +18,20 @@ An agent that knows ahead of time which claims cannot all be true writes a NOT o
 
 A doctor asks what would be derived if the hospital prescribed high-dose aspirin to a patient who takes warfarin. The hospital's store contains the NOT {the patient takes warfarin, the patient takes high-dose aspirin}, which the pharmacy's interaction table has proved.
 
-| Step | In the named view that trusts the what-if machine | Accepted there | Contradictions |
+| Step | In the named view that trusts the what-if key | Accepted there | Contradictions |
 |---|---|---|---|
 | 0 | The pharmacist's `sign` of exit 0 on "the patient takes warfarin" counts, and so does the interaction table's on the NOT | Warfarin, the NOT | Nothing |
-| 1 | The what-if machine proves "the patient takes high-dose aspirin" | Warfarin, the NOT, aspirin | A contradiction: every premise of the NOT is accepted |
+| 1 | The what-if key signs exit 0 on "the patient takes high-dose aspirin" | Warfarin, the NOT, aspirin | A contradiction: every premise of the NOT is accepted |
 
-The named view that the hospital relies on does not trust the what-if machine. In that named view, "the patient takes high-dose aspirin" is not accepted, so the contradiction appears in the what-if alone, and the patient's prescriptions stay as they were.
+The named view that the hospital relies on does not trust the what-if key, a key kept for a what-if. In that named view, "the patient takes high-dose aspirin" is not accepted, so the contradiction appears in the what-if alone, and the patient's prescriptions stay as they were.
 
 ## Approvals
 
-An approval is a claim, and a person proves a claim through the person's own machine, which shows the claim to the person and asks. Separation of duties and dual control therefore take the form of claims and machines, with no gate:
+An approval is a claim, and a person approves by signing exit 0 on the claim with the person's own key. Separation of duties and dual control therefore take the form of claims and keys, with no gate:
 
 - Separation of duties, in which one person requests and another approves, is the NOT {Bob requested P, Bob approved P}.
-- Dual control, in which two people both approve, is the claim {Ana approved P, Bob approved P} ⇒ "P is approved", whose premises each person proves with the person's own machine. "P is approved" is derived only when both premises are accepted.
-- One approval serves every agent: a person's `sign` of exit 0 counts in the view of every agent that trusts the person's machine and the person's key.
+- Dual control, in which two people both approve, is the claim {Ana approved P, Bob approved P} ⇒ "P is approved", whose premises each person signs with the person's own key. "P is approved" is derived only when both premises are accepted.
+- One approval serves every agent: a person's `sign` of exit 0 counts in the view of every agent that trusts the person's key and, as a machine, that key's id.
 
 ## Shipping code
 
@@ -77,7 +77,7 @@ A claim about a source names the source's own number for one version, in a premi
 | Manufacturing | Lot 7 meets its specification | The lot's test record | The lot |
 | Service health | 99.99% of release 8's requests are OK and under 100ms | The metrics | The release |
 
-The code at a commit is the thing that a claim about the code describes, so reading the code at the commit proves what the code does. A wiki page describes a world outside the page, so `entails` proves only that the page states the proposition. The proposition is derived only where the page's own claim is accepted: by a person's machine, when the person vouches for the page, or by the what-if machine in a what-if. [Ingesting a document](09-ingest.md) lists every claim that ingesting a page writes, and the skill `praxis-ingest` writes those claims.
+The code at a commit is the thing that a claim about the code describes, so reading the code at the commit proves what the code does. A wiki page describes a world outside the page, so `entails` proves only that the page states the proposition. The proposition is derived only where the page's own claim is accepted: by a person's `sign`, when the person vouches for the page, or by the what-if key's `sign` in a what-if. [Ingesting a document](09-ingest.md) lists every claim that ingesting a page writes, and the skill `praxis-ingest` writes those claims.
 
 ## Named views
 
@@ -90,7 +90,7 @@ Two named views that differ only in the machines and the keys that they trust re
 
 ## A tracker
 
-A company's work is the same graph of claims, and each person proves claims through the person's own machine:
+A company's work is the same graph of claims, and each person states a judgement of a claim with the person's own key:
 
 | A tracker's notion | In Praxis |
 |---|---|

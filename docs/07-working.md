@@ -1,6 +1,6 @@
 # Doing the work
 
-Work is one run of a machine on a claim. A machine, a program that proves a claim (exit 0), does not prove it (exit 1), or declines a claim of a form that it does not check (exit 77), runs only when an agent runs it. `praxis work` runs the loop of work: it runs each assigned machine of your named view on each claim that your goals need, and signs each exit. `praxis work <claim> -- <machine>` runs one machine on one claim, and `praxis work <claim> -- me` is how you prove a claim yourself. Your goals and your assigned machines are choices that your named view names, a file in the store's folder.
+Work is one run of a machine on a claim. A machine, a program that proves a claim (exit 0), does not prove it (exit 1), or declines a claim of a form that it does not check (exit 77), runs only when an agent runs it. `praxis work` runs the loop of work: it runs each assigned machine of your named view on each claim that your goals need, and signs each exit. `praxis work <claim> -- <machine>` runs one machine on one claim, and `praxis sign <claim> 0` states your own judgement of a claim, with no machine. Your goals and your assigned machines are choices that your named view names, a file in the store's folder.
 
 ## The loop of work
 
@@ -67,29 +67,20 @@ praxis view assign ./sum $PREFIX/libexec/praxis/entails
 
 The log records one `sign` from a key for one machine on one claim and refuses a second, so the first exit that you sign for a machine on a claim is final. The rule keeps an agent from repeating a run until the machine proves the claim.
 
-## Proving a claim yourself
+## Your own judgement
 
-Your machine, the machine that asks you, is built into `praxis`, and its bytes contain the id of your key. Run it on a claim with `praxis work` and the machine `me`, in a terminal:
+A person proves a claim by no machine. You state an exit on the claim with your own key, and that `sign` is your judgement. `praxis sign` writes the `sign`, prints the action's id, and runs no machine:
 
 ```sh
-praxis work px-1 -- me
+praxis sign px-1 0
 ```
 
-```text
-Praxis asks the person whose key is 4287a675… whether this claim is true:
-
-The fleet has 100 nodes
-
-yes or no?
-```
-
-| Answer | The machine exits | Signed with your key |
+| Command | Signed with your key | Your judgement |
 |---|---|---|
-| `yes` or `y` | 0, and proves the claim | `exit 0` |
-| `no` or `n` | 1, and does not prove the claim | `exit 1` |
-| Anything else | 2 | Nothing: the run failed, and `praxis work px-1 -- me` asks again |
+| `praxis sign px-1 0` | `exit 0` | The claim is true |
+| `praxis sign px-1 1` | `exit 1` | The claim is not proved |
 
-`praxis work px-1 -- <machine>` runs any other machine on the claim, named by its file or by its hash. To be asked by the loop of work, assign your own machine with `praxis view assign me`.
+A `sign` names a machine, and the `sign` of a judgement names the id of your key in the machine's place. Your judgement therefore counts in a named view that trusts your key and, as a machine, your key's id; a named view with no file trusts both, and `praxis view trust key:<id> <id>` adds both to a named view for a key whose id is `<id>`. `praxis work px-1 -- <machine>` runs a machine on the claim, named by its file or by its hash.
 
 Your `sign` is final. To say later that a claim is untrue, set the claim aside, as [Corrections](08-revisions.md) describes. To say that a statement c is false, write the statement "not c" and prove it, and write the NOT of c and "not c", which holds by what the two statements say. Each premise of a NOT is a statement, so `praxis claim` refuses a NOT of a claim with premises.
 

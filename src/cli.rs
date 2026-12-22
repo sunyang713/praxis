@@ -224,7 +224,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 .and_then(|()| out.flush())?;
                 Ok((Vec::new(), Clean::Yes))
             }
-            ("sign", [name, machine, code]) => {
+            ("sign", [name, of @ .., code]) if of.len() < 2 => {
                 let mut store = opened()?;
                 let on = crate::named(
                     &crate::read(
@@ -241,14 +241,24 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                     .ok_or_else(|| {
                         format!(
                             "{code:?} is no exit that a sign records: name 0 for proved, 1 for \
-                             not proved, or 77 for a claim of a form that the machine does not \
-                             check"
+                             not proved, or 77 for a claim of a form that is not checked"
                         )
                     })?;
-                Ok((
-                    vec![crate::by(&me?, |by| sign(&mut store, &on, machine, exit, by))?],
-                    Clean::Yes,
-                ))
+                match me {
+                    Err(e) => Err(Box::from(e)),
+                    Ok(signer) => {
+                        let machine = match of {
+                            [machine] => machine,
+                            _ => &signer.key,
+                        };
+                        Ok((
+                            vec![crate::by(&signer, |by| {
+                                sign(&mut store, &on, machine, exit, by)
+                            })?],
+                            Clean::Yes,
+                        ))
+                    }
+                }
             }
             ("view goal" | "view aside", names @ [_, ..]) => {
                 let store = opened()?;
@@ -281,7 +291,7 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                 let named = crate::Trusted {
                     assigned: texts
                         .iter()
-                        .map(|text| crate::identified(place, &me, text, &start))
+                        .map(|text| crate::identified(place, text, &start))
                         .collect::<Result<_, _>>()?,
                     ..crate::Trusted::default()
                 };
@@ -318,10 +328,10 @@ pub fn main(verb: &str, args: &[String]) -> ExitCode {
                     .collect::<Result<Vec<_>, _>>()?;
                 let choices = crate::trusted(place, view, &me)?;
                 let named = match machines {
-                    [] => crate::assigned(place, &me, &choices)?,
+                    [] => crate::assigned(place, &choices)?,
                     named => named
                         .iter()
-                        .map(|text| crate::machine(place, &me, text, &start))
+                        .map(|text| crate::machine(place, text, &start))
                         .collect::<Result<Vec<_>, _>>()?,
                 };
                 match named.as_slice() {

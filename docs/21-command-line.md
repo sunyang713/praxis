@@ -8,7 +8,7 @@ The `praxis` command writes claims to a store's log, runs machines and signs the
 | `praxis key` | Nothing | A private key's file in `.praxis/keys/`, in the store's folder |
 | `praxis claim` | A `claim` | Nothing |
 | `praxis work` | A `sign` for each exit of 0, 1, or 77 of the loop of work | A lock file in `.praxis/lease/`, beside the store's log, for each run, and the bytes of each machine met by its file in `.praxis/machines/`, in the store's folder |
-| `praxis sign` | A `sign` for the exit of 0, 1, or 77 that it names, of one machine on one claim | Nothing |
+| `praxis sign` | A `sign` for the exit of 0, 1, or 77 that it names on one claim: your own judgement, or an exit of one machine | Nothing |
 | `praxis view trust`, `praxis view aside`, `praxis view goal` | Nothing | The named view's file in `.praxis/views/`, in the store's folder |
 | `praxis view assign` | Nothing | The named view's file, and the bytes of each machine named by its file in `.praxis/machines/`, in the store's folder |
 | `praxis context`, `praxis query`, `praxis diff`, `praxis wui` | Nothing | Nothing |
@@ -63,13 +63,13 @@ Writing a claim already in the store writes nothing and prints that claim's id, 
 
 | Command | Does |
 |---|---|
-| `praxis work [--view NAME] [<query>...] [-- <machine>...]` | Runs the loop of work: each machine on each claim worked that the named view does not set aside and on which the machine has no `sign` that counts or that your key signed, and signs each exit of 0, 1, or 77 with your key. The claims worked are the answers of the queries together, or with no query the claims that the goals need; the machines are those named after `--`, each a file, a hash, or `me`, or with none named the assigned machines |
+| `praxis work [--view NAME] [<query>...] [-- <machine>...]` | Runs the loop of work: each machine on each claim worked that the named view does not set aside and on which the machine has no `sign` that counts or that your key signed, and signs each exit of 0, 1, or 77 with your key. The claims worked are the answers of the queries together, or with no query the claims that the goals need; the machines are those named after `--`, each a file or a hash, or with none named the assigned machines |
 | `praxis context [--view NAME] <claim>` | Prints the claim's context, the bytes that a machine reads on standard input, and nothing else |
-| `praxis sign [--view NAME] <claim> <machine hash> <0\|1\|77>` | Signs with your key a `sign` of that exit of the machine on the claim, prints the action's id, and runs no machine |
+| `praxis sign [--view NAME] <claim> [<machine hash>] <0\|1\|77>` | Signs with your key a `sign` of that exit on the claim, prints the action's id, and runs no machine. With no machine named, the `sign` states your own judgement of the claim and names your key's id in the machine's place; with a machine's hash, it records that exit of the machine |
 
 `praxis work` prints one line for each run on standard output: `proved`, `not proved`, `declined`, or `no sign` with the reason, and `nothing to work` when no run is left; with no machine named, in a named view that assigns no machine, it runs nothing and prints nothing. The line of a run whose `sign` does not count in the named view says so. Each machine's trace goes to standard error, under a line `trace of` and the run, so `praxis work 2>traces` keeps the traces in a file. A machine that asks a person asks at the terminal that the command runs in.
 
-`praxis work` names a machine after `--` by its file, by the 64 digits of its hash, or as `me`, your own machine; a machine named there need not be assigned or trusted. The first time Praxis meets a machine by its file, it copies the bytes to `.praxis/machines/` in the store's folder, in a read-only file named by the machine's hash, and each run executes that file after checking that its bytes have that hash. A run that fails, by an exit other than 0, 1, and 77, a signal, or the time limit, writes nothing and does not run again in the same command. Each run locks the file `.praxis/lease/<claim>-<machine>` in the store's folder while the machine runs, so a second run of the same machine on the same claim in that store waits for the first. [Doing the work](07-working.md) describes the loop and the lease.
+`praxis work` names a machine after `--` by its file or by the 64 digits of its hash; a machine named there need not be assigned or trusted. The first time Praxis meets a machine by its file, it copies the bytes to `.praxis/machines/` in the store's folder, in a read-only file named by the machine's hash, and each run executes that file after checking that its bytes have that hash. A run that fails, by an exit other than 0, 1, and 77, a signal, or the time limit, writes nothing and does not run again in the same command. Each run locks the file `.praxis/lease/<claim>-<machine>` in the store's folder while the machine runs, so a second run of the same machine on the same claim in that store waits for the first. [Doing the work](07-working.md) describes the loop and the lease.
 
 `praxis work <claim> -- <machine>` is the composition of `praxis context`, the machine, and `praxis sign`: the machine reads on standard input the bytes that `praxis context` prints, and `praxis sign` records the machine's exit of 0, 1, or 77. For a machine file `./sum` whose hash is `H`, these two commands write the same `sign` as `praxis work px-1 -- ./sum`:
 
@@ -89,7 +89,7 @@ Each command of the group `praxis view` takes `--view NAME`, changes that named 
 | `praxis view trust [--name NOUN] [--remove] <machine or key>...` | Adds machines and keys to those that the named view trusts, and with `--name` and one machine or key, names it; with `--remove`, removes them |
 | `praxis view aside [--remove] <claim>...` | Sets claims aside, or with `--remove` restores them |
 | `praxis view goal [--remove] <claim>...` | Adds claims to the goals, or with `--remove` removes them |
-| `praxis view assign [--remove] <machine>...` | Adds machines to the assigned machines, each named by its file, its hash, or `me`; with `--remove`, removes them |
+| `praxis view assign [--remove] <machine>...` | Adds machines to the assigned machines, each named by its file or its hash; with `--remove`, removes them |
 
 For `praxis view trust`, name a machine by the machine's file or hash, and a key by the key's file or by `key:` and then the key's id. `praxis view trust --name NOUN` with one machine or one key also gives it a name, a noun phrase on one line, such as `praxis view trust --name 'the z3 solver' smt-decides`. A later `praxis view trust` of the same machine without `--name` keeps the name, and `praxis view trust --remove` removes the line with its name. The `sign` actions of a machine that a named view no longer trusts stay in the store and no longer count in that named view. `praxis view aside` and `praxis view goal` name a claim by its number in the store or by its id, and take `--store DIR` to find the store whose numbers they read.
 
@@ -107,7 +107,7 @@ goal <claim id>
 assign <hash>
 ```
 
-The `assign` lines are the assigned machines, a set. A named view refers to claims, machines, and keys by hash, so it applies to any store. The name at the end of a `machine` line or a `key` line is optional: a noun phrase on the rest of the line, your name for the machine or the key, such as `machine <hash> the z3 solver`. The web interface shows each machine and each key by its name, and no view reads the name, so a name changes nothing that is accepted. A named view with no file there trusts your key and your own machine, the machine that asks you whether a claim is true.
+The `assign` lines are the assigned machines, a set. A named view refers to claims, machines, and keys by hash, so it applies to any store. The name at the end of a `machine` line or a `key` line is optional: a noun phrase on the rest of the line, your name for the machine or the key, such as `machine <hash> the z3 solver`. The web interface shows each machine and each key by its name, and no view reads the name, so a name changes nothing that is accepted. A named view with no file there trusts your key and, as a machine, your key's id, which a `sign` of your own judgement names.
 
 ## Reading
 

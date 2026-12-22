@@ -19,10 +19,6 @@ name = "praxis"
 test = false
 
 [[bin]]
-name = "person"
-test = false
-
-[[bin]]
 name = "level"
 test = false
 

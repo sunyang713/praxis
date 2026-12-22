@@ -51,7 +51,7 @@ The states of a ticket tracker map to words like these, which Praxis computes an
 
 ## Two agents, one log
 
-The same claims can be accepted in one agent's view and not in another's. An agent that trusts the calendar's machine and the booking system's machine sees Alice's trip as accepted and the room as work to do. A second agent runs the what-if machine, which proves every claim it runs on, on the plan's claims, and sees the whole plan as accepted in a named view that trusts the what-if machine:
+The same claims can be accepted in one agent's view and not in another's. An agent that trusts the calendar's machine and the booking system's machine sees Alice's trip as accepted and the room as work to do. A second agent signs exit 0 on the plan's claims with a key kept for a what-if, the what-if key, and sees the whole plan as accepted in a named view that trusts that key:
 
 ```mermaid
 flowchart LR
@@ -67,24 +67,24 @@ flowchart LR
     k4 --> k3
     k1 ---|proved| calendar
   end
-  subgraph whatifview["The named view what-if: the what-if machine"]
+  subgraph whatifview["The named view what-if: the what-if key"]
     s1["px-1: Alice is in New York on Tuesday"]:::accepted
     s2["px-2: A room in New York is booked for Tuesday"]:::accepted
     s4(["px-4"]):::accepted
     s3["px-3: Alice meets the client in New York on Tuesday"]:::accepted
-    whatif[["the what-if machine"]]
+    whatif(("the what-if key"))
     s1 --> s4
     s2 --> s4
     s4 --> s3
-    s1 ---|proved| whatif
-    s2 ---|proved| whatif
-    s4 ---|proved| whatif
+    s1 ---|exit 0| whatif
+    s2 ---|exit 0| whatif
+    s4 ---|exit 0| whatif
   end
   classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-Each panel is the same claims in one view, and the diagram is drawn by hand. Green is accepted and gray is not accepted. A rectangle is a claim with a statement, the rounded box px-4 is the claim that px-1 and px-2 imply px-3, the double-sided boxes are machines, and each plain line is a `sign` that counts, labeled with the run's result. In the first agent's view the booking system's machine has not yet run on px-2, so px-2 is work to do and px-3 is not derived. In the named view `what-if`, the what-if machine proves px-1, px-2, and px-4, so px-3 is derived and the whole plan is accepted.
+Each panel is the same claims in one view, and the diagram is drawn by hand. Green is accepted and gray is not accepted. A rectangle is a claim with a statement, the rounded box px-4 is the claim that px-1 and px-2 imply px-3, the double-sided box is a machine, the circle is a key, and each plain line is a `sign` that counts, labeled with the run's result or with the exit that the key states. In the first agent's view the booking system's machine has not yet run on px-2, so px-2 is work to do and px-3 is not derived. In the named view `what-if`, the what-if key's `sign` of exit 0 accepts px-1, px-2, and px-4, so px-3 is derived and the whole plan is accepted.
 
 The command line saves each named view in the store's folder, in a file of `.praxis/views/`, with one line for each member of each choice:
 

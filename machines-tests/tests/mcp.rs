@@ -133,10 +133,10 @@ fn trust_asks_the_person_and_changes_the_named_view_only_on_an_accept() {
 }
 
 #[test]
-fn work_runs_a_named_machine_and_names_the_command_for_me_where_the_client_cannot_ask() {
-    let target = std::fs::canonicalize("../target").expect("the target directory");
+fn work_runs_a_machine_named_by_its_file_and_signs_its_exit() {
+    let target = std::fs::canonicalize("../target").unwrap();
     let dir = target.join("tmp").join("praxis-mcp-work");
-    dir.exists().then(|| std::fs::remove_dir_all(&dir).unwrap());
+    let cleared = std::fs::remove_dir_all(&dir);
     let home = dir.join("home");
     std::fs::create_dir_all(home.join(".ssh")).unwrap();
     let made = Command::new("ssh-keygen")
@@ -144,40 +144,41 @@ fn work_runs_a_named_machine_and_names_the_command_for_me_where_the_client_canno
         .arg(home.join(".ssh").join("id_ed25519"))
         .status()
         .unwrap();
-    assert!(made.success(), "ssh-keygen: {made}");
     let praxis = target.join("release").join("praxis");
-    let claimed = Command::new(&praxis)
-        .args(["claim", "--store"])
-        .arg(&home)
-        .arg("2 + 2 = 4")
-        .current_dir(&home)
-        .env("HOME", &home)
-        .output()
-        .unwrap();
-    assert!(claimed.status.success(), "{claimed:?}");
+    let did = |args: &[&str]| {
+        Command::new(&praxis)
+            .args(args)
+            .current_dir(&home)
+            .env("HOME", &home)
+            .output()
+            .unwrap()
+    };
+    let claimed = did(&["claim", "--store", ".", "2 + 2 = 4"]);
     let yes = home.join("yes");
     std::fs::write(&yes, "#!/bin/sh\nexit 0\n").unwrap();
     std::fs::set_permissions(&yes, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let call: Value = serde_json::from_str(
+        r#"{"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "work", "arguments": {"q": ["px-1"], "machines": ["yes"]}}}"#,
+    )
+    .unwrap();
     let replies = served(
         &praxis,
         &home,
         &started(&json!({}))
             .into_iter()
-            .chain([json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
-                "name": "work",
-                "arguments": {"q": ["px-1"], "machines": ["yes", "me"]}
-            }})])
+            .chain([call])
             .collect::<Vec<_>>(),
     );
-    assert_eq!(replies.len(), 2, "{replies:?}");
-    assert_eq!(replies[1]["result"]["isError"], false, "{replies:?}");
-    let said: Vec<&str> = text(&replies[1]).lines().collect();
-    assert!(
-        said.len() == 2
-            && said[0].starts_with("px-1 ")
-            && said[0].contains(": proved")
-            && said[1].starts_with("px-1 ")
-            && said[1].ends_with("The person runs `praxis work px-1 -- me` in a terminal"),
-        "the run of the named machine signs, and the run of me names the command: {said:?}"
-    );
+    let trusted = did(&["view", "trust", "yes"]);
+    let accepted = did(&["query", "accepted"]);
+    let printed = String::from_utf8_lossy(&accepted.stdout);
+    let listed: &str = &printed;
+    match listed {
+        "px-1 [accepted] 2 + 2 = 4\n" => (),
+        _ => panic!(
+            "the tool work runs the machine named by its file and signs its exit, so the claim \
+             is accepted once the named view trusts the machine: {cleared:?} {made:?} \
+             {claimed:?} {replies:?} {trusted:?} {accepted:?}"
+        ),
+    }
 }

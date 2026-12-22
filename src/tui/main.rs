@@ -62,7 +62,7 @@ fn work(
                 .unwrap_or_default(),
             Vec::new(),
         ),
-        Job::Prove(claim) => ("work", claim.clone(), vec!["--", crate::ME]),
+        Job::Prove(claim) => ("sign", claim.clone(), vec!["0"]),
     };
     let mut child = unsafe {
         Command::new(&shell.praxis)

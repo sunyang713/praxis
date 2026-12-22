@@ -9,7 +9,7 @@ flowchart LR
   session(("a model's session"))
   server[/"praxis mcp: the tools query, mutate, work, and trust"/]
   shell[/"the session's shell: praxis work"/]
-  terminal[/"your terminal: praxis work -- me"/]
+  terminal[/"your terminal: praxis sign"/]
   store[("the store: .praxis")]
   named[/"your named views: .praxis/views/"/]
   machines[["the assigned machines"]]
@@ -23,11 +23,11 @@ flowchart LR
   session -->|runs| shell
   shell -->|praxis work runs| machines
   shell -->|praxis work signs each exit into| store
-  you -->|answers your own machine in| terminal
-  terminal -->|signs your answers into| store
+  you -->|states your own judgement of a claim in| terminal
+  terminal -->|signs your judgement into| store
 ```
 
-The diagram shows which agents read and write the store, and through which programs, drawn by hand. You ask a session; the session reads and writes through the server's tools `query` and `mutate`, changes what a named view trusts and sets aside only through the tool `trust`, which asks you first, and runs machines through the tool `work` or with `praxis work` in its shell; and you answer your own machine's questions in the dialog of the tool `work`, or with `praxis work <claim> -- me` in a terminal of your own. The circles are agents, the cylinder is the store, the double-sided box shows the machines, each parallelogram is a program, a folder, or a file outside the graph, named in its label, and each labeled arrow names what one part does to another.
+The diagram shows which agents read and write the store, and through which programs, drawn by hand. You ask a session; the session reads and writes through the server's tools `query` and `mutate`, changes what a named view trusts and sets aside only through the tool `trust`, which asks you first, and runs machines through the tool `work` or with `praxis work` in its shell; and you state your own judgement of a claim with `praxis sign <claim> 0` or `praxis sign <claim> 1` in a terminal of your own. The circles are agents, the cylinder is the store, the double-sided box shows the machines, each parallelogram is a program, a folder, or a file outside the graph, named in its label, and each labeled arrow names what one part does to another.
 
 ## The skills
 
@@ -78,7 +78,7 @@ The server has four tools.
 
 - `query` reads the store with a query in SPEC's grammar.
 - `mutate` does one thing in each call: it writes one claim, or adds claims to a named view's goals and drops claims from them, or adds machines to a named view's assigned machines.
-- `work` runs machines on claims and signs each exit with the session's key, as `praxis work` does: on the claims that the queries of `q` select, or on the claims that the goals need, the machines that `machines` names, or the assigned machines. For the machine `me`, your own machine, it asks you about the claim in a dialog: accept signs exit 0, and decline signs exit 1. A client that cannot ask you, or a dialog that you dismiss, signs nothing, and the reply gives the command `praxis work <claim> -- me` for you to run in a terminal.
+- `work` runs machines on claims and signs each exit with the session's key, as `praxis work` does: on the claims that the queries of `q` select, or on the claims that the goals need, the machines that `machines` names, or the assigned machines. It states no judgement of yours: you sign your judgement of a claim with `praxis sign` in a terminal.
 - `trust` asks you whether to change the machines and the keys that a named view trusts, or the claims that it sets aside, in a dialog that your client shows or that a hook you set up answers. It changes the named view only when you accept; a client that cannot ask you gets back the `praxis view trust` or `praxis view aside` command for you to run.
 
 The command line does the rest, such as `--key`, which names a key. A `sign` that `work` writes counts in a named view only when the named view trusts its machine and the session's key. A goal and the assigned machines decide what is worked on and by which machines, and leave what is accepted unchanged; what is accepted in a named view changes only when you accept the dialog of `trust`, as SPEC's [Authority over a named view](../SPEC.md#authority-over-a-named-view) states.
@@ -96,7 +96,7 @@ SPEC says "An agent writes claims by a loop of its own, and its writing accepts 
 - It writes your own claim, in your words, and the premises that imply the claim, and makes the claim a goal of your named view.
 - It signs with your key, because the session runs as you.
 - With the skill `praxis-work`, it asks you through the tool `trust` to trust the starter machines, assigns them with `mutate`, and runs `praxis work` in the session's shell, which keeps the machines' traces in a file.
-- It asks you about each statement that only you can prove through the tool `work` and your own machine, `me`, in a dialog. Where the client cannot ask, you prove such a statement with `praxis work <claim> -- me` in a terminal of your own, where your own machine asks you whether the claim is true.
+- It names each statement that only you can judge, and you sign your judgement of such a statement with `praxis sign <claim> 0` or `praxis sign <claim> 1` in a terminal of your own.
 - It reports to you in plain sentences: each claim by its number and its own words, such as px-6, "Deploys to production run only on weekdays", and each machine by its name. It keeps the machines' traces in `/tmp/praxis-traces` and states a machine's reasons in a sentence of its own.
 
 A claim that the session writes is accepted only when a machine that you trust proves the claim under a key that you trust, or when the claim is derived from accepted claims, so a wrong proposal stays not accepted. [Doing the work](07-working.md) covers `praxis work`, and [Machines](05-machines.md#trusting-a-machine) covers trust.

@@ -8,7 +8,7 @@ SYSROOT := $(shell rustc --print sysroot)
 CONFIG := --config "target.'cfg(all())'.rustflags=[\"--remap-path-prefix=$(CARGO_HOME)=/cargo\",\"--remap-path-prefix=$(SYSROOT)=/rustc\"]" --config "env.CXXFLAGS=\"-ffile-prefix-map=$(CARGO_HOME)=/cargo -ffile-prefix-map=$(CURDIR)=/praxis\""
 CARGO := cargo $(CONFIG)
 
-programs = entails git-commit git-entails oracle smt-decides solver what-if level sudoku recalculate refute wardrobe
+programs = entails git-commit git-entails oracle smt-decides solver level sudoku recalculate refute wardrobe
 
 all: wui
 	$(CARGO) build --release --locked --workspace $(if $(sccache),--config 'build.rustc-wrapper="$(sccache)"')

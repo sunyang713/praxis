@@ -17,14 +17,14 @@ The person reads your replies and sees each command that you run, so keep both p
 
 ## The first session
 
-Run each command of this section in a shell. The machines that Praxis installs are files in the folder `libexec/praxis/` beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints. In the commands, `<entails>`, `<git-entails>`, `<solver>`, `<oracle>`, and `<what-if>` stand for the paths of the files of those names in that folder.
+Run each command of this section in a shell. The machines that Praxis installs are files in the folder `libexec/praxis/` beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints. In the commands, `<entails>`, `<git-entails>`, `<solver>`, and `<oracle>` stand for the paths of the files of those names in that folder.
 
 1. Check the key: run `praxis query accepted`. If the command fails because none of the key files that Praxis reads is in `~/.ssh`, tell the person to make a key with `ssh-keygen -t ed25519` in a terminal of their own, or with `! ssh-keygen -t ed25519` in Claude Code, and wait until the person has made it. The person makes the key in `~/.ssh`; you name the command.
 2. Trust the starter machines in the person's own named view, `default`, and in the named view `what-if`, with the Praxis tool `trust`. The tool asks the person in a dialog, and changes a named view only when the person accepts:
    - `trust {trust: ["<entails>", "<git-entails>", "<solver>", "<oracle>"]}`
-   - `trust {view: "what-if", trust: ["<what-if>", "<entails>", "<git-entails>", "<solver>", "<oracle>"]}`
+   - `trust {view: "what-if", trust: ["<entails>", "<git-entails>", "<solver>", "<oracle>"]}`
 
-   Each reply says whether the person accepted, and lists the named view's lines. A new named view trusts the person's key and the person's own machine, the machine that asks the person. If the reply says that the client cannot ask the person, show the person the commands that the reply names, to run in a terminal.
+   Each reply says whether the person accepted, and lists the named view's lines. A new named view trusts the person's key and, as a machine, that key's id, which a `sign` of the person's own judgement names. If the reply says that the client cannot ask the person, show the person the commands that the reply names, to run in a terminal.
 3. Assign the machines of both named views, which a session may do on its own:
    ```sh
    praxis view assign <git-entails> <entails>
@@ -40,9 +40,8 @@ Run each command of this section in a shell. The machines that Praxis installs a
 | `solver` | a claim with premises, or a NOT, by asking a model to translate the statements into SMT-LIB and asking the solver `z3` whether they can all be true |
 | `oracle` | any claim, by asking a model whether the claim is true |
 | `git-entails` | a claim with premises exactly one of which is a commit, by asking a model that reads that commit's files |
-| `what-if` | every claim it runs on; only the named view `what-if` trusts it |
 
-The named view `what-if` trusts the what-if machine, so it reads a what-if, a view in which each claim that the what-if machine ran on is accepted. Keep the what-if machine out of the person's own named view, and assign it to no named view. A later release of Praxis may install machines with other bytes, and a machine with other bytes is another machine: ask the person to trust it, assign it, and remove the earlier machine with `praxis view assign --remove <its hash>`.
+The named view `what-if` reads a what-if: the skill `praxis-what-if` signs exit 0 on a claim with a key kept for the what-if, which the named view `what-if` alone trusts, so the claim is accepted there and nowhere else. A later release of Praxis may install machines with other bytes, and a machine with other bytes is another machine: ask the person to trust it, assign it, and remove the earlier machine with `praxis view assign --remove <its hash>`.
 
 ## Running
 
@@ -61,13 +60,13 @@ A claim that no assigned machine proved needs a change that the work cannot make
 
 ## The claims that wait for the person
 
-The person's own machine asks the person at a terminal, and your shell has no terminal. List the needed statements that are not accepted and that no claim concludes:
+A statement that no machine checks waits for the person's own judgement, which is a `sign` under the person's key. List the needed statements that are not accepted and that no claim concludes:
 
 ```sh
 praxis query '(minus (minus (minus needed accepted) aside) (union (image (converse premise) *) (image conclusion *)))'
 ```
 
-For each claim that only the person can prove, call the Praxis tool `work` with the person's own machine, `work {q: ["px-N"], machines: ["me"]}`, which asks the person in the client's dialog: an accept signs exit 0, and a decline signs exit 1. Where the reply says that the client cannot ask, or that the person dismissed the question, tell the person to run the command that the reply names, `praxis work px-N -- me`, in a terminal of their own, and to answer `y` or `n`.
+For each claim that only the person can judge, tell the person the claim's number and its words, and name the two commands for a terminal of their own: `praxis sign px-N 0` where the person judges the claim true, and `praxis sign px-N 1` where the person judges it not proved. The judgement is the person's to sign, so run neither command yourself.
 
 ## After the work
 

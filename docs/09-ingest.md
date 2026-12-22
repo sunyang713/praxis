@@ -1,6 +1,6 @@
 # Ingesting a document
 
-A document describes a world outside itself, so reading the document proves only that the document states a proposition, and never the proposition itself. To ingest a document, an agent writes the document's bytes as one claim, which states that what the document says is so, and writes each proposition that the document states as a claim of its own. The agent then checks the propositions against the document both ways and pairs each proposition with the claims in the store. The document's own claim is not accepted until a machine that the agent trusts proves it, so the agent reads the document under a what-if. A named view is a file in the store's folder that names an agent's choices: the machines and the keys that it trusts, the claims that it sets aside, its goals, and its assigned machines. The named view `what-if` trusts the what-if machine, which proves every claim it runs on, and the agent runs that machine on the document's claim. The document's contradictions, with itself and with the store, appear in `what-if`, and a named view that does not trust the what-if machine, such as the person's own, shows none of them.
+A document describes a world outside itself, so reading the document proves only that the document states a proposition, and never the proposition itself. To ingest a document, an agent writes the document's bytes as one claim, which states that what the document says is so, and writes each proposition that the document states as a claim of its own. The agent then checks the propositions against the document both ways and pairs each proposition with the claims in the store. The document's own claim is not accepted until a machine that the agent trusts proves it, so the agent reads the document under a what-if. A named view is a file in the store's folder that names an agent's choices: the machines and the keys that it trusts, the claims that it sets aside, its goals, and its assigned machines. The named view `what-if` trusts the what-if key, a key kept for a what-if, and the agent signs exit 0 on the document's claim with that key. The document's contradictions, with itself and with the store, appear in `what-if`, and a named view that does not trust the what-if key, such as the person's own, shows none of them.
 
 ```mermaid
 flowchart BT
@@ -28,7 +28,7 @@ Rectangles are claims with a statement, rounded boxes are claims with premises, 
 
 | Claim | States | It is not accepted when |
 |---|---|---|
-| The document's bytes | What the document says is so | The named view does not trust the what-if machine, which the agent runs on the document |
+| The document's bytes | What the document says is so | The named view does not trust the what-if key, with which the agent signs exit 0 on the document |
 | A proposition | One thing the document states, standing alone | It is not derived from accepted claims, such as the document under a what-if, and no machine that the named view trusts proves it |
 | `{document} ⇒ proposition`, one for each | The document states the proposition | The document does not state the proposition |
 | `{every proposition} ⇒ document` | The propositions state all that the document states | The propositions leave something out, and the machine's trace lists what |
@@ -46,7 +46,7 @@ praxis work --store /tmp/policy --view policy
 praxis query --store /tmp/policy --view policy contradiction
 ```
 
-The make target `ingest` writes the document as px-1 and the seven propositions as px-2 to px-8. It writes the claim `{document} ⇒ proposition` for each proposition, the claim `{every proposition} ⇒ document`, and, for each pair of propositions, the claim that each implies the other and the pair's NOT. It runs the what-if machine on px-1, trusts the what-if machine, `entails`, and `solver` in the named view `policy`, so the document is accepted in `policy`, which is a what-if for this store. It makes the seven propositions and each pair's NOT goals of `policy`, and assigns `entails` alone to `policy`.
+The make target `ingest` writes the document as px-1 and the seven propositions as px-2 to px-8. It writes the claim `{document} ⇒ proposition` for each proposition, the claim `{every proposition} ⇒ document`, and, for each pair of propositions, the claim that each implies the other and the pair's NOT. It signs exit 0 on px-1 with your key, and trusts `entails` and `solver` in the named view `policy`, which trusts your key from its start, so the document is accepted in `policy`, which is a what-if for this store. It makes the seven propositions and each pair's NOT goals of `policy`, and assigns `entails` alone to `policy`.
 
 The goals need every claim that concludes a proposition, the document, and the claim that concludes the document. `praxis work` makes one run of `entails` on each claim that the goals need. `entails` checks each of the 71 claims with premises, and declines the document and each of the seven propositions, which are statements, with exit 77, a `sign` that accepts nothing. A proposition becomes accepted when `entails` proves the claim that the document states it.
 

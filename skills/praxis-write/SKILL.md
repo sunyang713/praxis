@@ -28,7 +28,7 @@ flowchart TD
 4. Take each premise in turn:
    - For a claim in the store, name the claim by its px-N.
    - For a proposition about a repository's code, name the repository's folder between backticks in the proposition, and write the proposition as the conclusion of a claim with premises whose one premise is the repository's commit.
-   - A statement that only the person can prove stays as it is, for the person's machine.
+   - A statement that only the person can judge stays as it is, for the person's own `sign`.
    - Leave any other premise not accepted, for step 1 to take.
 5. Make the person's own claim a goal of the session's named view, with `mutate {goals: ["px-N"]}`. The goals need the claim, every claim that concludes it, those claims' premises, and so on down, and `query {q: "(minus needed accepted)"}` lists the needed claims that are not accepted.
 
@@ -73,6 +73,5 @@ The loop of work runs each assigned machine of the named view once on each claim
 | `git-entails` | `libexec/praxis/git-entails` | a claim with premises exactly one of which is a commit and whose other statements name the repository's folder, by asking a model that reads the files of that commit |
 | the commit's machine | a file the person made from `libexec/praxis/git-commit` and a key's id | a commit, from the commit's signature; the person runs it when setting the repository up |
 | `oracle` | `libexec/praxis/oracle` | any claim, by asking a model about the statements alone; it proves a claim only when the model is sure |
-| the person's machine | `me`; the hash in each reply's first line | any claim, by showing the claim to the person in the client's dialog of the tool `work`, or at a terminal, and asking |
 
-`mutate {assign: [...]}` adds machines to the assigned machines of the session's named view. Assigning a machine does not trust it: an exit of a machine counts only in a named view that trusts the machine, so ask the person with the tool `trust`, `trust {trust: ["<the machine>"]}`, which shows the person a dialog and changes the named view only when the person accepts. A statement that only the person can prove is proved by the person's machine: call `work {q: ["px-N"], machines: ["me"]}`, which asks the person in a dialog, and where the reply says that the client cannot ask, tell the person to run `praxis work px-N -- me` in a terminal and to answer `y` or `n`.
+`mutate {assign: [...]}` adds machines to the assigned machines of the session's named view. Assigning a machine does not trust it: an exit of a machine counts only in a named view that trusts the machine, so ask the person with the tool `trust`, `trust {trust: ["<the machine>"]}`, which shows the person a dialog and changes the named view only when the person accepts. A statement that only the person can judge takes no machine: the person states an exit on it with the person's own key. Tell the person to run `praxis sign px-N 0` in a terminal where the person judges the statement true, or `praxis sign px-N 1` where the person judges it not proved, and run neither command yourself.

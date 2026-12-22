@@ -19,15 +19,15 @@ Each hexagon is a NOT. Once a machine proves the NOT found under the person's ke
 
 ## The search's key
 
-A NOT accepted with every premise accepted puts each of its premises in a contradiction. A proved NOT over every proposition of a document would put every proposition in a contradiction and hide the few propositions that conflict. Sign the search's `sign` actions, the actions that record each run's exit, with a key kept for the search, and trust that key in the named view `search` alone, as you trust the what-if machine only in the named view `what-if`. Create the key once, in `~/.praxis/`, the folder of Praxis's own files in your home, so that the key's private half stays out of every project folder and out of every repository. Create the named view in each store that you search, because a named view is a file in its store's folder:
+A NOT accepted with every premise accepted puts each of its premises in a contradiction. A proved NOT over every proposition of a document would put every proposition in a contradiction and hide the few propositions that conflict. Sign the search's `sign` actions, the actions that record each run's exit, with a key kept for the search, and trust that key in the named view `search` alone, as you trust the what-if key only in the named view `what-if`. Create the key once, in `~/.praxis/`, the folder of Praxis's own files in your home, so that the key's private half stays out of every project folder and out of every repository. Create the named view in each store that you search, because a named view is a file in its store's folder:
 
 ```sh
 mkdir -p ~/.praxis
 ssh-keygen -q -t ed25519 -N '' -C 'praxis search' -f ~/.praxis/search-key
-praxis view trust --view search $PREFIX/libexec/praxis/what-if $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/solver ~/.praxis/search-key.pub
+praxis view trust --view search ~/.praxis/what-if-key.pub <the what-if key's id> $PREFIX/libexec/praxis/entails $PREFIX/libexec/praxis/solver ~/.praxis/search-key.pub
 ```
 
-A new named view trusts the person's key and the person's machine from the start, so the document is accepted in `search` as it is in `what-if`, and the search's NOTs count there as well.
+A new named view trusts the person's key from the start. The named view `search` also trusts the what-if key and that key's id, which [A what-if](17-what-if.md) reads, so the document is accepted in `search` as it is in `what-if`, and the search's NOTs count there as well.
 
 ## A check
 

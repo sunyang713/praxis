@@ -1,6 +1,6 @@
 # <picture><source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-dark.svg"><img src="brand/wordmark.svg" alt="Praxis" height="36"></picture>
 
-Praxis is the language of knowledge and work. You write what you know as claims, write which claims imply which, and choose the machines that check them: a person, a script, a test, or a model. Praxis records each check under your SSH key, and tells you which claims you can rely on, which contradict each other, and which a change has undone.
+Praxis is the language of knowledge and work. You write what you know as claims, write which claims imply which, and choose the machines that check them: a script, a test, or a model. Praxis records each check, and each judgement of your own, under your SSH key, and tells you which claims you can rely on, which contradict each other, and which a change has undone.
 
 ```mermaid
 flowchart BT
@@ -38,7 +38,7 @@ claude plugin install praxis@praxis
 
 ## An example
 
-In an empty folder, write the picnic's three claims and the claim that the first two imply the third, and run your own machine, which asks you whether a claim is true, on each claim that nothing implies:
+In an empty folder, write the picnic's three claims and the claim that the first two imply the third, and sign exit 0, your own judgement that a claim is true, on each claim that nothing implies:
 
 ```sh
 praxis init
@@ -46,13 +46,13 @@ praxis claim "The forecast for Saturday is sun"
 praxis claim "The park permit is approved"
 praxis claim "The picnic is on Saturday"
 praxis claim --premise px-1 --premise px-2 --conclusion px-3
-praxis work px-1 -- me
-praxis work px-2 -- me
-praxis work px-4 -- me
+praxis sign px-1 0
+praxis sign px-2 0
+praxis sign px-4 0
 praxis query accepted
 ```
 
-Each `praxis work` asks you about its claim; answer `y` to each. px-3 is then accepted with no answer of its own, because it is derived: px-4 is accepted, and so are both of its premises. `praxis query accepted` prints:
+Each `praxis sign` records your judgement of its claim under your key, and prints the id of the action that it writes. px-3 is then accepted with no `sign` of its own, because it is derived: px-4 is accepted, and so are both of its premises. `praxis query accepted` prints:
 
 ```text
 px-1 [accepted] The forecast for Saturday is sun
@@ -61,13 +61,13 @@ px-3 [accepted] The picnic is on Saturday
 px-4 [accepted] {px-1, px-2} ⇒ px-3
 ```
 
-Then the park turns out to be closed. Write that, and the NOT of it and the picnic, the claim that the two are not both true, and run your own machine on both; answer `y` to each:
+Then the park turns out to be closed. Write that, and the NOT of it and the picnic, the claim that the two are not both true, and sign exit 0 on both:
 
 ```sh
 praxis claim "The park is closed on Saturday"
 praxis claim --premise px-3 --premise px-5
-praxis work px-5 -- me
-praxis work px-6 -- me
+praxis sign px-5 0
+praxis sign px-6 0
 praxis query contradiction
 ```
 

@@ -1,7 +1,6 @@
 PRAXIS := praxis
 MACHINES = $(dir $(realpath $(shell command -v $(PRAXIS))))../libexec/praxis
 STATED = $(PRAXIS) claim --store $(STORE)
-RAN = $(PRAXIS) work --store $(STORE) --view $(VIEW)
 
 store: given empty
 	$(STATED) "The fleet has 100 nodes"
@@ -14,14 +13,14 @@ store: given empty
 	$(STATED) "The fleet serves its peak load"
 	$(STATED) --premise px-4 --premise px-6 --premise px-7 --conclusion px-8
 	for claim in px-1 px-2 px-3 px-6 px-7; do \
-		$(RAN) $$claim -- $(MACHINES)/what-if || exit 1; \
+		$(PRAXIS) sign --store $(STORE) --view $(VIEW) $$claim 0 || exit 1; \
 	done
-	$(PRAXIS) view trust --view $(VIEW) $(MACHINES)/what-if $(CURDIR)/calculator
+	$(PRAXIS) view trust --store $(STORE) --view $(VIEW) $(CURDIR)/calculator
 	$(PRAXIS) view goal --store $(STORE) --view $(VIEW) px-8
-	$(PRAXIS) view assign --view $(VIEW) $(CURDIR)/calculator
+	$(PRAXIS) view assign --store $(STORE) --view $(VIEW) $(CURDIR)/calculator
 
 change: given
-	$(RAN) $$($(STATED) "The fleet has 10 nodes") -- $(MACHINES)/what-if
+	$(PRAXIS) sign --store $(STORE) --view $(VIEW) $$($(STATED) "The fleet has 10 nodes") 0
 	$(STATED) --premise px-10 --premise px-2 --premise px-3 --conclusion px-4
 	$(PRAXIS) view aside --store $(STORE) --view $(VIEW) px-1
 
@@ -33,7 +32,7 @@ ingest: given empty
 		$(STATED) --premise $$document --conclusion $$p > /dev/null || exit 1; \
 	done && \
 	$(STATED) $$(printf -- '--premise %s ' $$propositions) --conclusion $$document > /dev/null && \
-	$(RAN) $$document -- $(MACHINES)/what-if > /dev/null && \
+	$(PRAXIS) sign --store $(STORE) --view $(VIEW) $$document 0 > /dev/null && \
 	set -- $$propositions && \
 	for p in $$propositions; do \
 		shift; \
@@ -43,8 +42,8 @@ ingest: given empty
 			$(PRAXIS) view goal --store $(STORE) --view $(VIEW) $$($(STATED) --premise $$p --premise $$c) > /dev/null || exit 1; \
 		done; \
 	done
-	$(PRAXIS) view trust --view $(VIEW) $(MACHINES)/what-if $(MACHINES)/entails $(MACHINES)/solver
-	$(PRAXIS) view assign --view $(VIEW) $(MACHINES)/entails
+	$(PRAXIS) view trust --store $(STORE) --view $(VIEW) $(MACHINES)/entails $(MACHINES)/solver
+	$(PRAXIS) view assign --store $(STORE) --view $(VIEW) $(MACHINES)/entails
 
 empty:
 	@test ! -e "$(STORE)/.praxis" || { echo "$(STORE)/.praxis exists: the sample numbers its claims from px-1" >&2; exit 2; }

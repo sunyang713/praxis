@@ -5,11 +5,17 @@ description: Read, in a Praxis store, what would be derived if a claim were acce
 
 # A what-if
 
-The what-if machine proves every claim it runs on and reads nothing. Run it on a claim, and a named view that trusts the what-if machine reads that claim as accepted: what the claim implies is derived, and every contradiction that the claim leads to appears in that named view. The person's own named view does not trust the what-if machine and reads the claim as before.
+A what-if reads the store in a named view of its own, `what-if`, in which a claim that the person's own named view does not accept is accepted. The what-if key is a key kept for the what-if, which only the named view `what-if` trusts. Sign exit 0 on a claim with the what-if key, and the named view `what-if` reads that claim as accepted: what the claim implies is derived, and every contradiction that the claim leads to appears in that named view. The person's own named view does not trust the what-if key and reads the claim as before.
 
-The what-if machine is the file `libexec/praxis/what-if` beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints; `<what-if>` stands for its path. Run each command of this skill in a shell.
+The what-if key is the SSH key `~/.praxis/what-if-key`, in the folder of Praxis's own files in the person's home; `<what-if key>` stands for its path. If `~/.praxis/what-if-key` is not a file, make the key, once for the person's home:
 
-`praxis work --view what-if` runs the assigned machines of the named view `what-if`, and runs nothing where the named view assigns none. Before the first `praxis work --view what-if`, assign it `git-entails` and `entails`, as the skill `praxis-work` does: `praxis view assign --view what-if <git-entails> <entails>`, where `<git-entails>` and `<entails>` stand for the paths of the files of those names beside the what-if machine. A machine already assigned stays assigned once.
+```sh
+mkdir -p ~/.praxis && ssh-keygen -q -t ed25519 -N '' -C 'praxis what-if' -f ~/.praxis/what-if-key
+```
+
+Run each command of this skill in a shell. Sign with `praxis sign` under the what-if key alone: a `sign` of a judgement under the person's key is the person's to write.
+
+`praxis work --view what-if` runs the assigned machines of the named view `what-if`, and runs nothing where the named view assigns none. Before the first `praxis work --view what-if`, assign it `git-entails` and `entails`, as the skill `praxis-work` does: `praxis view assign --view what-if <git-entails> <entails>`, where `<git-entails>` and `<entails>` stand for the paths of the files of those names in the folder `libexec/praxis/` beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints. A machine already assigned stays assigned once.
 
 ## What the person sees
 
@@ -22,20 +28,21 @@ The person reads your replies and sees each command that you run, so keep both p
 ## A what-if on a claim
 
 1. If the claim is not in the store, write it: `praxis claim "<statement>"`.
-2. Run the what-if machine on the claim: `praxis work <claim> -- <what-if>`. The command signs the exit with the person's key, and the `sign` counts only in a named view that trusts the what-if machine.
-3. If the named view `what-if` does not trust the what-if machine and each machine that the person's own named view trusts, ask the person with the Praxis tool `trust`, which changes the named view only when the person accepts: `trust {view: "what-if", trust: ["<what-if>", <each machine of the person's named view>]}`.
-4. Write the claims that state what the claim would imply or conflict with, as the skill `praxis-write` describes them, make them goals of the named view `what-if` with `praxis view goal --view what-if <claim>...`, and run the work there: `praxis work --view what-if 2>>/tmp/praxis-traces`.
-5. Read what the what-if makes worse: `praxis diff --with what-if`. Each claim newly in a contradiction is printed with the NOT, its cause, and its provenance down to the claim that the what-if machine proved.
+2. Sign exit 0 on the claim with the what-if key: `praxis sign --key <what-if key> <claim> 0`. The `sign` names the what-if key's id where a `sign` names a machine, so it counts only in a named view that trusts the what-if key and, as a machine, that id.
+3. Read the what-if key's id: `praxis query --key <what-if key> --view what-if-key '(image accept "<claim>")'` prints the word `machine` and the 64 digits of the id. The named view `what-if-key` has no file, and a named view with no file trusts the key that the command names and that key's id.
+4. If the named view `what-if` does not trust the what-if key, its id, and each machine that the person's own named view trusts, ask the person with the Praxis tool `trust`, which changes the named view only when the person accepts: `trust {view: "what-if", trust: ["<what-if key>.pub", "<the what-if key's id>", <each machine of the person's named view>]}`.
+5. Write the claims that state what the claim would imply or conflict with, as the skill `praxis-write` describes them, make them goals of the named view `what-if` with `praxis view goal --view what-if <claim>...`, and run the work there: `praxis work --view what-if 2>>/tmp/praxis-traces`.
+6. Read what the what-if makes worse: `praxis diff --with what-if`. Each claim newly in a contradiction is printed with the NOT, its cause, and its provenance down to the claim that the what-if key signed.
 
 ## A what-if on a correction
 
 A correction is a new claim and the setting aside of the old one, and a named view's claims set aside are the person's to change. To read what a correction would cost, make it in a second named view:
 
 1. Write the new claim, and each claim with premises that named the old claim again with the new claim in its place.
-2. Run the what-if machine on the new claim: `praxis work <new claim> -- <what-if>`.
+2. Sign exit 0 on the new claim with the what-if key, `praxis sign --key <what-if key> <new claim> 0`, and make the named view `what-if` trust the what-if key as steps 3 and 4 of the section above do.
 3. Ask the person to set the old claim aside in the named view `what-if`, with the tool `trust`: `trust {view: "what-if", aside: ["<old claim>"]}`.
 4. Run `praxis work --view what-if 2>>/tmp/praxis-traces`, then `praxis diff --with what-if`, which prints each claim that is no longer accepted with the old claim set aside, and each claim newly in a contradiction.
 
 ## What a what-if leaves
 
-Each `sign` that `praxis work --view what-if` writes for a machine other than the what-if machine names its exact claim, and counts in any named view that trusts that machine and the key that signed the `sign`. When a machine that the person's own named view trusts later proves the claim, the person's own named view accepts the claim, and each `sign` of the what-if's work already counts there. Report to the person what is derived from the what-if and each contradiction that the what-if leads to, each claim by its number and its words, as accepted under the what-if and not accepted in the person's own named view.
+The `sign` of the what-if key counts only in a named view that trusts the what-if key. Each `sign` that `praxis work --view what-if` writes names its machine and its exact claim, and counts in any named view that trusts that machine and the key that signed the `sign`. When a machine that the person's own named view trusts later proves the claim, the person's own named view accepts the claim, and each `sign` of the what-if's work already counts there. Report to the person what is derived from the what-if and each contradiction that the what-if leads to, each claim by its number and its words, as accepted under the what-if and not accepted in the person's own named view.

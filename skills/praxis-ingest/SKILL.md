@@ -5,7 +5,7 @@ description: Ingest a document into a Praxis store, so that its contradictions, 
 
 # Ingesting a document
 
-A document describes a world outside itself, so reading the document proves only that the document states a proposition, and never the proposition itself. Write the document's bytes as one claim, which states that what the document says is so; the claim reads not accepted in the person's own named view until a machine that the named view trusts proves it. Write each proposition that the document states as a claim of its own, check each against the document, and check that the propositions together state all of the document. Then check the propositions against the claims in the store: first by one NOT over all of them, halved to the claims that conflict, and then, where the person chooses the thorough check, pair by pair. Read the document under a what-if: the what-if machine, which proves every claim it runs on, runs on the document's claim, so the document's contradictions, with itself and with the store, appear in the named view `what-if`, and the person's own named view shows none of them.
+A document describes a world outside itself, so reading the document proves only that the document states a proposition, and never the proposition itself. Write the document's bytes as one claim, which states that what the document says is so; the claim reads not accepted in the person's own named view until a machine that the named view trusts proves it. Write each proposition that the document states as a claim of its own, check each against the document, and check that the propositions together state all of the document. Then check the propositions against the claims in the store: first by one NOT over all of them, halved to the claims that conflict, and then, where the person chooses the thorough check, pair by pair. Read the document under a what-if: sign exit 0 on the document's claim with the what-if key, a key that only the named view `what-if` trusts, so the document's contradictions, with itself and with the store, appear in the named view `what-if`, and the person's own named view shows none of them.
 
 ## What the person sees
 
@@ -18,7 +18,7 @@ The person reads your replies and sees each command that you run, so keep both p
 
 ```mermaid
 flowchart LR
-  D["the document's bytes: one claim, proved by the what-if machine"]
+  D["the document's bytes: one claim, signed with the what-if key"]
   P1["proposition 1"]
   P2["proposition 2"]
   B(["{every proposition} ⇒ the document"])
@@ -35,15 +35,14 @@ flowchart LR
 
 ## The machines
 
-The machines are files in the folder `libexec/praxis/` beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints. In each command, `<entails>`, `<solver>`, and `<what-if>` stand for the paths of the files of those names there. The same folder has the strategy program `level`, which needs no model and writes the claims of a level; `<level>` stands for its path. Proposing a document's propositions needs a model, and you do it.
+The machines are files in the folder `libexec/praxis/` beside the `bin/` folder of the file that `realpath "$(command -v praxis)"` prints. In each command, `<entails>` and `<solver>` stand for the paths of the files of those names there. The same folder has the strategy program `level`, which needs no model and writes the claims of a level; `<level>` stands for its path. Proposing a document's propositions needs a model, and you do it.
 
 | Machine | Proves |
 |---|---|
 | `entails` | a claim with premises, or a NOT, by asking a model about the statements alone |
 | `solver` | the same claims, by having a model translate the statements into logic and asking the solver `z3`; its trace lists the statements of `z3`'s unsat core, a set of statements that cannot all be true together |
-| `what-if` | every claim it runs on, reading nothing |
 
-The skill `praxis-work` sets up the named view `what-if`, which trusts the three machines and assigns `git-entails` and `entails`, so `praxis work` runs both on each claim that the goals need, and `praxis work <claim> -- <machine>` runs one named machine on one claim.
+The skill `praxis-work` sets up the named view `what-if`, which trusts the two machines and assigns `git-entails` and `entails`, so `praxis work` runs both on each claim that the goals need, and `praxis work <claim> -- <machine>` runs one named machine on one claim.
 
 ## The steps
 
@@ -63,7 +62,7 @@ Run each command of the steps in a shell, in the folder whose store the person u
    ```sh
    praxis claim --premise <proposition 1> --premise <proposition 2> ... --conclusion <document>
    ```
-5. Read the document under a what-if: run the what-if machine on the document's claim with `praxis work <document> -- <what-if>`. If the skill `praxis-work` has not set up the named view `what-if`, take its steps for the first session now. The named view `what-if` reads the document as accepted, and the person's own named view, which does not trust the what-if machine, reads the document as not accepted.
+5. Read the document under a what-if. If the skill `praxis-work` has not set up the named view `what-if`, take its steps for the first session now. Then take steps 2 to 4 of the skill `praxis-what-if` on the document's claim: they sign exit 0 on the claim with the what-if key, `praxis sign --key <what-if key> <document> 0`, read the what-if key's id, and ask the person to make the named view `what-if` trust the key and its id. The named view `what-if` reads the document as accepted, and the person's own named view, which does not trust the what-if key, reads the document as not accepted.
 6. Make the propositions goals of the named view `what-if`, and run the work there:
    ```sh
    praxis view goal --view what-if <proposition 1> <proposition 2> ...
@@ -108,7 +107,7 @@ The search is the fast check of the propositions against the store: one NOT over
    ```sh
    mkdir -p ~/.praxis && ssh-keygen -q -t ed25519 -N '' -C 'praxis search' -f ~/.praxis/search-key
    ```
-   A named view is a file in its store's folder, so each store has a named view `search` of its own. If the store's folder has no file `.praxis/views/search`, ask the person with the tool `trust`: `trust {view: "search", trust: ["<what-if>", "<entails>", "<solver>", "<home>/.praxis/search-key.pub"]}`, with `<home>` the person's home folder. The named view trusts the person's key and machine from its start, so it reads the document as the named view `what-if` does, and reads the search's NOTs besides.
+   A named view is a file in its store's folder, so each store has a named view `search` of its own. If the store's folder has no file `.praxis/views/search`, ask the person with the tool `trust`: `trust {view: "search", trust: ["<home>/.praxis/what-if-key.pub", "<the what-if key's id>", "<entails>", "<solver>", "<home>/.praxis/search-key.pub"]}`, with `<home>` the person's home folder. The named view trusts the person's key from its start, and it trusts the what-if key and that key's id, so it reads the document as the named view `what-if` does, and reads the search's NOTs besides.
 2. To check a set of claims X, write the NOT of X under the search's key, run both machines on it, and read whether the NOT is accepted in the named view `search`, all in one command:
    ```sh
    not=$(praxis claim --key ~/.praxis/search-key --premise <x1> --premise <x2> ...) && {
@@ -117,10 +116,9 @@ The search is the fast check of the propositions against the store: one NOT over
    }
    ```
    Name each claim of X by its number, and describe the command as a check of those numbers. The check passes when the command prints the NOT, as it does once either machine proves the NOT. The same claims make the same NOT, so for a set checked before, or for a pair whose NOT you wrote while setting a claim against the store, run the last line alone with the NOT's number.
-3. Take as the search's claims every proposition of the document, and every claim with no premises that the named view `what-if` reads as accepted, other than the documents, which are the claims that the what-if machine proved. Put the what-if machine's hash, which the first command prints, in place of `<what-if hash>`:
+3. Take as the search's claims every proposition of the document, and every claim with no premises that the named view `what-if` reads as accepted, other than the documents, which are the claims that the what-if key signed. Put the what-if key's id, which step 3 of the skill `praxis-what-if` reads, in place of `<the what-if key's id>`:
    ```sh
-   shasum -a 256 <what-if>
-   praxis query --view what-if '(intersect accepted (minus (minus * (image (converse premise) *)) (image (converse accept) "<what-if hash>")))'
+   praxis query --view what-if '(intersect accepted (minus (minus * (image (converse premise) *)) (image (converse accept) "<the what-if key's id>")))'
    ```
    Leave out one claim of each NOT that a machine has proved under the person's key, whether a pair's NOT or a NOT that an earlier search found, since that conflict is already found.
 4. Check the search's claims. If the check does not pass, end the search.

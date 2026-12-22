@@ -316,6 +316,29 @@ fn sign_of_a_trusted_machines_hash_counts_as_a_run_of_that_machine_does() {
 }
 
 #[test]
+fn sign_with_no_machine_states_the_judgement_of_the_key() {
+    let (dir, home) = keyed("praxis-sign-judgement");
+    let stated = [
+        praxis(&home, &dir, &["claim", "--store", ".", "2 + 2 = 4"]),
+        praxis(&home, &dir, &["claim", "5 + 5 = 11"]),
+        praxis(&home, &dir, &["sign", "px-1", "0"]),
+        praxis(&home, &dir, &["sign", "px-2", "1"]),
+    ];
+    let accepted = praxis(&home, &dir, &["query", "accepted"]);
+    let again = praxis(&home, &dir, &["sign", "px-1", "1"]);
+    let listed: &str = &accepted.1;
+    let refused: &str = &again.1;
+    match (accepted.0, listed, again.0, refused) {
+        (Some(0), "px-1 [accepted] 2 + 2 = 4\n", Some(1), "") => (),
+        _ => panic!(
+            "a named view with no file trusts the key, so the key's sign of exit 0 accepts \
+             and its sign of exit 1 does not, and the store refuses a second judgement of \
+             the key on one claim: {stated:?} {accepted:?} {again:?}"
+        ),
+    }
+}
+
+#[test]
 fn work_runs_each_assigned_machine_on_a_claim_and_each_run_signs() {
     let (dir, home) = keyed("praxis-work-assigned");
     exiting(&dir, "yes", 0);

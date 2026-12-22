@@ -18,20 +18,19 @@ The `store` target writes nine claims, which the store numbers px-1 to px-9 in t
 | px-8 | The fleet serves its peak load |
 | px-9 | px-4, px-6, and px-7 imply px-8 |
 
-The target then runs the what-if machine on the five facts, and writes the named view `fleet`, a file in the store's folder that names your choices. A machine is a program that runs on a claim and proves the claim or does not.
+The target then signs exit 0 on the five facts with your key, which states your own judgement of each, and writes the named view `fleet`, a file in the store's folder that names your choices. A machine is a program that runs on a claim and proves the claim or does not.
 
 | Choice of `fleet` | Value |
 |---|---|
-| Trust | The what-if machine and the calculator, with your key and your own machine |
+| Trust | The calculator, with your key and, as a machine, your key's id, which a `sign` of your own judgement names |
 | Goals | px-8 |
 | Assigned machines | The calculator |
 
 | Machine | Runs on | Does |
 |---|---|---|
-| The what-if machine | px-1, px-2, px-3, px-6, and px-7, by `praxis work` with the machine named | Reads nothing and proves every claim it runs on |
 | The calculator, [`sample/calculator`](../sample/calculator) | Each claim that the goal needs, by `praxis work` | Multiplies the fleet's nodes by each node's capacity and compares the product with the capacity that px-5 concludes, or compares the peak load with the capacity for px-9; it exits 0 when the numbers agree, 1 when they differ, and 77 on any other claim |
 
-The what-if machine proves every claim it runs on, so px-1, px-2, px-3, px-6, and px-7 are accepted in `fleet` without any check of a fleet. The calculator computes from its claim's context alone, so every run of the sample returns the same exits.
+A `sign` of your judgement runs no machine, so px-1, px-2, px-3, px-6, and px-7 are accepted in `fleet` without any check of a fleet. The calculator computes from its claim's context alone, so every run of the sample returns the same exits.
 
 ## The run
 
@@ -44,9 +43,9 @@ praxis work --store /tmp/fleet --view fleet
 praxis query --store /tmp/fleet --view fleet '(minus (minus needed accepted) aside)'
 ```
 
-1. `make store` writes the nine claims, runs the what-if machine on the five facts, and writes the named view.
+1. `make store` writes the nine claims, signs exit 0 on the five facts with your key, and writes the named view.
 2. The first `praxis work` runs the calculator on each claim that the goal needs. The goal px-8 needs px-9, which concludes it, px-9's premises px-4, px-6, and px-7, px-5, which concludes px-4, and px-5's premises. The calculator proves px-5 and px-9 and declines the seven statements, px-4 and px-8 are derived, and the query lists all nine claims as accepted.
-3. `make change` corrects the fleet's size. It writes the claim "The fleet has 10 nodes" as px-10 and runs the what-if machine on it, writes px-11, the claim that px-10, px-2, and px-3 imply px-4, and sets px-1 aside in `fleet`.
+3. `make change` corrects the fleet's size. It writes the claim "The fleet has 10 nodes" as px-10 and signs exit 0 on it with your key, writes px-11, the claim that px-10, px-2, and px-3 imply px-4, and sets px-1 aside in `fleet`.
 4. The second `praxis work` runs the calculator on px-10 and px-11, which the goal now needs because px-11 concludes px-4. The calculator declines px-10 and does not prove px-11, since 10 × 1,000 is 10,000.
 5. The last query lists the claims that the goal needs, that are not set aside, and that are not accepted: px-4, px-8, and px-11. The calculator has run on each of them, so `praxis query work-left` lists none.
 
@@ -64,7 +63,7 @@ flowchart LR
   px7["px-7: A fleet serves any load that does not exceed its capacity"]:::accepted
   px8["px-8: The fleet serves its peak load"]:::accepted
   px9(["px-9"]):::accepted
-  whatif[["what-if"]]
+  key(("your key"))
   calculator[["calculator"]]
   px1 --> px5
   px2 --> px5
@@ -74,12 +73,12 @@ flowchart LR
   px6 --> px9
   px7 --> px9
   px9 --> px8
-  px1 ---|proved| whatif
-  px2 ---|proved| whatif
-  px3 ---|proved| whatif
+  px1 ---|exit 0| key
+  px2 ---|exit 0| key
+  px3 ---|exit 0| key
   px5 ---|proved| calculator
-  px6 ---|proved| whatif
-  px7 ---|proved| whatif
+  px6 ---|exit 0| key
+  px7 ---|exit 0| key
   px9 ---|proved| calculator
   classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
 ```
@@ -98,7 +97,7 @@ flowchart LR
   px9(["px-9"]):::accepted
   px10["px-10: The fleet has 10 nodes"]:::accepted
   px11(["px-11"]):::notaccepted
-  whatif[["what-if"]]
+  key(("your key"))
   calculator[["calculator"]]
   px1 --> px5
   px2 --> px5
@@ -112,25 +111,25 @@ flowchart LR
   px3 --> px11
   px10 --> px11
   px11 --> px4
-  px1 ---|proved| whatif
-  px2 ---|proved| whatif
-  px3 ---|proved| whatif
+  px1 ---|exit 0| key
+  px2 ---|exit 0| key
+  px3 ---|exit 0| key
   px5 ---|proved| calculator
-  px6 ---|proved| whatif
-  px7 ---|proved| whatif
+  px6 ---|exit 0| key
+  px7 ---|exit 0| key
   px9 ---|proved| calculator
-  px10 ---|proved| whatif
+  px10 ---|exit 0| key
   px11 ---|not proved| calculator
   classDef aside fill:#e2e3e5,stroke:#6c757d,stroke-dasharray:4 3,color:#000
   classDef accepted fill:#d4edda,stroke:#2e7d32,color:#000
   classDef notaccepted fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-The two diagrams are the store in the named view `fleet` after the first `praxis work` and after the second, drawn from the store that the commands of this page make. Green is accepted, gray is not accepted, and gray with a dashed border is set aside. A rounded box is a claim with premises, a box with doubled sides is a machine, and each line from a claim to a machine is a `sign` of exit 0 or 1 that counts, labeled proved or not proved; the diagrams leave out the calculator's declines of the statements.
+The two diagrams are the store in the named view `fleet` after the first `praxis work` and after the second, drawn from the store that the commands of this page make. Green is accepted, gray is not accepted, and gray with a dashed border is set aside. A rounded box is a claim with premises, a box with doubled sides is a machine, and each line from a claim to a machine is a `sign` of exit 0 or 1 that counts, labeled proved or not proved; the circle is your key, and each line from a claim to it is your `sign` of exit 0; the diagrams leave out the calculator's declines of the statements.
 
 ## What the correction costs
 
-A correction is a new claim and the setting aside of the old one. px-1 is set aside in `fleet`, so it is not accepted there, though the what-if machine's `sign` on it stays in the log. The calculator's proof of px-5 still counts, and px-5 stays accepted, but its premise px-1 is not accepted, so px-5 no longer derives px-4. The calculator did not prove px-11, so px-11 does not derive px-4 either, and px-4 and px-8 are not accepted.
+A correction is a new claim and the setting aside of the old one. px-1 is set aside in `fleet`, so it is not accepted there, though your `sign` on it stays in the log. The calculator's proof of px-5 still counts, and px-5 stays accepted, but its premise px-1 is not accepted, so px-5 no longer derives px-4. The calculator did not prove px-11, so px-11 does not derive px-4 either, and px-4 and px-8 are not accepted.
 
 The two claims need a change that the loop of work cannot make. The capacity that follows from 10 nodes is a different claim, "The fleet's capacity is 10,000 requests a second", and the calculator proves the claim that px-10, px-2, and px-3 imply it. That capacity is below the peak load, so no claim that the calculator proves concludes px-8, and the goal stays not accepted until the fleet or the goal changes.
 

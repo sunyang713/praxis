@@ -1757,7 +1757,7 @@ const KEYS: &[Binding] = &[
         shift: false,
         label: "A",
         group: "write",
-        help: "prove the claim yourself: praxis work <claim> -- me",
+        help: "sign exit 0 on the claim yourself: praxis sign <claim> 0",
         transition: |state| {
             state.live(|state| {
                 state.on(CLAIMS, |state, x| match state.run() {
@@ -1952,7 +1952,7 @@ pub fn update(state: State, input: Input) -> (State, Vec<Effect>) {
                                 .join(" ")
                         ),
                         Job::Prove(claim) => {
-                            format!("work {} -- me", crate::label(&state.read.view, claim))
+                            format!("sign {} 0", crate::label(&state.read.view, claim))
                         }
                     }
                 ),

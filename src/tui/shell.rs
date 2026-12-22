@@ -35,7 +35,7 @@ fn basis(
 
 fn viewed(store: &Store, shell: &Shell, basis: Basis) -> Result<Read, Box<dyn Error>> {
     let view = crate::read(store, &basis.at, &basis.trusted, crate::own(&shell.person))?;
-    let person = shell.person.as_ref().ok().map(|me| me.id.clone());
+    let person = shell.person.as_ref().ok().map(|me| me.key.clone());
     let wide = praxis_core::view(
         store,
         &basis.at,

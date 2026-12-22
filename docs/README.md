@@ -15,7 +15,7 @@ Praxis is the language of knowledge and work. You write what you know, or want t
 - 04 [Claims and the graph](04-the-graph.md): statements, premises, conclusions, and NOTs; AND and OR; derived claims; contradictions.
 - 05 [Machines](05-machines.md): the machines that Praxis installs, trusting one, the assigned machines, and a machine of your own.
 - 06 [How Praxis reads a store](06-reading.md): the log, keys, named views, and what accepted and contested mean.
-- 07 [Doing the work](07-working.md): the goals, the assigned machines, the loop of work, and proving a claim yourself.
+- 07 [Doing the work](07-working.md): the goals, the assigned machines, the loop of work, and your own judgement of a claim.
 - 08 [Corrections](08-revisions.md): a new claim and the setting aside of the old one, and what a correction costs.
 
 ## Guides
