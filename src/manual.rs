@@ -1,4 +1,4 @@
-pub const COMMANDS: [(&str, &str, &str); 17] = [
+pub const COMMANDS: [(&str, &str, &str); 18] = [
     (
         "init",
         "[--store DIR]",
@@ -238,6 +238,20 @@ pub const COMMANDS: [(&str, &str, &str); 17] = [
          --narrow, the lines are those of the query's claims.",
     ),
     (
+        "verify",
+        "[--store DIR]",
+        "Checks a whole store by the rules that decide whether an action may enter one, from \
+         the log's first action to its last: each claim's id, and each action's id, signature, \
+         and from. It prints one line that counts the claims and the actions that it checked, \
+         and exits 0.\n\n  \
+         praxis verify\n\n\
+         When a claim or an action breaks a rule, the command prints on standard error the \
+         first one that does, by its id, with the rule, and exits 1. Praxis checks an action \
+         by these rules when the action enters the store, so a broken rule shows that \
+         another program changed .praxis/praxis.db. The command takes no key, signs nothing, \
+         and writes nothing to the store.",
+    ),
+    (
         "view trust",
         "[--store DIR] [--view NAME] [--name NOUN] [--remove] <key>...",
         "Adds keys to those that a named view trusts, and prints the named view's lines. A \
@@ -447,7 +461,8 @@ pub fn page() -> String {
              sign records your judgement of a claim. The commands query, diff, and tui read. The \
              commands view trust, view aside, view goal, view assign, and view machine change \
              a named view. \
-             The command mcp serves a store to a model's session.",
+             The command mcp serves a store to a model's session. The command verify checks \
+             every claim and every action of a store by the rules of the store.",
         ),
         format!(".SH COMMANDS\n{commands}"),
         format!(".SH OPTIONS\n{options}"),
@@ -469,7 +484,8 @@ pub fn page() -> String {
         ".SH EXIT STATUS\n".to_owned(),
         roff(
             "A command exits 0 when it did what it was asked, and 1 with a line on standard \
-             error when it did not. The command diff also exits 1 when a claim reads worse.",
+             error when it did not. The command diff also exits 1 when a claim reads worse, \
+             and the command verify when a claim or an action breaks a rule.",
         ),
     ]
     .concat()

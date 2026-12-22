@@ -1,9 +1,8 @@
+use crate::error::{Error, Result};
+use crate::rules;
 use crate::store::Store;
 use crate::store::log::{self, Log};
 use praxis_log::{self as entry, Action, Claim, Exit};
-use crate::{Error, Refusal, Result};
-use fips205::slh_dsa_sha2_128s::PublicKey;
-use fips205::traits::{SerDes, Verifier};
 use std::collections::BTreeSet;
 
 #[derive(Clone, Copy)]
@@ -12,99 +11,89 @@ pub struct Key<'a> {
     pub signature: &'a dyn Fn(&[u8]) -> Vec<u8>,
 }
 
-fn sealed(by: &Key<'_>, from: BTreeSet<String>, claim: String, exit: Exit) -> Result<Action> {
-    let stated = entry::stated(by.id, &claim, exit, &from);
-    let signature = (by.signature)(&stated);
-    let valid = match (
-        <[u8; 32]>::try_from(entry::unhex(by.id)),
-        <[u8; 7856]>::try_from(signature.clone()),
-    ) {
-        (Ok(key), Ok(signed)) => match PublicKey::try_from_bytes(&key) {
-            Ok(public) => public.verify(&stated, &signed, &[]),
-            Err(_) => false,
-        },
-        (Ok(_) | Err(_), Ok(_) | Err(_)) => false,
-    };
-    if valid {
-        Ok(Action::new(by.id.to_owned(), claim, exit, from, signature))
-    } else {
-        Err(Error::Refused(Refusal::Signature {
-            key: by.id.to_owned(),
-        }))
-    }
+fn sealed<R>(
+    by: &Key<'_>,
+    stated: &rules::Stated<'_>,
+    accept: impl FnOnce(Action) -> R,
+    refuse: impl FnOnce(String) -> R,
+) -> R {
+    let action = Action::new(
+        stated.key.to_owned(),
+        stated.claim.to_owned(),
+        stated.exit,
+        stated.from.clone(),
+        (by.signature)(&entry::stated(
+            stated.key,
+            stated.claim,
+            stated.exit,
+            stated.from,
+        )),
+    );
+    rules::verified(&action, || accept(action.clone()), refuse)
 }
 
-fn shaped(log: &Log, entry: &Claim) -> Result<Claim> {
-    let entry = Claim {
-        statement: entry.statement.clone(),
-        premises: entry
-            .premises
-            .iter()
-            .map(|premise| log::resolve(log, premise))
-            .collect::<Result<_>>()?,
-        conclusion: entry
-            .conclusion
-            .as_deref()
-            .map(|conclusion| log::resolve(log, conclusion))
-            .transpose()?,
-    };
-    let refusals: Vec<Refusal> = match (
-        entry.statement.is_empty(),
-        entry.premises.is_empty(),
-        &entry.conclusion,
-    ) {
-        (true, true, None) => vec![Refusal::NoStatement],
-        (_, true, Some(_)) => vec![Refusal::ConclusionAlone],
-        (false, true, None) if entry::encoded(&entry.statement, |_| true, || false) => {
-            vec![Refusal::EncodedClaim]
-        }
-        (false, true, None) | (true, false, _) => entry
-            .premises
-            .iter()
-            .chain(&entry.conclusion)
-            .filter(|named| match log.claims.get(*named) {
-                Some(found) => !found.premises.is_empty(),
-                None => false,
-            })
-            .take(1)
-            .map(|named| Refusal::NotAStatement(named.clone()))
-            .collect(),
-        (false, false, _) => vec![Refusal::StatementBesidePremises],
-    };
-    match refusals.into_iter().next() {
-        Some(why) => Err(Error::Refused(why)),
-        None => Ok(entry),
+fn resolved<R>(
+    log: &Log,
+    entry: &Claim,
+    found: impl FnOnce(Claim) -> R,
+    missing: impl FnOnce(Error) -> R,
+) -> R {
+    let premises: Result<BTreeSet<String>> = entry
+        .premises
+        .iter()
+        .map(|premise| log::resolve(log, premise))
+        .collect();
+    let conclusion: Result<Vec<String>> = std::iter::empty()
+        .chain(&entry.conclusion)
+        .map(|conclusion| log::resolve(log, conclusion))
+        .collect();
+    match (premises, conclusion) {
+        (Ok(premises), Ok(conclusion)) => found(Claim {
+            statement: entry.statement.clone(),
+            premises,
+            conclusion: conclusion.into_iter().next(),
+        }),
+        (Err(e), _) | (_, Err(e)) => missing(e),
     }
 }
 
 pub fn claim(store: &mut Store, entry: &Claim, by: &Key<'_>) -> Result<String> {
-    store.write(|conn| {
-        let log = log::read(conn)?;
-        let entry = shaped(&log, entry)?;
-        let id = entry.id();
-        let pair = BTreeSet::from([(by.id.to_owned(), id.clone())]);
-        let signed: Vec<Exit> = log
-            .actions
-            .iter()
-            .filter(|action| pair.contains(&(action.key.clone(), action.claim.clone())))
-            .map(|action| action.exit)
-            .collect();
-        match signed.as_slice() {
-            [] => {
-                let action = sealed(by, log::last(&log.actions), id.clone(), Exit::Proved)?;
-                log::append(
-                    conn,
-                    std::slice::from_ref(&action),
+    store.write(|conn| match log::read(conn) {
+        Ok(log) => resolved(
+            &log,
+            entry,
+            |entry| {
+                let id = entry.id();
+                let from = log::last(&log.actions);
+                let stated = rules::Stated {
+                    key: by.id,
+                    claim: &id,
+                    exit: Exit::Proved,
+                    from: &from,
+                };
+                rules::admitted(
+                    &rules::held(&log),
+                    log.actions.len(),
+                    &stated,
                     std::slice::from_ref(&entry),
-                )?;
-                Ok(id)
-            }
-            [Exit::Proved, ..] => Ok(id),
-            [Exit::NotProved | Exit::Declined, ..] => Err(Error::Refused(Refusal::Signed {
-                key: by.id.to_owned(),
-                claim: id,
-            })),
-        }
+                    |fresh| {
+                        sealed(
+                            by,
+                            &stated,
+                            |action| {
+                                log::append(conn, &action, &fresh);
+                                Ok(id.clone())
+                            },
+                            |why| Err(Error::Refused(why)),
+                        )
+                    },
+                    |_| Ok(id.clone()),
+                    |why| Err(Error::Refused(why)),
+                )
+            },
+            Err,
+        ),
+        Err(e) => Err(e),
     })
 }
 
@@ -118,49 +107,45 @@ pub fn sign(store: &mut Store, claim: &str, exit: Exit, by: &Key<'_>) -> Result<
         .collect();
     store.write(|conn| match log::read(conn) {
         Ok(log) => {
-            let (entries, refused) = given.iter().fold(
-                (Vec::new(), Vec::new()),
-                |(entries, refused): (Vec<Claim>, Vec<_>), entry| match shaped(&log, entry) {
-                    Ok(entry) => (entries.into_iter().chain([entry]).collect(), refused),
-                    Err(e) => (entries, refused.into_iter().chain([e]).collect()),
-                },
-            );
-            let known = entry::Log {
-                claims: log
-                    .claims
-                    .clone()
-                    .into_iter()
-                    .chain(entries.iter().map(|entry| (entry.id(), entry.clone())))
-                    .collect(),
-                ..log
+            let entries: Result<Vec<Claim>> = given
+                .iter()
+                .map(|entry| resolved(&log, entry, Ok, Err))
+                .collect();
+            let on: Result<String> = match (log::resolve(&log, claim), given.as_slice()) {
+                (Ok(id), _) => Ok(id),
+                (Err(_), [_, ..]) => Ok(claim.to_owned()),
+                (Err(e), []) => Err(e),
             };
-            match (refused.into_iter().next(), log::resolve(&known, claim)) {
-                (None, Ok(claim)) => {
-                    let pair = BTreeSet::from([(by.id.to_owned(), claim.clone())]);
-                    let fresh = !known
-                        .actions
-                        .iter()
-                        .any(|action| pair.contains(&(action.key.clone(), action.claim.clone())));
-                    if fresh {
-                        match sealed(by, log::last(&known.actions), claim, exit) {
-                            Ok(action) => match log::append(
-                                conn,
-                                std::slice::from_ref(&action),
-                                &entries,
-                            ) {
-                                Ok(()) => Ok(action.id),
-                                Err(e) => Err(e),
-                            },
-                            Err(e) => Err(e),
-                        }
-                    } else {
-                        Err(Error::Refused(Refusal::Signed {
-                            key: by.id.to_owned(),
-                            claim,
-                        }))
-                    }
+            match (entries, on) {
+                (Ok(entries), Ok(id)) => {
+                    let from = log::last(&log.actions);
+                    let stated = rules::Stated {
+                        key: by.id,
+                        claim: &id,
+                        exit,
+                        from: &from,
+                    };
+                    rules::admitted(
+                        &rules::held(&log),
+                        log.actions.len(),
+                        &stated,
+                        &entries,
+                        |fresh| {
+                            sealed(
+                                by,
+                                &stated,
+                                |action| {
+                                    log::append(conn, &action, &fresh);
+                                    Ok(action.id)
+                                },
+                                |why| Err(Error::Refused(why)),
+                            )
+                        },
+                        |why| Err(Error::Refused(why)),
+                        |why| Err(Error::Refused(why)),
+                    )
                 }
-                (Some(e), _) | (None, Err(e)) => Err(e),
+                (Err(e), _) | (_, Err(e)) => Err(e),
             }
         }
         Err(e) => Err(e),

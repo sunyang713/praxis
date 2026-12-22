@@ -1,6 +1,6 @@
 pub(crate) mod log;
 
-use crate::{Error, Result};
+use crate::error::{Error, Result};
 use rusqlite::{Connection, TransactionBehavior};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};

@@ -44,7 +44,7 @@ fn main() -> ExitCode {
         Err(e) => (Vec::new(), format!("{}: {e}", file.display())),
     };
     match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
-        ["help" | "--help" | "-h"] | ["view" | "key", "--help" | "-h", ..] => {
+        ["help" | "--help" | "-h"] | ["view" | "key" | "verify", "--help" | "-h", ..] => {
             print!("{}", manual::usage());
             ExitCode::SUCCESS
         }
@@ -88,7 +88,7 @@ fn main() -> ExitCode {
             }
         },
         [
-            verb @ ("init" | "query" | "work" | "diff" | "context" | "view"),
+            verb @ ("init" | "query" | "work" | "diff" | "context" | "view" | "verify"),
             given @ ..,
         ] if given
             .iter()
@@ -126,6 +126,47 @@ fn main() -> ExitCode {
             },
         ),
         ["wui", ..] => praxis::wui::main(&rest),
+        ["verify"] | ["verify", "--store", _] => {
+            let start = std::env::current_dir().unwrap();
+            let named: Vec<std::path::PathBuf> =
+                rest.iter().skip(1).map(|dir| start.join(dir)).collect();
+            praxis_core::discover(
+                &start,
+                &named,
+                |dir| match praxis_core::open(dir) {
+                    Ok(store) => praxis_core::verify(
+                        &store,
+                        |claims, actions| {
+                            println!(
+                                "checked {claims} {} and {actions} {}: each claim's id, and \
+                                 each action's id, signature, and from",
+                                match claims {
+                                    1 => "claim",
+                                    _ => "claims",
+                                },
+                                match actions {
+                                    1 => "action",
+                                    _ => "actions",
+                                }
+                            );
+                            ExitCode::SUCCESS
+                        },
+                        |why| {
+                            eprintln!("praxis: {why}");
+                            ExitCode::FAILURE
+                        },
+                    ),
+                    Err(e) => {
+                        eprintln!("praxis: {e}");
+                        ExitCode::FAILURE
+                    }
+                },
+                |said| {
+                    eprintln!("praxis: {said}");
+                    ExitCode::FAILURE
+                },
+            )
+        }
         [
             "view",
             word @ ("trust" | "aside" | "goal" | "assign" | "machine"),

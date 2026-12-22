@@ -11,7 +11,7 @@ The `praxis` command writes claims to a store's log, runs machines and signs the
 | `praxis sign` | A `sign` for the exit of 0, 1, or 77 that it names on one claim: your own judgement, or an exit of one machine | Nothing |
 | `praxis view trust`, `praxis view aside`, `praxis view goal` | Nothing | The named view's file in `.praxis/views/`, in the store's folder |
 | `praxis view assign` | Nothing | The named view's file, and the bytes of each machine named by its file in `.praxis/machines/`, in the store's folder |
-| `praxis context`, `praxis query`, `praxis diff`, `praxis wui` | Nothing | Nothing |
+| `praxis context`, `praxis query`, `praxis diff`, `praxis verify`, `praxis wui` | Nothing | Nothing |
 | `praxis tui` | What its keys write | The named view's file |
 | `praxis mcp` | `claim` actions for a model's session, and the `sign` actions of its tool `work` | The named view's file: its goals and assigned machines, and its trust and claims set aside when you agree |
 | `level` | `claim` actions, through `praxis claim` | Nothing |
@@ -120,6 +120,7 @@ The `assign` lines are the assigned machines, a set. A named view refers to clai
 | `praxis diff [--view NAME] <first action> <second action>` | The same, from the store at the first action to the store at the second |
 | `praxis diff [--view NAME] --with NAME` | The same, from the view of the command's named view to the view that also has the trust and the claims set aside of the named view that `--with` names |
 | `praxis diff [--view NAME] --narrow '<query>'` | The same, for the query's claims alone |
+| `praxis verify [--store DIR]` | One line that counts the claims and the actions that it checked, when each follows the rules of the store; otherwise the first claim or action that breaks a rule, with the rule |
 | `praxis mcp` | Nothing: it serves the store to a model's session over MCP, the Model Context Protocol, on standard input and standard output |
 
 A query is a claim's number or id, such as `px-3`, an s-expression, such as `'(minus * accepted)'`, or a name:
@@ -137,6 +138,8 @@ A query is a claim's number or id, such as `px-3`, an s-expression, such as `'(m
 The relations are `premise`, `conclusion`, `accept`, `reject`, and `decline`. [Queries](../SPEC.md#queries) in SPEC states the grammar.
 
 `praxis diff` exits 1 when it prints a claim that is worse, and prints `nothing made worse` and exits 0 when no claim is.
+
+`praxis verify` checks the whole store by the rules by which the store takes in an action, from the log's first action to its last. Of each claim, it checks that the id is the SHA-256 of the claim's encoding, and that each premise and the conclusion are statements that the store had when the claim entered. Of each action, it checks that the id is the SHA-256 of the action's encoding, that the store had the claim that the action names and the log had each action that its `from` lists, that the action's key had signed no exit on the claim, and that the signature verifies under the key. When every claim and action follows the rules, the command prints one line, such as `checked 3 claims and 4 actions: each claim's id, and each action's id, signature, and from`, and exits 0. Otherwise it exits 1 and prints on standard error the first claim or action that breaks a rule, by its id, with the rule. `praxis verify` takes no `--key`, signs nothing, and writes nothing to the store. Praxis checks a signature when an action enters a store, and a command that reads the store checks no signature, so `praxis verify` is the command to run on a store that another program may have changed.
 
 The MCP server's tools take the same named views: the tools `query`, `work`, and `trust` each take a parameter `view`, the name of a named view, and a session reads in the named view `default` until a call names another. [Claude Code and Codex](10-agents.md) describes the tools.
 
